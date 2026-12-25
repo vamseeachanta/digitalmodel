@@ -885,6 +885,304 @@
         "seabed friction policy of the lower line (As laid, lay azimuth 190 deg) and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
       ]
+    },
+    {
+      "id": "orcina-a02-pliant-s",
+      "status": "cited",
+      "citation_id": "orcina-a02-pliant-s",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A02/A02 Pliant S",
+      "line_name": "10\" upper East",
+      "configuration": "pliant_s",
+      "host_type": "FPSO",
+      "end_b_support": "mid-water arch: upper line End B on 6D buoy 'Arch' (buoy frame); lower line anchored at the seabed and held down by a seabed tether",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\"": {
+          "outer_diameter_m": 0.3556,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 184.2262,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 0.0,
+          "minimum_bend_radius_m": null,
+          "allowable_tension_n": null,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\"",
+          "length_m": 5.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 118.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 12.0
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          35.0,
+          0.0,
+          0.0
+        ],
+        "host_heading_deg": 180.0,
+        "position_on_host_m": [
+          -1.0,
+          0.0,
+          -7.5
+        ],
+        "azimuth_deg": 190.0,
+        "declination_deg": 170.0
+      },
+      "end_b": {
+        "position_m": [
+          0.0,
+          -2.0,
+          0.177999999999997
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 90.0
+      },
+      "contents": {
+        "density_kg_m3": 1000.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 7.0,
+          "period_s": 8.0,
+          "direction_deg": 0.0
+        }
+      },
+      "arch_buoy": {
+        "buoy": "Arch",
+        "buoy_mass_kg": 99000.0,
+        "buoy_volume_m3": 147.0,
+        "buoy_initial_position_m": [
+          124.215170976777,
+          14.6379894063767,
+          -54.7566205818138
+        ]
+      },
+      "lower_line": {
+        "line_name": "10\" lower East",
+        "sections": [
+          {
+            "line_type": "10\"",
+            "length_m": 9.0
+          },
+          {
+            "line_type": "10\"",
+            "length_m": 95.0
+          }
+        ],
+        "end_a": {
+          "buoy": "Arch",
+          "position_on_buoy_m": [
+            0.0,
+            -2.0,
+            0.177999999999997
+          ],
+          "azimuth_deg": 0.0,
+          "declination_deg": 90.0
+        },
+        "end_b": {
+          "position_m": [
+            197.890852333367,
+            27.5483166172547,
+            0.1778
+          ],
+          "azimuth_deg": 10.0,
+          "declination_deg": 90.0
+        },
+        "contents": {
+          "density_kg_m3": 1000.0,
+          "pressure_pa": 0.0
+        },
+        "tether": {
+          "link": "10\" tether East",
+          "link_type": "tether",
+          "anchor_position_m": [
+            141.7065337,
+            16.78438768,
+            4.0
+          ],
+          "line_arclength_m": 55.4166666666667,
+          "arclength_from": "End B",
+          "unstretched_length_m": 2.2,
+          "axial_stiffness_n": 545000000.0
+        }
+      },
+      "gaps": [
+        "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
+        "arch tethers and bridles (lines Tether East, Tether West, Bridle NE, Bridle SE, Bridle NW, Bridle SW), arch drag and added mass: not catalogued",
+        "the umbilical pair on the same arch (Umb upper, Umb lower) and its link 'Umb tether': not catalogued",
+        "seabed friction policy of the lower line and the spline statics control points: not catalogued",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ]
+    },
+    {
+      "id": "orcina-a02-pliant-s-west",
+      "status": "cited",
+      "citation_id": "orcina-a02-pliant-s",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A02/A02 Pliant S",
+      "line_name": "10\" upper West",
+      "configuration": "pliant_s",
+      "host_type": "FPSO",
+      "end_b_support": "mid-water arch: upper line End B on 6D buoy 'Arch' (buoy frame); lower line anchored at the seabed and held down by a seabed tether",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\"": {
+          "outer_diameter_m": 0.3556,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 184.2262,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 0.0,
+          "minimum_bend_radius_m": null,
+          "allowable_tension_n": null,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\"",
+          "length_m": 5.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 118.0
+        },
+        {
+          "line_type": "10\"",
+          "length_m": 12.0
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          35.0,
+          0.0,
+          0.0
+        ],
+        "host_heading_deg": 180.0,
+        "position_on_host_m": [
+          -0.939631527478909,
+          -0.342366620686958,
+          -7.5
+        ],
+        "azimuth_deg": 190.0,
+        "declination_deg": 170.0
+      },
+      "end_b": {
+        "position_m": [
+          0.0,
+          2.0,
+          0.177999999999997
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 90.0
+      },
+      "contents": {
+        "density_kg_m3": 1000.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 7.0,
+          "period_s": 8.0,
+          "direction_deg": 0.0
+        }
+      },
+      "arch_buoy": {
+        "buoy": "Arch",
+        "buoy_mass_kg": 99000.0,
+        "buoy_volume_m3": 147.0,
+        "buoy_initial_position_m": [
+          124.215170976777,
+          14.6379894063767,
+          -54.7566205818138
+        ]
+      },
+      "lower_line": {
+        "line_name": "10\" lower West",
+        "sections": [
+          {
+            "line_type": "10\"",
+            "length_m": 9.0
+          },
+          {
+            "line_type": "10\"",
+            "length_m": 95.0
+          }
+        ],
+        "end_a": {
+          "buoy": "Arch",
+          "position_on_buoy_m": [
+            0.0,
+            2.0,
+            0.177999999999997
+          ],
+          "azimuth_deg": 0.0,
+          "declination_deg": 90.0
+        },
+        "end_b": {
+          "position_m": [
+            197.202181099314,
+            31.4927601462021,
+            0.1778
+          ],
+          "azimuth_deg": 10.0,
+          "declination_deg": 90.0
+        },
+        "contents": {
+          "density_kg_m3": 1000.0,
+          "pressure_pa": 0.0
+        },
+        "tether": {
+          "link": "10\" tether West",
+          "link_type": "tether",
+          "anchor_position_m": [
+            141.011941,
+            20.72361869,
+            4.0
+          ],
+          "line_arclength_m": 55.4166666666667,
+          "arclength_from": "End B",
+          "unstretched_length_m": 2.2,
+          "axial_stiffness_n": 545000000.0
+        }
+      },
+      "gaps": [
+        "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
+        "arch tethers and bridles (lines Tether East, Tether West, Bridle NE, Bridle SE, Bridle NW, Bridle SW), arch drag and added mass: not catalogued",
+        "the umbilical pair on the same arch (Umb upper, Umb lower) and its link 'Umb tether': not catalogued",
+        "seabed friction policy of the lower line and the spline statics control points: not catalogued",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ]
     }
   ]
 }
