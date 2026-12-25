@@ -18,8 +18,8 @@ sea-water density of the H82 implementation to the tank density.
 Comparator: ``tests/fixtures/test_vectors/marine/kcs_resistance_efd.yaml``,
 row ``kcs_t2015_case_2_1_free_with_rudder`` (Tokyo 2015 Case 2.1 instructions,
 https://t2015.nmri.go.jp/Instructions_KCS/Case_2.1/Case_2-1.html, data file
-vary_Fr_2-1.xls). The fixture marks the six CT points as inherited
-transcriptions with the workbook readback pending.
+vary_Fr_2-1.xls). The fixture records the workbook readback of the six CT
+points (Sheet1 D5:D10, source SHA-256 and status in ``series.readback``).
 """
 
 from __future__ import annotations
@@ -71,6 +71,23 @@ def load_case_2_1() -> Dict:
         "source_url": row["series"]["source_url"],
         "points": [(p["froude"], p["ct"]) for p in row["series"]["points"]],
     }
+
+
+def _not_established(readback_status: str) -> list:
+    gaps = [
+        "rudder resistance: the tank CT includes the rudder, and the "
+        "rudder area and 1+k2 are not in the repository, so RAPP is "
+        "omitted from the prediction",
+        "sinkage and trim: the model was free to heave and pitch; the "
+        "prediction uses the even-keel design waterline",
+        "Cstern for KCS: no sourced value; -10, 0 and +10 span the H82 "
+        "p. 166 table",
+    ]
+    if readback_status != "verified":
+        gaps.insert(2, "comparator readback: the fixture marks the six CT "
+                    "points as inherited transcriptions "
+                    f"(readback {readback_status})")
+    return gaps
 
 
 def _model_hull(scale: float) -> Dict:
@@ -156,19 +173,10 @@ def kcs_tank_comparison(
         "wetted_surface_holtrop_m2": s_hm,
         "tank": {k: tank[k] for k in ("lpp_m", "rho_kg_m3", "nu_m2_s",
                                       "wetted_surface_m2", "body_condition",
-                                      "appendages", "source_url")},
+                                      "appendages", "source_url",
+                                      "readback_status")},
         "cases": cases,
-        "not_established": [
-            "rudder resistance: the tank CT includes the rudder, and the "
-            "rudder area and 1+k2 are not in the repository, so RAPP is "
-            "omitted from the prediction",
-            "sinkage and trim: the model was free to heave and pitch; the "
-            "prediction uses the even-keel design waterline",
-            "comparator readback: the fixture marks the six CT points as "
-            f"inherited transcriptions (readback {tank['readback_status']})",
-            "Cstern for KCS: no sourced value; -10, 0 and +10 span the H82 "
-            "p. 166 table",
-        ],
+        "not_established": _not_established(tank["readback_status"]),
         "references": list(hm.REFERENCES) + [
             "CFD Workshop Tokyo 2015, Case 2.1 instructions and vary_Fr_2-1.xls "
             "(rho 999.5 kg/m^3, nu 1.27e-6 m^2/s, S0/Lpp^2 = 0.1803 with rudder)",

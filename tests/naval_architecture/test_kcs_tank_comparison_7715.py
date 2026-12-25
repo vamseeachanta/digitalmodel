@@ -110,4 +110,11 @@ def test_gaps_are_named(result):
     text = " ".join(result["not_established"])
     assert "rudder" in text
     assert "sinkage and trim" in text
-    assert "readback" in text
+    # The Case 2.1 workbook readback is on record (fixture, 25 Dec 2026)
+    assert "readback" not in text
+    assert result["tank"]["readback_status"] == "verified"
+
+
+def test_unverified_readback_is_named_as_a_gap():
+    text = " ".join(kt._not_established("pending"))
+    assert "comparator readback" in text and "pending" in text

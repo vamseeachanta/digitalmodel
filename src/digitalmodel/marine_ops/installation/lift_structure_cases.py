@@ -31,6 +31,10 @@ Hand checks (closed form, no solver):
   buoy with diagonal added-mass coefficients.
 - ``drag_force_n``: 0.5 rho Cd A v_i |v| on each local axis of a lumped row,
   and the cross-flow form (|v_n| on x and y, |v_z| on z) for a spar row.
+- ``lumped_proportion_wet`` and ``lumped_loads_at_depth``: the OrcaFlex
+  lumped-buoy proportion wet PW = h_wet / h from the depth of the centre of
+  volume, and the buoyancy, weight in water, added mass and drag of a lumped
+  row scaled by it (#7305).
 - ``assembly_totals``: mass, displaced volume, submerged weight and centre
   of mass over a parent buoy and its attached buoys (F01 Manifold block).
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
@@ -47,8 +51,9 @@ Limits:
 - Coefficients are on the structure's local axes; the trapped-water pile
   starts with attitude (0, 90, 90) deg, so its local z is horizontal.
 - ``submerged_weight_n`` assumes full submergence. Partial submergence is
-  computed for spar-stack rows only (vertical axis, flat surface); lumped rows
-  have no geometry for it, and the trapped-water mass is not computed here.
+  computed for spar-stack rows (vertical axis, flat surface) and, by the
+  OrcaFlex proportion-wet rule on the buoy height, for lumped rows; the
+  trapped-water mass is not computed here.
 - The slam area is the example's own; slam force coefficients for entry and
   exit are 0 in the cone example and are not established.
 - Sea states other than a row's own and lowering depths are parametric
@@ -718,6 +723,72 @@ def drag_force_n(row: dict[str, Any], velocity_m_s: Iterable[float]) -> list[flo
     return [0.5 * rho * cd * area * v * speed
             for cd, area, v, speed in zip(row["drag_coefficient"], row["drag_area_m2"],
                                           velocity, speeds)]
+
+
+def lumped_proportion_wet(row: dict[str, Any], centre_of_volume_depth_m: float) -> float:
+    """Proportion wet of a lumped row, PW = h_wet / h, dimensionless (#7305).
+
+    ``centre_of_volume_depth_m`` is the depth of the row's centre of volume
+    below the water surface, m, negative above it. After the public OrcaFlex
+    theory page (Orcina, "6D buoy theory: Overview", section "Proportion
+    wet", https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Overview.htm,
+    retrieved 25 Dec 2026): h_wet = h/2 + depth, held to 0 <= h_wet <= h,
+    with h the buoy height of the row. The buoy is treated as a cylinder of
+    that height whose axis stays normal to a flat water surface. Spar rows
+    (with ``cylinders``) are refused: their wetted volume is
+    :func:`submerged_volume_m3`.
+    """
+    if "cylinders" in row:
+        raise ValueError(f"{row.get('id')}: proportion wet by buoy height applies to lumped rows only; "
+                         "use submerged_volume_m3 for a spar row")
+    depth = centre_of_volume_depth_m
+    if isinstance(depth, bool) or not isinstance(depth, (int, float)) or not math.isfinite(depth):
+        raise ValueError(f"centre_of_volume_depth_m must be a finite number, got {depth!r}")
+    height = row["height_m"]
+    if not (isinstance(height, (int, float)) and math.isfinite(height) and height > 0.0):
+        raise ValueError(f"{row.get('id')}: buoy height must be positive, got {height!r}")
+    wetted = min(max(0.5 * height + float(depth), 0.0), height)
+    return wetted / height
+
+
+def lumped_loads_at_depth(row: dict[str, Any], centre_of_volume_depth_m: float,
+                          velocity_m_s: Iterable[float]) -> dict[str, Any]:
+    """Static and hydrodynamic loads of a lumped row at one immersion, scaled by proportion wet (#7305).
+
+    With PW from :func:`lumped_proportion_wet` and the public OrcaFlex theory
+    pages (Orcina, retrieved 25 Dec 2026):
+
+    - wetted volume PW V and buoyancy rho g PW V ("6D buoy theory: Overview",
+      "Proportion wet" and "Buoyancy");
+    - weight in water (M - rho PW V) g;
+    - added mass PW Ca rho V on each local axis: the instantaneous reference
+      mass is PW M_ref ("6D buoy theory: Lumped buoy added mass, damping and
+      drag", "Added mass");
+    - drag PW x :func:`drag_force_n`: the factor p is PW for hydrodynamics
+      (same page, "Drag").
+
+    Static, flat surface: no slam, no wave-surface elevation, no water-exit
+    or trapped-water force, and no free-surface roll or pitch stiffness,
+    which the theory page states the lumped model does not give.
+    """
+    pw = lumped_proportion_wet(row, centre_of_volume_depth_m)
+    rho = _rho(row)
+    wetted = pw * row["displaced_volume_m3"]
+    full_added = added_mass_kg(row)
+    return {
+        "proportion_wet": pw,
+        "wetted_volume_m3": wetted,
+        "buoyancy_n": rho * STANDARD_GRAVITY * wetted,
+        "weight_in_water_n": (row["mass_kg"] - rho * wetted) * STANDARD_GRAVITY,
+        "added_mass_kg": None if full_added is None else [pw * m for m in full_added],
+        "drag_force_n": [pw * f for f in drag_force_n(row, velocity_m_s)],
+        "basis": "OrcaFlex lumped-buoy proportion wet on the buoy height, flat surface, static",
+        "not_established": [
+            "slam force on water entry and exit (slam coefficients of the rows not held)",
+            "wave-surface elevation at the buoy: the surface is taken flat",
+            "trapped-water and water-exit forces",
+        ],
+    }
 
 
 def _depths(values: Iterable[float]) -> list[float]:
