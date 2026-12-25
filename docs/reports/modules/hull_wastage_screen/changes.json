@@ -3,5 +3,10 @@
     "change": "Initial module report for the core thickness screen of hull_wastage_screen (screen.py local screen and decision): code review, CSR BC&OT and UR Z7 thickness screens worked by hand and a measured-thickness sweep. The review found no defect that changes a status; four open findings are recorded.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds pitting.py: four 20-cell grids worked by hand (5 % scattered, 10 % at the selected limit with adjacent and diagonal cells, and a deep pit to renewal) and the missing-grid path. Corrects finding F1: revision A said the pitting check returns NOT_EVALUATED for a reading above as-built; it returns ACCEPT, and only the buckling check refuses such a reading.",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]
