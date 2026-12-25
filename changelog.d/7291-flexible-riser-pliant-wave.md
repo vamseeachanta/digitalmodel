@@ -1,0 +1,1 @@
+- Flexible riser catalogue gains a pliant-wave row from the public A01 example, with its seabed tether and clamp; the OrcaFlex bridge writes them as a riser link, a clump type and one attachment (#7291).
