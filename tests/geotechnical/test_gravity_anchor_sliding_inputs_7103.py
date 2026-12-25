@@ -73,7 +73,11 @@ def test_worked_anchor_undrained_by_hand():
     lambda: G.line_load_components(500.0, True),
     lambda: G.factor_of_safety(True, 100.0),
     lambda: G.factor_of_safety(100.0, True),
-], ids=lambda c: "")
+], ids=[
+    "phi_kp", "phi_krd", "phi_friction", "weight_friction", "krd_front", "depth_front",
+    "su_sliding", "nc_bearing", "mass_weight", "tension_line", "angle_line",
+    "resistance_fos", "load_fos",
+])
 def test_booleans_refused(call):
     with pytest.raises(ValueError):
         call()
