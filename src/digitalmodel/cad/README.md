@@ -273,13 +273,15 @@ refuses the export. The exports are not yet
 part of the DXF pilot report.
 
 `digitalmodel.cad.step_check.check_step` reads one STEP file with the
-OpenCASCADE kernel of the `cad` extra (cadquery-ocp, the kernel build123d
-wraps) and returns B-rep validity, solid count, the exact bounding box in
-metres and the volume in cubic metres. The file's own length unit sets the
-scale; a file without a solid, malformed text and non-finite results are
-refused. Validity is topological only; fidelity is NOT_EVALUATED. Synthetic
-box, cylinder and two-solid STEP files in `tests/cad/test_step_check.py` check
-the values against closed-form volumes and extents.
+OpenCASCADE kernel of the `cad` extra (cadquery-ocp, imported as `OCP`) and
+returns B-rep validity, solid count, the bounding box in metres, the volume in
+cubic metres summed over the solids, and the count of faces that belong to no
+solid (`free_face_count`; such faces stay out of the volume). The file's own
+length unit sets the scale; a file without a solid, malformed text and
+non-finite results are refused. Validity is topological only; fidelity is
+NOT_EVALUATED. Synthetic box, cylinder, two-solid and box-plus-free-face STEP
+files in `tests/cad/test_step_check.py` check the values against closed-form
+volumes and extents.
 
 `digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
 STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a

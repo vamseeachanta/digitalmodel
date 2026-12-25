@@ -49,6 +49,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common import validate
+
 NOT_ESTABLISHED = "not established"
 REFERENCE = (
     "DNV-RP-F114 (Pipe-soil interaction for submarine pipelines), equations as "
@@ -221,6 +223,19 @@ def static_embedment(
         penetration_m=z, z_over_d=z / d, resistance_kn_per_m=qv(z), drainage=drainage)
 
 
+def _checked(check, name: str, value: object, *args: object) -> float:
+    """Run a ``digitalmodel.common.validate`` check; report a refusal as PipeEmbedmentError."""
+    try:
+        return check(name, value, *args)
+    except (TypeError, ValueError) as exc:
+        raise PipeEmbedmentError(str(exc)) from exc
+
+
+def _lay_factor_form(ei: float, k: float, t0: float) -> float:
+    """Raw form 0.6 + 0.4 (EI k / T0^2)^0.25, before the k_lay >= 1 limit."""
+    return 0.6 + 0.4 * (ei * k / (t0 * t0)) ** 0.25
+
+
 def minimum_lay_tension_kn(bending_stiffness_knm2: float, submerged_weight_kn_per_m: float) -> float:
     """Lowest lay tension for which the lay-factor form applies: (3 sqrt(EI) W)^(2/3)."""
     ei = _finite("bending_stiffness_knm2", bending_stiffness_knm2, positive=True)
@@ -236,16 +251,22 @@ def touchdown_lay_factor(
 
     ``secant_stiffness_kpa`` is Qv/z in kN/m per m. A lay tension below the
     minimum, or a factor below 1, is outside the form and refused.
+
+    Accepted domain: every input a real, finite, positive Python or NumPy
+    scalar (``validate.positive``); booleans, NumPy booleans, masked values,
+    NaN, infinities, None, text, complex, datetime and timedelta values are
+    refused, as is a lay tension not above (3 sqrt(EI) W)^(2/3).
     """
-    ei = _finite("bending_stiffness_knm2", bending_stiffness_knm2, positive=True)
-    k = _finite("secant_stiffness_kpa", secant_stiffness_kpa, positive=True)
-    t0 = _finite("lay_tension_kn", lay_tension_kn, positive=True)
-    t_min = minimum_lay_tension_kn(ei, submerged_weight_kn_per_m)
+    ei = _checked(validate.positive, "bending_stiffness_knm2", bending_stiffness_knm2)
+    k = _checked(validate.positive, "secant_stiffness_kpa", secant_stiffness_kpa)
+    t0 = _checked(validate.positive, "lay_tension_kn", lay_tension_kn)
+    w = _checked(validate.positive, "submerged_weight_kn_per_m", submerged_weight_kn_per_m)
+    t_min = minimum_lay_tension_kn(ei, w)
     if t0 <= t_min:
         raise PipeEmbedmentError(
             f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
             "for the lay-factor form")
-    k_lay = 0.6 + 0.4 * (ei * k / (t0 * t0)) ** 0.25
+    k_lay = _lay_factor_form(ei, k, t0)
     if k_lay < 1.0:
         raise PipeEmbedmentError(
             f"lay factor {NOT_ESTABLISHED}: the form gives {k_lay:.4g} < 1")
@@ -262,42 +283,78 @@ def touchdown_embedment(
     """As-laid embedment where Qv(z) = k_lay(z) W, with k = Qv(z)/z.
 
     Starts from :func:`static_embedment` (same soil inputs and method limits)
-    and bisects between the static penetration and the method limit. A
-    concentrated load beyond the limit is refused as not established.
+    and bisects between the static penetration and the method limit. The
+    secant stiffness Qv/z, and so k_lay, falls with z; the factor is refused
+    only when it is below 1 at the static embedment. Deeper, the search uses
+    max(1, form): the root has k_lay above 1 (Qv > W there), so the floor
+    never sets the result. A concentrated load beyond the limit is refused
+    as not established.
+
+    Accepted domain: real, finite Python or NumPy scalars (``validate``):
+    diameter, weight, EI and lay tension positive; undrained su_mudline
+    positive, su_gradient and gamma' non-negative; drained gamma' positive and
+    friction angle in (0, 90) degrees; ``drainage`` exactly 'undrained' or
+    'drained'. Booleans, NumPy booleans, masked values, NaN, infinities, None,
+    text, complex, datetime and timedelta values are refused for every input.
     """
+    if not isinstance(drainage, str) or drainage not in ("undrained", "drained"):
+        raise PipeEmbedmentError(
+            f"drainage must be 'undrained' or 'drained', got {drainage!r}")
+    d = _checked(validate.positive, "diameter_m", diameter_m)
+    w = _checked(validate.positive, "submerged_weight_kn_per_m", submerged_weight_kn_per_m)
+    ei = _checked(validate.positive, "bending_stiffness_knm2", bending_stiffness_knm2)
+    t0 = _checked(validate.positive, "lay_tension_kn", lay_tension_kn)
+    if drainage == "undrained":
+        if su_mudline_kpa is None or su_gradient_kpa_per_m is None:
+            raise PipeEmbedmentError(
+                "undrained embedment needs su_mudline_kpa and su_gradient_kpa_per_m")
+        gamma = _checked(validate.non_negative, "gamma_submerged_kn_per_m3",
+                         gamma_submerged_kn_per_m3)
+        su0 = _checked(validate.positive, "su_mudline_kpa", su_mudline_kpa)
+        grad = _checked(validate.non_negative, "su_gradient_kpa_per_m", su_gradient_kpa_per_m)
+        phi = None
+    else:
+        if friction_angle_deg is None:
+            raise PipeEmbedmentError("drained embedment needs friction_angle_deg")
+        gamma = _checked(validate.positive, "gamma_submerged_kn_per_m3",
+                         gamma_submerged_kn_per_m3)
+        phi = _checked(lambda n, v: validate.in_range(
+            n, v, 0.0, 90.0, low_inclusive=False, high_inclusive=False),
+            "friction_angle_deg", friction_angle_deg)
+        su0 = grad = None
     static = static_embedment(
-        diameter_m=diameter_m, submerged_weight_kn_per_m=submerged_weight_kn_per_m,
-        drainage=drainage, gamma_submerged_kn_per_m3=gamma_submerged_kn_per_m3,
-        su_mudline_kpa=su_mudline_kpa, su_gradient_kpa_per_m=su_gradient_kpa_per_m,
-        friction_angle_deg=friction_angle_deg)
-    d = float(diameter_m)
-    w = float(submerged_weight_kn_per_m)
-    t_min = minimum_lay_tension_kn(bending_stiffness_knm2, w)
+        diameter_m=d, submerged_weight_kn_per_m=w, drainage=drainage,
+        gamma_submerged_kn_per_m3=gamma, su_mudline_kpa=su0,
+        su_gradient_kpa_per_m=grad, friction_angle_deg=phi)
+    t_min = minimum_lay_tension_kn(ei, w)
 
     if drainage == "undrained":
-        su0, grad = float(su_mudline_kpa), float(su_gradient_kpa_per_m)
 
         def qv(z: float) -> float:
-            return undrained_penetration_resistance_kn_per_m(
-                d, z, su0 + grad * z, gamma_submerged_kn_per_m3)
+            return undrained_penetration_resistance_kn_per_m(d, z, su0 + grad * z, gamma)
 
         z_max = d / 2
     else:
 
         def qv(z: float) -> float:
-            return drained_penetration_resistance_kn_per_m(
-                d, z, gamma_submerged_kn_per_m3, friction_angle_deg)
+            return drained_penetration_resistance_kn_per_m(d, z, gamma, phi)
 
         z_max = d
 
-    def k_lay(z: float) -> float:
-        return touchdown_lay_factor(
-            bending_stiffness_knm2=bending_stiffness_knm2,
-            secant_stiffness_kpa=qv(z) / z, lay_tension_kn=lay_tension_kn,
-            submerged_weight_kn_per_m=w)
-
     lo = static.penetration_m
-    k_lay(lo)  # refuses a tension or factor outside the form before searching
+    if t0 <= t_min:
+        raise PipeEmbedmentError(
+            f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
+            "for the lay-factor form")
+    k_static = _lay_factor_form(ei, qv(lo) / lo, t0)
+    if k_static < 1.0:
+        raise PipeEmbedmentError(
+            f"lay factor {NOT_ESTABLISHED}: the form gives {k_static:.4g} < 1 "
+            f"at the static embedment z = {lo:.6g} m")
+
+    def k_lay(z: float) -> float:
+        return max(1.0, _lay_factor_form(ei, qv(z) / z, t0))
+
     if qv(z_max) < k_lay(z_max) * w:
         raise PipeEmbedmentError(
             f"as-laid embedment {NOT_ESTABLISHED}: k_lay W exceeds the resistance "
