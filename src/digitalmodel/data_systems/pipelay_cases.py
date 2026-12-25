@@ -126,8 +126,13 @@ def load_pipelay_installation(
         stinger = row["stinger"]
         if (stinger["radius_m"] is None) != (stinger["curved_length_m"] is None):
             raise CatalogueValidationError("stinger radius and curved length are given together")
+        names = [support["name"] for support in row["support_types"]]
+        if len(names) != len(set(names)):
+            raise CatalogueValidationError("support type names must be unique within a row")
         if "support_path" in row:
             _check_support_path(row["support_path"], stinger)
+            if {s["support_type"] for s in row["support_path"]["supports"]} - set(names):
+                raise CatalogueValidationError("support path names a support type the row lacks")
         _check_line_sections(row["line_sections"], row["line_length_m"])
         result.append({**row, "contents_method": method, "citation": citation})
     if used != set(citations):
@@ -287,8 +292,9 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     station would be lost or the straight supports differ in type or offset.
     Stations the generator adds are listed in ``notes``.
 
-    Not carried: the support type's geometry (the generator defines the
-    named type with its default flat properties), and the direction of the
+    Not carried: the support type's geometry (held in the row's
+    ``support_types``; the generator defines the named type with its default
+    flat properties), and the direction of the
     z offset (the generator applies it vertically). Equivalence of the
     generated model with the source model is not established by this block.
 
@@ -350,7 +356,8 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
         "origin_orientation": [180, 0, 0],
     }
     notes.append("support type geometry is not carried: the generator defines "
-                 f"{first['support_type']!r} with its default flat properties")
+                 f"{first['support_type']!r} with its default flat properties; the "
+                 "source geometry is in the row's support_types")
     notes.append("z offsets are applied vertically by the generator; the source "
                  "offset direction is not checked here")
     return {"stinger": block, "notes": notes, "source": _source(row)}
