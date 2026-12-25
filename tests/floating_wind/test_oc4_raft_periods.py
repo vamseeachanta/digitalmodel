@@ -109,5 +109,15 @@ def test_recorded_file_matches_its_inputs():
     lin = script.linearisation_periods()
     raft = {row["dof"]: row["raft_period_s"] for row in record["periods"]}
     rows = script.compare({**raft, "sway": 1.0, "roll": 1.0}, decay, lin)
-    assert rows == record["periods"]
+    # Floats to 1e-12 relative, not bit for bit: the recorded values are the
+    # correctly rounded ones, and a reordering of the same formula in
+    # compare_periods may move the last bit. dof, keys and None fields stay exact.
+    assert len(rows) == len(record["periods"])
+    for row, recorded in zip(rows, record["periods"]):
+        assert row.keys() == recorded.keys()
+        for key, value in recorded.items():
+            if isinstance(value, float):
+                assert row[key] == pytest.approx(value, rel=1e-12, abs=0.0), (row["dof"], key)
+            else:
+                assert row[key] == value, (row["dof"], key)
     assert record["raft_version"] == script.RAFT_REQUIREMENT.split("==")[1]
