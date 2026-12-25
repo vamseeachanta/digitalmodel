@@ -28,6 +28,7 @@ import math
 import os
 import re
 import warnings
+from decimal import Decimal
 from typing import IO, Optional, Sequence, Union
 
 import numpy as np
@@ -55,15 +56,40 @@ OPTIONAL_NUMERIC_COLUMNS: tuple[str, ...] = ("age_yr", "effective_inspections")
 DEFAULT_CONDITION_EDGES: tuple[float, float, float, float] = (7.0, 6.0, 5.0, 4.0)
 
 
+def _checked_condition_edges(edges: Sequence[float]) -> tuple[float, ...]:
+    """Four finite edges in [0, 9], strictly descending, or ValueError.
+
+    Empty, short or ascending edges would map every rating, even 0 (failed),
+    to PoF 1, so a bad value would hide high risk.
+    """
+    if isinstance(edges, (str, bytes)):
+        raise TypeError(f"condition_edges must be a sequence of numbers, got {edges!r}")
+    arr = _v.finite_values("condition_edges", list(edges))
+    if arr.shape != (4,):
+        raise ValueError(f"condition_edges must hold 4 edges, got {list(edges)!r}")
+    if np.any((arr < 0.0) | (arr > 9.0)):
+        raise ValueError(f"condition_edges must lie in [0, 9], got {list(edges)!r}")
+    if np.any(np.diff(arr) >= 0):
+        raise ValueError(f"condition_edges must be strictly descending, got {list(edges)!r}")
+    return tuple(float(e) for e in arr)
+
+
 def condition_pof_category(
     rating: float, edges: Sequence[float] = DEFAULT_CONDITION_EDGES
 ) -> int:
-    """PoF category 1-5 from a 0-9 condition rating (9 best)."""
+    """PoF category 1-5 from a 0-9 condition rating (9 best).
+
+    ``edges`` are four finite, strictly descending values in [0, 9]; rating
+    >= edges[i] gives category i + 1, below the last edge 5. Fractional
+    ratings (an averaged rating such as 6.5) are accepted on purpose, though
+    NBI codes themselves are whole numbers.
+    """
+    checked = _checked_condition_edges(edges)
     value = _v.in_range("condition_rating", rating, 0.0, 9.0)
-    for i, edge in enumerate(edges):
+    for i, edge in enumerate(checked):
         if value >= edge:
             return i + 1
-    return len(edges) + 1
+    return len(checked) + 1
 
 
 def _edge_steps(name: str, value: object, edges: Sequence[float]) -> int:
@@ -213,6 +239,21 @@ def load_asset_register(
     return df
 
 
+def _missing_text(value: object) -> bool:
+    """True for None, NaN, pd.NA, NaT or blank text in a scalar cell."""
+    if isinstance(value, str):
+        return not value.strip()
+    try:
+        return bool(pd.isna(value))
+    except (TypeError, ValueError):  # array-like cell: not a scalar label
+        return False
+
+
+def _exact(value: float) -> Decimal:
+    """Decimal value of a float's shortest repr: 1.1 -> Decimal('1.1')."""
+    return Decimal(repr(float(value)))
+
+
 def prioritize_backlog(
     register_df: pd.DataFrame,
     *,
@@ -226,8 +267,14 @@ def prioritize_backlog(
 
     ``register_df`` needs :data:`REQUIRED_COLUMNS`. Raises ValueError naming
     missing columns, or naming the asset of a row with a NaN, infinite or
-    out-of-range value. ``budget=None`` funds every row; costs and budget
-    share one (caller-chosen) currency unit.
+    out-of-range value; a missing (None, NaN, NA or blank) ``asset_id`` is
+    refused naming the row index, a missing ``asset_class`` naming the
+    asset. ``consequence_class`` must be A-E or a finite whole number 1-5
+    (not a bool). ``condition_edges`` must be four finite, strictly
+    descending edges in [0, 9]. ``budget=None`` funds every row; costs and
+    budget share one (caller-chosen) currency unit. The budget test sums the
+    decimal values of the costs (shortest float repr), so costs 1.1 and 2.2
+    exactly fit a budget of 3.3.
 
     Non-empty ``age_edges`` / ``inspection_edges`` also need column
     ``age_yr`` / ``effective_inspections`` and step ``pof_category`` as in
@@ -241,14 +288,21 @@ def prioritize_backlog(
         raise ValueError(f"asset register is missing columns {missing}")
     if register_df.empty:
         raise ValueError("asset register has no rows")
-    cap = math.inf if budget is None else _v.non_negative("budget", budget)
+    cap = None if budget is None else _exact(_v.non_negative("budget", budget))
+    edges = _checked_condition_edges(condition_edges)
 
     rows = []
-    for _, rec in register_df.iterrows():
+    for index, rec in register_df.iterrows():
+        if _missing_text(rec["asset_id"]):
+            raise ValueError(f"row {index!r}: asset_id is missing, got {rec['asset_id']!r}")
         asset = str(rec["asset_id"])
+        if _missing_text(rec["asset_class"]):
+            raise ValueError(
+                f"asset {asset!r}: asset_class is missing, got {rec['asset_class']!r}"
+            )
         try:
             pof = adjusted_pof_category(
-                condition_pof_category(rec["condition_rating"], condition_edges),
+                condition_pof_category(rec["condition_rating"], edges),
                 age_yr=rec.get("age_yr"),
                 age_edges=age_edges,
                 effective_inspections=rec.get("effective_inspections"),
@@ -286,12 +340,14 @@ def prioritize_backlog(
         )
         .reset_index(drop=True)
     )
-    spent, funded, cumulative = 0.0, [], []
+    # Exact decimal sums: in floats 1.1 + 2.2 is 3.3000000000000003 > 3.3.
+    spent, funded, cumulative = Decimal(0), [], []
     for cost in out["est_cost"]:
-        fits = spent + cost <= cap
-        spent += cost if fits else 0.0
+        exact = _exact(cost)
+        fits = cap is None or spent + exact <= cap
+        spent += exact if fits else Decimal(0)
         funded.append(fits)
-        cumulative.append(spent)
+        cumulative.append(float(spent))
     out["funded"] = funded
     out["cumulative_funded_cost"] = cumulative
     out.insert(0, "rank", range(1, len(out) + 1))
