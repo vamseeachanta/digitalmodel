@@ -1,7 +1,10 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report (#7120)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report (#7120).
+
+Revision A covers screen.py; revision B adds pitting.py.
+"""
 
 import hashlib
 import importlib.util
@@ -59,12 +62,55 @@ def assert_oracle(data):
         assert point["z7_status"] == status(m - 0.1, 7.0, 7.75), m
 
 
+def assert_pitting_oracle(data):
+    """Revision B: pitting.py worked by hand on a 4 x 5 grid of 20 equal cells.
+
+    Representative 10.000 mm and pit threshold 0.9 give a 9.000 mm cutoff;
+    a cell is a pit below the cutoff, and 4-connected pit cells are one pit.
+    CSR renewal 8.000 mm, boundary 8.500 mm, uncertainty 0.200 mm.
+    """
+    p = data["pitting"]
+    expected = {
+        # case: (pit count, pitted cells, intensity %, class, minimum mm, lower bound mm, status)
+        "scattered": (1, 1, 5.0, "SCATTERED", 8.9, 8.7, "ACCEPT"),
+        "adjacent_at_limit": (1, 2, 10.0, "AT_OR_ABOVE_LIMIT", 8.9, 8.7, "NOT_EVALUATED"),
+        "diagonal_at_limit": (2, 2, 10.0, "AT_OR_ABOVE_LIMIT", 8.9, 8.7, "NOT_EVALUATED"),
+        "deep_pit": (1, 1, 5.0, "SCATTERED", 7.9, 7.7, "RENEW"),
+    }
+    assert set(p["cases"]) == set(expected)
+    for name, (count, cells, percent, label, minimum, lower, state) in expected.items():
+        f = p["cases"][name]
+        assert (f["pit_count"], f["pitted_cells"], f["total_cells"]) == (count, cells, 20), name
+        close(f["threshold_mm"], 9.0)
+        close(f["intensity_percent"], percent)
+        close(f["minimum_mm"], minimum)
+        close(f["lower_bound_mm"], lower)
+        assert (f["intensity_class"], f["status"]) == (label, state), name
+    # A grid missing for a measured element blocks a pitting pass.
+    assert p["missing_grid"] == {"status": "NOT_EVALUATED", "missing_grids": ["q"]}
+    # A 14.000 mm reading on a 12.000 mm plate: buckling refuses it, the
+    # local and pitting screens accept it (report finding F1).
+    assert p["over_nominal"] == {"local": "ACCEPT", "buckling": "NOT_EVALUATED",
+                                 "pitting": "ACCEPT"}
+
+
 def test_committed_results_match_hand_calculation():
-    assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_oracle(data)
+    assert_pitting_oracle(data)
 
 
 def test_api_replay_matches_hand_calculation():
-    assert_oracle(builder().calculate())
+    data = builder().calculate()
+    assert_oracle(data)
+    assert_pitting_oracle(data)
+
+
+def test_wrong_pitting_value_fails_oracle():
+    data = builder().calculate()
+    data["pitting"]["cases"]["scattered"]["intensity_percent"] += 0.001
+    with pytest.raises(AssertionError):
+        assert_pitting_oracle(data)
 
 
 def test_wrong_value_fails_oracle():
@@ -99,3 +145,9 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_report_does_not_claim_pitting_refuses_above_nominal():
+    """Revision A said pitting returned NOT_EVALUATED above nominal; it returns ACCEPT."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "the buckling and pitting checks return NOT_EVALUATED" not in text

@@ -8,6 +8,59 @@
       "uncertainty_mm": 0.2,
       "voluntary_mm": 1.0
     },
+    "pitting": {
+      "cells": {
+        "adjacent_at_limit": [
+          [
+            1,
+            1,
+            8.9
+          ],
+          [
+            1,
+            2,
+            8.9
+          ]
+        ],
+        "deep_pit": [
+          [
+            1,
+            1,
+            7.9
+          ]
+        ],
+        "diagonal_at_limit": [
+          [
+            0,
+            0,
+            8.9
+          ],
+          [
+            1,
+            1,
+            8.9
+          ]
+        ],
+        "scattered": [
+          [
+            1,
+            1,
+            8.9
+          ],
+          [
+            2,
+            3,
+            9.0
+          ]
+        ]
+      },
+      "columns": 5,
+      "over_nominal_mm": 14.0,
+      "pit_threshold_fraction": 0.9,
+      "representative_mm": 10.0,
+      "rows": 4,
+      "scattered_limit_fraction": 0.1
+    },
     "sweep_measured_mm": [
       7.0,
       7.5,
@@ -24,6 +77,67 @@
       "renewal_mm": 7.0,
       "substantial_fraction": 0.75,
       "uncertainty_mm": 0.1
+    }
+  },
+  "pitting": {
+    "cases": {
+      "adjacent_at_limit": {
+        "intensity_class": "AT_OR_ABOVE_LIMIT",
+        "intensity_percent": 10.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 1,
+        "pitted_cells": 2,
+        "reason": "At or above the selected scattered-pitting limit. Obtain survey review.",
+        "status": "NOT_EVALUATED",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "deep_pit": {
+        "intensity_class": "SCATTERED",
+        "intensity_percent": 5.0,
+        "lower_bound_mm": 7.7,
+        "minimum_mm": 7.9,
+        "pit_count": 1,
+        "pitted_cells": 1,
+        "status": "RENEW",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "diagonal_at_limit": {
+        "intensity_class": "AT_OR_ABOVE_LIMIT",
+        "intensity_percent": 10.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 2,
+        "pitted_cells": 2,
+        "reason": "At or above the selected scattered-pitting limit. Obtain survey review.",
+        "status": "NOT_EVALUATED",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "scattered": {
+        "intensity_class": "SCATTERED",
+        "intensity_percent": 5.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 1,
+        "pitted_cells": 1,
+        "status": "ACCEPT",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      }
+    },
+    "missing_grid": {
+      "missing_grids": [
+        "q"
+      ],
+      "status": "NOT_EVALUATED"
+    },
+    "over_nominal": {
+      "buckling": "NOT_EVALUATED",
+      "local": "ACCEPT",
+      "pitting": "ACCEPT"
     }
   },
   "sweep": [
