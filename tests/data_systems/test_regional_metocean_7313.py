@@ -89,3 +89,9 @@ def test_region_holds_no_extremes_and_says_why(catalogue, region_id):
                               catalogue=catalogue)
     reason = catalogue.regions[region_id]["not_established"]
     assert "extremes" in reason and "wave direction" in reason
+
+
+def test_catalogue_still_records_north_west_shelf_cyclone_extremes_as_open(catalogue):
+    # The Exmouth scatter does not establish cyclone extremes; the catalogue-level gap stays.
+    assert "North West Shelf cyclone extremes" in catalogue.not_established["asia_pacific_extremes"]
+    assert "tropical-cyclone extremes" in catalogue.regions["nw_australia_exmouth"]["not_established"]
