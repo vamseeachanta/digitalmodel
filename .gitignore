@@ -693,6 +693,14 @@ docs/reports/*
 !/docs/reports/modules/on_bottom_stability/results.json
 !/docs/reports/modules/on_bottom_stability/manifest.json
 
+# tank_gauging module report (#7998)
+!/docs/reports/modules/tank_gauging/
+/docs/reports/modules/tank_gauging/*
+!/docs/reports/modules/tank_gauging/README.md
+!/docs/reports/modules/tank_gauging/index.html
+!/docs/reports/modules/tank_gauging/changes.json
+!/docs/reports/modules/tank_gauging/results.json
+!/docs/reports/modules/tank_gauging/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -1048,6 +1056,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_tank_gauging_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
