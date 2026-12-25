@@ -78,7 +78,7 @@ NDBC_44008_2023 = (
 )
 
 DOTWA_ROTTNEST_02 = (
-    _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv.gz"
+    _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
 )
 
 # Bin widths of the catalogue rows. They are a counting choice of this

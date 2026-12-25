@@ -12,7 +12,6 @@ Comparators:
 from __future__ import annotations
 
 import csv
-import gzip
 import json
 
 import numpy as np
@@ -34,7 +33,7 @@ def row():
 
 
 def _pairs():
-    with gzip.open(DOTWA_ROTTNEST_02, "rt", encoding="utf-8", newline="") as handle:
+    with open(DOTWA_ROTTNEST_02, encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     return rows, [(float(r["hs_m"]), float(r["tp_s"])) for r in rows if r["hs_m"] and r["tp_s"]]
 
