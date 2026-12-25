@@ -67,10 +67,10 @@
       "status": "not_established",
       "function": null,
       "source_ids": ["byrne-2020-pisa"],
-      "locator": "springs: see rows pisa_cowden_clay_py, pisa_dunkirk_sand_py and the pisa_*_mt, pisa_*_hb, pisa_*_mb rows; the papers were not read in this run",
+      "locator": "springs: see rows pisa_cowden_clay_py, pisa_bothkennar_clay_py, pisa_dunkirk_sand_py and the pisa_*_mt, pisa_*_hb, pisa_*_mb rows; the papers were not read in this run",
       "constants": {},
       "required_inputs": [],
-      "gap": "not established as a separate method: the four PISA components are solved together through the pisa_cowden_clay_py and pisa_dunkirk_sand_py methods (soil.pisa_components 'all', the default); no comparison with a published field test or 3D finite element benchmark is made"
+      "gap": "not established as a separate method: the four PISA components are solved together through the pisa_cowden_clay_py, pisa_bothkennar_clay_py and pisa_dunkirk_sand_py methods (soil.pisa_components 'all', the default); no comparison with a published field test or 3D finite element benchmark is made"
     },
     {
       "id": "pisa_cowden_clay_py",
