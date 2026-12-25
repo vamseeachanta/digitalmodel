@@ -58,6 +58,29 @@
         "pretension_n": null
       },
       "gaps": "System mass (the basis aggregates components), chain nominal diameter, minimum breaking load and pretension are not given in the cited tables; not established."
+    },
+    {
+      "id": "nrel5-oc3-hywind",
+      "status": "cited",
+      "citation_id": "openfast-rtest-oc3-hywind",
+      "platform_type": "spar",
+      "turbine": "NREL 5 MW reference turbine",
+      "basis_file": "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml",
+      "builder": null,
+      "water_depth_m": 320.0,
+      "system_mass_kg": null,
+      "displacement_m3": 8029.21,
+      "mooring": {
+        "line_count": 3,
+        "line_type": "single homogeneous line per MAP input (volume-equivalent, delta connection not modelled)",
+        "nominal_diameter_m": null,
+        "mass_per_length_kg_m": 77.7066,
+        "axial_stiffness_n": 384243000.0,
+        "minimum_breaking_load_n": null,
+        "unstretched_length_m": 902.2,
+        "pretension_n": null
+      },
+      "gaps": "System mass (the model files give the platform mass, 7,466,330 kg, only), chain nominal diameter, minimum breaking load and pretension are not given in the cited model files; values from the definition report (Jonkman 2010, NREL/TP-500-47535) and an OrcaFlex builder are not established."
     }
   ]
 }
