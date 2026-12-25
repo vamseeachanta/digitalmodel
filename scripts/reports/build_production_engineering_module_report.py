@@ -23,6 +23,8 @@ TQS = f"{PACKAGE}/test_quality_scorer.py"
 NLF = f"{PACKAGE}/nonlinearity_flags.py"
 GIGO = f"{PACKAGE}/gigo_detector.py"
 RECON = f"{PACKAGE}/reconciliation_workflow.py"
+ECON = f"{PACKAGE}/marginal_well_economics.py"
+WORKFLOW = f"{PACKAGE}/workflow.py"
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -118,9 +120,25 @@ CHANGES = [{
         "three checks without the word acceptable. F28 (nonlinearity flags do not "
         "change the confidence) stays open."
     ),
+}, {
+    "revision": "J", "date": "2026-12-25",
+    "change": (
+        "Adds marginal_well_economics and workflow. Three synthetic wells give keep, "
+        "shut in and plug now, each NPV checked against the closed-form annuity, and "
+        "the month-1 price breakeven against its closed form; the workflow nodal route "
+        "reproduces the revision C operating point. Fixes F29 (a NaN price, "
+        "differential or discount rate gave NaN NPVs and still a decision), F30 (a NaN "
+        "or infinite workover cost and a NaN uplift were accepted) and F31 (the horizon "
+        "took True as one month) and F33 (the rationale counted the first negative "
+        "month as a month of positive cash). F32 (the workflow fills uncited fluid "
+        "and tubing defaults without recording them) stays open."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL, SELECTOR, PI_DIAG, TQS, NLF, GIGO, RECON,
+    ECON, WORKFLOW,
+    "tests/production_engineering/test_marginal_inputs_7109.py",
+    "tests/production_engineering/test_marginal_well_economics.py",
     "tests/production_engineering/test_reconciliation_inputs_7109.py",
     "tests/production_engineering/test_reconciliation_workflow.py",
     "tests/production_engineering/test_gigo_inputs_7109.py",
@@ -296,6 +314,43 @@ RECON_INVENTORY = {
     "ReconciliationWorkflow": ("ProductionTestRecord; IPR; tubing; fluid. The GIGO stage takes the test's flowing WHP [psi].",
                                "run: ReconciliationResult. Confidence is the scorer's, one step lower when the GIGO divergence is flagged; nonlinearity flags add recommendations only (F28). A Green result does not establish model validity."),
 }
+ECON_INVENTORY = {
+    "Decision": ("None.", "Enum: keep, workover, shut_in, plug_now."),
+    "WellCosts": ("Fixed opex [USD/month], variable opex [USD/bbl oil], water disposal [USD/bbl], annual carry [USD/yr], shut-in opex [USD/month], plugging cost and bond release [USD].",
+                  "Record; every value finite and ≥ 0."),
+    "WorkoverCase": ("Cost [USD], uplift [bopd], success probability [-], optional uplift decline [1/yr].",
+                     "Record; the probability scales the uplift, not the cost. NaN or infinite values are refused (F30)."),
+    "MarginalWellInput": ("Oil and water rates [bopd, bwpd], Arps decline [1/yr] and b [-], price and differential [USD/bbl], royalty, severance, WI [-], discount rate [1/yr], horizon [months], optional workover.",
+                          "Record; non-finite numbers and a non-integer horizon are refused (F29, F31)."),
+    "MonthlyCashflow": ("None.", "Record: month, oil rate and volume, net revenue, opex, net and discounted net cash [USD]."),
+    "WellEconomicsResult": ("None.", "Record: decision, rationale, the four NPVs [USD], economic limit [month], remaining oil [bbl], month-1 net cash, PV of the deferred P&A."),
+    "monthly_rate": ("Initial rate, decline [1/yr], b [-], month.", "Arps rate at month/12 years."),
+    "economic_limit_month": ("MarginalWellInput.", "First month with negative net operating cash, or None inside the horizon."),
+    "evaluate_well": ("MarginalWellInput.", "WellEconomicsResult: the option with the highest NPV; every branch ends with the well plugged. Keep is offered only with at least one cash-positive month."),
+    "price_breakeven": ("MarginalWellInput; bracket [USD/bbl] and tolerance.", "Benchmark price with month-1 net operating cash zero, by bisection; excludes P&A."),
+}
+WORKFLOW_INVENTORY = {
+    "ProductionEngineeringWorkflow": ("Engine config: basename nodal_analysis or vlp_correlations, or production.calculation nodal_analysis; reservoir [psi, bopd/psi], tubing [ft, in], fluid [°API, -, °F], surface WHP [psi], GOR [scf/bbl], water cut [-].",
+                                      "router: the config with the operating point or VLP curve and a JSON summary path. Missing fluid inputs and roughness are filled with uncited defaults (F32)."),
+}
+# Revision J: synthetic wells; not a field, lease or price deck.
+ECON_BASE = {"oil_price_usd_per_bbl": 70.0, "royalty_fraction": 0.125,
+             "discount_rate_per_yr": 0.10, "plugging_cost_usd": 30000.0}
+ECON_CASES = [
+    ["3 bopd, 12 months", {"oil_rate_bopd": 3.0, "fixed_opex_usd_per_month": 300.0,
+                           "shut_in_opex_usd_per_month": 0.0, "max_horizon_months": 12}],
+    ["0.5 bopd, 12 months", {"oil_rate_bopd": 0.5, "fixed_opex_usd_per_month": 1000.0,
+                             "shut_in_opex_usd_per_month": 200.0, "max_horizon_months": 12}],
+    ["0.5 bopd, 360 months", {"oil_rate_bopd": 0.5, "fixed_opex_usd_per_month": 1000.0,
+                              "shut_in_opex_usd_per_month": 500.0, "max_horizon_months": 360}],
+]
+ECON_REFUSALS = [
+    ["NaN oil price (F29)", "well", {"oil_price_usd_per_bbl": float("nan")}],
+    ["NaN discount rate (F29)", "well", {"discount_rate_per_yr": float("nan")}],
+    ["NaN workover cost (F30)", "workover", {"cost_usd": float("nan"), "uplift_bopd": 1.0}],
+    ["NaN workover uplift (F30)", "workover", {"cost_usd": 1.0, "uplift_bopd": float("nan")}],
+    ["horizon True (F31)", "well", {"max_horizon_months": True}],
+]
 # Revision H: synthetic test records against a linear IPR; not field tests.
 GIGO_BASE = {"well_id": "SYNTHETIC-1", "test_date": "2026-12-25", "well_type": "flowing",
              "duration_hours": 12.0, "flowing_wellhead_pressure_psi": 200.0,
@@ -407,7 +462,79 @@ def calculate():
     return {"inputs": i, "worked": worked, "sweep": sweep, "esp": calculate_esp(),
             "vlp": calculate_vlp(), "selector": calculate_selector(), "pi": calculate_pi(),
             "quality": calculate_quality(), "nonlinearity": calculate_nonlinearity(),
-            "gigo": calculate_gigo(), "reconciliation": calculate_reconciliation()}
+            "gigo": calculate_gigo(), "reconciliation": calculate_reconciliation(),
+            "economics": calculate_economics(), "workflow": calculate_workflow()}
+
+
+def _econ_well(fields):
+    from digitalmodel.production_engineering.marginal_well_economics import (
+        MarginalWellInput, WellCosts)
+
+    cost_names = ("fixed_opex_usd_per_month", "shut_in_opex_usd_per_month", "plugging_cost_usd")
+    costs = WellCosts(**{k: v for k, v in fields.items() if k in cost_names})
+    return MarginalWellInput(well_id="SYNTHETIC-1", costs=costs,
+                             **{k: v for k, v in fields.items() if k not in cost_names})
+
+
+def calculate_economics():
+    """Revision J: three synthetic wells, the price breakeven and the refusals."""
+    from digitalmodel.production_engineering.marginal_well_economics import (
+        WorkoverCase, evaluate_well, price_breakeven)
+
+    cases = []
+    for case, changes in ECON_CASES:
+        fields = {**ECON_BASE, **changes}
+        r = evaluate_well(_econ_well(fields))
+        cases.append({"case": case, "fields": fields, "decision": r.decision.value,
+                      "npv_keep_usd": r.npv_keep_usd, "npv_shut_in_usd": r.npv_shut_in_usd,
+                      "npv_plug_now_usd": r.npv_plug_now_usd,
+                      "keep_offered": bool(r.cashflows),
+                      "economic_limit_month": r.economic_limit_month,
+                      "remaining_oil_bbl": r.remaining_oil_bbl,
+                      "month1_net_cash_usd": r.monthly_net_operating_cash_usd,
+                      "pv_plugging_deferred_usd": r.pv_plugging_deferred_usd,
+                      "rationale": r.rationale})
+    breakeven = price_breakeven(_econ_well({**ECON_BASE, **ECON_CASES[0][1]}))
+    refusals = {}
+    for case, kind, changes in ECON_REFUSALS:
+        try:
+            if kind == "workover":
+                WorkoverCase(**changes)
+            else:
+                _econ_well({**ECON_BASE, **ECON_CASES[0][1], **changes})
+        except ValueError as exc:
+            refusals[case] = str(exc)
+        else:
+            raise RuntimeError(f"{case} was accepted")
+    return {"cases": cases, "breakeven_usd_per_bbl": breakeven, "breakeven_tolerance": 0.01,
+            "refusals": refusals}
+
+
+def calculate_workflow():
+    """Revision J: the engine nodal route against the revision C operating point."""
+    import tempfile
+
+    from digitalmodel.production_engineering.workflow import ProductionEngineeringWorkflow
+
+    v = INPUTS["vlp"]
+    # Vogel qmax = PI x Pr / 1.8, so PI = 2000 x 1.8 / 3000 = 1.2 bopd/psi.
+    pi = v["nodal_qmax_bopd"] * 1.8 / v["nodal_pr_psi"]
+    params = {"reservoir": {"reservoir_pressure_psi": v["nodal_pr_psi"],
+                            "bubble_point_psi": v["nodal_pr_psi"],
+                            "productivity_index_bopd_psi": pi, "ipr_model": "vogel"},
+              "tubing": {"depth_ft": v["depth_ft"], "tubing_id_in": v["tubing_id_in"],
+                         "roughness_in": v["roughness_in"]},
+              "fluid": {"oil_api": v["oil_api"], "gas_gravity": v["gas_gravity"],
+                        "temperature_f": v["temperature_f"]},
+              "surface": {"watercut": 1.0, "gor_scf_per_bbl": 0.0, "whp_psi": v["whp_psia"]}}
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = {"basename": "nodal_analysis", "nodal_analysis": params, "_config_dir_path": tmp}
+        out = ProductionEngineeringWorkflow().router(cfg)["nodal_analysis"]
+    point = out["operating_point"]
+    return {"pi_bopd_psi": pi, "ipr_model": out["ipr_model"], "q_bopd": point["q_bopd"],
+            "pwf_psi": point["pwf_psi"], "confidence": point["confidence"],
+            "inputs_not_used": [item["input"] if isinstance(item, dict) and "input" in item
+                                else item for item in out["inputs_not_used"]]}
 
 
 def calculate_reconciliation():
@@ -775,6 +902,19 @@ def render(data):
     g0, g1, g2 = gg["cases"]
     rc = data["reconciliation"]
     rc0, rc1, rc2 = rc["cases"]
+    ec = data["economics"]
+    ek, es, ep = ec["cases"]
+    wf = data["workflow"]
+    def keep_cell(r):
+        return f"{r['npv_keep_usd']:,.2f}" if r["keep_offered"] else "not offered"
+
+    ec_rows = "".join(
+        f"<tr><td>{esc(r['case'])}</td><td>{r['month1_net_cash_usd']:,.2f}</td>"
+        f"<td>{keep_cell(r)}</td><td>{r['npv_shut_in_usd']:,.2f}</td>"
+        f"<td>{r['npv_plug_now_usd']:,.2f}</td><td>{esc(r['decision'])}</td>"
+        f"<td>{esc(r['rationale'])}</td></tr>" for r in ec["cases"])
+    ec_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in ec["refusals"].items())
     rc_rows = "".join(
         f"<tr><td>{esc(r['case'])}</td><td>{r['qc_score']:.0f} {esc(r['qc_confidence'])}</td>"
         f"<td>{esc(', '.join(r['nonlinearity_flags']) or 'none')}</td>"
@@ -847,10 +987,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Revision G adds <code>nonlinearity_flags</code>. Three synthetic tests give the flags the five rules of section 4 predict: none for a 12 h flowing test, all five for a 10 h gas-lift test with 90 % water and a 0.60 injection variation, and high water cut alone for a 12 h ESP test at a water cut of exactly 0.80 [H, S]. The review found and fixed one defect. F19: the detector did not check the record, and a NaN compares False with every threshold, so a NaN duration or water rate and a negative flowing wellhead pressure were reported as clean (no flag), and a text well type raised KeyError. Such records are now refused with ValueError [S, T]. Two findings stay open. F20: the choke flag is raised when the separator-to-wellhead pressure ratio is above 0.528, which for an ideal gas with k = 1.4 is the subcritical side; a critical (choke-controlled) ratio of 0.25 gets no flag. F21: every threshold is a module constant without a cited source.</p>
 <p>Revision H adds <code>gigo_detector</code>, which compares the IPR rate at the traverse Pwf with the test oil rate and flags a divergence |q<sub>m</sub> − q<sub>t</sub>| / q<sub>m</sub> at or above 0.20. Against a linear IPR (Pr 3000 psi, PI 1.0 bopd/psi) and the revision C tubing, a 1000 bopd dead-oil test gives a model rate of {g0['model_rate_bopd']:.3f} bopd and a divergence of {g0['divergence']:.4f}, not flagged; the same test with 500 scf/bbl gives {g1['model_rate_bopd']:.3f} bopd and {g1['divergence']:.4f}, flagged with cause unknown; a 75 % water test with skin 3 is flagged with water cut change and scale or damage [H, S]. The review found and fixed three defects. F22: <code>compare</code> did not check the record, so an infinite end rate was accepted and a 0 psi static wellhead pressure raised ZeroDivisionError. F23: <code>gor or 500.0</code> replaced a measured GOR of 0 by 500 scf/bbl, so the matched dead-oil test was flagged at a divergence of {gg['f23_unfixed']['divergence']:.4f} (model {gg['f23_unfixed']['model_rate_bopd']:.3f} bopd). F24: a non-finite IPR rate gave a NaN divergence, which compares False with 0.20, and no flag. Each is now refused or corrected [S, T]. Two findings stay open: F25, the 500 scf/bbl placeholder for a test without oil, and F26, the uncited thresholds and the comparison basis.</p>
 <p>Revision I adds <code>reconciliation_workflow</code>, which runs the scorer, the nonlinearity flags and the model-to-test check on one record, takes the scorer's confidence one step lower when the divergence is flagged, and lists recommendations. The revision H dead-oil test scores {rc0['qc_score']:.0f} ({esc(rc0['qc_confidence'])}) with no flag and stays {esc(rc0['confidence'])}; the 500 scf/bbl test, flagged at a divergence of {rc2['divergence']:.4f}, falls from {esc(rc2['qc_confidence'])} to {esc(rc2['confidence'])} [H, S]. The review found and fixed one defect. F27: the choke and gas-lift nonlinearity flags had no recommendation, so the dead-oil test with a separator-to-wellhead ratio of {rc1['separator_ratio']:.3f} (flag choke_near_critical) received the closing line "Test data quality is acceptable. Model and test are consistent." Each flag now has its own line [S, T]. One finding stays open: F28, nonlinearity flags do not change the confidence, so that test stays {esc(rc1['confidence'])}.</p>
+<p>Revision J adds <code>marginal_well_economics</code> and <code>workflow</code>. Three synthetic wells (70 USD/bbl, royalty 0.125, 10 %/yr, P&amp;A 30 000 USD) give keep ({ek['npv_keep_usd']:,.2f} USD against {ek['npv_plug_now_usd']:,.2f} USD to plug now), shut in ({es['npv_shut_in_usd']:,.2f} USD) and plug now (shut in {ep['npv_shut_in_usd']:,.2f} USD), each NPV equal to the closed-form annuity of section 5; the month-1 price breakeven of the first well is {ec['breakeven_usd_per_bbl']:.4f} USD/bbl against 3.7548 USD/bbl in closed form, inside the 0.01 USD/bbl bisection tolerance [H, S]. The engine route <code>nodal_analysis</code> of <code>workflow</code> gives {wf['q_bopd']:.3f} bopd at {wf['pwf_psi']:.3f} psi, the revision C operating point [S]. The review found and fixed four defects. F29: a NaN oil price, price differential or discount rate gave NaN NPVs, and <code>evaluate_well</code> still returned a decision. F30: a NaN or infinite workover cost and a NaN uplift were accepted; a NaN uplift compares False with 0 and dropped out of the forecast. F31: the horizon took <code>True</code> as one month. F33: the rationale named the first negative month as a month of positive cash, so a well with no positive month read "1 months of positive cash remain". Each is now refused or corrected [S, T]. One finding stays open: F32, the workflow fills missing fluid inputs and tubing roughness with uncited defaults and does not record them.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Revision E adds <code>pi_diagnostics</code>. Revision F adds <code>test_quality_scorer</code>. Revision G adds <code>nonlinearity_flags</code>. Revision H adds <code>gigo_detector</code>. Revision I adds <code>reconciliation_workflow</code>. Out of scope, for follow-up reports: <code>marginal_well_economics</code> and <code>workflow</code>.</p>
+<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Revision E adds <code>pi_diagnostics</code>. Revision F adds <code>test_quality_scorer</code>. Revision G adds <code>nonlinearity_flags</code>. Revision H adds <code>gigo_detector</code>. Revision I adds <code>reconciliation_workflow</code>. Revision J adds <code>marginal_well_economics</code> and <code>workflow</code>, which completes the package.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, well or test record. Pressures share one datum; the module does not distinguish gauge from absolute [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -903,6 +1044,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Reconciliation (revision I).</b> Stage 1 scores the record (revision F), stage 2 flags it (revision G) and stage 3 compares the model and test rates at the test's flowing wellhead pressure (revision H). Stage 4 takes the scorer's confidence and lowers it one step (Green to Amber, Amber to Red) when the divergence is flagged; Red stays Red, and nonlinearity flags do not enter. Stage 5 adds one line per scorer flag, one per nonlinearity flag and one for a flagged divergence; with no flag of any kind it gives the single line "No QC, nonlinearity or model-to-test divergence flag was raised. Proceed with nodal analysis calibration." [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(RECON, RECON_INVENTORY)}</tbody></table>
 <p class="caption">Table 3g. Public names of <code>reconciliation_workflow.py</code>.</p>
+<p><b>Marginal well economics (revision J).</b> A month has 365.25 / 12 = 30.4375 days. Net revenue is oil volume × (price − differential) × WI × (1 − royalty) × (1 − severance); opex is (fixed + carry / 12 + variable × oil + disposal × water) × WI. The monthly discount rate is (1 + i)<sup>1/12</sup> − 1, applied at the end of each month. Keep: the discounted net cash up to the first negative month (the economic limit) less the P&amp;A, net of bond release, discounted to that month or to the horizon. Plug now: −P&amp;A × WI, undiscounted. Shut in: the discounted shut-in cost and carry to the horizon, then the discounted P&amp;A. Workover: the cost × WI, then keep with the probability-weighted uplift. The decision is the highest NPV; keep is offered only with at least one cash-positive month [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(ECON, ECON_INVENTORY)}</tbody></table>
+<p class="caption">Table 3h. Public names of <code>marginal_well_economics.py</code>.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(WORKFLOW, WORKFLOW_INVENTORY)}</tbody></table>
+<p class="caption">Table 3i. Public names of <code>workflow.py</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Linear at 1000 psi: 1.0 × (3000 − 1000) = 2000.0 bopd. Composite: q<sub>b</sub> = 1.0 × (3000 − 2000) = 1000.0 bopd; qmax = 1000 + 2000 / 1.8 = 2111.111 bopd. At 1000 psi, s = 0.5, Vogel factor 1 − 0.1 − 0.2 = 0.7, q = 1000 + 1111.111 × 0.7 = 1777.778 bopd. Inverse at 1500 bopd: factor = 500 / 1111.111 = 0.45, so 0.8 s² + 0.2 s − 0.55 = 0, s = (−0.2 + √1.80) / 1.6 = 0.713525, Pwf = 1427.051 psi; the API returns {w['composite_pwf_at_rate_psi']:.3f} psi, within its 0.1 psi tolerance [H, S].</p>
 <p>Vogel from the test: r<sub>t</sub> = 1200 / 2000 = 0.6, factor (0.4)(1.48) = 0.592, qmax = 800 / 0.592 = 1351.351 bopd. At 600 psi, r = 0.3, factor 1 − 0.06 − 0.072 = 0.868, q = 1172.973 bopd. Inverse at 1000 bopd: 0.8 r² + 0.2 r − 0.26 = 0, r = (−0.2 + √0.872) / 1.6 = 0.458631, Pwf = 917.262 psi [H].</p>
@@ -943,8 +1089,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Reconciliation (revision I).</b> No flag: the revision H dead-oil record (12 h, no rate endpoints, static 1000 psi, flowing 200 psi, separator 100 psi) scores 25 + 15 + 20 (drawdown 0.800 ≥ 0.05) + 15 (100 &lt; 160 psi) + 10 = {rc0['qc_score']:.0f}, {esc(rc0['qc_confidence'])}; 12 h ≥ 2 × 4 h, water cut 0, ratio 100 / 200 = {rc0['separator_ratio']:.3f} ≤ 0.528, no nonlinearity flag; divergence {rc0['divergence']:.4f} &lt; 0.20; confidence {esc(rc0['confidence'])} and the single no-flag line. Choke only: separator 120 psi, still below 160 psi, so the score stays {rc1['qc_score']:.0f}; ratio 120 / 200 = {rc1['separator_ratio']:.3f} &gt; 0.528 gives choke_near_critical; the divergence does not use the separator pressure and stays {rc1['divergence']:.4f}; confidence {esc(rc1['confidence'])} (F28) and the choke line alone (F27). Divergence: the revision H 500 scf/bbl record scores {rc2['qc_score']:.0f}, {esc(rc2['qc_confidence'])}, with no nonlinearity flag; divergence {rc2['divergence']:.4f} ≥ 0.20, so {esc(rc2['qc_confidence'])} becomes {esc(rc2['confidence'])} and the divergence line is the only recommendation [H, S].</p>
 <table><thead><tr><th>Case</th><th>QC score</th><th>Nonlinearity flags</th><th>Divergence</th><th>Confidence</th><th>Recommendations from the API</th></tr></thead><tbody>{rc_rows}</tbody></table>
 <p class="caption">Table 4k. <code>ReconciliationWorkflow.run</code> for the three synthetic tests; the record fields are in results.json.</p>
+<p><b>Marginal well economics (revision J).</b> Monthly rate r = 1.1<sup>1/12</sup> − 1 = 0.0079741; over n months the end-of-month annuity is a<sub>n</sub> = (1 − 1.1<sup>−n/12</sup>) / r, so a<sub>12</sub> = 11.4004 and a<sub>360</sub> = 118.2186. Well 1: 3 × 30.4375 = 91.3125 bbl a month at 70 × 0.875 = 61.25 USD/bbl gives 5592.89 USD, less 300 USD opex, {ek['month1_net_cash_usd']:,.2f} USD a month with no decline, so no economic limit in 12 months; keep = 5292.89 × 11.4004 − 30 000 / 1.1 = {ek['npv_keep_usd']:,.2f} USD; shut in with no idle cost = −30 000 / 1.1 = {ek['npv_shut_in_usd']:,.2f} USD; keep. Well 2: 0.5 × 30.4375 × 61.25 = 932.15 USD against 1000 USD opex gives {es['month1_net_cash_usd']:,.2f} USD in month 1, so keep is not offered; shut in = −200 × 11.4004 − 30 000 / 1.1 = {es['npv_shut_in_usd']:,.2f} USD, above −30 000 USD; shut in. Well 3: shut in = −500 × 118.2186 − 30 000 × 1.1<sup>−30</sup> = {ep['npv_shut_in_usd']:,.2f} USD, below −30 000 USD; plug now. Breakeven of well 1: 300 / (91.3125 × 0.875) = 3.7548 USD/bbl; the API gives {ec['breakeven_usd_per_bbl']:.4f} USD/bbl [H, S].</p>
+<table><thead><tr><th>Well</th><th>Month-1 net cash [USD]</th><th>NPV keep [USD]</th><th>NPV shut in [USD]</th><th>NPV plug now [USD]</th><th>Decision</th><th>Rationale from the API</th></tr></thead><tbody>{ec_rows}</tbody></table>
+<p class="caption">Table 4l. <code>evaluate_well</code> for the three synthetic wells; the inputs are in results.json.</p>
+<table><thead><tr><th>Invalid input (well 1 otherwise)</th><th>Refusal from the public API</th></tr></thead><tbody>{ec_refusal_rows}</tbody></table>
+<p class="caption">Table 4m. Marginal well economics refusals (ValueError, F29 to F31).</p>
+<p><b>Workflow (revision J).</b> The revision C nodal inputs go through <code>ProductionEngineeringWorkflow.router</code> with basename <code>nodal_analysis</code>: Vogel from a PI of 2000 × 1.8 / 3000 = {wf['pi_bopd_psi']:.1f} bopd/psi, so qmax = 2000 bopd, water cut 1.0, GOR 0, WHP 200 psi. The route returns {wf['q_bopd']:.6f} bopd at {wf['pwf_psi']:.6f} psi ({esc(wf['confidence'])}), equal to the direct <code>NodalSolver</code> point of revision C (<code>vlp.nodal</code> in results.json), and lists {esc(', '.join(wf['inputs_not_used']))} as supplied but not read [S].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; <code>test_pi_triage_inputs_7109.py</code> (F15, 12 failed, 1 passed) failed on the unfixed code; <code>test_quality_scorer_inputs_7109.py</code> (F16 and F17, 21 failed, 1 passed) failed on the unfixed code; <code>test_nonlinearity_inputs_7109.py</code> (F19, 13 failed, 2 passed) failed on the unfixed code; <code>test_gigo_inputs_7109.py</code> (F22 to F24, 6 failed) failed on the unfixed code; <code>test_reconciliation_inputs_7109.py</code> (F27, 3 failed) failed on the unfixed code, and the report test repeats the revision I confidence and recommendation lines from the stage rules of section 4, and the report test repeats the revision H divergence and causes from the rules of section 4, and the report test repeats the revision G flags from the rules of section 4, and the report test repeats the revision F credit sums from the criteria of section 4, and the report test repeats the revision E chain from the closed forms and checks each triage cause against the step order; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
+<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; <code>test_pi_triage_inputs_7109.py</code> (F15, 12 failed, 1 passed) failed on the unfixed code; <code>test_quality_scorer_inputs_7109.py</code> (F16 and F17, 21 failed, 1 passed) failed on the unfixed code; <code>test_nonlinearity_inputs_7109.py</code> (F19, 13 failed, 2 passed) failed on the unfixed code; <code>test_gigo_inputs_7109.py</code> (F22 to F24, 6 failed) failed on the unfixed code; <code>test_reconciliation_inputs_7109.py</code> (F27, 3 failed) failed on the unfixed code; <code>test_marginal_inputs_7109.py</code> (F29 to F31, 25 failed, 8 passed; F33, 2 failed) failed on the unfixed code, and the report test repeats the revision J NPVs from the closed-form annuity and the workflow point from revision C, and the report test repeats the revision I confidence and recommendation lines from the stage rules of section 4, and the report test repeats the revision H divergence and causes from the rules of section 4, and the report test repeats the revision G flags from the rules of section 4, and the report test repeats the revision F credit sums from the criteria of section 4, and the report test repeats the revision E chain from the closed forms and checks each triage cause against the step order; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Pwf [psi]</th><th>Linear [bopd]</th><th>Composite [bopd]</th><th>Fetkovich [bopd]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. IPR sweep for the undersaturated case (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi; Fetkovich C 1e-3, n 0.8).</p>
@@ -981,11 +1133,17 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F26, open (revision H).</b> The flag threshold 0.20 and the rule limits 0.60, 0.20, 0.03 and 0.25 are uncited module constants, as the module docstring states. The drawdown rule uses wellhead pressures. The model rate is the IPR rate at the traverse Pwf for the test liquid rate, not a nodal intersection, and it is compared with the oil rate whether the IPR describes oil or liquid; for a water-cut well the basis of the IPR decides the divergence. Each cause is a screening prompt; its physical basis is not established [S].</li>
 <li><b>F27, fixed (revision I).</b> <code>ReconciliationWorkflow</code> gave no recommendation for the nonlinearity flags choke_near_critical and gas_lift_instability. A test flagged only for the choke ratio (Table 4k) received the closing line "Test data quality is acceptable. Model and test are consistent. Proceed with nodal analysis calibration.", which contradicts the raised flag. Each flag now has its own line, and the closing line, given only when no flag of any kind is raised, names the three checks [S, T]. In a run the gas-lift flag (variation above 0.15) comes with the scorer's gas_lift_unstable flag (above 0.10), so only the choke flag reached the closing line.</li>
 <li><b>F28, open (revision I).</b> Nonlinearity flags add recommendations but do not change the confidence; the module comment said they were "handled in recommendations". A test with five nonlinearity flags and a Green score stays Green. Whether a flag, or several, should lower the confidence needs a decision with a cited basis [S].</li>
+<li><b>F29, fixed (revision J).</b> <code>MarginalWellInput</code> compared numbers with limits only, and NaN compares False with every limit. A NaN oil price, price differential or discount rate gave NaN NPVs, and <code>evaluate_well</code> still returned a decision (shut in or plug now). Non-finite numbers are now refused with ValueError (Table 4m) [S, T].</li>
+<li><b>F30, fixed (revision J).</b> <code>WorkoverCase</code> accepted a NaN or infinite cost and a NaN uplift. A NaN uplift compares False with 0, so the forecast dropped it without notice. Non-finite values and a negative uplift decline are now refused [S, T].</li>
+<li><b>F31, fixed (revision J).</b> The horizon took <code>True</code> as one month, and 12.5 months raised TypeError instead of ValueError. It must now be an integer of at least 1 [S, T].</li>
+<li><b>F32, open (revision J).</b> <code>workflow</code> fills a missing oil gravity (35 °API), gas gravity (0.65), temperature (150 °F), tubing roughness (0.0006 in) and water cut (0) without a cited source, and the summary does not record which values were filled. Refusing missing inputs or recording the defaults changes the config contract and needs a decision [S].</li>
+<li><b>F33, fixed (revision J).</b> The economic limit is the first month with negative cash, but the rationale named that month as positive: well 3 (Table 4l) read "1 months of positive cash remain" with no positive month. The rationale now gives limit − 1 months, or "no month of positive cash remains" [S, T].</li>
+<li><b>Economics limits.</b> Deterministic prices and costs, no taxes other than severance, no inflation or escalation, constant carry, end-of-month discounting, water rate held flat. Bond release is taken as refundable when it is given, a regulatory matter the module leaves to the caller. These are screening economics, not a reserve report [S].</li>
 <li><b>PI diagnostics limits.</b> Single-phase oil above the bubble point, a vertical well in a circular drainage area, no non-Darcy skin, as the module states. The Petroleum Production Systems example reproduced in <code>test_pi_diagnostics.py</code> is steady state; the pseudo-steady-state and skin cases here are checked by hand arithmetic only. Only the Pwf error is propagated; reservoir pressure and the rock and fluid inputs are held fixed [P, S].</li>
 <li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. F12 is recommended as a small change with its own test. F18 should be closed by a cited basis for each scorer constant, or by moving the constants to caller inputs as <code>pi_diagnostics</code> does for its tolerances. F20 needs a decision on whether the choke flag marks critical or near-critical subcritical flow; the rule and <code>test_nonlinearity_flags.py</code> should change together, with a cited critical ratio. F21 and F26 should be closed by a cited basis for each threshold. F25 needs a decision on a test without oil. F28 needs a decision on whether nonlinearity flags lower the confidence. Follow-up reports are recommended for the economics modules listed in section 2. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
+<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. F12 is recommended as a small change with its own test. F18 should be closed by a cited basis for each scorer constant, or by moving the constants to caller inputs as <code>pi_diagnostics</code> does for its tolerances. F20 needs a decision on whether the choke flag marks critical or near-critical subcritical flow; the rule and <code>test_nonlinearity_flags.py</code> should change together, with a cited critical ratio. F21 and F26 should be closed by a cited basis for each threshold. F25 needs a decision on a test without oil. F28 needs a decision on whether nonlinearity flags lower the confidence. F32 needs a decision on refusing missing workflow inputs or recording the defaults it applies. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -1029,7 +1187,12 @@ refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
 non-finite model rate is refused instead of reported unflagged). Revision I
 adds the reconciliation workflow (`reconciliation_workflow.py`) checked against
 its stage rules, with fix F27 (the choke and gas-lift nonlinearity flags get a
-recommendation instead of the closing "proceed" line).
+recommendation instead of the closing "proceed" line). Revision J adds the
+marginal well economics (`marginal_well_economics.py`) worked by hand and the
+engine route (`workflow.py`) against the revision C nodal point, with fixes F29
+(non-finite prices and discount rates are refused instead of giving NaN NPVs and
+a decision), F30 (invalid workover inputs are refused), F31 (the horizon must be
+an integer) and F33 (the rationale counts the positive months correctly).
 
 Rebuild from the repository root:
 
