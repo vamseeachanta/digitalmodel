@@ -381,10 +381,18 @@ PRINTED_SI_REL_TOL = 5e-3
 def _check_scr_design_basis(row: dict[str, Any]) -> None:
     """Checks for a published SCR design-basis row (#7289).
 
-    The SI values equal the imperial primary values times the exact unit
-    definitions; the wall is less than half the OD; the SI values printed in
-    the source agree with them within ``PRINTED_SI_REL_TOL``.
+    Report rows (no ``kind``): the SI values equal the imperial primary
+    values times the exact unit definitions; the wall is less than half the
+    OD; the SI values printed in the source agree with them within
+    ``PRINTED_SI_REL_TOL``. Paper rows (``kind`` ``si_paper_design_basis``)
+    hold SI values as printed and a nominal size, not an OD: the wall in m
+    equals the printed wall in mm times 0.001.
     """
+    if row.get("kind") == "si_paper_design_basis":
+        if not math.isclose(row["wall_thickness_m"], row["wall_thickness_mm"] * 1e-3,
+                            rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
+            raise CatalogueValidationError("wall_thickness_m must equal wall_thickness_mm x 0.001")
+        return
     pairs = (
         ("od_m", "od_in", INCH_M, "inch"),
         ("wall_thickness_m", "wall_thickness_in", INCH_M, "inch"),
@@ -683,9 +691,11 @@ def load_scr_design_bases(
 ) -> list[dict[str, Any]]:
     """Load published SCR case-study design bases from a catalogue directory (#7289).
 
-    Each row holds the host, region, riser type, service, water depth, OD and
-    wall of one published case study, imperial primary values with their SI
-    equivalents, and the SI values as the source printed them;
+    Each report row holds the host, region, riser type, service, water depth,
+    OD and wall of one published case study, imperial primary values with
+    their SI equivalents, and the SI values as the source printed them. Each
+    paper row (``kind`` ``si_paper_design_basis``) holds SI values as printed,
+    a nominal size and no OD;
     ``_check_scr_design_basis`` gives the checks applied. The rows are not
     full model inputs: :func:`digitalmodel.data_systems.scr_cases.cited_design_basis_ranges`
     reads cited parametric ranges from them.
