@@ -63,6 +63,28 @@
       "pi_bopd_psi": 1.0,
       "pr_psi": 3000.0
     },
+    "vlp": {
+      "curve_rates_bopd": [
+        0.0,
+        250.0,
+        500.0,
+        1000.0,
+        1500.0,
+        2000.0
+      ],
+      "depth_ft": 5000.0,
+      "gas_gor_scf_bbl": 500.0,
+      "gas_gravity": 0.65,
+      "green_score": 85.0,
+      "nodal_pr_psi": 3000.0,
+      "nodal_qmax_bopd": 2000.0,
+      "oil_api": 35.0,
+      "rate_bopd": 1000.0,
+      "roughness_in": 0.0006,
+      "temperature_f": 150.0,
+      "tubing_id_in": 2.441,
+      "whp_psia": 200.0
+    },
     "vogel_eval_psi": 600.0,
     "vogel_inverse_rate_bopd": 1000.0
   },
@@ -110,6 +132,56 @@
       "pwf_psi": 3000.0
     }
   ],
+  "vlp": {
+    "aliases_equal": true,
+    "curve": [
+      {
+        "pwf_psi": 2366.6689097825215,
+        "q_bopd": 0.0
+      },
+      {
+        "pwf_psi": 2368.2744163263255,
+        "q_bopd": 250.0
+      },
+      {
+        "pwf_psi": 2371.9481194806576,
+        "q_bopd": 500.0
+      },
+      {
+        "pwf_psi": 2384.4054458101136,
+        "q_bopd": 1000.0
+      },
+      {
+        "pwf_psi": 2403.0577541016696,
+        "q_bopd": 1500.0
+      },
+      {
+        "pwf_psi": 2427.528020800565,
+        "q_bopd": 2000.0
+      }
+    ],
+    "gas_pwf_psi": 1257.4046970339627,
+    "nodal": {
+      "confidence": "Amber",
+      "ipr_pwf_psi": 2375.6804501345023,
+      "pwf_psi": 2375.680193401996,
+      "q_bopd": 679.89014422184,
+      "q_high_bopd": 781.873665855116,
+      "q_low_bopd": 577.906622588564,
+      "q_uncertainty_fraction": 0.15
+    },
+    "nodal_green": {
+      "confidence": "Green",
+      "ipr_pwf_psi": 2375.6804501345023,
+      "pwf_psi": 2375.680193401996,
+      "q_bopd": 679.89014422184,
+      "q_high_bopd": 713.8846514329321,
+      "q_low_bopd": 645.895637010748,
+      "q_uncertainty_fraction": 0.05
+    },
+    "water_pwf_psi": 2384.4054458101136,
+    "water_static_psi": 2366.6666666666665
+  },
   "worked": {
     "composite_aof_bopd": 2111.1111111111113,
     "composite_pwf_at_rate_psi": 1427.075576398025,
