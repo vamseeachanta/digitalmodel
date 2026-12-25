@@ -1,0 +1,272 @@
+{
+  "inputs": {
+    "f1_counterexample": {
+      "depth_m": [
+        0.0,
+        1.0,
+        3.0,
+        4.0
+      ],
+      "flag": [
+        false,
+        true,
+        false,
+        false
+      ]
+    },
+    "f2_counterexample": {
+      "depth_m": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "facies": [
+        "A",
+        "A",
+        null,
+        "A",
+        "A"
+      ]
+    },
+    "log": {
+      "depth_m": [
+        1000.0,
+        1001.0,
+        1002.0,
+        1004.0,
+        1006.0,
+        1007.0,
+        1008.0
+      ],
+      "porosity": [
+        0.08,
+        0.15,
+        0.2,
+        0.18,
+        0.12,
+        0.09,
+        0.22
+      ],
+      "sw": [
+        0.7,
+        0.5,
+        0.3,
+        0.4,
+        0.7,
+        0.5,
+        0.35
+      ],
+      "vsh": [
+        0.5,
+        0.3,
+        0.1,
+        0.2,
+        0.3,
+        0.6,
+        0.2
+      ]
+    },
+    "phi_min_sweep": [
+      0.08,
+      0.1,
+      0.12,
+      0.15,
+      0.18,
+      0.2,
+      0.25
+    ],
+    "rf_primary": 0.22,
+    "rf_secondary": 0.3,
+    "tops_m": {
+      "W1": {
+        "A": 1000.0,
+        "B": 1040.0,
+        "C": 1100.0
+      },
+      "W2": {
+        "A": 1010.0,
+        "B": 1060.0,
+        "C": 1115.0
+      },
+      "W3": {
+        "A": 1020.0,
+        "B": 1080.0
+      }
+    },
+    "volumetric": {
+      "area_acres": 1000.0,
+      "formation_volume_factor": 1.2,
+      "net_pay_ft": 50.0,
+      "oil_saturation": 0.75,
+      "porosity": 0.2
+    },
+    "well_x_m": {
+      "W1": 0.0,
+      "W2": 1000.0,
+      "W3": 2000.0
+    }
+  },
+  "phi_min_sweep": [
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.184,
+      "mean_sw_pay": 0.385,
+      "net": 6.5,
+      "net_to_gross": 0.8125,
+      "pay": 5.0,
+      "pay_to_gross": 0.625,
+      "phi_min": 0.08
+    },
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.184,
+      "mean_sw_pay": 0.385,
+      "net": 6.5,
+      "net_to_gross": 0.8125,
+      "pay": 5.0,
+      "pay_to_gross": 0.625,
+      "phi_min": 0.1
+    },
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.184,
+      "mean_sw_pay": 0.385,
+      "net": 6.5,
+      "net_to_gross": 0.8125,
+      "pay": 5.0,
+      "pay_to_gross": 0.625,
+      "phi_min": 0.12
+    },
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.184,
+      "mean_sw_pay": 0.385,
+      "net": 5.0,
+      "net_to_gross": 0.625,
+      "pay": 5.0,
+      "pay_to_gross": 0.625,
+      "phi_min": 0.15
+    },
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.1925,
+      "mean_sw_pay": 0.35625,
+      "net": 4.0,
+      "net_to_gross": 0.5,
+      "pay": 4.0,
+      "pay_to_gross": 0.5,
+      "phi_min": 0.18
+    },
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.20500000000000002,
+      "mean_sw_pay": 0.3125,
+      "net": 2.0,
+      "net_to_gross": 0.25,
+      "pay": 2.0,
+      "pay_to_gross": 0.25,
+      "phi_min": 0.2
+    },
+    {
+      "gross": 8.0,
+      "mean_porosity_pay": null,
+      "mean_sw_pay": null,
+      "net": 0.0,
+      "net_to_gross": 0.0,
+      "pay": 0.0,
+      "pay_to_gross": 0.0,
+      "phi_min": 0.25
+    }
+  ],
+  "worked": {
+    "check_order": [],
+    "f1_pay_zones": [
+      {
+        "base": 2.0,
+        "thickness": 1.5,
+        "top": 0.5
+      }
+    ],
+    "f2_beds": {
+      "A": {
+        "beds": 1.0,
+        "max": 3.0,
+        "mean": 3.0,
+        "total": 3.0
+      }
+    },
+    "incremental_stb": 3878999.9999999995,
+    "isochores_m": {
+      "W1": {
+        "A-B": 40.0,
+        "B-C": 60.0
+      },
+      "W2": {
+        "A-B": 50.0,
+        "B-C": 55.0
+      },
+      "W3": {
+        "A-B": 60.0,
+        "B-C": null
+      }
+    },
+    "net_flag": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+    ],
+    "ooip_stb": 48487500.0,
+    "pay_flag": [
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+    ],
+    "pay_zones": [
+      {
+        "base": 1005.0,
+        "thickness": 4.5,
+        "top": 1000.5
+      },
+      {
+        "base": 1008.0,
+        "thickness": 0.5,
+        "top": 1007.5
+      }
+    ],
+    "recoverable_primary_stb": 10667250.0,
+    "recoverable_secondary_stb": 14546250.0,
+    "sample_thickness_m": [
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      1.5,
+      1.0,
+      0.5
+    ],
+    "summary": {
+      "gross": 8.0,
+      "mean_porosity_pay": 0.184,
+      "mean_sw_pay": 0.385,
+      "net": 6.5,
+      "net_to_gross": 0.8125,
+      "pay": 5.0,
+      "pay_to_gross": 0.625
+    },
+    "trend_a_b": {
+      "intercept": 39.99999999999999,
+      "n": 3,
+      "slope": 0.010000000000000009
+    }
+  }
+}

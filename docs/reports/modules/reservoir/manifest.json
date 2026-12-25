@@ -1,0 +1,24 @@
+{
+  "artifacts": {
+    "README.md": "d208b257128bf4a945c89ce5cceead29d79e9951db8ad790bb79950753ce4144",
+    "changes.json": "4c57e90d1e107eaf866bab27322cff2eef439ef0d3c7057cb905dfb78a706863",
+    "index.html": "9e7554e5c111d7699755bbe332c14aa2f5dc9a8780b4886bd3f3211bd1fcd085",
+    "results.json": "02508c32e57e72d7d3e59d96920f1c733e6922423814cbfa80b8b3ad93c4b6bd"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_reservoir_module_report.py": "346a11ddb82933cc41b0311aeee5021aae00fbb1a5f51ec131b02db5a2abd371",
+    "src/digitalmodel/reservoir/__init__.py": "1479e966e408017977ec0287e40f857e14e85fa8640b285d1de35a70f138d662",
+    "src/digitalmodel/reservoir/cutoffs.py": "1ed8b0a9002b6841ad37ebfbb857f4a34dbbc5764df0376a32d10b800c0df3e1",
+    "src/digitalmodel/reservoir/facies_analysis.py": "b339b9ad53f89214940285dda656987c61f1e0ea0aac12d5b67c574710609eb1",
+    "src/digitalmodel/reservoir/stratigraphic.py": "e21bbbb5097b173249913f632a77e5691adf9e9adcefddb65a5a2f718f56d72a",
+    "src/digitalmodel/reservoir/volumetrics.py": "1f7224e1fd59f245e67009f4efdd987599cc95ad8a1ed5ad099378bdb42fce6e",
+    "src/digitalmodel/reservoir/well_correlation.py": "34c94b422cef2b9d2c6d9df5a570b196f3087146156486dbb5a39a3932923a2d",
+    "tests/reporting/test_reservoir_module_report.py": "78735fd0cbd3530b33dae024939ecb7e95c6c30ed0b080292e0fde120d2b37f8",
+    "tests/reservoir/test_reservoir_expansion.py": "383069697eb8ad071a35f70f898c9f526ff2d9d4c69e5efaa61dec32e441a4e0",
+    "tests/reservoir/test_volumetrics.py": "9788ef8151ab0ae1706207c7c906d8135bf43929ca6eef65862d3744b67a8864"
+  }
+}

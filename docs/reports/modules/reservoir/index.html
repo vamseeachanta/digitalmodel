@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reservoir module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Reservoir module report</h1>
+<p>Volumetric oil in place and recovery, petrophysical cutoffs, facies statistics and formation-top correlation; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic volumetric case (1,000 acre, 50 ft net pay, porosity 0.20, So 0.75, Boi 1.2 rb/STB) the OOIP is 48,487,500 STB; raising the recovery factor from 0.22 to 0.30 adds 3,879,000 STB [H]. On the unevenly sampled synthetic log the default cutoffs (porosity 0.10, Vsh 0.40, Sw 0.60) give 8.000 m gross, 6.500 m net and 5.000 m pay, N/G 0.8125 [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: <code>pay_zones</code> placed zone edges at d &plusmn; dz/2, which is not the sample midpoint where spacing is uneven. Depths 0, 1, 3 and 4 m with the 1 m sample flagged gave 0.25 to 1.75 m; the edges are now 0.500 to 2.000 m. Zone thickness was right; zone positions were shifted. Four further findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, hand-calculated worked example (volumetric OOIP and recovery, petrophysical cutoffs on an unevenly sampled log, formation-top isochores and thickness trend) and a porosity-cutoff sweep. pay_zones placed zone edges at d +/- dz/2, which is not the sample midpoint when spacing is uneven (depths 0, 1, 3, 4 m, the 1 m sample flagged: 0.25 to 1.75 m instead of 0.5 to 2.0 m); edges now come from the midpoints used by sample_thickness.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/reservoir</code> gives the volumetric OOIP in field units with recovery-factor arithmetic, porosity, Vsh and Sw cutoffs on depth-sampled logs, facies proportions and bed statistics, formation-top isochores with datum flattening and a thickness trend, and multi-well log plots [S]. The knowledge pack <a href="../../../../src/digitalmodel/reservoir/docs/agent-pack.md">agent-pack.md</a> records the volumetric contract [D]. This report covers the module-level public names of the five modules (the package has no <code>__all__</code>), one worked example and a porosity-cutoff sweep. The plots are listed but not evaluated. The separate <code>marine_ops/reservoir</code> package is outside this report.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The volumetric case is the one in <code>tests/reservoir/test_volumetrics.py</code> [T]. The cutoff defaults are the function defaults [S]; they are screening values, not values from a cited standard or a field study.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Area; net pay</td><td>1,000; 50</td><td>acre; ft</td><td>[H]</td></tr>
+<tr><td>Porosity; So; Boi</td><td>0.20; 0.75; 1.2</td><td>-; -; rb/STB</td><td>[H]</td></tr>
+<tr><td>Recovery factor, primary; secondary</td><td>0.22; 0.30</td><td>-</td><td>[H]</td></tr>
+<tr><td>Barrels per acre-foot</td><td>7,758</td><td>bbl/acre-ft</td><td>[S] 43,560 ft&sup3; / 5.615 ft&sup3;/bbl = 7,757.79, rounded</td></tr>
+<tr><td>Cutoffs: porosity; Vsh; Sw</td><td>0.10; 0.40; 0.60</td><td>-</td><td>[S] function defaults</td></tr>
+<tr><td>Log depths</td><td>1000, 1001, 1002, 1004, 1006, 1007, 1008</td><td>m</td><td>[H]; uneven spacing</td></tr>
+<tr><td>Tops A, B, C: W1; W2; W3</td><td>1000, 1040, 1100; 1010, 1060, 1115; 1020, 1080, not picked</td><td>m</td><td>[H]</td></tr>
+<tr><td>Well coordinate W1; W2; W3</td><td>0; 1,000; 2,000</td><td>m</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>OOIP = 7758 A h &phi; S<sub>o</sub> / B<sub>oi</sub> [STB]; recoverable = OOIP &times; RF; incremental = OOIP (RF<sub>to</sub> - RF<sub>from</sub>). Sample thickness is the distance between the midpoints of neighbouring depths, the first and last samples bounded by the end depths. Net: &phi; &ge; &phi;<sub>min</sub> and V<sub>sh</sub> &le; V<sub>sh,max</sub>; pay adds S<sub>w</sub> &le; S<sub>w,max</sub>; a NaN value fails. N/G = &Sigma; dz<sub>net</sub> / &Sigma; dz. Pay porosity and S<sub>w</sub> are thickness-weighted. Isochore = top<sub>i+1</sub> - top<sub>i</sub>; the trend is a least-squares line of isochore against well coordinate [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>volumetrics.BBL_PER_ACRE_FT</code></td><td>-</td><td>7758 bbl per acre-ft (43,560 ft3 / 5.615 ft3/bbl, rounded). [S]</td></tr><tr><td><code>volumetrics.VolumetricInputs</code></td><td>Area [acre]; net pay [ft]; porosity [-]; So [-]; Boi [rb/STB].</td><td>Input record. [S]</td></tr><tr><td><code>volumetrics.ooip_stb</code></td><td>VolumetricInputs.</td><td>OOIP [STB] = 7758 A h phi So / Boi; ValueError outside the ranges. [S]</td></tr><tr><td><code>volumetrics.recoverable_stb</code></td><td>OOIP [STB]; recovery factor [-].</td><td>Recoverable oil [STB]. [S]</td></tr><tr><td><code>volumetrics.incremental_recovery_stb</code></td><td>OOIP [STB]; RF from, RF to [-].</td><td>OOIP x (RF to - RF from) [STB]; negative when RF falls (F3). [S]</td></tr><tr><td><code>cutoffs.sample_thickness</code></td><td>Depth, strictly increasing [length].</td><td>Per-sample thickness between midpoints [length]. [S]</td></tr><tr><td><code>cutoffs.net_flag</code></td><td>Porosity [-]; Vsh [-]; phi_min 0.10; vsh_max 0.40.</td><td>Net-reservoir flag; NaN fails. [S]</td></tr><tr><td><code>cutoffs.pay_flag</code></td><td>Porosity; Sw; Vsh [-]; phi_min 0.10; sw_max 0.60; vsh_max 0.40.</td><td>Net-pay flag; NaN fails. [S]</td></tr><tr><td><code>cutoffs.net_to_gross</code></td><td>Depth; flag.</td><td>Flagged thickness / gross thickness [-]. [S]</td></tr><tr><td><code>cutoffs.pay_zones</code></td><td>Depth; flag; minimum thickness.</td><td>Contiguous intervals: top, base, thickness [length]. [S]</td></tr><tr><td><code>cutoffs.cutoff_summary</code></td><td>Depth; porosity; Sw; Vsh; cutoffs.</td><td>Gross, net, pay [length], N/G, pay/gross and thickness-weighted pay porosity and Sw. [S]</td></tr><tr><td><code>facies_analysis.facies_proportions</code></td><td>Depth; facies codes; weighting.</td><td>Facies fraction over valid samples; sums to 1. [S]</td></tr><tr><td><code>facies_analysis.proportions_by_group</code></td><td>{well: (depth, facies)}.</td><td>Facies thickness fraction per well. [S]</td></tr><tr><td><code>facies_analysis.proportions_by_zone</code></td><td>Depth; facies; zone tops.</td><td>Facies thickness fraction per zone. [S]</td></tr><tr><td><code>facies_analysis.facies_thickness_stats</code></td><td>Depth; facies.</td><td>Bed count, total, mean and maximum bed thickness per facies (F2). [S]</td></tr><tr><td><code>facies_analysis.transition_matrix</code></td><td>Facies sequence.</td><td>Vertical transition counts or row probabilities. [S]</td></tr><tr><td><code>well_correlation.Tops</code></td><td>-</td><td>Type alias {well: {formation: depth}}. [S]</td></tr><tr><td><code>well_correlation.tops_table</code></td><td>Tops; formation order.</td><td>Wells x formations depth table; missing picks NaN. [S]</td></tr><tr><td><code>well_correlation.check_order</code></td><td>Tops table.</td><td>(well, upper, lower) where a deeper formation is picked shallower. [S]</td></tr><tr><td><code>well_correlation.isochores</code></td><td>Tops table.</td><td>Zone thickness top to next top; NaN for a missing pick. [S]</td></tr><tr><td><code>well_correlation.flatten_on_datum</code></td><td>Tops table; datum formation.</td><td>Depths relative to the datum top. [S]</td></tr><tr><td><code>well_correlation.thickness_trend</code></td><td>Tops table; well coordinate; upper; lower.</td><td>Least-squares slope, intercept and well count. [S]</td></tr><tr><td><code>well_correlation.plot_correlation</code></td><td>Tops table; datum.</td><td>Matplotlib axes; plot, not evaluated. [S]</td></tr><tr><td><code>stratigraphic.REQUIRED_LOG_COLUMNS</code></td><td>-</td><td>Log columns the plots require. [S]</td></tr><tr><td><code>stratigraphic.REQUIRED_TOPS_COLUMNS</code></td><td>-</td><td>Tops columns the plots require. [S]</td></tr><tr><td><code>stratigraphic.plot_gr_track</code></td><td>Log frame; axes.</td><td>Gamma-ray track; plot, not evaluated. [S]</td></tr><tr><td><code>stratigraphic.plot_rt_track</code></td><td>Log frame; axes.</td><td>Resistivity track; plot, not evaluated. [S]</td></tr><tr><td><code>stratigraphic.plot_rhob_nphi_track</code></td><td>Log frame; axes.</td><td>Density-neutron track; plot, not evaluated. [S]</td></tr><tr><td><code>stratigraphic.plot_facies_track</code></td><td>Log frame; axes.</td><td>Facies track; plot, not evaluated. [S]</td></tr><tr><td><code>stratigraphic.create_cross_section</code></td><td>Logs; tops; wells.</td><td>Multi-well figure; plot, not evaluated. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Module-level public names of the package.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Volumetrics: OOIP = 7758 &times; 1000 &times; 50 &times; 0.20 &times; 0.75 / 1.2 = 58,185,000 / 1.2 = 48,487,500 STB. Recoverable at RF 0.22: 10,667,250 STB; at RF 0.30: 14,546,250 STB; incremental 48,487,500 &times; 0.08 = 3,879,000 STB [H].</p>
+<p>Cutoffs: midpoint edges 1000, 1000.5, 1001.5, 1003, 1005, 1006.5, 1007.5 and 1008 m give dz = 0.5, 1.0, 1.5, 2.0, 1.5, 1.0 and 0.5 m; gross 8.000 m. Net excludes 1000 m (porosity 0.08) and 1007 m (porosity 0.09): 1.0 + 1.5 + 2.0 + 1.5 + 0.5 = 6.500 m, N/G 6.5 / 8 = 0.8125. Pay also excludes 1006 m (Sw 0.70): 1.0 + 1.5 + 2.0 + 0.5 = 5.000 m, pay/gross 0.6250. Pay porosity (0.15 &times; 1.0 + 0.20 &times; 1.5 + 0.18 &times; 2.0 + 0.22 &times; 0.5) / 5 = 0.92 / 5 = 0.1840; pay Sw 1.925 / 5 = 0.3850 [H].</p>
+<table><thead><tr><th>Depth [m]</th><th>dz [m]</th><th>Porosity [-]</th><th>Sw [-]</th><th>Vsh [-]</th><th>Net</th><th>Pay</th></tr></thead><tbody><tr><td>1000.0</td><td>0.500</td><td>0.08</td><td>0.70</td><td>0.50</td><td>no</td><td>no</td></tr><tr><td>1001.0</td><td>1.000</td><td>0.15</td><td>0.50</td><td>0.30</td><td>yes</td><td>yes</td></tr><tr><td>1002.0</td><td>1.500</td><td>0.20</td><td>0.30</td><td>0.10</td><td>yes</td><td>yes</td></tr><tr><td>1004.0</td><td>2.000</td><td>0.18</td><td>0.40</td><td>0.20</td><td>yes</td><td>yes</td></tr><tr><td>1006.0</td><td>1.500</td><td>0.12</td><td>0.70</td><td>0.30</td><td>yes</td><td>no</td></tr><tr><td>1007.0</td><td>1.000</td><td>0.09</td><td>0.50</td><td>0.60</td><td>no</td><td>no</td></tr><tr><td>1008.0</td><td>0.500</td><td>0.22</td><td>0.35</td><td>0.20</td><td>yes</td><td>yes</td></tr></tbody></table>
+<p class="caption">Table 4. Synthetic log, sample thickness and flags from the public API.</p>
+<table><thead><tr><th>Top [m]</th><th>Base [m]</th><th>Thickness [m]</th></tr></thead><tbody><tr><td>1000.500</td><td>1005.000</td><td>4.500</td></tr><tr><td>1007.500</td><td>1008.000</td><td>0.500</td></tr></tbody></table>
+<p class="caption">Table 5. Pay zones: 1000.5 to 1005 m (4.5 m) and 1007.5 to 1008 m (0.5 m) by hand [H]; sum 5.000 m, equal to the pay thickness.</p>
+<p>Correlation: isochore A-B is 40, 50 and 60 m in W1, W2 and W3; B-C is 60 and 55 m in W1 and W2 and not established in W3, where C is not picked. The A-B trend over x = 0, 1,000 and 2,000 m has slope 0.0100 m/m and intercept 40.000 m from 3 wells (exact fit, 10 m per 1,000 m) [H].</p>
+<table><thead><tr><th>Well</th><th>A-B [m]</th><th>B-C [m]</th></tr></thead><tbody><tr><td>W1</td><td>40.0</td><td>60.0</td></tr><tr><td>W2</td><td>50.0</td><td>55.0</td></tr><tr><td>W3</td><td>60.0</td><td>-</td></tr></tbody></table>
+<p class="caption">Table 6. Isochores from the public API; a dash is a missing pick.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reservoir/test_volumetrics.py</code> and <code>tests/reservoir/test_reservoir_expansion.py</code> assert the volumetric, cutoff, facies and correlation values by hand, including the uneven-spacing case of F1. <code>tests/reporting/test_reservoir_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs; no field data, core data or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Porosity cutoff [-]</th><th>Net [m]</th><th>Pay [m]</th><th>N/G [-]</th><th>Pay/gross [-]</th><th>Pay porosity [-]</th><th>Pay Sw [-]</th></tr></thead><tbody><tr><td>0.08</td><td>6.500</td><td>5.000</td><td>0.8125</td><td>0.6250</td><td>0.1840</td><td>0.3850</td></tr><tr><td>0.10</td><td>6.500</td><td>5.000</td><td>0.8125</td><td>0.6250</td><td>0.1840</td><td>0.3850</td></tr><tr><td>0.12</td><td>6.500</td><td>5.000</td><td>0.8125</td><td>0.6250</td><td>0.1840</td><td>0.3850</td></tr><tr><td>0.15</td><td>5.000</td><td>5.000</td><td>0.6250</td><td>0.6250</td><td>0.1840</td><td>0.3850</td></tr><tr><td>0.18</td><td>4.000</td><td>4.000</td><td>0.5000</td><td>0.5000</td><td>0.1925</td><td>0.3563</td></tr><tr><td>0.20</td><td>2.000</td><td>2.000</td><td>0.2500</td><td>0.2500</td><td>0.2050</td><td>0.3125</td></tr><tr><td>0.25</td><td>0.000</td><td>0.000</td><td>0.0000</td><td>0.0000</td><td>-</td><td>-</td></tr></tbody></table>
+<p class="caption">Table 7. Net and pay of the synthetic log against the porosity cutoff (Vsh 0.40 and Sw 0.60 fixed). A dash is a mean over no pay.</p>
+<p>The pay thickness stays at 5.000 m for porosity cutoffs up to 0.15, falls to 4.000 m at 0.18 and 2.000 m at 0.20, and is zero at 0.25, where no sample passes; the cutoff is an engineering input that changes the result more than any arithmetic choice in the module. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>pay_zones([0, 1, 3, 4], [False, True, False, False])</code> returned top 0.25 m and base 1.75 m; the midpoint edges are 0.5 and 2.0 m. Edges now come from the same midpoints as <code>sample_thickness</code> [S, T].</li>
+<li><b>F2, open.</b> <code>facies_thickness_stats</code> drops missing samples before it finds beds, so a bed of A either side of a missing sample counts as one bed: depths 0 to 4 m, facies A, A, missing, A, A give 1 bed of 3.000 m. It is recommended that a missing sample end a bed [S].</li>
+<li><b>F3, open.</b> <code>incremental_recovery_stb</code> returns a negative volume when RF<sub>to</sub> is below RF<sub>from</sub>, without a flag or refusal [S].</li>
+<li><b>F4, open.</b> <code>BBL_PER_ACRE_FT</code> is 7,758, rounded from 7,757.79; OOIP is high by 2.7e-5 of its value. The rounded value is the one in common field-unit use; the rounding is recorded, not changed [S].</li>
+<li><b>F5, open.</b> The package has no <code>__all__</code> and its initializer imports nothing; the inventory is read from module-level names [S].</li>
+<li>NOT_EVALUATED: the plots in <code>stratigraphic</code> and <code>plot_correlation</code>, Sw from resistivity, gas and condensate in place, probabilistic volumes, net-pay cutoffs for a given field, reserves classification and any reservoir simulation.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 and F3 are small changes with a test each and are recommended as follow-up issues. Cutoffs for a project should come from core and test data for that reservoir; the defaults are screening values. Volumes from this package are deterministic estimates and should not be reported as reserves.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, hand-calculated worked example (volumetric OOIP and recovery, petrophysical cutoffs on an unevenly sampled log, formation-top isochores and thickness trend) and a porosity-cutoff sweep. pay_zones placed zone edges at d +/- dz/2, which is not the sample midpoint when spacing is uneven (depths 0, 1, 3, 4 m, the 1 m sample flagged: 0.25 to 1.75 m instead of 0.5 to 2.0 m); edges now come from the midpoints used by sample_thickness.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[D] <a href="../../../../src/digitalmodel/reservoir/docs/agent-pack.md">Reservoir knowledge pack</a>: volumetric contract and open gaps.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/reservoir/__init__.py</code>; SHA-256: <code>1479e966e408017977ec0287e40f857e14e85fa8640b285d1de35a70f138d662</code></li><li><code>src/digitalmodel/reservoir/volumetrics.py</code>; SHA-256: <code>1f7224e1fd59f245e67009f4efdd987599cc95ad8a1ed5ad099378bdb42fce6e</code></li><li><code>src/digitalmodel/reservoir/cutoffs.py</code>; SHA-256: <code>1ed8b0a9002b6841ad37ebfbb857f4a34dbbc5764df0376a32d10b800c0df3e1</code></li><li><code>src/digitalmodel/reservoir/facies_analysis.py</code>; SHA-256: <code>b339b9ad53f89214940285dda656987c61f1e0ea0aac12d5b67c574710609eb1</code></li><li><code>src/digitalmodel/reservoir/well_correlation.py</code>; SHA-256: <code>34c94b422cef2b9d2c6d9df5a570b196f3087146156486dbb5a39a3932923a2d</code></li><li><code>src/digitalmodel/reservoir/stratigraphic.py</code>; SHA-256: <code>e21bbbb5097b173249913f632a77e5691adf9e9adcefddb65a5a2f718f56d72a</code></li><li><code>scripts/reports/build_reservoir_module_report.py</code>; SHA-256: <code>346a11ddb82933cc41b0311aeee5021aae00fbb1a5f51ec131b02db5a2abd371</code></li><li><code>tests/reporting/test_reservoir_module_report.py</code>; SHA-256: <code>78735fd0cbd3530b33dae024939ecb7e95c6c30ed0b080292e0fde120d2b37f8</code></li><li><code>tests/reservoir/test_reservoir_expansion.py</code>; SHA-256: <code>383069697eb8ad071a35f70f898c9f526ff2d9d4c69e5efaa61dec32e441a4e0</code></li><li><code>tests/reservoir/test_volumetrics.py</code>; SHA-256: <code>9788ef8151ab0ae1706207c7c906d8135bf43929ca6eef65862d3744b67a8864</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"f1_counterexample": {"depth_m": [0.0, 1.0, 3.0, 4.0], "flag": [false, true, false, false]}, "f2_counterexample": {"depth_m": [0.0, 1.0, 2.0, 3.0, 4.0], "facies": ["A", "A", null, "A", "A"]}, "log": {"depth_m": [1000.0, 1001.0, 1002.0, 1004.0, 1006.0, 1007.0, 1008.0], "porosity": [0.08, 0.15, 0.2, 0.18, 0.12, 0.09, 0.22], "sw": [0.7, 0.5, 0.3, 0.4, 0.7, 0.5, 0.35], "vsh": [0.5, 0.3, 0.1, 0.2, 0.3, 0.6, 0.2]}, "phi_min_sweep": [0.08, 0.1, 0.12, 0.15, 0.18, 0.2, 0.25], "rf_primary": 0.22, "rf_secondary": 0.3, "tops_m": {"W1": {"A": 1000.0, "B": 1040.0, "C": 1100.0}, "W2": {"A": 1010.0, "B": 1060.0, "C": 1115.0}, "W3": {"A": 1020.0, "B": 1080.0}}, "volumetric": {"area_acres": 1000.0, "formation_volume_factor": 1.2, "net_pay_ft": 50.0, "oil_saturation": 0.75, "porosity": 0.2}, "well_x_m": {"W1": 0.0, "W2": 1000.0, "W3": 2000.0}}, "phi_min_sweep": [{"gross": 8.0, "mean_porosity_pay": 0.184, "mean_sw_pay": 0.385, "net": 6.5, "net_to_gross": 0.8125, "pay": 5.0, "pay_to_gross": 0.625, "phi_min": 0.08}, {"gross": 8.0, "mean_porosity_pay": 0.184, "mean_sw_pay": 0.385, "net": 6.5, "net_to_gross": 0.8125, "pay": 5.0, "pay_to_gross": 0.625, "phi_min": 0.1}, {"gross": 8.0, "mean_porosity_pay": 0.184, "mean_sw_pay": 0.385, "net": 6.5, "net_to_gross": 0.8125, "pay": 5.0, "pay_to_gross": 0.625, "phi_min": 0.12}, {"gross": 8.0, "mean_porosity_pay": 0.184, "mean_sw_pay": 0.385, "net": 5.0, "net_to_gross": 0.625, "pay": 5.0, "pay_to_gross": 0.625, "phi_min": 0.15}, {"gross": 8.0, "mean_porosity_pay": 0.1925, "mean_sw_pay": 0.35625, "net": 4.0, "net_to_gross": 0.5, "pay": 4.0, "pay_to_gross": 0.5, "phi_min": 0.18}, {"gross": 8.0, "mean_porosity_pay": 0.20500000000000002, "mean_sw_pay": 0.3125, "net": 2.0, "net_to_gross": 0.25, "pay": 2.0, "pay_to_gross": 0.25, "phi_min": 0.2}, {"gross": 8.0, "mean_porosity_pay": null, "mean_sw_pay": null, "net": 0.0, "net_to_gross": 0.0, "pay": 0.0, "pay_to_gross": 0.0, "phi_min": 0.25}], "worked": {"check_order": [], "f1_pay_zones": [{"base": 2.0, "thickness": 1.5, "top": 0.5}], "f2_beds": {"A": {"beds": 1.0, "max": 3.0, "mean": 3.0, "total": 3.0}}, "incremental_stb": 3878999.9999999995, "isochores_m": {"W1": {"A-B": 40.0, "B-C": 60.0}, "W2": {"A-B": 50.0, "B-C": 55.0}, "W3": {"A-B": 60.0, "B-C": null}}, "net_flag": [false, true, true, true, true, false, true], "ooip_stb": 48487500.0, "pay_flag": [false, true, true, true, false, false, true], "pay_zones": [{"base": 1005.0, "thickness": 4.5, "top": 1000.5}, {"base": 1008.0, "thickness": 0.5, "top": 1007.5}], "recoverable_primary_stb": 10667250.0, "recoverable_secondary_stb": 14546250.0, "sample_thickness_m": [0.5, 1.0, 1.5, 2.0, 1.5, 1.0, 0.5], "summary": {"gross": 8.0, "mean_porosity_pay": 0.184, "mean_sw_pay": 0.385, "net": 6.5, "net_to_gross": 0.8125, "pay": 5.0, "pay_to_gross": 0.625}, "trend_a_b": {"intercept": 39.99999999999999, "n": 3, "slope": 0.010000000000000009}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, hand-calculated worked example (volumetric OOIP and recovery, petrophysical cutoffs on an unevenly sampled log, formation-top isochores and thickness trend) and a porosity-cutoff sweep. pay_zones placed zone edges at d +/- dz/2, which is not the sample midpoint when spacing is uneven (depths 0, 1, 3, 4 m, the 1 m sample flagged: 0.25 to 1.75 m instead of 0.5 to 2.0 m); edges now come from the midpoints used by sample_thickness.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
