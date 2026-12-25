@@ -40,6 +40,7 @@ INPUTS = (
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
     ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
     ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
+    ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -430,7 +431,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
              "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
              "| 10 | 2026-12-25 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
-             "| 11 | 2026-12-25 | Count the regional soil profiles (#7315) under Soil. |", "",
+             "| 11 | 2026-12-25 | Count the regional soil profiles (#7315) under Soil. |",
+             "| 12 | 2026-12-25 | Count the on-bottom stability safety-factor catalogue (#7297). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

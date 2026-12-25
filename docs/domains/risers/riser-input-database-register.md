@@ -37,6 +37,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |
 | 10 | 2026-12-25 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |
 | 11 | 2026-12-25 | Count the regional soil profiles (#7315) under Soil. |
+| 12 | 2026-12-25 | Count the on-bottom stability safety-factor catalogue (#7297). |
 
 Table 1. Register revision history.
 
@@ -61,6 +62,7 @@ Table 1. Register revision history.
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/pipe_soil/data.json` | json | 3 | seabed profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
 | Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
+| Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 8 | records | populated | citation_id per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
