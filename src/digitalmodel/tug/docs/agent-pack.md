@@ -24,6 +24,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | Towline class rules (#5121) | 2026-12-19 | Replaced the flat class factors, which understated the DNV minimum, with cited rules; LR is refused. |
 | Jackup wet tow (#4702) | 2026-12-20 | Compare transit, recovery after one line parts and continuous forecast cover. |
 | UFC beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from UFC 4-159-03 (2020) as inputs for `tug_push_alongside`. |
+| ROM 3.1 beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from ROM 3.1-99 Tables 4.1 to 4.3, with the spread against UFC 4-159-03. |
 
 ## 1. Purpose and scope
 
@@ -106,6 +107,10 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `current_eccentricity_ratio` | Current angle in degrees and a Table 4-10 hull | Eq. 4-25 and 4-26 current yaw eccentricity ec/LwL | [src/digitalmodel/tug/ufc_beam_coefficients.py:L154-L160] |
 | `screen_yaw_moment_coefficient` | Keyword-only UFC yaw and lateral coefficients signed as in Figure 3-3, tug side, moment origin, centre of gravity forward of midships in m, ship length in m | Yaw coefficient about midships, bow away from the tugs positive (UFC 3-5.3, Figures 3-3 and 3-4); a lateral load toward the tugs refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L167-L196] |
 | `beam_coefficients` | Ship type and yaw row names, Table 4-10 hull, water depth in m and the geometry of the two functions above | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside`, the spread over Table 4-2 C and K = 2, 3, 5, references and the centre-of-gravity and ROM 3.1 gaps; optional centre of gravity forward of midships in m moves the wind yaw to midships | [src/digitalmodel/tug/ufc_beam_coefficients.py:L199-L285] |
+| `beam_wind_force_t` | Keyword-only wind speed in m/s, longitudinal windage area in m2, form factor C_VF in [1.0, 1.3] (default 1.3), specific weight of air in t/m3 (default 1.225e-3) | ROM 3.1-99 Table 4.1 simplified form at 90 deg, F_TV = (rho/2g) C_VF V^2 A_LV in t with g = 9.81 | [src/digitalmodel/tug/rom31_beam_coefficients.py:L119-L127] |
+| `beam_current_force_t` | Keyword-only current speed in m/s, Lpp, beam and draft in m, C_CT in [1.0, 6.0], friction coefficient C_r (default 0.004), specific weight of water in t/m3 (default 1.03) | Dict: ROM 3.1-99 Table 4.2 pressure and Table 4.3 friction transverse forces at 90 deg and their total, in t | [src/digitalmodel/tug/rom31_beam_coefficients.py:L135-L149] |
+| `beam_coefficients` (ROM 3.1-99) | Keyword-only windage area in m2, overall length in m, superstructure (`centred`, `forward`, `aft`), loading (`ballast`, `full_load`), C_CT, Lpp, beam and draft in m; optional C_VF, C_r and centre of gravity forward of midships in m | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside` (K_ev and K_ec at 90 deg), the spread over C_VF 1.0 to 1.3 and C_VT 1.25, the K_ev loading rows and C_r 0.001 to 0.004, the 5.7.3 a) holding factor 1.25, ROM densities, references and gaps | [src/digitalmodel/tug/rom31_beam_coefficients.py:L152-L246] |
+| `spread_against_ufc` | ROM 3.1-99 and UFC 4-159-03 `beam_coefficients` outputs for one ship | Dict: ROM over UFC ratios of the drag-form force (C_y A) and yaw (C_n A L) products for wind and current, a yaw ratio of None where the UFC moment is zero, the density ratios and the speed-averaging notes | [src/digitalmodel/tug/rom31_beam_coefficients.py:L249-L282] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
