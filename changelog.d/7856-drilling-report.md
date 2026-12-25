@@ -1,1 +1,1 @@
-- well.drilling (#7856): module report in `docs/reports/modules/drilling/` with its builder and rebuild test, covering the static MASP screens. The capability report inventory counts the new page: 86 discovered, 81 unreviewed.
+- well.drilling (#7856): module report in `docs/reports/modules/drilling/` with its builder and rebuild test, covering the static MASP screens. The capability report inventory counts the new page: 87 discovered, 82 unreviewed.
