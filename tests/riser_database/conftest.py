@@ -4,7 +4,9 @@ The in-context tests (crosswalk, stack-up registry, provenance tripwire,
 citations, leak gate) read whatever private files the checkout holds. An
 audit hook on ``open`` records the SHA-256 of each private file read while a
 test in this directory runs, with the git revision of its checkout, so an
-in-context pass can be reproduced.
+in-context pass can be reproduced. ``uncommitted`` lists the files whose bytes
+that revision does not hold (changed, untracked or ignored); it is ``null`` when
+git cannot tell.
 
 Private files are those under the knowledge-base content root found at
 collection time, and any ``.legal-deny-list.yaml`` outside the temporary
@@ -41,13 +43,43 @@ def _knowledge_root() -> Path | None:
 
 
 def _git(root: Path, *args: str) -> str | None:
+    """Output of ``git -C root args`` (pathspecs literal), or ``None`` on failure."""
     try:
         done = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=30
+            ["git", "--literal-pathspecs", "-C", str(root), *args],
+            capture_output=True, timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    return done.stdout if done.returncode == 0 else None
+    return os.fsdecode(done.stdout) if done.returncode == 0 else None
+
+
+def _uncommitted(root: Path, paths: list[str], revision: str | None) -> list[str] | None:
+    """The ``paths`` (relative to ``root``) whose bytes ``revision`` does not hold.
+
+    Each file's blob id, as git would store it now (``hash-object``), is compared
+    with its blob at ``revision`` (``ls-tree``), so ignored files and names with
+    spaces or non-ASCII characters are judged like any other. ``None`` means
+    unknown: git failed, or ``root`` is not in a work tree.
+    """
+    if not paths:
+        return []
+    if revision is None:  # a repository with no commit holds none of them
+        inside = _git(root, "rev-parse", "--is-inside-work-tree")
+        return list(paths) if inside is not None and inside.strip() == "true" else None
+    tree = _git(root, "ls-tree", "-z", revision, "--", *paths)
+    now = _git(root, "hash-object", "--", *paths)
+    if tree is None or now is None:
+        return None
+    held = {}
+    for entry in tree.split("\0"):
+        if "\t" in entry:
+            meta, name = entry.split("\t", 1)
+            held[name] = meta.split()[-1]
+    ids = now.split()
+    if len(ids) != len(paths):
+        return None
+    return [p for p, oid in zip(paths, ids) if held.get(p) != oid]
 
 
 class PrivateReadRecord:
@@ -102,20 +134,13 @@ class PrivateReadRecord:
             )
         roots = []
         for root, files in groups.items():
-            revision = _git(root, "rev-parse", "HEAD")
-            status = _git(
-                root, "status", "--porcelain", "--untracked-files=all", "--",
-                *[f["path"] for f in files],
-            )
-            prefix = (_git(root, "rev-parse", "--show-prefix") or "").strip()
-            changed = {line[3:] for line in (status or "").splitlines() if line}
+            revision = _git(root, "rev-parse", "--verify", "-q", "HEAD^{commit}")
+            revision = revision.strip() if revision else None
             roots.append(
                 {
                     "root": str(root),
-                    "revision": revision.strip() if revision else None,
-                    "uncommitted": [
-                        f["path"] for f in files if prefix + f["path"] in changed
-                    ],
+                    "revision": revision,
+                    "uncommitted": _uncommitted(root, [f["path"] for f in files], revision),
                     "files": files,
                 }
             )
