@@ -1,1 +1,1 @@
-- floating_wind module report revision O: `fowt_static_checks` elastic catenary checked by hand (part of #7105).
+- floating_wind module report revision O: `fowt_static_checks` elastic catenary checked against an integration of the line equations (H22); `catenary_endpoint` and `solve_catenary` now refuse booleans and overflowing spans (F34) (part of #7105).
