@@ -129,3 +129,31 @@ functions:
     output: [peak_load_kn, interface_load_kn, preload_equilibrium_depth_m, punch_through_flag]
     expected: [46460.502562083355, 41651.82432727273, 0.4505504427557218, false]
     source: Hossain et al. (2019) Site 3 inputs and preload (data/spudcan_penetration, row hossain-2019-site-3); independent 60-digit evaluation in tests/geotechnical/test_spudcan.py gives 46460.50289356 kN, 41651.82432727 kN and 0.45055044 m (agreement within the 1e-8 root tolerance, 3e-8 relative); Hossain 2019 section 4.1(c) reports a Hu prediction of 46.6 MN
+  - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
+    issue: 7322
+    tool: pipe_static_embedment
+    standard: DNV-RP-F114 undrained soft-clay and drained penetration-resistance forms, equations as implemented in groundhog 0.15.0 (pipelinescables.stability.penetration); DNV-RP-F114 edition and clause locators not established
+    parameters: [diameter_m, submerged_weight_kn_per_m, drainage, gamma_submerged_kn_per_m3, su_mudline_kpa, su_gradient_kpa_per_m, friction_angle_deg]
+    units:
+      diameter_m: m, pipe outer diameter including coating
+      submerged_weight_kn_per_m: kN/m
+      drainage: "'undrained' or 'drained'"
+      gamma_submerged_kn_per_m3: kN/m3, soil submerged unit weight
+      su_mudline_kpa: kPa (undrained only)
+      su_gradient_kpa_per_m: kPa/m (undrained only)
+      friction_angle_deg: degrees (drained only)
+      output: penetration_m m; z_over_d fraction
+    limits:
+      refused: boolean, NaN, infinite, negative or non-numeric values (ValueError naming the input); zero diameter, weight or mudline strength; unknown drainage; missing soil inputs for the drainage chosen; a weight needing z above D/2 (undrained) or D (drained); missing or unknown keywords (TypeError)
+      server_only: none proposed
+    known_limits: quasi-static embedment; touchdown load concentration and dynamic lay effects excluded; no partial factor
+    inputs:
+      diameter_m: 0.5
+      submerged_weight_kn_per_m: 2.0
+      drainage: undrained
+      gamma_submerged_kn_per_m3: 6.0
+      su_mudline_kpa: 1.0
+      su_gradient_kpa_per_m: 1.5
+    output: [penetration_m, z_over_d]
+    expected: [0.05673272689978148, 0.11346545379956297]
+    source: generic illustrative inputs (no site); groundhog 0.15.0 embedment_undrained_method2 with scipy brentq gives 0.056732726899745387 m (agreement 6e-13 relative), a second implementation of the same equations, not an independent validation

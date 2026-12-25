@@ -4,13 +4,17 @@ Two extractors turn native evidence into the inputs a separate composition
 check compares: the complete mesh domain and the ordered shape-checking
 settings snapshots bound to the shape summary. Neither judges readiness:
 each output carries ``readiness: NOT_EVALUATED``. A pass of either one is a
-sub-check, not whole-model qualification.
+sub-check, not whole-model qualification. ``shape_settings_from_file`` adds
+the original log's digest so the result names the bytes it came from.
 """
+import os
 import re
+from pathlib import Path
 
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.common.source_digest import text_sha256
 
 _SUMMARY = 'SHAPE TESTING SUMMARY'
 _STATUS = re.compile(r'ELEMENT SHAPE CHECKING IS ([^\r\n]+)')
@@ -57,6 +61,32 @@ def shape_settings_history(log_text):
     return {'settings_history': history,
             'result': {'event': marks[0], 'settings_event': last},
             'readiness': 'NOT_EVALUATED'}
+
+
+def shape_settings_from_file(path):
+    """Run ``shape_settings_history`` on a log file and bind it to its bytes.
+
+    Accepted input: a nonempty ``str`` or ``os.PathLike`` naming a readable
+    regular file of UTF-8 text that ``shape_settings_history`` accepts. The
+    file is read once; the same bytes give the result and the ``artifact``
+    record (``path``, byte count and SHA-256 with CRLF read as LF, from
+    ``common.source_digest.text_sha256``). The digest names the original
+    artifact; it does not prove the log came from the governing run.
+    Raises ValueError otherwise.
+    """
+    if isinstance(path, (bytes, bytearray)) or not isinstance(path, (str, os.PathLike)):
+        raise ValueError('MAPDL log path must be str or os.PathLike')
+    if not os.fspath(path):
+        raise ValueError('MAPDL log path is empty')
+    try:
+        raw = Path(path).read_bytes()
+        text = raw.decode('utf-8')
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError('MAPDL log is unreadable or not UTF-8 text') from error
+    result = shape_settings_history(text)
+    result['artifact'] = {'path': str(path), 'bytes': len(raw),
+                          'sha256': text_sha256(raw)}
+    return result
 
 
 def _node_id(name, value):
