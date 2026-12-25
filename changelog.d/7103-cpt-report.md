@@ -1,0 +1,1 @@
+- Geotechnical module report revision E: the cpt module, with an API inventory and a hand check of qt, qn, Rf and Bq (part of #7103).
