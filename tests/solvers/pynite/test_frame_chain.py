@@ -304,10 +304,13 @@ def test_iy_and_iz_follow_pynite_default_member_axes(tip, load, inertia):
     # Fixed portal with A = 1e14 beside I = 2e9: PyNite's result is out of balance.
     dict(nodes=PORTAL, members=PORTAL_MEMBERS, supports={"A": FIXED, "D": FIXED},
          nodal_loads=[("B", "FX", H_PORTAL)], A=1.0e14),
-    # Cantilever with a 1 mm tail, 8000 times shorter than the main member.
-    dict(nodes={"A": (0.0, 0.0, 0.0), "B": (L, 0.0, 0.0), "C": (L + 1.0, 0.0, 0.0)},
+    # Cantilever with a 0.01 mm tail, 800000 times shorter than the main member.
+    # Its imbalance is of the order of the load on every platform; a 1 mm tail
+    # sits at round-off level and passed or failed by CPU (refused on aarch64,
+    # accepted on the x86 CI runner).
+    dict(nodes={"A": (0.0, 0.0, 0.0), "B": (L, 0.0, 0.0), "C": (L + 0.01, 0.0, 0.0)},
          members={"m": ("A", "B"), "t": ("B", "C")}, nodal_loads=[("C", "FY", -P)]),
-], ids=["portal-A-1e14", "cantilever-1mm-tail"])
+], ids=["portal-A-1e14", "cantilever-0.01mm-tail"])
 def test_ill_conditioned_stable_models_are_refused_as_such(model):
     """Restrained but too ill-conditioned: the message names conditioning, not supports."""
     pytest.importorskip("Pynite")

@@ -137,8 +137,8 @@ def _check_equilibrium(xyz, loads, displacements, reactions) -> None:
 
     It runs after ``_check_restraint`` has refused every mechanism, so what it
     catches is overflow or a stiffness too ill-conditioned for the sparse solve
-    (for example A about 1e14 beside I = 2e9 in a portal, or a member a few
-    thousand times shorter than its neighbour). Loads plus
+    (for example A about 1e14 beside I = 2e9 in a portal, or a 0.01 mm member
+    beside an 8000 mm one). Loads plus
     reactions must sum to zero: |sum F| <= BALANCE_RTOL * S and
     |sum M| <= BALANCE_RTOL * S * R, moments taken about the node centroid, where
     R is the largest node distance from it and S = sum |load force| +
