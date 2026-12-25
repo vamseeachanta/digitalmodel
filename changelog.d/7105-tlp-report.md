@@ -1,1 +1,1 @@
-- Floating wind module report revision E: TLP hydrostatics and tendon periods by hand; TLP refuses infinite and boolean inputs (part of #7105).
+- Floating wind module report revision E: TLP hydrostatics and tendon periods by hand; TLP refuses infinite and boolean inputs (part of #7105). The new numbers in results.json are synthetic inputs and their API outputs; no existing value changes.
