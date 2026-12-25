@@ -81,6 +81,7 @@ paths = [
     "tests/fire_safety/test_foam_system_sizing.py",
     "tests/floating_wind/test_collaboration.py",
     "tests/floating_wind/test_economics.py",
+    "tests/floating_wind/test_economics_inputs_7105.py",
     "tests/floating_wind/test_economics_workflow.py",
     "tests/floating_wind/test_floaters.py",
     "tests/floating_wind/test_fowt_iea15_flexible.py",
