@@ -165,6 +165,37 @@ def test_fixed_thruster_noise_within_tolerance_is_idle():
     assert row["utilisation"] == 0.0 and row["active_thrusters"] == ""
 
 
+@pytest.mark.parametrize("reverse_fraction, thrust", [
+    # Exactly the stated tolerance, 1e-6 x 50 = 5e-5 kN: astern on a zero
+    # astern limit (along = 0 cos 90 + (-5e-5) sin 90 = -5e-5 kN) ...
+    (0.0, (0.0, -5e-5)),
+    # ... and across the line (across = -5e-5 sin 90 + 0 cos 90 = -5e-5 kN).
+    (0.5, (5e-5, 0.0)),
+])
+def test_fixed_thruster_thrust_at_the_tolerance_is_idle(reverse_fraction, thrust):
+    # In floating point 1e-6 * 50.0 = 4.9999999999999996e-05 < 5e-05, so a
+    # strict ">" read this wall as inf; within_limit treats it as idle. (The
+    # across case keeps along = 5e-5 cos 90, about 3e-21 kN, so its ratio is
+    # about 6e-23, not exactly 0.)
+    (row,) = polar_rows([CapabilityPoint(0.0, 1.0, True, {"TT": thrust})],
+                        [_tunnel(reverse_fraction)])
+    assert row["utilisation"] < 1e-12 and row["active_thrusters"] == ""
+
+
+@pytest.mark.parametrize("rating", [5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 800.0])
+def test_tolerance_wall_is_idle_for_every_rating(rating):
+    # Thrust equal to the decimal tolerance rating / 1e6 kN, for ratings where
+    # 1e-6 * rating rounds below it; just beyond the wall stays inf.
+    tol = rating / 1e6
+    t = Thruster("TT", 0.0, 0.0, rating, azimuth=False, direction_deg=90.0,
+                 reverse_fraction=0.0)
+    (idle, over) = polar_rows([CapabilityPoint(0.0, 1.0, True, {"TT": (0.0, -tol)}),
+                               CapabilityPoint(0.0, 1.0, True, {"TT": (0.0, -1.0001 * tol)})],
+                              [t])
+    assert idle["utilisation"] == 0.0
+    assert over["utilisation"] == math.inf
+
+
 def test_azimuth_overload_is_reported():
     # Control: 150 kN on a 100 kN azimuth gives 150 / 100 = 1.5.
     (row,) = polar_rows([_point(thrust_kN={"T1": (150.0, 0.0), "T2": (0.0, 0.0),

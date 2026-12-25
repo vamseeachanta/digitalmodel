@@ -24,7 +24,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 14 | 2026-12-24 | Add the `dp_thrust_allocation.py` helper `_rate_rows` (rate limits on the thrust change, #3929) and the moved `allocate_thrust` line; correct the stated total to 153 definitions. |
 | 15 | 2026-12-24 | Update the line numbers of the two `dp_capability_plot.py` definitions and three `operation_envelope.py` helpers after both plot functions began to check the output extension with the shared `common/figure_path.py` (after-merge read of #6919). The definitions and their relations are unchanged. |
 | 16 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_least_cost` and the moved `_rate_rows`, `allocate_thrust` and `dp_capability.py` lines (after-merge read of #7071: held thrusters and limits that are just met); add `floating_hosts.py` (floating host catalogue, #7304), which #7433 merged without inventory rows; correct the stated total to 24 files and 159 definitions. |
-| 17 | 2026-12-25 | Update the line numbers of the three `dp_capability_table.py` definitions after the follow-up to #6793 (fixed-thruster limits, worst-case failure points). The definitions and their relations are unchanged. |
+| 17 | 2026-12-25 | Update the line numbers of the three `dp_capability_table.py` definitions after the follow-up to #6793 (fixed-thruster limits, worst-case failure points, thrust at the tolerance compared with `common.limits.within_limit`). The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -155,9 +155,9 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
 | `dp_capability_plot.py` | `polar_curves` | 37 | DP capability polar | independent | not mapped |
 | `dp_capability_plot.py` | `plot_capability_polar` | 74 | DP capability polar | wrapper | not mapped |
-| `dp_capability_table.py` | `_ratio` | 49 | DP capability polar | helper | not mapped |
-| `dp_capability_table.py` | `polar_rows` | 64 | DP capability polar | independent | not mapped |
-| `dp_capability_table.py` | `write_polar_csv` | 120 | DP capability polar | wrapper | not mapped |
+| `dp_capability_table.py` | `_ratio` | 51 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `polar_rows` | 66 | DP capability polar | independent | not mapped |
+| `dp_capability_table.py` | `write_polar_csv` | 122 | DP capability polar | wrapper | not mapped |
 | `dp_environment_loads.py` | `coefficient_load` | 32 | DP capability polar | independent | not mapped |
 | `dp_environment_loads.py` | `coefficient_load.load` | 54 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |

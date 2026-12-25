@@ -13,7 +13,8 @@ lost there):
   ratio is |(Fx, Fy)| / ``max_thrust_kN``. A fixed thruster ratio is its
   thrust along ``direction_deg`` over ``max_thrust_kN`` ahead, or over
   ``reverse_fraction * max_thrust_kN`` astern. Thrust within a tolerance
-  (``1e-6 * max_thrust_kN``, at least 1e-6 kN) of zero against a zero
+  (``1e-6 * max_thrust_kN``, at least 1e-6 kN; thrust equal to it, judged
+  with ``common.limits.within_limit``, is within) of zero against a zero
   astern limit gives 0 (LP noise); more gives ``inf``, as does a component
   across the thruster's line beyond that tolerance (a load it cannot give).
   Lost thrusters have no ratio. NaN (an empty CSV cell) when the point has
@@ -38,6 +39,7 @@ from collections.abc import Iterable, Sequence
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, finite_values, in_range, real
 from digitalmodel.marine_ops.dp_capability import CapabilityPoint, Thruster
 
@@ -53,12 +55,12 @@ def _ratio(t: Thruster, fx: float, fy: float) -> float:
     along = fx * math.cos(d) + fy * math.sin(d)
     across = -fx * math.sin(d) + fy * math.cos(d)
     tol = max(1e-6 * t.max_thrust_kN, 1e-6)
-    if abs(across) > tol:
+    if not within_limit(abs(across), tol):
         return math.inf  # a fixed thruster cannot push across its line
     limit = t.max_thrust_kN if along >= 0.0 else t.reverse_fraction * t.max_thrust_kN
     if limit > 0.0:
         return abs(along) / limit
-    return math.inf if abs(along) > tol else 0.0
+    return 0.0 if within_limit(abs(along), tol) else math.inf
 
 
 def polar_rows(points: Iterable[CapabilityPoint], thrusters: Sequence[Thruster], *,
