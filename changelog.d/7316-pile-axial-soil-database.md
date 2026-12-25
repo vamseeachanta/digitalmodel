@@ -1,0 +1,1 @@
+- Pile axial cases can take clay profiles resolved from the geotechnical database rows, with row provenance (#7316).

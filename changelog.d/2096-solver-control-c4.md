@@ -1,0 +1,1 @@
+- Solver control register: C4 (parser claims limited to observed native formats) assessed for every row; five gaps routed to #7149 (part of #2096).

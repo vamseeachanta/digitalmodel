@@ -1,0 +1,1 @@
+- `splash_zone_assessment` refuses a zero, negative or non-finite Tp and a negative Hs with a ValueError (#6308).
