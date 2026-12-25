@@ -39,6 +39,7 @@ INPUTS = (
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
     ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
+    ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -170,7 +171,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
-    elif selector == "seabeds":
+    elif selector in ("seabeds", "profiles"):
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
@@ -428,7 +429,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |",
              "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
              "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
-             "| 10 | 2026-12-25 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |", "",
+             "| 10 | 2026-12-25 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
+             "| 11 | 2026-12-25 | Count the regional soil profiles (#7315) under Soil. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

@@ -19,6 +19,7 @@
 {"category":"Soil","count":60,"format":"yaml","issue":null,"path":"data/geotechnical/geotech_database.yaml","provenance":"source_id, locator","selector":"parameters","status":"populated","unit":"parameter rows"},
 {"category":"Soil","count":2,"format":"json","issue":null,"path":"data/spudcan_penetration/data.json","provenance":"citation_id per row resolved in sources.yml","selector":"records","status":"populated","unit":"records"},
 {"category":"Soil","count":3,"format":"json","issue":null,"path":"data/pipe_soil/data.json","provenance":"parameter ids per row resolved to locators in sources.yml","selector":"seabeds","status":"populated","unit":"seabed profiles"},
+{"category":"Soil","count":4,"format":"json","issue":null,"path":"data/regional_soil_profiles/data.json","provenance":"parameter ids per row resolved to locators in sources.yml","selector":"profiles","status":"populated","unit":"soil profiles"},
 {"category":"S-N, SCF, DFF","count":22,"format":"yaml","issue":null,"path":"data/fatigue/sn_curves.yaml","provenance":"file-level metadata.source only","selector":"curves","status":"populated","unit":"curves"},
 {"category":"S-N, SCF, DFF","count":3,"format":"csv","issue":null,"path":"data/riser_database/material_sn_scf_dff.csv","provenance":"wiki_path, code_id","selector":"","status":"populated","unit":"rows"},
 {"category":"Vessel RAOs","count":4,"format":"parquet","issue":null,"path":"data/rao_database.parquet","provenance":"sources in rao_database.manifest.json entries","selector":"","status":"populated","unit":"rows"},
