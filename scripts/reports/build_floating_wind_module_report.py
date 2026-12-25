@@ -594,9 +594,12 @@ def calculate_catenary():
     rows = []
     for v in cfg["v_n"]:
         x, z = fs.catenary_endpoint(h, v, length, w, ea)
-        rows.append({"v_n": v, "grounded_m": max(0.0, length - v / w), "x_m": x, "z_m": z})
-    x, z = rows[-1]["x_m"], rows[-1]["z_m"]
+        # Rounded to 1e-9 m: math.asinh differs in the last bit between C
+        # libraries, and the committed report must rebuild byte for byte.
+        rows.append({"v_n": v, "grounded_m": max(0.0, length - v / w),
+                     "x_m": round(x, 9), "z_m": round(z, 9)})
     h_back, v_back = fs.solve_catenary(x, z, length, w, ea)
+    x, z = round(x, 9), round(z, 9)
     return {
         "rows": rows,
         # fsolve output: rounded to 0.01 N so the committed report rebuilds

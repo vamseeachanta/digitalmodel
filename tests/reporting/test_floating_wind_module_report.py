@@ -568,16 +568,19 @@ def test_report_records_revision_n():
 
 
 def assert_revision_o(data):
-    """H22: grounded endpoint by hand, touchdown continuity, solve_catenary round trip."""
+    """H22: grounded endpoint by hand, touchdown continuity, solve_catenary round trip.
+
+    Spans and rises are stored rounded to 1e-9 m, so they are compared within 1e-9 m.
+    """
     ca = data["catenary"]
     grounded, touchdown, suspended = ca["rows"]
     assert grounded["grounded_m"] == pytest.approx(300.0, rel=1e-12)
-    assert grounded["x_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, rel=1e-12)
-    assert grounded["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.25) - 1.0) + 0.25, rel=1e-12)
+    assert grounded["x_m"] == pytest.approx(300.0 + 1000.0 * math.asinh(0.5) + 1.6, abs=1e-9)
+    assert grounded["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.25) - 1.0) + 0.25, abs=1e-9)
     # V = w L: no line on the seabed; x = (H/w) asinh(0.8) + H L / EA, z = (H/w)(sqrt(1.64) - 1) + w L^2 / (2 EA).
     assert touchdown["grounded_m"] == 0.0
-    assert touchdown["x_m"] == pytest.approx(1000.0 * math.asinh(0.8) + 1.6, rel=1e-12)
-    assert touchdown["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.64) - 1.0) + 0.64, rel=1e-12)
+    assert touchdown["x_m"] == pytest.approx(1000.0 * math.asinh(0.8) + 1.6, abs=1e-9)
+    assert touchdown["z_m"] == pytest.approx(1000.0 * (math.sqrt(1.64) - 1.0) + 0.64, abs=1e-9)
     assert suspended["x_m"] < touchdown["x_m"] and suspended["z_m"] > touchdown["z_m"]
     assert ca["round_trip"]["h_n"] == pytest.approx(1.0e6, rel=1e-8)
     assert ca["round_trip"]["v_n"] == pytest.approx(1.2e6, rel=1e-8)
