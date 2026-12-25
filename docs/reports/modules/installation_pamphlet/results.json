@@ -1,0 +1,216 @@
+{
+  "combined_set": [
+    {
+      "bottom_area_m2": 10.0,
+      "combined_hs_by_tp": {
+        "10.0": 5.5,
+        "12.0": 5.0,
+        "14.0": 4.5,
+        "16.0": 4.0,
+        "6.0": 5.0,
+        "8.0": 6.0
+      },
+      "daf": 1.3,
+      "gov_by_tp": {
+        "10.0": "slam",
+        "12.0": "slam",
+        "14.0": "slam",
+        "16.0": "slam",
+        "6.0": "slam",
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "10.0": 8.39,
+        "12.0": 10.08,
+        "14.0": 11.78,
+        "16.0": 13.47,
+        "6.0": 5.0,
+        "8.0": 6.69
+      },
+      "id": "SYN-1",
+      "item": "Synthetic frame",
+      "kind": "structure",
+      "name": "Synthetic flat-bottom frame",
+      "submerged_weight_kn": 500.0,
+      "v_lowering_ms": 0.5
+    }
+  ],
+  "inputs": {
+    "structure": {
+      "hydrodynamic_coefficients": {
+        "added_mass_coefficient_Ca": 1.0,
+        "drag_coefficient_Cd": 2.5,
+        "slamming_coefficient_Cs": 5.0
+      },
+      "id": "SYN-1",
+      "mass_properties": {
+        "displaced_volume_m3": 2.0,
+        "submerged_weight_kn": 500.0
+      },
+      "name": "Synthetic flat-bottom frame",
+      "projected_areas": {
+        "bottom_m2": 10.0
+      }
+    },
+    "sweep_weight_kn": [
+      100.0,
+      250.0,
+      500.0,
+      1000.0,
+      2000.0
+    ],
+    "tp_grid_s": [
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0
+    ],
+    "vessel_heavy_lift_hs_by_tp": {
+      "10.0": 5.5,
+      "12.0": 5.0,
+      "14.0": 4.5,
+      "16.0": 4.0,
+      "6.0": 6.0,
+      "8.0": 6.0
+    },
+    "worked_tp_s": 8.0
+  },
+  "module_constants": {
+    "lowering_speed_ms": 0.5,
+    "seawater_density_kg_m3": 1025.0,
+    "snap_daf": 1.3
+  },
+  "no_bottom_area": {
+    "bottom_area_m2": 0.0,
+    "daf": 1.3,
+    "gov_by_tp": {
+      "8.0": "inertia"
+    },
+    "hs_by_tp": {
+      "8.0": 304.15
+    },
+    "id": "SYN-1",
+    "name": "Synthetic flat-bottom frame",
+    "submerged_weight_kn": 500.0,
+    "v_lowering_ms": 0.5
+  },
+  "period_sweep": {
+    "bottom_area_m2": 10.0,
+    "daf": 1.3,
+    "gov_by_tp": {
+      "10.0": "slam",
+      "12.0": "slam",
+      "14.0": "slam",
+      "16.0": "slam",
+      "6.0": "slam",
+      "8.0": "slam"
+    },
+    "hs_by_tp": {
+      "10.0": 8.39,
+      "12.0": 10.08,
+      "14.0": 11.78,
+      "16.0": 13.47,
+      "6.0": 5.0,
+      "8.0": 6.69
+    },
+    "id": "SYN-1",
+    "name": "Synthetic flat-bottom frame",
+    "submerged_weight_kn": 500.0,
+    "v_lowering_ms": 0.5
+  },
+  "weight_sweep": [
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 2.26
+      },
+      "id": "SYN-1",
+      "name": "Synthetic flat-bottom frame",
+      "submerged_weight_kn": 100.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 4.34
+      },
+      "id": "SYN-1",
+      "name": "Synthetic flat-bottom frame",
+      "submerged_weight_kn": 250.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 6.69
+      },
+      "id": "SYN-1",
+      "name": "Synthetic flat-bottom frame",
+      "submerged_weight_kn": 500.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 10.02
+      },
+      "id": "SYN-1",
+      "name": "Synthetic flat-bottom frame",
+      "submerged_weight_kn": 1000.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 14.74
+      },
+      "id": "SYN-1",
+      "name": "Synthetic flat-bottom frame",
+      "submerged_weight_kn": 2000.0,
+      "v_lowering_ms": 0.5
+    }
+  ],
+  "worked": {
+    "bottom_area_m2": 10.0,
+    "daf": 1.3,
+    "gov_by_tp": {
+      "8.0": "slam"
+    },
+    "hs_by_tp": {
+      "8.0": 6.69
+    },
+    "id": "SYN-1",
+    "name": "Synthetic flat-bottom frame",
+    "submerged_weight_kn": 500.0,
+    "v_lowering_ms": 0.5
+  },
+  "worked_forces_at_limit": {
+    "a_w_ms2": 2.063364170102744,
+    "f_drag_n": 125294.84694621371,
+    "f_inertia_n": 8459.79309742125,
+    "f_slam_n": 250589.69389242743,
+    "v_rel_ms": 3.1271568565644645
+  }
+}

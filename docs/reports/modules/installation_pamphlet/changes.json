@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report on the splash-zone core of installation_pamphlet: code review, a synthetic structure worked by hand at Tp = 8 s, a period sweep, a submerged-weight sweep and the combined lowering limit. compute_splashzone_envelope now refuses non-finite, negative or boolean structure values, a zero or negative period, a negative lowering speed and a non-positive snap factor; it had returned NaN, 0 or a plausible but meaningless Hs. Two periods that print as the same 0.1 s key are refused; the second had overwritten the first. With no bottom area the inertia-only limit is now solved; it had returned Hs = 0.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

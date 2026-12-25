@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "ee65ab77b8484b2e02cb2e8db85c1a6b8d422d6c4d6bbb72112d0d8965f1748f",
+    "changes.json": "a332ca18b4556497cab7b7ba86144a140e34a453547687df99c8e74c8cd3b59a",
+    "index.html": "46ca22d445c8aa134d7a0aee9e1739002287067fbe1e388bc87f154ecafd0ddb",
+    "results.json": "61a8cb42c1795aea314c0fc39b54dc776c9ea779c08a42c86572038d2e6f8a41"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_installation_pamphlet_module_report.py": "28b1f1b8babe4cecd373fd9e4347a8d8d296f6636233a80c819248b9cd5cc0eb",
+    "src/digitalmodel/common/validate.py": "625e6146ac3596a6aafcfcf4ab89cdcaacaac60ae7d3e28599f7903a3a6112c4",
+    "src/digitalmodel/installation/installation_pamphlet/__init__.py": "577e443216b7a8dc281305e70b4dc389bd9602182eb2ad637acd197995b007b6",
+    "src/digitalmodel/installation/installation_pamphlet/calculations.py": "bfd5bcf2c00ca10f2891ac48cf7d13cdf2a7cced93ca92875884017a9db4b114",
+    "src/digitalmodel/installation/installation_pamphlet/docs/agent-pack.md": "1e4e2892d7cb2c2400a8ec49d06859ffe2c89ba97570af618076501856850bdc",
+    "src/digitalmodel/installation/installation_pamphlet/render.py": "d02bdc50926010042c1325a1e13f3de32ac436d06773f5654a52c96369e9154c",
+    "src/digitalmodel/installation/installation_pamphlet/risk_reference.py": "adb9b383fbc9938f3bd633a4a92098623d38ee690583b5c2a20e1288f441351c",
+    "src/digitalmodel/installation/installation_pamphlet/workflow.py": "f7b9b2173927e6611de7cd925fa0b1898b8f7f23f17da70d8308770c01aef071",
+    "tests/installation/test_installation_pamphlet.py": "83332e27a1b300c9164da9d5865d937896d174f5c129d844add47bb79ec327df",
+    "tests/installation/test_splashzone_envelope_inputs.py": "988ed632dddcd765b4c31369530481c03e87e19e59cca319a6f92b17f003d7ca",
+    "tests/reporting/test_installation_pamphlet_module_report.py": "461a5bc02ba494068981e4e714474a8429bfb912548092a31f767c8d6cd9b6d1"
+  }
+}
