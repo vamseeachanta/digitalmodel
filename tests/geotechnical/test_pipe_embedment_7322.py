@@ -70,6 +70,8 @@ def test_static_embedment_drained():
         diameter_m=0.5, submerged_weight_kn_per_m=15.0, drainage="drained",
         friction_angle_deg=35.0, gamma_submerged_kn_per_m3=10.0)
     assert result.penetration_m == pytest.approx(0.033472039820880005, rel=1e-7)
+    assert result.resistance_kn_per_m == pytest.approx(15.0, rel=1e-9)
+    assert result.drainage == "drained"
 
 
 def test_weight_beyond_valid_range_is_refused():
