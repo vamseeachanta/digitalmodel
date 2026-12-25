@@ -22,6 +22,7 @@ PI_DIAG = f"{PACKAGE}/pi_diagnostics.py"
 TQS = f"{PACKAGE}/test_quality_scorer.py"
 NLF = f"{PACKAGE}/nonlinearity_flags.py"
 GIGO = f"{PACKAGE}/gigo_detector.py"
+RECON = f"{PACKAGE}/reconciliation_workflow.py"
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -105,9 +106,23 @@ CHANGES = [{
         "F25 (the 500 scf/bbl placeholder for a test without oil) and F26 (uncited "
         "thresholds) stay open."
     ),
+}, {
+    "revision": "I", "date": "2026-12-25",
+    "change": (
+        "Adds reconciliation_workflow: three synthetic tests run through the five "
+        "stages, with the confidence rule and the recommendations checked by hand. Fix "
+        "F27: the choke_near_critical and gas_lift_instability flags had no "
+        "recommendation, so a test flagged only for the choke ratio received the "
+        "closing line that test quality is acceptable and model and test are "
+        "consistent; each flag now has its own line, and the closing line names the "
+        "three checks without the word acceptable. F28 (nonlinearity flags do not "
+        "change the confidence) stays open."
+    ),
 }]
 SOURCES = [
-    f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL, SELECTOR, PI_DIAG, TQS, NLF, GIGO,
+    f"{PACKAGE}/__init__.py", MODULE, ESP, VLP, NODAL, SELECTOR, PI_DIAG, TQS, NLF, GIGO, RECON,
+    "tests/production_engineering/test_reconciliation_inputs_7109.py",
+    "tests/production_engineering/test_reconciliation_workflow.py",
     "tests/production_engineering/test_gigo_inputs_7109.py",
     "tests/production_engineering/test_gigo_detector.py",
     "tests/production_engineering/test_nonlinearity_inputs_7109.py",
@@ -274,6 +289,13 @@ GIGO_INVENTORY = {
     "GigoDetector": ("ProductionTestRecord; IPR; tubing; fluid; WHP [psia]; optional model GOR [scf/bbl] and skin [-].",
                      "compare: GigoResult, flagged at divergence ≥ 0.20; ValueError for a record that fails validate_test_record (F22) or a non-finite model rate (F24). pre_stimulation_triage delegates to pi_diagnostics (revision E)."),
 }
+RECON_INVENTORY = {
+    "IprModel": ("None.", "Protocol: flow_rate(Pwf [psi]) → q [bopd]; flowing_pressure(q [bopd]) → Pwf [psi]."),
+    "WorkflowStage": ("None.", "Stage names: qc, nonlinearity, gigo, confidence, recommendations."),
+    "ReconciliationResult": ("None.", "Record: QualityScore, nonlinearity flags, GigoResult, confidence (Green, Amber, Red) and recommendation lines."),
+    "ReconciliationWorkflow": ("ProductionTestRecord; IPR; tubing; fluid. The GIGO stage takes the test's flowing WHP [psi].",
+                               "run: ReconciliationResult. Confidence is the scorer's, one step lower when the GIGO divergence is flagged; nonlinearity flags add recommendations only (F28). A Green result does not establish model validity."),
+}
 # Revision H: synthetic test records against a linear IPR; not field tests.
 GIGO_BASE = {"well_id": "SYNTHETIC-1", "test_date": "2026-12-25", "well_type": "flowing",
              "duration_hours": 12.0, "flowing_wellhead_pressure_psi": 200.0,
@@ -289,6 +311,12 @@ GIGO_REFUSALS = [
     ["end rate infinite (F22)", {"rate_start_bopd": 1000.0, "rate_end_bopd": "inf"}],
     ["static WHP 0 psi (F22)", {"static_wellhead_pressure_psi": 0.0}],
     ["IPR returns NaN (F24)", {"ipr": "nan"}],
+]
+# Revision I: the revision H records through the full workflow; not field tests.
+RECON_CASES = [
+    ["no flag", GIGO_CASES[0][1], {}],
+    ["choke ratio 0.600 only (F27)", GIGO_CASES[0][1], {"separator_pressure_psi": 120.0}],
+    ["divergence flagged", GIGO_CASES[1][1], {}],
 ]
 # Revision G: synthetic test records; not field tests.
 NLF_BASE = {"well_id": "SYNTHETIC-1", "test_date": "2026-12-25",
@@ -379,7 +407,36 @@ def calculate():
     return {"inputs": i, "worked": worked, "sweep": sweep, "esp": calculate_esp(),
             "vlp": calculate_vlp(), "selector": calculate_selector(), "pi": calculate_pi(),
             "quality": calculate_quality(), "nonlinearity": calculate_nonlinearity(),
-            "gigo": calculate_gigo()}
+            "gigo": calculate_gigo(), "reconciliation": calculate_reconciliation()}
+
+
+def calculate_reconciliation():
+    """Revision I: three synthetic tests through the five workflow stages."""
+    from digitalmodel.production_engineering import test_quality_scorer as tq
+    from digitalmodel.production_engineering.ipr_models import LinearIpr, ReservoirConditions
+    from digitalmodel.production_engineering.reconciliation_workflow import ReconciliationWorkflow
+    from digitalmodel.production_engineering.vlp_correlations import FluidProperties, TubingConfig
+
+    v, g = INPUTS["vlp"], GIGO_IPR
+    tubing = TubingConfig(v["depth_ft"], v["tubing_id_in"], v["roughness_in"])
+    fluid = FluidProperties(v["oil_api"], v["gas_gravity"], v["temperature_f"])
+    ipr = LinearIpr(ReservoirConditions(g["pr_psi"], g["pb_psi"], g["pi_bopd_psi"]), g["pi_bopd_psi"])
+    workflow = ReconciliationWorkflow()
+    cases = []
+    for case, fields, changes in RECON_CASES:
+        fields = {**GIGO_BASE, **fields, **changes}
+        record = tq.ProductionTestRecord(**{**fields, "well_type": tq.WellType(fields["well_type"])})
+        r = workflow.run(record, ipr, tubing, fluid)
+        cases.append({"case": case, "fields": fields, "qc_score": r.qc_score.score,
+                      "qc_confidence": r.qc_score.confidence,
+                      "qc_flags": [f.value for f in r.qc_score.flags],
+                      "nonlinearity_flags": [f.value for f in r.nonlinearity_flags],
+                      "separator_ratio": record.separator_pressure_psi / record.flowing_wellhead_pressure_psi,
+                      "model_rate_bopd": r.gigo_result.model_rate_bopd,
+                      "divergence": r.gigo_result.divergence_fraction,
+                      "gigo_flagged": r.gigo_result.flagged, "confidence": r.confidence,
+                      "recommendations": r.recommendations})
+    return {"ipr": GIGO_IPR, "cases": cases}
 
 
 def calculate_gigo():
@@ -716,6 +773,14 @@ def render(data):
     gg_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in gg["refusals"].items())
     g0, g1, g2 = gg["cases"]
+    rc = data["reconciliation"]
+    rc0, rc1, rc2 = rc["cases"]
+    rc_rows = "".join(
+        f"<tr><td>{esc(r['case'])}</td><td>{r['qc_score']:.0f} {esc(r['qc_confidence'])}</td>"
+        f"<td>{esc(', '.join(r['nonlinearity_flags']) or 'none')}</td>"
+        f"<td>{r['divergence']:.4f}, {'flagged' if r['gigo_flagged'] else 'not flagged'}</td>"
+        f"<td>{esc(r['confidence'])}</td><td>{esc(' '.join(r['recommendations']))}</td></tr>"
+        for r in rc["cases"])
     tq_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in tq["refusals"].items())
     pi_refusal_rows = "".join(
@@ -781,10 +846,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Revision F adds <code>test_quality_scorer</code>. Three synthetic tests score {tq['cases'][0]['score']:.0f} ({esc(tq['cases'][0]['confidence'])}), {tq['cases'][1]['score']:.0f} ({esc(tq['cases'][1]['confidence'])}) and {tq['cases'][2]['score']:.0f} ({esc(tq['cases'][2]['confidence'])}), each equal to the hand sum of the five criterion credits in section 5 [H, S]. The review found and fixed two defects. F16: a static wellhead pressure of 0 psi raised ZeroDivisionError. F17: invalid records were scored as measurements: an infinite duration took the 25-point duration credit, and a static pressure of −100 psi with 50 psi flowing gave a drawdown fraction of 1.5 and a score of 100 (Green). Such records are now refused with ValueError [S, T]. The minimum durations, thresholds and weights are module constants without a cited source, so the score is a screening index and not an established acceptance criterion (F18).</p>
 <p>Revision G adds <code>nonlinearity_flags</code>. Three synthetic tests give the flags the five rules of section 4 predict: none for a 12 h flowing test, all five for a 10 h gas-lift test with 90 % water and a 0.60 injection variation, and high water cut alone for a 12 h ESP test at a water cut of exactly 0.80 [H, S]. The review found and fixed one defect. F19: the detector did not check the record, and a NaN compares False with every threshold, so a NaN duration or water rate and a negative flowing wellhead pressure were reported as clean (no flag), and a text well type raised KeyError. Such records are now refused with ValueError [S, T]. Two findings stay open. F20: the choke flag is raised when the separator-to-wellhead pressure ratio is above 0.528, which for an ideal gas with k = 1.4 is the subcritical side; a critical (choke-controlled) ratio of 0.25 gets no flag. F21: every threshold is a module constant without a cited source.</p>
 <p>Revision H adds <code>gigo_detector</code>, which compares the IPR rate at the traverse Pwf with the test oil rate and flags a divergence |q<sub>m</sub> − q<sub>t</sub>| / q<sub>m</sub> at or above 0.20. Against a linear IPR (Pr 3000 psi, PI 1.0 bopd/psi) and the revision C tubing, a 1000 bopd dead-oil test gives a model rate of {g0['model_rate_bopd']:.3f} bopd and a divergence of {g0['divergence']:.4f}, not flagged; the same test with 500 scf/bbl gives {g1['model_rate_bopd']:.3f} bopd and {g1['divergence']:.4f}, flagged with cause unknown; a 75 % water test with skin 3 is flagged with water cut change and scale or damage [H, S]. The review found and fixed three defects. F22: <code>compare</code> did not check the record, so an infinite end rate was accepted and a 0 psi static wellhead pressure raised ZeroDivisionError. F23: <code>gor or 500.0</code> replaced a measured GOR of 0 by 500 scf/bbl, so the matched dead-oil test was flagged at a divergence of {gg['f23_unfixed']['divergence']:.4f} (model {gg['f23_unfixed']['model_rate_bopd']:.3f} bopd). F24: a non-finite IPR rate gave a NaN divergence, which compares False with 0.20, and no flag. Each is now refused or corrected [S, T]. Two findings stay open: F25, the 500 scf/bbl placeholder for a test without oil, and F26, the uncited thresholds and the comparison basis.</p>
+<p>Revision I adds <code>reconciliation_workflow</code>, which runs the scorer, the nonlinearity flags and the model-to-test check on one record, takes the scorer's confidence one step lower when the divergence is flagged, and lists recommendations. The revision H dead-oil test scores {rc0['qc_score']:.0f} ({esc(rc0['qc_confidence'])}) with no flag and stays {esc(rc0['confidence'])}; the 500 scf/bbl test, flagged at a divergence of {rc2['divergence']:.4f}, falls from {esc(rc2['qc_confidence'])} to {esc(rc2['confidence'])} [H, S]. The review found and fixed one defect. F27: the choke and gas-lift nonlinearity flags had no recommendation, so the dead-oil test with a separator-to-wellhead ratio of {rc1['separator_ratio']:.3f} (flag choke_near_critical) received the closing line "Test data quality is acceptable. Model and test are consistent." Each flag now has its own line [S, T]. One finding stays open: F28, nonlinearity flags do not change the confidence, so that test stays {esc(rc1['confidence'])}.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Revision E adds <code>pi_diagnostics</code>. Revision F adds <code>test_quality_scorer</code>. Revision G adds <code>nonlinearity_flags</code>. Revision H adds <code>gigo_detector</code>. Out of scope, for follow-up reports: <code>reconciliation_workflow</code>; <code>marginal_well_economics</code> and <code>workflow</code>.</p>
+<p>The package <code>{PACKAGE}</code> scores production tests, models inflow and outflow and finds the nodal operating point [S]. This report covers its inflow core, <code>ipr_models.py</code>, which the nodal solver and the reconciliation workflow call. Revision B adds <code>esp_pump_hydraulics.py</code>. Revision C adds <code>vlp_correlations</code> and <code>nodal_solver</code>. Revision D adds <code>method_selector</code>. Revision E adds <code>pi_diagnostics</code>. Revision F adds <code>test_quality_scorer</code>. Revision G adds <code>nonlinearity_flags</code>. Revision H adds <code>gigo_detector</code>. Revision I adds <code>reconciliation_workflow</code>. Out of scope, for follow-up reports: <code>marginal_well_economics</code> and <code>workflow</code>.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field, well or test record. Pressures share one datum; the module does not distinguish gauge from absolute [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -834,6 +900,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Model-to-test check (revision H).</b> The traverse of revision C runs at the test liquid rate (at least 1 bbl/d), test water cut and test GOR from the wellhead pressure; the IPR gives the model rate q<sub>m</sub> at that Pwf. The divergence is |q<sub>m</sub> − q<sub>t</sub>| / q<sub>m</sub> with q<sub>t</sub> the test oil rate, 1.0 when q<sub>m</sub> ≤ 0, and the test is flagged at 0.20 or more. Only a flagged test is diagnosed, by five independent rules in this order: water cut at or above 0.60; start-to-end rate variation above 0.20 of their mean; drawdown (P<sub>ws</sub> − P<sub>wf,wh</sub>) / P<sub>ws</sub> at wellhead below 0.03; |GOR<sub>test</sub> / GOR<sub>model</sub> − 1| above 0.25, only with a model GOR; skin above 0 with q<sub>t</sub> &lt; q<sub>m</sub>, only with a skin. No rule gives unknown. The detector applies <code>validate_test_record</code> first [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(GIGO, GIGO_INVENTORY)}</tbody></table>
 <p class="caption">Table 3f. Public names of <code>gigo_detector.py</code>.</p>
+<p><b>Reconciliation (revision I).</b> Stage 1 scores the record (revision F), stage 2 flags it (revision G) and stage 3 compares the model and test rates at the test's flowing wellhead pressure (revision H). Stage 4 takes the scorer's confidence and lowers it one step (Green to Amber, Amber to Red) when the divergence is flagged; Red stays Red, and nonlinearity flags do not enter. Stage 5 adds one line per scorer flag, one per nonlinearity flag and one for a flagged divergence; with no flag of any kind it gives the single line "No QC, nonlinearity or model-to-test divergence flag was raised. Proceed with nodal analysis calibration." [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{module_rows(RECON, RECON_INVENTORY)}</tbody></table>
+<p class="caption">Table 3g. Public names of <code>reconciliation_workflow.py</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Linear at 1000 psi: 1.0 × (3000 − 1000) = 2000.0 bopd. Composite: q<sub>b</sub> = 1.0 × (3000 − 2000) = 1000.0 bopd; qmax = 1000 + 2000 / 1.8 = 2111.111 bopd. At 1000 psi, s = 0.5, Vogel factor 1 − 0.1 − 0.2 = 0.7, q = 1000 + 1111.111 × 0.7 = 1777.778 bopd. Inverse at 1500 bopd: factor = 500 / 1111.111 = 0.45, so 0.8 s² + 0.2 s − 0.55 = 0, s = (−0.2 + √1.80) / 1.6 = 0.713525, Pwf = 1427.051 psi; the API returns {w['composite_pwf_at_rate_psi']:.3f} psi, within its 0.1 psi tolerance [H, S].</p>
 <p>Vogel from the test: r<sub>t</sub> = 1200 / 2000 = 0.6, factor (0.4)(1.48) = 0.592, qmax = 800 / 0.592 = 1351.351 bopd. At 600 psi, r = 0.3, factor 1 − 0.06 − 0.072 = 0.868, q = 1172.973 bopd. Inverse at 1000 bopd: 0.8 r² + 0.2 r − 0.26 = 0, r = (−0.2 + √0.872) / 1.6 = 0.458631, Pwf = 917.262 psi [H].</p>
@@ -871,8 +940,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 4i. <code>GigoDetector.compare</code> for the three synthetic tests; the record fields are in results.json.</p>
 <table><thead><tr><th>Invalid comparison (500 scf/bbl case otherwise)</th><th>Refusal from the public API</th></tr></thead><tbody>{gg_refusal_rows}</tbody></table>
 <p class="caption">Table 4j. Model-to-test refusals (ValueError, F22 and F24).</p>
+<p><b>Reconciliation (revision I).</b> No flag: the revision H dead-oil record (12 h, no rate endpoints, static 1000 psi, flowing 200 psi, separator 100 psi) scores 25 + 15 + 20 (drawdown 0.800 ≥ 0.05) + 15 (100 &lt; 160 psi) + 10 = {rc0['qc_score']:.0f}, {esc(rc0['qc_confidence'])}; 12 h ≥ 2 × 4 h, water cut 0, ratio 100 / 200 = {rc0['separator_ratio']:.3f} ≤ 0.528, no nonlinearity flag; divergence {rc0['divergence']:.4f} &lt; 0.20; confidence {esc(rc0['confidence'])} and the single no-flag line. Choke only: separator 120 psi, still below 160 psi, so the score stays {rc1['qc_score']:.0f}; ratio 120 / 200 = {rc1['separator_ratio']:.3f} &gt; 0.528 gives choke_near_critical; the divergence does not use the separator pressure and stays {rc1['divergence']:.4f}; confidence {esc(rc1['confidence'])} (F28) and the choke line alone (F27). Divergence: the revision H 500 scf/bbl record scores {rc2['qc_score']:.0f}, {esc(rc2['qc_confidence'])}, with no nonlinearity flag; divergence {rc2['divergence']:.4f} ≥ 0.20, so {esc(rc2['qc_confidence'])} becomes {esc(rc2['confidence'])} and the divergence line is the only recommendation [H, S].</p>
+<table><thead><tr><th>Case</th><th>QC score</th><th>Nonlinearity flags</th><th>Divergence</th><th>Confidence</th><th>Recommendations from the API</th></tr></thead><tbody>{rc_rows}</tbody></table>
+<p class="caption">Table 4k. <code>ReconciliationWorkflow.run</code> for the three synthetic tests; the record fields are in results.json.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; <code>test_pi_triage_inputs_7109.py</code> (F15, 12 failed, 1 passed) failed on the unfixed code; <code>test_quality_scorer_inputs_7109.py</code> (F16 and F17, 21 failed, 1 passed) failed on the unfixed code; <code>test_nonlinearity_inputs_7109.py</code> (F19, 13 failed, 2 passed) failed on the unfixed code; <code>test_gigo_inputs_7109.py</code> (F22 to F24, 6 failed) failed on the unfixed code, and the report test repeats the revision H divergence and causes from the rules of section 4, and the report test repeats the revision G flags from the rules of section 4, and the report test repeats the revision F credit sums from the criteria of section 4, and the report test repeats the revision E chain from the closed forms and checks each triage cause against the step order; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
+<p><code>tests/reporting/test_production_engineering_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every sweep row against the closed forms, rebuilds the report byte for byte and checks the manifest digests. <code>tests/production_engineering/test_review_findings_7109.py</code> holds the tests for F1 and F2; they failed on the unfixed code (13 failed, 5 passed). <code>tests/production_engineering/test_esp_governing_check_7109.py</code> holds the tests for F8; they failed on the unfixed code (4 failed). <code>test_vlp_zero_rate_7109.py</code> (F10, 3 failed with ZeroDivisionError) and <code>test_nodal_no_flow_7109.py</code> (F11, 2 failed) failed on the unfixed code; <code>test_pi_triage_inputs_7109.py</code> (F15, 12 failed, 1 passed) failed on the unfixed code; <code>test_quality_scorer_inputs_7109.py</code> (F16 and F17, 21 failed, 1 passed) failed on the unfixed code; <code>test_nonlinearity_inputs_7109.py</code> (F19, 13 failed, 2 passed) failed on the unfixed code; <code>test_gigo_inputs_7109.py</code> (F22 to F24, 6 failed) failed on the unfixed code; <code>test_reconciliation_inputs_7109.py</code> (F27, 3 failed) failed on the unfixed code, and the report test repeats the revision I confidence and recommendation lines from the stage rules of section 4, and the report test repeats the revision H divergence and causes from the rules of section 4, and the report test repeats the revision G flags from the rules of section 4, and the report test repeats the revision F credit sums from the criteria of section 4, and the report test repeats the revision E chain from the closed forms and checks each triage cause against the step order; the report test repeats the revision C traverse and finds the nodal point by its own bisection. The report test also repeats the ESP arithmetic of section 5. The existing <code>test_ipr_validation.py</code> checks the Vogel calibration against the stabilized-test example cited in the module docstring [T]. No field-data or cross-simulator comparison is made here.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Pwf [psi]</th><th>Linear [bopd]</th><th>Composite [bopd]</th><th>Fetkovich [bopd]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. IPR sweep for the undersaturated case (Pr 3000 psi, Pb 2000 psi, PI 1.0 bopd/psi; Fetkovich C 1e-3, n 0.8).</p>
@@ -907,11 +979,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F24, fixed (revision H).</b> A non-finite model rate from the IPR gave a NaN divergence, which compares False with 0.20, so the test was reported as not flagged. It is now refused with ValueError [S, T].</li>
 <li><b>F25, open (revision H).</b> A test without oil has no GOR, and the traverse takes 500 scf/bbl, a placeholder without a cited source. Refusing such a test, or taking the gas-liquid ratio, changes results for callers and needs a decision [S].</li>
 <li><b>F26, open (revision H).</b> The flag threshold 0.20 and the rule limits 0.60, 0.20, 0.03 and 0.25 are uncited module constants, as the module docstring states. The drawdown rule uses wellhead pressures. The model rate is the IPR rate at the traverse Pwf for the test liquid rate, not a nodal intersection, and it is compared with the oil rate whether the IPR describes oil or liquid; for a water-cut well the basis of the IPR decides the divergence. Each cause is a screening prompt; its physical basis is not established [S].</li>
+<li><b>F27, fixed (revision I).</b> <code>ReconciliationWorkflow</code> gave no recommendation for the nonlinearity flags choke_near_critical and gas_lift_instability. A test flagged only for the choke ratio (Table 4k) received the closing line "Test data quality is acceptable. Model and test are consistent. Proceed with nodal analysis calibration.", which contradicts the raised flag. Each flag now has its own line, and the closing line, given only when no flag of any kind is raised, names the three checks [S, T]. In a run the gas-lift flag (variation above 0.15) comes with the scorer's gas_lift_unstable flag (above 0.10), so only the choke flag reached the closing line.</li>
+<li><b>F28, open (revision I).</b> Nonlinearity flags add recommendations but do not change the confidence; the module comment said they were "handled in recommendations". A test with five nonlinearity flags and a Green score stays Green. Whether a flag, or several, should lower the confidence needs a decision with a cited basis [S].</li>
 <li><b>PI diagnostics limits.</b> Single-phase oil above the bubble point, a vertical well in a circular drainage area, no non-Darcy skin, as the module states. The Petroleum Production Systems example reproduced in <code>test_pi_diagnostics.py</code> is steady state; the pseudo-steady-state and skin cases here are checked by hand arithmetic only. Only the Pwf error is propagated; reservoir pressure and the rock and fluid inputs are held fixed [P, S].</li>
 <li>NOT_EVALUATED: skin, non-Darcy flow, gas wells, water cut effects on inflow, transient inflow, future IPR prediction and any field validation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. F12 is recommended as a small change with its own test. F18 should be closed by a cited basis for each scorer constant, or by moving the constants to caller inputs as <code>pi_diagnostics</code> does for its tolerances. F20 needs a decision on whether the choke flag marks critical or near-critical subcritical flow; the rule and <code>test_nonlinearity_flags.py</code> should change together, with a cited critical ratio. F21 and F26 should be closed by a cited basis for each threshold. F25 needs a decision on a test without oil. Follow-up reports are recommended for the rest of the test-quality chain (<code>reconciliation_workflow</code>) and the economics modules listed in section 2. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
+<p>F3 and F5 need a decision on refusing rates above the open flow and invalid reservoir records; the nodal solver tests should move with that change. F6 should be closed by a source record checked against the cited texts. F12 is recommended as a small change with its own test. F18 should be closed by a cited basis for each scorer constant, or by moving the constants to caller inputs as <code>pi_diagnostics</code> does for its tolerances. F20 needs a decision on whether the choke flag marks critical or near-critical subcritical flow; the rule and <code>test_nonlinearity_flags.py</code> should change together, with a cited critical ratio. F21 and F26 should be closed by a cited basis for each threshold. F25 needs a decision on a test without oil. F28 needs a decision on whether nonlinearity flags lower the confidence. Follow-up reports are recommended for the economics modules listed in section 2. The ESP stage curve should be checked against a published pump curve when one is available under a public licence.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -952,7 +1026,10 @@ checked against their rules, with fix F19 (invalid records are refused instead
 of reported clean). Revision H adds the model-to-test rate check
 (`gigo_detector.py`) worked by hand, with fixes F22 (invalid records are
 refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
-non-finite model rate is refused instead of reported unflagged).
+non-finite model rate is refused instead of reported unflagged). Revision I
+adds the reconciliation workflow (`reconciliation_workflow.py`) checked against
+its stage rules, with fix F27 (the choke and gas-lift nonlinearity flags get a
+recommendation instead of the closing "proceed" line).
 
 Rebuild from the repository root:
 
