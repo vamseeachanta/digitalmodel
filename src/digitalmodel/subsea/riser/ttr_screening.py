@@ -28,11 +28,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.drilling_riser.riser_response import (
-    RiserResponse,
-    solve_static_response,
-    solve_static_response_base_spring,
-)
+from digitalmodel.drilling_riser.riser_response import RiserResponse, solve_static_response
+from digitalmodel.drilling_riser.riser_response_base_spring import solve_static_response_base_spring
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.riser.ttr_tensioner import NOT_ESTABLISHED as _TENSIONER_GAPS
 from digitalmodel.subsea.riser.ttr_tensioner import tensioner_stiffness_n_per_m, tensioner_tension_n
