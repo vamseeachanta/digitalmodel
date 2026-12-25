@@ -128,7 +128,11 @@ def test_report_states_the_roller_offset_the_declared_layout_has():
         assert all(abs(v - 1.485) <= 0.0015 for v, _ in offsets)
         assert offsets[0][1] == pytest.approx(1.485, abs=1e-9)
         depth = next(c["depth_m"] for c in table["cases"] if c["id"] == case)
-        tips.setdefault(depth, set()).add(round(offsets[-1][1], 2))
-    assert tips == {40: {1.37}, 80: {1.22}}
+        length = table["basis"]["stinger_by_depth"][str(depth)]["length_m"]
+        tips.setdefault((length, depth), set()).add(round(offsets[-1][1], 2))
+    assert tips == {(60, 40): {1.37}, (90, 80): {1.22}}
     assert "1.485 m below the declared pipe-axis path, measured vertically" in report
-    assert "1.37 m at the 40 m stinger tip and 1.22 m at the 80 m tip" in report
+    assert (
+        "1.37 m at the tip of the 60 m stinger (40 m water depth) and 1.22 m at the tip"
+        " of the 90 m stinger (80 m water depth)"
+    ) in report
