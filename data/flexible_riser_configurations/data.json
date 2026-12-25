@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "database": "flexible_riser_configurations",
+  "units": {
+    "length": "m",
+    "mass_per_length": "kg/m",
+    "axial_stiffness": "N",
+    "bending_and_torsional_stiffness": "N.m2",
+    "tension": "N",
+    "density": "kg/m3",
+    "pressure": "Pa (gauge)",
+    "seabed_stiffness": "N/m/m2",
+    "angle": "deg"
+  },
+  "records": [
+    {
+      "id": "orcina-a01-free-hanging-catenary",
+      "status": "cited",
+      "citation_id": "orcina-a01-catenary-riser",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A01/A01 Catenary riser",
+      "line_name": "Catenary Hose",
+      "configuration": "catenary",
+      "host_type": "FPSO",
+      "end_b_support": "seabed touchdown",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\" flexible variable Cd": {
+          "outer_diameter_m": 0.3556,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 184.2262,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 10000.0,
+          "minimum_bend_radius_m": 3.675,
+          "allowable_tension_n": 5000000.0,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\" flexible variable Cd",
+          "length_m": 90.0
+        },
+        {
+          "line_type": "10\" flexible variable Cd",
+          "length_m": 20.0
+        },
+        {
+          "line_type": "10\" flexible variable Cd",
+          "length_m": 20.0
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          -35.0,
+          0.0,
+          0.0
+        ],
+        "host_heading_deg": 0.0,
+        "position_on_host_m": [
+          37.0,
+          0.0,
+          -7.5
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 171.5
+      },
+      "end_b": {
+        "position_m": [
+          57.0,
+          0.0,
+          0.17780000000000484
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 90.0
+      },
+      "contents": {
+        "density_kg_m3": 1000.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 6.0,
+          "period_s": 7.0,
+          "direction_deg": 180.0
+        }
+      },
+      "gaps": [
+        "buoyancy: none in this configuration",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ]
+    },
+    {
+      "id": "orcina-a01-lazy-wave",
+      "status": "cited",
+      "citation_id": "orcina-a01-lazy-wave-riser",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A01/A01 Lazy wave riser",
+      "line_name": "10\" Lazy Wave Distributed",
+      "configuration": "lazy_wave",
+      "host_type": "FPSO",
+      "end_b_support": "seabed touchdown",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\" flexible": {
+          "outer_diameter_m": 0.3556,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 184.2262,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 10000.0,
+          "minimum_bend_radius_m": 3.675,
+          "allowable_tension_n": 5000000.0,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        },
+        "10\"+Floats": {
+          "outer_diameter_m": 0.8073851720213842,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 359.2915903022746,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 10000.0,
+          "minimum_bend_radius_m": 3.675,
+          "allowable_tension_n": 5000000.0,
+          "normal_drag_coefficient": 2.0698312710911133,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\" flexible",
+          "length_m": 50.0
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 30.0
+        },
+        {
+          "line_type": "10\"+Floats",
+          "length_m": 50.0
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 40.0
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 20.0
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          -35.0,
+          0.0,
+          0.0
+        ],
+        "host_heading_deg": 270.0,
+        "position_on_host_m": [
+          36.0,
+          1.73205080756888,
+          -7.5
+        ],
+        "azimuth_deg": 60.0,
+        "declination_deg": 170.0
+      },
+      "end_b": {
+        "position_m": [
+          89.5,
+          -35.0,
+          0.1778
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 90.0
+      },
+      "contents": {
+        "density_kg_m3": 1000.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 6.0,
+          "period_s": 7.0,
+          "direction_deg": 90.0
+        }
+      },
+      "gaps": [
+        "buoyancy module dimensions and spacing for the distributed section: not established (smeared line type only)",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ]
+    },
+    {
+      "id": "orcina-a01-steep-wave",
+      "status": "cited",
+      "citation_id": "orcina-a01-steep-wave-riser",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A01/A01 Steep wave riser",
+      "line_name": "10\" Steep Wave1",
+      "configuration": "steep_wave",
+      "host_type": "FPSO",
+      "end_b_support": "base structure, End B 4.5 m above the seabed",
+      "water_depth_m": 100.0,
+      "line_types": {
+        "10\" flexible": {
+          "outer_diameter_m": 0.3556,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 184.2262,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 10000.0,
+          "minimum_bend_radius_m": 3.675,
+          "allowable_tension_n": 5000000.0,
+          "normal_drag_coefficient": 1.2,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        },
+        "10\"+Floats": {
+          "outer_diameter_m": 0.807385172021384,
+          "inner_diameter_m": 0.254,
+          "mass_per_length_kg_m": 359.291590302275,
+          "axial_stiffness_n": 711200000.0,
+          "bending_stiffness_nm2": 124869.42768000001,
+          "torsional_stiffness_nm2": 10000.0,
+          "minimum_bend_radius_m": 3.675,
+          "allowable_tension_n": 5000000.0,
+          "normal_drag_coefficient": 2.06983127109111,
+          "drag_diameter_m": 0.3556,
+          "normal_added_mass_coefficient": 1.0
+        }
+      },
+      "sections": [
+        {
+          "line_type": "10\" flexible",
+          "length_m": 5.5
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 45.0
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 30.0
+        },
+        {
+          "line_type": "10\"+Floats",
+          "length_m": 60.0
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 5.0
+        },
+        {
+          "line_type": "10\" flexible",
+          "length_m": 5.5
+        }
+      ],
+      "end_a": {
+        "host_position_m": [
+          -10.0,
+          10.0,
+          0.0
+        ],
+        "host_heading_deg": 270.0,
+        "position_on_host_m": [
+          10.0,
+          11.9132,
+          -7.0076
+        ],
+        "azimuth_deg": 90.0,
+        "declination_deg": 170.0
+      },
+      "end_b": {
+        "position_m": [
+          67.0,
+          0.0,
+          4.5
+        ],
+        "azimuth_deg": 0.0,
+        "declination_deg": 180.0
+      },
+      "contents": {
+        "density_kg_m3": 1000.0,
+        "pressure_pa": 0.0
+      },
+      "seabed": {
+        "normal_stiffness_n_m_m2": 100000.0,
+        "shear_stiffness_n_m_m2": 100000.0,
+        "lateral_friction": 0.5,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.0,
+        "wave": {
+          "type": "dean_stream",
+          "height_m": 3.5,
+          "period_s": 17.0,
+          "direction_deg": 105.0
+        }
+      },
+      "gaps": [
+        "base structure: drawing shapes only in the source, no structural properties",
+        "bend stiffeners at both ends: not carried",
+        "design pressure, temperature and the flexible pipe structure (layers): not established"
+      ]
+    }
+  ]
+}

@@ -126,3 +126,83 @@ def test_report_leads_with_verdict_and_cites_clauses():
                    "3-2-A4/3.3.3", "3-2-A4/9.1"):
         assert clause in text
     assert "Screening result" in text
+
+
+# Follow-up to #6842 (after-merge read). Flange 3-2-A4/3.3.3: b_f/t_f <= 15, b_f the
+# half width for a tee, the full width for an angle. 80 / 2 / 2.5 = 16; 80 / 5 = 16.
+
+
+def test_report_names_the_flange_when_only_the_flange_fails():
+    check = _check(as_built_flange_thickness=2.5)
+    assert all(m.passes for m in check.modes) and not check.passes
+    assert check.flange_ratio == 16.0
+    line = render_report(check, title="t").splitlines()[2]
+    assert line.startswith("**FAIL**: flange width-to-thickness b_f/t_f = 16.0 against 15 "
+                           "(ABS 2024 3-2-A4/3.3.3)")
+    assert "0.619" in line and "every buckling mode passes" in line
+
+
+def test_zero_load_thin_flange_names_the_flange():
+    line = render_report(_check(compression_mpa=0, shear_mpa=0, as_built_flange_thickness=2.5),
+                         title="t").splitlines()[2]
+    assert line.startswith("**FAIL**: flange width-to-thickness b_f/t_f = 16.0 against 15")
+
+
+def test_report_names_both_when_a_mode_and_the_flange_fail():
+    line = render_report(_check(compression_mpa=170, as_built_flange_thickness=2.5),
+                         title="t").splitlines()[2]
+    assert line.startswith("**FAIL**: governing mode plate compression, utilisation 1.053")
+    assert "flange width-to-thickness b_f/t_f = 16.0 against 15 (ABS 2024 3-2-A4/3.3.3)" in line
+
+
+def test_angle_flange_full_width_with_numpy_integer_thickness():
+    angle = replace(PANEL, stiffener=replace(TEE, section_type="angle"))
+    check = abs_panel_check(angle, STEEL_GRADE_A, compression_mpa=100, shear_mpa=50,
+                            stress_ratio=0.5, as_built_flange_thickness=np.int64(5))
+    assert check.flange_ratio == 16.0 and check.flange_complies is False
+    assert "b_f/t_f = 16.0 against 15" in render_report(check, title="t").splitlines()[2]
+
+
+def test_flange_ratio_just_above_the_limit_never_reads_as_15():
+    # t = 40 / 15.000015: ratio 15.000015, outside the 1e-9 tolerance
+    check = _check(as_built_flange_thickness=40 / 15.000015)
+    line = render_report(check, title="t").splitlines()[2]
+    assert line.startswith("**FAIL**: flange")
+    assert "= 15.0 against" not in line and "= 15 against" not in line
+
+
+def test_flatbar_flange_rule_not_applicable():
+    flatbar = replace(PANEL, stiffener=StiffenerGeometry(100, 7, 0, 0, 720, "flatbar"))
+    text = render_report(abs_panel_check(flatbar, STEEL_GRADE_A, compression_mpa=10,
+                                         shear_mpa=0), title="t")
+    assert "Flange width-to-thickness (3-2-A4/3.3.3): not applicable (flat bar)." in text
+    assert "not established" not in text
+    assert text.splitlines()[2].startswith("**PASS**: governing mode")
+
+
+def test_tee_without_flange_thickness_says_so_in_the_verdict():
+    line = render_report(_check(), title="t").splitlines()[2]
+    assert line.startswith("**PASS** (flange check not established): governing mode")
+
+
+def test_empty_modes_refused():
+    from digitalmodel.structural.structural_analysis.abs_buckling_workflow import PanelCheck
+
+    with pytest.raises(ValueError, match="modes"):
+        PanelCheck(_check().buckling, (), None)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), np.float64("nan"), float("-inf"), -2.5])
+def test_refuses_bad_flange_thickness(bad):
+    with pytest.raises(ValueError):
+        _check(as_built_flange_thickness=bad)
+
+
+def test_decimal_and_numpy_geometry_give_the_float_result():
+    from decimal import Decimal
+
+    panel = replace(PANEL, plate_thickness=Decimal("10"),
+                    stiffener=replace(TEE, web_height=Decimal("180"), spacing=np.int64(720)))
+    material = replace(STEEL_GRADE_A, yield_strength=Decimal(str(STEEL_GRADE_A.yield_strength)))
+    got = abs_panel_check(panel, material, compression_mpa=100, shear_mpa=50, stress_ratio=0.5)
+    assert [m.utilisation for m in got.modes] == [m.utilisation for m in _check().modes]

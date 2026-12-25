@@ -283,12 +283,34 @@ def compute_area_under_gz(
     return area
 
 
+#: 2008 IS Code Part A 2.3.1.2: the fixed steady-wind heel limit, deg.
+STEADY_WIND_HEEL_MAX_DEG = 16.0
+#: Part A 2.3.1.2: fraction of the deck-edge immersion angle, applied when less.
+STEADY_WIND_HEEL_DECK_EDGE_FRACTION = 0.8
+
+
+def steady_wind_heel_limit_deg(deck_edge_immersion_deg: Optional[float] = None) -> float:
+    """Lesser of 16 deg and 0.8 x the deck-edge immersion angle, deg.
+
+    None gives 16 deg. A deck-edge angle must be finite and positive.
+    """
+    if deck_edge_immersion_deg is None:
+        return STEADY_WIND_HEEL_MAX_DEG
+    positive(deck_edge_immersion_deg=deck_edge_immersion_deg)
+    return min(
+        STEADY_WIND_HEEL_MAX_DEG,
+        STEADY_WIND_HEEL_DECK_EDGE_FRACTION * float(deck_edge_immersion_deg),
+    )
+
+
 def compute_wind_heel(
     wind_pressure_kpa: float,
     projected_area_m2: float,
     heeling_arm_m: float,
     displacement_t: float,
     gm_m: float,
+    *,
+    deck_edge_immersion_deg: Optional[float] = None,
 ) -> WindHeelResult:
     """Compute steady wind heel angle.
 
@@ -301,6 +323,10 @@ def compute_wind_heel(
         heeling_arm_m: vertical distance from center of wind pressure to waterplane
         displacement_t: displacement
         gm_m: metacentric height
+        deck_edge_immersion_deg: heel at which the deck edge immerses, deg.
+            When given, the limit is the lesser of 16 deg and 80 % of this
+            angle (2008 IS Code, Part A 2.3.1.2). None applies 16 deg only:
+            the deck-edge part of the limit is then not evaluated.
 
     Returns:
         WindHeelResult with heel angle and pass/fail.
@@ -331,10 +357,12 @@ def compute_wind_heel(
     sin_heel = max(-1.0, min(1.0, sin_heel))
     heel_deg = math.degrees(math.asin(sin_heel))
 
-    # IMO criterion: steady wind heel <= 16 degrees (or 0.5 * angle of deck edge immersion)
+    # 2008 IS Code Part A 2.3.1.2: steady wind heel not more than 16 deg or
+    # 80 % of the deck-edge immersion angle, whichever is less (#6239).
     # A heeling moment above W*GM has no equilibrium (heel clamped to 90 deg),
     # which fails this limit.
-    passing = within_limit(abs(heel_deg), 16.0)
+    limit_deg = steady_wind_heel_limit_deg(deck_edge_immersion_deg)
+    passing = within_limit(abs(heel_deg), limit_deg)
 
     return WindHeelResult(
         heel_angle_deg=heel_deg,
