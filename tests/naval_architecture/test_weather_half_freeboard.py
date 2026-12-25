@@ -424,3 +424,51 @@ def test_legacy_deck_edge_numpy_types(tmp_path, cast):
     result = _legacy_run(tmp_path, cast(10))
     assert _weather_row(result)["required"] == pytest.approx(0.152334, abs=1e-6)
     assert result["screening_status"] == "fail"
+
+
+# -- round 6: an unusable deck edge is refused in a direct max_kg call ----------
+# Main raised for a NaN or inf deck edge with weather; the deck edge left the
+# weather path, so the contradiction check now validates it itself.
+@pytest.mark.parametrize("deck", [
+    float("nan"), float("inf"), -float("inf"), np.float32("nan"), 0.0, -1.0,
+])
+@pytest.mark.parametrize("t_input", [
+    {"half_freeboard_not_limiting": "why"},
+    {"half_freeboard_immersion_deg": HALF_FREEBOARD},
+])
+def test_max_kg_unusable_deck_edge_rejected(deck, t_input):
+    with pytest.raises(ValueError, match="deck_edge_immersion_deg"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         deck_edge_immersion_deg=deck, **t_input)
+
+
+@pytest.mark.parametrize("deck", [
+    True, np.True_, "10", np.timedelta64(10, "s"), complex(10, 0), [10.0],
+])
+def test_max_kg_non_real_deck_edge_rejected(deck):
+    with pytest.raises(TypeError, match="deck_edge_immersion_deg"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         deck_edge_immersion_deg=deck,
+                         half_freeboard_immersion_deg=HALF_FREEBOARD)
+
+
+def test_max_kg_valid_deck_edge_unchanged():
+    # Deck 20.556 deg with the half angle: 7.333333 - 0.143256 = 7.190077 m
+    # analytical; with a reason: 7.333333 - 0.107732 = 7.225602 m.
+    for deck in (DECK_EDGE, np.float32(DECK_EDGE), np.int32(21)):
+        half = max_kg_screening(
+            HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+            deck_edge_immersion_deg=deck,
+            half_freeboard_immersion_deg=HALF_FREEBOARD)
+        assert half[0].kg_limit_m == pytest.approx(KM - GM_REQ, abs=2e-4)
+        why = max_kg_screening(
+            HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+            deck_edge_immersion_deg=deck, half_freeboard_not_limiting="why")
+        assert why[0].kg_limit_m == pytest.approx(KM - GM_REQ_14, abs=2e-4)
+
+
+@pytest.mark.parametrize("deck_deg", [0.0, -5.0])
+def test_workflow_unusable_deck_edge_named(tmp_path, deck_deg):
+    # With no half-freeboard input the error names the deck edge.
+    with pytest.raises(ValueError, match="deck_edge_immersion_deg"):
+        _legacy_run(tmp_path, deck_deg)

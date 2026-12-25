@@ -132,10 +132,10 @@ provisions:
     finding: >-
       The formula, the 14 deg cap and the variables match 170.170(a) in the
       current eCFR text and in the 1 Oct 2024 annual edition, so the 2024
-      label holds (last amended 2010; 2025 nomenclature change only). T
-      differs: for a vessel that is not a sailing vessel the rule takes the
-      lesser of 14 deg and the angle at which one-half the freeboard to the
-      deck edge is immersed; the deck-edge angle is the sailing-vessel case.
+      label holds (last amended 2010; 2025 nomenclature change only). T has
+      two cases: (1) a vessel that is not a sailing vessel takes the lesser
+      of 14 deg and the angle at which one-half the freeboard to the deck
+      edge is immersed; (2) a sailing vessel takes the deck-edge angle.
       Issue #6054 recorded that the code took the deck-edge angle; PR #6107
       changed T to the half-freeboard angle, so the code now matches
       170.170(a)(1). The sailing case (a)(2) is not modelled. The example

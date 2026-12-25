@@ -158,6 +158,7 @@ initial righting arm that is not positive, whichever criteria are configured.
 | Deck-edge angle, for the lifting check | `not_evaluated` | the angle, or `deck_edge_not_limiting` with the reason |
 | Half-freeboard immersion angle, for the 46 CFR 170.170 weather check | `not_evaluated`; refused when the max-KG limit is requested | `half_freeboard_immersion_deg`, or `half_freeboard_not_limiting` with the reason |
 | Half-freeboard angle above the deck-edge angle, or `half_freeboard_not_limiting` with a deck-edge angle below `max_heel_deg` (14° in the rule) | refused | correct the angles |
+| With the weather check, a deck-edge angle that is NaN, infinite, zero or negative | refused, in the workflow and in a direct `max_kg_screening` call (which also refuses booleans and text) | correct the angle |
 | Damaged heel of a direct case | `not_evaluated`; a range or area limit fails | `condition.heel_deg` |
 | `tcg_m`, free surface or `free_communication` of a flooded compartment | refused | state each one; 0 and `false` are valid |
 | Changed IMO threshold without its own citation | refused | add `citation` |

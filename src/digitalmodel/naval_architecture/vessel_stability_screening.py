@@ -66,6 +66,7 @@ from digitalmodel.naval_architecture.reference_constants import (
     RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -587,10 +588,15 @@ def check_half_freeboard_against_deck_edge(
     angle cannot exceed the deck-edge angle, and it cannot be "not limiting"
     when the deck edge itself immerses below ``max_heel_deg``. Without a
     deck-edge angle nothing is checked.
+
+    Accepted input domain: ``deck_edge_immersion_deg`` is None or a finite
+    real scalar > 0 (``digitalmodel.common.validate.positive``); NaN, inf,
+    zero, negative, booleans, text and other non-real values are refused,
+    so a supplied deck edge is never ignored.
     """
     if deck_edge_immersion_deg is None:
         return
-    deck_edge = float(deck_edge_immersion_deg)
+    deck_edge = positive("deck_edge_immersion_deg", deck_edge_immersion_deg)
     if (
         half_freeboard_immersion_deg is not None
         and float(half_freeboard_immersion_deg) > deck_edge
