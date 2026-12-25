@@ -140,6 +140,11 @@ def energy_table():
     return _small("energy")
 
 
+@pytest.fixture(scope="module")
+def cc_table_small():
+    return _small("cc")
+
+
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, 0.0, -1.0, True, np.float64("nan")])
 def test_lookup_refuses_bad_inputs(energy_table, bad):
     point = {"displacement_t": 50_000.0, "velocity_m_s": 0.15, "ce": 0.5, "cm": 1.5, "cs": 1.0, "cc": 1.0}
@@ -321,7 +326,12 @@ def test_numpy_int32_inputs_equal_floats():
 # --- Review round 2 (the second reader) --------------------------------------------------------
 _WRAPPED_BOOLS = [np.array(True), np.array(False), np.array(True, dtype=object)]
 _NOT_REAL = [np.array([1.0]), np.array([True]), np.complex128(1 + 3j), 1 + 0j, np.timedelta64(5),
-             "1", None]
+             "1", None,
+             # masked (missing) values: .item() would give 0.0 or the hidden value
+             np.ma.masked, np.ma.array(1.0, mask=True), np.ma.array(0.0, mask=False),
+             # 0-d time arrays: .item() of ns or generic units is a plain int tick count
+             np.array(np.timedelta64(5, "ns")), np.array(np.timedelta64(5)),
+             np.array(np.datetime64("2026-01-01", "ns")), np.array(np.timedelta64(5, "s"))]
 
 
 @pytest.mark.parametrize("flag", _WRAPPED_BOOLS)
@@ -403,3 +413,40 @@ def test_published_probes_match_the_live_probes():
         assert (pub["function"], pub["input"]) == (now["function"], now["input"])
         assert pub["refused"] == now["refused"], pub
         assert pub["energy_knm"] == now["energy_knm"], pub
+
+
+@pytest.mark.parametrize("bad", [np.ma.masked, np.ma.array(20.0, mask=True)])
+def test_masked_angle_is_refused_not_read_as_zero(cc_table_small, bad):
+    """A missing 20 deg angle must not give the trusted 0 deg Cc of 0.8 (right value 1.0)."""
+    with pytest.raises(TypeError, match="masked"):
+        bl.cc_cell(0.3, bad)
+    with pytest.raises(TypeError, match="masked"):
+        bl.pianc_cell(10_000, 0.1, 0.8, 0.25, bad, 0.3)
+    with pytest.raises(TypeError, match="masked"):
+        bl.lookup_energy(cc_table_small, ["cc_closed_sft-2026_ueda"], cc_kc_over_d=0.3, cc_angle_deg=bad)
+
+
+@pytest.mark.parametrize("bad", [np.array(np.timedelta64(5, "ns")), np.array(np.timedelta64(5)),
+                                 np.array(np.datetime64("2026-01-01T00:00", "ns"))])
+def test_zero_d_time_arrays_are_refused(bad):
+    """A 5 ns timedelta read as its tick count gave a 5 t displacement (0.075 kNm, LBP 8.64 m)."""
+    with pytest.raises(TypeError, match="real number"):
+        bl.energy_cell(bad, 0.2, 0.5, 1.5, 1, 1)
+    with pytest.raises(TypeError, match="real number"):
+        bl.ship_dimensions(bad, 0.8)
+
+
+def test_huge_integer_is_a_value_error():
+    with pytest.raises(ValueError, match="finite"):
+        bl.cs_cell(10**400)
+
+
+@pytest.mark.parametrize("v", [np.int32(5), np.uint8(5), np.float16(5), np.array(5, dtype=np.int64),
+                               np.array(5, dtype=object)])
+def test_numpy_integer_and_float_types_are_accepted(v):
+    assert bl._f(v) == 5.0
+
+
+def test_build_table_refuses_unknown_grid_axis():
+    with pytest.raises(ValueError, match="unknown grid axis"):
+        bl.build_table("cs", {"fender_deflection": [0.1, 0.2]}, refine=False)

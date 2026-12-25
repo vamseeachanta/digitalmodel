@@ -189,16 +189,25 @@ def _f(x, name: str = "input") -> float:
     """Finite float of an axis or fixed value.
 
     Accepted: a real number (``int``, ``float``, ``fractions.Fraction``) or a
-    NumPy integer or float scalar, also wrapped in a 0-d array. Refused: a
-    boolean, wrapped or not (``ValueError``); an array of one or more
-    elements, a complex number, a NumPy timedelta or datetime, a string,
-    ``None`` and any other type (``TypeError``); NaN and infinity
-    (``ValueError``).
+    NumPy integer or float scalar, also wrapped in a 0-d integer, float or
+    object array. Refused: a boolean, wrapped or not (``ValueError``); a
+    masked array, masked or not, an array of one or more elements, a complex
+    number, a NumPy timedelta or datetime (scalar or 0-d array), a string,
+    ``None`` and any other type (``TypeError``); NaN, infinity and an integer
+    too large for a float (``ValueError``).
     """
+    if isinstance(x, np.ma.MaskedArray):
+        # .item() drops the mask: np.ma.masked gives 0.0, a masked v gives v.
+        raise TypeError(f"{name} must be a number, not a masked array ({x!r})")
     if isinstance(x, np.ndarray):
         if x.ndim != 0:
             raise TypeError(f"{name} must be a single number, not an array of shape {x.shape}")
-        x = x.item()  # 0-d array (object dtype included) -> its Python value
+        if x.dtype.kind == "b":
+            raise ValueError(f"{name} must be a number, not a boolean ({x!r})")
+        if x.dtype.kind not in "iufO":
+            # .item() of a ns or generic timedelta64/datetime64 is a plain int tick count
+            raise TypeError(f"{name} must be a real number, got a 0-d {x.dtype} array")
+        x = x.item()  # 0-d array (object dtype included) -> its Python value, rechecked below
     if _is_bool(x):
         raise ValueError(f"{name} must be a number, not a boolean ({x!r})")
     if isinstance(x, np.generic):
@@ -206,7 +215,10 @@ def _f(x, name: str = "input") -> float:
             raise TypeError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
     elif not isinstance(x, numbers.Real):
         raise TypeError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
-    v = float(x)
+    try:
+        v = float(x)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
     if not math.isfinite(v):
         raise ValueError(f"{name} must be finite, got {x!r}")
     return v
@@ -382,6 +394,10 @@ _RENAME = {"p_displacement_t": "displacement_t", "p_velocity_m_s": "velocity_m_s
 
 def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
     over = dict(overrides or {})
+    known = {_RENAME.get(k, k) for k in _GRID_KEYS[name]}
+    unknown = sorted(set(over) - known)
+    if unknown:
+        raise ValueError(f"unknown grid axis {unknown} for table {name!r}; axes are {sorted(known)}")
     out = {}
     for key in _GRID_KEYS[name]:
         axis = _RENAME.get(key, key)
@@ -396,7 +412,8 @@ def build_table(
     refine: bool = True,
     max_cells: Optional[int] = None,
 ) -> Table:
-    """Sweep one of :data:`TABLES`. ``grid`` overrides axis values by name.
+    """Sweep one of :data:`TABLES`. ``grid`` overrides axis values by name;
+    a name the table does not sweep raises ``ValueError``.
 
     Refinement inserts midpoints where a flag flips (pass to fail, a module
     advisory flag) or an output bends more than its tolerance: log10 energy
