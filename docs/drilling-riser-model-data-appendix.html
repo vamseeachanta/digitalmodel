@@ -36,9 +36,14 @@ add normal-direction circular-line C.3 factors. Hand-worked synthetic cases in
 <code>tests/drilling_riser/test_model_data_appendix.py</code> will check
 arithmetic, ordering, source metadata, missing values, zero coefficients,
 screen boundaries, digest mismatch, invalid values and finite JSON output.</p>
+<p>Table C.5 gives segment count = <code>length_m / segment_length_m</code>,
+worked exactly on the decimal text of each value, with nodes = count + 1 per
+component and sum(counts) + 1 for the line. A quotient that is not a whole
+number, or a missing or zero length, stays <code>NOT_EVALUATED</code>; it is
+never rounded. Each interface reports the lower/upper segment-length ratio.</p>
 <p>Later work will implement the solved-model adapter, shared reconciliation
-with the stack-up drawing, lumped bodies, special components, node-level
-discretisation and the elevation step-profile figure. No licensed solver will
+with the stack-up drawing, lumped bodies, special components, node positions
+and the elevation step-profile figure. No licensed solver will
 be imported or queried by the snapshot builder.</p>
 <h2>Inputs and output</h2>
 <p>Import <code>ComponentSnapshot</code> and <code>build_appendix</code> from

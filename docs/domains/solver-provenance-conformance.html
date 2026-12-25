@@ -45,8 +45,8 @@ coverage. Existing checks retain their program-specific criteria.</p>
 <td>Supplied-byte pins, strict rights field sets, an expanded traversal budget,
 collision refusal and derived/intent/ledger digests are present.</td>
 <td>Typed tuple paths can preserve dotted keys without flattening collisions.
-YAML construction occurs before traversal. A shared JSON loader does not bound
-YAML parsing. Rights evidence remains caller-controlled.</td></tr>
+YAML construction occurs before traversal; <code>load_bounded_yaml</code> can
+bound parsing once the builder is migrated. Rights evidence remains caller-controlled.</td></tr>
 <tr><td><a href="../../src/digitalmodel/ansys/cylinder_preparation.py"><code>cylinder_preparation.prepare_inputs</code></a></td>
 <td>A frozen proposal is checked and written artifacts are read back and hashed.</td>
 <td>Sources, derivatives and ledgers can become explicit inventory roles.
@@ -65,7 +65,7 @@ Its decimal-string contract differs from the general JSON helper.</td></tr>
 <tr><td><a href="../../src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py"><code>ModularModelGenerator._load_and_validate_spec</code></a></td>
 <td>YAML is loaded and then validated against a typed schema. Generation uses
 staging and builder-specific validation.</td>
-<td>Input admission can apply expanded traversal limits; bounded YAML parsing,
+<td>Input admission can apply <code>load_bounded_yaml</code> once migrated;
 source rights and a complete provenance inventory need separate adapters.</td></tr>
 <tr><td><a href="../../src/digitalmodel/solvers/openfoam/case_builder.py"><code>OpenFOAMCaseBuilder.build</code></a></td>
 <td>A typed case is rendered into a case directory.</td>
@@ -131,7 +131,11 @@ must remain bound separately wherever lexical evidence is required.</p>
 <code>NOT_EVALUATED</code>, even when the rights record digest matches.
 Retention/reproducibility and engineering qualification also remain
 <code>NOT_EVALUATED</code>. No unknown rights field is interpreted as permission.</p>
-<p>Later adapters will apply format-specific YAML parsing limits, closed rights
+<p><code>load_bounded_yaml</code> checks byte size, nesting depth, alias events,
+explicit tags and document count on the parser event stream before composition,
+refuses duplicate, merge and non-string keys, and charges aliases per use through
+<code>bounded_leaves</code>. No builder uses it yet.</p>
+<p>Later adapters will apply closed rights
 schemas, independent required-payload sets, source retention and source-ID
 resolution, runtime parent/entrypoint inventories and post-call import evidence.
 Builders will be migrated individually with their existing physics and criteria

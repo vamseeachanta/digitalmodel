@@ -1,0 +1,1 @@
+- ANSYS `parse_convergence_history` decides each force-convergence iteration with the shared `absolute_residual` operator (|value| <= |criterion|, inclusive) and keeps its record in `ConvergenceRecord.force_check`; verdicts unchanged (#6999).
