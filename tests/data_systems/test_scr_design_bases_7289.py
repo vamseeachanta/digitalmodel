@@ -6,6 +6,12 @@ PHMSA, March 2008, BSEE Technical Assessment Program file 494aa.pdf. Values
 are the Table 4.1 entries (page 4-1) and the Figure 4.1 caption (page 4-2),
 read from the report on 25 Dec 2026. The imperial values are the report's
 primary values; the SI values printed beside them are rounded by the report.
+
+The paper row is Table 2 ("Analysis data", page 13) and the section 4.1 text
+of Ogbeifun, Oterkus, Race, Naik, Moorthy, Bhowmik and Ingram, "Vessel
+relocation solution for steel catenary riser touch down fatigue management",
+Ocean Engineering 237 (2021) 109632, accepted manuscript on Strathprints
+(eprint 77387), read on 25 Dec 2026. Its values are SI as printed.
 """
 from __future__ import annotations
 
@@ -53,8 +59,15 @@ def _rewrite(directory: Path, edit) -> None:
     path.write_text(json.dumps(document, indent=2), encoding="utf-8")
 
 
+PAPER_ROW_ID = "ogbeifun-2021-fpso-8in-x70"
+
+
+def _report_rows() -> list[dict]:
+    return [row for row in load_scr_design_bases(DATA) if "kind" not in row]
+
+
 def test_rows_hold_table_4_1_values() -> None:
-    rows = load_scr_design_bases(DATA)
+    rows = _report_rows()
     assert [row["id"] for row in rows] == [entry[0] for entry in TABLE_4_1]
     for row, entry in zip(rows, TABLE_4_1):
         (_, region, host, riser, service, depth_ft, depth_m_printed,
@@ -72,6 +85,30 @@ def test_rows_hold_table_4_1_values() -> None:
         assert row["citation"]["source_class"] == "public_agency_report"
 
 
+def test_paper_row_holds_table_2_values() -> None:
+    rows = {row["id"]: row for row in load_scr_design_bases(DATA)}
+    row = rows[PAPER_ROW_ID]
+    assert row["kind"] == "si_paper_design_basis"
+    assert row["host_type"] == "fpso"
+    assert row["top_termination"] == "flex_joint"  # section 4.1, page 13
+    assert row["azimuth_to_vessel_heading_deg"] == 90.0  # section 4.1, page 13
+    # Table 2, page 13, as printed.
+    assert row["nominal_size_in"] == 8.0
+    assert row["wall_thickness_mm"] == 16.7
+    assert row["wall_thickness_m"] == pytest.approx(16.7e-3, rel=1e-12)
+    assert row["smys_mpa"] == 482.0
+    assert row["internal_design_pressure_ksi"] == 10.0
+    assert row["hang_off_angle_from_vertical_deg"] == 12.0
+    assert row["content_density_kg_m3"] == 600.0
+    assert row["flex_joint_stiffness_linear_kn_m_per_deg"] == 12.0
+    assert row["water_depth_m"] == 1500.0
+    assert row["design_life_years"] == 30.0
+    # The paper prints a nominal size only: the OD is not held.
+    assert "od_m" not in row and "od_in" not in row
+    assert row["citation"]["source_class"] == "public_paper"
+    assert "CC BY-NC-ND 4.0" in row["citation"]["reuse_terms"]
+
+
 def test_hang_off_angle_and_pressure_only_where_the_report_gives_them() -> None:
     rows = {row["id"]: row for row in load_scr_design_bases(DATA)}
     production = rows["mms-tdz-gom-semisub-production"]
@@ -84,13 +121,20 @@ def test_hang_off_angle_and_pressure_only_where_the_report_gives_them() -> None:
 
 def test_cited_ranges_over_the_bases() -> None:
     ranges = cited_design_basis_ranges(load_scr_design_bases(DATA))
-    assert ranges["water_depth_m"] == pytest.approx((2460.0 * FOOT, 4000.0 * FOOT), rel=1e-12)
+    # 749.808 m (WoA FPSO) to 1500 m (paper FPSO).
+    assert ranges["water_depth_m"] == pytest.approx((2460.0 * FOOT, 1500.0), rel=1e-12)
+    # OD and D/t over the three rows that hold an OD; the paper row holds none.
     assert ranges["od_m"] == pytest.approx((10.75 * INCH, 24.0 * INCH), rel=1e-12)
-    assert ranges["wall_thickness_m"] == pytest.approx((0.866 * INCH, 1.25 * INCH), rel=1e-12)
+    assert ranges["od_row_count"] == 3
+    # 16.7 mm (paper) to 1.25 in = 31.750 mm (GOM production).
+    assert ranges["wall_thickness_m"] == pytest.approx((16.7e-3, 1.25 * INCH), rel=1e-12)
     # D/t: 10.75/1.25 = 8.6 (GOM production) to 24/0.938 = 25.586 (export).
     assert ranges["od_over_wall"] == pytest.approx((8.6, 24.0 / 0.938), rel=1e-12)
+    # 12 deg (paper, Table 2) to 20 deg (GOM production, Figure 4.1 caption).
+    assert ranges["hang_off_angle_from_vertical_deg"] == (12.0, 20.0)
+    assert ranges["hang_off_row_count"] == 2
     assert ranges["host_types"] == ("fpso", "semisubmersible")
-    assert ranges["row_count"] == 3
+    assert ranges["row_count"] == 4
 
 
 @pytest.mark.parametrize(
@@ -107,6 +151,26 @@ def test_loader_refuses_inconsistent_rows(tmp_path: Path, edit, message: str) ->
     directory = _copy(tmp_path)
     _rewrite(directory, edit)
     with pytest.raises(CatalogueValidationError, match=message):
+        load_scr_design_bases(directory)
+
+
+def _paper(rows: list[dict]) -> dict:
+    return next(row for row in rows if row.get("kind") == "si_paper_design_basis")
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda rows: _paper(rows).update(wall_thickness_m=0.0168),
+        lambda rows: _paper(rows).update(od_in=8.625),
+        lambda rows: _paper(rows).pop("hang_off_angle_from_vertical_deg"),
+        lambda rows: _paper(rows).update(kind="paper_guess"),
+    ],
+)
+def test_loader_refuses_inconsistent_paper_rows(tmp_path: Path, edit) -> None:
+    directory = _copy(tmp_path)
+    _rewrite(directory, edit)
+    with pytest.raises(CatalogueValidationError):
         load_scr_design_bases(directory)
 
 
