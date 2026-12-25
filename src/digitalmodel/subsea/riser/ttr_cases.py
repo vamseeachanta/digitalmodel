@@ -16,9 +16,15 @@ the tensioner stroke.
 Every riser property, density, criterion and the basis statement are caller
 inputs; this module holds no engineering default and no catalogue row. The
 riser length is the water depth plus the caller's tensioner elevation above
-mean water level. No OrcaFlex bridge is written: the modular generator has no
-TTR builder, and the keel-joint and stress-joint models are not established
-here (see #7292).
+mean water level.
+
+``to_modular_spec`` writes one case as a modular-generator
+``ProjectInputSpec`` dictionary (m, te, kN): a single steel line type, a
+vertical line from a seabed anchor to a free top at the host offset, and the
+top tension as linear tensioner links (#3976) whose vertical tension in the
+generated geometry is ``TF w_s L``. Line hydrodynamics, mesh, tensioner
+layout and seabed stiffness are caller inputs. The keel-joint and
+stress-joint models are not carried (see ``MODULAR_BRIDGE_GAPS``).
 """
 from __future__ import annotations
 
@@ -28,7 +34,11 @@ import math
 from typing import Any
 
 from digitalmodel.parametrics.case_spec import validate_case_spec
-from digitalmodel.subsea.riser.ttr_screening import screen_ttr, screen_ttr_with_tensioner
+from digitalmodel.subsea.riser.ttr_screening import (
+    screen_ttr,
+    screen_ttr_with_tensioner,
+    submerged_weight_n_per_m,
+)
 
 HOST_TYPES = ("spar", "tlp")
 RISER_KEYS = ("outer_diameter_m", "wall_thickness_m", "inner_strings", "steel_density_kg_m3",
@@ -191,3 +201,125 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
             "not_established": list(tensioned.not_established),
         })
     return out
+
+
+BRIDGE_KEYS = ("drag_coefficient", "added_mass_coefficient", "poisson_ratio", "segment_length_m",
+               "tensioner_count", "tensioner_stiffness_kn_per_m", "tensioner_radius_m",
+               "tensioner_height_m", "seabed_normal_stiffness_kn_m_m2",
+               "seabed_shear_stiffness_kn_m_m2")
+
+MODULAR_BRIDGE_GAPS = (
+    "static equilibrium is not run (no OrcaFlex licence); the tensioner tension is the target "
+    "in the generated geometry and statics changes it by the link stiffness x top movement",
+    "inner strings add weight only; their bending and axial stiffness are not carried",
+    "a hydropneumatic tensioner in the case is written as caller-supplied linear springs",
+    "the stress joint and the keel joint (spar keel guide) are not carried; the line is one "
+    "uniform section, pinned at the seabed anchor",
+    "a distributed current load has no OrcaFlex equivalent here; only zero current is written",
+)
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one TTR case spec as a modular-generator ``ProjectInputSpec`` dict.
+
+    Units out are OrcaFlex units: m, te, kN. The line type mass per length
+    is ``rho_s (A_casing + A_inner) - rho_c A_inner`` so that OrcaFlex, which
+    adds ``rho_c`` over the whole bore, carries the screen's submerged weight
+    ``w_s``. ``EA = E A_casing``, ``EI = E pi (OD^4 - ID^4) / 64`` and
+    ``GJ = EI / (1 + nu)``. The tensioner target vertical tension is
+    ``TF w_s L`` (the nominal tension factor for a tensioner case).
+
+    Args:
+        case: A case from :func:`ttr_case`.
+        bridge: Every key of ``BRIDGE_KEYS``: line drag and added-mass
+            coefficients, Poisson ratio, segment length (m), tensioner unit
+            count, stiffness per unit (kN/m), plan radius (m) and height of
+            the vessel points above the riser top (m), seabed normal and
+            shear stiffness (kN/m/m2). No value is defaulted.
+
+    Raises:
+        ValueError: A bridge key is missing or unknown, or the case holds a
+            non-zero distributed current load.
+    """
+    validate_case_spec(case)
+    b = _require("bridge", bridge, BRIDGE_KEYS)
+    for key in BRIDGE_KEYS:
+        if key != "tensioner_count":
+            _number(key, b[key])
+    count = b["tensioner_count"]
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError("tensioner_count must be a positive integer")
+    s, env, lc = case["structure"], case["environment"], case["load_case"]
+    if env["current_load_n_per_m"] != 0:
+        raise ValueError("current_load_n_per_m is not zero: a distributed current load has no "
+                         "modular-generator equivalent; give a zero-current case")
+    riser = s["riser"]
+    od, wall = riser["outer_diameter_m"], riser["wall_thickness_m"]
+    rho_s, rho_c, e = (riser["steel_density_kg_m3"], riser["contents_density_kg_m3"],
+                       riser["youngs_modulus_pa"])
+    bore = od - 2.0 * wall
+    casing = math.pi / 4.0 * (od**2 - bore**2)
+    inner = sum(math.pi / 4.0 * (d**2 - (d - 2.0 * t) ** 2) for d, t in riser["inner_strings"])
+    mass_kg_m = rho_s * (casing + inner) - rho_c * inner
+    if mass_kg_m < 0:
+        raise ValueError("equivalent line mass is negative: the contents mass the inner strings displace exceeds the steel mass")
+    w_s = submerged_weight_n_per_m(
+        outer_diameter_m=od, wall_thickness_m=wall,
+        inner_strings=[tuple(x) for x in riser["inner_strings"]],
+        steel_density_kg_m3=rho_s, contents_density_kg_m3=rho_c,
+        seawater_density_kg_m3=env["seawater_density_kg_m3"])
+    length, top_z, offset = s["length_m"], s["top_elevation_m"], lc["top_offset_m"]
+    ei = e * math.pi / 64.0 * (od**4 - bore**4)
+    nu = b["poisson_ratio"]
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"Top-tensioned riser on a {s['host_type']} host",
+                     "structure": "riser", "operation": "production",
+                     "project": "TTR case specs (#7292)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": env["water_depth_m"],
+                      "density": env["seawater_density_kg_m3"] / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
+                                     "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
+            "current": {"speed": 0, "direction": 0},
+            "wind": {"speed": 0, "direction": 0},
+        },
+        "riser": {
+            "vessel": {"name": "Host", "type_name": "Vessel Type1",
+                       "position": [offset, 0.0, 0.0], "orientation": [0, 0, 0],
+                       "primary_motion": "None", "superimposed_motion": "None",
+                       "included_in_statics": "None"},
+            "line_types": [{
+                "name": "ttr_casing",
+                "description": f"TTR casing OD {od:.4f} m, wall {wall * 1000:.3f} mm",
+                "outer_diameter": od, "inner_diameter": bore,
+                "mass_per_length": mass_kg_m / 1000.0,
+                "bending_stiffness": ei / 1000.0,
+                "axial_stiffness": e * casing / 1000.0,
+                "torsional_stiffness": ei / (1.0 + nu) / 1000.0,
+                "poisson_ratio": nu,
+                "drag_coefficient": b["drag_coefficient"],
+                "added_mass_coefficient": b["added_mass_coefficient"],
+            }],
+            "lines": [{
+                "name": "TTR",
+                "configuration": "free_hanging",
+                "end_a": {"type": "free", "position": [offset, 0.0, top_z], "declination": 180},
+                "end_b": {"type": "anchor", "position": [0.0, 0.0, 0.0], "declination": 180},
+                "sections": [{"line_type": "ttr_casing", "length": length,
+                              "segment_length": min(b["segment_length_m"], length)}],
+                "contents": {"density": rho_c / 1000.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            }],
+            "tensioners": [{
+                "name": "Tensioner", "line": "TTR", "count": count,
+                "total_tension": lc["tension_factor"] * w_s * length / 1000.0,
+                "stiffness": b["tensioner_stiffness_kn_per_m"], "damping": 0,
+                "radius": b["tensioner_radius_m"],
+                "vessel_z": top_z + b["tensioner_height_m"],
+                "start_angle": 45,
+            }],
+        },
+    }
