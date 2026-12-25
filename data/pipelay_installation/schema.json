@@ -93,6 +93,7 @@
           "stinger_type": {
             "enum": [
               "simple_geometry_rigid",
+              "explicit_geometry_rigid",
               "rigid_hinged",
               "detailed_hinged_frame",
               "articulated",
@@ -229,6 +230,11 @@
                 ]
               }
             }
+          },
+          "explicit_support_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "number of explicit supports on the vessel (SupportGeometrySpecification Explicit); no bend radius is stated for them"
           },
           "tensioner_set_tension_n": {
             "anyOf": [

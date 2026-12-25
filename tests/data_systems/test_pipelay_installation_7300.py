@@ -37,6 +37,8 @@ SOURCES = {
                                     "250mm OD x 15mm WT Steel Pipe", "Tensioner"),
     "e04-articulated-stinger": ("E04/E04 Articulated stinger",
                                 "250mm OD x 15mm WT Steel Pipe", None),
+    "e01-explicit-stinger": ("E01/E01 Explicit geometry stinger",
+                             "250mm OD x 15mm WT Steel Pipe", None),
 }
 
 
@@ -187,6 +189,34 @@ def test_spot_values(rows):
     assert e04["source_environment"]["wave"] == {
         "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0}
     assert e04["source_environment"]["current_reference_speed_m_s"] == 0.5
+
+
+def test_e01_explicit_geometry_stinger(rows):
+    # E01 Explicit geometry stinger, 06_vessels.yml "Vessel1": SupportGeometrySpecification
+    # Explicit, 13 supports (4 on "Vessel Supports Origin", 9 on "Stinger Supports Origin"),
+    # so no bend radius is stated. 07_lines.yml "Pipe": End A on Vessel1 at x = -30 m,
+    # z = 10.325 m, declination 90 deg; sections 120 + 205 + 50 + 220 m; no winch.
+    explicit = rows["e01-explicit-stinger"]
+    simple = rows["e01-simple-stinger"]
+    assert explicit["stinger_type"] == "explicit_geometry_rigid"
+    assert explicit["stinger"] == {"straight_length_m": None, "curved_length_m": None,
+                                   "radius_m": None}
+    assert explicit["explicit_support_count"] == 13
+    vessel = _model(SOURCES["e01-explicit-stinger"][0], "06_vessels.yml")["Vessels"][0]
+    assert vessel["SupportGeometrySpecification"] == "Explicit"
+    assert len(vessel["Supports"]) == explicit["explicit_support_count"]
+    assert explicit["line_length_m"] == 595.0
+    assert explicit["vessel_end"] == {"x_m": -30.0, "z_m": 10.325, "declination_deg": 90.0}
+    assert explicit["tensioner_set_tension_n"] is None
+    # Same pipe, depth, sea state and current as the simple-geometry variant.
+    for key in ("pipe", "water_depth_m", "source_environment", "seabed"):
+        assert explicit[key] == simple[key], key
+    spec = pipelay_cases.base_case_spec("e01-explicit-stinger", DIRECTORY)
+    validate_case_spec(spec)
+    assert spec["basis"]["status"] == "cited"
+    assert spec["structure"]["explicit_support_count"] == 13
+    assert "explicit_support_count" not in pipelay_cases.base_case_spec(
+        "e01-simple-stinger", DIRECTORY)["structure"]
 
 
 def test_line_type_section_properties_match_hand_values(rows):
