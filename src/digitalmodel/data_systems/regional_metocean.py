@@ -38,7 +38,8 @@ depth bin, computed by :func:`summarise_current_profile` from the IMOS ANMN
 PIL200 hourly velocity product (2012-2014, CC BY 4.0) with
 ``scripts/data/imos_current_profile.py``. :func:`current_profile_cases` gives
 one solver-neutral case per statistic and caller direction; the profile is
-not a return-period extreme.
+not a return-period extreme. The region ``nw_australia_pilbara_pil100`` holds
+the PIL100 profile from the same programme in 8 m bins (one ADCP cell each).
 """
 
 from __future__ import annotations

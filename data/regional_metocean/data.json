@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014.",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme.",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -156,6 +156,49 @@
             {"depth_m": 175.0, "samples": 21526, "mean_m_s": 0.131, "p50_m_s": 0.112, "p90_m_s": 0.258, "p99_m_s": 0.396, "max_m_s": 0.656}
           ],
           "not_established": "bins shallower than 20 m and deeper than 180 m (fewer than 90 % of the fullest bin's samples, or below the ADCP head); return-period extremes and tropical-cyclone design currents (2.5 years of record only); current direction; internal-tide and soliton statistics. The upper-bin maxima (2.146 m/s at 25 m, 1.949 m/s at 35 m) come from 72 hourly samples above 1.0 m/s in the 20-50 m bins on 33 days of 2013; whether they are real events or residual instrument error is not established, so max_m_s should not be used as a design value without screening."
+        }
+      ],
+      "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
+    },
+    {
+      "id": "nw_australia_pilbara_pil100",
+      "label": "North West Australia, Pilbara shelf, IMOS mooring PIL100 (19.694S 116.112E, 100 m)",
+      "transcribed_region": "IMOS ANMN site PIL100 (Pilbara 100 m mooring), North West Shelf, Western Australia",
+      "bounds": {"west_lon_deg": 116.1116, "east_lon_deg": 116.1116, "north_of_lat_deg": -19.6943, "south_of_lat_deg": -19.6943},
+      "basis": "measured current speed statistics by depth bin from moored ADCPs (single site, not a regional extreme)",
+      "citation_id": "imos_anmn_pil100_velocity_hourly",
+      "locator": "file IMOS_ANMN-QLD_VZ_20120220_PIL100_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME",
+      "applicability": {"wave_min_water_depth_m": 100, "current_min_water_depth_m": 100, "wind_min_water_depth_m": 100, "max_water_depth_m": 100},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [
+        {
+          "id": "pil100-2012-2014-hourly",
+          "citation_id": "imos_anmn_pil100_velocity_hourly",
+          "locator": "file IMOS_ANMN-QLD_VZ_20120220_PIL100_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME",
+          "source_file_sha256": "44bf8c242ce9083c85837ab6a41eb14183d1ecfd0598d1ab10d5871329cb36de",
+          "latitude_deg": -19.6943,
+          "longitude_deg": 116.1116,
+          "site_water_depth_m": 100,
+          "record_start": "2012-02-20T10:00:00Z",
+          "record_end": "2014-08-17T00:00:00Z",
+          "record_hours": 21467,
+          "averaging": "hourly bin means of quality-controlled ADCP samples (IMOS FV02 product, flagged data rejected); speed = magnitude of the hourly mean east and north components",
+          "bin_size_m": 8,
+          "min_coverage": 0.9,
+          "bins": [
+            {"depth_m": 18.0, "samples": 21474, "mean_m_s": 0.251, "p50_m_s": 0.236, "p90_m_s": 0.433, "p99_m_s": 0.613, "max_m_s": 1.245},
+            {"depth_m": 26.0, "samples": 21474, "mean_m_s": 0.247, "p50_m_s": 0.234, "p90_m_s": 0.422, "p99_m_s": 0.592, "max_m_s": 0.935},
+            {"depth_m": 34.0, "samples": 21474, "mean_m_s": 0.242, "p50_m_s": 0.229, "p90_m_s": 0.411, "p99_m_s": 0.576, "max_m_s": 0.972},
+            {"depth_m": 42.0, "samples": 21474, "mean_m_s": 0.235, "p50_m_s": 0.225, "p90_m_s": 0.397, "p99_m_s": 0.559, "max_m_s": 0.939},
+            {"depth_m": 50.0, "samples": 21474, "mean_m_s": 0.229, "p50_m_s": 0.219, "p90_m_s": 0.384, "p99_m_s": 0.536, "max_m_s": 0.923},
+            {"depth_m": 58.0, "samples": 21474, "mean_m_s": 0.223, "p50_m_s": 0.213, "p90_m_s": 0.371, "p99_m_s": 0.519, "max_m_s": 0.917},
+            {"depth_m": 66.0, "samples": 21474, "mean_m_s": 0.216, "p50_m_s": 0.205, "p90_m_s": 0.362, "p99_m_s": 0.507, "max_m_s": 0.866},
+            {"depth_m": 74.0, "samples": 21474, "mean_m_s": 0.209, "p50_m_s": 0.196, "p90_m_s": 0.356, "p99_m_s": 0.506, "max_m_s": 0.842},
+            {"depth_m": 82.0, "samples": 21473, "mean_m_s": 0.192, "p50_m_s": 0.174, "p90_m_s": 0.345, "p99_m_s": 0.513, "max_m_s": 0.896}
+          ],
+          "not_established": "bins shallower than 14 m (fewer than 90 % of the fullest bin's samples: near-surface side-lobe rejection) and deeper than 86 m (below the deepest cell of the seabed ADCPs, instrument nominal depths 92 to 97.4 m); the site water depth of 100 m is the IMOS site nominal depth, not a surveyed depth; return-period extremes and tropical-cyclone design currents (2.5 years of record only); current direction; internal-tide and soliton statistics. The upper-bin maximum (1.245 m/s at 18 m) was not screened for instrument error, so max_m_s should not be used as a design value without screening."
         }
       ],
       "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
