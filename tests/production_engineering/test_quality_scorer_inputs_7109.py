@@ -91,3 +91,12 @@ def test_negative_static_pressure_took_full_drawdown_credit_before():
 def test_well_type_must_be_the_enum():
     with pytest.raises(ValueError, match="well_type"):
         scorer.score(_record(well_type="flowing"))
+
+
+def test_zero_rates_and_duration_stay_scorable():
+    """Boundary of F17: nonnegative means zero is accepted, not refused."""
+    result = scorer.score(_record(duration_hours=0.0, oil_rate_bopd=0.0,
+                                  gas_rate_mscfd=0.0, water_rate_bwpd=0.0,
+                                  rate_start_bopd=0.0, rate_end_bopd=0.0))
+    # duration 0 < 4 h: 0; zero mean rate: 0; drawdown 20; separator 15; gas lift n/a 10.
+    assert result.score == 45.0

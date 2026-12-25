@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "20de057d80f349b3988c9b367cdd84954a927c33ac3d32dd89ff4424ad8a0f74",
     "changes.json": "c80fb11d69c1e359c67a66729c9f40dee20934376f06564472ea3ce457263a90",
-    "index.html": "fc44afea0b8bd4309fff693645c1038f6613a59d7f3c604d91e2c8afed0ff0a6",
+    "index.html": "0753063a66651bf38f2cb48949ff873ec85e6444f1f0d3ed6098a6f6f984691d",
     "results.json": "05cdbdc628efdf4e2c488c466cd2b58f8a1d54dd4bca2e554131d921f9c8077f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -27,7 +27,7 @@
     "tests/production_engineering/test_pi_diagnostics.py": "1e5c1fda4c7e71986d69cf9eb3b4eec41cf8a8fd53307a6d449773845b53b08f",
     "tests/production_engineering/test_pi_triage_inputs_7109.py": "d1a70a1a78751c80bddc9398232f54e041dc9e8565cbcad5e7d777f4e350f3ac",
     "tests/production_engineering/test_quality_scorer.py": "f9fb85819c93968138550238b389eeb2fa933ff65fa5c18d909db336bd855a07",
-    "tests/production_engineering/test_quality_scorer_inputs_7109.py": "d5e3518ec31f3b6fb541b54d7bf9ec437f0e9a1d0d6b69c1f4bbec6ebd162c40",
+    "tests/production_engineering/test_quality_scorer_inputs_7109.py": "9143c720256fe7c2b061b0c7844b10daf5bf0ac3fa5452eb616816ec3b1bfad9",
     "tests/production_engineering/test_review_findings_7109.py": "bc673370cd0a54b3f9648cc4877cda2113b0b922b64624bf97ae851700402620",
     "tests/production_engineering/test_vlp_zero_rate_7109.py": "dd4120bc8e1b7dac2a86c438a524c5b09654c9c5e20112f3d9b72a69b781d396",
     "tests/reporting/test_production_engineering_module_report.py": "6dc3870ea0b9f717de8acb2e1c2cf56791745ad11d5b660535154bd8bb3e9594"
