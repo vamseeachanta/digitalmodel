@@ -1,1 +1,1 @@
-- Pipelay catalogue: E01 explicit-geometry stinger row (13 explicit supports, radius not established), checked against the example model (part of #7300).
+- Pipelay catalogue: E01 explicit-geometry stinger row `e01-explicit-stinger` (13 explicit vessel supports, radius not established; pipe, 595 m line and sea state as the simple-geometry row), checked against the example model (part of #7300).
