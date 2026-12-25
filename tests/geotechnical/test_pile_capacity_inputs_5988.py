@@ -59,3 +59,18 @@ def test_multilayer_accepts_numpy_integer_layer():
     reference = alpha_method_capacity_multilayer(1.0, [(5.0, 50.0, 100.0)], tip_condition="closed")
     assert result.total_capacity_kn == pytest.approx(reference.total_capacity_kn, rel=1e-12)
     assert result.total_capacity_kn > 0
+
+
+@pytest.mark.parametrize("position", ["top", "tip"])
+def test_multilayer_accepts_zero_strength_layer(position):
+    """Su = 0 gives f = 0 in skin_friction_clay (#5986), so that layer adds no
+    shaft resistance (PR #6138 round 4 note). Other layer (10 m, 60 kPa,
+    150 kPa): psi = 0.4, alpha = 0.5 x 0.4^-0.5 = 0.790569, f = 47.434165 kPa,
+    shaft = 47.434165 x pi x 1.0 x 10 = 1490.188240 kN. Tip on 60 kPa:
+    9 x 60 x pi / 4 = 424.115008 kN; tip on Su = 0: 0 kN."""
+    zero, good = (10.0, 0.0, 100.0), (10.0, 60.0, 150.0)
+    layers = [zero, good] if position == "top" else [good, zero]
+    result = alpha_method_capacity_multilayer(1.0, layers, tip_condition="open_lower_bound")
+    assert result.skin_friction_kn == pytest.approx(1490.188240, rel=1e-8)
+    tip = 424.115008 if position == "top" else 0.0
+    assert result.end_bearing_kn == pytest.approx(tip, rel=1e-8, abs=1e-9)

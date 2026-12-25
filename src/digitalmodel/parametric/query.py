@@ -448,9 +448,9 @@ def _confirm_fail(atlas: Atlas, point: dict[str, Any], load: float,
     side is not: interpolation across the alpha cap understates it by up to
     10.40 % (0.5 m, 50 m, 30 kPa, 120 kPa), so u (1 - 0.1) > 1 does not prove
     a fail. A fail is reported only when the direct kernel, run with the
-    atlas's recorded response kwargs, also fails; otherwise the point
-    escalates. The direct kernel is the generator's, so it is the same
-    calculation the atlas was built from.
+    atlas's recorded response kwargs and only the axis keys of the point,
+    also fails; otherwise the point escalates. The direct kernel is the
+    generator's, so it is the same calculation the atlas was built from.
     """
     from digitalmodel.parametric.generate import RESPONSE_FUNCS
 
@@ -460,8 +460,11 @@ def _confirm_fail(atlas: Atlas, point: dict[str, Any], load: float,
             atlas, f"utilisation {result['value']:.3f} fails on the atlas, but no direct "
                    f"kernel is registered for {atlas.basename!r} to confirm it")
     kwargs = (atlas.provenance or {}).get("response_kwargs") or {}
+    # Only the axis keys, as Atlas.predict reads them: an extra key such as Nc
+    # or alpha would make the recheck a different calculation from the atlas's.
+    axis_point = {ax.name: point[ax.name] for ax in atlas.axes}
     try:
-        direct = float(fn(point, **kwargs))
+        direct = float(fn(axis_point, **kwargs))
     except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
         return _withheld(
             atlas, f"utilisation {result['value']:.3f} fails on the atlas; the direct "

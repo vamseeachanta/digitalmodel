@@ -169,3 +169,15 @@ def test_r3_non_finite_load_is_refused(atlas, field, value):
     point = {**FAIL_POINT, "demand_kN": 1200, "factor_of_safety": 2, field: value}
     with pytest.raises(ValueError, match=field):
         _handle_capacity_demand(atlas, point)
+
+
+@pytest.mark.parametrize("extra", [{"Nc": 6}, {"Nc": 6, "alpha": 0.3}])
+def test_r4_direct_recheck_reads_only_axis_keys(atlas, extra):
+    """The atlas ignores non-axis keys, so the recheck must too (round 4
+    note). With Nc = 6 read, the direct capacity would be
+    2356.194 + 53.014 x 6 / 9 = 2391.537 kN; on the axis keys alone it is
+    2409.208866 kN, the calculation the atlas was built from."""
+    result = _handle_capacity_demand(
+        atlas, {**FAIL_POINT, **extra, "demand_kN": 1300, "factor_of_safety": 2})
+    assert result["screening_status"] == "fail"
+    assert result["direct_check"]["capacity_kN"] == pytest.approx(2409.208866, rel=1e-6)

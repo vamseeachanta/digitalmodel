@@ -137,7 +137,8 @@ def alpha_method_capacity_multilayer(
 
     Raises:
         ValueError: If D or Nc is not finite and > 0, layers is empty, a
-            layer thickness, Su or sigma_v is not finite and > 0, or the tip
+            layer thickness or sigma_v is not finite and > 0, a layer Su is
+            not finite and >= 0, or the tip
             is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
@@ -150,17 +151,19 @@ def alpha_method_capacity_multilayer(
     if not layers:
         raise ValueError("layers must not be empty")
     # #5988: a bad layer would give a NaN or negative shaft resistance.
-    # Su and sigma_v' must be > 0: alpha divides Su by sigma_v' and raises
-    # the ratio to a negative power.
+    # Thickness and sigma_v' must be > 0 (alpha divides Su by sigma_v'). Su may
+    # be 0, as in skin_friction_clay (#5986): that layer adds no friction.
     for i, (thickness, su, sigma_v) in enumerate(layers):
-        for name, value in (
-            ("thickness", thickness),
-            ("Su (undrained_shear_strength_kpa)", su),
-            ("sigma_v (effective_overburden_kpa)", sigma_v),
+        for name, value, lower in (
+            ("thickness", thickness, 0.0),
+            ("Su (undrained_shear_strength_kpa)", su, None),
+            ("sigma_v (effective_overburden_kpa)", sigma_v, 0.0),
         ):
             v = float(value)
-            if not (math.isfinite(v) and v > 0):
-                raise ValueError(f"layer {i} {name} must be finite and > 0, got {value!r}")
+            ok = math.isfinite(v) and (v >= 0 if lower is None else v > lower)
+            if not ok:
+                bound = ">= 0" if lower is None else "> 0"
+                raise ValueError(f"layer {i} {name} must be finite and {bound}, got {value!r}")
 
     perimeter = math.pi * D
 
