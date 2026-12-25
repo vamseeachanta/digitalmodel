@@ -1,0 +1,19 @@
+# Hull wastage screen module report
+
+The [module report](index.html) reviews the core of `src/digitalmodel/hull_wastage_screen`
+(`screen.py`): the CSR BC&OT and IACS UR Z7 local thickness screens worked by
+hand, the governing decision and a measured-thickness sweep. Revision B adds the
+pitting-intensity screen (`pitting.py`) worked by hand on four 20-cell grids.
+Revision C adds the unstiffened plate buckling path of `buckling.py` worked by
+hand. It records five open findings and no status-changing defect.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_hull_wastage_screen_module_report.py --output-dir docs/reports/modules/hull_wastage_screen
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_hull_wastage_screen_module_report.py` checks the hand
+calculations against `results.json`, a byte-identical rebuild and the manifest.
