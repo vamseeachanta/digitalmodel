@@ -452,9 +452,10 @@ BRIDGE_KEYS = ("torsional_stiffness_kn_m2", "poisson_ratio", "drag_coefficient",
 MODULAR_BRIDGE_GAPS = (
     "static equilibrium is not run (no OrcaFlex licence); the unstretched length sets "
     "the axial-strain force EA strain = S, before sag under self-weight adds tension",
-    f"{NOT_ESTABLISHED}: the solver's effective tension adds the external-pressure and "
-    "Poisson terms on the outer coated area (Te = Tw + Po Ao with no bore), which the "
-    "length does not offset; the model's effective axial force differs from S by them",
+    "the solver's effective tension adds the external-pressure and Poisson term "
+    "(1 - 2 nu) po ao on the outer coated area (no bore), which the length does not "
+    "offset; the model's effective axial force differs from S by it (predicted_statics "
+    "reports the term)",
     f"{NOT_ESTABLISHED}: shoulder soil stiffness; the span ends are pinned anchors "
     "(pinned-pinned only) and the shoulders are not modelled",
     "contents are folded into the line mass (no bore, no internal pressure); the "
@@ -592,8 +593,11 @@ STATICS_GAPS = (
     "small-slope extensible beam-column: the axial strain force is uniform along the span "
     "and the stretch is half the integral of the squared slope; geometric stiffening "
     "beyond that is not included",
-    f"{NOT_ESTABLISHED}: the external-pressure and Poisson terms of the solver's effective "
-    "tension; the force here is the axial-strain force EA strain",
+    "the effective tension is the axial-strain force plus the pressure and Poisson term "
+    "(1 - 2 nu) po ao (no bore), "
+    "after the OrcaFlex line theory; po is the gauge hydrostatic pressure at the "
+    "centreline, uniform over the span, and ao is the line type outer diameter's area "
+    "(stress diameters are not written, so the solver's defaults are assumed to be these)",
     "drag is 0.5 rho Cd D U^2 on the outer coated diameter with the full cross-flow "
     "current, uniform over the span; the drag reduction of the sagged line's slope is "
     "not included",
@@ -615,9 +619,14 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     ``b_n = 4 q / (n pi) / (EI a^4 + T a^2)``, ``a = n pi / L``, the solution
     of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial force ``T`` solves
     ``T = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
-    ``s = 1/2 int v'^2 dx``. See ``STATICS_GAPS``.
+    ``s = 1/2 int v'^2 dx``. ``T`` in the beam-column is the effective tension
+    ``Te = EA eps + (1 - 2 nu) po ao``: Orcina, OrcaFlex help, "Line theory:
+    Calculation stage 1 tension forces", ``Te = Tw + (po ao - pi ai)`` and
+    ``Tw = EA eps - 2 nu (po ao - pi ai)`` (torque and damping terms are zero in
+    these statics), with no bore (``pi ai = 0``). See ``STATICS_GAPS``.
 
-    Returns the loads (N/m), axial force (N), midspan sag (m, resultant,
+    Returns the loads (N/m), axial-strain force ``EA eps`` (``axial_force_n``, N),
+    the pressure and Poisson term and the effective tension (N), midspan sag (m, resultant,
     vertical downward and lateral), midspan moment (N.m), seabed clearance
     (m, gap less the vertical sag) and the ``touches_seabed`` flag.
     """
@@ -636,6 +645,9 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     drag = 0.5 * rho_w * lt["drag_coefficient"] * d_out * u**2
     load = math.hypot(weight, drag)
     gap = pos_a[2] - d_out / 2
+    depth = spec["environment"]["water"]["depth"]
+    p_o = rho_w * GRAVITY_M_S2 * (depth - pos_a[2])
+    term = (1.0 - 2.0 * lt["poisson_ratio"]) * p_o * math.pi / 4 * d_out**2
 
     n = np.arange(1, 2 * _SERIES_TERMS, 2, dtype=float)
     a = n * math.pi / span
@@ -650,13 +662,13 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     def residual(force: float) -> float:
         b = coefficients(force)
         stretch = 0.25 * span * float(np.sum(b**2 * a**2))
-        return force - base - ea * stretch / length
+        return force - term - base - ea * stretch / length
 
     if load == 0.0:
-        force = base
+        force = base + term
     else:
         lower = -euler * (1.0 - 1e-12)
-        upper = max(base, 0.0) + max(euler, 1.0)
+        upper = max(base + term, 0.0) + max(euler, 1.0)
         while residual(upper) <= 0.0:
             upper *= 2.0
         force = brentq(residual, lower, upper, xtol=1e-12, rtol=1e-14, maxiter=500)
@@ -669,7 +681,9 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
         "span_length_m": span,
         "weight_n_per_m": weight,
         "drag_n_per_m": drag,
-        "axial_force_n": float(force),
+        "axial_force_n": float(force) - term,
+        "pressure_poisson_term_n": term,
+        "effective_tension_n": float(force),
         "euler_load_n": euler,
         "midspan_sag_m": sag,
         "sag_vertical_m": vertical,
