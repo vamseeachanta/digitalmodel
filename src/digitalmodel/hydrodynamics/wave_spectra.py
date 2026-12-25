@@ -588,11 +588,13 @@ class WaveSpectra:
         with m0 below about 1e-162 m**2), the ratio is formed as
         (m2/m0)*(m2/m4) instead of 0.0/0.0 (#6212); other input keeps the
         expression above bit for bit. The ratio is at most 1 (Cauchy-Schwarz on
-        the trapezoid sums), so rounding above 1 is clipped to width 0. If m4
-        itself underflows to 0.0 the width cannot be formed and is NaN.
+        the trapezoid sums), so rounding above 1 (a single-bin spectrum gives
+        1 + 2.2e-16) is clipped to width 0 in both branches. The width is NaN
+        only when it cannot be formed: m4 underflows to 0.0, or m2**2 and m0*m4
+        overflow to inf (``np.maximum`` keeps that NaN).
         """
         if m2 * m2 >= sys.float_info.min and m0 * m4 >= sys.float_info.min:
-            return np.sqrt(1 - m2**2 / (m0 * m4))
+            return np.sqrt(np.maximum(0.0, 1 - m2**2 / (m0 * m4)))
         if not m4 > 0.0:
             return float("nan")
         return math.sqrt(max(0.0, 1.0 - (m2 / m0) * (m2 / m4)))
@@ -692,8 +694,8 @@ class WaveSpectra:
         When the spectrum has energy at omega <= 0, m_-1 is undefined: 'm_minus1'
         and 'Te_s' are then NaN and the other statistics are still returned.
         A spectrum so small that m2**2 or m0*m4 underflows still gives its
-        width (see ``_spectral_width``); only an m4 that underflows to 0.0
-        makes 'spectral_width' NaN.
+        width (see ``_spectral_width``). 'spectral_width' is NaN only when m4
+        underflows to 0.0 or the moments overflow to inf.
 
         Args:
             frequencies: Frequency array (rad/s)

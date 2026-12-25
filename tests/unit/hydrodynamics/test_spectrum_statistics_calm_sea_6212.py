@@ -5,6 +5,8 @@ Tz = 2 pi sqrt(m0/m2) is undefined. It is refused with the ValueError that
 ``energy_period_from_spectrum`` raises, not a ZeroDivisionError.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -147,3 +149,45 @@ def test_jonswap_width_is_bit_for_bit_the_published_expression():
     w, s = WS.jonswap(hs=3.5, tp=10.0)
     st = WS.spectrum_statistics(w, s)
     assert st["spectral_width"] == np.sqrt(1 - st["m2"] ** 2 / (st["m0"] * st["m4"]))
+
+
+def test_single_bin_width_rounding_below_zero_is_clipped_not_nan():
+    # One bin at w_1 of a 200-point grid: m_n = a*w_1**n*dw, so the true
+    # ratio m2**2/(m0*m4) is 1 and the true width is 0. The trapezoid moments
+    # round the ratio to 1 + 2.2e-16, which made sqrt return NaN (#7277 s1).
+    w = np.linspace(0.02, 9.42, 200)
+    s = np.zeros(200)
+    s[1] = 1.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "invalid value encountered in sqrt"
+        stats = WS.spectrum_statistics(w, s)
+    assert stats["spectral_width"] == 0.0
+    assert stats["Tz_s"] == pytest.approx(2 * np.pi / w[1], rel=1e-12)
+
+
+def test_no_single_bin_or_two_point_input_gives_nan_width():
+    w = np.linspace(0.02, 9.42, 200)
+    for k in range(200):
+        s = np.zeros(200)
+        s[k] = 1.0
+        stats = WS.spectrum_statistics(w, s)
+        assert 0.0 <= stats["spectral_width"] < 1e-7, k
+    for k in range(199):
+        stats = WS.spectrum_statistics(w[k:k + 2], np.array([1.0, 0.0]))
+        assert stats["spectral_width"] == pytest.approx(0.0, abs=1e-7), k
+
+
+def test_overflow_width_stays_nan_not_clipped_to_zero():
+    # m0*m4 overflows to inf and m2**2 to inf: the ratio is inf/inf = NaN.
+    # np.maximum keeps that NaN; the builtin max(0.0, nan) would return 0.0.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        stats = WS.spectrum_statistics(np.array([1e80, 2e80]), np.array([1e200, 1e200]))
+    assert np.isnan(stats["spectral_width"])
+
+
+def test_int32_single_bin_width_is_zero():
+    w = np.arange(1, 201, dtype=np.int32)
+    s = np.zeros(200, dtype=np.int32)
+    s[5] = 1
+    assert 0.0 <= WS.spectrum_statistics(w, s)["spectral_width"] < 1e-7
