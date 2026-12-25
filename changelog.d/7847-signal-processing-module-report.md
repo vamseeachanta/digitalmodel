@@ -1,0 +1,1 @@
+- Signal-processing module report (rainflow and spectral core) with worked example and rebuild test (#7847).
