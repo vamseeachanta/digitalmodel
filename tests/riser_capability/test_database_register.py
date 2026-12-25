@@ -550,3 +550,31 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 2
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7317: the lateral pile p-y method catalogue is a Soil register row; each source id resolves in sources.yml.
+def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
+    path = "data/lateral_pile/data.json"
+    methods = json.loads((ROOT / path).read_text(encoding="utf-8"))["methods"]
+    sources = yaml.safe_load((ROOT / "data/lateral_pile/sources.yml").read_text(encoding="utf-8"))["sources"]
+    assert {sid for row in methods for sid in row["source_ids"]} <= set(sources)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "methods"
+    # 16 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
+    assert row["count"] == len(methods) == 18
+    assert sum(1 for m in methods if m["status"] == "not_established") == 2
+    assert row["unit"] == "soil-reaction method rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "source_ids per row resolved in sources.yml"
+
+
+def test_lateral_pile_unresolved_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/lateral_pile/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_ids"].append("missing-source")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-source"):
+        builder.build_register(inputs)

@@ -35,6 +35,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |
 | 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |
 | 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |
+| 10 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -57,6 +58,7 @@ Table 1. Register revision history.
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/lateral_pile/data.json` | json | 18 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |

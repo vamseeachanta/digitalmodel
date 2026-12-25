@@ -38,6 +38,7 @@ INPUTS = (
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
+    ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -169,6 +170,15 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "methods":
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+        provenance = "source_ids per row resolved in sources.yml"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -416,7 +426,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |",
              "| 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |",
              "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
-             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |", "",
+             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
+             "| 10 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
