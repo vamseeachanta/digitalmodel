@@ -44,7 +44,7 @@ PROBES = [
     Probe("subsea.pipeline.pipeline_pressure_dnv",
           lambda h: dnv.dnv_propagating_buckle_check(h, D, T, X65)["pass"], 10.0, 5000.0, "dnv_buckle"),
     Probe("subsea.pipeline.pipeline_pressure_dnv",
-          lambda m: dnv.dnv_combined_loading_check(D, T, X65, m, 1e6, 15.0, 3.0)["pass"],
+          lambda m: dnv.dnv_combined_loading_check(D, T, X65, m, 1e6, 3.0, 15.0)["pass"],
           1e3, 1e8, "dnv_combined"),
     Probe("subsea.pipeline.pipeline_pressure_workflow", _legacy_combined, 1e3, 1e8, "legacy_combined"),
     Probe("subsea.pipeline.pipeline_pressure_workflow", _sizing_hipps, 10.0, 30.0, "hipps"),
