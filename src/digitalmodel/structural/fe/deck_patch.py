@@ -9,8 +9,11 @@ order (confirmed by the second reader against the ccx 2.24 manual and the
 MAPDL 18.1 element reference). The footprint load is a uniform downward pressure written
 as consistent nodal forces of the serendipity element (corner -1/12, mid-side
 +1/3 of the element load), so the nodal total equals load_n exactly. The
-footprint edges are grid lines, so the loaded elements cover exactly the
-footprint, and each carries the pressure times its own area (#6809 follow-up).
+footprint edges are grid lines, so the loaded elements cover the footprint,
+and each carries the pressure times its own area (#6809 follow-up). An edge
+within 1e-3 of the element size of a structural grid line is moved onto it,
+so no sliver elements form; the loaded area then matches the footprint to
+that tolerance per edge, and the total load is still load_n.
 Inside the pedestal's radial-move zone the plate elements are moved after the
 load is set; their load uses the area before the move.
 
@@ -49,6 +52,7 @@ _EDGES = ("x0", "x1", "y0", "y1")
 _APDL_DOF = {1: "UX", 2: "UY", 3: "UZ", 4: "ROTX", 5: "ROTY", 6: "ROTZ"}
 
 
+_SNAP = 1e-3   # footprint edge snap tolerance, as a fraction of the element size
 _NOT_NUMBERS = (bool, np.bool_, np.timedelta64, np.datetime64)   # timedelta64 is Integral in NumPy
 
 
@@ -192,6 +196,20 @@ def mesh_ladder(patch: DeckPatch, refinements=(2, 4, 8)) -> tuple:
 
 
 def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
+    """Mesh of `patch` at element size bay_spacing / per_bay.
+
+    Accepted inputs: `patch` a DeckPatch (validated on construction) and
+    `per_bay` a positive integer (int or NumPy integer; bool, float, NaN, None,
+    text and time values are refused with ValueError). A footprint edge within
+    _SNAP (1e-3) of the element size of a patch edge, bay line, girder plane or
+    pedestal line is moved onto that line (#7182 fix round 2), so a rounding
+    error such as (0.1 + 0.2) * 1000 against a line at 300 adds no sliver
+    element. The loaded area then equals the footprint with each edge within
+    that tolerance, and the total load stays load_n exactly. A footprint that
+    snaps to zero width is refused.
+    """
+    if not isinstance(patch, DeckPatch):
+        raise ValueError("build_mesh needs a DeckPatch")
     per_bay = _count("per_bay", per_bay)
     size = patch.bay_spacing / per_bay
 
@@ -207,10 +225,20 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
     cx, cy, r, ped_h, _ = patch.pedestal or (0.0, 0.0, 0.0, 0.0, 0.0)
     a = r / 1.2
     ped_x, ped_y = ([cx - a, cx + a], [cy - a, cy + a]) if patch.pedestal else ([], [])
-    x0, x1, y0, y1 = patch.footprint   # footprint edges are grid lines: loaded area exact
-    xh = half_steps(sorted({0.0, *patch.girder_x, *ped_x, x0, x1, patch.length}))
-    yh = half_steps(sorted({*(s * patch.bay_spacing for s in range(patch.n_bays + 1)),
-                            *ped_y, y0, y1}))
+    bx = sorted({0.0, *patch.girder_x, *ped_x, patch.length})
+    by = sorted({*(s * patch.bay_spacing for s in range(patch.n_bays + 1)), *ped_y})
+    tol = _SNAP * size
+
+    def snap(v, breaks):  # footprint edge onto the nearest break within tol
+        near = min(breaks, key=lambda b: abs(b - v))
+        return near if abs(near - v) <= tol else v
+
+    x0, x1 = snap(patch.footprint[0], bx), snap(patch.footprint[1], bx)
+    y0, y1 = snap(patch.footprint[2], by), snap(patch.footprint[3], by)
+    if not (x0 < x1 and y0 < y1):
+        raise ValueError(f"footprint narrower than the snap tolerance {tol!r} mm at this mesh")
+    xh = half_steps(sorted({*bx, x0, x1}))   # footprint edges are grid lines too
+    yh = half_steps(sorted({*by, y0, y1}))
     zh = half_steps([0.0, patch.web_h] + ([patch.girder_h] if patch.girder_x and
                                            patch.girder_h > patch.web_h else []))
     nx, ny = (len(xh) - 1) // 2, (len(yh) - 1) // 2

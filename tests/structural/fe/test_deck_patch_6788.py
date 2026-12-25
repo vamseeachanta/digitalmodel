@@ -392,3 +392,54 @@ def test_y_support_sets_hold_girder_web_ends():
 def test_refuses_girder_planes_that_collapse_nodes(kw):
     with pytest.raises(ValueError, match="coincide"):
         build_mesh(_patch(girder_h=400.0, girder_t=12.0, **kw), per_bay=2)
+
+
+# Fix round 2 of #7182, point 1: a footprint edge within 1e-3 of an element
+# (per_bay 2: 250 mm, so 0.25 mm) of a bay line, girder or patch edge snaps
+# onto that line, so no sliver elements and no coincident nodes.
+def _min_gap(mesh):
+    xs = np.unique(mesh.nodes[:, 0])
+    ys = np.unique(mesh.nodes[:, 1])
+    return min(np.diff(xs).min(), np.diff(ys).min())
+
+
+@pytest.mark.parametrize("kw, loaded", [
+    # (0.1 + 0.2) * 1000 = 300.00000000000006 against a bay line at 300.
+    (dict(bay_spacing=300.0, n_bays=3, footprint=(250.0, 750.0, 0.0, (0.1 + 0.2) * 1000)),
+     (250.0, 750.0, 0.0, 300.0)),
+    (dict(footprint=(250.0, 750.0, 250.0, np.nextafter(500.0, 1000.0))), (250.0, 750.0, 250.0, 500.0)),
+    (dict(footprint=(250.0, np.nextafter(1000.0, 0.0), 250.0, 750.0)), (250.0, 1000.0, 250.0, 750.0)),
+    (dict(girder_x=(500.0,), girder_h=400.0, girder_t=12.0,
+          footprint=(np.nextafter(500.0, 1000.0), 750.0, 250.0, 750.0)), (500.0, 750.0, 250.0, 750.0)),
+    (dict(footprint=(250.0, 750.0, 250.0, 500.01)), (250.0, 750.0, 250.0, 500.0)),
+    (dict(footprint=(np.float32(0.01), 750.0, 250.0, 750.0)), (0.0, 750.0, 250.0, 750.0)),
+])
+@pytest.mark.parametrize("per_bay", [2, 8])
+def test_footprint_edge_near_a_grid_line_snaps_onto_it(kw, loaded, per_bay):
+    mesh = build_mesh(_patch(**kw), per_bay=per_bay)
+    size = _patch(**kw).bay_spacing / per_bay
+    assert _min_gap(mesh) >= size / 4 - 1e-9          # no sliver: every half-step >= size / 4
+    xs, ys = mesh.nodes[list(mesh.nodal_fz), 0], mesh.nodes[list(mesh.nodal_fz), 1]
+    assert (xs.min(), xs.max(), ys.min(), ys.max()) == loaded
+    area = (loaded[1] - loaded[0]) * (loaded[3] - loaded[2])
+    assert _loaded_area(mesh) == pytest.approx(area, rel=1e-12)
+    assert sum(mesh.nodal_fz.values()) == pytest.approx(-1.0e5, rel=1e-12)
+
+
+def test_footprint_edge_just_beyond_the_snap_tolerance_is_kept():
+    # 0.26 mm from the bay line at per_bay 2 (tolerance 0.25 mm): a grid line of its own.
+    mesh = build_mesh(_patch(footprint=(250.0, 750.0, 250.0, 500.26)), per_bay=2)
+    assert max(mesh.nodes[list(mesh.nodal_fz), 1]) == 500.26
+
+
+def test_refuses_footprint_that_snaps_to_zero_width():
+    with pytest.raises(ValueError, match="footprint"):
+        build_mesh(_patch(footprint=(250.0, 750.0, 499.9, 500.1)), per_bay=2)
+
+
+@pytest.mark.parametrize("bad", [None, "2", 2.0, True, np.True_, math.nan, np.timedelta64(2)])
+def test_build_mesh_refuses_bad_inputs(bad):
+    with pytest.raises(ValueError):
+        build_mesh(_patch(), per_bay=bad)
+    with pytest.raises(ValueError):
+        build_mesh(bad, per_bay=2)
