@@ -376,6 +376,39 @@ def test_cells_refuse_booleans():
         kt.geometry_cell(15.0, 2.0, 16.0, 0.5, 10000.0, 12500.0, 8.5, True)
 
 
+def test_cells_refuse_time_values_text_and_arrays():
+    # float() turns these into 15.0; the module refuses them (validate.real), so must we
+    odd = (np.timedelta64(15), np.timedelta64(15, "ns"), np.datetime64(15, "ns"),
+           "15", np.array([15.0]))
+    base = [15.0, 2.0, 16.0, 0.5, 10000.0, 2500.0]
+    names = ["mw_ppg", "rho_ppg", "fg_ppg", "ki_ppg", "shoe_ft"]
+    kick = kt.build_table("kick", {"mw_ppg": [14.0, 16.0], "rho_ppg": [1.0, 3.0],
+                                   "fg_ppg": [15.0, 17.0], "ki_ppg": [0.0, 1.0],
+                                   "shoe_ft": [9000.0, 11000.0],
+                                   "open_ft": [2000.0, 3000.0]}, refine=False)
+    point = {"mw_ppg": 15.0, "rho_ppg": 2.0, "fg_ppg": 16.0, "ki_ppg": 0.5,
+             "shoe_ft": 10000.0, "td_ft": 12500.0}
+    for v in odd:
+        for i in range(len(base)):
+            args = list(base)
+            args[i] = v
+            with pytest.raises(TypeError, match="real scalar"):
+                kt.kick_cell(*args)
+        with pytest.raises(TypeError, match="real scalar"):
+            kt.geometry_cell(15.0, 2.0, 16.0, 0.5, 10000.0, 12500.0, 8.5, v)
+        for name in names + ["td_ft"]:
+            with pytest.raises(TypeError, match="real scalar"):
+                kt.kick_volume(kick, **{**point, name: v}, hole_in=8.5, pipe_in=5.0)
+            with pytest.raises(TypeError, match="real scalar"):
+                kt.lookup_kick(kick, ["volume_bbl"], **{**point, name: v})
+        with pytest.raises(TypeError, match="real scalar"):
+            kt.kick_volume(kick, **point, hole_in=v, pipe_in=5.0)
+    # a 0-d numeric array and int32 are still numbers; NaN still gives an invalid row
+    assert kt.kick_cell(np.array(15.0), np.int32(2), *base[2:])["volume_bbl"] == \
+        kt.kick_cell(*base)["volume_bbl"]
+    assert math.isnan(kt.kick_cell(math.nan, *base[1:])["volume_bbl"])
+
+
 def test_invariants_use_the_module_limit_tolerance():
     # H = 200 x 11 / 8.8 = 250 ft = the open hole; in floats 249.99999999999997.
     # The module refuses it (within_limit); the invariants must agree.

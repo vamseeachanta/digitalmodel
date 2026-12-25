@@ -76,6 +76,7 @@ from __future__ import annotations
 import math
 from typing import Mapping, Optional, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.lookup.invariants import Monotone, RowRule
 from digitalmodel.lookup.table import LookupResult, Table, lookup, sweep
@@ -209,8 +210,9 @@ def kick_cell(mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, open_ft, *,
     """One cell of the ``kick`` table (TD = shoe + open length).
 
     NumPy scalars are converted to plain floats first, so a NumPy integer
-    cannot wrap around in the module's squares. A boolean (Python or NumPy)
-    raises TypeError, as the module does; NaN and infinity give an ``invalid``
+    cannot wrap around in the module's squares. A boolean (Python or NumPy),
+    text, a NumPy time value or an array with dimensions raises TypeError, as
+    the module does (``validate.real``); NaN and infinity give an ``invalid``
     or NaN row.
     """
     shoe, open_ = _as_float("shoe_ft", shoe_ft), _as_float("open_ft", open_ft)
@@ -599,14 +601,19 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
 
 
 def _as_float(name: str, value) -> float:
-    """``float(value)``, refusing a Python or NumPy boolean with TypeError."""
+    """A real scalar as float, through the module's own check (``validate.real``).
+
+    Refuses booleans (with a "boolean" message), text, time values (``timedelta64``,
+    ``datetime64``), arrays with dimensions and complex numbers with TypeError, as
+    the module does. Accepts Python and NumPy integers and floats and 0-d numeric
+    arrays. NaN passes, so a cell gives its ``invalid`` row.
+    """
     if isinstance(value, bool) or type(value).__name__ == "bool_":
         raise TypeError(f"{name} must be a number, not a boolean")
-    return float(value)
+    return validate.real(name, value)
 
 
 def _clean(name: str, value) -> float:
-    v = _as_float(name, value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return v
+    """:func:`_as_float`, refusing NaN and infinity with ValueError (``validate.finite``)."""
+    _as_float(name, value)
+    return validate.finite(name, value)

@@ -13,7 +13,7 @@ pipe diameter as axes.
 Unusual inputs found three module faults: booleans read as numbers (#6385), overflowing squared
 diameters (#6386) and exact limit comparisons (#6387). Main has fixed all three (c2668caf7,
 dc5473bfb, fa94a4f10), and all 58 probes now behave as expected. The table functions refuse
-booleans and non-finite capacities as the module does.
+booleans, text, time values, arrays with dimensions and non-finite capacities as the module does.
 
 The Deckhand tool `casing_kick_tolerance` matches the table exactly at all 18 cells checked:
 volume, height, shoe margin, KI0, capacity and verdict. At 7 probes at a limit, the module and
@@ -113,8 +113,8 @@ rho_ppg=, fg_ppg=, ki_ppg=, shoe_ft=, td_ft=, hole_in=, pipe_in=)` does four thi
 4. multiplies the height by (D_h^2 - D_p^2) / 1029.4 for any hole and pipe, and raises
    ValueError when the capacity or volume is not finite, as the module does.
 
-Accepted inputs: finite real numbers, Python or NumPy (int32, int64, float32, float64), not
-booleans, with 0 < pipe < hole and 0 <= influx density < MW. A point beyond the grid is clamped
+Accepted inputs: finite real numbers, Python or NumPy (int32, int64, float32, float64) or a
+0-d numeric array, not booleans, text, `timedelta64`, `datetime64` or arrays with dimensions, with 0 < pipe < hole and 0 <= influx density < MW. A point beyond the grid is clamped
 and returned with `trusted` False and the axis named in `outside_grid`. `lookup_kick` passes any
 key other than the swept inputs on to `lookup`, so `hole_in=12.0` against the `kick` table's
 fixed 8.5 in is refused, not ignored.
@@ -224,7 +224,9 @@ refused on ValueError or TypeError.
 
 Table 4: Module faults found by the probes, all fixed on main. NumPy integer and float32 inputs
 of ordinary size are accepted. `kick_cell`, `geometry_cell`, `lookup_kick` and `kick_volume`
-refuse booleans with TypeError and convert other inputs to plain floats; `kick_volume` refuses a
+refuse booleans, text, NumPy time values (`timedelta64`, `datetime64`), arrays with dimensions,
+masked values and complex numbers with TypeError, through the module's own check
+(`digitalmodel.common.validate.real`), and convert other inputs to plain floats; `kick_volume` refuses a
 non-finite capacity or volume with ValueError.
 
 ## Sources
