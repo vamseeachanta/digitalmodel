@@ -348,6 +348,7 @@ paths = [
     "tests/well_access/test_demand_projection.py",
     "tests/well_access/test_wed_calibration.py",
     "tests/well_access/test_well_access.py",
+    "tests/wind_energy/test_fixed_support_cases_7306.py",
     "tests/wind_energy/test_physics_layers.py",
     "tests/wind_energy/test_waves_input_domain.py",
     "tests/wind_energy/test_workflow.py",
