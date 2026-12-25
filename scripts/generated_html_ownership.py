@@ -111,6 +111,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_installation_pamphlet_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_jumper_installation_module_report.py": (
+        "renders the jumper installation load-screen analysis under "
+        "docs/reports/modules/jumper_installation, not docs/api; "
+        "tests/reporting/test_jumper_installation_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
