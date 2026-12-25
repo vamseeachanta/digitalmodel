@@ -26,7 +26,7 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 4000,
-   "build_seconds": 805.8,
+   "build_seconds": 378.5,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 3960,
     "loads finite unless breaking or not converged": 3960,
@@ -47,41 +47,41 @@
     "rough_otm_knm >= 1.05 x drag_otm_knm": 3960,
     "rough_otm_knm >= 1.2 x inertia_otm_knm": 3960
    },
-   "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 17
-   },
-   "breaks_total": 17,
+   "invariant_breaks": {},
+   "breaks_total": 0,
    "flag_cells": {
     "breaking": 1461,
     "stream_function": 2263,
-    "no_convergence": 24
+    "no_convergence": 24,
+    "solver_error": 24,
+    "order_warning": 65
    },
-   "linalg_error_cells": 17,
-   "known_cause_issues": [
-    6377
-   ],
+   "solver_error_cells": {
+    "RuntimeError": 24
+   },
+   "known_cause_issues": [],
    "accuracy": {
     "rough_shear_kn": {
      "points": 150,
-     "trusted": 130,
-     "untrusted_flag_boundary": 20,
-     "nan_or_zero": 32,
-     "rel_error_median": 0.011283509631329847,
-     "rel_error_p90": 0.03298104305953986,
-     "rel_error_max": 0.08923617797640548,
-     "lookup_us": 61.438672322159015,
-     "direct_ms": 211.42598845718356
+     "trusted": 97,
+     "untrusted_flag_boundary": 53,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.011235180506269149,
+     "rel_error_p90": 0.03256908703818273,
+     "rel_error_max": 0.08404778837993754,
+     "lookup_us": 61.01819725396732,
+     "direct_ms": 138.83603407494897
     },
     "rough_otm_knm": {
      "points": 150,
-     "trusted": 128,
-     "untrusted_flag_boundary": 22,
-     "nan_or_zero": 40,
-     "rel_error_median": 0.010081362449857023,
-     "rel_error_p90": 0.024659708732284846,
-     "rel_error_max": 0.06299018491055075,
-     "lookup_us": 67.4460028919081,
-     "direct_ms": 189.6807273392369
+     "trusted": 88,
+     "untrusted_flag_boundary": 62,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.010081362450153897,
+     "rel_error_p90": 0.024659708732285957,
+     "rel_error_max": 0.06299018491055097,
+     "lookup_us": 62.45356169529259,
+     "direct_ms": 137.1889530677105
     }
    }
   },
@@ -111,18 +111,18 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 4000,
-   "build_seconds": 860.7,
+   "build_seconds": 404.9,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 3990,
     "loads finite unless breaking or not converged": 3990,
-    "drag_shear_kn non-decreasing in H": 2443,
-    "drag_otm_knm non-decreasing in H": 2443,
-    "inertia_shear_kn non-decreasing in H": 2443,
-    "inertia_otm_knm non-decreasing in H": 2443,
-    "smooth_shear_kn non-decreasing in H": 2443,
-    "smooth_otm_knm non-decreasing in H": 2443,
-    "rough_shear_kn non-decreasing in H": 2443,
-    "rough_otm_knm non-decreasing in H": 2443,
+    "drag_shear_kn non-decreasing in H": 2442,
+    "drag_otm_knm non-decreasing in H": 2442,
+    "inertia_shear_kn non-decreasing in H": 2442,
+    "inertia_otm_knm non-decreasing in H": 2442,
+    "smooth_shear_kn non-decreasing in H": 2442,
+    "smooth_otm_knm non-decreasing in H": 2442,
+    "rough_shear_kn non-decreasing in H": 2442,
+    "rough_otm_knm non-decreasing in H": 2442,
     "smooth_shear_kn >= 0.65 x drag_shear_kn": 3990,
     "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3990,
     "smooth_otm_knm >= 0.65 x drag_otm_knm": 3990,
@@ -132,41 +132,41 @@
     "rough_otm_knm >= 1.05 x drag_otm_knm": 3990,
     "rough_otm_knm >= 1.2 x inertia_otm_knm": 3990
    },
-   "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 15
-   },
-   "breaks_total": 15,
+   "invariant_breaks": {},
+   "breaks_total": 0,
    "flag_cells": {
     "breaking": 1335,
     "stream_function": 2377,
-    "no_convergence": 22
+    "no_convergence": 23,
+    "solver_error": 23,
+    "order_warning": 77
    },
-   "linalg_error_cells": 15,
-   "known_cause_issues": [
-    6377
-   ],
+   "solver_error_cells": {
+    "RuntimeError": 23
+   },
+   "known_cause_issues": [],
    "accuracy": {
     "rough_shear_kn": {
      "points": 150,
-     "trusted": 128,
-     "untrusted_flag_boundary": 22,
-     "nan_or_zero": 40,
-     "rel_error_median": 0.006658563157683983,
-     "rel_error_p90": 0.018474018988342555,
-     "rel_error_max": 0.0649407742122301,
-     "lookup_us": 61.674665582055844,
-     "direct_ms": 215.21837265845534
+     "trusted": 85,
+     "untrusted_flag_boundary": 65,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.0064377441669827284,
+     "rel_error_p90": 0.017034232494334667,
+     "rel_error_max": 0.0430915235755478,
+     "lookup_us": 55.792517960071564,
+     "direct_ms": 140.30615814194522
     },
     "rough_otm_knm": {
      "points": 150,
-     "trusted": 129,
-     "untrusted_flag_boundary": 21,
-     "nan_or_zero": 28,
-     "rel_error_median": 0.010585940855515785,
-     "rel_error_p90": 0.017968749601911416,
-     "rel_error_max": 0.05250820029857817,
-     "lookup_us": 68.80399848644932,
-     "direct_ms": 236.6787054257417
+     "trusted": 98,
+     "untrusted_flag_boundary": 52,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.010387336295463068,
+     "rel_error_p90": 0.017968749601910528,
+     "rel_error_max": 0.05094992886596539,
+     "lookup_us": 54.28027478046715,
+     "direct_ms": 135.4633158878233
     }
    }
   },
@@ -196,18 +196,18 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 4000,
-   "build_seconds": 890.0,
+   "build_seconds": 404.7,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 3960,
     "loads finite unless breaking or not converged": 3960,
-    "drag_shear_kn non-decreasing in H": 2416,
-    "drag_otm_knm non-decreasing in H": 2416,
-    "inertia_shear_kn non-decreasing in H": 2416,
-    "inertia_otm_knm non-decreasing in H": 2416,
-    "smooth_shear_kn non-decreasing in H": 2416,
-    "smooth_otm_knm non-decreasing in H": 2416,
-    "rough_shear_kn non-decreasing in H": 2416,
-    "rough_otm_knm non-decreasing in H": 2416,
+    "drag_shear_kn non-decreasing in H": 2414,
+    "drag_otm_knm non-decreasing in H": 2414,
+    "inertia_shear_kn non-decreasing in H": 2414,
+    "inertia_otm_knm non-decreasing in H": 2414,
+    "smooth_shear_kn non-decreasing in H": 2414,
+    "smooth_otm_knm non-decreasing in H": 2414,
+    "rough_shear_kn non-decreasing in H": 2414,
+    "rough_otm_knm non-decreasing in H": 2414,
     "smooth_shear_kn >= 0.65 x drag_shear_kn": 3960,
     "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3960,
     "smooth_otm_knm >= 0.65 x drag_otm_knm": 3960,
@@ -218,42 +218,44 @@
     "rough_otm_knm >= 1.2 x inertia_otm_knm": 3960
    },
    "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 11,
     "inertia_shear_kn non-decreasing in H": 1
    },
-   "breaks_total": 12,
+   "breaks_total": 1,
    "flag_cells": {
     "breaking": 1331,
     "stream_function": 2340,
-    "no_convergence": 15
+    "no_convergence": 17,
+    "solver_error": 17,
+    "order_warning": 89
    },
-   "linalg_error_cells": 11,
+   "solver_error_cells": {
+    "RuntimeError": 17
+   },
    "known_cause_issues": [
-    6377,
     6382
    ],
    "accuracy": {
     "rough_shear_kn": {
      "points": 150,
-     "trusted": 132,
-     "untrusted_flag_boundary": 18,
-     "nan_or_zero": 28,
-     "rel_error_median": 0.005603873567096462,
-     "rel_error_p90": 0.018760854809301675,
-     "rel_error_max": 0.06308099985552662,
-     "lookup_us": 66.7413359042257,
-     "direct_ms": 260.733085607309
+     "trusted": 103,
+     "untrusted_flag_boundary": 47,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.0055032203199558705,
+     "rel_error_p90": 0.017173210778106185,
+     "rel_error_max": 0.060433748647880314,
+     "lookup_us": 55.57950624885658,
+     "direct_ms": 137.12128152781466
     },
     "rough_otm_knm": {
      "points": 150,
-     "trusted": 131,
-     "untrusted_flag_boundary": 19,
-     "nan_or_zero": 36,
-     "rel_error_median": 0.011033186088464708,
+     "trusted": 95,
+     "untrusted_flag_boundary": 55,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.011033186088460933,
      "rel_error_p90": 0.024445286479591433,
-     "rel_error_max": 0.048777521836381954,
-     "lookup_us": 65.86200014377634,
-     "direct_ms": 251.82648854754964
+     "rel_error_max": 0.04877752183638395,
+     "lookup_us": 55.2480248734355,
+     "direct_ms": 132.04976524299892
     }
    }
   },
@@ -283,18 +285,18 @@
    "refine_passes": 2,
    "refine_capped": true,
    "max_cells": 4000,
-   "build_seconds": 908.2,
+   "build_seconds": 410.9,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 3960,
     "loads finite unless breaking or not converged": 3960,
-    "drag_shear_kn non-decreasing in H": 2551,
-    "drag_otm_knm non-decreasing in H": 2551,
-    "inertia_shear_kn non-decreasing in H": 2551,
-    "inertia_otm_knm non-decreasing in H": 2551,
-    "smooth_shear_kn non-decreasing in H": 2551,
-    "smooth_otm_knm non-decreasing in H": 2551,
-    "rough_shear_kn non-decreasing in H": 2551,
-    "rough_otm_knm non-decreasing in H": 2551,
+    "drag_shear_kn non-decreasing in H": 2550,
+    "drag_otm_knm non-decreasing in H": 2550,
+    "inertia_shear_kn non-decreasing in H": 2550,
+    "inertia_otm_knm non-decreasing in H": 2550,
+    "smooth_shear_kn non-decreasing in H": 2550,
+    "smooth_otm_knm non-decreasing in H": 2550,
+    "rough_shear_kn non-decreasing in H": 2550,
+    "rough_otm_knm non-decreasing in H": 2550,
     "smooth_shear_kn >= 0.65 x drag_shear_kn": 3960,
     "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3960,
     "smooth_otm_knm >= 0.65 x drag_otm_knm": 3960,
@@ -304,41 +306,41 @@
     "rough_otm_knm >= 1.05 x drag_otm_knm": 3960,
     "rough_otm_knm >= 1.2 x inertia_otm_knm": 3960
    },
-   "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 12
-   },
-   "breaks_total": 12,
+   "invariant_breaks": {},
+   "breaks_total": 0,
    "flag_cells": {
     "breaking": 1209,
     "stream_function": 2405,
-    "no_convergence": 20
+    "no_convergence": 21,
+    "solver_error": 21,
+    "order_warning": 80
    },
-   "linalg_error_cells": 12,
-   "known_cause_issues": [
-    6377
-   ],
+   "solver_error_cells": {
+    "RuntimeError": 21
+   },
+   "known_cause_issues": [],
    "accuracy": {
     "rough_shear_kn": {
      "points": 150,
-     "trusted": 130,
-     "untrusted_flag_boundary": 20,
-     "nan_or_zero": 36,
-     "rel_error_median": 0.0033224130064176682,
-     "rel_error_p90": 0.00991261542834354,
-     "rel_error_max": 0.04742611009132869,
-     "lookup_us": 63.45332910617193,
-     "direct_ms": 255.4679569282318
+     "trusted": 91,
+     "untrusted_flag_boundary": 59,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.0032874669575617688,
+     "rel_error_p90": 0.00957935156994405,
+     "rel_error_max": 0.029289298969395583,
+     "lookup_us": 55.50323442245523,
+     "direct_ms": 137.47902991311562
     },
     "rough_otm_knm": {
      "points": 150,
-     "trusted": 125,
-     "untrusted_flag_boundary": 25,
-     "nan_or_zero": 21,
-     "rel_error_median": 0.012419901387848209,
-     "rel_error_p90": 0.023449501582580856,
-     "rel_error_max": 0.04090503841008819,
-     "lookup_us": 65.5093362244467,
-     "direct_ms": 288.86257199943066
+     "trusted": 101,
+     "untrusted_flag_boundary": 49,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.012506006730537145,
+     "rel_error_p90": 0.022812361749988463,
+     "rel_error_max": 0.04090503841005222,
+     "lookup_us": 55.76454025382797,
+     "direct_ms": 127.61342150705525
     }
    }
   },
@@ -368,18 +370,18 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 4000,
-   "build_seconds": 938.5,
+   "build_seconds": 408.7,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 3990,
     "loads finite unless breaking or not converged": 3990,
-    "drag_shear_kn non-decreasing in H": 2578,
-    "drag_otm_knm non-decreasing in H": 2578,
-    "inertia_shear_kn non-decreasing in H": 2578,
-    "inertia_otm_knm non-decreasing in H": 2578,
-    "smooth_shear_kn non-decreasing in H": 2578,
-    "smooth_otm_knm non-decreasing in H": 2578,
-    "rough_shear_kn non-decreasing in H": 2578,
-    "rough_otm_knm non-decreasing in H": 2578,
+    "drag_shear_kn non-decreasing in H": 2579,
+    "drag_otm_knm non-decreasing in H": 2579,
+    "inertia_shear_kn non-decreasing in H": 2579,
+    "inertia_otm_knm non-decreasing in H": 2579,
+    "smooth_shear_kn non-decreasing in H": 2579,
+    "smooth_otm_knm non-decreasing in H": 2579,
+    "rough_shear_kn non-decreasing in H": 2579,
+    "rough_otm_knm non-decreasing in H": 2579,
     "smooth_shear_kn >= 0.65 x drag_shear_kn": 3990,
     "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3990,
     "smooth_otm_knm >= 0.65 x drag_otm_knm": 3990,
@@ -389,41 +391,41 @@
     "rough_otm_knm >= 1.05 x drag_otm_knm": 3990,
     "rough_otm_knm >= 1.2 x inertia_otm_knm": 3990
    },
-   "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 20
-   },
-   "breaks_total": 20,
+   "invariant_breaks": {},
+   "breaks_total": 0,
    "flag_cells": {
     "breaking": 1196,
     "stream_function": 2485,
-    "no_convergence": 26
+    "no_convergence": 25,
+    "solver_error": 25,
+    "order_warning": 98
    },
-   "linalg_error_cells": 20,
-   "known_cause_issues": [
-    6377
-   ],
+   "solver_error_cells": {
+    "RuntimeError": 25
+   },
+   "known_cause_issues": [],
    "accuracy": {
     "rough_shear_kn": {
      "points": 150,
-     "trusted": 134,
-     "untrusted_flag_boundary": 16,
-     "nan_or_zero": 24,
-     "rel_error_median": 0.0024594939769966295,
-     "rel_error_p90": 0.013437690556147963,
-     "rel_error_max": 0.04612695020998592,
-     "lookup_us": 63.91000274258355,
-     "direct_ms": 284.4363746247185
+     "trusted": 109,
+     "untrusted_flag_boundary": 41,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.0024059032591938756,
+     "rel_error_p90": 0.013348346008278611,
+     "rel_error_max": 0.04606303217900787,
+     "lookup_us": 55.815965946142875,
+     "direct_ms": 137.45221782608147
     },
     "rough_otm_knm": {
      "points": 150,
-     "trusted": 135,
-     "untrusted_flag_boundary": 15,
-     "nan_or_zero": 32,
+     "trusted": 103,
+     "untrusted_flag_boundary": 47,
+     "nan_or_zero": 0,
      "rel_error_median": 0.01308915794804233,
-     "rel_error_p90": 0.025899433611079603,
-     "rel_error_max": 0.040205017493720074,
-     "lookup_us": 63.2713339291513,
-     "direct_ms": 263.56173926076195
+     "rel_error_p90": 0.0258994336110403,
+     "rel_error_max": 0.04020501749372141,
+     "lookup_us": 56.04466190561652,
+     "direct_ms": 125.00312053022039
     }
    }
   },
@@ -453,7 +455,7 @@
    "refine_passes": 2,
    "refine_capped": true,
    "max_cells": 2500,
-   "build_seconds": 411.4,
+   "build_seconds": 246.4,
    "invariants_checked": {
     "no NaN": 2464,
     "drag shear_kn proportional to D": 2145,
@@ -487,11 +489,11 @@
      "trusted": 150,
      "untrusted_flag_boundary": 0,
      "nan_or_zero": 0,
-     "rel_error_median": 0.004012065528136932,
-     "rel_error_p90": 0.02252577164952263,
-     "rel_error_max": 0.348965079419145,
-     "lookup_us": 71.46999860803287,
-     "direct_ms": 155.71671066844524
+     "rel_error_median": 0.0040120655281337125,
+     "rel_error_p90": 0.022525771649560822,
+     "rel_error_max": 0.3489650794190551,
+     "lookup_us": 126.33656927694877,
+     "direct_ms": 136.99575466957563
     }
    }
   },
@@ -521,7 +523,7 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 2500,
-   "build_seconds": 402.3,
+   "build_seconds": 275.0,
    "invariants_checked": {
     "no NaN": 2475,
     "drag shear_kn proportional to D": 2156,
@@ -555,11 +557,11 @@
      "trusted": 150,
      "untrusted_flag_boundary": 0,
      "nan_or_zero": 0,
-     "rel_error_median": 0.007393649173272676,
-     "rel_error_p90": 0.029095994631837874,
-     "rel_error_max": 0.27812703679686956,
-     "lookup_us": 63.28466619985799,
-     "direct_ms": 153.28139000261822
+     "rel_error_median": 0.007393649173273453,
+     "rel_error_p90": 0.02909599463183743,
+     "rel_error_max": 0.27812703679686357,
+     "lookup_us": 55.10913596178094,
+     "direct_ms": 98.78438528277911
     }
    }
   },
@@ -589,7 +591,7 @@
    "refine_passes": 2,
    "refine_capped": true,
    "max_cells": 2500,
-   "build_seconds": 209.8,
+   "build_seconds": 118.4,
    "invariants_checked": {
     "no NaN": 2448,
     "drag shear_kn proportional to D": 2112,
@@ -623,11 +625,11 @@
      "trusted": 150,
      "untrusted_flag_boundary": 0,
      "nan_or_zero": 0,
-     "rel_error_median": 0.028434283900927837,
-     "rel_error_p90": 0.11217671675433571,
-     "rel_error_max": 0.2835492899100278,
-     "lookup_us": 67.94266635552049,
-     "direct_ms": 86.49383133277297
+     "rel_error_median": 0.028434283900927948,
+     "rel_error_p90": 0.11217671675433594,
+     "rel_error_max": 0.2835492899100269,
+     "lookup_us": 33.745806043346725,
+     "direct_ms": 47.893202312213056
     }
    }
   },
@@ -662,7 +664,7 @@
    "refine_passes": 2,
    "refine_capped": true,
    "max_cells": 8000,
-   "build_seconds": 607.6,
+   "build_seconds": 334.4,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 7840,
     "loads finite unless breaking or not converged": 7840,
@@ -675,30 +677,30 @@
     "rough_n_per_m >= 1.05 x drag_n_per_m": 7840,
     "rough_n_per_m >= 1.2 x inertia_n_per_m": 7840
    },
-   "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 32
-   },
-   "breaks_total": 32,
+   "invariant_breaks": {},
+   "breaks_total": 0,
    "flag_cells": {
     "breaking": 1704,
     "stream_function": 5352,
-    "no_convergence": 40
+    "no_convergence": 40,
+    "solver_error": 40,
+    "order_warning": 80
    },
-   "linalg_error_cells": 32,
-   "known_cause_issues": [
-    6377
-   ],
+   "solver_error_cells": {
+    "RuntimeError": 40
+   },
+   "known_cause_issues": [],
    "accuracy": {
     "rough_n_per_m": {
      "points": 150,
-     "trusted": 120,
-     "untrusted_flag_boundary": 30,
-     "nan_or_zero": 16,
-     "rel_error_median": 0.0982586937359714,
-     "rel_error_p90": 0.719498660911498,
-     "rel_error_max": 28.2207216902433,
-     "lookup_us": 112.98799887299538,
-     "direct_ms": 170.88243499601958
+     "trusted": 102,
+     "untrusted_flag_boundary": 48,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.09921415735995565,
+     "rel_error_p90": 0.7194986609114435,
+     "rel_error_max": 28.220721690394548,
+     "lookup_us": 83.03913093792896,
+     "direct_ms": 72.35006426401692
     }
    }
   },
@@ -733,7 +735,7 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 8000,
-   "build_seconds": 588.1,
+   "build_seconds": 317.6,
    "invariants_checked": {
     "a stream function that fails raises RuntimeError (documented)": 7722,
     "loads finite unless breaking or not converged": 7722,
@@ -746,30 +748,30 @@
     "rough_n_per_m >= 1.05 x drag_n_per_m": 7722,
     "rough_n_per_m >= 1.2 x inertia_n_per_m": 7722
    },
-   "invariant_breaks": {
-    "a stream function that fails raises RuntimeError (documented)": 72
-   },
-   "breaks_total": 72,
+   "invariant_breaks": {},
+   "breaks_total": 0,
    "flag_cells": {
     "breaking": 1521,
     "stream_function": 5346,
-    "no_convergence": 72
+    "no_convergence": 72,
+    "solver_error": 72,
+    "order_warning": 117
    },
-   "linalg_error_cells": 72,
-   "known_cause_issues": [
-    6377
-   ],
+   "solver_error_cells": {
+    "RuntimeError": 72
+   },
+   "known_cause_issues": [],
    "accuracy": {
     "rough_n_per_m": {
      "points": 150,
-     "trusted": 122,
-     "untrusted_flag_boundary": 28,
-     "nan_or_zero": 11,
-     "rel_error_median": 0.053050597634630936,
-     "rel_error_p90": 0.17452863216329884,
-     "rel_error_max": 0.4732138629353593,
-     "lookup_us": 109.41333215062816,
-     "direct_ms": 203.8707844287989
+     "trusted": 110,
+     "untrusted_flag_boundary": 40,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.0530650767554095,
+     "rel_error_p90": 0.18277367850958015,
+     "rel_error_max": 0.4732138629353646,
+     "lookup_us": 97.95230192442735,
+     "direct_ms": 76.01385674100707
     }
    }
   },
@@ -802,9 +804,10 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 8000,
-   "build_seconds": 127.9,
+   "build_seconds": 72.8,
    "invariants_checked": {
-    "no NaN (pile)": 7722,
+    "pile loads finite unless refused (H >= 2d)": 7722,
+    "pile refused only at H >= 2d": 7722,
     "drag shear proportional to D": 6776,
     "drag moment proportional to D": 6776,
     "inertia shear proportional to D^2": 6776,
@@ -821,19 +824,18 @@
     "pile shear = wave_loads Airy shear within 0.5 %": 7722
    },
    "invariant_breaks": {
-    "no NaN (pile)": 99,
     "shear_kn >= inertia_shear_kn": 1714,
-    "pile moment = wave_loads Airy moment within 0.5 %": 520,
-    "pile shear = wave_loads Airy shear within 0.5 %": 2781
+    "pile moment = wave_loads Airy moment within 0.5 %": 421,
+    "pile shear = wave_loads Airy shear within 0.5 %": 2682
    },
-   "breaks_total": 5114,
+   "breaks_total": 4817,
    "flag_cells": {
-    "beyond_linear": 6885
+    "beyond_linear": 6885,
+    "pile_refused": 99
    },
    "known_cause_issues": [
     6374,
-    6375,
-    6376
+    6375
    ],
    "accuracy": {
     "shear_kn": {
@@ -841,11 +843,11 @@
      "trusted": 144,
      "untrusted_flag_boundary": 6,
      "nan_or_zero": 0,
-     "rel_error_median": 0.01639541930678856,
-     "rel_error_p90": 0.03894483509492663,
+     "rel_error_median": 0.016395419306788506,
+     "rel_error_p90": 0.038944835094926855,
      "rel_error_max": 0.12516816926967622,
-     "lookup_us": 95.71866714395583,
-     "direct_ms": 17.19121596923085
+     "lookup_us": 155.2658675548931,
+     "direct_ms": 15.460473540264907
     }
    }
   },
@@ -888,7 +890,7 @@
    "refine_passes": 1,
    "refine_capped": true,
    "max_cells": 60000,
-   "build_seconds": 2.0,
+   "build_seconds": 1.5,
    "invariants_checked": {
     "no NaN": 56160,
     "drag proportional to D": 36864,
@@ -915,15 +917,15 @@
      "rel_error_median": 0.025096353283912576,
      "rel_error_p90": 0.08241508234840378,
      "rel_error_max": 4.222294602206036,
-     "lookup_us": 243.36533116487166,
-     "direct_ms": 0.005874002429967125
+     "lookup_us": 269.46892923054594,
+     "direct_ms": 0.010380864841863513
     }
    }
   }
  },
  "total_cells": 106691,
- "build_seconds": 1016.8,
- "breaks_total": 5294,
+ "build_seconds": 437.1,
+ "breaks_total": 4818,
  "hand_cells": [
   {
    "cell": "H1 drag, Deckhand example",
@@ -989,9 +991,9 @@
    },
    "output": "inertia_shear_kn",
    "hand": 12.629470423391908,
-   "table_value": 12.629470423391906,
-   "module": 12.629470423391906,
-   "rel_diff": 1.1102230246251565e-16,
+   "table_value": 12.629470423391925,
+   "module": 12.629470423391925,
+   "rel_diff": 1.3322676295501878e-15,
    "table_node": true
   },
   {
@@ -1004,9 +1006,9 @@
    },
    "output": "drag_shear_kn",
    "hand": 5.285145931889648,
-   "table_value": 5.285145931889647,
-   "module": 5.285145931889647,
-   "rel_diff": 2.220446049250313e-16,
+   "table_value": 5.285145931889668,
+   "module": 5.285145931889668,
+   "rel_diff": 3.774758283725532e-15,
    "table_node": true
   },
   {
@@ -1018,10 +1020,10 @@
     "cm": 2.0
    },
    "output": "inertia_otm_knm",
-   "hand": 3750.0668177652287,
-   "table_value": 3750.066817765228,
-   "module": 3750.066817765228,
-   "rel_diff": 2.220446049250313e-16,
+   "hand": 3750.0668177652283,
+   "table_value": 3750.066817765237,
+   "module": 3750.066817765237,
+   "rel_diff": 2.220446049250313e-15,
    "table_node": true
   },
   {
@@ -1117,82 +1119,82 @@
    "function": "member",
    "input": "diameter",
    "value": "True",
-   "refused": false,
-   "error": null,
-   "result": 31800.49930039495,
-   "known_cause_issue": 6378
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "height_m",
    "value": "nan",
-   "refused": false,
-   "error": null,
-   "result": NaN,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "height_m",
    "value": "0.0",
-   "refused": false,
-   "error": null,
-   "result": 0.0,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "diameter_m",
    "value": "nan",
-   "refused": false,
-   "error": null,
-   "result": NaN,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "diameter_m",
    "value": "0.0",
-   "refused": false,
-   "error": null,
-   "result": 0.0,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "cd",
    "value": "nan",
-   "refused": false,
-   "error": null,
-   "result": NaN,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "cd",
    "value": "-1.0",
-   "refused": false,
-   "error": null,
-   "result": 38.055300347812995,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "cm",
    "value": "-1.0",
-   "refused": false,
-   "error": null,
-   "result": 23.6979410140492,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "pile",
    "input": "period_s",
    "value": "0.0",
    "refused": true,
-   "error": "ZeroDivisionError",
+   "error": "ValueError",
    "result": null,
-   "known_cause_issue": 6376
+   "known_cause_issue": null
   },
   {
    "function": "pile",
@@ -1207,10 +1209,19 @@
    "function": "pile",
    "input": "height_m",
    "value": "True",
-   "refused": false,
-   "error": null,
-   "result": 7.6484631120687006,
-   "known_cause_issue": 6376
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "pile",
+   "input": "height_m",
+   "value": "100.0",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   },
   {
    "function": "instant",
@@ -1252,10 +1263,10 @@
    "function": "instant",
    "input": "water_velocity_m_s",
    "value": "True",
-   "refused": false,
-   "error": null,
-   "result": 152.074125,
-   "known_cause_issue": 6378
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
   }
  ]
 }
