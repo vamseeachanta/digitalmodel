@@ -1,0 +1,18 @@
+# Floating wind module report: LCOE and TOTEX economics
+
+The [module report](index.html) reviews `economics` in `src/digitalmodel/floating_wind`. It works
+a synthetic 100 MW project by closed-form annuities, reports the packaged
+base case and sweeps the discount rate. It records two fixed defects (a
+boolean count was accepted; infinite inputs were accepted) and three open
+findings. The other floating_wind sub-modules are not covered yet.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_floating_wind_module_report.py --output-dir docs/reports/modules/floating_wind
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_floating_wind_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
