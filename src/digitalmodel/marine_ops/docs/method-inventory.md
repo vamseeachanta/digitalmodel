@@ -15,6 +15,13 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 5 | 2026-12-23 | Add `dp_asog.py` (ASOG limit status, #3832) and `dp_capability.py` (DP capability polar by linear programming, #3929), which PR #5786 added without inventory rows. |
 | 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
 | 7 | 2026-12-24 | Add `barge_environmental_loads.py`, `pretension_balance.py` (#5954) and `rudder_forces.py`, which merged without inventory rows; add the `arps.py` input check `_check` and its moved line numbers (#6124); correct the stated total, which still read 12 files and 75 definitions. |
+| 8 | 2026-12-24 | Add `dp_capability_table.py` (table and CSV export of the DP capability polar, #3929). |
+| 9 | 2026-12-24 | Add `dp_environment_loads.py` (environment loads per heading from coefficient tables for the DP capability polar, #3929). |
+| 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
+| 11 | 2026-12-24 | Add `dp_capability_plot.py` (polar plot of the DP capability polar, #3929). |
+| 12 | 2026-12-24 | Replace the 10 `pretension_balance.py` rows with its 19 definitions after the rank-bound fix that follows #5954 (exact headings, proven rank upper bound, one SVD per free set); correct the stated total from 141 to 150. |
+| 13 | 2026-12-24 | Add `dp_thrust_allocation.py` (quadratic thrust allocation, #6954) and the `dp_capability.py` helper `_program` with its moved line numbers, which #6954 merged without inventory rows; correct the stated total to 23 files and 152 definitions. |
+| 14 | 2026-12-24 | Add the `dp_thrust_allocation.py` helper `_rate_rows` (rate limits on the thrust change, #3929) and the moved `allocate_thrust` line; correct the stated total to 153 definitions. |
 
 ## Evidence and search scope
 
@@ -71,7 +78,12 @@ source comparison. Formal registration of missing families remains open.
 | `barge_environmental_loads.py` | 10 |
 | `batch_envelope.py` | 3 |
 | `dp_asog.py` | 4 |
-| `dp_capability.py` | 9 |
+| `dp_capability.py` | 10 |
+| `dp_capability_number.py` | 8 |
+| `dp_capability_plot.py` | 2 |
+| `dp_capability_table.py` | 3 |
+| `dp_environment_loads.py` | 5 |
+| `dp_thrust_allocation.py` | 2 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
@@ -79,12 +91,12 @@ source comparison. Formal registration of missing families remains open.
 | `jackup_screening.py` | 6 |
 | `operation_envelope.py` | 15 |
 | `preload_sequence.py` | 7 |
-| `pretension_balance.py` | 10 |
+| `pretension_balance.py` | 19 |
 | `response_benchmark.py` | 3 |
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 18 direct files and 123 explicit definitions.
+Total: 23 direct files and 153 explicit definitions.
 
 ## Direct definitions
 
@@ -122,12 +134,33 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability.py` | `Thruster.__post_init__` | 81 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `Thruster.allowed_wedges` | 99 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `_load` | 159 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `_solve` | 170 | DP capability polar | independent | not mapped |
-| `dp_capability.py` | `_check_balance` | 231 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `capability_polar` | 249 | DP capability polar | independent | not mapped |
-| `dp_capability.py` | `_no_thrust_point` | 328 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `failure_groups` | 344 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `worst_case_failure_polar` | 359 | DP capability polar | wrapper | not mapped |
+| `dp_capability.py` | `_program` | 170 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `_solve` | 228 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_check_balance` | 238 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `capability_polar` | 256 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_no_thrust_point` | 335 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `failure_groups` | 351 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `worst_case_failure_polar` | 366 | DP capability polar | wrapper | not mapped |
+| `dp_capability_number.py` | `_zero` | 43 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_table` | 47 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_numbers` | 66 | DP capability number | independent | not mapped |
+| `dp_capability_number.py` | `_numbers.fixed` | 72 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_check` | 87 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `capability_numbers` | 97 | DP capability number | wrapper | not mapped |
+| `dp_capability_number.py` | `worst_case_capability_numbers` | 114 | DP capability number | wrapper | not mapped |
+| `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
+| `dp_capability_plot.py` | `polar_curves` | 36 | DP capability polar | independent | not mapped |
+| `dp_capability_plot.py` | `plot_capability_polar` | 73 | DP capability polar | wrapper | not mapped |
+| `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
+| `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
+| `dp_environment_loads.py` | `coefficient_load` | 32 | DP capability polar | independent | not mapped |
+| `dp_environment_loads.py` | `coefficient_load.load` | 54 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 65 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 110 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
@@ -193,16 +226,25 @@ is checked against the source AST, including nested local functions and classes.
 | `preload_sequence.py` | `_settlement_rate` | 173 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_hold_evidence` | 192 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `screen_preload_sequence` | 216 | preload history screening | independent | not mapped |
-| `pretension_balance.py` | `_matrix` | 50 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_independent_rows` | 66 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_pinv` | 87 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_scipy` | 96 | mooring pretension balance | wrapper | not mapped |
-| `pretension_balance.py` | `_gekko` | 123 | mooring pretension balance | wrapper | not mapped |
-| `pretension_balance.py` | `_stationary` | 140 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `_nearest` | 162 | mooring pretension balance | independent | not mapped |
-| `pretension_balance.py` | `balance_pretension` | 211 | mooring pretension balance | independent | not mapped |
-| `pretension_balance.py` | `balance_pretension.unbalance` | 265 | mooring pretension balance | helper | not mapped |
-| `pretension_balance.py` | `balance_pretension.balanced` | 269 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_headings` | 58 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_matrix` | 85 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_rank` | 123 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_cross_zero` | 140 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound.__init__` | 185 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound.upper` | 194 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound._upper` | 202 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_RankBound.lost` | 228 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_independent_rows` | 238 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_Kept.__init__` | 268 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_Kept.project` | 279 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_Kept.multipliers` | 283 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_scipy` | 288 | mooring pretension balance | wrapper | not mapped |
+| `pretension_balance.py` | `_gekko` | 315 | mooring pretension balance | wrapper | not mapped |
+| `pretension_balance.py` | `_stationary` | 332 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_nearest` | 359 | mooring pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension` | 412 | mooring pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension.unbalance` | 467 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `balance_pretension.balanced` | 471 | mooring pretension balance | helper | not mapped |
 | `response_benchmark.py` | `ReferenceIntake.intake_complete` | 68 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `inspect_response_reference` | 73 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `_present` | 121 | benchmark evidence intake | helper | not mapped |

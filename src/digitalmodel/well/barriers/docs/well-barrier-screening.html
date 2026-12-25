@@ -27,6 +27,11 @@ is never assigned to permanent cement.</p>
 <tr><td>1</td><td>2026-11-02</td><td>Initial screen, graph and synthetic example.</td></tr>
 <tr><td>2</td><td>2026-11-02</td><td>Require caller criteria and rates; correct cemented coverage and enforce graph boundaries.</td></tr>
 <tr><td>3</td><td>2026-11-03</td><td>Reject envelopes with no cement above inflow even when the supplied coverage minimum is zero.</td></tr>
+<tr><td>4</td><td>2026-12-24</td><td>Add the barrier-envelope count per well state (issue 3831).</td></tr>
+<tr><td>5</td><td>2026-12-24</td><td>Add P&amp;A plug placement per zone kind from a caller rule table (issue 3831).</td></tr>
+<tr><td>6</td><td>2026-12-24</td><td>Plug placement and permanent screen: inclusive limits hold within float round-off; required interval above MD 0 raises; timedelta barrier counts refused.</td></tr>
+<tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
+<tr><td>8</td><td>2026-12-24</td><td>Add the cement-bond section. Its minimum bonded length now holds within float round-off and a run is measured base minus top, so a log whose run spans exactly the minimum in decimal depths is no longer refused.</td></tr>
 </tbody>
 </table>
 
@@ -54,6 +59,79 @@ requires assessment outside this screen.</p>
 holds the screen for investigation. A false observation does not establish an
 absence of leakage over the abandonment lifetime. Each result retains the
 selected criteria, rejected-barrier reasons and citation sidecars.</p>
+
+<h2>Barrier envelopes per well state</h2>
+<p><code>assess_well_states</code> takes each <code>WellState</code> with its
+<code>BarrierEnvelope</code> list and a <code>TwoBarrierCriteria</code>: the
+required number of envelopes (a caller input; two is the common principle) and
+its basis. An envelope qualifies when every element is verified. A state fails
+with <code>envelope_count</code> when too few envelopes qualify, and with
+<code>shared_element</code> when one element name appears in two qualified
+envelopes. Element acceptance and element position are not assessed.</p>
+
+<h2>P&amp;A plug placement per zone kind</h2>
+<p><code>plug_placement</code> takes a <code>PlugZone</code> (reservoir, liner
+top or shallow zone, with its reference depth: the inflow-zone top or the liner
+top) and a caller table with one <code>PlugRule</code> per kind: minimum plug
+length, minimum extent above and below the reference, required barrier count
+and basis. No standard value is embedded. The required interval has base =
+reference + below-minimum and top = min(reference - above-minimum, base -
+length-minimum). <code>check_plug_placement</code> reports
+<code>plug_length</code>, <code>above_reference</code> and
+<code>below_reference</code> (each limit inclusive within float round-off of
+64 machine epsilons of the largest depth involved). When the required top would
+lie above MD 0 (reference shallower than the above-minimum), no interval in the
+well meets the rule and both functions raise <code>ValueError</code>.
+<code>flow_zone</code> builds the <code>FlowZone</code> for the
+permanent-barrier screen above. That screen has no below-reference criterion:
+the below-reference rule is checked only by <code>check_plug_placement</code>.
+A passing plug must reach the reference, so a second, shallower plug that the
+screen counts toward the required number gives <code>below_reference</code>
+in <code>check_plug_placement</code>.</p>
+
+<h2>Barrier pressure-test acceptance</h2>
+<p><code>assess_pressure_test</code> compares one recorded hold with a caller
+<code>PressureTestCriteria</code>: test pressure, hold minutes, allowed decline
+and basis. No standard value is embedded. Pressures share one unit of the
+caller's choice, and times are in minutes. The hold starts at the first reading. The
+end pressure is linearly interpolated at start + hold, and readings after that
+are ignored. The decline is start minus end, so a rise gives a negative decline
+and passes; the stabilisation trend, thermal correction and volumes are not
+assessed. The minimum covers every reading in the hold and the interpolated
+end. Defects: <code>below_test_pressure</code> (minimum below the test
+pressure), <code>decline</code> (decline above the allowance) and
+<code>short_record</code> (record ends before the hold; the end is then the
+last reading). Each limit is inclusive within float round-off of 64 machine
+epsilons of the largest value involved, so a decline equal to a decimal
+allowance (34.5 &minus; 34.4 against 0.1) passes, and so does a record that
+ends on the hold end when its times were converted from seconds (133/60 to
+1033/60 min against a 15-min hold).</p>
+<p>Hand check (synthetic): readings 5000, 4990, 4982 and 4975 at 0, 5, 10 and
+15 min, with a 12-min hold. End = 4982 + (4975 &minus; 4982) &times; 2/5 = 4979.2.
+Decline = 5000 &minus; 4979.2 = 20.8, and the minimum is 4979.2. With a test pressure of 4900 and an
+allowance of 21 the hold passes.</p>
+
+<h2>Cement-bond length acceptance</h2>
+<p><code>assess_cement_bond</code> compares a bond log (measured depth against a
+bond index from 0 to 1) with a caller <code>CementBondCriteria</code>: the
+minimum bond index for a sample to count as bonded, the minimum continuous
+bonded length and the basis. No standard value is embedded. Depths share one
+length unit of the caller's choice. A segment between two consecutive samples
+is bonded only when both end samples reach the index minimum (inclusive). A
+run of bonded segments is measured as its base depth minus its top depth, and
+the longest run decides acceptance; the shallowest is reported when runs tie
+within round-off. The length minimum is inclusive within float round-off of 64
+machine epsilons of the largest value involved, so a run from 2040.7 to 2050.7
+passes a 10 minimum while a run one 0.1 step shorter fails. How the bond index
+is derived (amplitude, impedance or attenuation), its calibration and the
+position of the interval against a zone are not assessed. The defect is
+<code>bond_length</code>.</p>
+<p>Hand check (synthetic): depths 1000 to 1060 at 10 with bond indices 0.9,
+0.85, 0.6, 0.9, 0.95, 0.8 and 0.82, and an index minimum of 0.8. The bonded
+samples are 1000, 1010, 1030, 1040, 1050 and 1060, so the bonded segments are
+1000&ndash;1010 (10) and 1030&ndash;1060 (30). The longest run is 30, the total
+bonded length 40 and the logged length 60; with a length minimum of 25 the log
+passes, and with 31 it fails.</p>
 
 <h2>Leak-path graph and probability</h2>
 <p>Nodes represent sources, cavities (annuli, tubing, wellhead voids) and sinks.

@@ -235,13 +235,34 @@ class OpenFOAMRunner:
             result.duration_seconds = time.monotonic() - start
         finally:
             if execution is not None:
-                execution.release()
+                try:
+                    execution.release()
+                except Exception as exc:
+                    self._recording_failed(result, "lock release", exc)
         if result.stages and result.status is not OpenFOAMRunStatus.RUNNING:
-            result.metadata["mesh_cells"] = mesh_cells(result.case_dir)
-            result.metadata["runtime_s"] = round(result.duration_seconds, 3)
-            record = {**result.metadata, "solver": result.solver, "status": result.status.value}
-            (result.case_dir / "run_manifest.json").write_text(json.dumps(record, indent=2) + "\n")
+            try:
+                result.metadata["mesh_cells"] = mesh_cells(result.case_dir)
+                result.metadata["runtime_s"] = round(result.duration_seconds, 3)
+                record = {**result.metadata, "solver": result.solver,
+                          "status": result.status.value}
+                (result.case_dir / "run_manifest.json").write_text(
+                    json.dumps(record, indent=2) + "\n")
+            except Exception as exc:
+                self._recording_failed(result, "run manifest", exc)
         return result
+
+    @staticmethod
+    def _recording_failed(result: OpenFOAMRunResult, boundary: str, exc: Exception) -> None:
+        """Fail the run without erasing it when a post-execution record fails (#2128).
+
+        The stages already ran, so the result is returned rather than raised; the
+        message keeps the execution status, any earlier error and the error type.
+        """
+        reason = f"execution {result.status.value}, {boundary} failed ({type(exc).__name__})"
+        if result.error_message:
+            reason = f"{result.error_message} ({reason})"
+        result.status = OpenFOAMRunStatus.FAILED
+        result.error_message = reason
 
     def _preflight(
         self,

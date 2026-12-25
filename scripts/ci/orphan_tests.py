@@ -30,7 +30,8 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
-    "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
+    "full-matrix-sweep": "dabf9b065c5c7643f637",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
@@ -46,11 +47,13 @@ OPAQUE_STEPS = {
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
-    # promisor clone (git only, no test command).
-    "pr-fast": "170077891c4ab6eb0734",
+    # promisor clone (git only, no test command). #5509: a background step syncs the
+    # test environment and imports digitalmodel and pytest only; it runs no test.
+    "pr-fast": "0447a212d0ade0d95f75",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
-    "main-after-merge": "bff4c16445ea667968a9",
+    # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
+    "main-after-merge": "51d278af4383698c5868",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
@@ -58,7 +61,8 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
-    "quality-gates-by-domain": "e26ea9a1905d27b125db",
+    # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
+    "quality-gates-by-domain": "6773b9f7e2292db04b2f",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two
@@ -68,7 +72,8 @@ OPAQUE_STEPS = {
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
-    "store-data-tests": "3262b47acef18b6c2fe5",
+    # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
+    "store-data-tests": "8546e02724881d7ca0e6",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",
