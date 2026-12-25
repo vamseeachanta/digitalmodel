@@ -52,6 +52,78 @@
       }
     ]
   },
+  "cpt_drainage": {
+    "basis_mismatch": {
+      "normalised_velocity": 714.0000000000001,
+      "reason": "consolidation basis differs from the supplied bands",
+      "regime": "NOT_EVALUATED",
+      "status": "NOT_EVALUATED"
+    },
+    "cases": [
+      {
+        "consolidation_coefficient_m2_s": 1e-06,
+        "depth_m": 5.0,
+        "normalised_velocity": 714.0000000000001,
+        "reason": "",
+        "regime": "UNDRAINED",
+        "status": "EVALUATED",
+        "u2_present": true
+      },
+      {
+        "consolidation_coefficient_m2_s": 0.0001,
+        "depth_m": 5.0,
+        "normalised_velocity": 7.140000000000001,
+        "reason": "",
+        "regime": "PARTIALLY_DRAINED",
+        "status": "EVALUATED",
+        "u2_present": true
+      },
+      {
+        "consolidation_coefficient_m2_s": 0.01,
+        "depth_m": 10.0,
+        "normalised_velocity": 0.0714,
+        "reason": "",
+        "regime": "DRAINED",
+        "status": "EVALUATED",
+        "u2_present": true
+      },
+      {
+        "consolidation_coefficient_m2_s": 1e-06,
+        "depth_m": 15.0,
+        "normalised_velocity": null,
+        "reason": "u2 is missing; CPTU drainage check NOT_EVALUATED",
+        "regime": "NOT_EVALUATED",
+        "status": "NOT_EVALUATED",
+        "u2_present": false
+      }
+    ],
+    "correction": {
+      "corrected_resistance_pa": null,
+      "measured_resistance_pa": 950000.0,
+      "reason": "published backbone fit and its calibration are unavailable",
+      "status": "NOT_EVALUATED"
+    },
+    "export": {
+      "distinct_row_ids": 90,
+      "not_evaluated_rows": 20,
+      "qt_row0": "1040000.0",
+      "regime_rows": [
+        "UNDRAINED",
+        "DRAINED",
+        "NOT_EVALUATED"
+      ],
+      "round_trip_equal": true,
+      "row_count": 90,
+      "su_row0": "63333.333333333336",
+      "u2_row2": "NOT_EVALUATED"
+    },
+    "without_bands": {
+      "normalised_velocity": 714.0000000000001,
+      "reason": "published drainage bands are required inputs",
+      "regime": "NOT_EVALUATED",
+      "status": "NOT_EVALUATED"
+    }
+  },
   "cpt_normalise": {
     "1990": [
       {
@@ -360,6 +432,36 @@
     "cpt_clean_sand_point": {
       "ic": 1.5,
       "qtn": 100.0
+    },
+    "cpt_drainage": {
+      "bands": {
+        "citation": "synthetic report bands",
+        "consolidation_basis": "vertical",
+        "drained_max": 0.3,
+        "locator": "not a published calibration",
+        "undrained_min": 30.0
+      },
+      "basis": "vertical",
+      "cases": [
+        [
+          0,
+          1e-06
+        ],
+        [
+          0,
+          0.0001
+        ],
+        [
+          1,
+          0.01
+        ],
+        [
+          2,
+          1e-06
+        ]
+      ],
+      "diameter_m": 0.0357,
+      "rate_m_s": 0.02
     },
     "cpt_nkt": 15.0,
     "cpt_pore_pressure_pa": [

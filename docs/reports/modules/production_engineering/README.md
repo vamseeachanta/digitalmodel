@@ -18,7 +18,10 @@ negative GOR). Revision F adds the test quality scorer
 pressure raised ZeroDivisionError) and F17 (invalid records are refused instead
 of scored). Revision G adds the nonlinearity flags (`nonlinearity_flags.py`)
 checked against their rules, with fix F19 (invalid records are refused instead
-of reported clean).
+of reported clean). Revision H adds the model-to-test rate check
+(`gigo_detector.py`) worked by hand, with fixes F22 (invalid records are
+refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
+non-finite model rate is refused instead of reported unflagged).
 
 Rebuild from the repository root:
 
