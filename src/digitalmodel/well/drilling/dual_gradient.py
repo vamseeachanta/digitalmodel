@@ -328,8 +328,18 @@ class DualGradientScreen:
         )
 
     def emw_dual_gradient(self, depth_ft: float, mud_weight_ppg: float) -> float:
-        """Equivalent mud weight of the dual-gradient column, ppg (RKB datum)."""
-        depth_ft = positive("depth_ft", depth_ft)
+        """Equivalent mud weight of the dual-gradient column, ppg (RKB datum).
+
+        Depth 0 (rig floor) is accepted: within the air gap the column is air,
+        so the EMW is 0.0 (BHP 0); with no air gap the value at depth 0 is the
+        limit as depth goes to 0, the seawater EMW.
+        """
+        depth_ft = non_negative("depth_ft", depth_ft)
+        mud_weight_ppg = positive("mud_weight_ppg", mud_weight_ppg)
+        if depth_ft <= self.air_gap_ft and self.air_gap_ft > 0.0:
+            return 0.0
+        if depth_ft == 0.0:
+            return self.seawater_emw_ppg
         return self.bhp_dual_gradient(depth_ft, mud_weight_ppg) / (
             _PSI_PER_PPG_FT * depth_ft
         )

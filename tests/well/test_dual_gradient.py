@@ -522,3 +522,55 @@ def test_numpy_scalars_accepted():
     np = pytest.importorskip("numpy")
     s = _screen(water_depth_ft=np.float64(_WATER_DEPTH), air_gap_ft=np.int64(75))
     assert s.mud_line_depth_ft == pytest.approx(_DML)
+
+
+# -- rig floor (depth 0): second-reader round 2, point 1 ---------------------
+
+
+def test_emw_dual_gradient_at_rig_floor_inside_air_gap_is_zero():
+    """Depth 0 sits in the air gap: air column, BHP 0, so EMW 0.0 (no raise)."""
+    np = pytest.importorskip("numpy")
+    s = _screen()
+    assert s.bhp_dual_gradient(0.0, 14.0) == 0.0
+    assert s.emw_dual_gradient(0.0, 14.0) == 0.0
+    assert s.emw_dual_gradient(np.int32(0), 14.0) == 0.0
+    assert s.emw_dual_gradient(_AIR_GAP, 14.0) == 0.0
+    point = s.pressure_point(0.0, 14.0)
+    assert point.emw_dual_gradient_ppg == 0.0
+    assert point.bhp_dual_gradient_psi == 0.0
+
+
+def test_emw_dual_gradient_at_rig_floor_no_air_gap_is_seawater_limit():
+    s = _screen(air_gap_ft=0.0)
+    assert s.emw_dual_gradient(0.0, 14.0) == SEAWATER_EMW_PPG
+    # continuous with the closed form just below the floor
+    assert s.emw_dual_gradient(1e-9, 14.0) == pytest.approx(SEAWATER_EMW_PPG)
+
+
+def test_emw_dual_gradient_rig_floor_still_refuses_bad_inputs():
+    s = _screen()
+    with pytest.raises(ValueError, match="depth_ft"):
+        s.emw_dual_gradient(-1.0, 14.0)
+    with pytest.raises(ValueError, match="mud_weight_ppg"):
+        s.emw_dual_gradient(0.0, _NAN)
+
+
+def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
+    """Example workflow with depth 0 prepended: main ran, round-1 head raised."""
+    cfg = yaml.safe_load(INPUT_YML.read_text())
+    cfg["_config_dir_path"] = str(tmp_path)
+    win = cfg["dual_gradient"]["window"]
+    win["depths_ft"] = [0.0] + win["depths_ft"]
+    win["pore_emw_ppg"] = [8.55] + win["pore_emw_ppg"]
+    win["fracture_emw_ppg"] = [8.6] + win["fracture_emw_ppg"]
+    out = router(cfg)
+    result = out["dual_gradient"]["result"]
+    assert result["casing_design"]["dual_gradient"]["n_strings"] == 2
+    first = result["pressure_profile"][0]
+    assert first["depth_ft"] == 0.0
+    assert first["emw_dual_gradient_ppg"] == 0.0
+    # riser margin at TD is unchanged by the extra shallow point:
+    # (8.55*6561.7 + 12.4*(17561.7-6636.7)) / 17561.7 = 191572.535/17561.7
+    assert result["riser_margin"]["conventional"]["emw_after_riser_loss_ppg"] == (
+        pytest.approx(191572.535 / 17561.7, rel=1e-12)
+    )
