@@ -706,8 +706,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "regions"
-    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02 and Exmouth.
-    assert row["count"] == len(regions) == 7
+    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02.
+    assert row["count"] == len(regions) == 8
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
