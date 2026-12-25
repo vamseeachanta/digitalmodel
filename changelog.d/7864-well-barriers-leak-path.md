@@ -1,0 +1,1 @@
+- The well barriers module report revision E works `well.barriers.leak_path` by hand: one synthetic well graph with a shared DHSV event, a known-failed DHSV, an open master valve and two refusals, with one open finding (F7, synchronized proof tests) (#7864). The revision A to D values are unchanged.
