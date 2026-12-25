@@ -98,7 +98,11 @@ class SpanLimits:
 
 
 def _in_line_demand(inp: PipeSpanInput, velocity: float) -> float:
-    """(Uc + Uw) / (VR_onset_IL D) [Hz], before the (1 - (L/D)/250) factor (Sec. 2.3.3)."""
+    """U / (VR_onset_IL D) [Hz], before the (1 - (L/D)/250) factor (Sec. 2.3.3).
+
+    U is the in-line velocity the caller passes: Uc + Uw in ``SpanAllowableLength``,
+    and Uc / max(alpha, 0.6) = min(Uc + Uw, Uc / 0.6) in ``modal_screening``.
+    """
     return velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * inp.od_m)
 
 
