@@ -93,3 +93,76 @@ def test_refuses_non_bool_collision(bad):
         bulkhead_plate_thickness(700, 2800, 9, collision=bad, **MILD)
     with pytest.raises(TypeError):
         bulkhead_stiffener_modulus(0.7, 2.8, 9, end_attachment="clips", collision=bad)
+
+
+# After-merge read of #6906: the clause's h is not less than the distance to
+# the margin line (passenger) or bulkhead deck (cargo). Cargo case: damaged
+# waterline 4 m, bulkhead deck 9 m above the plate's lower edge and mid-span.
+#   plate, k = 1, q = 1: h = 4 -> 700 x 2 / 290 + 1.5 = 6.327586 (PASS at 7.0)
+#                        h = 9 -> 700 x 3 / 290 + 1.5 = 8.741379 (FAIL at 7.0)
+#   SM, 7.8 x 0.56 x 0.7 x 2.8^2 = 23.971584:
+#     d = 4 -> h = 0.8 x 4 + 1.22 = 4.42 -> 105.954401 (PASS at 150)
+#     d = 9 -> 215.744256 (FAIL at 150)
+#   minimum first, then the 6.10 m rule: waterline 3, deck 5 -> d = 5,
+#     h = 5.22 -> 125.131668 (not max(0.8 x 3 + 1.22, 5) = 5 -> 119.85792)
+
+
+@pytest.mark.parametrize("minimum", [9, 9.0, np.int64(9), np.float32(9), np.array(9.0)])
+def test_minimum_head_governs_plate(minimum):
+    assert bulkhead_plate_thickness(700, 2800, 4, **MILD) == pytest.approx(6.327586207, rel=1e-9)
+    got = bulkhead_plate_thickness(700, 2800, 4, minimum_head_m=minimum, **MILD)
+    assert got == pytest.approx(8.741379310, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "distance, minimum, expected",
+    [
+        (4, 9, 215.744256),
+        (9, 4, 215.744256),  # waterline above the deck: the waterline governs
+        (3, 5, 125.13166848),  # 0.8 d + 1.22 applied after the minimum
+        (np.int32(4), np.int64(9), 215.744256),
+    ],
+)
+def test_minimum_distance_governs_stiffener(distance, minimum, expected):
+    got = bulkhead_stiffener_modulus(0.7, 2.8, distance, end_attachment="clips",
+                                     minimum_distance_m=minimum)
+    assert got == pytest.approx(expected, rel=1e-9)
+
+
+def test_waterline_only_gives_false_pass_that_minimum_removes():
+    common = {"actual_thickness_mm": 7.0, "actual_modulus_cm3": 150, "spacing_mm": 700,
+              "span_mm": 2800, "plate_head_m": 4, "stiffener_distance_m": 4,
+              "end_attachment": "clips", **MILD}
+    plate, stiff = abs_bulkhead_scantlings(**common)
+    assert plate.passes and stiff.passes
+    assert stiff.required == pytest.approx(105.95440128, rel=1e-9)
+    plate, stiff = abs_bulkhead_scantlings(
+        **common, plate_minimum_head_m=9, stiffener_minimum_distance_m=9)
+    assert plate.required == pytest.approx(8.741379310, rel=1e-9)
+    assert stiff.required == pytest.approx(215.744256, rel=1e-9)
+    assert not plate.passes and not stiff.passes
+
+
+@pytest.mark.parametrize(
+    "bad", [float("nan"), float("inf"), 0, -1, True, np.bool_(True), "9",
+            np.datetime64("2024-01-01"), np.array([9.0]), np.array([])])
+def test_refuses_bad_minimum(bad):
+    with pytest.raises((TypeError, ValueError), match="minimum"):
+        bulkhead_plate_thickness(700, 2800, 4, minimum_head_m=bad, **MILD)
+    with pytest.raises((TypeError, ValueError), match="minimum"):
+        bulkhead_stiffener_modulus(0.7, 2.8, 4, end_attachment="clips", minimum_distance_m=bad)
+
+
+def test_huge_span_gives_inf_not_overflow_error():
+    assert bulkhead_stiffener_modulus(0.7, 1e200, 9, end_attachment="clips") == float("inf")
+
+
+def test_end_factor_comment_names_rule_conditions():
+    import inspect
+
+    from digitalmodel.structural.structural_analysis import abs_scantlings
+
+    src = inspect.getsource(abs_scantlings)
+    assert "uppermost" in src and "between\n#   horizontal girders" in src
+    doc = bulkhead_stiffener_modulus.__doc__ + bulkhead_plate_thickness.__doc__
+    assert doc.count("margin line") == 2 and doc.count("bulkhead deck") == 2
