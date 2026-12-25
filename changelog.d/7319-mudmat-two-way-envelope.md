@@ -1,0 +1,1 @@
+- Added two-way eccentricity (moment about the other axis) to the mudmat V-H-M envelope and case matrix; a load case's second-axis moment was ignored before (#7319).

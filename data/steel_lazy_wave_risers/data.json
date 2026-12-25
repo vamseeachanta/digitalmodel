@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "database": "steel_lazy_wave_risers",
+  "units": {
+    "length": "m",
+    "density": "kg/m3",
+    "stress_and_modulus": "Pa",
+    "pressure": "Pa (gauge)",
+    "mass_per_length": "kg/m",
+    "axial_stiffness": "N",
+    "bending_stiffness": "N.m2",
+    "seabed_stiffness": "N/m/m2",
+    "speed": "m/s",
+    "angle": "deg"
+  },
+  "records": [
+    {
+      "id": "orcina-a05-slwr-fpso",
+      "status": "cited",
+      "citation_id": "orcina-a05-lazy-wave-fpso",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A05/A05 Lazy wave with FPSO",
+      "host_type": "FPSO",
+      "water_depth_m": 899.16,
+      "pipe": {
+        "outer_diameter_m": 0.3048,
+        "inner_diameter_m": 0.254,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212.0e9,
+        "poisson_ratio": 0.3,
+        "smys_pa": 450.228e6,
+        "material_grade": "not established: the example gives the API RP 2RD SMYS only"
+      },
+      "lining": {"thickness_m": 0.003048, "density_kg_m3": 480.554},
+      "coating_bare": {"thickness_m": 0.006096, "density_kg_m3": 800.923},
+      "coating_straked": [
+        {"thickness_m": 0.006, "density_kg_m3": 800.923},
+        {"thickness_m": 0.0234696, "density_kg_m3": 1121.292}
+      ],
+      "drag_subcritical": {"bare": 1.2, "straked": 1.6, "buoyed": 1.442867},
+      "buoyed_section": {
+        "outer_diameter_m": 0.679287,
+        "inner_diameter_m": 0.247904,
+        "mass_per_length_kg_m": 295.585,
+        "axial_stiffness_n": 4.72657e9,
+        "bending_stiffness_nm2": 46.5032e6,
+        "module_details": "not established: the example gives smeared section properties only"
+      },
+      "hang_off": {
+        "declination_deg": 171.0,
+        "angle_from_vertical_deg": 9.0,
+        "position_on_host_m": [5.0, 0.0, 19.0],
+        "host_position_m": [-90.0, 0.0, -15.0],
+        "host_heading_deg": 0.0
+      },
+      "touchdown_anchor_m": [1085.0, 0.0, 0.158496],
+      "sections": [
+        {"line_type": "flex_joint", "length_m": 2.7432},
+        {"line_type": "straked", "length_m": 305.1048},
+        {"line_type": "bare", "length_m": 763.524},
+        {"line_type": "buoyed", "length_m": 362.712},
+        {"line_type": "bare", "length_m": 280.416}
+      ],
+      "contents": {"density_kg_m3": 307.554, "pressure_pa": 34.4738e6},
+      "seabed": {
+        "model": "elastic",
+        "normal_stiffness_n_m_m2": 3.92719e6,
+        "shear_stiffness_n_m_m2": 549806.0,
+        "lateral_friction": 0.5,
+        "axial_friction": 0.3,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.18,
+        "wave": {"type": "dean_stream", "height_m": 7.62, "period_s": 18.0, "direction_deg": 180.0},
+        "current_reference_speed_m_s": 0.3048,
+        "current_direction_deg": 180.0
+      },
+      "gaps": [
+        "flex-joint rotational stiffness table is not carried; the neutral spec pins End A",
+        "strake geometry (height, pitch, starts) is not established",
+        "design life, fatigue and code-check inputs are not established"
+      ]
+    }
+  ]
+}

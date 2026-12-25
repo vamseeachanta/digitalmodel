@@ -1,4 +1,4 @@
-"""Pipe-soil interaction inputs and a solver-neutral case matrix (#7322).
+"""Pipe-soil interaction inputs, a solver-neutral case matrix and an OrcaFlex seabed (#7322).
 
 Seabed profiles in ``data/pipe_soil/data.json`` name rows of the geotechnical
 database (``data/geotechnical/geotech_database.yaml``). Each value is resolved
@@ -223,3 +223,74 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
                         encoding="utf-8")
         paths.append(path)
     return paths
+
+
+def _bounded(name: str, value: Any, low: float, high: float, *, open_low: bool = False) -> float:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value > high
+            or (value <= low if open_low else value < low)):
+        lo = "(" if open_low else "["
+        raise PipeSoilInputError(f"{name} must be a finite number in {lo}{low:g}, {high:g}]")
+    return float(value)
+
+
+def _source(name: str, value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise PipeSoilInputError(f"{name} must name where the value comes from")
+    return value.strip()
+
+
+def seabed_spec_from_case(
+    case: Mapping[str, Any],
+    *,
+    normal_stiffness_kn_per_m_per_m2: float,
+    shear_stiffness_kn_per_m_per_m2: float,
+    stiffness_source: str,
+    slope_deg: float = 0.0,
+    friction_coefficient: float | None = None,
+    friction_source: str | None = None,
+) -> dict[str, Any]:
+    """Modular-generator ``environment.seabed`` for a case of ``pipe_soil_case_matrix``.
+
+    The generator writes an elastic OrcaFlex seabed: normal and shear stiffness
+    (kN/m/m2) and an optional pipeline lateral friction coefficient (``None``
+    keeps the line-type default). The case carries soil strength and weight;
+    the methods that turn them into stiffness and friction are ``not
+    established`` here, so the caller gives both with a named source. The
+    result is validated with the generator schema (``Seabed``) and keeps the
+    case's soil values, their sources and its gaps.
+    """
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import Seabed
+
+    if (not isinstance(case, Mapping) or not isinstance(case.get("soil"), Mapping)
+            or not isinstance(case.get("pipe_soil"), Mapping) or "gaps" not in case):
+        raise PipeSoilInputError("case is not a case from pipe_soil_case_matrix")
+    normal = _bounded("normal_stiffness_kn_per_m_per_m2", normal_stiffness_kn_per_m_per_m2,
+                      0.0, math.inf, open_low=True)
+    shear = _bounded("shear_stiffness_kn_per_m_per_m2", shear_stiffness_kn_per_m_per_m2,
+                     0.0, math.inf)
+    stiffness_from = _source("stiffness_source", stiffness_source)
+    slope = _bounded("slope_deg", slope_deg, -90.0, 90.0)
+    if friction_coefficient is None:
+        friction = {"value": NOT_ESTABLISHED,
+                    "source": "not given: the generator keeps the line-type default"}
+    else:
+        mu = _bounded("friction_coefficient", friction_coefficient, 0.0, 1.5)
+        friction = {"value": mu, "source": _source("friction_source", friction_source)}
+    seabed = Seabed(slope=slope, stiffness={"normal": normal, "shear": shear},
+                    friction_coefficient=None if friction_coefficient is None else mu)
+    gaps = set(case["gaps"])
+    if friction_coefficient is not None:
+        gaps.discard("lateral_friction")
+    return {
+        "case_id": case.get("case_id"),
+        "seabed": seabed.model_dump(),
+        "provenance": {
+            "soil": dict(case["soil"]),
+            "stiffness": {"normal_kn_per_m_per_m2": normal, "shear_kn_per_m_per_m2": shear,
+                          "source": stiffness_from},
+            "friction_coefficient": friction,
+        },
+        "status": "incomplete" if gaps else "complete",
+        "gaps": sorted(gaps),
+    }
