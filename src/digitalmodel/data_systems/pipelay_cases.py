@@ -3,7 +3,7 @@
 """Pipelay installation case specs from the cited catalogue (#7300).
 
 Rows come from ``data/pipelay_installation`` only: the public Orcina E-series
-S-lay example models held in ``docs/domains/orcaflex/examples/modular/``,
+S-lay example models (E01 to E04) held in ``docs/domains/orcaflex/examples/modular/``,
 converted from the OrcaFlex SI unit system (m, te, kN) to m, kg and N. See the
 catalogue's ``sources.yml``.
 
@@ -24,8 +24,12 @@ Masses are given per metre, not weights: no value of gravity is assumed here.
 catenary, so the cited line length no longer applies: it is set to ``None``
 and the solver's static solution must supply it.
 
+A row's ``contents_method`` is ``uniform`` (a stated contents density) or
+``free_flooding`` (E04: sea water below the surface, no density stated).
+
 Not covered (see #7300): tensioner capacity, ramp angle, stinger radius of
-the frame-built stinger (E03, supports on frame lines), steel grade, J-lay and reel-lay rows, and a
+the frame-built stinger (E03, supports on frame lines) and of the articulated
+stinger (E04, roller boxes with explicit supports), steel grade, J-lay and reel-lay rows, and a
 writer to the OrcaFlex modular generator's S-lay schema
 (``solvers/orcaflex/modular_generator/schema/equipment.py`` ``Stinger`` and
 ``Tensioner``), which needs the stinger roller layout the catalogue does not
@@ -109,10 +113,16 @@ def load_pipelay_installation(
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         if row["pipe"]["inner_diameter_m"] >= row["pipe"]["outer_diameter_m"]:
             raise CatalogueValidationError("pipe inner diameter must be below outer diameter")
+        method = row.get("contents_method", "uniform")
+        if method == "free_flooding" and row["contents_density_kg_m3"] is not None:
+            raise CatalogueValidationError(
+                "free flooding contents take the sea water density; give no contents density")
+        if method == "uniform" and row["contents_density_kg_m3"] is None:
+            raise CatalogueValidationError("uniform contents need a contents density")
         stinger = row["stinger"]
         if (stinger["radius_m"] is None) != (stinger["curved_length_m"] is None):
             raise CatalogueValidationError("stinger radius and curved length are given together")
-        result.append({**row, "citation": citation})
+        result.append({**row, "contents_method": method, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
@@ -176,7 +186,10 @@ def base_case_spec(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
                 "winch set tension in the source example's final stage, not a capacity"
                 if tension is not None else
                 "not established: the source example fixes the pipe end on the vessel"),
+            "contents_method": row["contents_method"],
             "contents_density_kg_per_m3": row["contents_density_kg_m3"],
+            **({"contents_note": "free flooding: sea water below the surface, empty above it"}
+               if row["contents_method"] == "free_flooding" else {}),
         },
         "line_types": [line_type(row)],
         "environment": {

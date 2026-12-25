@@ -41,6 +41,17 @@ factor; above it the base slides and no vertical capacity is given (a skirted
 base has no overburden term). An optional ``roughness`` (default 0.67, the
 function's default) is passed on. Such a soil needs no unit weight.
 
+Skirt side resistance (optional): a base with ``skirt_side_resistance: True``
+adds the skirts' resistance Delta H to sliding, in the API RP 2GEO (2011)
+form as implemented in groundhog 0.15.0 (clause locator not established).
+A_h = D x L, the skirt section normal to H (H acts along B). Undrained:
+Delta H = K_ru su_ave A_h, su_ave the average su over the skirt depth, K_ru
+from ``skirt_reaction_coefficient`` (default 4 for full contact; 2 if the
+active side cannot be relied on; 1 to 6 accepted). Drained: Delta H =
+0.5 K_rd gamma' D A_h with K_rd = K_p - 1/K_p, K_p = tan^2(45 + phi/2). The
+base then carries H - Delta H (bearing and base sliding). The default, no
+key, is unchanged.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
 example the ISO 19901-4 / DNV-RP-C212 forms), torsion and benchmark
 comparisons.
@@ -60,6 +71,10 @@ from digitalmodel.geotechnical.mudmat_linear_su import (
 
 CASE_KEYS = ("case_id", "geometry", "soil", "load_case", "method")
 METHOD = "DNV-RP-C212 / Brinch Hansen (1970), via mudmat_bearing_capacity"
+SKIRT_REFERENCE = ("API RP 2GEO (2011) skirt sliding form as implemented in groundhog 0.15.0 "
+                   "slidingcapacity_undrained_api / slidingcapacity_drained_api; clause "
+                   "locator not established")
+SKIRT_REACTION_COEFFICIENT = 4.0  # K_ru, full contact (groundhog 0.15.0 default; 2 without active side)
 
 
 class _LinearSuCapacity(NamedTuple):
@@ -112,8 +127,41 @@ def _linear_su_capacity(base, soil, vertical: float, horizontal: float, moment: 
                              tuple(notes + result["notes"]))
 
 
+def _skirt_side_resistance(base: dict[str, Any], soil: dict[str, Any]) -> float:
+    """Delta H of the skirts normal to H (along B), A_h = D x L; 0 if not asked for."""
+    if not base.get("skirt_side_resistance"):
+        return 0.0
+    depth, length = base["embedment_depth_m"], base["length_l_m"]
+    area_h = depth * length
+    if soil.get("condition") == "undrained":
+        k_ru = base.get("skirt_reaction_coefficient", SKIRT_REACTION_COEFFICIENT)
+        if isinstance(k_ru, bool) or not isinstance(k_ru, (int, float)) \
+                or not 1.0 <= k_ru <= 6.0:
+            raise ValueError("skirt_reaction_coefficient must be a number from 1 to 6")
+        if _is_linear_su(soil):
+            su_ave = soil["su_mudline_kpa"] + 0.5 * soil["su_gradient_kpa_per_m"] * depth
+        else:
+            su_ave = soil["undrained_shear_strength_kpa"]
+        return k_ru * su_ave * area_h
+    k_p = math.tan(math.radians(45.0 + 0.5 * soil["friction_angle_deg"])) ** 2
+    return 0.5 * (k_p - 1.0 / k_p) * soil["submerged_unit_weight_kn_m3"] * depth * area_h
+
+
 def _capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float, horizontal: float,
               moment: float, moment_other: float = 0.0):
+    skirt = _skirt_side_resistance(base, soil)
+    if skirt > 0.0:
+        inner = _base_capacity(base, soil, vertical, max(horizontal - skirt, 0.0), moment,
+                               moment_other)
+        note = (f"skirt side resistance {skirt:.1f} kN added to sliding; the base carries "
+                f"H - {skirt:.1f} kN ({SKIRT_REFERENCE})")
+        return _LinearSuCapacity(inner.vertical_capacity_kn, inner.sliding_capacity_kn + skirt,
+                                 (*inner.notes, note))
+    return _base_capacity(base, soil, vertical, horizontal, moment, moment_other)
+
+
+def _base_capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float,
+                   horizontal: float, moment: float, moment_other: float = 0.0):
     if _is_linear_su(soil):
         return _linear_su_capacity(base, soil, vertical, horizontal, moment, moment_other)
     return mudmat_bearing_capacity(
@@ -230,10 +278,12 @@ def _positive(name: str, values: Any, *, allow_zero: bool = False) -> list[float
 def expand_cases(
     *, widths_m: Any, lengths_m: Any, embedments_m: Any,
     soil_profiles: list[dict[str, Any]], load_cases: list[dict[str, Any]],
+    skirt_side_resistance: bool = False,
 ) -> list[dict[str, Any]]:
     """Expand base sizes, embedments, soils and loads into solver-neutral specs.
 
     Combinations with width greater than length are skipped (B <= L).
+    ``skirt_side_resistance=True`` sets that key in every case's geometry.
     """
     widths = _positive("widths_m", widths_m)
     lengths = _positive("lengths_m", lengths_m)
@@ -254,7 +304,8 @@ def expand_cases(
             continue
         cases.append({
             "case_id": f"b{width:g}-l{length:g}-d{depth:g}-{soil['name']}-{load['name']}",
-            "geometry": {"width_b_m": width, "length_l_m": length, "embedment_depth_m": depth},
+            "geometry": {"width_b_m": width, "length_l_m": length, "embedment_depth_m": depth,
+                         **({"skirt_side_resistance": True} if skirt_side_resistance else {})},
             "soil": dict(soil),
             "load_case": dict(load),
             "method": _method(soil),
