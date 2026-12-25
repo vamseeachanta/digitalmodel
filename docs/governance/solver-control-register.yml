@@ -473,9 +473,9 @@ rows:
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
     line: 150
-  C4: absent
-  C4_note: 'AQWA stdout tables are read by row position (df[5:-1]) with no layout or version check'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py, line: 337}]
+  C4: present
+  C4_note: 'the stdout parsers accept only the layout named in STDOUT_LAYOUT and refuse any other (#7149); the layout is the one the code was written for, not checked against native output, and the AQWA version is not established'
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py, line: 327}]
   C5: not-assessed
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
   calls:
