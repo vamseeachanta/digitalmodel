@@ -425,6 +425,13 @@ paths = [
     "tests/workflow_api/test_viv_screening_publication.py",
 ]
 
+[[unselected]]
+issue = 7993
+reason = "No automatic domain command selects tests/fire_safety; its sibling foam tests are in the baseline list above. Enrol this file with the directory."
+paths = [
+    "tests/fire_safety/test_foam_sizing_input_checks.py",
+]
+
 [[divergence]]
 gate = "tests-specialized"
 path = "tests/specialized/cathodic_protection"
