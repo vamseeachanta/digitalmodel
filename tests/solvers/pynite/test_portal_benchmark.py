@@ -98,3 +98,95 @@ def test_native_calculix_reproduces_record(tmp_path):
     for name, values in pb.CALCULIX_2_21.items():
         for got, want in zip(solved[name], values):
             assert math.isclose(got, want, rel_tol=1e-5), (name, got, want)
+
+
+# Frame3DD 20140514+ as the third reference (#4180).
+SHEAR_GAP_M_DY = -5.6716e-3  # (Frame3DD shear - CalculiX) / |CalculiX|, midspan DY
+
+
+def test_pynite_matches_recorded_frame3dd_bending():
+    """Both are exact Euler-Bernoulli frame solutions: only print rounding differs."""
+    pytest.importorskip("Pynite")
+    pynite = pb.solve_pynite()
+    for name, (dx, dy) in pb.FRAME3DD_20140514["bending"].items():
+        assert pynite[name][0] == pytest.approx(dx, abs=5e-10)  # m, half the 1e-9 m print step
+        assert pynite[name][1] == pytest.approx(dy, abs=5e-10)
+
+
+def test_frame3dd_shear_agrees_with_calculix():
+    """With shear deformation Frame3DD sits within TOLERANCE of CalculiX B32R."""
+    gaps = pb.relative_gaps(pb.FRAME3DD_20140514["shear"], pb.CALCULIX_2_21)
+    assert max(abs(g) for g in gaps.values()) <= pb.TOLERANCE, gaps
+    assert gaps[("M", "DY")] == pytest.approx(SHEAR_GAP_M_DY, rel=1e-2)
+
+
+@pytest.mark.parametrize("deformation", ["bending", "shear"])
+def test_frame3dd_deck_layout(tmp_path, deformation):
+    text = pb.write_frame3dd(tmp_path, deformation).read_text(encoding="utf-8")
+    rows = [r.split("#")[0].split() for r in text.splitlines()[1:]]
+    rows = [r for r in rows if r]
+    assert rows[0] == ["5"]
+    assert [float(v) for v in rows[1]] == [1, 0, 0, 0, 0]  # first node B1
+    assert [float(v) for v in rows[5]] == [5, 6000, 0, 0, 0]  # last node B2, mm
+    assert rows[6:9] == [["2"], ["1"] + ["1"] * 6, ["5"] + ["1"] * 6]
+    assert rows[9] == ["4"] and rows[10][:3] == ["1", "1", "2"]
+    assert rows[13][:3] == ["4", "4", "5"]  # last element
+    assert float(rows[10][3]) == 40000.0 and float(rows[10][9]) == 210000.0
+    assert rows[14] == [{"bending": "0", "shear": "1"}[deformation]]
+    assert "  2 10000.0 0 0 0 0 0\n" in text and "  3 0 -20000.0 0 0 0 0\n" in text
+
+
+@pytest.mark.parametrize("bad", ["Shear", "", None, True, np.bool_(False), 1, np.int32(0), 0.0,
+                                 float("nan"), 1j, np.ma.masked, b"shear"])
+def test_frame3dd_deck_refuses_bad_deformation(tmp_path, bad):
+    with pytest.raises(ValueError):
+        pb.write_frame3dd(tmp_path, bad)
+
+
+OUT = ("N O D E   D I S P L A C E M E N T S  \t\t\t\t\t(global)\n"
+       "  Node    X-dsp       Y-dsp       Z-dsp       X-rot       Y-rot       Z-rot\n"
+       "{rows}F R A M E   E L E M E N T   E N D   F O R C E S\t\t\t\t(local)\n")
+ROW = "     {0}    {1:11.6f} {2:11.6f}    0.0         0.0         0.0        -0.000411\n"
+
+
+def _out(rows):
+    return OUT.format(rows="".join(ROW.format(n, *v) for n, v in rows))
+
+
+def test_read_frame3dd_round_trip():
+    record = pb.FRAME3DD_20140514["shear"]
+    text = _out([(i + 2, (dx * 1e3, dy * 1e3)) for i, (dx, dy) in enumerate(record.values())])
+    for name, (dx, dy) in pb.read_frame3dd(text).items():
+        assert math.isclose(dx, record[name][0], rel_tol=1e-9)
+        assert math.isclose(dy, record[name][1], rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("text", [
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0))]),  # K2 missing
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]) * 2,  # two load cases
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0)), (4, (1.0, 2.0))]),
+    _out([(2, (1.0, float("nan"))), (3, (1.0, 2.0)), (4, (1.0, 2.0))]),
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("-0.000411", ""),
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("1.000000", "x", 1),
+    _out([(2, (1.0, float("inf"))), (3, (1.0, 2.0)), (4, (1.0, 2.0))]),
+    "", None, b"", 1.0,
+])
+def test_read_frame3dd_refuses_malformed(text):
+    with pytest.raises(ValueError):
+        pb.read_frame3dd(text)
+
+
+@pytest.mark.skipif(shutil.which("frame3dd") is None, reason="Frame3DD not on PATH")
+@pytest.mark.parametrize("deformation", ["bending", "shear"])
+def test_native_frame3dd_reproduces_record(tmp_path, deformation):
+    path = pb.write_frame3dd(tmp_path, deformation)
+    out = tmp_path / "portal.out"
+    # Relative names: Frame3DD 20140514+ overflows a buffer on long temp paths.
+    run = subprocess.run(["frame3dd", "-i", path.name, "-o", out.name, "-q"], cwd=tmp_path,
+                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
+                         env={**os.environ, "FRAME3DD_OUTDIR": str(tmp_path)})
+    assert run.returncode == 0, run.stderr
+    solved = pb.read_frame3dd(out.read_text(encoding="utf-8"))
+    for name, values in pb.FRAME3DD_20140514[deformation].items():
+        for got, want in zip(solved[name], values):
+            assert math.isclose(got, want, rel_tol=1e-9), (name, got, want)
