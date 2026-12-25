@@ -1,0 +1,314 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand-calculation oracle and delivery-integrity checks for the report (#7109)."""
+
+import hashlib
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_production_engineering_module_report.py"
+REPORT = ROOT / "docs/reports/modules/production_engineering"
+ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("production_engineering_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def close(actual, expected, rel=1e-12):
+    assert actual == pytest.approx(expected, rel=rel, abs=1e-12)
+
+
+@pytest.fixture(scope="module")
+def results():
+    return json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+
+
+def composite_hand(pwf, pr=3000.0, pb=2000.0, pi=1.0):
+    q_b = pi * (pr - pb)
+    if pwf >= pb:
+        return max(0.0, pi * (pr - pwf))
+    s = pwf / pb
+    return q_b + pi * pb / 1.8 * (1.0 - 0.2 * s - 0.8 * s * s)
+
+
+def traverse_hand(q, watercut, gor, depth=5000.0, d_in=2.441, eps_in=0.0006,
+                  api=35.0, gg=0.65, t_f=150.0, whp=200.0):
+    """Revision C: the documented single-pass traverse, written out independently."""
+    rho_l = 141.5 / (131.5 + api) * 62.4 * (1 - watercut) + 62.4 * watercut
+    p_avg = whp + rho_l * depth / 144.0 / 2.0
+    t_r = t_f + 459.67
+    q_l = q * 5.615 / 86400.0  # ft3/s
+    q_g = q * (1 - watercut) * gor * (14.7 / p_avg) * (t_r / 519.67) * 0.85 / 86400.0
+    lam = q_l / (q_l + q_g) if q_l + q_g > 0 else 1.0
+    h_l = lam ** 0.85 if lam > 0 else 1.0
+    rho_g = p_avg * gg * 28.97 / (0.85 * 10.73 * t_r)
+    rho_m = rho_l * h_l + rho_g * (1 - h_l)
+    d = d_in / 12.0
+    v = (q_l + q_g) / (math.pi * d * d / 4.0)
+    friction = 0.0
+    if v > 0:
+        re = rho_m * v * d / (2.0 * 6.72e-4)
+        if re < 2100:
+            f = 64.0 / re
+        else:
+            a = (-2.457 * math.log((7.0 / re) ** 0.9 + 0.27 * eps_in / d_in)) ** 16
+            b = (37530.0 / re) ** 16
+            f = 8.0 * ((8.0 / re) ** 12 + (a + b) ** -1.5) ** (1.0 / 12.0)
+        friction = f * rho_m * v * v * depth / (2.0 * 32.174 * d * 144.0)
+    return whp + rho_m * depth / 144.0 + friction
+
+
+def vogel_pwf_hand(q, pr=3000.0, qmax=2000.0):
+    x = max(0.0, 1.0 - q / qmax)
+    return pr * (-0.2 + math.sqrt(0.04 + 3.2 * x)) / 1.6
+
+
+def test_vlp_and_nodal_match_hand_traverse(results):
+    """Revision C: vlp_correlations and nodal_solver worked by hand (#7109)."""
+    v = results["vlp"]
+    # Water column only: 200 + 62.4 x 5000 / 144 = 2366.667 psia plus friction.
+    close(v["water_static_psi"], 200.0 + 62.4 * 5000.0 / 144.0)
+    close(v["water_pwf_psi"], traverse_hand(1000.0, 1.0, 0.0))
+    assert 2366.667 < v["water_pwf_psi"] < 2400.0
+    close(v["gas_pwf_psi"], traverse_hand(1000.0, 0.0, 500.0))
+    assert v["gas_pwf_psi"] < traverse_hand(1000.0, 0.0, 0.0)  # gas lightens the column
+    assert v["aliases_equal"] is True
+    for row in v["curve"]:
+        close(row["pwf_psi"], traverse_hand(max(1.0, row["q_bopd"]), 1.0, 0.0))
+    # Nodal point: Vogel Pr = Pb = 3000 psi, qmax 2000 bopd, water traverse.
+    lo, hi = 0.1, 2000.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if vogel_pwf_hand(mid) > traverse_hand(mid, 1.0, 0.0):
+            lo = mid
+        else:
+            hi = mid
+    n = v["nodal"]
+    assert n["q_bopd"] == pytest.approx(lo, abs=0.1)
+    close(n["pwf_psi"], traverse_hand(n["q_bopd"], 1.0, 0.0))
+    assert (n["confidence"], n["q_uncertainty_fraction"]) == ("Amber", 0.15)
+    close(n["q_low_bopd"], n["q_bopd"] * 0.85)
+    assert v["nodal_green"]["confidence"] == "Green"
+
+
+def test_wrong_vlp_value_fails_oracle(results):
+    bad = json.loads(json.dumps(results))
+    bad["vlp"]["water_pwf_psi"] *= 1.0001
+    with pytest.raises(AssertionError):
+        test_vlp_and_nodal_match_hand_traverse(bad)
+
+
+def test_worked_example_matches_hand_arithmetic(results):
+    w = results["worked"]
+    assert w["linear_q_bopd"] == 2000.0
+    assert w["composite_q_at_pb_bopd"] == 1000.0
+    close(w["composite_q_bopd"], 1000.0 + 2000.0 / 1.8 * 0.7)
+    close(w["composite_aof_bopd"], 1000.0 + 2000.0 / 1.8)
+    s = (-0.2 + math.sqrt(0.04 + 4 * 0.8 * 0.55)) / 1.6
+    assert w["composite_pwf_at_rate_psi"] == pytest.approx(2000.0 * s, abs=0.1)
+    close(w["fetkovich_q_bopd"], 1e-3 * 8.0e6 ** 0.8)
+    close(w["fetkovich_pwf_round_trip_psi"], 1000.0, rel=1e-9)
+    close(w["vogel_qmax_bopd"], 800.0 / (0.4 * 1.48))
+    close(w["vogel_q_bopd"], 800.0 / 0.592 * 0.868)
+    r = (-0.2 + math.sqrt(0.04 + 4 * 0.8 * 0.26)) / 1.6
+    close(w["vogel_pwf_at_rate_psi"], 2000.0 * r)
+
+
+def test_sweep_rows_follow_the_closed_forms(results):
+    for row in results["sweep"]:
+        p = row["pwf_psi"]
+        close(row["linear_bopd"], max(0.0, 3000.0 - p))
+        close(row["composite_bopd"], composite_hand(p))
+        close(row["fetkovich_bopd"], 1e-3 * max(0.0, 9.0e6 - p * p) ** 0.8)
+
+
+def test_rebuild_is_byte_identical(tmp_path):
+    builder().build(tmp_path)
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
+
+
+def test_manifest_digests_bind_sources_and_artifacts():
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    for path, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+    for name, digest in manifest["artifacts"].items():
+        assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
+
+
+def test_report_has_ten_sections_and_change_panel():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for n in range(1, 11):
+        assert f'id="s{n}"' in page
+    assert 'id="changes-panel"' in page
+    assert "Revision history" in page
+
+
+def assert_esp_oracle(esp):
+    """Revision B, esp_pump_hydraulics: TDH, stages and brake power by hand."""
+    q = 100.0 / 86400.0  # m3/s
+    hf = 10.67 * 1200.0 * q**1.852 / (120.0**1.852 * 0.062**4.87)
+    discharge = 1000.0e3 / (1.0 * 1000.0 * 9.81)
+    tdh = 1000.0 + hf + discharge
+    d = esp["design"]
+    close(d["friction_head_m"], hf)
+    close(d["discharge_head_m"], discharge)
+    close(d["total_dynamic_head_m"], tdh)
+    assert d["total_dynamic_head_m"] == pytest.approx(1106.941, abs=5e-4)
+    stages = math.ceil(tdh / 6.0)
+    assert d["stages_required"] == stages == 185
+    close(d["brake_power_hp"], stages * 0.25 * 1.0)
+    # Rate 100 m3/d in 80 to 250: utilization max(100/250, 80/100) = 0.8.
+    close(d["utilizations"]["rate_within_range"], 0.8)
+    close(d["utilizations"]["pump_stages"], stages / 250.0)
+    close(d["utilizations"]["motor_power"], stages * 0.25 / 80.0)
+    assert (d["screening_status"], d["governing_check"]) == ("pass", "rate_within_range")
+    # 50 m3/d is below the 80 m3/d minimum: the rate check fails and governs (fix F8).
+    low = esp["below_minimum"]
+    close(low["rate_utilization"], 80.0 / 50.0)
+    assert (low["screening_status"], low["governing_check"]) == ("fail", "rate_within_range")
+
+
+def test_esp_worked_example_matches_hand_arithmetic(results):
+    assert_esp_oracle(results["esp"])
+    assert_esp_oracle(builder().calculate()["esp"])
+
+
+def test_wrong_esp_value_fails_oracle():
+    esp = builder().calculate()["esp"]
+    esp["design"]["total_dynamic_head_m"] += 0.01
+    with pytest.raises(AssertionError):
+        assert_esp_oracle(esp)
+
+
+def ipr_hand(pr, pb, pwf, multirate=False, solution_gas=True, phase="oil", skin=False):
+    """Decision rule of report section 4 (revision D), written from the docstring."""
+    if phase != "oil" or skin:
+        return None
+    if multirate:
+        return "fetkovich"
+    if pwf >= pb:
+        return "linear"
+    if not solution_gas:
+        return None
+    return "composite" if pr > pb else "vogel"
+
+
+def assert_selector_oracle(sel):
+    """Revision D: method_selector decisions, refusals and the F14 regime fix."""
+    assert len(sel["ipr"]) == 9
+    for row in sel["ipr"]:
+        expected = ipr_hand(row["pr_psi"], row["pb_psi"], row["pwf_psi"], row["multirate"],
+                            row["solution_gas_drive"], row["phase"], row["significant_skin"])
+        assert row["method"] == expected, row["case"]
+        assert row["qualification_status"] == "NOT_EVALUATED"
+        assert (row["method"] is None) == (row["rationale"] in sel["unsupported_reasons"])
+    assert sel["vlp"] == {
+        "screening_oil": "simplified_homogeneous", "vertical_oil": None,
+        "screening_gas": None, "gas_condensate": None,
+    }
+    assert sel["ipr_refusals"] == {
+        "pwf_above_pr": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+        "zero_bubble_point": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+        "negative_pwf": "minimum_pwf_psi must be a finite nonnegative pressure in psi",
+        "boolean_pressure": "reservoir_pressure_psi must be a finite pressure in psi",
+        "text_flag": "solution_gas_drive must be a boolean",
+    }
+    # F14, fixed: a list regime raised TypeError (unhashable), not the documented ValueError.
+    assert sel["vlp_refusals"] == {"unknown_text": "Unknown VLP regime: annular",
+                                   "list": "Unknown VLP regime: ['screening']"}
+
+
+def test_committed_selector_matches_hand_rule(results):
+    assert_selector_oracle(results["selector"])
+
+
+def test_api_replay_selector_matches_hand_rule():
+    assert_selector_oracle(builder().calculate()["selector"])
+
+
+def test_wrong_selector_value_fails_oracle():
+    data = builder().calculate()["selector"]
+    data["ipr"][0]["method"] = "vogel"
+    with pytest.raises(AssertionError):
+        assert_selector_oracle(data)
+
+
+def test_report_records_revision_d_and_f14():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F14, fixed (revision D).</b>" in page and "<code>method_selector</code>" in page
+
+
+# Revision E: expected triage outcome per case, from the step order of the
+# pre_stimulation_triage docstring (1 Pwf, 2 depletion, 3 mobility, 4 comparability, 5 skin).
+PI_EXPECTED = {
+    "skin damage": ("skin_damage", 5),
+    "no rock and fluid data": ("insufficient_data", 5),
+    "water cut 0.10 to 0.30": ("mobility_change", 3),
+    "choke 32 to 40": ("not_comparable", 4),
+    "PI held, Pr 3000 to 2800": ("depletion", 2),
+    "PI held, rate held": ("no_decline", 2),
+    "calculated Pwf, error 100 psi": ("pwf_uncertainty", 1),
+    "zero rate": ("insufficient_data", 1),
+}
+
+
+def assert_pi_oracle(pi):
+    """Revision E: PI band and Darcy/skin chain from the closed forms; triage order; F15."""
+    band = pi["band"]
+    close(band["pi_stb_d_psi"], 300.0 / 300.0)
+    close(band["pi_low_stb_d_psi"], 300.0 / 400.0)
+    close(band["pi_high_stb_d_psi"], 300.0 / 200.0)
+    close(band["low_change_fraction"], -0.25)
+    close(band["high_change_fraction"], 0.5)
+    c = pi["chain"]
+    x = math.log(1000.0 / 0.25) - 0.75
+    j_ideal = 100.0 * 50.0 / (141.2 * 1.0 * 1.2 * x)
+    skin = x * (j_ideal / 0.8 - 1.0)
+    dp = 141.2 * 800.0 * 1.0 * 1.2 * skin / (100.0 * 50.0)
+    close(c["geometry_term"], x)
+    close(c["pi_ideal_stb_d_psi"], j_ideal)
+    close(c["skin"], skin)
+    close(c["dp_skin_psi"], dp)
+    close(c["flow_efficiency"], (1000.0 - dp) / 1000.0)
+    close(c["pi_ratio_if_skin_removed"], (x + skin) / x)
+    # Rounded values quoted in the report summary.
+    assert (round(j_ideal, 3), round(skin, 2), round(dp, 1)) == (3.912, 29.34, 795.5)
+    assert {r["case"]: (r["cause"], r["step"]) for r in pi["triage"]} == PI_EXPECTED
+    skin_row = pi["triage"][0]
+    close(skin_row["skin"], skin)
+    assert pi["refusals"] == {
+        "choke NaN (F15)": "choke_64ths must be finite, got nan",
+        "water cut 1.5 (F15)": "water_cut_fraction must be between 0 and 1, got 1.5",
+        "GOR -100 scf/STB (F15)": "gor_scf_stb must not be negative, got -100.0",
+    }
+
+
+def test_committed_pi_diagnostics_match_hand_values(results):
+    assert_pi_oracle(results["pi"])
+
+
+def test_api_replay_pi_diagnostics_match_hand_values():
+    assert_pi_oracle(builder().calculate()["pi"])
+
+
+def test_wrong_pi_value_fails_oracle():
+    data = builder().calculate()["pi"]
+    data["chain"]["skin"] += 0.01
+    with pytest.raises(AssertionError):
+        assert_pi_oracle(data)
+
+
+def test_report_records_revision_e_and_f15():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F15, fixed (revision E).</b>" in page and "<code>pi_diagnostics</code>" in page

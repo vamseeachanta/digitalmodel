@@ -1,4 +1,8 @@
-"""OrcaWave orchestrator runs its batch script without a shell (Bandit B602, #2453)."""
+"""OrcaWave orchestrator calls its batch script without shell=True (Bandit B602, #2453).
+
+These tests check only the call arguments. On Windows cmd.exe still parses a
+.bat command line, so they do not show that a path with % or & is safe.
+"""
 
 import subprocess
 from pathlib import Path
@@ -10,7 +14,7 @@ from digitalmodel.solvers.orcawave.diffraction.orchestrator import OrcaWaveOrche
 def _orchestrator(tmp_path: Path) -> OrcaWaveOrchestrator:
     orch = OrcaWaveOrchestrator.__new__(OrcaWaveOrchestrator)
     orch.scripts_dir = tmp_path
-    orch.config_path = tmp_path / "config with space & amp.yml"
+    orch.config_path = tmp_path / "config with space.yml"
     orch.dry_run = False
     orch.workflow_state = {"orcawave_executed": False}
     (tmp_path / "run_diffraction_analysis.bat").write_text("@echo off\n")

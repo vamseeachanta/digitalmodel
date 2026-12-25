@@ -1,0 +1,607 @@
+{
+  "cpt_correct": {
+    "f20_infinite_u2": "ValueError: u2 must be finite",
+    "rows": [
+      {
+        "area_ratio": 0.8,
+        "bq": 0.15789473684210525,
+        "depth_m": 5.0,
+        "effective_stress_pa": 40000.0,
+        "equilibrium_pore_pressure_pa": 50000.0,
+        "fs_pa": 20000.0,
+        "qc_pa": 1000000.0,
+        "qn_pa": 950000.0,
+        "qt_pa": 1040000.0,
+        "reason": "",
+        "rf_percent": 1.9230769230769231,
+        "status": "EVALUATED",
+        "total_stress_pa": 90000.0,
+        "u2_pa": 200000.0
+      },
+      {
+        "area_ratio": 0.8,
+        "bq": 0.10638297872340426,
+        "depth_m": 10.0,
+        "effective_stress_pa": 80000.0,
+        "equilibrium_pore_pressure_pa": 100000.0,
+        "fs_pa": 30000.0,
+        "qc_pa": 2000000.0,
+        "qn_pa": 1880000.0,
+        "qt_pa": 2060000.0,
+        "reason": "",
+        "rf_percent": 1.4563106796116505,
+        "status": "EVALUATED",
+        "total_stress_pa": 180000.0,
+        "u2_pa": 300000.0
+      },
+      {
+        "area_ratio": 0.8,
+        "bq": null,
+        "depth_m": 15.0,
+        "effective_stress_pa": 120000.0,
+        "equilibrium_pore_pressure_pa": 150000.0,
+        "fs_pa": 40000.0,
+        "qc_pa": 3000000.0,
+        "qn_pa": null,
+        "qt_pa": null,
+        "reason": "u2 is missing; corrected resistance and Bq unavailable",
+        "rf_percent": null,
+        "status": "NOT_EVALUATED",
+        "total_stress_pa": 270000.0,
+        "u2_pa": null
+      }
+    ]
+  },
+  "cpt_readers": {
+    "ags4": {
+      "area_ratio": 0.8,
+      "depth_m": [
+        1.0,
+        2.0
+      ],
+      "fs_pa": [
+        30000.0,
+        40000.0
+      ],
+      "qc_pa": [
+        2500000.0,
+        3000000.0
+      ],
+      "u2_pa": [
+        50000.0,
+        65000.0
+      ]
+    },
+    "f16_boolean_cell": "GEFCPTError: coneResistance: True is not a number",
+    "f16_text_cell": "GEFCPTError: coneResistance: '1.5' is not a number",
+    "f17_boolean_ratio": "GEFCPTError: area ratio: the given area ratio True is not a number",
+    "f18_ags4_huge_integer": "AGS4CPTError: SCPT_RES: integer too large for a float",
+    "f18_gef_huge_integer": "GEFCPTError: coneResistance: integer too large for a float",
+    "gef": {
+      "area_ratio": 0.8,
+      "area_ratio_source": "caller",
+      "depth_m": [
+        1.0,
+        2.0
+      ],
+      "dropped_void_rows": [
+        2
+      ],
+      "fs_pa": [
+        20000.0,
+        45000.0
+      ],
+      "qc_pa": [
+        1500000.0,
+        3000000.0
+      ],
+      "u2_pa": [
+        100000.0,
+        null
+      ]
+    }
+  },
+  "inputs": {
+    "ags4_scpg_car": "0.80",
+    "ags4_scpt_rows": [
+      [
+        "CPT01",
+        "1",
+        "1.00",
+        "2.50",
+        "30",
+        "50"
+      ],
+      [
+        "CPT01",
+        "1",
+        "2.00",
+        "3.00",
+        "40",
+        "65"
+      ]
+    ],
+    "ags4_scpt_unit": [
+      "",
+      "",
+      "m",
+      "MN/m2",
+      "kN/m2",
+      "kN/m2"
+    ],
+    "axial": {
+      "annulus_bearing_kpa": 3000.0,
+      "full_base_bearing_kpa": 2000.0,
+      "outer_friction_kn": 5000.0,
+      "pile_submerged_weight_kn": 500.0,
+      "plug_weight_kn": 1000.0
+    },
+    "capped": {
+      "delta_deg": 30.0,
+      "k": 0.8,
+      "limit_kpa": 50.0,
+      "sigma_v_kpa": [
+        100.0,
+        200.0
+      ]
+    },
+    "cpt_pore_pressure_pa": [
+      50000.0,
+      100000.0,
+      150000.0
+    ],
+    "cpt_sounding": {
+      "area_ratio": 0.8,
+      "depth_m": [
+        5.0,
+        10.0,
+        15.0
+      ],
+      "fs": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "pressure_unit": "kPa",
+      "qc": [
+        1000.0,
+        2000.0,
+        3000.0
+      ],
+      "u2": [
+        200.0,
+        300.0,
+        null
+      ]
+    },
+    "cpt_total_stress_pa": [
+      90000.0,
+      180000.0,
+      270000.0
+    ],
+    "curve_kpa": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        50.0,
+        25.0
+      ],
+      [
+        100.0,
+        40.0
+      ]
+    ],
+    "curve_strength_kpa": 75.0,
+    "gef_area_ratio": 0.8,
+    "gef_columns": {
+      "coneResistance": [
+        1.5,
+        3.0,
+        -999.0
+      ],
+      "localFriction": [
+        0.02,
+        0.045,
+        0.05
+      ],
+      "penetrationLength": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "porePressureU2": [
+        0.1,
+        -999.0,
+        0.2
+      ]
+    },
+    "gef_units": {
+      "coneResistance": "MPa",
+      "localFriction": "MPa",
+      "penetrationLength": "m",
+      "porePressureU2": "MPa"
+    },
+    "gef_voids": {
+      "coneResistance": -999.0,
+      "porePressureU2": -999.0
+    },
+    "layers": [
+      [
+        10.0,
+        30.0,
+        60.0
+      ],
+      [
+        15.0,
+        60.0,
+        150.0
+      ],
+      [
+        5.0,
+        100.0,
+        80.0
+      ]
+    ],
+    "mixed": [
+      {
+        "sigma_v_kpa": 40.0,
+        "su_kpa": 30.0,
+        "thickness_m": 10.0,
+        "type": "clay"
+      },
+      {
+        "relative_density": "medium dense",
+        "sigma_v_kpa": 120.0,
+        "thickness_m": 10.0,
+        "type": "sand"
+      },
+      {
+        "relative_density": "dense",
+        "sigma_v_kpa": 280.0,
+        "thickness_m": 10.0,
+        "type": "sand"
+      }
+    ],
+    "psi_sweep": [
+      0.25,
+      0.5,
+      1.0,
+      2.0,
+      4.0
+    ],
+    "rigid_depths_m": {
+      "load_depth_m": 1.0,
+      "pivot_depth_m": 4.0,
+      "top_depth_m": 0.0
+    },
+    "rigid_nodes": [
+      [
+        0.0,
+        5.0
+      ],
+      [
+        2.0,
+        10.0
+      ],
+      [
+        4.0,
+        10.0
+      ],
+      [
+        6.0,
+        10.0
+      ]
+    ],
+    "sand_point": {
+      "c1_ratio": 3.0,
+      "c2_ratio": 2.0,
+      "c3_ratio": 40.0,
+      "depth_m": 5.0,
+      "diameter_m": 2.0,
+      "effective_stress_kpa": 50.0
+    },
+    "sand_sweep_sigma_v": [
+      50.0,
+      100.0,
+      200.0,
+      250.0,
+      300.0
+    ],
+    "section": {
+      "bulkhead_area_m2": 0.0,
+      "diameter_m": 2.0,
+      "internal_extra_perimeter_m": 0.0,
+      "wall_thickness_m": 0.05
+    },
+    "single": {
+      "D": 1.0,
+      "L": 20.0,
+      "Su": 50.0,
+      "sigma_v": 100.0
+    },
+    "sweep_sigma_v": 100.0,
+    "wall_m": 0.025
+  },
+  "pile_resistance": {
+    "axial": {
+      "annulus_bearing_kn": 918.9158511750146,
+      "closed_compression_kn": 10783.185307179585,
+      "full_base_bearing_kn": 6283.185307179586,
+      "installation_resistance_kn": 10668.915851175014,
+      "internal_friction_kn": 4750.0,
+      "legacy_open_end_bearing_kn": 5668.915851175015,
+      "open_compression_kn": 10168.915851175014,
+      "open_end_bearing_kn": 5668.915851175015,
+      "suction_differential_kpa": 3586.5556201662757,
+      "uplift_kn": 6500.0
+    },
+    "capped_friction_kpa": [
+      46.18802153517006,
+      50.0
+    ],
+    "curve_friction_kpa": 32.5,
+    "f11_huge_integer": "ValueError: element_force_kn must be finite; integer too large for a float",
+    "f12_plain_tuples": "ValueError: nodes must be ResistanceNode instances",
+    "f13_overflow": "ValueError: shallow_kn_m overflowed; inputs are too large",
+    "rigid": {
+      "bending_moment_kn_m": [
+        0.0,
+        -10.0,
+        -20.0,
+        -10.0
+      ],
+      "capacity_kn": 20.0,
+      "centroid_depth_m": [
+        0.0,
+        1.3333333333333333,
+        2.4,
+        0.0
+      ],
+      "cumulative_force_kn": [
+        5.0,
+        15.0,
+        25.0,
+        15.0
+      ],
+      "force_residual_kn": -5.0,
+      "forward_moment_kn_m": [
+        -5.0,
+        5.0,
+        35.0,
+        85.0
+      ],
+      "legacy_bending_moment_kn_m": [
+        0.0,
+        -5.0,
+        -15.000000000000007,
+        -5.0
+      ],
+      "legacy_centroid_depth_m": [
+        0.0,
+        1.0,
+        2.2,
+        -0.33333333333333287
+      ],
+      "moment_residual_kn_m": -15.0,
+      "reversal_flags": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "reverse_moment_kn_m": [
+        85.0,
+        90.0,
+        80.0,
+        50.0
+      ],
+      "shear_kn": [
+        5.0,
+        -5.0,
+        5.0,
+        -5.0
+      ]
+    },
+    "sand_lateral": {
+      "deep_kn_m": 4000.0,
+      "shallow_kn_m": 950.0,
+      "ultimate_kn_m": 950.0
+    }
+  },
+  "piles": {
+    "dense_parameters": {
+      "beta": 0.46,
+      "limiting_bearing_kpa": 10000.0,
+      "limiting_friction_kpa": 96.0,
+      "nq": 40.0,
+      "source": "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
+    },
+    "f7_nan_shaft": "ValueError: shaft_friction_kn must be a finite number, got nan",
+    "f7_negative_bearing": "ValueError: unit_bearing_kpa must be nonnegative, got -100.0",
+    "f7_negative_diameter": "ValueError: pile_diameter_m must be positive, got -1.0",
+    "mixed": {
+      "end_bearing_kn": 5472.952309477329,
+      "sand_sources": [
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, medium dense sand",
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
+      ],
+      "skin_friction_kn": 4954.935894910334,
+      "standard": "API RP 2GEO",
+      "tip_condition": "unplugged",
+      "total_capacity_kn": 10427.888204387664
+    },
+    "mixed_closed": {
+      "end_bearing_kn": 7853.981633974483,
+      "sand_sources": [
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, medium dense sand",
+        "API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"
+      ],
+      "skin_friction_kn": 4954.935894910334,
+      "standard": "API RP 2GEO",
+      "tip_condition": "closed (stated by the caller)",
+      "total_capacity_kn": 12808.917528884816
+    },
+    "per_layer": [
+      {
+        "coefficient": 0.5773502691896257,
+        "limited": false,
+        "shaft_kn": 544.1398092702652,
+        "sigma_v_kpa": 40.0,
+        "thickness_m": 10.0,
+        "type": "clay",
+        "unit_friction_kpa": 17.32050807568877
+      },
+      {
+        "coefficient": 0.37,
+        "limited": false,
+        "shaft_kn": 1394.867138193868,
+        "sigma_v_kpa": 120.0,
+        "thickness_m": 10.0,
+        "type": "sand",
+        "unit_friction_kpa": 44.4
+      },
+      {
+        "coefficient": 0.46,
+        "limited": true,
+        "shaft_kn": 3015.928947446201,
+        "sigma_v_kpa": 280.0,
+        "thickness_m": 10.0,
+        "type": "sand",
+        "unit_friction_kpa": 96.0
+      }
+    ]
+  },
+  "psi_sweep": [
+    {
+      "alpha": 1.0,
+      "psi": 0.25,
+      "shaft_kn": 1570.7963267948967,
+      "total_kn": 1747.5109135593225,
+      "unit_friction_kpa": 25.0
+    },
+    {
+      "alpha": 0.7071067811865476,
+      "psi": 0.5,
+      "shaft_kn": 2221.4414690791828,
+      "total_kn": 2574.8706426080344,
+      "unit_friction_kpa": 35.35533905932738
+    },
+    {
+      "alpha": 0.5,
+      "psi": 1.0,
+      "shaft_kn": 3141.5926535897934,
+      "total_kn": 3848.4510006474966,
+      "unit_friction_kpa": 50.0
+    },
+    {
+      "alpha": 0.42044820762685725,
+      "psi": 2.0,
+      "shaft_kn": 5283.508001182123,
+      "total_kn": 6697.224695297529,
+      "unit_friction_kpa": 84.08964152537145
+    },
+    {
+      "alpha": 0.3535533905932738,
+      "psi": 4.0,
+      "shaft_kn": 8885.765876316731,
+      "total_kn": 11713.199264547544,
+      "unit_friction_kpa": 141.4213562373095
+    }
+  ],
+  "sand_sweep": [
+    {
+      "bearing_limited": false,
+      "friction_limited": false,
+      "sigma_v_kpa": 50.0,
+      "unit_bearing_kpa": 2000.0,
+      "unit_friction_kpa": 23.0
+    },
+    {
+      "bearing_limited": false,
+      "friction_limited": false,
+      "sigma_v_kpa": 100.0,
+      "unit_bearing_kpa": 4000.0,
+      "unit_friction_kpa": 46.0
+    },
+    {
+      "bearing_limited": false,
+      "friction_limited": false,
+      "sigma_v_kpa": 200.0,
+      "unit_bearing_kpa": 8000.0,
+      "unit_friction_kpa": 92.0
+    },
+    {
+      "bearing_limited": false,
+      "friction_limited": true,
+      "sigma_v_kpa": 250.0,
+      "unit_bearing_kpa": 10000.0,
+      "unit_friction_kpa": 96.0
+    },
+    {
+      "bearing_limited": true,
+      "friction_limited": true,
+      "sigma_v_kpa": 300.0,
+      "unit_bearing_kpa": 10000.0,
+      "unit_friction_kpa": 96.0
+    }
+  ],
+  "worked": {
+    "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
+    "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",
+    "multilayer": {
+      "alpha": 0.4728708045015879,
+      "end_bearing_kn": 706.8583470577034,
+      "skin_friction_kn": 3644.498523287519,
+      "standard": "API RP 2GEO",
+      "tip_condition": "closed (stated by the caller)",
+      "total_capacity_kn": 4351.356870345223,
+      "unit_skin_friction_kpa": 47.28708045015879
+    },
+    "per_layer": [
+      {
+        "alpha": 0.7071067811865476,
+        "shaft_kn": 666.432440723755,
+        "sigma_v_kpa": 60.0,
+        "su_kpa": 30.0,
+        "thickness_m": 10.0,
+        "unit_friction_kpa": 21.213203435596427
+      },
+      {
+        "alpha": 0.7905694150420948,
+        "shaft_kn": 2235.2823598041223,
+        "sigma_v_kpa": 150.0,
+        "su_kpa": 60.0,
+        "thickness_m": 15.0,
+        "unit_friction_kpa": 47.43416490252569
+      },
+      {
+        "alpha": 0.4728708045015879,
+        "shaft_kn": 742.7837227596419,
+        "sigma_v_kpa": 80.0,
+        "su_kpa": 100.0,
+        "thickness_m": 5.0,
+        "unit_friction_kpa": 47.28708045015879
+      }
+    ],
+    "single": {
+      "alpha": 0.7071067811865476,
+      "end_bearing_kn": 353.4291735288517,
+      "skin_friction_kn": 2221.4414690791828,
+      "standard": "API RP 2GEO",
+      "tip_condition": "closed (stated by the caller)",
+      "total_capacity_kn": 2574.8706426080344,
+      "unit_skin_friction_kpa": 35.35533905932738
+    },
+    "walled": {
+      "alpha": 0.7071067811865476,
+      "end_bearing_kn": 353.4291735288517,
+      "skin_friction_kn": 2221.4414690791828,
+      "standard": "API RP 2GEO",
+      "tip_condition": "plugged",
+      "total_capacity_kn": 2574.8706426080344,
+      "unit_skin_friction_kpa": 35.35533905932738
+    }
+  }
+}
