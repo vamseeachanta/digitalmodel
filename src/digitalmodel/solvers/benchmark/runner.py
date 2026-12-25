@@ -30,7 +30,7 @@ BUSY_CORE_PCT = 80.0
 # (stdout, environment values, paths) is dropped before serialisation.
 _REPEAT_KEYS = ("ok", "wall_s", "solve_s", "phases", "fingerprint",
                 "threads_observed", "input_sha256", "timing_basis", "note", "error",
-                "openfoam_version", "openfoam_path")
+                "failure_kind", "openfoam_version", "openfoam_path")
 
 # Environment variables whose values name licence servers.
 _LICENCE_ENV = ("ANSYSLMD_LICENSE_FILE", "ANSYSLI_SERVERS", "ORCINA_LICENSE_FILE",

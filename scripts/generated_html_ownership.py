@@ -93,6 +93,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_cathodic_protection_module_report.py": (
+        "renders the cathodic protection formula-kernel analysis under "
+        "docs/reports/modules/cathodic_protection, not docs/api; "
+        "tests/reporting/test_cathodic_protection_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
         "renders the mooring catenary analysis under "
         "docs/reports/modules/mooring_analysis, not docs/api; "
@@ -133,6 +139,21 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_reservoir_module_report.py": (
         "renders the reservoir analysis under docs/reports/modules/reservoir, "
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_floating_wind_module_report.py": (
+        "renders the floating_wind analysis under docs/reports/modules/floating_wind, "
+        "not docs/api; tests/reporting/test_floating_wind_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_drilling_riser_module_report.py": (
+        "renders the drilling_riser analysis under docs/reports/modules/drilling_riser, "
+        "not docs/api; tests/reporting/test_drilling_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_geotechnical_module_report.py": (
+        "renders the geotechnical analysis under docs/reports/modules/geotechnical, "
+        "not docs/api; tests/reporting/test_geotechnical_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (

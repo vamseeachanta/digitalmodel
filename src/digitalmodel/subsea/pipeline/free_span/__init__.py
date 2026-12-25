@@ -245,6 +245,16 @@ class FreespanVIVFatigue:
         return modal_fatigue(inp, modes, amplitudes, R_k=1.0, psi_alpha_IL=psi_alpha_IL,
                              gamma_s=gamma_s)
 
+    def screen_modes(self, modes):
+        """F105 (2006) Sec. 2.3 fatigue screens on FE modes (:func:`span_modes.modal_screening`).
+
+        Uw is resolved from the sea state first; the input's current is taken as the
+        100 year current and the resolved Uw as the 1 year wave velocity.
+        """
+        from .span_modes import modal_screening
+
+        return modal_screening(self.resolved_input(), modes)
+
     def resolved_input(self) -> PipeSpanInput:
         """Input copy with the wave induced velocity resolved from the sea state."""
         return self._resolve_wave_input()[0]

@@ -14,13 +14,13 @@ specified alternatives. Operational approval is **not established**.
 | Check | One advanced tug | Two ordinary tugs |
 |---|---:|---:|
 | Total continuous bollard pull (BP) | 100 tf | 2 × 55 = 110 tf |
-| Transit margin above 80.66 tf rated BP | +19.34 tf | +29.34 tf |
-| Intact hold margin above 41.56 tf rated BP | +58.44 tf | +68.44 tf |
+| Transit margin above 80.71 tf rated BP | +19.29 tf | +29.29 tf |
+| Intact hold margin above 41.59 tf rated BP | +58.41 tf | +68.41 tf |
 | Effective pull still connected after parting | 0 tf | 44 tf |
 | Time from parting to control | 40 min to reconnect and arrest | 3 min to arrest |
 | Time margin to contact at 30 min | −10 min | +27 min |
 | Distance margin at response | −600 m | +1,620 m |
-| Effective pull margin over 33.25 tf once in control | +46.75 tf, too late | +10.75 tf |
+| Effective pull margin over 33.27 tf once in control | +46.73 tf, too late | +10.73 tf |
 | Result | Fails on time | Passes this screen |
 
 Table 1. A positive margin means capacity or time remains. Negative distance
@@ -35,14 +35,15 @@ adds 200 m². With unit shape and height factors the total is 1,200 m².
 Submerged frontal area is 200 m² with unit drag coefficient.
 
 - **Transit.** Relative wind is 15 + 1 = 16 m/s and relative current is
-  0.5 + 1 = 1.5 m/s. Half density times area gives 0.732 and 102.5 kN
-  per (m/s)² respectively. Wind and water loads are 187.392 and 230.625 kN.
+  0.5 + 1 = 1.5 m/s. Half the density (air 1.222 kg/m³ per DNV-OS-C301,
+  April 2011, Ch. 2 Sec. 1 B101; sea water 1,025 kg/m³) times area gives 0.7332 and 102.5 kN
+  per (m/s)² respectively. Wind and water loads are 187.6992 and 230.625 kN.
   With 48 m beam, reflection coefficient 0.75 and significant wave height
   Hs = 2 m, wave force is 1.025 × 48 × (0.75 × 2)² / 8 = 13.8375 tf.
-  Total pull is (187.392 + 230.625) / 9.80665 + 13.8375 = 56.46 tf.
-  At 70% delivery the required rating is 80.66 tf.
-- **Hold.** At zero ground speed the loads are 164.7 kN, 25.625 kN and
-  13.8375 tf, totalling 33.25 tf. At 80% delivery this requires 41.56 tf
+  Total pull is (187.6992 + 230.625) / 9.80665 + 13.8375 = 56.49 tf.
+  At 70% delivery the required rating is 80.71 tf.
+- **Hold.** At zero ground speed the loads are 164.97 kN, 25.625 kN and
+  13.8375 tf, totalling 33.27 tf. At 80% delivery this requires 41.59 tf
   rated. One ordinary tug delivers 55 × 0.8 = 44 tf. The comparison uses
   unrounded loads. The pull basis is [DNV-ST-N001, December 2023](https://www.dnv.com/energy/standards-guidelines/dnv-st-n001-marine-operations-and-marine-warranty/)
   §11.12.2 and the [existing force model](../../../../src/digitalmodel/tug/bollard_pull.py).

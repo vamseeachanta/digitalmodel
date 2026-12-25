@@ -1,0 +1,377 @@
+"""Marine drilling riser stack-ups: cited catalogue, weight hand check, neutral case specs (#7293).
+
+The catalogue in ``data/drilling_riser_stackups/`` holds drilling riser
+stack-ups read from public examples, one citation per row. The first row is
+the public OrcaFlex example B01 "Drilling riser" (Orcina, OrcaFlex 11.5e),
+whose converted copy is held in ``docs/domains/orcaflex/examples/modular/B01/``.
+Every number equals the example value times its unit factor
+(``SOURCE_FIELDS``); a test reads the example back so the two cannot drift.
+The example uses OrcaFlex SI units: m, te, kN and kPa.
+
+``effective_mass_per_length`` is a closed-form hand check of the riser's
+effective (apparent) mass per metre, steel plus internal mud less displaced
+seawater, for the main tube and each choke or kill line. It is not a static
+solution and does not include buoyancy, LMRP or BOP masses, which the example
+does not give (``gaps``).
+
+``base_case_spec`` writes a row as a solver-neutral case spec
+(``digitalmodel.parametrics.case_spec``); ``expand_matrix`` varies water
+depth, mud density and wave height with ``full_factorial``. A varied water
+depth leaves the riser length unset (``None``) for the stack-up designer or
+solver to supply. ``bop_stack`` returns a BOP record of ``bop_stacks``: the
+first is the BOP of the public example B06 "Running BOP" (mass, inertia,
+centre of mass and cylinder stack), which is not the stack of the B01 riser;
+``bop_apparent_mass`` is its displaced-volume hand check. No OrcaFlex bridge is given: the B01 tensioners are links,
+which the case-spec riser bridge does not cover yet (#7287).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    _citation_address,
+    _finite,
+    _unique_pairs,
+    _UniqueSafeLoader,
+)
+from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+
+DATABASE = "drilling_riser_stackups"
+ROOT = Path(__file__).resolve().parents[3]
+DATABASE_DIR = ROOT / "data" / DATABASE
+
+TE = 1000.0  # kg per te
+KPA = 1000.0  # Pa per kPa
+KN = 1000.0  # N per kN
+
+_LT = "05_line_types.yml"
+_ENV = "03_environment.yml"
+_LINKS = "11_links.yml"
+_CONN = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+         "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
+_SECTIONS = "LineType, Length, TargetSegmentLength"
+
+
+def _lt(name: str, key: str, *rest: Any) -> tuple[Any, ...]:
+    return ("LineTypes", ("Name", name), key, *rest)
+
+
+def _line(name: str, *rest: Any) -> tuple[Any, ...]:
+    return ("Lines", ("Name", name), *rest)
+
+
+# Catalogue field -> (include file, key path, unit factor). A path element
+# ("Name", value) selects the list item with that name.
+SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
+    "water_depth_m": (_ENV, ("Environment", "WaterDepth"), 1.0),
+    "seawater_density_kg_m3": (_ENV, ("Environment", "Density"), TE),
+    "host_draught_m": ("06_vessels.yml", ("Vessels", ("Name", "Semisub"), "Draught"), 1.0),
+    "riser_pipe.outer_diameter_m": (_LT, _lt('24" RISER', "OD"), 1.0),
+    "riser_pipe.inner_diameter_m": (_LT, _lt('24" RISER', "ID"), 1.0),
+    "riser_pipe.steel_density_kg_m3": (_LT, _lt('24" RISER', "MaterialDensity"), TE),
+    "riser_pipe.youngs_modulus_pa": (_LT, _lt('24" RISER', "E"), KPA),
+    "riser_pipe.poisson_ratio": (_LT, _lt('24" RISER', "PoissonRatio"), 1.0),
+    "riser_pipe.drag_coefficient_normal": (_LT, _lt('24" RISER', "Cdn"), 1.0),
+    "riser_pipe.added_mass_coefficient_normal": (_LT, _lt('24" RISER', "Can"), 1.0),
+    "riser_length_m": ("07_lines.yml", _line("Riser", _SECTIONS, 0, 1), 1.0),
+    "slip_joint.length_m": ("07_lines.yml", _line("Riser Slip Joint", "Sections", 0, "Length"), 1.0),
+    "slip_joint.outer_diameter_m": (_LT, _lt("Slip Joint", "OD"), 1.0),
+    "slip_joint.inner_diameter_m": (_LT, _lt("Slip Joint", "ID"), 1.0),
+    "slip_joint.mass_per_length_kg_m": (_LT, _lt("Slip Joint", "MassPerUnitLength"), TE),
+    "slip_joint.bending_stiffness_nm2": (_LT, _lt("Slip Joint", "EI", 0), KN),
+    "choke_and_kill.outer_diameter_m": (_LT, _lt("Choke and Kill", "OD"), 1.0),
+    "choke_and_kill.inner_diameter_m": (_LT, _lt("Choke and Kill", "ID"), 1.0),
+    "choke_and_kill.offset_from_riser_axis_m": ("07_lines.yml", _line("Choke", _CONN, 0, 1), 1.0),
+    "drill_pipe.outer_diameter_m": (_LT, _lt("Drill Pipe", "OD"), 1.0),
+    "drill_pipe.inner_diameter_m": (_LT, _lt("Drill Pipe", "ID"), 1.0),
+    "mud_density_kg_m3": ("07_lines.yml", _line("Riser", "ContentsDensity"), TE),
+    "tensioners.connection_height_on_host_m": (_LINKS, (
+        "Links", ("Name", "Tens_AFT"),
+        "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo", 0, 3), 1.0),
+    "tensioners.damping_kn_s_m": (_LINKS, ("Links", ("Name", "Tens_AFT"), "DampingConstant"), 1.0),
+    "source_environment.wave_height_m": (_ENV, ("Environment", "WaveTrains", 0, "WaveHeight"), 1.0),
+    "source_environment.wave_period_s": (_ENV, ("Environment", "WaveTrains", 0, "WavePeriod"), 1.0),
+    "source_environment.wave_direction_deg": (
+        _ENV, ("Environment", "WaveTrains", 0, "WaveDirection"), 1.0),
+    "source_environment.current_reference_speed_m_s": (_ENV, ("Environment", "RefCurrentSpeed"), 1.0),
+}
+TENSIONER_LINKS = ("Tens_AFT", "Tens_FWD", "Tens_STBD", "Tens_PORT")
+CHOKE_AND_KILL_LINES = ("Choke", "Kill")
+
+
+def _read_include(source_dir: Path, name: str) -> Any:
+    return yaml.safe_load((source_dir / "includes" / name).read_text(encoding="utf-8"))
+
+
+def _walk(value: Any, path: tuple[Any, ...]) -> Any:
+    for part in path:
+        if isinstance(part, tuple):
+            key, wanted = part
+            value = next(item for item in value if item.get(key) == wanted)
+        else:
+            value = value[part]
+    return value
+
+
+def _source_dir(row: dict[str, Any]) -> Path:
+    return ROOT / row["source_dir"]
+
+
+def source_value(row: dict[str, Any], field: str) -> float:
+    """Return the example value for a ``SOURCE_FIELDS`` entry, in catalogue units."""
+    include, path, factor = SOURCE_FIELDS[field]
+    return float(_walk(_read_include(_source_dir(row), include), path)) * factor
+
+
+def source_tensioners(row: dict[str, Any]) -> list[list[list[float]]]:
+    """Stroke-tension tables (m, kN) of the example's tensioner links, in link order."""
+    links = _read_include(_source_dir(row), _LINKS)["Links"]
+    tables = []
+    for name in TENSIONER_LINKS:
+        link = next(item for item in links if item["Name"] == name)
+        tables.append([[float(x), float(t)] for x, t in link["SpringLength, SpringTension"]])
+    return tables
+
+
+def source_choke_and_kill_lengths(row: dict[str, Any]) -> list[float]:
+    """Total section length (m) of each choke and kill line of the example."""
+    lines = _read_include(_source_dir(row), "07_lines.yml")["Lines"]
+    return [sum(float(s[1]) for s in next(item for item in lines if item["Name"] == name)[_SECTIONS])
+            for name in CHOKE_AND_KILL_LINES]
+
+
+def catalogue_value(row: dict[str, Any], field: str) -> float:
+    """Return the catalogue number at a dotted ``SOURCE_FIELDS`` path."""
+    value: Any = row
+    for part in field.split("."):
+        value = value[part]
+    return float(value)
+
+
+def _read_catalogue(directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    try:
+        schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_pairs)
+        Draft202012Validator.check_schema(schema)
+        if schema["properties"]["database"]["const"] != DATABASE:
+            raise CatalogueValidationError("schema database does not match request")
+        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_pairs)
+        sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
+                            Loader=_UniqueSafeLoader)
+        _finite(data)
+        Draft202012Validator(schema).validate(data)
+        Draft202012Validator({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}).validate(sources)
+    except CatalogueValidationError:
+        raise
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "document"
+        raise CatalogueValidationError(f"{location}: {exc.validator} validation failed") from None
+    except (OSError, ValueError, TypeError, KeyError, RecursionError,
+            yaml.YAMLError, SchemaError):
+        raise CatalogueValidationError("cannot read catalogue files or schema") from None
+    return data, sources
+
+
+def _cited(data: dict[str, Any], sources: dict[str, Any], key: str, *,
+           allow_synthetic: bool) -> list[dict[str, Any]]:
+    """Rows of ``data[key]`` with their citations; every citation must be used once or more."""
+    citations = sources["citations"]
+    seen: set[str] = set()
+    result = []
+    for row in data.get(key, []):
+        if row["id"] in seen:
+            raise CatalogueValidationError("duplicate row id")
+        seen.add(row["id"])
+        if row["citation_id"] not in citations:
+            raise CatalogueValidationError("unresolved row citation")
+        citation = citations[row["citation_id"]]
+        _citation_address(citation["url"])
+        synthetic = citation["source_class"] == "synthetic_fixture"
+        if synthetic != (row["status"] == "synthetic"):
+            raise CatalogueValidationError("synthetic row and citation status disagree")
+        if synthetic and not allow_synthetic:
+            raise CatalogueValidationError("synthetic rows require explicit opt-in")
+        result.append({**row, "citation": citation})
+    used = {row["citation_id"] for part in ("records", "bop_stacks") for row in data.get(part, [])}
+    if used != set(citations):
+        raise CatalogueValidationError("unreferenced citation")
+    return result
+
+
+def load_stackups(directory: str | Path = DATABASE_DIR, *,
+                  allow_synthetic: bool = False) -> list[dict[str, Any]]:
+    """Return validated rows, each with its resolved ``citation``.
+
+    Raises:
+        CatalogueValidationError: files, schema or citations fail.
+    """
+    data, sources = _read_catalogue(Path(directory))
+    rows = _cited(data, sources, "records", allow_synthetic=allow_synthetic)
+    for row in rows:
+        for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
+            if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
+                raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")
+    return rows
+
+
+def load_bop_stacks(directory: str | Path = DATABASE_DIR, *,
+                    allow_synthetic: bool = False) -> list[dict[str, Any]]:
+    """Return the validated ``bop_stacks`` records, each with its resolved ``citation``.
+
+    Raises:
+        CatalogueValidationError: files, schema or citations fail, or a
+            cylinder bore is not below its outer diameter.
+    """
+    data, sources = _read_catalogue(Path(directory))
+    stacks = _cited(data, sources, "bop_stacks", allow_synthetic=allow_synthetic)
+    for stack in stacks:
+        if any(c["inner_diameter_m"] >= c["outer_diameter_m"] for c in stack["cylinders"]):
+            raise CatalogueValidationError("cylinder inner diameter must be below outer diameter")
+    return stacks
+
+
+def bop_stack(stack_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
+    """Return one validated BOP stack record with its citation."""
+    stacks = {stack["id"]: stack for stack in load_bop_stacks(directory)}
+    if stack_id not in stacks:
+        raise ValueError(f"no BOP stack {stack_id!r}; known: {sorted(stacks)}")
+    return stacks[stack_id]
+
+
+def bop_apparent_mass(stack: dict[str, Any]) -> dict[str, float]:
+    """Hand check of a BOP stack's displaced volume and apparent mass in sea water.
+
+    ``V = sum(pi/4 (D_o^2 - D_i^2) L)`` over the listed cylinders, the stack
+    fully submerged; ``m_apparent = m - rho_w V``. Masses, not weights: no
+    value of gravity is assumed. The cylinders are the example's hydrodynamic
+    stack, so ``V`` is the displaced volume the example's model uses, not a
+    measured BOP volume.
+    """
+    volume = sum(math.pi / 4.0 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
+                 * c["length_m"] for c in stack["cylinders"])
+    return {
+        "displaced_volume_m3": volume,
+        "height_m": sum(c["length_m"] for c in stack["cylinders"]),
+        "apparent_mass_kg": stack["mass_kg"] - stack["seawater_density_kg_m3"] * volume,
+    }
+
+
+def stackup_row(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
+    """Return one validated catalogue row with its citation."""
+    rows = {row["id"]: row for row in load_stackups(directory)}
+    if row_id not in rows:
+        raise ValueError(f"no drilling riser stack-up row {row_id!r}; known: {sorted(rows)}")
+    return rows[row_id]
+
+
+def _tube(od: float, bore: float, steel: float, mud: float, sea: float) -> dict[str, float]:
+    steel_kg = steel * math.pi / 4.0 * (od**2 - bore**2)
+    mud_kg = mud * math.pi / 4.0 * bore**2
+    displaced = sea * math.pi / 4.0 * od**2
+    return {"steel_kg_m": steel_kg, "contents_kg_m": mud_kg, "displaced_kg_m": displaced,
+            "effective_kg_m": steel_kg + mud_kg - displaced}
+
+
+def effective_mass_per_length(row: dict[str, Any],
+                              mud_density_kg_m3: float | None = None) -> dict[str, Any]:
+    """Closed-form effective mass per metre: steel + mud - displaced seawater (kg/m).
+
+    Main tube and each choke or kill line (both steel at the riser pipe
+    density and full of mud). Multiply by g for effective weight. Buoyancy
+    modules, LMRP and BOP are not included (not established in the row).
+    """
+    mud = row["mud_density_kg_m3"] if mud_density_kg_m3 is None else mud_density_kg_m3
+    if isinstance(mud, bool) or not isinstance(mud, (int, float)) or not math.isfinite(mud) or mud < 0:
+        raise ValueError("mud density must be a finite number >= 0")
+    steel = row["riser_pipe"]["steel_density_kg_m3"]
+    sea = row["seawater_density_kg_m3"]
+    main = _tube(row["riser_pipe"]["outer_diameter_m"], row["riser_pipe"]["inner_diameter_m"],
+                 steel, mud, sea)
+    ck = _tube(row["choke_and_kill"]["outer_diameter_m"], row["choke_and_kill"]["inner_diameter_m"],
+               steel, mud, sea)
+    return {"main_tube": main, "choke_and_kill_each": ck,
+            "total_effective_kg_m": main["effective_kg_m"] + row["choke_and_kill"]["count"] * ck["effective_kg_m"],
+            "excluded": [row["gaps"]["buoyancy"], row["gaps"]["lmrp_bop"]]}
+
+
+def _source(row: dict[str, Any]) -> str:
+    c = row["citation"]
+    return f"{c['publisher']}, {c['title']}; {c['page']}"
+
+
+def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
+    """Write one catalogue row as a solver-neutral case spec."""
+    row = stackup_row(row_id, directory)
+    pipe = row["riser_pipe"]
+    env = row["source_environment"]
+    spec = {
+        "case_id": f"drilling-riser-{row['id']}",
+        "basis": {"status": "cited",
+                  "statement": f"data/{DATABASE} row {row['id']}: {_source(row)}"},
+        "structure": {
+            "riser_type": "marine drilling riser",
+            "host_type": row["host_type"],
+            "host_draught_m": row["host_draught_m"],
+            "riser_length_m": row["riser_length_m"],
+            "contents_density_kg_per_m3": row["mud_density_kg_m3"],
+            "slip_joint": dict(row["slip_joint"]),
+            "choke_and_kill": dict(row["choke_and_kill"]),
+            "drill_pipe": dict(row["drill_pipe"]),
+            "tensioners": {**row["tensioners"],
+                           "stroke_tension_m_kn": [list(p) for p in row["tensioners"]["stroke_tension_m_kn"]]},
+            "buoyancy": row["gaps"]["buoyancy"],
+            "lmrp_bop": row["gaps"]["lmrp_bop"],
+            "flex_joint": row["gaps"]["flex_joint_stiffness"],
+        },
+        "line_types": [{
+            "name": f"{row['id']}-riser-pipe",
+            "outer_diameter_m": pipe["outer_diameter_m"],
+            "inner_diameter_m": pipe["inner_diameter_m"],
+            "steel_density_kg_per_m3": pipe["steel_density_kg_m3"],
+            "youngs_modulus_pa": pipe["youngs_modulus_pa"],
+            "poisson_ratio": pipe["poisson_ratio"],
+            "drag_coefficient": pipe["drag_coefficient_normal"],
+            "added_mass_coefficient": pipe["added_mass_coefficient_normal"],
+        }],
+        "environment": {
+            "water_depth_m": row["water_depth_m"],
+            "seawater_density_kg_per_m3": row["seawater_density_kg_m3"],
+            "wave": {"type": env["wave_theory"], "height_m": env["wave_height_m"],
+                     "period_s": env["wave_period_s"], "heading_deg": env["wave_direction_deg"]},
+            "current": {"reference_speed_m_per_s": env["current_reference_speed_m_s"]},
+        },
+        "soil": {"type": "not established", "status": "the riser ends at the BOP; no soil model"},
+        "load_case": {"type": "regular_wave", "name": "connected"},
+        "analysis": {"note": "solver-neutral; statics and dynamics settings are the solver writer's"},
+    }
+    validate_case_spec(spec)
+    return spec
+
+
+def expand_matrix(row_id: str, *, water_depths_m: list[float], mud_densities_kg_m3: list[float],
+                  wave_heights_m: list[float],
+                  directory: str | Path = DATABASE_DIR) -> list[dict[str, Any]]:
+    """Water depth x mud density x wave height, last axis fastest.
+
+    A water depth other than the row's own sets ``structure.riser_length_m``
+    to ``None``: the cited length belongs to the cited depth.
+    """
+    base = base_case_spec(row_id, directory)
+    cases = full_factorial(base, {"environment.water_depth_m": list(water_depths_m),
+                                  "structure.contents_density_kg_per_m3": list(mud_densities_kg_m3),
+                                  "environment.wave.height_m": list(wave_heights_m)})
+    own = base["environment"]["water_depth_m"]
+    for case in cases:
+        if case["environment"]["water_depth_m"] != own:
+            case["structure"]["riser_length_m"] = None
+    return cases
