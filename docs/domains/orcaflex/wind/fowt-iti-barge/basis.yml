@@ -1,0 +1,67 @@
+description: NREL 5 MW reference turbine on the ITI Energy barge. Values read from the OpenFAST regression-test
+  inputs of case 5MW_ITIBarge_DLL_WTurb_WavesIrr; the definition report was not read for this file.
+reference_commit: dd5feaaaa500ba7283140107806300d551cff0a7
+environment:
+  water_depth:
+    value: 150.0
+    unit: m
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; 5MW_ITIBarge_DLL_WTurb_WavesIrr.fst line 38 (WtrDpth); commit dd5feaaa
+  water_density:
+    value: 1025.0
+    unit: kg/m^3
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; 5MW_ITIBarge_DLL_WTurb_WavesIrr.fst line 33 (WtrDens); commit dd5feaaa
+published:
+  displacement:
+    value: 6000.0
+    unit: m^3
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_HydroDyn.dat line 24 (PtfmVol0); commit dd5feaaa
+  platform_mass:
+    value: 5452000.0
+    unit: kg
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line 90 (PtfmMass, platform only, without tower and rotor-nacelle); commit dd5feaaa
+  system_mass:
+    value: null
+    unit: kg
+    source: not established; the model files give the platform mass only, and the tower and rotor-nacelle
+      masses are not aggregated here
+mooring:
+  line_count:
+    value: 8
+    unit: count
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 20 ("repeat 270 180 90"; lines 1 and 2 plus three copies of each); commit dd5feaaa
+  volume_equivalent_diameter:
+    value: 0.0809
+    unit: m
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 4 (Diam); commit dd5feaaa
+  nominal_diameter:
+    value: null
+    unit: m
+    source: not established; the MAP input gives the volume-equivalent diameter only
+  mass_per_length:
+    value: 130.403
+    unit: kg/m
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 4 (MassDenInAir); commit dd5feaaa
+  axial_stiffness:
+    value: 589000000.0
+    unit: N
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 4 (EA 589.0E6); commit dd5feaaa
+  minimum_breaking_load:
+    value: null
+    unit: N
+    source: not established; not given in the model files
+  unstretched_length:
+    value: 473.312
+    unit: m
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat lines 15 and 16 (UnstrLen); commit dd5feaaa
+  published_pretension:
+    value: null
+    unit: N
+    source: not established; MAP computes the fairlead tension, the input does not state it
+  fairlead:
+    value: [20.0, 20.0, -4.0]
+    unit: m
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 9 (node 2, Vessel; node 4 on line 11 is the same point); commit dd5feaaa
+  anchor_position:
+    value: [386.92, 171.985]
+    unit: m
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 8 (node 1, fix, at the seabed; node 3 on line 10 is at 171.985, 386.95); commit dd5feaaa

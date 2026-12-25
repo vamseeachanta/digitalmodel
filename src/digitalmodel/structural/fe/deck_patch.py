@@ -19,6 +19,8 @@ step; APDL solves the static step with PSTRES,ON, then ANTYPE,BUCKLE.
 Girders (#6808): webs in the planes x = girder_x, hanging to z = -girder_h
 (girder_h >= web_h), cut the plate and the stiffener webs at element edges, so
 plate, stiffener and girder webs share the nodes on every intersection line.
+Each edge support set holds every node on its plane: x0/x1 include the
+stiffener web ends and y0/y1 the girder web ends, down to the web depth.
 Pedestal (#6808): a cylindrical shell (cx, cy, radius, height, wall_t) on
 z >= 0. Grid lines at cx +- a and cy +- a (a = radius / 1.2) bound a square
 whose plate nodes are moved radially onto the circle; the move fades to zero
@@ -198,6 +200,8 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         for a, b in zip(breaks[:-1], breaks[1:]):
             n = max(1, math.ceil((b - a) / size - 1e-9))
             out += [a + (b - a) * h / (2 * n) for h in range(1, 2 * n)] + [b]  # b exact
+        if not all(p < q for p, q in zip(out[:-1], out[1:])):
+            raise ValueError("web planes too close: mesh nodes would coincide")
         return out
 
     cx, cy, r, ped_h, _ = patch.pedestal or (0.0, 0.0, 0.0, 0.0, 0.0)
@@ -293,8 +297,10 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
         f = dw * (amat.T @ np.linalg.solve((amat * dw) @ amat.T, patch.pedestal_load))
         nodal_f = {cols[-1][p]: tuple(f[3 * p:3 * p + 3]) for p in range(n_ring)}
     nodes = np.array(coords, dtype=float)
-    edge = {"x0": nodes[:, 0] == 0.0, "x1": np.isclose(nodes[:, 0], patch.length),
-            "y0": nodes[:, 1] == 0.0, "y1": np.isclose(nodes[:, 1], patch.n_bays * patch.bay_spacing)}
+    # Exact planes: half_steps ends every span on its break, and the pedestal
+    # map leaves edge nodes in place, so a node near an edge stays off the set.
+    edge = {"x0": nodes[:, 0] == 0.0, "x1": nodes[:, 0] == patch.length,
+            "y0": nodes[:, 1] == 0.0, "y1": nodes[:, 1] == yh[-1]}
     return Mesh(nodes, elements, n_plate,
                 {k: np.flatnonzero(v).tolist() for k, v in edge.items()},
                 {n: c * per for n, c in sorted(twelfths.items()) if c},

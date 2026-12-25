@@ -717,6 +717,37 @@ class TestInverseTransform:
 
         np.testing.assert_allclose(reconstructed, expected, rtol=0, atol=1e-12)
 
+    @pytest.mark.parametrize(
+        "select",
+        [
+            lambda s: s[s.frequency < 8],
+            lambda s: s.iloc[:-1],
+        ],
+        ids=["below-nyquist", "iloc-drop-last"],
+    )
+    def test_sliced_spectrum_without_nyquist_row_reconstructs(self, select):
+        """A new-format frame with its Nyquist row removed has N/2 rows.
+
+        x[n] = sin(2*pi*n/16) + 1, N = 16, fs = 16 Hz. Its only nonzero
+        bins are X[0] = 16 and X[1] = -8i; X[8] = sum((-1)^n x[n]) = 0
+        because the sine sums to zero over alternating signs at this
+        sampling and the constant cancels in pairs. Dropping the 8 Hz row
+        therefore loses nothing, and irfft with n = 16 zero-fills the
+        Nyquist bin and returns x. The frame keeps attrs['fft_length']
+        but has no 'nyquist_coefficient' attribute, so it must not be read
+        as the older attrs-only format.
+        """
+        analyzer = SpectralAnalyzer(sampling_rate=16)
+        x = np.sin(2 * np.pi * np.arange(16) / 16) + 1
+        spectrum = analyzer.compute_spectrum(x.copy(), detrend="none")
+        sliced = select(spectrum)
+        assert len(sliced) == 8
+        assert "nyquist_coefficient" not in sliced.attrs
+
+        reconstructed = analyzer.inverse_transform(sliced)
+
+        np.testing.assert_allclose(reconstructed, x, rtol=0, atol=1e-12)
+
     def test_missing_fft_complex_raises(self):
         sa = SpectralAnalyzer()
         df = pd.DataFrame({"frequency": [0, 1], "power": [0, 1]})

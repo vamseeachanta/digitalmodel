@@ -30,6 +30,14 @@ analysis are outside this model. No workbook, solver or file access is used.
 from dataclasses import dataclass
 import math
 import numbers
+import sys
+
+
+def _is_numpy_timedelta(value: object) -> bool:
+    # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
+    # A timedelta exists only if NumPy is already imported; stay standard-library.
+    numpy = sys.modules.get("numpy")
+    return numpy is not None and isinstance(value, numpy.timedelta64)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +80,8 @@ def calculate_two_leg_sling_forces(
     """
     for name, value in (("applied_vertical_load", applied_vertical_load),
                         ("angle_from_vertical_deg", angle_from_vertical_deg)):
-        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real) \
+                or _is_numpy_timedelta(value):
             raise ValueError(f"{name} must be a real number, got {value!r}")
     if not math.isfinite(applied_vertical_load) or applied_vertical_load <= 0.0:
         raise ValueError("applied_vertical_load must be finite and positive")
