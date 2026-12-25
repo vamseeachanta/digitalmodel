@@ -93,5 +93,10 @@
     "change": "Adds the equilibrium under a steady thrust of a whole fowt_static_checks model: the revision P spread pushed in surge by 200 kN at a 100 m hub, checked against an independent bisection solve of the surge balance with its own catenary inversion (H26), and a 1 kN thrust against T / K11. One defect is fixed. equilibrium took the hub without a check: a NaN, infinite or boolean hub was accepted and a surge-only solve returned an offset as if it were valid, and a text or wrong-length hub failed inside NumPy (F38). A list or integer hub is now taken as floats and the others are refused with ValueError naming hub.",
     "date": "2026-12-25",
     "revision": "S"
+  },
+  {
+    "change": "Adds the equilibrium under a steady thrust with heave and pitch free: the revision P spread on a synthetic hull with K33 = 1.0e6 N/m and K55 = 1.0e9 N m/rad, pushed by 200 kN at a 100 m hub with free=(0, 2, 4), checked against an independent Newton solve of the surge, heave and pitch balances with its own rotation, catenary inversion and loads (H27). No defect was found in this path; the module matches the hand solve within 1e-6 m and 1e-8 rad.",
+    "date": "2026-12-25",
+    "revision": "T"
   }
 ]
