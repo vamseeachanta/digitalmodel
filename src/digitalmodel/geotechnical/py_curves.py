@@ -29,6 +29,10 @@ from digitalmodel.geotechnical.database_schema import Quantity
 def _number(value: float, name: str, *, positive: bool = False) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:  # an int too large for a float (F32)
+        raise ValueError(f"{name} must be a finite number") from error
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
         raise ValueError(f"{name} must be finite and {bound}")
@@ -38,6 +42,10 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 def _signed(value: float, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:  # an int too large for a float (F32)
+        raise ValueError(f"{name} must be finite") from error
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")
     return float(value)
@@ -186,6 +194,8 @@ def soft_clay_py(
     d = _number(diameter_m, "diameter_m", positive=True)
     if not isinstance(cyclic, bool):
         raise ValueError("cyclic must be a boolean")
+    if degradation is not None and not isinstance(degradation, CyclicDegradation):
+        raise ValueError("degradation must be a CyclicDegradation or None")
     stress = _number(soil.effective_unit_weight_kn_m3 * z if effective_stress_kpa is None
                      else effective_stress_kpa, "effective_stress_kpa")
     if z == 0 and stress != 0:
@@ -235,6 +245,10 @@ def _axial_scaled_curve(
     x: Sequence[float], p: Sequence[float], symmetric: bool,
     degradation: CyclicDegradation | None,
 ) -> Curve:
+    # F31: a falsy non-None value (0, False) was silently ignored, and any other
+    # non-CyclicDegradation raised AttributeError.
+    if degradation is not None and not isinstance(degradation, CyclicDegradation):
+        raise ValueError("degradation must be a CyclicDegradation or None")
     strength = degradation.strength_factor if degradation else 1.0
     stiffness = degradation.stiffness_factor if degradation else 1.0
     return Curve(tuple(v * strength / stiffness for v in x),
@@ -311,7 +325,10 @@ def clay_tz_kraft(
     slip = _number(residual_slip_m, "residual_slip_m", positive=True)
     if radius <= 1 or fitting >= 1 or residual > 1:
         raise ValueError("require R>1, 0<=Rf<1, and 0<=residual_ratio<=1")
-    ratios = tuple(load_ratios)
+    try:
+        ratios = tuple(load_ratios)
+    except TypeError as error:  # F33: a number or None raised TypeError
+        raise ValueError("load_ratios must be a sequence from zero to unity") from error
     if len(ratios) < 2 or ratios[0] != 0 or ratios[-1] != 1:
         raise ValueError("load_ratios must run from zero to unity")
     for ratio in ratios:

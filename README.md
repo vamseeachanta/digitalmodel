@@ -13,6 +13,15 @@ to see how changing the code edition changes the anode count for the same pipeli
 
 **Dedicated to Mark Cerkovnik**, Chief Engineer, mentor and inspiration.
 
+## Objective
+
+Solver-neutral offshore methods, analysis-input databases and lookup tables, each with golden cases and the spread between codes, ready to become a Deckhand tool.
+
+- Serves: More useful MCP tools; Every tool proven right
+- Measure: Closed slices that ended in a live tool; functions with pinned cases.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
 ## CFD reruns
 
 Use the study pin for resistance reruns. Otherwise the host resolves OpenFOAM at run time
@@ -598,6 +607,7 @@ flowchart LR
     sp52 --> p52
     ap52_0["docs/api/well/casing-design-explorer.json<br/>committed"]
     sp52 --> ap52_0
+    ap52_0 --> tidy
   end
   subgraph declarations["Capability work declarations: inventory, not proof of execution"]
     c0["ffs-showcase"]

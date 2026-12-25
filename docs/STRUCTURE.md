@@ -8,7 +8,6 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | --- | --- | --- | --- |
 | [`.claude/`](../.claude/) | Collects repository guidance, skills, hooks and configuration for Claude-assisted development. | — | — |
 | [`.claude/cli/`](../.claude/cli/) | Implements interactive commands and progress reporting for the agent CLI. | — | — |
-| [`.claude/hooks/`](../.claude/hooks/) | Runs pre-task preparation and captures corrections during agent sessions. | — | — |
 | [`.claude/integration/`](../.claude/integration/) | Provides Python helpers for assembling context, updating prompts and refreshing workflows. | — | — |
 | [`.claude/learning/`](../.claude/learning/) | Configures how agent learnings are captured and reported. | — | — |
 | [`.claude/product/`](../.claude/product/) | Describes the product mission, architecture, technology stack and roadmap. | — | — |
@@ -18,8 +17,6 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`.claude/standards/`](../.claude/standards/) | Defines conventions for code, data files, tests and repository maintenance. | — | — |
 | [`.claude/workflows/`](../.claude/workflows/) | Describes development workflows and how to document their execution. | — | — |
 | [`.claude/workflows/implementation/`](../.claude/workflows/implementation/) | Provides planning, change documentation and implementation tracking templates. | — | — |
-| [`.codex/`](../.codex/) | Records the repository's pointer to shared skills for Codex. | — | — |
-| [`.gemini/`](../.gemini/) | Records the repository's pointer to shared skills for Gemini. | — | — |
 | [`.githooks/`](../.githooks/) | Stores the repository's pre-commit hook. | — | — |
 | [`.github/`](../.github/) | Configures dependency updates, code scanning and GitHub Actions workflows. | — | — |
 | [`.github/ci/`](../.github/ci/) | Tracks flaky checks for continuous integration. | — | — |
