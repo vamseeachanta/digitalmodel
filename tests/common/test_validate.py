@@ -743,3 +743,40 @@ def test_exact_is_exact_for_the_least_quad_subnormal():
         ctx.traps[Inexact] = True
         tiny = Decimal(1) / Decimal(2) ** 16494
     assert exact("x", tiny) == Fraction(1, 2**16494)
+
+
+# Second reader r4, CHANGES 2: trailing zeros were dropped only when counting
+# places, and Fraction() still converted the whole coefficient (quadratic: about
+# 27 s for 10**6 zeros). The conversion now gets the stripped coefficient, at
+# most 40001 digits. The test counts the digits handed to Fraction, not time.
+@pytest.mark.parametrize(("text", "expected"), (
+    ("12." + "0" * 10**6, Fraction(12)),
+    ("-1." + "0" * 10**6, Fraction(-1)),
+    ("1" + "0" * 20_000, Fraction(10**20_000)),
+    ("0." + "0" * 19_999 + "1" + "0" * 10**6, Fraction(1, 10**20_000)),
+), ids=["12-then-1e6-zeros", "minus-1-then-1e6-zeros", "1e20000-written-out",
+        "1e-20000-then-1e6-zeros"])
+def test_exact_converts_only_the_stripped_coefficient(monkeypatch, text, expected):
+    import digitalmodel.common.validate as validate
+
+    seen = []
+
+    def counting_fraction(*args):
+        for arg in args:
+            if isinstance(arg, Decimal):
+                seen.append(len(arg.as_tuple().digits))
+                assert seen[-1] <= 40_001, f"Fraction got a {seen[-1]}-digit Decimal"
+        return Fraction(*args)
+
+    monkeypatch.setattr(validate, "Fraction", counting_fraction)
+    assert exact("x", Decimal(text)) == expected
+    assert seen and max(seen) <= 40_001
+
+
+@pytest.mark.parametrize("text", ("1" + "0" * 20_001, "1" + "0" * 10**6, "12345e19999"),
+                         ids=["1e20001-written-out", "1e1000000-written-out",
+                              "12345e19999"])
+def test_exact_refuses_decimals_above_the_10_to_20000_place(text):
+    # The leading digit decides: 12345e19999 = 1.2345e20003, beyond every float.
+    with pytest.raises(ValueError, match="must fit in a float"):
+        exact("x", Decimal(text))

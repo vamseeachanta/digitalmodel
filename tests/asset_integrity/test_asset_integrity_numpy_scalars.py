@@ -276,3 +276,44 @@ def test_shell_loss_fractions_past_20000_places_round_once(offset, expected):
     loss = Fraction(5 - offset, 10**20001)
     result = evaluate_shell_loss(ShellInputs(2, 500, nominal), loss)
     assert result.remaining_thickness_mm == expected
+
+
+# Second reader r4, CHANGES 2: a Decimal with 10**6 trailing zeros took about
+# 27 s per exact() call (55 s for the cylinder efficiency). Only the stripped
+# coefficient (at most 40001 digits) may reach Fraction(); counted, not timed.
+@pytest.fixture
+def digit_counter(monkeypatch):
+    import digitalmodel.common.validate as validate
+
+    seen = []
+
+    def counting_fraction(*args):
+        for arg in args:
+            if isinstance(arg, Decimal):
+                seen.append(len(arg.as_tuple().digits))
+                assert seen[-1] <= 40_001, f"Fraction got a {seen[-1]}-digit Decimal"
+        return Fraction(*args)
+
+    monkeypatch.setattr(validate, "Fraction", counting_fraction)
+    return seen
+
+
+def test_shell_loss_converts_trailing_zero_decimals_cheaply(digit_counter):
+    # 12 mm less 2 mm = 10 mm; hoop 2 MPa x 500 mm / 10 mm = 100 MPa.
+    result = evaluate_shell_loss(ShellInputs(2, 500, Decimal("12." + "0" * 10**6)), 2)
+    assert result.remaining_thickness_mm == 10.0
+    assert result.hoop_stress_mpa == pytest.approx(100.0, rel=1e-12)
+    assert digit_counter
+
+
+def test_cylinder_efficiency_with_trailing_zeros_converts_cheaply(digit_counter):
+    inputs = CylinderPressureInputs(
+        inner_radius_m=1, wall_thickness_m=0.025, pressure_pa=2_000_000,
+        allowable_stress_pa=138_000_000, joint_efficiency_ratio=Decimal("1." + "0" * 10**6),
+        supplemental_thickness_m=0.0, longitudinal_pressure_coefficient_ratio=0.4,
+    )
+    assert inputs.joint_efficiency_ratio == 1.0
+    # 138e6 x 0.025 / (1 + 0.6 x 0.025) = 3.45e6 / 1.015 = 690e6/203 Pa.
+    assert hoop_pressure_limits(inputs).rational_pressure_limit_pa == pytest.approx(
+        690e6 / 203, rel=1e-12)
+    assert digit_counter

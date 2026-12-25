@@ -55,7 +55,7 @@ def _decimal_fraction(name: str, value: object, scalar: Decimal) -> Fraction:
         raise ValueError(f"{name} must be finite, got {_describe(value)}")
     if scalar.is_zero():
         return Fraction(0)
-    _, digits, exponent = scalar.as_tuple()
+    sign, digits, exponent = scalar.as_tuple()
     # Trailing zeros of the coefficient are not decimal places of the value:
     # Decimal("1." + "0" * 20001) is exactly 1. The scan is linear in the digits.
     trailing = len(digits) - len(bytes(digits).rstrip(b"\0"))
@@ -64,9 +64,15 @@ def _decimal_fraction(name: str, value: object, scalar: Decimal) -> Fraction:
         raise ValueError(
             f"{name} must have at most {_DECIMAL_PLACES_LIMIT} decimal places, "
             f"got a Decimal with {places}")
-    if exponent > _DECIMAL_PLACES_LIMIT:
+    # adjusted() is the power of ten of the leading digit; above +20000 the value
+    # is at least 10**20001, larger than every NumPy float (quad max ≈ 1.2e4932).
+    if scalar.adjusted() > _DECIMAL_PLACES_LIMIT:
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
-    return Fraction(scalar)
+    # Convert the coefficient without its trailing zeros: the conversion is
+    # quadratic in the digit count, and what is left has at most
+    # 20000 + 1 + 20000 = 40001 digits (leading power <= 20000, places <= 20000).
+    stripped = Decimal((sign, digits[:len(digits) - trailing], exponent + trailing))
+    return Fraction(stripped)
 
 
 def exact(name: str, value: object) -> Fraction:
@@ -77,12 +83,14 @@ def exact(name: str, value: object) -> Fraction:
     nearly equal operands on this value, then round the result once.
 
     Accepted domain: int, float, Fraction, Decimal, NumPy integer and float
-    scalars and their 0-d arrays. The result is always exact. Refused: NaN
+    scalars and their 0-d arrays; for these the result is exact. Refused: NaN
     and infinities (ValueError); a nonzero Decimal with more than 20000
-    decimal places once trailing zeros are dropped, or with an exponent above
-    +20000 (ValueError: its exact value would need an unbounded integer, and
-    no float needs it); booleans, NumPy booleans, None, strings, complex,
-    datetime and timedelta values and arrays that are not 0-d (TypeError).
+    decimal places once trailing zeros are dropped, or with a leading digit
+    above the 10**20000 place (ValueError: its exact value would need an
+    unbounded integer, and no float needs it); booleans, NumPy booleans,
+    None, strings, complex, datetime and timedelta values and arrays that
+    are not 0-d (TypeError). Outside the domain, another ``numbers.Real``
+    type is taken at its float value, which is not exact.
     """
     scalar = _real_scalar(name, value)
     if isinstance(scalar, np.integer):
