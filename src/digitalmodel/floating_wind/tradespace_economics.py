@@ -35,6 +35,7 @@ References
 
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable
 
 from digitalmodel.floating_wind.economics import ProjectEconomics, compute_lcoe
@@ -43,6 +44,7 @@ from digitalmodel.floating_wind.tradespace import (
     Objective,
     _coerce_objectives,
     _dominates,
+    _require_keys,
     _variants,
     variant_metrics,
 )
@@ -64,9 +66,15 @@ def variant_lcoe(
     *,
     reference_steel_mass_t: float,
 ) -> float:
-    """LCOE ($/MWh) for one variant, scaling substructure CAPEX by steel mass."""
-    if reference_steel_mass_t <= 0.0:
-        raise ValueError("reference_steel_mass_t must be > 0")
+    """LCOE ($/MWh) for one variant, scaling substructure CAPEX by steel mass.
+
+    ``reference_steel_mass_t`` [t] must be finite and > 0: NaN gave a NaN LCOE
+    and infinity dropped the substructure CAPEX without a note (F22, #7105).
+    """
+    if not (math.isfinite(reference_steel_mass_t) and reference_steel_mass_t > 0.0):
+        raise ValueError(
+            f"reference_steel_mass_t must be finite and > 0, got {reference_steel_mass_t!r}"
+        )
     scale = variant.properties.steel_mass_t / reference_steel_mass_t
     capex = base_econ.capex.model_copy(
         update={"substructure": base_econ.capex.substructure * scale}
@@ -89,7 +97,12 @@ def lcoe_records(
     reference_steel_mass_t: float | None = None,
     feasible_only: bool = True,
 ) -> list[dict[str, Any]]:
-    """Metric records enriched with an ``lcoe_usd_per_mwh`` column."""
+    """Metric records enriched with an ``lcoe_usd_per_mwh`` column.
+
+    A given ``reference_steel_mass_t`` [t] must be finite and > 0, as in
+    :func:`variant_lcoe` (F22, #7105); by default it is the mean steel mass of
+    the variants kept.
+    """
     variants = _variants(results)
     if feasible_only:
         variants = [v for v in variants if v.feasible]
@@ -120,7 +133,9 @@ def pareto_front_with_lcoe(
 
     Identical semantics to :func:`.tradespace.pareto_front`, but records carry
     ``lcoe_usd_per_mwh`` so it can appear among the objectives, e.g.
-    ``[("lcoe_usd_per_mwh", "min"), ("steel_mass_t", "min")]``.
+    ``[("lcoe_usd_per_mwh", "min"), ("steel_mass_t", "min")]``. An objective
+    key that no record holds raises ``ValueError``; before, it returned every
+    record as the front (F23, #7105).
     """
     objs = _coerce_objectives(objectives)
     records = lcoe_records(
@@ -129,6 +144,7 @@ def pareto_front_with_lcoe(
         reference_steel_mass_t=reference_steel_mass_t,
         feasible_only=True,
     )
+    _require_keys(records, [o.key for o in objs], "objective")
     if passed_only:
         records = [r for r in records if r.get("passed")]
 
