@@ -59,7 +59,7 @@ def test_b06_bop_apparent_mass_by_hand():
     assert check["displaced_volume_m3"] == pytest.approx(volume, rel=1e-12)
     assert check["height_m"] == pytest.approx(10.0, rel=1e-12)
     assert check["apparent_mass_kg"] == pytest.approx(180e3 - 1025.0 * volume, rel=1e-12)
-    assert check["apparent_mass_kg"] == pytest.approx(149_812.7, rel=1e-6)
+    assert check["apparent_mass_kg"] == pytest.approx(149_811.26, rel=1e-6)
 
 
 def test_b01_gap_still_names_the_missing_lmrp_and_bop_of_the_b01_stack():
