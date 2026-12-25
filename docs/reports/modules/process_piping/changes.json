@@ -48,5 +48,10 @@
     "change": "Fix F11: npsh_available, check_suction and total_dynamic_head raised OverflowError for an integer too large for a float (an elevation, height or pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned inf heads for a subnormal density. Each is now refused with ValueError. No reported value changes.",
     "date": "2026-12-25",
     "revision": "J"
+  },
+  {
+    "change": "Reviewed source revision moved to c001191 (#7950), the merge commit on main; revision J named 6452089, a branch commit the squash merge left out of main (#7961). Both commits hold the same bound source bytes. No result changed.",
+    "date": "2026-12-25",
+    "revision": "K"
   }
 ]
