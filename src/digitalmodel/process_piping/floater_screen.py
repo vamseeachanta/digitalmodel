@@ -31,7 +31,22 @@ correlation:
   ``foam_system.pump_redundancy.screen_pump_redundancy`` with caller-supplied,
   cited criteria (``status="project"``).
 
-Not established in this slice: list and trim at fill steps; a ring main with
+* ``ballast_list_trim``: list, trim and draft change at fill steps of a tank
+  set, by the small-weight method. Hydrostatic particulars (displacement, KG,
+  TCG, KM_T, LCF, MCT 1 m, tonnes per metre immersion, LBP) are inputs for the
+  condition with the tank set empty; nothing is derived from a hull. At fill
+  fraction f each tank adds ``w_i = f V_i rho_i`` at its fixed centroid:
+  sinkage ``w / TPM``; trim change by the stern ``-sum w_i (x_i - LCF) / MCT``;
+  ``KG1 = (D KG + sum w_i z_i) / D1``; free-surface correction
+  ``sum rho_i i_i / D1`` for part-filled tanks with a given free-surface
+  inertia; ``tan(list) = TCG1 / GM1`` (the same relation as
+  ``naval_architecture.stability.list_angle_deg``). KM_T, LCF and MCT stay at
+  the reference draft and the tank centroid does not move with level, so the
+  result is an estimate; the wall-sided box comparator in the tests gives the
+  spread. ``ballast_time`` reports these steps, with the elapsed time at each
+  step, when it is given ``list_trim``.
+
+Not established in this slice: a ring main with
 more than one offtake or with sectioning valves closed; hose-stream demand
 beyond the hydrant allowance.
 """
@@ -144,7 +159,7 @@ def ballast_time(
     target_time_h: float | None = None, density_kg_m3: float | None = None,
     surface_pressure_pa_abs: float | None = None, vapour_pressure_pa_abs: float | None = None,
     surface_height_m: float | None = None, suction_line: dict[str, float] | None = None,
-    npshr_m: float | None = None,
+    npshr_m: float | None = None, list_trim: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Ballast or deballast time for a pump duty, or duty for a target time.
 
@@ -152,6 +167,8 @@ def ballast_time(
     The suction check runs when density, surface and vapour pressures (absolute),
     surface height above the pump datum and ``suction_line`` (keywords of
     ``line_pressure_drop`` except flow and density) are all given.
+    ``list_trim`` takes the keywords of ``ballast_list_trim``; each fill step
+    then carries the elapsed time ``f t`` at the constant flow.
     """
     volume = _number("volume_m3", volume_m3)
     if isinstance(number_of_pumps, bool) or not isinstance(number_of_pumps, int) \
@@ -169,8 +186,16 @@ def ballast_time(
         "tool": "ballast_time", "volume_m3": volume, "number_of_pumps": number_of_pumps,
         "pump_flow_m3_h": per_pump, "time_h": hours,
         "basis": "constant flow per pump; no pump curve, tank venting or head change",
-        "list_and_trim": {"status": "not established", "gap": "not in this slice"},
+        "list_and_trim": {"status": "not established",
+                          "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied"},
     }
+    if list_trim is not None:
+        if not isinstance(list_trim, dict):
+            raise ValueError("list_trim must be a dict of ballast_list_trim keywords")
+        lt = ballast_list_trim(**list_trim)
+        for step in lt["steps"]:
+            step["time_h"] = hours * step["fill_fraction"]
+        result["list_and_trim"] = lt
     suction_inputs = (density_kg_m3, surface_pressure_pa_abs, vapour_pressure_pa_abs,
                       surface_height_m, suction_line)
     if all(v is not None for v in suction_inputs):
@@ -192,6 +217,127 @@ def ballast_time(
     elif any(v is not None for v in suction_inputs):
         raise ValueError("suction check needs density_kg_m3, surface_pressure_pa_abs, "
                          "vapour_pressure_pa_abs, surface_height_m and suction_line")
+    json.dumps(result, allow_nan=False)
+    return result
+
+
+HYDROSTATIC_KEYS = ("displacement_t", "kg_m", "tcg_m", "km_t_m", "lcf_m", "mct_t_m_per_m",
+                    "tonnes_per_m_immersion", "lbp_m")
+
+LIST_TRIM_REFERENCES = (
+    "Small-weight method: sinkage w / TPM, trim change w (x - LCF) / MCT 1 m",
+    "tan(list) = TCG / GM with free-surface-corrected GM "
+    "(naval_architecture.stability.list_angle_deg; EN400 3.4, 4.8.5)",
+    "Free-surface correction rho i / displacement (naval_architecture.stability"
+    ".free_surface_correction)",
+)
+
+
+def ballast_list_trim(
+    *, hydrostatics: dict[str, float], tanks: list[dict[str, Any]],
+    fill_fractions: list[float],
+) -> dict[str, Any]:
+    """List, trim and draft change of a tank set at fill steps (small-weight estimate).
+
+    ``hydrostatics`` gives the condition with every tank of the set empty:
+    displacement_t [t], kg_m, tcg_m (+ starboard), km_t_m, lcf_m (from the aft
+    perpendicular, + forward), mct_t_m_per_m [t m per m of trim],
+    tonnes_per_m_immersion [t/m] and lbp_m. Each tank gives capacity_m3,
+    density_t_m3 and centroid x_m, y_m, z_m on the same axes, and optionally
+    free_surface_inertia_m4 (transverse second moment of its free surface).
+    Trim is positive by the stern; list is positive to starboard.
+    """
+    if not isinstance(hydrostatics, dict):
+        raise ValueError("hydrostatics must be a dict")
+    missing = [k for k in HYDROSTATIC_KEYS if k not in hydrostatics]
+    if missing:
+        raise ValueError(f"hydrostatics missing {', '.join(missing)}")
+    h = {k: _number(k, hydrostatics[k],
+                    allow_negative=k in ("kg_m", "tcg_m"))
+         for k in HYDROSTATIC_KEYS}
+    if not 0 <= h["lcf_m"] <= h["lbp_m"]:
+        raise ValueError(f"lcf_m must lie between 0 and lbp_m, got {h['lcf_m']!r}")
+    if not isinstance(tanks, list) or not tanks:
+        raise ValueError("tanks must be a non-empty list")
+    parsed = []
+    for i, tank in enumerate(tanks):
+        if not isinstance(tank, dict):
+            raise ValueError(f"tanks[{i}] must be a dict")
+        name = str(tank.get("name", f"tank {i + 1}"))
+        try:
+            entry = {
+                "name": name,
+                "mass_full_t": _number(f"tanks[{i}].capacity_m3", tank["capacity_m3"])
+                * _number(f"tanks[{i}].density_t_m3", tank["density_t_m3"]),
+                "density": float(tank["density_t_m3"]),
+                "x": _number(f"tanks[{i}].x_m", tank["x_m"], allow_negative=True),
+                "y": _number(f"tanks[{i}].y_m", tank["y_m"], allow_negative=True),
+                "z": _number(f"tanks[{i}].z_m", tank["z_m"], allow_negative=True),
+            }
+        except KeyError as exc:
+            raise ValueError(f"tanks[{i}] missing {exc.args[0]}") from None
+        inertia = tank.get("free_surface_inertia_m4")
+        entry["inertia"] = None if inertia is None else _number(
+            f"tanks[{i}].free_surface_inertia_m4", inertia, allow_zero=True)
+        parsed.append(entry)
+    if not isinstance(fill_fractions, list) or not fill_fractions:
+        raise ValueError("fill_fractions must be a non-empty list")
+    fractions = []
+    for f in fill_fractions:
+        x = _number("fill_fractions", f, allow_zero=True)
+        if x > 1:
+            raise ValueError(f"fill_fractions must lie in [0, 1], got {f!r}")
+        fractions.append(x)
+
+    disp0, lcf, length = h["displacement_t"], h["lcf_m"], h["lbp_m"]
+    steps = []
+    for f in fractions:
+        masses = [f * t["mass_full_t"] for t in parsed]
+        w = sum(masses)
+        disp1 = disp0 + w
+        kg1 = (disp0 * h["kg_m"] + sum(m * t["z"] for m, t in zip(masses, parsed))) / disp1
+        tcg1 = (disp0 * h["tcg_m"] + sum(m * t["y"] for m, t in zip(masses, parsed))) / disp1
+        part = 0 < f < 1
+        fsc = sum(t["density"] * t["inertia"] for t in parsed
+                  if part and t["inertia"] is not None) / disp1
+        gm1 = h["km_t_m"] - kg1 - fsc
+        trim = -sum(m * (t["x"] - lcf) for m, t in zip(masses, parsed)) / h["mct_t_m_per_m"]
+        sinkage = w / h["tonnes_per_m_immersion"]
+        step: dict[str, Any] = {
+            "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
+            "kg_m": kg1, "tcg_m": tcg1, "free_surface_correction_m": fsc, "gm_t_m": gm1,
+            "sinkage_m": sinkage, "trim_change_m": trim,
+            "draft_change_aft_m": sinkage + trim * lcf / length,
+            "draft_change_fwd_m": sinkage - trim * (length - lcf) / length,
+            "mass_ratio": w / disp0,
+        }
+        if gm1 > 0:
+            step["list_deg"] = math.degrees(math.atan2(tcg1, gm1))
+            step["list_status"] = "estimate"
+        else:
+            step["list_deg"] = None
+            step["list_status"] = "not established"
+            step["gap"] = "GM <= 0: the upright small-angle relation does not apply"
+        steps.append(step)
+
+    warnings = []
+    if any(s["gm_t_m"] <= 0 for s in steps):
+        warnings.append("GM <= 0 at one or more fill steps")
+    if any(t["inertia"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+        warnings.append("free-surface inertia not given for a part-filled tank: "
+                        "its free-surface correction is not included")
+    result = {
+        "tool": "ballast_list_trim", "steps": steps,
+        "tanks": [t["name"] for t in parsed],
+        "assumptions": [
+            "hydrostatics are for the condition with the tank set empty",
+            "KM_T, LCF, MCT and TPM held at the reference draft (small-weight method)",
+            "tank centroids fixed at the given points; no shift with fill level",
+            "longitudinal free-surface effect on trim not included",
+            "trim + by the stern, list + to starboard, x from the aft perpendicular",
+        ],
+        "warnings": warnings, "references": list(LIST_TRIM_REFERENCES),
+    }
     json.dumps(result, allow_nan=False)
     return result
 
