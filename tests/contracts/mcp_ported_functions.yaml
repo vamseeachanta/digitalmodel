@@ -225,6 +225,22 @@ functions:
     expected: 685742.3103529518
     source: hand, Archimedes on annular steel, oil contents and displaced water gives w = 1142.904 N/m for the 0.27305 m x 0.020244 m casing with 0.1143 m x 0.00688 m tubing; base tension = (TF - 1) w L = 0.4 x 1142.904 x 1500 = 685742.310 N (tests/subsea/riser/test_ttr_screening.py CASE and test_tension_factor_and_effective_tension_chain; aceengineer-website#536)
 
+  - path: digitalmodel.drilling_riser.riser_response.solve_static_response
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, top_offset_m, tension_n, ei_nm2, current_load_n_per_m, n_nodes, bottom_tension_n, small_angle_limit_deg, constant_tension]
+    output: angle_lower_rad
+    expected: 0.059
+    source: hand, constant-tension closed form of the module docstring, L = 1000 m, X = 10 m, T = 1e6 N, EI = 1e8 N.m2, w = 100 N/m; k = sqrt(T/EI) = 0.1 /m, C = EI w / T^2 = 0.01 m, exp(-kL) below 1e-43, so y'(0) = X/L + w L/(2T) - k C = 0.01 + 0.05 - 0.001 = 0.059 rad (aceengineer-website#536)
+
+  - path: digitalmodel.drilling_riser.riser_response_base_spring.solve_static_response_base_spring
+    tool: ttr_static_screen
+    tool_file: mcp-server/tools/ttr-static-screen.js
+    parameters: [length_m, top_offset_m, tension_n, bottom_tension_n, ei_nm2, line_load_n_per_m, base_rotational_stiffness_nm_per_rad, n_nodes, small_angle_limit_deg]
+    output: return
+    expected: 573230.9180243472
+    source: engine output on main abcb2566, lower-end moment M(0) for L = 1000 m, X = 10 m, Tt = 1.2e6 N, Tb = 0.8e6 N, EI = 1e8 N.m2, w = 100 N/m, k_theta = 1e8 N.m/rad. A closed form for a spring base under varying tension is not established; the reference call also checks M(0) = k_theta y'(0) = 1e8 x 0.00573231 rad and that k_theta = 0 gives the pinned angle of solve_static_response, 0.0688549 rad (aceengineer-website#536)
+
   - path: digitalmodel.structural.stress.hole_stress_concentration.hole_stress_concentration
     tool: hole_stress_concentration
     tool_file: mcp-server/tools/hole-stress-concentration.js
