@@ -74,6 +74,10 @@ section. The source's target segment lengths along the flowline run (80 ft
 on both semisubmersible lines; 40 ft then 80 ft on the spar line) are not held;
 the modular writer uses the caller's segment length.
 
-Not established: published field SCR configurations, TLP and FPSO hosts, site
-touchdown soil, and cited ranges for parametric studies. Study axes passed to
+Published case-study design bases (two semisubmersible, one FPSO; water
+depth, OD and wall only) are in `data/scr_design_bases/`, and
+`scr_cases.cited_design_basis_ranges` reads cited ranges from them.
+
+Not established: as-built field SCR configurations, TLP hosts, site touchdown
+soil, and cited ranges wider than those design bases. Study axes passed to
 the generator are the caller's and are recorded in each case's `parameters`.

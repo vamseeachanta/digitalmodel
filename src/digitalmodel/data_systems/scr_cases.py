@@ -59,8 +59,14 @@ which the General line type uses for drag and buoyancy; ``EA`` and ``EI``
 are the steel section, with the steel OD and bore as stress diameters; Cdn
 and Cdz are the source values (1.6 and 0.25).
 
-Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the source's
+``cited_design_basis_ranges`` reads cited parametric ranges (water depth, OD,
+wall, OD over wall, host types) from the published case-study design bases in
+``data/scr_design_bases`` (a 2008 JIP report to the US MMS: two semisubmersible
+and one FPSO case). Those rows hold no line length, coating, material or
+soil, so they are not expanded into case specs.
+
+Not covered (see #7289): as-built field configurations, TLP hosts,
+site soil, ranges wider than those design bases, and in the modular writer the source's
 segment lengths along the straked, riser pipe and flowline runs,
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
@@ -399,4 +405,32 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         "load_case": {"name": "regular_wave", "type": "dynamic"},
         "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
         "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
+    }
+
+
+def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Cited ranges over published SCR design-basis rows (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_design_bases`.
+    Each range is ``(minimum, maximum)`` over the rows: ``water_depth_m``,
+    ``od_m``, ``wall_thickness_m`` and ``od_over_wall`` (OD / wall, per row).
+    ``host_types`` is the sorted tuple of distinct hosts and ``row_count`` the
+    number of rows. A study axis outside these ranges is the caller's, not a
+    cited value. The rows are not changed.
+    """
+    rows = list(rows)
+    if not rows:
+        raise ValueError("cited_design_basis_ranges needs at least one row")
+
+    def span(values: list[float]) -> tuple[float, float]:
+        return (min(values), max(values))
+
+    return {
+        "water_depth_m": span([float(r["water_depth_m"]) for r in rows]),
+        "od_m": span([float(r["od_m"]) for r in rows]),
+        "wall_thickness_m": span([float(r["wall_thickness_m"]) for r in rows]),
+        "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in rows]),
+        "host_types": tuple(sorted({r["host_type"] for r in rows})),
+        "row_count": len(rows),
     }
