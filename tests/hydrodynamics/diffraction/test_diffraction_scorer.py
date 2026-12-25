@@ -740,3 +740,197 @@ def test_empty_criteria_mapping_is_checked_not_replaced_by_defaults(call):
     with pytest.raises(ValueError):
         getattr(ds, call)(*([[a, b]] if call == "score" else [a, b]), {})
     assert getattr(ds, call)(*([[a, b]] if call == "score" else [a, b]), None)
+
+# ---------------------------------------------------------------------------
+# After-merge read of #5912 (the second reader, 24 Dec 2026)
+# ---------------------------------------------------------------------------
+from decimal import Decimal  # noqa: E402
+
+_K = range(1, 2001)
+
+
+def _one_period(solver: str, value: float, cog_z: float = -1.0, period: float = 2.0) -> dict:
+    """A one-period, one-heading result whose every dimensionless quantity is ``value``."""
+    return {"solver": solver, "periods_s": [period], "headings_deg": [0.0],
+            "cog_m": [0.0, 0.0, cog_z], "hydrostatics": {"C33": value},
+            "added_mass": {"heave": [value]}, "damping": {"heave": [value]},
+            "excitation": {"heave": [[value]]}, "rao": {"heave": [[value]]},
+            "natural_periods_s": {"heave": value}}
+
+
+def _fails(rows, criterion: str) -> int:
+    return sum(r["verdict"] == "fail" for r in rows if r["criterion"] == criterion)
+
+
+@pytest.mark.parametrize("criterion", ["hydrostatics", "natural_period", "added_mass", "damping",
+                                       "excitation", "rao", "rao_peak_amplitude"])
+def test_a_difference_exactly_on_a_relative_limit_passes(criterion):
+    """Point 1: k/100 against k/100 x (1 - limit), both from decimal strings, sits on the limit.
+
+    On main 940 of 2000 failed at 5 % and 961 of 2000 at 2 % (float rounding put the
+    difference a few ulp above the limit).
+    """
+    limit = Decimal(str(CRITERIA["by_id"][criterion]["limit"]))
+    failed = [k for k in _K
+              if _fails(ds.compare_pair(_one_period("a", float(Decimal(k) / 100)),
+                                        _one_period("b", float(Decimal(k) / 100 * (1 - limit))),
+                                        CRITERIA), criterion)]
+    assert len(failed) == 0, f"{len(failed)} of {len(_K)} exact-limit cases fail, first k = {failed[:3]}"
+
+
+@pytest.mark.parametrize("criterion", ["hydrostatics", "natural_period", "damping", "rao"])
+def test_a_difference_just_above_a_relative_limit_still_fails(criterion):
+    """The slack covers rounding only: 1e-6 of the limit above it fails for every k."""
+    limit = Decimal(str(CRITERIA["by_id"][criterion]["limit"])) * (1 + Decimal("1e-6"))
+    passed = [k for k in _K
+              if not _fails(ds.compare_pair(_one_period("a", float(Decimal(k) / 100)),
+                                            _one_period("b", float(Decimal(k) / 100 * (1 - limit))),
+                                            CRITERIA), criterion)]
+    assert passed == []
+
+
+def test_mesh_convergence_exactly_on_its_limit_passes():
+    limit = Decimal(str(CRITERIA["by_id"]["mesh_convergence"]["limit"]))
+    failed = []
+    for k in _K:
+        coarse = _one_period("a", float(Decimal(k) / 100)) | {"mesh": {"label": "c", "panels": 400}}
+        fine = _one_period("a", float(Decimal(k) / 100 * (1 - limit))) | {"mesh": {"label": "f", "panels": 900}}
+        if _fails(ds.mesh_convergence(coarse, fine, CRITERIA), "mesh_convergence"):
+            failed.append(k)
+    assert len(failed) == 0, f"{len(failed)} of {len(_K)} exact-limit cases fail"
+
+
+@pytest.mark.parametrize("step, verdict", [("0.001", "pass"), ("0.001000001", "fail")])
+def test_cog_exactly_one_millimetre_apart_passes(step, verdict):
+    """Point 1: k mm against k + 1 mm. On main 1460 of 2000 failed."""
+    got = {k: {r["verdict"] for r in ds.compare_pair(
+        _one_period("a", 1.0, cog_z=float(Decimal(k) / 1000)),
+        _one_period("b", 1.0, cog_z=float(Decimal(k) / 1000 + Decimal(step))), CRITERIA)
+        if r["criterion"] == "cog"} for k in _K}
+    assert [k for k, v in got.items() if v != {verdict}] == []
+
+
+@pytest.mark.parametrize("step, verdict", [("1e-6", "pass"), ("1.000001e-6", "fail")])
+def test_period_grid_exactly_one_micro_second_apart_passes(step, verdict):
+    """Point 1: T against T + 1e-6 s. On main 1219 of 2000 failed."""
+    bad = [k for k in _K
+           if {r["verdict"] for r in ds.compare_pair(
+               _one_period("a", 1.0, period=float(Decimal(k) / 100)),
+               _one_period("b", 1.0, period=float(Decimal(k) / 100 + Decimal(step))), CRITERIA)
+               if r["quantity"] == "periods_s"} != {verdict}]
+    assert bad == []
+
+
+@pytest.mark.parametrize("itype", [int, np.int32, np.int64])
+def test_integer_headings_against_headings_one_micro_degree_off_pass(itype):
+    """Absolute limits scale the rounding slack by the magnitude compared (359 deg here)."""
+    headings = list(range(0, 360))
+    a = _one_period("a", 1.0) | {"headings_deg": [itype(h) for h in headings]}
+    b = _one_period("b", 1.0) | {"headings_deg": [float(Decimal(h) + Decimal("1e-6")) for h in headings]}
+    for x in (a, b):
+        x["excitation"] = {"heave": [[1.0]] * 360}
+        x["rao"] = {"heave": [[1.0]] * 360}
+    rows = [r for r in ds.compare_pair(a, b, CRITERIA) if r["quantity"] == "headings_deg"]
+    assert [r["verdict"] for r in rows] == ["pass"]
+
+
+@pytest.mark.parametrize("a, b, criterion, verdict", [
+    # The second reader's three repro cases.
+    (1.00, 0.95, "damping", "pass"),
+    (1.00, 0.98, "hydrostatics", "pass"),
+    # The agreement band has the same rounding: 1.00 vs 0.99 is exactly 1 %.
+    (1.00, 0.99, "damping", "agree"),
+    (1.00, 0.99, "hydrostatics", "agree"),
+    (1.00, 0.9499, "damping", "fail"),
+    (np.float64(1.0), np.float64(0.95), "damping", "pass"),
+    (np.int64(100), np.int64(95), "damping", "pass"),
+    (1.00, math.nan, "damping", "fail"),
+    (math.nan, math.nan, "hydrostatics", "fail"),
+])
+def test_named_limit_cases(a, b, criterion, verdict):
+    assert _verdicts(_one_period("a", a), _one_period("b", b), criterion) == {verdict}
+
+
+def test_cog_repro_case_passes():
+    """0.009 m against 0.010 m: 0.0010000000000000009 against 0.001 failed on main."""
+    assert _verdicts(_one_period("a", 1.0, cog_z=0.009), _one_period("b", 1.0, cog_z=0.010), "cog") == {"pass"}
+
+
+def test_fully_missing_blocks_are_still_not_compared():
+    a, b = _one_period("a", 1.0), _one_period("b", 0.95)
+    for block in ("damping", "hydrostatics", "natural_periods_s", "cog_m"):
+        del a[block], b[block]
+    rows = ds.compare_pair(a, b, CRITERIA)
+    assert not [r for r in rows if r["criterion"] in ("damping", "hydrostatics", "natural_period")]
+    assert [r["verdict"] for r in rows if r["criterion"] == "cog"] == ["not_compared"]
+
+
+_YAML_1_1_NUMBERS = {
+    # The second reader's cases: PyYAML (YAML 1.1) reads each as a number; YAML 1.2 does not.
+    "sexagesimal time": "12:30:00",   # 45000
+    "sexagesimal minutes": "1:00",    # 60
+    "underscore integer": "1_0",      # 10
+    "sexagesimal float": "1:30.5",    # 90.5
+    "underscore float": "0.0_5",      # 0.05 in YAML 1.1, a string in 1.2
+    "leading-zero octal": "010",      # 8 in YAML 1.1, 10 in 1.2
+    "binary": "0b1",                  # 1 in YAML 1.1, a string in 1.2
+}
+
+
+@pytest.mark.parametrize("case", sorted(_YAML_1_1_NUMBERS))
+@pytest.mark.parametrize("criterion", ["damping", "cog", "grid_identical"])
+def test_load_criteria_rejects_yaml_1_1_only_numbers(tmp_path, case, criterion):
+    """Point 2: ``limit: 12:30:00`` loaded as 45000 and turned the committed damping fail into a pass."""
+    old = {"damping": _DAMPING_LIMIT, "cog": "limit: 0.001 ", "grid_identical": "limit: 1.0e-6 "}[criterion]
+    new = (old.replace("0.05", _YAML_1_1_NUMBERS[case]) if criterion == "damping"
+           else f"limit: {_YAML_1_1_NUMBERS[case]} ")
+    path = _criteria_copy(tmp_path, old, new)
+    with pytest.raises(ValueError, match="YAML 1.2"):
+        ds.load_criteria(path)
+
+
+@pytest.mark.parametrize("text", ["5", "0x1", "1", "1.0", "1.5"])
+def test_load_criteria_rejects_a_fractional_limit_of_one_or_more(tmp_path, text):
+    """Point 2: ``limit: 5`` (meant as 5 %) and ``0x1`` loaded as 500 % and 100 % and passed the fail."""
+    path = _criteria_copy(tmp_path, _DAMPING_LIMIT, _DAMPING_LIMIT.replace("0.05", text))
+    with pytest.raises(ValueError, match="fraction"):
+        ds.load_criteria(path)
+
+
+@pytest.mark.parametrize("bad", [5, 1, 1.0, np.int64(5), np.float64(1.0), 45000])
+@pytest.mark.parametrize("criterion", ["damping", "hydrostatics", "natural_period", "rao_peak_amplitude",
+                                       "mesh_convergence"])
+def test_fractional_limit_of_one_or_more_handed_in_directly_is_rejected(bad, criterion):
+    criteria = copy.deepcopy(CRITERIA)
+    criteria["by_id"][criterion]["limit"] = bad
+    with pytest.raises(ValueError, match="fraction"):
+        ds.score([_load("analytical"), _load("capytaine_fine")], criteria)
+
+
+@pytest.mark.parametrize("bad", [1, 1.0, np.int64(2)])
+def test_agreement_band_of_one_or_more_is_rejected(bad):
+    criteria = copy.deepcopy(CRITERIA)
+    criteria["agreement_band"] = bad
+    with pytest.raises(ValueError, match="agreement_band"):
+        ds.compare_pair(_result("a"), _result("b"), criteria)
+
+
+@pytest.mark.parametrize("good", [0, 0.0, 0.999, np.float64(0.05), np.float32(0.05)])
+def test_fractional_limits_below_one_are_accepted(good):
+    criteria = copy.deepcopy(CRITERIA)
+    criteria["by_id"]["damping"]["limit"] = good
+    assert ds.compare_pair(_result("a"), _result("b"), criteria)
+
+
+@pytest.mark.parametrize("text, value", [("0.05", 0.05), ("+0.05", 0.05), (".05", 0.05),
+                                         ("5.0e-2", 0.05), ("0", 0), ("0x0", 0)])
+def test_load_criteria_accepts_yaml_1_2_numbers(tmp_path, text, value):
+    path = _criteria_copy(tmp_path, _DAMPING_LIMIT, _DAMPING_LIMIT.replace("0.05", text))
+    assert ds.load_criteria(path)["by_id"]["damping"]["limit"] == value
+
+
+def test_committed_criteria_and_scores_are_unchanged_by_the_slack():
+    """5.00793 % is 1.6e-3 relative above 5 %, far beyond the 1e-9 slack: the fail stands."""
+    out = ds.score([_load("analytical"), _load("capytaine_fine")], CRITERIA)
+    row = _by(out["rows"], "analytical vs capytaine[fine]", "damping.heave", "damping")
+    assert round(row["difference"], 7) == 0.0500793 and row["verdict"] == "fail"
