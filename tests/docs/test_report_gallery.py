@@ -18,6 +18,8 @@ MKDOCS = REPO_ROOT / "mkdocs.yml"
 
 # Pages under docs/api that the gallery does not list, each with its reason.
 EXCLUDED = {
+    "artificial-lift/dynacard-troubleshooting.html": "shows anonymised field measurements, not public data",
+    "ffs/riser-joint-acceptance-explorer.html": "shows anonymised field measurements, not public data",
     "capabilities/index.html": "redirect to the canonical capabilities site, not a report",
     "ffs/build-wave-2026-07.html": "project status record, not an analysis",
     "ffs/ffs-readiness.html": "review evidence record, not an analysis",
@@ -89,3 +91,20 @@ def test_unlisted_page_is_reported(tmp_path: Path) -> None:
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "new.html").write_text("<html></html>", encoding="utf-8")
     assert published_pages(tmp_path) == {"sub/new.html"}
+
+
+# The gallery states that every listed page is built from public data, published
+# benchmarks or synthetic inputs. A page that says it shows anonymised real
+# measurements contradicts that sentence, so it must not be listed (#7023 read).
+_ANONYMISED = re.compile(r"anonymi[sz]", re.IGNORECASE)
+
+
+def test_no_listed_page_shows_anonymised_field_data() -> None:
+    listed = gallery_links(GALLERY.read_text(encoding="utf-8"))
+    flagged = sorted(
+        t
+        for t in listed
+        if t.endswith(".html")
+        and _ANONYMISED.search((DOCS_API / t).read_text(encoding="utf-8", errors="replace"))
+    )
+    assert not flagged, f"gallery lists pages that show anonymised field data: {flagged}"

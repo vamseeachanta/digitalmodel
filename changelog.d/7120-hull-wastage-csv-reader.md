@@ -1,0 +1,1 @@
+- Refuse a hull wastage element ID with surrounding whitespace in `read_elements_csv` and `assess`: `plate` and ` plate` were screened as two elements (finding F6). The module report gains revision D, the `tm_csv.py` CSV reader worked on a one-row file with four refusals (part of #7120).

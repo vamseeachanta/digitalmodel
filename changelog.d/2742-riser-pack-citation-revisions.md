@@ -1,0 +1,1 @@
+- riser_database: the knowledge-pack self-check (RDB-11) now resolves each line citation at the revision the pack names for it, from a recorded fixture so it runs in CI; six citations are marked with their revision and the RDB-07 stack-up range is restored to the code pin (follow-up to #6729).
