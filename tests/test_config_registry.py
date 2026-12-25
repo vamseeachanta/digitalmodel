@@ -25,6 +25,9 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 import yaml
 import json
+import datetime
+
+import numpy as np
 
 # Import will fail initially (TDD - tests first!)
 try:
@@ -465,6 +468,60 @@ class TestLRUCaching:
         # First config should have been evicted
         config1_again = registry.get_config("mooring")
         assert config1 is not config1_again  # Cache miss, new object
+
+    def test_cache_evicts_least_recently_used(self, cache_config_dir):
+        """A cache hit makes a config recent, so the eviction takes the other one."""
+        (cache_config_dir / "config2.yml").write_text(yaml.dump({"default": {}}))
+        (cache_config_dir / "config3.yml").write_text(yaml.dump({"default": {}}))
+        registry = ConfigRegistry(
+            config_base_path=cache_config_dir.parent.parent, cache_maxsize=2
+        )
+
+        mooring = registry.get_config("mooring")
+        config2 = registry.get_config("config2")
+        assert registry.get_config("mooring") is mooring  # hit: mooring is now recent
+        registry.get_config("config3")  # full: evicts config2, the least recent
+
+        assert registry.get_config("mooring") is mooring
+        assert registry.get_config("config2") is not config2
+
+    @pytest.mark.parametrize("size", [1, 2.0, np.int32(3), np.int64(2)])
+    def test_cache_maxsize_accepts_whole_positive_numbers(self, cache_config_dir, size):
+        registry = ConfigRegistry(
+            config_base_path=cache_config_dir.parent.parent, cache_maxsize=size
+        )
+        assert registry._cache_maxsize == int(size)
+        assert type(registry._cache_maxsize) is int
+        assert registry.get_config("mooring") is registry.get_config("mooring")
+
+    @pytest.mark.parametrize(
+        "size",
+        [
+            0, -1, 2.5, float("nan"), float("inf"), True, np.bool_(True),
+            None, "2", 2 + 0j, np.ma.masked,
+            datetime.timedelta(seconds=2), datetime.datetime(2026, 1, 1),
+        ],
+    )
+    def test_cache_maxsize_refuses_bad_values(self, cache_config_dir, size):
+        with pytest.raises((TypeError, ValueError), match="cache_maxsize"):
+            ConfigRegistry(
+                config_base_path=cache_config_dir.parent.parent, cache_maxsize=size
+            )
+
+    @pytest.mark.parametrize("flag", [1, "true", float("nan"), np.int32(1)])
+    def test_hot_reload_enabled_refuses_non_booleans(self, cache_config_dir, flag):
+        with pytest.raises(TypeError, match="hot_reload_enabled"):
+            ConfigRegistry(
+                config_base_path=cache_config_dir.parent.parent,
+                hot_reload_enabled=flag,
+            )
+
+    @pytest.mark.parametrize("flag", [True, False, np.bool_(True), None])
+    def test_hot_reload_enabled_accepts_booleans(self, cache_config_dir, flag):
+        registry = ConfigRegistry(
+            config_base_path=cache_config_dir.parent.parent, hot_reload_enabled=flag
+        )
+        assert type(registry.hot_reload_enabled) is bool
 
 
 class TestHotReload:

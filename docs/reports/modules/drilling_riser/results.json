@@ -1,0 +1,113 @@
+{
+  "inputs": {
+    "barlow": {
+      "design_pressure_mpa": 10.0,
+      "od_mm": 533.4,
+      "smys_mpa": 552.0
+    },
+    "depth_share": 0.5,
+    "mud_sweep_kn_m3": [
+      10.05,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0
+    ],
+    "rig": {
+      "n_tension_wires": null,
+      "n_tensioners": 6,
+      "rig_ref": "synthetic",
+      "tensioner_capacity_basis": "per_unit",
+      "tensioner_capacity_kips": 150.0,
+      "tensioner_type": "direct-acting"
+    },
+    "slip_ring": {
+      "buoyancy_uplift_kn": 1500.0,
+      "internal_area_m2": 0.18,
+      "mud_column_m": 1500.0,
+      "mud_density_kn_m3": 15.0,
+      "seawater_column_m": 1500.0,
+      "seawater_density_kn_m3": 10.05,
+      "submerged_weight_kn": 2000.0
+    },
+    "tensioners": {
+      "efficiency": 0.9,
+      "fleet_angle_factor": 1.0,
+      "n_fail": 1,
+      "n_units": 6
+    }
+  },
+  "mud_sweep": [
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 10.05,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 880.0,
+      "t_srmin_kn": 660.0,
+      "utilization": 0.2637759223539603,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 12.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 1581.9999999999993,
+      "t_srmin_kn": 1186.4999999999995,
+      "utilization": 0.47419716950450574,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 14.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 2301.999999999999,
+      "t_srmin_kn": 1726.4999999999995,
+      "utilization": 0.690013833248655,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 16.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 3021.999999999999,
+      "t_srmin_kn": 2266.4999999999995,
+      "utilization": 0.9058304969928044,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 18.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 3741.999999999999,
+      "t_srmin_kn": 2806.4999999999995,
+      "utilization": 1.1216471607369538,
+      "verdict": "EXCEEDS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 20.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 4461.999999999999,
+      "t_srmin_kn": 3346.4999999999995,
+      "utilization": 1.337463824481103,
+      "verdict": "EXCEEDS"
+    }
+  ],
+  "worked": {
+    "barlow_wall_mm": 7.247282608695652,
+    "capacity_kn": 3336.165,
+    "effective_tension_kn": 2411.999999999999,
+    "f1_negative_demand": "ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0",
+    "f1_negative_n_fail": "ValueError: n_fail must be >= 0, got -1",
+    "f2_fractional_n_fail": "ValueError: n_fail must be a whole number, got 1.5",
+    "f3_depth_share_1_5_kn": -200.0,
+    "flat_screen_kn": 625.0,
+    "net_submerged_kn": 500.0,
+    "system_factor": 1.3333333333333333,
+    "t_min_kn": 2661.999999999999,
+    "t_srmin_kn": 1996.4999999999995,
+    "utilization": 0.7979221651207297,
+    "verdict": "PASS"
+  }
+}

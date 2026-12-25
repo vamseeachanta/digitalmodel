@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the tension core of drilling_riser (stackup and assembly): code review, hand-calculated slip-ring and minimum top tension with one tensioner lost, rig capability check and a mud-weight sweep. check_rig_capability counted a negative failure count as extra surviving units (7 of 6 installed) and read PASS; it now refuses a negative, fractional or non-finite count and a negative or non-finite demand. tensioner_system_factor truncated 1.5 failed units to 1; it now refuses a count with a fraction.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
