@@ -20,7 +20,7 @@ CHANGES = [{
         "Initial module report: public API inventory, a synthetic harmonic "
         "decline with a persistent 20 % shortfall worked by hand through "
         "candidate screen, gap uplift and constant-uplift economics, and the "
-        "coiled-tubing reference envelope as cited in the module. "
+        "coiled-tubing reference duration as cited in the module. "
         "screen_economics now refuses a boolean or text net price (F1: True "
         "was read as 1 USD/bbl and '50' as 50 USD/bbl)."
     ),
@@ -123,9 +123,6 @@ def calculate():
             "pays_out_in_all_cases": econ.pays_out_in_all_cases},
         "coiled_tubing_reference": {
             "duration_days": [ref.duration_days.low, ref.duration_days.high],
-            "day_rate_usd": [ref.day_rate_usd.low, ref.day_rate_usd.high],
-            "unit_hire_sensitivity_usd": [ref.unit_hire_sensitivity_usd.low,
-                                          ref.unit_hire_sensitivity_usd.high],
             "readiness": ref.duration_readiness, "sources": list(ref.sources)},
         "sand_options_subsea": [{"method": o.method.value, "purpose": o.purpose,
                                  "access": [a.value for a in o.access_classes]} for o in options],
@@ -167,7 +164,7 @@ def render(data):
     econ_inputs = (
         f"<tr><td>Baseline (no-job) rate</td><td>{ECONOMICS['baseline_bopd']:.1f} bbl/day</td><td>[H]</td></tr>"
         f"<tr><td>Direct job cost</td><td>{ECONOMICS['cost_usd'][0]:,.0f} to {ECONOMICS['cost_usd'][1]:,.0f} USD</td><td>[H]</td></tr>"
-        f"<tr><td>Outage duration</td><td>{ECONOMICS['duration_days'][0]:.0f} to {ECONOMICS['duration_days'][1]:.0f} day</td><td>[H]; equal to the coiled-tubing envelope of Table 6</td></tr>"
+        f"<tr><td>Outage duration</td><td>{ECONOMICS['duration_days'][0]:.0f} to {ECONOMICS['duration_days'][1]:.0f} day</td><td>[H]; equal to the coiled-tubing reference duration of section 5</td></tr>"
         f"<tr><td>Net price</td><td>{ECONOMICS['net_price_usd_per_bbl']:.2f} USD/bbl</td><td>[H]; not a market price</td></tr>"
         f"<tr><td>Horizon</td><td>{ECONOMICS['horizon_days']:.0f} day</td><td>[H]</td></tr>"
         f"<tr><td>Recovery fraction of the gap</td><td>{RECOVERY[0]:.2f} to {RECOVERY[1]:.2f}</td><td>[H]</td></tr>")
@@ -214,7 +211,7 @@ nav a {{ margin-right: 1em; }}
 <p>Fit, harmonic (b = 1): q(300) = 1000 / (1 + 0.002 × 300) = 625.000; q(400) = 1000 / 1.8 = 555.556; q(500) = 1000 / 2.0 = 500.000 bbl/day. Criterion limits q (1 − 0.15): 531.250, 472.222, 425.000 bbl/day. The measured 500, 440 and 400 are each below their limit, the gaps of 100 days are within 120, and the last point is 10 days old (within 30), so the result is a persistent shortfall. Latest shortfall 1 − 400 / 500 = 0.200 [H].</p>
 <p>Uplift: gap 500 − 400 = 100 bbl/day; × 0.5 to 1.0 = 50 to 100 bbl/day [H].</p>
 <p>Economics, H = 365 day, q0 = 400 bbl/day, p = 50 USD/bbl. Deferred oil 400 × 4 = 1,600 to 400 × 14 = 5,600 bbl. Incremental oil: least is u = 50, d = 14: 50 × 351 − 5,600 = 11,950 bbl; most is u = 100, d = 4: 100 × 361 − 1,600 = 34,500 bbl. Net cash: least 50 × 11,950 − 500,000 = 97,500 USD; most 50 × 34,500 − 300,000 = 1,425,000 USD. Payback after restart: shortest (300,000 + 50 × 400 × 4) / (50 × 100) = 76 day; longest (500,000 + 50 × 400 × 14) / (50 × 50) = 312 day. From job start: 80 to 326 day, below the 365-day horizon, so every case pays out [H].</p>
-<p>Reference envelope for coiled tubing, as cited in the module: duration 4 to 14 day (RPSEA Task 2 (2010) Table 6, sand wash 4 d; IATMI22-187 Table 1, 14 d) and unit day rate 12,000 to 25,000 USD/day (Beyond Petroleum Equipment, 23 July 2026, Table 1, US onshore) [S]. The unit-hire sensitivity is 4 × 12,000 = 48,000 to 14 × 25,000 = 350,000 USD. It is a sensitivity envelope of differently scoped sources, not a job cost [S].</p>
+<p>Reference envelope for coiled tubing, as cited in the module: duration 4 to 14 day (RPSEA Task 2 (2010) Table 6, sand wash 4 d; IATMI22-187 Table 1, 14 d) [S]. <code>reference_estimate</code> also returns a cited US-onshore unit day-rate band and a unit-hire sensitivity (duration × rate at the band ends). This report does not reproduce those vendor prices; they are in the module source with their citation [S].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_intervention_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5. It shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/well/intervention/test_review_7995.py</code> holds the F1 counterexamples [T]. The comparator class is closed-form hand calculation. The module has no measured-production or independent economic-tool comparison.</p>
 <h2 id="s7">7. Results</h2>
@@ -222,7 +219,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 5. Uplift and economics bounds from the public API. Pays out in all cases: {'yes' if e['pays_out_in_all_cases'] else 'no'}.</p>
 <table><thead><tr><th>Method</th><th>Purpose</th><th>Subsea access classes</th></tr></thead><tbody>{option_rows}</tbody></table>
 <p class="caption">Table 6. <code>method_options(Problem.SAND, subsea=True)</code>. These are screening associations; the module does not rank them by efficacy.</p>
-<p>Coiled-tubing reference: duration {r['duration_days'][0]:.0f} to {r['duration_days'][1]:.0f} day, day rate {r['day_rate_usd'][0]:,.0f} to {r['day_rate_usd'][1]:,.0f} USD/day, sensitivity {r['unit_hire_sensitivity_usd'][0]:,.0f} to {r['unit_hire_sensitivity_usd'][1]:,.0f} USD, readiness {esc(r['readiness'])}. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>Coiled-tubing reference duration from <code>reference_estimate</code>: {r['duration_days'][0]:.0f} to {r['duration_days'][1]:.0f} day, readiness {esc(r['readiness'])}; the rate band is not reproduced here. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>screen_economics</code> converted the net price with <code>float()</code>, which accepts <code>True</code> (1.0), <code>False</code> (0.0) and numeric text. A boolean or non-real value now raises ValueError. NumPy reals are still accepted [S, T].</li>
@@ -253,7 +250,8 @@ README = """# Well intervention module report
 The [module report](index.html) reviews `src/digitalmodel/well/intervention`.
 It works one synthetic harmonic decline with a persistent 20 % shortfall by
 hand, through the candidate screen, gap uplift and undiscounted economics, plus
-the coiled-tubing reference envelope cited in the module. It records one fixed
+the coiled-tubing reference duration cited in the module; vendor prices are
+not reproduced. It records one fixed
 defect (a boolean or text net price) and four open findings.
 
 Rebuild from the repository root:

@@ -1,6 +1,6 @@
 [
   {
-    "change": "Initial module report: public API inventory, a synthetic harmonic decline with a persistent 20 % shortfall worked by hand through candidate screen, gap uplift and constant-uplift economics, and the coiled-tubing reference envelope as cited in the module. screen_economics now refuses a boolean or text net price (F1: True was read as 1 USD/bbl and '50' as 50 USD/bbl).",
+    "change": "Initial module report: public API inventory, a synthetic harmonic decline with a persistent 20 % shortfall worked by hand through candidate screen, gap uplift and constant-uplift economics, and the coiled-tubing reference duration as cited in the module. screen_economics now refuses a boolean or text net price (F1: True was read as 1 USD/bbl and '50' as 50 USD/bbl).",
     "date": "2026-12-25",
     "revision": "A"
   }

@@ -3,7 +3,8 @@
 The [module report](index.html) reviews `src/digitalmodel/well/intervention`.
 It works one synthetic harmonic decline with a persistent 20 % shortfall by
 hand, through the candidate screen, gap uplift and undiscounted economics, plus
-the coiled-tubing reference envelope cited in the module. It records one fixed
+the coiled-tubing reference duration cited in the module; vendor prices are
+not reproduced. It records one fixed
 defect (a boolean or text net price) and four open findings.
 
 Rebuild from the repository root:

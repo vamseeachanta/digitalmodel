@@ -51,9 +51,9 @@ def assert_oracle(data):
         close(e[key][1], high)
     assert e["pays_out_in_all_cases"] is True
     r = data["coiled_tubing_reference"]
-    assert r["duration_days"] == [4.0, 14.0] and r["day_rate_usd"] == [12000.0, 25000.0]
-    close(r["unit_hire_sensitivity_usd"][0], 4 * 12000.0)
-    close(r["unit_hire_sensitivity_usd"][1], 14 * 25000.0)
+    assert r["duration_days"] == [4.0, 14.0]
+    # Vendor prices stay out of the published artifacts (AGENTS.md repo rules).
+    assert "day_rate_usd" not in r and "unit_hire_sensitivity_usd" not in r
     assert [o["method"] for o in data["sand_options_subsea"]] == ["slickline", "e_line", "coiled_tubing"]
 
 

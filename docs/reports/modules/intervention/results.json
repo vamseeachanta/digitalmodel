@@ -7,10 +7,6 @@
     "shortfall_fraction": 0.19999999999999996
   },
   "coiled_tubing_reference": {
-    "day_rate_usd": [
-      12000.0,
-      25000.0
-    ],
     "duration_days": [
       4.0,
       14.0
@@ -20,10 +16,6 @@
       "https://edx.netl.doe.gov/dataset/coiled-tubing-drilling-and-intervention-systems-using-cost-effective-vessel/resource/7268bc40-e7ec-4743-9b39-012b107490f0/download",
       "https://journal.iatmi.or.id/index.php/ojs/article/download/309/316",
       "https://www.sdbeyondpetro.com/workover-rigs-explained-types-uses-buyer-s-guide-2026"
-    ],
-    "unit_hire_sensitivity_usd": [
-      48000.0,
-      350000.0
     ]
   },
   "economics": {
