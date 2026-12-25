@@ -550,3 +550,30 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 2
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7322: the pipe-soil seabeds are a Soil register row; each parameter id resolves to a source locator.
+def test_pipe_soil_seabeds_are_registered_with_resolved_parameter_ids(builder):
+    path = "data/pipe_soil/data.json"
+    seabeds = json.loads((ROOT / path).read_text(encoding="utf-8"))["seabeds"]
+    sources = yaml.safe_load((ROOT / "data/pipe_soil/sources.yml").read_text(encoding="utf-8"))["sources"]
+    located = {pid for source in sources.values() for pid in source["locators"]}
+    assert {pid for row in seabeds for pid in row["parameters"].values()} <= located
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "seabeds"
+    # gom_generic_nc_clay, onsoy_soft_clay and oysand_sandy_silt.
+    assert row["count"] == len(seabeds) == 3
+    assert row["status"] == "populated"
+    assert row["provenance"] == "parameter ids per row resolved to locators in sources.yml"
+
+
+def test_pipe_soil_unresolved_parameter_id_stops_generation(builder, inputs):
+    path = inputs / "data/pipe_soil/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["seabeds"][0]["parameters"]["su_mudline_pa"] = "P99"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="P99"):
+        builder.build_register(inputs)
