@@ -28,7 +28,8 @@
   "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
   "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
   "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
-  "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)"
+  "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
+  "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)"
  },
  "records": [
   {
@@ -199,6 +200,15 @@
       0.7
      ]
     }
+   },
+   "flowline_section": {
+    "end": "B",
+    "line_type": "Flowline",
+    "length_m": 426.72,
+    "od_m": 0.231775,
+    "id_m": 0.1905254,
+    "coating_thickness_m": 0.005999988,
+    "coating_density_kg_per_m3": 922.663490340104
    }
   },
   {
@@ -309,6 +319,15 @@
     ],
     "id_m": 0.180975,
     "coating_thickness_m": 0.0
+   },
+   "flowline_section": {
+    "end": "B",
+    "line_type": "Flowline",
+    "length_m": 426.72,
+    "od_m": 0.231775,
+    "id_m": 0.1905254,
+    "coating_thickness_m": 0.005999988,
+    "coating_density_kg_per_m3": 922.663490340104
    }
   },
   {
@@ -469,6 +488,15 @@
       0.7
      ]
     }
+   },
+   "flowline_section": {
+    "end": "B",
+    "line_type": "Flowline",
+    "length_m": 612.648,
+    "od_m": 0.219075,
+    "id_m": 0.187325,
+    "coating_thickness_m": 0.005999988,
+    "coating_density_kg_per_m3": 922.663490340104
    }
   }
  ]

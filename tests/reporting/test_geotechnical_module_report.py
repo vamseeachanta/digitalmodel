@@ -578,3 +578,56 @@ def test_report_records_revision_k_and_f26():
     for marker in ("<b>F26, fixed (revision K).</b>", "Table 4p.", "Table 4q.", "<td>K</td>",
                    "monopile_scour_lateral"):
         assert marker in page
+
+
+def assert_scour_screen_oracle(data):
+    # Revision L, synthetic inputs: tau_cr = theta (rho_s - rho_w) g d50 and
+    # u*_cr = sqrt(tau_cr / rho_w) (USACE HEC-RAS v6.4.1, 2023, eq. 132 and
+    # section 2.13.1); Ucrit = 31.08 sqrt(theta) h^(1/6) d50^(1/3) (FHWA-RD-03-052,
+    # 2005, ch. 5, eq. 3, SI); KC = Uw T / D; m = Uc / (Uc + Uw).
+    ss = data["scour_screen"]
+    mo, pi = ss["inputs"]["motion"], ss["inputs"]["pipeline"]
+    tau = (mo["critical_shields_parameter"] * (mo["sediment_density_kg_m3"] - mo["water_density_kg_m3"])
+           * mo["gravity_ms2"] * mo["sediment_d50_m"])
+    close(tau, 0.14984775)
+    close(ss["motion"]["critical_shear_stress_pa"], tau)
+    close(ss["motion"]["critical_shear_velocity_ms"], math.sqrt(tau / mo["water_density_kg_m3"]))
+    ucr = (31.08 * math.sqrt(pi["critical_shields_parameter"]) * pi["water_depth_m"] ** (1.0 / 6.0)
+           * (pi["sediment_d50_mm"] / 1000.0) ** (1.0 / 3.0))
+    p = ss["pipeline"]
+    close(p["critical_velocity_ms"], ucr)
+    close(p["keulegan_carpenter"], pi["wave_orbital_velocity_ms"] * pi["wave_period_s"] / pi["pipe_od_m"])
+    close(p["current_wave_ratio"], pi["current_velocity_ms"]
+          / (pi["current_velocity_ms"] + pi["wave_orbital_velocity_ms"]))
+    assert p["sediment_motion_status"] == (
+        "AT_OR_ABOVE_THRESHOLD" if pi["current_velocity_ms"] >= ucr else "BELOW_THRESHOLD")
+    assert p["scour_depth_m"] is None and p["status"] == "NOT_EVALUATED"
+    no_flow = ss["no_flow"]
+    assert no_flow["scour_depth_m"] == 0.0 and no_flow["status"] == "NO_FLOW"
+    rf = ss["refusals"]
+    for key in ("pipe diameter True (F27)", "burial ratio True (F27)", "grain size True (F27)",
+                "grain size '0.2' (F27)"):
+        assert rf[key].startswith("ValueError:"), key
+
+
+def test_committed_scour_screen_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_scour_screen_oracle(data)
+
+
+def test_api_replay_scour_screen_matches_hand_values():
+    assert_scour_screen_oracle(builder().calculate())
+
+
+def test_wrong_scour_screen_value_fails_oracle():
+    data = builder().calculate()
+    data["scour_screen"]["pipeline"]["critical_velocity_ms"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_scour_screen_oracle(data)
+
+
+def test_report_records_revision_l_and_f27():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F27, fixed (revision L).</b>", "Table 4r.", "Table 4s.", "<td>L</td>",
+                   "pipeline_scour_depth"):
+        assert marker in page

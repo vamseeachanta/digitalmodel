@@ -68,6 +68,11 @@ def _stiff_over_soft_clay_screen(result):
             result["preload_to_peak_ratio"], result["punch_through_flag"]]
 
 
+def _line_pressure_drop(result):
+    return [result["velocity_m_s"], result["friction_factor"], result["head_loss_m"],
+            result["pressure_drop_kpa"]]
+
+
 def _static_embedment(result):
     return [result.penetration_m, result.z_over_d]
 
@@ -88,6 +93,7 @@ REDUCE = {
     "touchdown_state": _touchdown_state,
     "spudcan_punch_through": _spudcan_punch_through,
     "stiff_over_soft_clay_screen": _stiff_over_soft_clay_screen,
+    "line_pressure_drop": _line_pressure_drop,
     "static_embedment": _static_embedment,
     "touchdown_embedment": _touchdown_embedment,
 }

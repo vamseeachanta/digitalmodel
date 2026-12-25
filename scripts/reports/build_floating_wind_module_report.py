@@ -145,6 +145,16 @@ CHANGES = [{
         "that is not a list was skipped or failed on its keys (F26). Both are "
         "now refused with a ValueError."
     ),
+}, {
+    "revision": "L", "date": "2026-12-25",
+    "change": (
+        "Adds an optional centre column to SemiSubmersible: the revision D semi "
+        "with a 10 m centre column, worked by hand (H19). Before this revision a "
+        "centre_column_diameter was dropped without a note and the semi was "
+        "screened without it; it now enters the waterplane, the volume and the "
+        "own-section inertia, and a centre column that overlaps the ring columns "
+        "is refused (F14, semi centre column). Heave plates stay open."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -161,6 +171,7 @@ SOURCES = [
     f"{PACKAGE}/screening.py",
     "tests/floating_wind/test_screening_inputs_7105.py",
     "tests/floating_wind/test_semi_inputs_7105.py",
+    "tests/floating_wind/test_semi_centre_column_7105.py",
     "tests/floating_wind/test_tlp_inputs_7105.py",
     "tests/floating_wind/test_barge_inputs_7105.py",
     f"{PACKAGE}/sweep.py",
@@ -238,6 +249,8 @@ INPUTS = {
     "tradespace": {"steel_mass_t": [2500.0, 3000.0, 3500.0], "draft": [110.0, 130.0],
                    "objectives": [["steel_mass_t", "min"], ["governing_margin", "max"]],
                    "columns": ["param_steel_mass_t", "param_draft", "governing_margin", "GM_m"]},
+    # Revision L. The revision D semi with a synthetic 10 m centre column; not a design.
+    "semi_centre_column_diameter": 10.0,
 }
 
 
@@ -279,6 +292,7 @@ def calculate():
         **calculate_drivers(econ, base),
         "screening": calculate_screening(),
         "semi": calculate_semi(),
+        "semi_centre": calculate_semi_centre(),
         "tlp": calculate_tlp(),
         "barge": calculate_barge(),
         "sweep": calculate_sweep(),
@@ -404,6 +418,23 @@ def calculate_semi():
         "f12_boolean_diameter": refused(column_diameter=True),
         "f13_overlapping_columns": refused(column_radius=7.0),
     }
+
+
+def calculate_semi_centre():
+    """Revision L: the revision D semi with a centre column, and its overlap refusal."""
+    from pydantic import ValidationError
+
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, build_floater
+
+    i = INPUTS
+    props = build_floater("semi", **i["semi"], centre_column_diameter=i["semi_centre_column_diameter"])
+    try:
+        build_floater("semi", **i["semi"], centre_column_diameter=70.0)
+        overlap = "accepted"
+    except ValidationError as exc:
+        overlap = f"ValidationError: {exc.errors()[0]['msg']}"
+    return {"properties": props.properties(IEA_15MW_RNA).model_dump(mode="json"),
+            "f14_centre_overlap": overlap}
 
 
 def calculate_tlp():
@@ -666,6 +697,7 @@ def render(data):
     te_by_mass = {r["steel_mass_t"]: r["lcoe_usd_per_mwh"] for r in te["records"]}
     er = data["economics_report"]
     ew = data["economics_workflow"]
+    scp = data["semi_centre"]["properties"]
     ew_lcoe = ew["summary"]["lcoe"]
     ew_rows = "".join(
         f"<tr><td>{esc(k)}</td><td>{ew_lcoe[k]:,.3f}</td></tr>"
@@ -721,8 +753,9 @@ nav a {{ margin-right: 1em; }}
 <p>Revision I adds <code>tradespace_economics</code>. Each variant of the revision H spar sweep takes the synthetic project with its substructure CAPEX scaled by steel mass against the {te['reference_steel_mass_t']:,.0f} t mean, so the 2,500 t and 3,500 t variants have an LCOE of {te_by_mass[2500.0]:.4f} and {te_by_mass[3500.0]:.4f} $/MWh against {te['base_lcoe_usd_per_mwh']:.4f} $/MWh at 3,000 t, a step of {te_by_mass[3000.0] - te_by_mass[2500.0]:.4f} $/MWh per 500 t [H16]. Over minimum LCOE and maximum governing margin, the front is again the three 130 m variants [H16]. The review fixed two defects. F22: a NaN reference steel mass gave a NaN LCOE, and an infinite one dropped the substructure CAPEX without a note. F23: <code>pareto_front_with_lcoe</code> with an objective key that no record holds returned every variant as the front, the defect F20 fixed in <code>tradespace</code>. Both are now refused.</p>
 <p>Revision J adds <code>economics_report</code>, the one-page LCOE/TOTEX data sheet. For the synthetic project the sheet shows a headline of {esc(er['headline'])}, and each CAPEX and TOTEX cell equals its closed form at the printed precision [H17]. The review fixed one defect. F24: the sheet printed the inputs from the project and the costs from whatever result it was given, so a result of another project appeared under this project's inputs. It now refuses a result that <code>compute_lcoe</code> does not reproduce.</p>
 <p>Revision K adds <code>economics_workflow</code>, the router that runs a case from an <code>input.yml</code>. For the synthetic project its summary gives an LCOE of {ew_lcoe['lcoe_usd_per_mwh']:.3f} $/MWh, equal to the closed form of H1 at the three printed decimals [H18]. The review fixed two defects. F25: a key under <code>floating_wind_economics</code> that no part of the workflow reads was ignored, so a misspelt <code>reliablity</code> block ran the case without the scenario. F26: an empty <code>reliability</code> block, or a <code>sensitivities</code> block that is not a list, was skipped or failed on its keys. Both are now refused.</p>
+<p>Revision L adds an optional centre column to the semi-submersible. The revision D semi with a 10 m centre column displaces {scp['displacement_t']:,.1f} t against {smp['displacement_t']:,.1f} t, has a waterplane of {scp['waterplane_area_m2']:.3f} m&sup2; and GM {scp['GM_m']:.3f} m against {smp['GM_m']:.3f} m; its heave and pitch periods are {scp['heave_natural_period_s']:.3f} s and {scp['pitch_natural_period_s']:.3f} s [H19]. Before this revision a <code>centre_column_diameter</code> was dropped without a note, so the semi was screened without its centre column. A centre column that overlaps the ring columns is now refused: <code>{esc(data['semi_centre']['f14_centre_overlap'][:120])}</code>&hellip; [S, T]. Heave plates are still not modelled.</p>
 <p>Revision E adds the tension-leg platform. A synthetic TLP (four columns of 10 m diameter on a 30 m radius, draft 25 m, pontoons 6 m high with 8,000 m&sup3;, 3,000 t of steel, four tendons of EA 5.0 &times; 10<sup>9</sup> N over 175 m) carrying the same topside displaces {tlp['displacement_t']:,.1f} t and has a hydrostatic GM of {tlp['GM_m']:.3f} m; the tendons, not the waterplane, restrain pitch, so the module reports GM without judging it. Its tendon heave and pitch periods are {tlp['heave_natural_period_s']:.3f} s and {tlp['pitch_natural_period_s']:.3f} s [H12]. These periods rest on two module factors with no cited source (F15). <code>TLP</code> had the F12 defects, now fixed: an infinite tendon stiffness or a boolean dimension was accepted (F14, TLP part).</p>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -763,6 +796,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Component</th><th>$ billion (disc.)</th><th>$/MWh</th></tr></thead><tbody>{er_rows}</tbody></table>
 <p class="caption">Table 5f. TOTEX cells of the rendered data sheet of the synthetic project, as printed by <code>render_lcoe_data_sheet_html</code>.</p>
 <p>[H18] Workflow summary. The router builds the synthetic project from its <code>project</code> block and rounds each per-MWh term to three decimals. The closed forms of H17 divided by E<sub>disc</sub> give the same values at that precision (Table 5g); the test compares them within 5 &times; 10<sup>-4</sup> $/MWh [H, T].</p>
+<p>[H19] Semi with a centre column, D<sub>c</sub> = 10 m, otherwise the H11 semi [H]. a<sub>c</sub> = &pi;/4 &times; 10&sup2; = 78.5398 m&sup2;; A<sub>wp</sub> = 3a + a<sub>c</sub> = {scp['waterplane_area_m2']:.4f} m&sup2;. V = (3a + a<sub>c</sub>) &times; 13 + 10,000; &Delta; = &rho; V = {scp['displacement_t']:,.3f} t. KB = (10,000 &times; 3.5 + (3a + a<sub>c</sub>) &times; 13 &times; 13.5) / V = {scp['KB_m']:.4f} m. I<sub>wp</sub> adds only &pi; D<sub>c</sub><sup>4</sup>/64 = 490.874 m<sup>4</sup> to H11 (the column is on the axis); BM = I<sub>wp</sub>/V = {scp['BM_m']:.4f} m. The ballast takes up the added displacement at the same 1 m VCG, so KG = {scp['KG_m']:.4f} m and GM = {scp['GM_m']:.4f} m. The horizontal mass spread stays R/&radic;2 as in H11; the periods follow the H11 formulas: heave {scp['heave_natural_period_s']:.4f} s, pitch {scp['pitch_natural_period_s']:.4f} s. <code>tests/floating_wind/test_semi_centre_column_7105.py</code> checks A<sub>wp</sub>, &Delta;, KB and BM against these closed forms within 1e-12 relative [T].</p>
 <table><thead><tr><th>Summary field</th><th>Value [$/MWh]</th></tr></thead><tbody>{ew_rows}</tbody></table>
 <p class="caption">Table 5g. LCOE summary of the synthetic project from <code>FloatingWindEconomicsWorkflow.router</code>.</p>
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
@@ -796,7 +830,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F11, open.</b> The motion check is a one-degree-of-freedom proxy at the peak period only, with a caller-set damping ratio (default 0.05). It ignores the spectral width and the coupling of surge and pitch. A spar whose periods sit above the band shows a DAF well below 1, which is a screen value, not a response [S].</li>
 <li><b>F12, fixed (revision D).</b> <code>SemiSubmersible</code> accepted an infinite diameter, radius, draft, pontoon volume, steel mass or added-mass ratio. The properties then held a NaN or infinite GM or period while <code>feasible</code> stayed True, and <code>column_diameter=True</code> was read as a 1 m column, which gave GM -29.6 m for the H11 semi. Non-finite values and booleans are now refused: <code>{esc(sm['f12_infinite_diameter'])}</code>; <code>{esc(sm['f12_boolean_diameter'])}</code> [S, T].</li>
 <li><b>F13, fixed (revision D).</b> Columns closer than their diameter on the ring (spacing 2 R sin(&pi;/n)) were accepted; their waterplane and volume were counted twice. They are now refused: <code>{esc(sm['f13_overlapping_columns'])}</code> [S, T].</li>
-<li><b>F14, open.</b> The semi model has no centre column and no heave plates; a design with either (OC4-DeepCwind, VolturnUS-S) is not represented by these inputs. <code>TLP</code> was reviewed in revision E: it accepted an infinite tendon stiffness and read a boolean dimension as 1, and both are now refused: <code>{esc(tl['f14_infinite_ea'])}</code>; <code>{esc(tl['f14_boolean_diameter'])}</code> [S, T]. <code>Spar</code>, <code>Barge</code> and <code>TurbineTopside</code> were reviewed in revision F: each accepted infinite dimensions, masses or coefficients and read a boolean as 1, and both are now refused: <code>{esc(bg['f14_barge_infinite_beam'])}</code>; <code>{esc(bg['f14_spar_boolean_draft'])}</code>; <code>{esc(bg['f14_topside_infinite_hub'])}</code> [S, T]. The open part of F14 is the semi model's missing centre column and heave plates [S].</li>
+<li><b>F14, partly fixed.</b> The semi model had no centre column and no heave plates; a design with either (OC4-DeepCwind, VolturnUS-S) was not represented by these inputs. Revision L adds the centre column (H19); heave plates are still not modelled. <code>TLP</code> was reviewed in revision E: it accepted an infinite tendon stiffness and read a boolean dimension as 1, and both are now refused: <code>{esc(tl['f14_infinite_ea'])}</code>; <code>{esc(tl['f14_boolean_diameter'])}</code> [S, T]. <code>Spar</code>, <code>Barge</code> and <code>TurbineTopside</code> were reviewed in revision F: each accepted infinite dimensions, masses or coefficients and read a boolean as 1, and both are now refused: <code>{esc(bg['f14_barge_infinite_beam'])}</code>; <code>{esc(bg['f14_spar_boolean_draft'])}</code>; <code>{esc(bg['f14_topside_infinite_hub'])}</code> [S, T]. The open part of F14 is the semi model's missing heave plates [S].</li>
 <li><b>F15, open.</b> <code>TLP.properties</code> uses a fixed 1.3 factor on the light-ship mass for heave added mass and pitch added inertia, and a pitch radius of gyration of 0.45 &times; 2R. The module cites no source for either, so the tendon periods are not established beyond the module's own assumptions. The tendon pitch stiffness k R&sup2; / 2 assumes tendons evenly spread on the column ring [S].</li>
 <li><b>F16, open.</b> <code>Barge.properties</code> takes KB = T/2 and I<sub>wp</sub> = C<sub>WP</sub> L B&sup3;/12 for every block and waterplane coefficient. Both hold for a box (C<sub>B</sub> = C<sub>WP</sub> = 1); for the default C<sub>B</sub> = 0.95 the module's KB and BM are not established beyond its own assumption, and the scaling of the second moment by C<sub>WP</sub> is not cited. The reported pitch period uses the beam, so it is the roll-axis value [S].</li>
 <li><b>F17, fixed (revision G).</b> <code>apply_change</code> copied the project with <code>model_copy</code>, which does not validate. A capacity factor of 1.5 gave $61.33/MWh for the base case, a discount rate of 0 gave $120.62/MWh, and an infinite or NaN scale gave an infinite or NaN LCOE. The changed project is now validated, and a non-finite lever or a text field is refused: <code>{esc(sw['f17_capacity_factor'])}</code>; <code>{esc(sw['f17_zero_discount'])}</code>; <code>{esc(sw['f17_infinite_scale'])}</code> [S, T].</li>
@@ -817,7 +851,7 @@ nav a {{ margin-right: 1em; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -851,7 +885,8 @@ worked by hand, and two more fixed defects (F22, F23) are in revision I.
 Revision J adds the `economics_report` data sheet, each cell checked
 against its closed form, and one more fixed defect (F24). Revision K adds
 the `economics_workflow` router summary, checked against the same closed
-forms, and two more fixed defects (F25, F26).
+forms, and two more fixed defects (F25, F26). Revision L adds an optional
+centre column to the semi-submersible, worked by hand (F14, centre column).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

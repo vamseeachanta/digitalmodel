@@ -1,0 +1,180 @@
+"""Tug push needed to hold a ship alongside in beam wind and current (issue 7718).
+
+First slice, shaped for the Deckhand tool ``tug_push_alongside``. The ship is
+held by pushing tugs at a forward and an aft position. Beam wind and current
+both act in the same lateral direction, away from the tugs. The steady loads
+are written in drag form:
+
+    F = 1/2 rho V^2 A_L C_y        M = 1/2 rho V^2 A_L L C_n
+
+Here A_L is the lateral projected area (windage, or the underwater lateral
+area for current), L is the ship length, and the yaw moment M is taken about
+midships, positive bow away from the tugs. Two-support statics share the load
+between the positions x_fwd and x_aft (from midships, forward positive):
+
+    F_fwd = (M - F x_aft) / (x_fwd - x_aft),     F_aft = F - F_fwd
+
+Push capacity per tug = push fraction x bollard pull.
+
+The force and moment coefficients and the push fraction are inputs. The source
+of each value is not established here: ROM 3.1 coefficients, published tug
+push-mode factors and their reductions in waves and with speed have not yet
+been transcribed and checked. Each such gap is named in ``gaps``.
+"""
+
+from __future__ import annotations
+
+import math
+
+#: Standard gravity, m/s^2; 1 tonne-force = 9.80665 kN (exact).
+G = 9.80665
+TF_N = 1000.0 * G
+
+#: ISO 2533:1975 International Standard Atmosphere, sea-level air density.
+RHO_AIR_ISA = 1.225
+
+
+def _num(name: str, value, *, positive: bool = False, non_negative: bool = False) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number, got {value!r}")
+    v = float(value)
+    if not math.isfinite(v):
+        raise ValueError(f"{name} must be finite, got {value}")
+    if positive and v <= 0:
+        raise ValueError(f"{name} must be positive, got {value}")
+    if non_negative and v < 0:
+        raise ValueError(f"{name} must be non-negative, got {value}")
+    return v
+
+
+def _count(name: str, value) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
+    return value
+
+
+def tug_push_alongside(
+    *,
+    ship_length_m: float,
+    wind_speed_m_s: float,
+    wind_lateral_area_m2: float,
+    wind_lateral_coefficient: float,
+    wind_yaw_moment_coefficient: float,
+    current_speed_m_s: float,
+    current_lateral_area_m2: float,
+    current_lateral_coefficient: float,
+    current_yaw_moment_coefficient: float,
+    tug_forward_position_m: float,
+    tug_aft_position_m: float,
+    tug_bollard_pull_tf: float,
+    push_fraction_of_bollard_pull: float,
+    tugs_forward: int | None = None,
+    tugs_aft: int | None = None,
+    air_density_kg_per_m3: float = RHO_AIR_ISA,
+    water_density_kg_per_m3: float = 1025.0,
+) -> dict:
+    """Push needed at the forward and aft tugs, tugs needed, limiting wind speed."""
+    length = _num("ship_length_m", ship_length_m, positive=True)
+    vw = _num("wind_speed_m_s", wind_speed_m_s, non_negative=True)
+    aw = _num("wind_lateral_area_m2", wind_lateral_area_m2, non_negative=True)
+    cyw = _num("wind_lateral_coefficient", wind_lateral_coefficient)
+    cnw = _num("wind_yaw_moment_coefficient", wind_yaw_moment_coefficient)
+    vc = _num("current_speed_m_s", current_speed_m_s, non_negative=True)
+    ac = _num("current_lateral_area_m2", current_lateral_area_m2, non_negative=True)
+    cyc = _num("current_lateral_coefficient", current_lateral_coefficient)
+    cnc = _num("current_yaw_moment_coefficient", current_yaw_moment_coefficient)
+    x_f = _num("tug_forward_position_m", tug_forward_position_m)
+    x_a = _num("tug_aft_position_m", tug_aft_position_m)
+    bp = _num("tug_bollard_pull_tf", tug_bollard_pull_tf, positive=True)
+    frac = _num("push_fraction_of_bollard_pull", push_fraction_of_bollard_pull, positive=True)
+    rho_a = _num("air_density_kg_per_m3", air_density_kg_per_m3, positive=True)
+    rho_w = _num("water_density_kg_per_m3", water_density_kg_per_m3, positive=True)
+    n_fwd = _count("tugs_forward", tugs_forward)
+    n_aft = _count("tugs_aft", tugs_aft)
+    if x_f <= x_a:
+        raise ValueError("tug_forward_position_m must be forward of tug_aft_position_m")
+    if frac > 1.0:
+        raise ValueError(f"push_fraction_of_bollard_pull must not exceed 1, got {frac}")
+
+    span = x_f - x_a
+    # Wind per V^2 and the current part, so the limiting wind speed is exact.
+    qw = 0.5 * rho_a * aw  # N per (m/s)^2 per unit coefficient
+    fw_unit, mw_unit = qw * cyw, qw * length * cnw
+    fc = 0.5 * rho_w * vc**2 * ac * cyc
+    mc = 0.5 * rho_w * vc**2 * ac * length * cnc
+    fw, mw = fw_unit * vw**2, mw_unit * vw**2
+    force, moment = fw + fc, mw + mc
+
+    def share(f: float, m: float) -> tuple[float, float]:
+        f_fwd = (m - f * x_a) / span
+        return f_fwd, f - f_fwd
+
+    f_fwd, f_aft = share(force, moment)
+    a_fwd, a_aft = share(fw_unit, mw_unit)  # wind share per V^2
+    b_fwd, b_aft = share(fc, mc)  # current share
+    capacity_tf = frac * bp
+    warnings: list[str] = []
+    positions = {}
+    for name, req, n in (("forward", f_fwd, n_fwd), ("aft", f_aft, n_aft)):
+        req_tf = req / TF_N
+        row = {"push_required_tf": req_tf, "push_capacity_per_tug_tf": capacity_tf}
+        if req < 0:
+            row.update(tugs_needed=None, utilisation=None, status="not established")
+            warnings.append(
+                f"{name} position needs a pull of {-req_tf:.3f} tf, not a push: "
+                "pulling tugs are outside this screen"
+            )
+        else:
+            needed = math.ceil(req_tf / capacity_tf - 1e-12) if req_tf > 0 else 0
+            row["tugs_needed"] = needed
+            if n is not None:
+                util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
+                row.update(tugs_available=n, utilisation=util,
+                           status="pass" if util <= 1.0 else "fail")
+            else:
+                row.update(utilisation=req_tf / (needed * capacity_tf) if needed else 0.0,
+                           status="sized")
+        positions[name] = row
+
+    limiting = None
+    if n_fwd is not None and n_aft is not None:
+        limits = []
+        for a, b, n in ((a_fwd, b_fwd, n_fwd), (a_aft, b_aft, n_aft)):
+            cap = n * capacity_tf * TF_N
+            if b > cap:
+                limits.append(0.0)
+            elif a > 0:
+                limits.append(math.sqrt((cap - b) / a))
+        limiting = min(limits) if limits else math.inf
+
+    needed_total = None
+    if all(p["tugs_needed"] is not None for p in positions.values()):
+        needed_total = sum(p["tugs_needed"] for p in positions.values())
+
+    return {
+        "lateral_force_kn": force / 1000.0,
+        "yaw_moment_kn_m": moment / 1000.0,
+        "wind_force_kn": fw / 1000.0,
+        "current_force_kn": fc / 1000.0,
+        "positions": positions,
+        "tugs_needed_total": needed_total,
+        "limiting_wind_speed_m_s": limiting,
+        "warnings": warnings,
+        "gaps": [
+            "wind and current force and yaw coefficients are caller inputs; their "
+            "values from ROM 3.1 or published coefficient papers are not established",
+            "push fraction of bollard pull, and its reduction in waves and with "
+            "speed, is a caller input; published values are not established",
+            "the spread between coefficient sources is not established",
+        ],
+        "assumptions": [
+            "steady beam wind and current acting in the same lateral direction",
+            "two pushing positions; the yaw moment is about midships, bow away from the tugs positive",
+            f"air density {rho_a} kg/m^3 (ISO 2533 sea level by default), "
+            f"water density {rho_w} kg/m^3",
+            "1 tf = 9.80665 kN",
+        ],
+        "method": "drag-form wind and current loads with two-support statics",
+    }

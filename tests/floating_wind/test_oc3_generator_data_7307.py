@@ -134,3 +134,66 @@ def test_extraction_rejects_unpinned_source_before_parsing(tmp_path):
 def test_extraction_reproduces_committed_file(tmp_path):
     _module().main(["x", os.environ[RAW_ENV], str(tmp_path)])
     assert (tmp_path / "generator_data.yml").read_bytes() == (FOLDER / "generator_data.yml").read_bytes()
+
+
+def _excitation(data):
+    return data["hydrodynamics"]["wave_excitation_by_period_nondimensional"]
+
+
+def test_excitation_table_spot_values_from_spar3(data):
+    table = _excitation(data)
+    assert table["columns"] == ["period s", "|X1|", "phase1 deg", "|X3|", "phase3 deg",
+                                "|X5|", "phase5 deg"]
+    assert table["heading_deg"] == 0.0
+    rows = {row[0]: row for row in table["value"]}
+    # Spar.3, period 125.664 s, heading 0, modes 1, 3 and 5.
+    assert rows[125.664] == [125.664, 14.1137, 89.9997, 31.43565, 0.0003827342,
+                             864.8404, -90.0003]
+    periods = [row[0] for row in table["value"]]
+    assert periods == sorted(periods) and len(periods) == 100
+    assert "OpenFAST/r-test" in table["source"] and COMMIT in table["source"]
+
+
+def _wave_number(omega, depth, g=9.80665):
+    """Finite-depth linear dispersion, omega^2 = g k tanh(k h), by bisection."""
+    lo, hi = 1e-12, 10.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (lo, mid) if g * mid * math.tanh(mid * depth) > omega * omega else (mid, hi)
+    return lo
+
+
+def _froude_krylov_heave(period, depth=320.0):
+    """Undisturbed-pressure heave force / (rho g A) on the HydroDyn member geometry.
+
+    Pressure on the 9.4 m base at z = -120 m less the pressure on the taper between
+    z = -12 m and -4 m (9.4 m to 6.5 m), integrated by the midpoint rule.
+    """
+    k = _wave_number(2 * math.pi / period, depth)
+
+    def p(z):
+        return math.cosh(k * (z + depth)) / math.cosh(k * depth)
+
+    rb, rw, n = 4.7, 3.25, 4000
+    dr = (rw - rb) / 8.0
+    taper = 0.0
+    for i in range(n):
+        z = -12.0 + 8.0 * (i + 0.5) / n
+        taper += p(z) * 2 * math.pi * (rb + dr * (z + 12.0)) * (-dr) * 8.0 / n
+    return p(-120.0) * math.pi * rb * rb - taper
+
+
+def test_long_wave_heave_excitation_against_froude_krylov(data):
+    """At the longest period (ka = 0.004) diffraction is small; WAMIT heave matches the
+    undisturbed-pressure force within 5e-3. That bound covers the 0.18 % panel waterline
+    and is a representation tolerance, not an engineering allowable."""
+    rows = {row[0]: row for row in _excitation(data)["value"]}
+    assert rows[125.664][3] == pytest.approx(_froude_krylov_heave(125.664), rel=5e-3)
+
+
+def test_excitation_rows_have_seven_columns_and_wrapped_phases(data):
+    table = _excitation(data)
+    for row in table["value"]:
+        assert len(row) == len(table["columns"])
+        assert all(abs(phase) <= 180.0 for phase in row[2::2])
+        assert all(amplitude >= 0.0 for amplitude in row[1::2])
