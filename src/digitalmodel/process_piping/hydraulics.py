@@ -49,6 +49,7 @@ from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import Literal, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
 from digitalmodel.water_pipelines.rising_main import (
     WATER_20C,
@@ -67,13 +68,18 @@ FrictionMethod = Literal["colebrook", "swamee_jain"]
 
 
 def _real(name: str, value) -> float:
-    """Finite float; Python and NumPy reals pass, bool, text and NaN do not."""
+    """Finite float; Python and NumPy reals pass, bool, text and NaN do not.
+
+    The Real test keeps refusing Decimal, 0-d arrays and masked values as
+    before; ``validate.finite`` then refuses NumPy timedelta64 and NaT (which
+    pass the Real test) and integers too large for a float, all as ValueError.
+    """
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    x = float(value)
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return x
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number, got {value!r}") from exc
 
 
 def _positive(name: str, value) -> float:
@@ -205,8 +211,15 @@ def pipe_head_loss(
     derivative of a fixed-f loss r Q|Q| is zero there), so the loop
     correction never divides by zero. A Hazen-Williams pipe has slope
     (1.852 hf + 2 hm) / Q, the exact derivative, and f is the equivalent
-    Darcy factor (NaN at zero flow, and at a flow so small that its velocity
-    head or (L/D) x velocity head is below the smallest normal float).
+    Darcy factor (NaN at zero flow, at a flow so small that its velocity
+    head or (L/D) x velocity head is below the smallest normal float, and at
+    a flow so large that (L/D) x velocity head overflows).
+
+    Accepted inputs: ``flow_m3_s`` and ``fluid.kinematic_viscosity`` are finite
+    real scalars (Python int or float, NumPy integer or float), the viscosity
+    positive. bool, None, text, complex, Decimal, 0-d arrays, masked values,
+    NaN, inf, dates, times, timedeltas (NumPy timedelta64 and NaT included) and
+    integers too large for a float raise ValueError.
     """
     q = _real("flow_m3_s", flow_m3_s)
     nu = _positive("kinematic_viscosity", fluid.kinematic_viscosity)
@@ -224,9 +237,11 @@ def pipe_head_loss(
         hf = math.copysign(hw.friction_head_m, q)
         # #7112 F1 and its #7192 follow-up: the divisor is (L/D) x velocity head.
         # A subnormal velocity head or divisor has lost precision, and with
-        # L < D it can round to zero, so f is NaN unless both are normal floats.
+        # L < D it can round to zero; at the top of the range the divisor can
+        # overflow to inf, which gave f = 0.0. f is NaN unless both are normal
+        # (finite and at least the smallest normal float).
         denom = length / d * velocity_head
-        if min(abs(velocity_head), abs(denom)) >= sys.float_info.min:
+        if math.isfinite(denom) and min(abs(velocity_head), abs(denom)) >= sys.float_info.min:
             f = hf / denom
         else:
             f = math.nan
