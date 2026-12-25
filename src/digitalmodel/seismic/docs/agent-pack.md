@@ -21,16 +21,24 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | --- | --- | --- |
 | `pre_event_mean` | Acceleration and window size to residuals and mean (m/s²) | [src/digitalmodel/seismic/baseline.py:L22-L38] |
 | `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L41-L64] |
-| `DesignSpectrum` | Periods (s), design spectral acceleration Sa (g) and corner periods T0, TS, TL (s) | [src/digitalmodel/seismic/design_spectra.py:L34-L41] |
+| `DesignSpectrum` | Periods (s), design spectral acceleration Sa (g) and corner periods T0, TS, TL (s) | [src/digitalmodel/seismic/design_spectra.py:L42-L50] |
 | `asce7_design_spectrum` | Periods (s), SDS and SD1 (g) and TL (s) to the ASCE 7 two-period design spectrum | [src/digitalmodel/seismic/design_spectra.py:L44-L78] |
+| `Ec8Spectrum` | Periods (s), elastic spectral acceleration Se (g), soil factor S, corner periods TB, TC, TD (s) and damping correction eta | [src/digitalmodel/seismic/design_spectra.py:L104-L114] |
+| `ec8_elastic_spectrum` | Periods (s), ag (g), ground type, spectrum type and damping (%) to the Eurocode 8 horizontal elastic spectrum | [src/digitalmodel/seismic/design_spectra.py:L117-L185] |
 | `ElastoplasticResult` | Time, relative motion, restoring force per mass, permanent set (SI) and ductility demand | [src/digitalmodel/seismic/inelastic.py:L41-L57] |
 | `integrate_elastoplastic_sdof` | Uniform time, ground acceleration, period, yield displacement and damping to elastic-perfectly-plastic motion history | [src/digitalmodel/seismic/inelastic.py:L60-L155] |
-| `ConstantDuctilitySpectrum` | Per-period strength ratio fybar, reduction factor Ry, yield displacement and pseudo-acceleration, elastic SD and achieved ductility (SI) | [src/digitalmodel/seismic/inelastic.py:L159-L175] |
+| `ConstantDuctilitySpectrum` | Per-period strength ratio fybar, reduction factor Ry, yield displacement and pseudo-acceleration, elastic SD and achieved ductility (SI) | [src/digitalmodel/seismic/inelastic.py:L180-L197] |
 | `constant_ductility_spectrum` | Uniform time, ground acceleration, periods, target ductility and damping to the largest strength reaching that ductility at each period | [src/digitalmodel/seismic/inelastic.py:L178-L288] |
 | `ElasticLayerAmplitude` | Surface/outcrop amplitude ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L65-L69] |
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
 | `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L52-L103] |
 | `layered_column_transfer` | Frequencies (Hz), n damped layers and damped rock (property arrays, rock last) to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L116-L178] |
+| `propagate_outcrop_record` | Rock-outcrop record, time step (s) and layer thickness (m), shear speed (m/s), damping and density (kg/m³) to surface motion | [src/digitalmodel/seismic/site_response.py:L213-L254] |
+| `layer_strain_stress` | Outcrop acceleration (m/s²), time step (s) and layer properties to mid-depth shear strain and stress (Pa) of each layer | [src/digitalmodel/seismic/site_response.py:L257-L326] |
+| `SpectrumScaling` | Scale factor, log-space misfit and scaled record ordinates | [src/digitalmodel/seismic/scaling.py:L48-L54] |
+| `scale_to_target_spectrum` | Record and target spectral ordinates (one shared unit) and optional weights to one amplitude scale factor | [src/digitalmodel/seismic/scaling.py:L66-L105] |
+| `SuiteSelection` | Kept record indices, scale factors, misfits, scaled rows, geometric-mean spectrum and suite misfit | [src/digitalmodel/seismic/scaling.py:L108-L122] |
+| `select_suite` | Record spectra (one row each), target, count, optional weights and factor limits to the best-fitting scaled suite | [src/digitalmodel/seismic/scaling.py:L130-L197] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
 | `AccelerogramRecord.npts` | Number of samples | [src/digitalmodel/seismic/readers/ascii.py:L82-L83] |
 | `AccelerogramRecord.dt_s` | Sampling interval (s) | [src/digitalmodel/seismic/readers/ascii.py:L86-L89] |
