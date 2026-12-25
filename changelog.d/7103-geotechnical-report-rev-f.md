@@ -1,0 +1,1 @@
+- geotechnical module report revision F: `normalise_cpt` worked by hand (Qtn, Fr, Ic and the stress exponent, 1990 and 2009 methods) (#7103).
