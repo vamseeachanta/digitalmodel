@@ -17,6 +17,7 @@ from digitalmodel.well.gas_column import (
     pressure_profile,
     pseudo_criticals,
     shut_in_wellhead_pressure,
+    shut_in_wellhead_pressure_ode,
     z_factor,
 )
 
@@ -92,3 +93,22 @@ def test_invalid_inputs():
         pseudo_criticals({"C1": 0.0})
     with pytest.raises(ValueError):
         pseudo_criticals({"Ar": 1.0, "C1": 99.0})
+
+
+@pytest.mark.parametrize("comp,p_bh,tvd,t_bh,t_s,exp", CASES)
+def test_ode_variant_within_issue_tolerance_of_golden_whp(comp, p_bh, tvd, t_bh, t_s, exp):
+    """Issue #7827: an ODE-integrated dp/dz = rho/144 may differ by up to 0.05 %."""
+    whp_exp = exp[-1]
+    whp = shut_in_wellhead_pressure_ode(p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert whp == pytest.approx(whp_exp, rel=5e-4)
+    step = shut_in_wellhead_pressure(p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert whp == pytest.approx(step, rel=5e-4)
+
+
+def test_ode_variant_zero_depth_and_invalid_inputs():
+    comp = _comp(CASES[0][0])
+    assert shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, 0.0, comp) == 10000.0
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, -1.0, comp)
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, 1000.0, comp, rtol=0.0)

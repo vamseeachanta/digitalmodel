@@ -27,7 +27,9 @@ Revision M adds the `qualification` gate, worked by hand, and four more
 fixed defects (F27 to F30). Revision N adds the `standardization` lever,
 worked by hand, and three more fixed defects (F31 to F33). Revision O adds
 the elastic catenary of `fowt_static_checks`, checked against an integration
-of the line equations, and one more fixed defect (F34).
+of the line equations, and one more fixed defect (F34). Revision P adds
+the horizontal mooring stiffness of a three-line spread, worked by hand,
+and one more fixed defect (F35).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
