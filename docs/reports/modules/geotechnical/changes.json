@@ -33,5 +33,10 @@
     "change": "Adds hand checks of undrained_strength (Su = qn / Nkt, G22 p. 41) on the revision E rows and of sand_state (Dr = sqrt(Qtn / 350), G22 p. 49; phi' = 17.6 + 11 log10(Qtn), G22 p. 53) on the revision F rows and one synthetic clean-sand point. Fix F22: a NaN Ic compared False with the Ic < 1.6 gate, so sand_state returned Dr = 0.535 as EVALUATED for an unknown Ic; a non-finite Ic is now refused with ValueError.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "Adds hand checks of the drainage screen (V = v d / c against caller bands, with the missing-u2, missing-bands and basis-mismatch outcomes) on the revision E rows, of correct_partial_drainage (no corrected value without a published backbone fit) and of to_database_rows (30 rows per point, values and NOT_EVALUATED markers, YAML round trip through load_database). The checks found no defect.",
+    "date": "2026-12-25",
+    "revision": "H"
   }
 ]
