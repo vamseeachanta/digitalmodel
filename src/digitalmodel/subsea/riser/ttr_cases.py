@@ -19,7 +19,7 @@ riser length is the water depth plus the caller's tensioner elevation above
 mean water level.
 
 ``to_modular_spec`` writes one case as a modular-generator
-``ProjectInputSpec`` dictionary (m, te, kN): a single steel line type, a
+``ProjectInputSpec`` dictionary (m, te, kN): a steel line type, a
 vertical line from a seabed anchor to a free top at the host offset, and the
 top tension as linear tensioner links (#3976) whose vertical tension in the
 generated geometry is ``TF`` times the written line weight. Line hydrodynamics, mesh, tensioner
