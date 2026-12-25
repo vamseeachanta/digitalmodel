@@ -9,8 +9,9 @@ title: API 579 L1/L2 metal-loss FFS coordinator (measurement-sufficiency aware, 
 input: examples/workflows/ffs-metal-loss/input.yml
 outputs:
   - examples/workflows/ffs-metal-loss/results/input.yml   # save_cfg dump carrying cfg["ffs"] = to_dict()
+  - examples/workflows/ffs-metal-loss/results/ffs-metal-loss-report.html   # dated HTML report (#2180)
 test: tests/workflows/test_durable_workflows.py::test_workflow_registry[ffs-metal-loss]
 runtime: offline
 result:
   kind: in_memory
-  key: ffs                          # cfg["ffs"] = FFSAssessmentResult.to_dict() (16-key indexed shape)
+  key: ffs                          # cfg["ffs"] = FFSAssessmentResult.to_dict() (17-key indexed shape)
