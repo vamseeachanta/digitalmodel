@@ -121,3 +121,40 @@ def test_invalid_inputs_are_refused(field, value):
     kw[field] = value
     with pytest.raises(ValueError):
         box_hydro_coefficients(**kw)
+
+
+# DNV-RP-H103 (April 2011), free edition from DNV, read 25 Dec 2026. Values only,
+# transcribed as numbers with their table locators; infinity is the workbook's 1000.
+H103_B2_SQUARE_ROD_PARALLEL = ((1.0, 1.15), (1.5, 0.97), (2.0, 0.87), (2.5, 0.90),
+                               (3.0, 0.93), (4.0, 0.95), (5.0, 0.95))
+H103_B2_RECT_PLATE_NORMAL = ((1.0, 1.16), (5.0, 1.20), (10.0, 1.50), (1000.0, 1.90))
+H103_A2_RECT_PLATE = ((1.0, 0.579), (1.25, 0.642), (1.5, 0.690), (1.59, 0.704),
+                      (2.0, 0.757), (2.5, 0.801), (3.0, 0.830), (3.17, 0.840),
+                      (4.0, 0.872), (5.0, 0.897), (6.25, 0.917), (8.0, 0.934),
+                      (10.0, 0.947), (1000.0, 1.0))
+
+
+def test_workbook_tables_match_dnv_rp_h103_2011_points():
+    from digitalmodel.infrastructure.base_solvers.hydrodynamics import box_hydro_coefficients as m
+
+    assert m.T2_PLATE_CDS == H103_B2_RECT_PLATE_NORMAL
+    assert m.T3_PLATE_CA == H103_A2_RECT_PLATE
+    # T1 is Table B-2 up to L/D = 5; its last point is the workbook's own extension.
+    assert m.T1_PRISM_CDS[:-1] == H103_B2_SQUARE_ROD_PARALLEL
+    src = m.TABLE_SOURCES
+    assert src["T1"]["locator"] == "DNV-RP-H103 (April 2011) Table B-2, square rod parallel to flow"
+    assert src["T1"]["workbook_extension"] == [[1000.0, 1.0]]
+    assert src["T2"]["workbook_extension"] == []
+    assert src["T3"]["locator"].startswith("DNV-RP-H103 (April 2011) Table A-2")
+
+
+def test_references_carry_checked_h103_locators():
+    result = box_hydro_coefficients(**_kwargs(1))
+    text = " ".join(result["references"])
+    assert "TO CONFIRM" not in text
+    for locator in ("4.6.2.2", "4.6.2.4", "4.6.3.3", "4.6.4.1", "Table A-2", "Table B-2"):
+        assert locator in text, locator
+    # The 3D correction is stated for heave in 4.6.3.3; the workbook also applies it
+    # in x and y, and that extension is said, not hidden.
+    assert any("x and y" in a and "4.6.3.3" in a for a in result["assumptions"])
+    assert "not established" in text  # rotational polynomials: no published source
