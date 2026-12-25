@@ -347,6 +347,13 @@ def _coefficients(name: str, values: Any) -> list[float]:
     return [float(v) for v in values]
 
 
+# Hs marginals of the joint model. ``lognormal_weibull_3p`` is a lognormal
+# (``ln_mu``, ``ln_sigma``) up to ``join_m`` and the 3-parameter Weibull above;
+# the two distribution functions must agree at ``join_m`` within JOIN_TOLERANCE.
+HS_DISTRIBUTIONS = {"weibull_3p", "lognormal_weibull_3p"}
+JOIN_TOLERANCE = 1e-6
+
+
 def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[float], list[float]]:
     if not isinstance(model, dict):
         raise CaseSpecError("model must be a mapping with hs_path, tp_path, hs and tp_given_hs")
@@ -358,8 +365,8 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
     if hs_path == tp_path:
         raise CaseSpecError("hs_path and tp_path must be distinct")
     hs = model.get("hs")
-    if not isinstance(hs, dict) or hs.get("distribution") != "weibull_3p":
-        raise CaseSpecError("model.hs.distribution must be 'weibull_3p'")
+    if not isinstance(hs, dict) or hs.get("distribution") not in HS_DISTRIBUTIONS:
+        raise CaseSpecError(f"model.hs.distribution must be one of {sorted(HS_DISTRIBUTIONS)}")
     weibull = {}
     for key in ("scale", "shape", "location"):
         value = hs.get(key)
@@ -369,6 +376,24 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
         weibull[key] = float(value)
     if weibull["location"] < 0:
         raise CaseSpecError("hs.location must not be negative")
+    if hs["distribution"] == "lognormal_weibull_3p":
+        for key in ("ln_mu", "ln_sigma", "join_m"):
+            value = hs.get(key)
+            if not _finite(value) or (key != "ln_mu" and value <= 0):
+                raise CaseSpecError(f"hs.{key} must be finite" + ("" if key == "ln_mu"
+                                                                  else " and positive"))
+            weibull[key] = float(value)
+        if weibull["join_m"] <= weibull["location"]:
+            raise CaseSpecError("hs.join_m must lie above hs.location")
+        # The two distribution functions must agree at the join.
+        f_body = NormalDist().cdf((math.log(weibull["join_m"]) - weibull["ln_mu"])
+                                  / weibull["ln_sigma"])
+        f_tail = -math.expm1(-((weibull["join_m"] - weibull["location"])
+                               / weibull["scale"]) ** weibull["shape"])
+        if not abs(f_body - f_tail) <= JOIN_TOLERANCE:
+            raise CaseSpecError(f"hs.join_m: lognormal F {f_body:.6g} and Weibull F "
+                                f"{f_tail:.6g} differ at the join")
+        weibull["join_probability"] = f_body
     tp = model.get("tp_given_hs")
     if not isinstance(tp, dict) or tp.get("distribution") != "lognormal":
         raise CaseSpecError("model.tp_given_hs.distribution must be 'lognormal'")
@@ -378,7 +403,11 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
 
 def _joint_quantile(weibull: dict[str, float], mu: list[float], sigma: list[float],
                     u_hs: float, u_tp: float) -> tuple[float, float]:
-    hs = weibull["location"] + weibull["scale"] * (-math.log1p(-u_hs)) ** (1.0 / weibull["shape"])
+    if "join_probability" in weibull and u_hs <= weibull["join_probability"]:
+        hs = math.exp(weibull["ln_mu"] + weibull["ln_sigma"] * NormalDist().inv_cdf(u_hs))
+    else:
+        hs = (weibull["location"]
+              + weibull["scale"] * (-math.log1p(-u_hs)) ** (1.0 / weibull["shape"]))
     try:
         mean = mu[0] + mu[1] * hs ** mu[2]
         spread = sigma[0] + sigma[1] * math.exp(sigma[2] * hs)
@@ -395,7 +424,10 @@ def hs_tp_conditional_quantile(model: dict[str, Any], u_hs: float,
     """(Hs, Tp) at non-exceedance probability ``u_hs`` of Hs and ``u_tp`` of Tp given Hs.
 
     ``Hs = location + scale (-ln(1 - u_hs))**(1/shape)``;
-    ``Tp = exp(mu(Hs) + sigma(Hs) Phi^-1(u_tp))``. Both probabilities must lie
+    ``Tp = exp(mu(Hs) + sigma(Hs) Phi^-1(u_tp))``. For the
+    ``lognormal_weibull_3p`` Hs marginal, ``Hs = exp(ln_mu + ln_sigma
+    Phi^-1(u_hs))`` at or below the join probability ``Phi((ln join_m - ln_mu) /
+    ln_sigma)`` and the Weibull above it (#7287). Both probabilities must lie
     in the open interval (0, 1). Units are those of the caller's coefficients.
     """
     _, _, weibull, mu, sigma = _check_joint_model(model)
