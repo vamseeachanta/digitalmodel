@@ -1,0 +1,1 @@
+- `thermal.iso8861.ventilation()` subtracts the ISO 8861 cl. 5.3 combustion-air credit 0.4 (q_dp + q_dg) + q_b from the heat-evacuation airflow, floored at 0; `HeatSource.boiler` marks boilers, and the result reports `q_heat_gross_m3s` and `q_heat_deduction_m3s`. The typical engine room falls from 39.80 to 33.01 m3/s, with 1.5 q_c governing (#6274).

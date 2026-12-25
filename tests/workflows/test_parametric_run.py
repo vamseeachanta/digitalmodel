@@ -136,3 +136,80 @@ def test_parametric_run_expands_non_factorial_sources(
 
     assert [call["pipeline"]["span_length"][0] for call in calls] == expected
     assert pd.read_csv(manifest)["span"].tolist() == expected
+
+
+@pytest.mark.parametrize(
+    "variants",
+    [
+        # A variant column named basename would replace target_basename.
+        {"source": "yaml_matrix", "list": [{"basename": "other_workflow"}]},
+        # A mapping onto basename would do the same.
+        {
+            "source": "yaml_matrix",
+            "list": [{"label": "other_workflow"}],
+            "mapping": {"label": "basename"},
+        },
+        {
+            "source": "yaml_matrix",
+            "list": [{"label": "x"}],
+            "mapping": {"label": "basename.sub"},
+        },
+        # Manifest columns written by the runner itself (#2141).
+        {"source": "yaml_matrix", "list": [{"index": 7}]},
+        {"source": "yaml_matrix", "list": [{"input_file": "elsewhere.yml"}]},
+        {"source": "yaml_matrix", "list": [{"status": "completed"}]},
+        {"source": "yaml_matrix", "list": [{"error": ""}]},
+    ],
+)
+def test_parametric_run_refuses_case_keys_that_shadow_runner_pins(
+    tmp_path, monkeypatch, variants
+):
+    with pytest.raises(ValueError, match="reserved"):
+        _run_router(tmp_path, monkeypatch, variants)
+    assert not (tmp_path / "results").exists()
+
+
+def test_parametric_run_refuses_an_empty_case_matrix(tmp_path, monkeypatch):
+    variants = {"source": "yaml_matrix", "list": []}
+    with pytest.raises(ValueError, match="at least one case"):
+        _run_router(tmp_path, monkeypatch, variants)
+    assert not (tmp_path / "results").exists()
+
+
+def test_parametric_run_refuses_a_csv_with_no_rows(tmp_path, monkeypatch):
+    (tmp_path / "matrix.csv").write_text("span\n")
+    variants = {
+        "source": "csv",
+        "file": "matrix.csv",
+        "mapping": {"span": "pipeline.span_length.0"},
+    }
+    with pytest.raises(ValueError, match="at least one case"):
+        _run_router(tmp_path, monkeypatch, variants)
+
+
+def test_parametric_run_keeps_an_unreserved_label_column(tmp_path, monkeypatch):
+    variants = {
+        "source": "yaml_matrix",
+        "list": [{"span": 70, "basename_note": "kept"}],
+        "mapping": {"span": "pipeline.span_length.0"},
+    }
+    _, calls, manifest, _ = _run_router(tmp_path, monkeypatch, variants)
+    assert calls[0]["basename"] == "dummy_target"
+    rows = pd.read_csv(manifest)
+    assert rows["index"].tolist() == [0]
+    assert rows["basename_note"].tolist() == ["kept"]
+
+
+@pytest.mark.parametrize(
+    "variants",
+    [
+        {"source": "yaml_matrix", "list": [{1: 40}]},
+        {"source": "yaml_matrix", "list": [{"": 40}]},
+        {"source": "yaml_matrix", "list": [{"span": 40}], "mapping": {"span": None}},
+        {"source": "yaml_matrix", "list": [{"span": 40}], "mapping": {"span": True}},
+    ],
+)
+def test_parametric_run_refuses_malformed_case_keys(tmp_path, monkeypatch, variants):
+    with pytest.raises(ValueError, match="nonempty string"):
+        _run_router(tmp_path, monkeypatch, variants)
+    assert not (tmp_path / "results").exists()

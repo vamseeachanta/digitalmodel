@@ -899,7 +899,9 @@ def test_gamma_epsilon_row_without_supplementary_u(safety_class, gamma):
     )
 
 
-@pytest.mark.parametrize("gamma", [np.int32(3), np.float64(3.5), 3])
+@pytest.mark.parametrize(
+    "gamma", [np.int32(3), np.float64(3.5), 3, np.int64(2), np.uint8(3), np.float32(2.5)]
+)
 def test_gamma_epsilon_accepts_numpy_and_int(gamma):
     pressure, strain = 1, 0.001
     pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
@@ -935,6 +937,13 @@ def test_gamma_epsilon_external_branch_uses_caller_factor():
         float("nan"), float("inf"), 0, -2.5, True, "2.6", None,
         # Review round 2: each converted to 1.0 and turned a fail into a pass.
         np.bool_(True), b"1", np.complex128(1 + 4j),
+        # After-merge read of #6034: np.timedelta64 subclasses
+        # np.signedinteger, so it passed as numbers.Real. 1 ns converted to
+        # 1.0 and turned a fail into a pass; the same duration as 1000 ps
+        # converted to 1000.0. NaT raised TypeError, not ValueError.
+        np.timedelta64(1, "ns"), np.timedelta64(1000, "ps"), np.timedelta64("NaT"),
+        np.datetime64(1, "ns"),
+        np.float64("nan"), np.float32("-inf"),
     ],
 )
 def test_gamma_epsilon_refuses_invalid_factor(gamma):
@@ -956,3 +965,34 @@ def test_gamma_epsilon_refuses_invalid_factor(gamma):
         pipe.localBucklingCombinedLoadingDisplacementControlled(
             WALL, "Seamless", "operation", gammaEpsilon=gamma
         )
+
+
+# After-merge read of #6034: a duration is not a resistance factor. At
+# functional strain 0.005 the external-pressure branch (eq. 5.31) fails with
+# the ini factor 3.3 (margin -0.43057234) and passed with 1 ns read as 1.0
+# (margin +0.27127751). It must raise instead.
+@pytest.mark.parametrize("gamma", [np.timedelta64(1, "ns"), np.timedelta64(1000, "ps")])
+def test_gamma_epsilon_external_branch_refuses_duration(gamma):
+    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe.collapse(WALL, "Seamless")
+    pipe.Parameters.loadPressure.external = 0.5 + 0.2 * pipe.collapsePressure
+    set_loads(pipe, strain={"functional": 0.005})
+    with pytest.raises(ValueError, match="gammaEpsilon must be a finite number > 0"):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation", gammaEpsilon=gamma
+        )
+
+
+def test_gamma_epsilon_external_branch_default_fails_at_strain_0_005():
+    # Hand check: ec = 0.78 * (0.5/12 - 0.01) * 0.60 / 0.92**1.5 = 0.0167944762;
+    # (1.2 * 0.005 * 3.3 / ec)**0.8 = 1.14077234; + 1.15 * 1.26 * 0.2 = 0.2898;
+    # margin = 1 - 1.43057234 = -0.43057234.
+    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe.collapse(WALL, "Seamless")
+    pipe.Parameters.loadPressure.external = 0.5 + 0.2 * pipe.collapsePressure
+    set_loads(pipe, strain={"functional": 0.005})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        -0.43057234, abs=1e-8
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False
