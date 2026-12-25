@@ -22,6 +22,9 @@ Table 1. Case spec sections; the schema is `CASE_SPEC_SCHEMA`. It fixes the sect
 
 - `full_factorial(base, axes)` gives every combination of the values at dotted paths, for example `environment.wave.hs_m` or `line_types.0.outer_diameter_m`. The last axis varies fastest. A path must already exist in the base spec. `case_id`, `basis` and `parameters` cannot be varied.
 - `latin_hypercube(base, ranges, n_samples=..., seed=...)` puts one sample in each of `n_samples` equal strata of every uniform range (McKay, Beckman and Conover (1979), Technometrics 21(2), 239-245). The same seed gives the same cases.
+- `correlated_latin_hypercube(base, ranges, correlation=..., n_samples=..., seed=...)` gives the same strata and reorders each column so the ranges carry a target rank correlation (Iman and Conover (1982), Communications in Statistics - Simulation and Computation 11(3), 311-334, van der Waerden scores). The matrix has one row per range in range order. It must be symmetric and positive definite, with a unit diagonal. The cases record it in `parameters.correlation`.
+- `joint_table_cases(base, table)` gives one case per cell of a discrete joint table, for example an Hs-Tp scatter diagram, with `parameters.probability`. The table is `{"paths": [...], "cells": [{"values": [...], "weight": w}]}`. Weights are counts or probabilities and are divided by their sum. A zero-weight cell gives no case, and a repeated cell is refused.
+- `joint_table_sample(base, table, n_samples=..., seed=...)` draws seeded cases from the same table. A cell can repeat, so the `case_id` includes the sample index.
 - `dump_yaml(cases, path)` writes the cases as one YAML list.
 
 The expanders supply no engineering values. Every number comes from the base spec and the ranges.
@@ -48,4 +51,4 @@ A base value the load case would set, or a second wave height or period (`height
 
 ## Not yet covered
 
-Structures other than riser and mooring, writers for other solvers, links, buoys and tensioners in the riser bridge, and the curated example dataset (#7287).
+Structures other than riser and mooring, writers for other solvers, the curated example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.
