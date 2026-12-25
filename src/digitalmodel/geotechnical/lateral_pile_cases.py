@@ -12,7 +12,10 @@ values suitable for a later MCP tool.
 Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
 ``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
 inputs per layer, with no figure fits built in; layered profiles use the
-integrated vertical effective stress) and ``linear_winkler`` (verification springs). Catalogue rows with status
+integrated vertical effective stress), ``pisa_cowden_clay_py`` and
+``pisa_dunkirk_sand_py`` (PISA distributed lateral load springs only; su, G0
+and relative density per layer, no defaults) and ``linear_winkler``
+(verification springs). Catalogue rows with status
 ``not_established`` are refused with their recorded gap. Numerical controls are
 recorded in every spec; they are solver settings, not engineering limits.
 Free-head, free-toe loading only; group effects, scour and design acceptance
@@ -32,6 +35,11 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
+from digitalmodel.geotechnical.pisa_py import (
+    DEFAULT_NORMALIZED_DISPLACEMENTS,
+    pisa_cowden_clay_py,
+    pisa_dunkirk_sand_py,
+)
 from digitalmodel.geotechnical.py_curves import (
     ClayLayer,
     Curve,
@@ -53,6 +61,9 @@ DEFAULT_NUMERICS: dict[str, Any] = {
     "grid_first_m": 1e-5,
     "grid_ratio": 1.15,
     "grid_points": 100,
+    # Fractions of the PISA ultimate normalised displacement at which the
+    # conic is sampled (PISA methods only).
+    "pisa_normalized_displacements": list(DEFAULT_NORMALIZED_DISPLACEMENTS),
 }
 
 
@@ -166,7 +177,94 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
     if method == "api_sand":
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
+    if method in _PISA_INPUTS:
+        return _pisa_curves(method, soil["layers"], depths, geometry,
+                            tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
     raise ValueError(f"{method}: no spring builder in this generator yet")
+
+
+_PISA_INPUTS = {
+    "pisa_cowden_clay_py": ("su_kpa", "g0_kpa"),
+    "pisa_dunkirk_sand_py": ("effective_unit_weight_kn_m3", "relative_density", "g0_kpa"),
+}
+PISA_NOT_ESTABLISHED = (
+    "distributed moment, base shear and base moment springs are not carried by "
+    "the beam solver (they exist as springs in pisa_py); these results use the "
+    "PISA distributed lateral load springs only and do not reproduce a PISA "
+    "monopile analysis"
+)
+
+
+def _ordered_layers(layers: Sequence[Mapping[str, Any]], method: str) -> list[Mapping[str, Any]]:
+    """Sort layers and require them contiguous from the mudline."""
+    if not layers:
+        raise ValueError(f"{method} needs at least one layer")
+    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
+    if float(ordered[0]["top_m"]) != 0.0:
+        raise ValueError(f"{method} layers must be contiguous from the mudline (top_m = 0)")
+    for upper, lower in zip(ordered, ordered[1:]):
+        if float(lower["top_m"]) != float(upper["bottom_m"]):
+            raise ValueError(f"{method} layers must be contiguous: top_m of each layer "
+                             "equals bottom_m of the layer above (no gaps or overlaps)")
+    return ordered
+
+
+def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                 geometry: Mapping[str, Any],
+                 fractions: tuple[float, ...]) -> tuple[Curve, ...]:
+    """PISA distributed lateral load springs (``pisa_py``) at each solver node.
+
+    Each layer carries its own su (clay) or effective unit weight and relative
+    density (sand) and its own G0; none has a default. For sand, sigma'_v is
+    integrated layer by layer. At the mudline sigma'_v = 0, so the sand
+    ultimate resistance and its displacement are zero: the spring there is a
+    zero curve. A node on a layer interface takes the upper layer, as in the
+    api_sand builder.
+    """
+    for layer in layers:
+        missing = [name for name in _PISA_INPUTS[method] if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    ordered = _ordered_layers(layers, method)
+    diameter = float(geometry["diameter_m"])
+    length = float(geometry["embedded_length_m"])
+
+    def stress_kpa(depth: float) -> float:
+        total = 0.0
+        for item in ordered:
+            top, bottom = float(item["top_m"]), float(item["bottom_m"])
+            if depth > top:
+                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+        return total
+
+    curves = []
+    for depth in depths:
+        layer = next((item for item in ordered
+                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+        if layer is None:
+            raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+        if method == "pisa_cowden_clay_py":
+            curves.append(pisa_cowden_clay_py(depth_m=depth, su_kpa=float(layer["su_kpa"]),
+                                              g0_kpa=float(layer["g0_kpa"]),
+                                              diameter_m=diameter,
+                                              normalized_displacements=fractions))
+            continue
+        weight = float(layer["effective_unit_weight_kn_m3"])
+        if not math.isfinite(weight) or weight <= 0:
+            raise ValueError(f"{method} effective_unit_weight_kn_m3 must be positive and finite")
+        dr = layer["relative_density"]
+        if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not 0.0 <= dr <= 1.0:
+            raise ValueError(f"{method} relative_density must be a fraction in [0, 1]")
+        sigma = stress_kpa(depth)
+        if sigma == 0.0:
+            curves.append(Curve((0.0, 1.0), (0.0, 0.0), "kN/m", True))
+            continue
+        curves.append(pisa_dunkirk_sand_py(depth_m=depth, sigma_v_kpa=sigma,
+                                           relative_density=float(dr),
+                                           g0_kpa=float(layer["g0_kpa"]),
+                                           diameter_m=diameter, embedded_length_m=length,
+                                           normalized_displacements=fractions))
+    return tuple(curves)
 
 
 _SAND_INPUTS = ("effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3")
@@ -253,7 +351,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
                        for i in range(1, nodes - 1)] + [0.0]
     peak = max(range(nodes), key=lambda i: abs(moments[i]))
-    return {
+    output: dict[str, Any] = {
         "case_id": spec.get("case_id", "lp-base"),
         "method": spec["soil"]["method"],
         "head_displacement_m": y[0],
@@ -265,3 +363,6 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
         "moment_balance_kn_m": result.moment_balance_kn_m,
         "numerics": numerics,
     }
+    if spec["soil"]["method"] in _PISA_INPUTS:
+        output["not_established"] = PISA_NOT_ESTABLISHED
+    return output
