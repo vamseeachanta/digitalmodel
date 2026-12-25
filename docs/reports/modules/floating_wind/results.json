@@ -354,6 +354,16 @@
       "draft": 120.0,
       "steel_mass_t": 3000.0
     },
+    "spread": {
+      "fairlead_radius_m": 10.0,
+      "fairlead_z_m": -15.0,
+      "headings_deg": [
+        0.0,
+        120.0,
+        240.0
+      ],
+      "v_n": 500000.0
+    },
     "standardization": {
       "cumulative_units": 400.0,
       "discount_components": [
@@ -689,6 +699,15 @@
       "total_mass_t": 16202.213612385382,
       "waterplane_area_m2": 446.69520543229874
     }
+  },
+  "spread": {
+    "f35_boolean_angle": "ValueError: angle must be a finite positive number, got True",
+    "f35_zero_step": "ValueError: step must be a finite positive number, got 0.0",
+    "k11_n_per_m": 141691.96,
+    "k12_n_per_m": 0.0,
+    "k22_n_per_m": 141691.96,
+    "rise_m": 118.28398875,
+    "span_m": 782.81182506
   },
   "standardization": {
     "capex_both": {
