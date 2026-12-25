@@ -37616,7 +37616,7 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: docs/small_operator/examples/pumpoff_spm_from_stated_data.py
   symbol: rod_stretch_in
-  line: 84
+  line: 100
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -49411,7 +49411,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_writer.py
   symbol: write_ocimf_blocks
-  line: 207
+  line: 124
   families:
   - *a39dabc73ba
   disposition: needs_review
