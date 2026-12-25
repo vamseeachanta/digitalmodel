@@ -63,6 +63,8 @@ def assert_oracle(data):
     close(sta["difference"], 120 - 100)
     close(sta["difference_pct"], 100 * (120 - 100) / 100)
     close(data["hand"]["uniaxial_utilisation"], 60 / 100)
+    # Static SLWR records have a zero SCR range: 12 cases / 2 x 7 static loads each.
+    assert data["unresolved_ratio_count"] == 6 * 7
     for key, text in data["refusals"].items():
         assert text.startswith("ValueError: "), key
 
