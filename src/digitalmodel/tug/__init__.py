@@ -5,6 +5,7 @@
 Submodules:
     constants          — propulsion BP factors, pull fractions, fuel factors
     bollard_pull       — bollard pull (ahead/astern) and escort steering/braking force
+    rom31_bollard_pull — ROM 3.1-99 5.4.4 bollard pull from brake power, spread against the toolkit factors
     stability_girting  — towline heeling-arm vs GZ; girting equilibrium & self-righting
     fendering          — fender-height optimization and berthing-energy check
     towline            — towline load, required MBL by cited class rule, snap-back recoil energy
