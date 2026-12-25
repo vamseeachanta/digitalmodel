@@ -347,3 +347,10 @@ def test_rejects_unresolved_citation_and_bad_units(tmp_path):
 def test_unknown_configuration_is_refused():
     with pytest.raises(ValueError, match="no umbilical configuration"):
         uc.base_case_spec("steep-wave-example", DIRECTORY)
+
+
+def test_umb_tether_anchor_is_on_the_seabed_side(catalogue):
+    # The anchor z (4 m above the 100 m seabed origin) lies within the water depth.
+    lower = catalogue["configurations"]["a02-pliant-s-umb-lower"]
+    assert 0.0 <= lower["tether"]["anchor_position_m"][2] < lower["water_depth_m"]
+    assert lower["tether"]["line_arclength_m"] < sum(s["length_m"] for s in lower["sections"])
