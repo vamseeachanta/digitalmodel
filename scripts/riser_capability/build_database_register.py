@@ -54,6 +54,8 @@ INPUTS = (
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
+    ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
+    ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "configurations", "umbilical configurations"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -180,6 +182,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
     elif selector == "rules":
         data = read_json(root, relative)
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            if row["citation_id"] not in sources["citations"]:
+                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+        provenance = "citation_id per row resolved in sources.yml"
+    elif selector in ("line_types", "configurations"):
+        records = array(read_json(root, relative)[selector], selector)
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         for row in records:
@@ -460,7 +470,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
              "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |",
              "| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |",
-             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |", "",
+             "| 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |",
+             "| 16 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
