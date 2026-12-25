@@ -365,6 +365,75 @@ def test_zero_length_edge_aspect_ratio_unbounded(
     assert validator._assess_quality(stats) < validator._assess_quality(closed)
 
 
+# S084: the reported volume is the absolute signed volume, so orientation is
+# reported separately from directed-edge incidence and the signed volume sign.
+@pytest.mark.parametrize("case,expected", [
+    ("as_built", "outward"),
+    ("reversed", "inward"),
+    ("one_flipped", "inconsistent"),
+    ("hole", "undetermined"),
+])
+@pytest.mark.parametrize("separate_vertices", [False, True])
+@pytest.mark.parametrize("index_type", [int, np.int32])
+def test_orientation_reported_beside_absolute_volume(
+    tmp_path, tetrahedron, case, expected, separate_vertices, index_type
+):
+    vertices, faces = tetrahedron
+    if case == "reversed":
+        faces = faces[:, ::-1]
+    elif case == "one_flipped":
+        faces = np.vstack((faces[:-1], faces[-1][::-1]))
+    elif case == "hole":
+        faces = faces[:-1]
+    if separate_vertices:
+        vertices = vertices[faces].reshape(-1, 3)
+        faces = np.arange(len(vertices)).reshape(-1, 3)
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "stl_binary", vertices, faces.astype(index_type)
+    )
+    assert stats.orientation == expected
+    if case in ("as_built", "reversed"):
+        # Unit right tetrahedron: volume 1/6 whichever way the faces wind.
+        assert stats.volume == pytest.approx(1.0 / 6.0)
+        assert stats.is_watertight
+
+
+@pytest.mark.parametrize("vertex_fault", [
+    "nan", "inf", "boolean", "complex", "masked", "missing_column",
+])
+def test_unusual_vertex_values_rejected(tmp_path, tetrahedron, vertex_fault):
+    vertices, faces = tetrahedron
+    if vertex_fault == "nan":
+        vertices = vertices.copy()
+        vertices[1, 0] = np.nan
+    elif vertex_fault == "inf":
+        vertices = vertices.copy()
+        vertices[1, 0] = np.inf
+    elif vertex_fault == "boolean":
+        vertices = vertices.astype(bool)
+    elif vertex_fault == "complex":
+        vertices = vertices + 1j
+    elif vertex_fault == "masked":
+        vertices = np.ma.masked_array(vertices, mask=np.eye(4, 3, dtype=bool))
+    else:
+        vertices = vertices[:, :2]
+    with pytest.raises((TypeError, ValueError)):
+        GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+            "synthetic", "obj", vertices, faces
+        )
+
+
+@pytest.mark.parametrize("index", [True, np.True_, 1.0, None])
+def test_non_integer_face_indices_rejected(tmp_path, tetrahedron, index):
+    vertices, faces = tetrahedron
+    faces = [list(face) for face in faces]
+    faces[0][1] = index
+    with pytest.raises(ValueError):
+        GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+            "synthetic", "obj", vertices, faces
+        )
+
+
 @pytest.mark.parametrize("defect", ["hole", "duplicate", "nonmanifold"])
 def test_topology_defects_are_not_closed(tmp_path, tetrahedron, defect):
     vertices, faces = tetrahedron

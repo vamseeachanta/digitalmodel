@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import time
 
+from digitalmodel.common.validate import finite_values
+
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,
@@ -45,6 +47,10 @@ class MeshStatistics:
     max_panel_area: float
     centroid: np.ndarray
     waterline_area: Optional[float] = None
+    # Issue 2738, row S084: `volume` is the absolute signed volume, so the
+    # winding is reported here: "outward", "inward", "inconsistent" (a
+    # directed edge repeats) or "undetermined" (not closed, or zero volume).
+    orientation: str = "undetermined"
     
 class GeometryValidator:
     """Validates geometry files for OrcaWave analysis"""
@@ -237,15 +243,16 @@ class GeometryValidator:
         """Compute comprehensive mesh statistics"""
         
         # Triangle contract: existing STL readers and G4-CLOSURE fixture.
-        vertices = np.asarray(vertices, dtype=float)
-        if (vertices.ndim != 2 or vertices.shape[1] != 3 or not len(vertices)
-                or not np.isfinite(vertices).all()):
+        # Refuses NaN, infinity, boolean, complex, masked and time values.
+        vertices = finite_values("vertices", vertices)
+        if vertices.ndim != 2 or vertices.shape[1] != 3 or not len(vertices):
             raise ValueError("Expected nonempty finite three-coordinate vertices")
         if not len(faces):
             raise ValueError("Expected nonempty triangular faces")
         for face in faces:
             if len(face) != 3 or any(
                 not isinstance(index, (int, np.integer))
+                or isinstance(index, bool)
                 or index < 0 or index >= len(vertices) for index in face
             ):
                 raise ValueError("Expected triangular faces with valid integer indices")
@@ -261,6 +268,8 @@ class GeometryValidator:
         _, vertex_ids = np.unique(vertices, axis=0, return_inverse=True)
         vertex_ids = vertex_ids.reshape(-1)
         edge_counts = {}
+        directed_edges = set()
+        consistent_winding = True
         unique_faces = set()
         duplicate_faces = False
         for face in vertex_ids[faces]:
@@ -268,6 +277,10 @@ class GeometryValidator:
             duplicate_faces |= key in unique_faces
             unique_faces.add(key)
             for a, b in zip(face, np.roll(face, -1)):
+                # A consistently wound closed surface traverses each edge
+                # once in each direction.
+                consistent_winding &= (a, b) not in directed_edges
+                directed_edges.add((a, b))
                 edge = tuple(sorted((a, b)))
                 edge_counts[edge] = edge_counts.get(edge, 0) + 1
         num_edges = len(edge_counts)
@@ -316,6 +329,7 @@ class GeometryValidator:
                           else float('inf'))
                 max_aspect = max(max_aspect, aspect)
         
+        signed_volume = volume
         volume = abs(volume)
         
         # Duplicate vertices in topology context (issue 2738, row S085).
@@ -341,6 +355,15 @@ class GeometryValidator:
             and all(a != b and count == 2 for (a, b), count in edge_counts.items())
         )
         
+        # S084: the sign of the divergence-theorem volume gives the winding
+        # only for a closed, consistently wound surface.
+        if not is_watertight or signed_volume == 0:
+            orientation = "undetermined"
+        elif not consistent_winding:
+            orientation = "inconsistent"
+        else:
+            orientation = "outward" if signed_volume > 0 else "inward"
+
         # Waterline area (assuming z=0 is waterline)
         waterline_vertices = vertices[np.abs(vertices[:, 2]) < 0.1]
         if len(waterline_vertices) > 0:
@@ -371,7 +394,8 @@ class GeometryValidator:
             min_panel_area=min_area,
             max_panel_area=max_area,
             centroid=centroid,
-            waterline_area=waterline_area
+            waterline_area=waterline_area,
+            orientation=orientation,
         )
     
     def generate_report(self) -> str:
@@ -398,6 +422,7 @@ class GeometryValidator:
             report.append(f"Volume: {stats.volume:.2f} m³")
             report.append(f"Surface Area: {stats.surface_area:.2f} m²")
             report.append(f"Watertight: {'yes' if stats.is_watertight else 'no'}")
+            report.append(f"Orientation: {stats.orientation}")
             report.append(
                 f"Duplicates: {'has duplicates' if stats.has_duplicate_vertices else 'no duplicates'}"
             )
@@ -564,6 +589,7 @@ def main():
                 'volume': float(stats.volume),
                 'surface_area': float(stats.surface_area),
                 'is_watertight': bool(stats.is_watertight),
+                'orientation': stats.orientation,
                 # Unbounded ratio (S083) is written as null, not Infinity.
                 'max_aspect_ratio': (float(stats.max_aspect_ratio)
                                      if np.isfinite(stats.max_aspect_ratio)
