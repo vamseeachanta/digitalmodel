@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 import yaml
 
-from digitalmodel.asset_integrity.assessment.ffs_workflow import FFSWorkflow
+from digitalmodel.asset_integrity.assessment import FFSComponent, assess_component
+from digitalmodel.asset_integrity.assessment.ffs_workflow import FFSWorkflow, _to_grid
 from tests.workflow_api.test_run_workflow_ffs import FFS_KEYS
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -101,3 +102,58 @@ def test_output_dir_refused(tmp_path, bad):
         _run(tmp_path, output_dir=bad, report_date="2026-09-25")
     assert list(tmp_path.iterdir()) == []
 
+
+
+def _with_fca(root, fca, **block):
+    cfg = _cfg(root, **block)
+    cfg["ffs_assessment"]["component"]["fca_in"] = fca
+    return cfg
+
+
+@pytest.mark.parametrize("fca", [0.05, 0.13, 0.20, 0.30, np.float32(0.13), np.int32(1)])
+def test_report_refused_when_fca_is_set(tmp_path, fca):
+    # The coordinator deducts the FCA before Level 1 and Level 2; at fca 0.13
+    # the net t_mm is 0.300 - 0.130 = 0.170 in < t_min 0.170272 in, so the
+    # margin is -0.000272 in (FAIL_LEVEL_1). The gross-grid report would print
+    # +0.1297 in beside that FAIL, so no report is written.
+    cfg = _with_fca(tmp_path, fca, output_dir="results", report_date="2026-09-25")
+    with pytest.raises(ValueError, match="fca_in"):
+        FFSWorkflow().router(cfg)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_fca_assessment_still_runs_without_output_dir(tmp_path):
+    cfg = _with_fca(tmp_path, 0.13)
+    cfg["ffs_assessment"].pop("output_dir", None)
+    cfg["ffs_assessment"].pop("report_date", None)
+    cfg = FFSWorkflow().router(cfg)
+    assert cfg["ffs"]["fca_in"] == pytest.approx(0.13)
+    assert "ffs_report_path" not in cfg
+    assert list(tmp_path.iterdir()) == []
+
+
+# np.int32 is refused by main's assess_component (finite_number), not here.
+@pytest.mark.parametrize("fca", [0, 0.0, np.float64(0.0)])
+def test_report_margin_matches_result_at_zero_fca(tmp_path, fca):
+    cfg = FFSWorkflow().router(
+        _with_fca(tmp_path, fca, output_dir="results", report_date="2026-09-25"))
+    text = Path(cfg["ffs_report_path"]).read_text(encoding="utf-8")
+    # margin_in = 0.300 - 0.170272 = 0.129728 -> "0.1297" in the report.
+    assert cfg["ffs"]["fca_in"] == 0.0
+    block = cfg["ffs_assessment"]
+    res = assess_component(FFSComponent(**block["component"]), _to_grid(block["grid"]),
+                           input_units=block["input_units"],
+                           row_spacing_in=block["row_spacing_in"])
+    assert f"{res.level1['margin_in']:.4f}" == "0.1297"
+    assert "0.1297" in text
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), None, True, np.bool_(True), -0.01, "0.1",
+    complex(0, 0), np.timedelta64(1, "D"), datetime.timedelta(0),
+])
+def test_report_refuses_bad_fca(tmp_path, bad):
+    cfg = _with_fca(tmp_path, bad, output_dir="results", report_date="2026-09-25")
+    with pytest.raises((TypeError, ValueError), match="fca_in"):
+        FFSWorkflow().router(cfg)
+    assert list(tmp_path.iterdir()) == []

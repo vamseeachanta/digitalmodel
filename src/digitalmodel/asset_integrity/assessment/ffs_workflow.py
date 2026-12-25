@@ -21,7 +21,9 @@ When the ``ffs_assessment`` block sets ``output_dir`` (a non-empty path string),
 the router also writes ``ffs-metal-loss-report.html`` there with
 :meth:`FFSReport.generate_html` and puts its path on ``cfg["ffs_report_path"]``
 (#2180). ``report_date`` is then required as an ISO ``YYYY-MM-DD`` string, so
-the report never reads the clock and two runs give the same bytes.
+the report never reads the clock and two runs give the same bytes. The report
+shows the gross measured wall, so ``output_dir`` is refused when
+``component.fca_in`` is not 0 (the verdicts then rest on the net wall).
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ from digitalmodel.asset_integrity.assessment import (
 from digitalmodel.asset_integrity.assessment.ffs_coordinator import _to_grid_df
 from digitalmodel.asset_integrity.assessment.ffs_report import FFSReport
 from digitalmodel.asset_integrity.assessment.screening_report import store_report
+from digitalmodel.common import validate
 
 REPORT_FILENAME = "ffs-metal-loss-report.html"
 
@@ -59,6 +62,8 @@ class FFSWorkflow:
             report_date = _report_date(report_date)
 
         component = FFSComponent(**ffs_cfg["component"])
+        if output_dir is not None:
+            _require_zero_fca(component.fca_in)
         grid = _to_grid(ffs_cfg["grid"])
         input_units = ffs_cfg.get("input_units", "in")
         result = assess_component(
@@ -94,6 +99,25 @@ def _output_dir(value: Any) -> str | None:
             f"ffs_assessment.output_dir must be a non-empty path string, got {value!r}"
         )
     return value
+
+
+def _require_zero_fca(value: Any) -> None:
+    """Refuse the report when a future corrosion allowance is set.
+
+    ``assess_component`` deducts ``fca_in`` before the Level 1 wall screen and
+    the Level 2 RSF, but :meth:`FFSReport.generate_html` recomputes t_mm, t_am
+    and the Level 1 margin from the gross grid and never shows the FCA. Its
+    rows would then disagree with the verdicts beside them, so the report is
+    written only for ``fca_in == 0``. Accepted domain: a finite real scalar
+    >= 0 (``validate.non_negative``); only 0 lets the report be written.
+    """
+    fca = validate.non_negative("ffs_assessment.component.fca_in", value)
+    if fca != 0.0:
+        raise ValueError(
+            "ffs_assessment.output_dir cannot be used with component.fca_in "
+            f"= {fca!r}: the HTML report shows the gross wall, not the net "
+            "wall the verdicts rest on; set fca_in to 0 or drop output_dir"
+        )
 
 
 def _report_date(value: Any) -> str:
