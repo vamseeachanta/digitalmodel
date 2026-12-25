@@ -1,5 +1,6 @@
 """Code-review findings for the materials module report (#7119)."""
 
+import importlib
 import math
 
 import pytest
@@ -13,7 +14,6 @@ from digitalmodel.materials import (
     od_for_nps,
     wt_for_schedule,
 )
-import importlib
 
 line_pipe_module = importlib.import_module("digitalmodel.materials.line_pipe")
 
