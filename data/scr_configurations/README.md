@@ -53,7 +53,9 @@ sections at End B (`07_lines.yml` and `05_line_types.yml`), lengths summed:
 pipe's coating (0.006 m, 57.6 lb/ft3 = 922.663 kg/m3). The loader refuses a
 row without it, an OD other than the riser pipe OD, a bore other than
 `flowline_id_m`, and a flowline that leaves no riser pipe after the End A
-section. The source's segment lengths along the flowline run are not held.
+section. The source's target segment lengths along the flowline run (80 ft
+on both semisubmersible lines; 40 ft then 80 ft on the spar line) are not held;
+the modular writer uses the caller's segment length.
 
 Not established: published field SCR configurations, TLP and FPSO hosts, site
 touchdown soil, and cited ranges for parametric studies. Study axes passed to
