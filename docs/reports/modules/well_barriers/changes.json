@@ -18,5 +18,10 @@
     "change": "Adds two_barrier: six synthetic well states assessed at one, two and three required envelopes and worked by hand, covering an unverified element, an element unverified in one of two envelopes, a shared element and an element-disjoint set that is not first in input order. The review found no defect needing a code change; two open findings (F5, F6) are recorded. One sub-module remains for a follow-up report.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds leak_path: rank_leak_paths worked by hand for one synthetic well graph (reservoir, tubing, A-annulus, surface and aquifer sinks, six failure events), with the shared DHSV event in two surface paths, a known-failed DHSV, an open master valve without closure credit and two refusals. The review found no defect needing a code change; one open finding (F7, synchronized proof tests) is recorded. Every sub-module of the package is now covered.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]

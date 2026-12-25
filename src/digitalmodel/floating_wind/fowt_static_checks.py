@@ -234,7 +234,10 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
     The thrust is applied in ``steps`` equal increments, each solve starting
     from the previous solution. ``thrust`` (N) and ``tilt_deg`` must be finite
     numbers, ``steps`` a positive integer and ``free`` distinct degrees of
-    freedom 0 to 5; a boolean is refused (F36, issue 7105).
+    freedom 0 to 5; a boolean is refused (F36, issue 7105). ``hub`` (m, hull
+    axes) is where the thrust acts; None places it at the hull origin. It must
+    hold three finite real numbers and is taken as floats; a boolean, NaN or
+    infinite entry, a text or a wrong shape is refused (F38, issue 7105).
     """
     for name, value in (("thrust", thrust), ("tilt_deg", tilt_deg)):
         if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
@@ -249,12 +252,24 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
                    or not 0 <= j <= 5
                    for j in free)):
         raise ValueError(f"free must be distinct degrees of freedom 0 to 5, got {free!r}")
-    hub = np.zeros(3) if hub is None else hub
+    hub = np.zeros(3) if hub is None else _check_hub(hub)
     x = np.zeros(len(free))
     for fraction in np.linspace(0.0, 1.0, steps + 1)[1:] if thrust else [0.0]:
         result = _equilibrium_step(model, thrust * fraction, hub, tilt_deg, free, x)
         x = result["position"][list(free)]
     return result
+
+
+def _check_hub(hub) -> np.ndarray:
+    """Three finite real numbers as floats; booleans, text and other shapes are refused."""
+    raw = np.asarray(hub)
+    has_bool = raw.dtype == np.bool_ or (raw.dtype == object) or any(
+        isinstance(x, (bool, np.bool_)) for x in (hub if isinstance(hub, (list, tuple)) else ()))
+    if (raw.shape != (3,) or has_bool or not np.issubdtype(raw.dtype, np.number)
+            or np.issubdtype(raw.dtype, np.complexfloating)
+            or not np.all(np.isfinite(raw))):
+        raise ValueError(f"hub must be three finite real numbers (m, hull axes), got {hub!r}")
+    return raw.astype(float)
 
 
 def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: float,

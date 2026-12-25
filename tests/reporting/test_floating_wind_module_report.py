@@ -758,3 +758,37 @@ def test_report_records_revision_r():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F37, fixed (revision R).</b>", "[H25]", "Table 5k.", "<td>R</td>"):
         assert marker in text
+
+
+def assert_revision_s(data):
+    """H26: surge offset of the spread under 200 kN, from the independent bisection solve."""
+    th = data["thrust"]
+    assert th["surge_m"] == pytest.approx(1.464947, abs=1e-5)
+    assert th["mooring_fx_n"] == pytest.approx(-2.0e5, rel=1e-6)
+    assert th["line_h_n"][0] < 1.0e6 < th["line_h_n"][1]
+    assert th["line_h_n"][1] == pytest.approx(th["line_h_n"][2], rel=1e-9)
+    k11 = data["spread"]["k11_n_per_m"]
+    assert th["small_surge_m"] == pytest.approx(1.0e3 / k11, rel=2e-3)
+    for key in ("f38_nan_hub", "f38_boolean_hub"):
+        assert th[key].startswith("ValueError: hub"), key
+
+
+def test_committed_revision_s_matches_hand_values():
+    assert_revision_s(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_s():
+    assert_revision_s(builder().calculate())
+
+
+def test_wrong_revision_s_value_fails_oracle():
+    data = builder().calculate()
+    data["thrust"]["surge_m"] = 2.0e5 / data["spread"]["k11_n_per_m"]  # the linear offset
+    with pytest.raises(AssertionError):
+        assert_revision_s(data)
+
+
+def test_report_records_revision_s():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F38, fixed (revision S).</b>", "[H26]", "<td>S</td>"):
+        assert marker in text

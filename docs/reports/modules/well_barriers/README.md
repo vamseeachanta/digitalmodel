@@ -7,8 +7,8 @@ allowed decline, bond-index threshold and minimum bonded length. Revision B
 works the plug-placement intervals of two synthetic rules by hand. Revision C
 works the permanent-barrier screen for four synthetic envelopes by hand.
 Revision D works the barrier-envelope count of six synthetic well states by
-hand. It records no defect needing a code change and six open findings. The
-leak-path ranking is left to a follow-up report.
+hand. Revision E works the leak-path ranking of one synthetic well graph by
+hand. It records no defect needing a code change and seven open findings.
 
 Rebuild from the repository root:
 
