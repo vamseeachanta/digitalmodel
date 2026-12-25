@@ -22,6 +22,9 @@ worker:
    and ``wall_s_per_simulated_s``; ``sim_sha256`` is the digest of the saved end image.
 
 The ``.sim`` file is kept locally (referenced by its digest) or deleted after verification.
+A failed attempt deletes nothing: its built model and any partial ``.sim`` move to
+``<out_dir>/failed/<case>/attempt-<n>`` (``failed_evidence`` in the ledger record) before a retry rebuilds
+``work/<case>``.
 
 Retry policy (owner decision W306): at most ``max_attempts`` per case, and only for infrastructure
 faults (licence, file I/O, a result that will not reopen); never for statics divergence, a failed or
@@ -427,14 +430,36 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         rec["timings_s"] = {k: round(v, 3) for k, v in timings.items()}
         rec["cpu_s"] = round(time.process_time() - cpu0, 3)
         rec["finished_utc"] = _utc()
-        if built and (not keep_sim or rec.get("status") != "ok"):
+        if built and rec.get("status") != "ok":
+            _keep_failed_evidence(out, work, cid, attempt, rec)
+        elif built and not keep_sim:
             shutil.rmtree(work / "model", ignore_errors=True)
-        if built and not keep_sim and rec.get("status") != "ok":  # a .sim saved before a later phase failed is not kept
-            try:
-                (work / f"{cid}.sim").unlink(missing_ok=True)
-            except OSError:
-                pass
     return rec
+
+
+def _keep_failed_evidence(out: Path, work: Path, cid: str, attempt: int, rec: dict) -> None:
+    """Move a failed attempt's built inputs and partial ``.sim`` to ``failed/<case>/attempt-<n>`` (#2124).
+
+    The next attempt rebuilds ``work/<case>``, so evidence left there would be erased. An existing
+    folder for the same attempt is not overwritten (``attempt-<n>.1``, ``.2`` ...). If the move fails,
+    the evidence stays in ``work/<case>`` and the error is recorded; nothing is deleted.
+    """
+    if not work.exists():
+        return
+    base = out / "failed" / cid
+    dest = base / f"attempt-{attempt}"
+    n = 0
+    while dest.exists():
+        n += 1
+        dest = base / f"attempt-{attempt}.{n}"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(work), str(dest))
+    except OSError as exc:
+        rec["failed_evidence"] = work.relative_to(out).as_posix()
+        rec["failed_evidence_error"] = f"{type(exc).__name__}: {exc}"[:500]
+        return
+    rec["failed_evidence"] = dest.relative_to(out).as_posix()
 
 
 def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: dict, pin: str = "11.6",
