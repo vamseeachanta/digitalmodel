@@ -7,7 +7,9 @@ Engineering calculations (EC) · source revision `a4f93b328` · screening
 Choose the quantity needed before processing a record. The response-spectrum
 workflow produces ground kinematics. Use `integrate_sdof` separately for linear
 relative oscillator motion, `integrate_elastoplastic_sdof` for an
-elastic-perfectly-plastic oscillator and its ductility demand, and
+elastic-perfectly-plastic oscillator and its ductility demand,
+`constant_ductility_spectrum` for the strength that reaches a target
+ductility at each period, and
 `elastic_response_spectrum` for its peak over a
 set of periods (it refuses a time step above T/10). `intensity_measures` gives
 PGA, Arias intensity, CAV and D5-95, and `housner_spectrum_intensity` gives
@@ -21,8 +23,10 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L41-L64] |
 | `DesignSpectrum` | Periods (s), design spectral acceleration Sa (g) and corner periods T0, TS, TL (s) | [src/digitalmodel/seismic/design_spectra.py:L34-L41] |
 | `asce7_design_spectrum` | Periods (s), SDS and SD1 (g) and TL (s) to the ASCE 7 two-period design spectrum | [src/digitalmodel/seismic/design_spectra.py:L44-L78] |
-| `ElastoplasticResult` | Time, relative motion, restoring force per mass, permanent set (SI) and ductility demand | [src/digitalmodel/seismic/inelastic.py:L29-L45] |
-| `integrate_elastoplastic_sdof` | Uniform time, ground acceleration, period, yield displacement and damping to elastic-perfectly-plastic motion history | [src/digitalmodel/seismic/inelastic.py:L48-L143] |
+| `ElastoplasticResult` | Time, relative motion, restoring force per mass, permanent set (SI) and ductility demand | [src/digitalmodel/seismic/inelastic.py:L41-L57] |
+| `integrate_elastoplastic_sdof` | Uniform time, ground acceleration, period, yield displacement and damping to elastic-perfectly-plastic motion history | [src/digitalmodel/seismic/inelastic.py:L60-L155] |
+| `ConstantDuctilitySpectrum` | Per-period strength ratio fybar, reduction factor Ry, yield displacement and pseudo-acceleration, elastic SD and achieved ductility (SI) | [src/digitalmodel/seismic/inelastic.py:L159-L175] |
+| `constant_ductility_spectrum` | Uniform time, ground acceleration, periods, target ductility and damping to the largest strength reaching that ductility at each period | [src/digitalmodel/seismic/inelastic.py:L178-L288] |
 | `ElasticLayerAmplitude` | Surface/outcrop amplitude ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L65-L69] |
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
 | `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L52-L103] |
@@ -104,6 +108,6 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 
 ## 10. Coverage and open items
 
-NOT_EVALUATED — nonlinear (constant-ductility) response, multilayer
+NOT_EVALUATED — bilinear (post-yield stiffness) hysteresis, multilayer
 transfer, site calibration and design-spectrum compliance. The elastic
 spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.
