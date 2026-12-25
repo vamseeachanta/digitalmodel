@@ -189,3 +189,11 @@ def test_long_wave_heave_excitation_against_froude_krylov(data):
     and is a representation tolerance, not an engineering allowable."""
     rows = {row[0]: row for row in _excitation(data)["value"]}
     assert rows[125.664][3] == pytest.approx(_froude_krylov_heave(125.664), rel=5e-3)
+
+
+def test_excitation_rows_have_seven_columns_and_wrapped_phases(data):
+    table = _excitation(data)
+    for row in table["value"]:
+        assert len(row) == len(table["columns"])
+        assert all(abs(phase) <= 180.0 for phase in row[2::2])
+        assert all(amplitude >= 0.0 for amplitude in row[1::2])
