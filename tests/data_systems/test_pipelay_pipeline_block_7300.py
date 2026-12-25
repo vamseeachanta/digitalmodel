@@ -70,7 +70,7 @@ def test_e01_pipeline_block_is_the_source_pipe_with_the_caller_grade_and_coating
         (120.0, 2.0), (205.0, 10.0), (50.0, 2.0), (220.0, 10.0)]
     assert {s.type for s in pipeline.segments} == {"250mm OD x 15mm WT Steel Pipe"}
     assert pipeline.coatings.weight == []
-    assert any("assumed" in note and "material" in note for note in block["notes"])
+    assert any("caller assumption" in note and "material" in note for note in block["notes"])
     assert any("coating" in note and "0 m" in note for note in block["notes"])
     assert block["source"].startswith("Orcina")
 
