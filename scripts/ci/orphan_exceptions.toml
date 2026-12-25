@@ -326,6 +326,7 @@ paths = [
     "tests/solvers/mystran/test_stale_output_removal.py",
     "tests/technical_safety/test_accidental_loads.py",
     "tests/technical_safety/test_blowdown_screen.py",
+    "tests/technical_safety/test_collapse_result_reader.py",
     "tests/technical_safety/test_collapse_summary.py",
     "tests/technical_safety/test_criteria.py",
     "tests/technical_safety/test_documented_example.py",
