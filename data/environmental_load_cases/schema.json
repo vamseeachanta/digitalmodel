@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Environmental load-case rules",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "units", "return_period_rules",
+               "combination_rules", "direction_count_rules", "not_established"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "environmental_load_cases"},
+    "units": {"const": {"return_period_years": "year", "direction_count": "count"}},
+    "return_period_rules": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "application", "comparator",
+                     "return_period_years"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "status": {"$ref": "#/$defs/status"},
+          "citation_id": {"$ref": "#/$defs/identifier"},
+          "application": {"$ref": "#/$defs/text"},
+          "comparator": {"enum": ["equal", "at_least", "above"]},
+          "return_period_years": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "combination_rules": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "governing", "associated"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "status": {"$ref": "#/$defs/status"},
+          "citation_id": {"$ref": "#/$defs/identifier"},
+          "governing": {"$ref": "#/$defs/component"},
+          "associated": {"type": "array", "minItems": 1, "uniqueItems": true,
+                         "items": {"$ref": "#/$defs/component"}}
+        }
+      }
+    },
+    "direction_count_rules": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "application", "minimum", "maximum"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "status": {"$ref": "#/$defs/status"},
+          "citation_id": {"$ref": "#/$defs/identifier"},
+          "application": {"$ref": "#/$defs/text"},
+          "minimum": {"type": "integer", "minimum": 1},
+          "maximum": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "not_established": {"type": "array", "items": {"$ref": "#/$defs/text"}}
+  },
+  "$defs": {
+    "identifier": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$"},
+    "status": {"enum": ["cited", "synthetic"]},
+    "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "component": {"enum": ["wave", "wind", "current"]},
+    "citation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "publisher", "designation", "revision", "date", "clause",
+                   "page", "source_class"],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"},
+        "publisher": {"$ref": "#/$defs/text"},
+        "designation": {"$ref": "#/$defs/text"},
+        "revision": {"$ref": "#/$defs/text"},
+        "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "clause": {"$ref": "#/$defs/text"},
+        "page": {"$ref": "#/$defs/text"},
+        "source_class": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}
