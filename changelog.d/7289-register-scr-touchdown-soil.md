@@ -1,0 +1,1 @@
+- The riser input-database register counts `data/scr_touchdown_soil` (4 records under Soil) and reads record schemas that hold one of several row kinds (`oneOf`); register revision 21 (part of #7289).
