@@ -9,10 +9,14 @@ References:
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple
+
+from digitalmodel.common.validate import positive
 
 
 class InstallationPhase(Enum):
@@ -59,6 +63,10 @@ class Structure:
         Added mass coefficient for submerged phase. Default 1.0 (box-like).
     A_projected_m2 : float | None
         Projected area for slamming [m2]. Defaults to length * width.
+    displaced_volume_m3 : float | None
+        Displaced (steel and buoyancy) volume for buoyancy [m3]. Give it for an
+        open or flooded frame, whose bounding box overstates buoyancy. When
+        None, ``submerged_weight_N`` uses length * width * height.
     """
 
     name: str
@@ -71,6 +79,7 @@ class Structure:
     C_D: float = 2.0
     C_a: float = 1.0
     A_projected_m2: float | None = None
+    displaced_volume_m3: float | None = None
 
     def __post_init__(self):
         """Compute projected area if not explicitly provided."""
@@ -83,10 +92,28 @@ class Structure:
         return self.mass_air_kg * 9.80665
 
     def submerged_weight_N(self, rho_w: float = 1025.0) -> float:
-        """Net submerged weight [N]."""
-        volume = self.length_m * self.width_m * self.height_m
-        buoyancy = rho_w * 9.80665 * volume
-        return self.weight_air_N - buoyancy
+        """Net submerged weight [N]: weight in air minus rho_w * g * volume.
+
+        The volume is ``displaced_volume_m3`` when given, else the bounding
+        box length * width * height. Accepted domain: ``rho_w``,
+        ``mass_air_kg``, ``length_m``, ``width_m``, ``height_m`` and a given
+        ``displaced_volume_m3`` are finite real scalars greater than zero
+        (Python or NumPy). Booleans, NaN, infinity, None, text, complex,
+        datetime, timedelta and masked values raise TypeError or ValueError.
+        """
+        rho = positive("rho_w", rho_w)
+        mass = positive("mass_air_kg", self.mass_air_kg)
+        box = (
+            positive("length_m", self.length_m)
+            * positive("width_m", self.width_m)
+            * positive("height_m", self.height_m)
+        )
+        volume = (
+            box
+            if self.displaced_volume_m3 is None
+            else positive("displaced_volume_m3", self.displaced_volume_m3)
+        )
+        return mass * 9.80665 - rho * 9.80665 * volume
 
 
 @dataclass
@@ -196,7 +223,9 @@ class InstallationCriteria:
     max_tilt_deg : float
         Maximum allowable structure tilt during lowering [deg].
     alpha_operational : float
-        DNV-ST-N001 operational contingency factor (typically 1.0–1.5).
+        DNV-ST-N001 alpha factor, in (0, 1]. The forecast Hs limit is
+        alpha x the operational Hs limit, so alpha never raises the limit.
+        A value above 1 or at most 0 raises ``ValueError``.
     """
 
     max_crane_tip_heave_m: float = 2.0
@@ -204,6 +233,16 @@ class InstallationCriteria:
     max_hook_load_factor: float = 1.3
     max_tilt_deg: float = 3.0
     alpha_operational: float = 1.0
+
+    def __post_init__(self) -> None:
+        # Values of 1.0-1.5 were once documented here, and 1.5 raised a
+        # 1.70 m Hs limit to 2.55 m. The DNV-ST-N001 alpha factor is at most
+        # 1 and reduces the limit, as in marine_ops.batch_envelope (#6249).
+        alpha = self.alpha_operational
+        if not (math.isfinite(alpha) and 0.0 < alpha <= 1.0):
+            raise ValueError(
+                f"alpha_operational must be in (0, 1], got {alpha!r}"
+            )
 
 
 class OperabilityResult(NamedTuple):
@@ -216,7 +255,7 @@ class OperabilityResult(NamedTuple):
     tp_limits_s : np.ndarray
         Tp range [s] at the Hs limit.
     governing_criterion : str
-        Which criterion governs (e.g. 'crane_tip_heave', 'hook_load').
+        Which criterion governs: 'crane_tip_heave' or 'crane_tip_velocity'.
     operability_pct : float
         Percentage operability from scatter diagram (0–100).
     details : dict
