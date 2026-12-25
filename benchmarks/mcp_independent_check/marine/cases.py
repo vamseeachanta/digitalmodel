@@ -9,7 +9,7 @@ tool, expected fields, relative tolerance, units, the calculation note and its b
 means a warning containing that text (case-insensitive) must be returned.
 """
 
-from math import acosh, atan, cos, degrees, exp, log10, pi, radians, sin, sqrt, tanh
+from math import acosh, atan, cos, degrees, exp, fsum, log10, pi, radians, sin, sqrt, tanh
 
 REFUSE = "refuse"
 G0 = 9.80665  # standard gravity, tonne-force to kN (CGPM 1901, NIST CODATA)
@@ -717,7 +717,7 @@ def semi(kind, columns, pontoon, draft, weight, kg, tanks=(), comps=()):
     aw, it, il = waterplane(boxes, draft)
     kb = mz / vol
     usable = [RHO_T * (b[1] - b[0]) * (b[3] - b[2]) * (b[5] - b[4]) * f for b, f in tanks]
-    total = sum(usable)
+    total = fsum(usable)  # correctly rounded on every Python: 3.12 changed float sum()
     req = disp - weight
     if abs(req) < 1e-9 * disp:
         req = 0.0
@@ -797,7 +797,7 @@ case("semisub_stability", "ring_cross_pontoon_trim", "nonlinear", a, e,
      "free-surface correction (wall-sided columns, waterline stays in them)", PNA, UNITS_SS, rel=1e-6)
 full = [(b, 1.0) for b, _ in TANKS]
 disp_ring = RHO_T * below(semi_boxes("ring", 12, 12, 60, 60, 36, 12, 8), 20)[0]
-w_full = disp_ring - sum(RHO_T * 16 * 11 * 7 for _ in full)
+w_full = disp_ring - fsum(RHO_T * 16 * 11 * 7 for _ in full)
 a, e = semi(*RING, w_full, 24, full)
 case("semisub_stability", "tanks_pressed_full", "limit", a, e,
      NOTE_SS + "; ballast exactly fills every tank: no free surface", PNA, UNITS_SS, rel=1e-6)

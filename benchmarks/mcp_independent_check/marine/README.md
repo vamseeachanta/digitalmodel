@@ -22,7 +22,7 @@ python3 -B benchmarks/mcp_independent_check/marine/check.py --strict   # also fa
 python3 -B benchmarks/mcp_independent_check/marine/check.py --live https://www.aceengineer.com/api/mcp
 ```
 
-The replay rebuilds the case table from `capture.json` and requires it to equal `results.csv`. `--live` sends one JSON-RPC POST per case, at most 150 a minute, and rewrites both files.
+The replay rebuilds the case table from `capture.json` and requires it to equal `results.csv`. The case values are the same on Python 3.11 and 3.12: sums of floats that set a reference use `math.fsum`, because Python 3.12 changed how `sum()` rounds floats. `--live` sends one JSON-RPC POST per case, at most 150 a minute, and rewrites both files.
 
 `tests/benchmarks/test_mcp_marine_independent_check.py` runs the replay, then runs each digitalmodel function the tools are ported from on the same cases. It also sends those functions NaN and NumPy integer (int32, int64) inputs, which JSON cannot carry to the tool, and zero inputs. Every expected field must come back from the module, except fields only the port returns, which the test lists. The module matches every independent value except the #6198 trim field, which alone is marked xfail.
 

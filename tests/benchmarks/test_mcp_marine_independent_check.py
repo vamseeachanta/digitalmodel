@@ -517,3 +517,29 @@ def test_zero_reference_uses_the_stated_absolute_tolerance():
     assert not CHECK.compare(1e-15, 2e-15, 1e-9)[1] and not _close(1e-15, 2e-15, 1e-9)
     assert CHECK.compare(1e-15, 1e-15 * (1 + 5e-10), 1e-9)[1]
     assert _close(1e-15, 1e-15 * (1 + 5e-10), 1e-9)
+
+
+def test_references_do_not_depend_on_the_python_sum_algorithm(monkeypatch):
+    """Python 3.12 made float sum() compensated (gh-100425); 3.11, also supported, adds left
+    to right. Rebuild the cases with a plain left-to-right sum: every reference must be the
+    same, and the pressed-full case must still have fill 1 and no free surface."""
+    import builtins
+    import functools
+    import operator
+
+    def naive_sum(values, start=0):
+        return functools.reduce(operator.add, values, start)
+
+    monkeypatch.setattr(builtins, "sum", naive_sum)
+    rebuilt = {(c["tool"], c["case"]): c for c in _load_cases().CASES}
+    full = rebuilt[("semisub_stability", "tanks_pressed_full")]
+    assert full["expected"]["ballast.fill_fraction"] == 1.0
+    assert full["expected"]["intact.free_surface_correction_m"] == 0.0
+    assert full["expected"]["intact.free_surface_correction_long_m"] == 0.0
+    for c in CASES:
+        other = rebuilt[(c["tool"], c["case"])]
+        assert other["args"] == c["args"], c["case"]
+        if c["expected"] is REFUSE:
+            continue
+        for key, want in c["expected"].items():
+            assert _close(want, other["expected"][key], 1e-12), (c["case"], key)
