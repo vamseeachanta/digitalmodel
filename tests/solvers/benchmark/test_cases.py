@@ -185,3 +185,199 @@ def test_solver_module_imports_without_solvers_and_lists_every_case():
     for make in solvers.CASES.values():
         case = make()
         assert case.variants and callable(case.run)
+
+
+# ------------------------------------------------- MAPDL licence class (#7050)
+
+
+@pytest.fixture(autouse=True)
+def _exe_dir(monkeypatch, tmp_path_factory):
+    monkeypatch.tmp_exe_dir = tmp_path_factory.mktemp("bin")
+
+_FP_LINE = " -0.123456789012E-02  -0.120000000000E-02       350000.       41000.\n"
+_GOOD_OUT = (
+    "Total number of cores requested : 4 (Shared Memory Parallel)\n"
+    "Elapsed time spent computing solution             :       30.5 seconds\n"
+)
+
+
+def _fake_mapdl(monkeypatch, *, out_text, rc=0, stdout="", stderr="", fingerprint=True,
+                exe=None, during=None):
+    from digitalmodel.solvers.benchmark import solvers
+
+    calls = []
+
+    def fake_run(command, cwd, **_):
+        calls.append(command)
+        work = Path(cwd)
+        (work / "bench.out").write_text(out_text)
+        if fingerprint:
+            (work / "fingerprint.txt").write_text(_FP_LINE)
+        if during is not None:
+            during(work)
+        return solvers.subprocess.CompletedProcess(command, rc, stdout, stderr)
+
+    if exe is None:
+        exe = Path(monkeypatch.tmp_exe_dir) / "mapdl"
+        exe.write_bytes(b"mapdl build 1")
+    monkeypatch.setattr(solvers, "mapdl_executable", lambda: str(exe))
+    monkeypatch.setattr(solvers.subprocess, "run", fake_run)
+    return solvers, calls
+
+
+@pytest.mark.parametrize("where", ["out", "stdout", "stderr"])
+def test_mapdl_licence_denial_with_rc0_is_a_licence_failure(tmp_path, monkeypatch, where):
+    denial = "*** ERROR *** License request failed for feature ansys\n"
+    solvers, _ = _fake_mapdl(
+        monkeypatch,
+        out_text=_GOOD_OUT + (denial if where == "out" else ""),
+        stdout=denial if where == "stdout" else "",
+        stderr=denial if where == "stderr" else "",
+    )
+    result = solvers.run_mapdl(tmp_path, 4)
+    assert result["ok"] is False
+    assert result["failure_kind"] == "license"
+    assert "licence failure" in result["error"]
+
+
+def test_mapdl_licence_denial_outranks_exit_code(tmp_path, monkeypatch):
+    solvers, _ = _fake_mapdl(monkeypatch, out_text="No license available for ansys\n",
+                             rc=1, fingerprint=False)
+    result = solvers.run_mapdl(tmp_path, 1)
+    assert result["failure_kind"] == "license"
+
+
+def test_mapdl_nonzero_exit_without_licence_text_is_solver_error(tmp_path, monkeypatch):
+    solvers, _ = _fake_mapdl(monkeypatch, out_text="*** ERROR *** bad element\n",
+                             rc=1, fingerprint=False)
+    result = solvers.run_mapdl(tmp_path, 1)
+    assert result["ok"] is False
+    assert result["failure_kind"] == "solver_error"
+
+
+def test_mapdl_clean_run_has_no_failure_kind(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    result = solvers.run_mapdl(tmp_path, np.int32(4))
+    assert result["ok"] is True and "failure_kind" not in result
+    assert result["threads_observed"] == 4
+    assert calls[0][calls[0].index("-np") + 1] == "4"
+
+
+@pytest.mark.parametrize("cores", [True, None, 0, -1, 1.5, float("nan"),
+                                   float("inf"), "4", 4j])
+def test_mapdl_refuses_bad_core_count_before_launch(tmp_path, monkeypatch, cores):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    with pytest.raises((TypeError, ValueError)):
+        solvers.run_mapdl(tmp_path, cores)
+    assert calls == []
+
+
+def test_mapdl_refuses_numpy_bool_core_count(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    with pytest.raises(TypeError):
+        solvers.run_mapdl(tmp_path, np.bool_(True))
+    assert calls == []
+
+
+def test_failure_kind_reaches_the_receipt():
+    from digitalmodel.solvers.benchmark import runner
+
+    kept = runner._clean({"ok": False, "error": "x", "failure_kind": "license"}, 1)
+    assert kept["failure_kind"] == "license"
+
+
+@pytest.mark.parametrize("cores, flag", [(1, "1"), (4.0, "4"), (0.1 * 10, "1")])
+def test_mapdl_core_count_on_its_lower_edge_and_whole_floats(tmp_path, monkeypatch,
+                                                              cores, flag):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    solvers.run_mapdl(tmp_path, cores)
+    assert calls[0][calls[0].index("-np") + 1] == flag
+
+
+# ------------------------------------------- MAPDL approved launch packet (#7049)
+
+
+def test_mapdl_approved_packet_launches_and_matches_the_argv(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    packet = solvers.mapdl_launch_packet(tmp_path, 4)
+    assert calls == []
+    assert set(packet.inputs) == {"deck"}
+    result = solvers.run_mapdl(tmp_path, np.int32(4),
+                               approved_launch_packet=packet.to_dict())
+    assert result["ok"] is True, result
+    assert tuple(calls[0]) == packet.argv
+
+
+def test_mapdl_relative_work_dir_launches(tmp_path, monkeypatch):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path)
+    packet = solvers.mapdl_launch_packet(Path("work"), 4)
+    result = solvers.run_mapdl(Path("work"), 4, approved_launch_packet=packet)
+    assert result["ok"] is True, result
+    assert calls[0][calls[0].index("-i") + 1] == str(tmp_path.resolve() / "work" / "block.inp")
+
+
+@pytest.mark.parametrize("change", ["executable", "cores", "work_dir"])
+def test_mapdl_differing_launch_is_refused_before_launch(tmp_path, monkeypatch, change):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    packet = solvers.mapdl_launch_packet(tmp_path, 4)
+    cores, work = 4, tmp_path
+    if change == "executable":
+        Path(packet.executable).write_bytes(b"mapdl build 2")
+    elif change == "cores":
+        cores = 1
+    else:
+        work = tmp_path / "other"
+        work.mkdir()
+    result = solvers.run_mapdl(work, cores, approved_launch_packet=packet)
+    assert result["ok"] is False
+    assert result["failure_kind"] == "launch_packet"
+    assert calls == []
+
+
+def test_mapdl_deck_changed_during_the_run_fails(tmp_path, monkeypatch):
+    solvers, calls = _fake_mapdl(
+        monkeypatch, out_text=_GOOD_OUT,
+        during=lambda work: (work / "block.inp").write_text("/EOF\n"))
+    result = solvers.run_mapdl(tmp_path, 4)
+    assert len(calls) == 1
+    assert result["ok"] is False and result["failure_kind"] == "launch_packet"
+
+
+def test_mapdl_missing_executable_file_is_refused_before_launch(tmp_path, monkeypatch):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT,
+                                 exe=tmp_path / "absent" / "mapdl")
+    result = solvers.run_mapdl(tmp_path, 4)
+    assert result["failure_kind"] == "launch_packet"
+    assert calls == []
+
+
+def test_mapdl_launch_packet_is_none_without_mapdl(tmp_path, monkeypatch):
+    from digitalmodel.solvers.benchmark import solvers
+
+    monkeypatch.setattr(solvers, "mapdl_executable", lambda: None)
+    assert solvers.mapdl_launch_packet(tmp_path, 4) is None
+
+
+_BAD_PACKET = "packet must be a mapping|approved_launch_packet is missing"
+
+
+@pytest.mark.parametrize("packet", [True, 1, 4.0, float("nan"), "packet", b"x", 4j,
+                                    ["argv"], {}])
+def test_mapdl_refuses_malformed_approved_packet(tmp_path, monkeypatch, packet):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    with pytest.raises((TypeError, ValueError), match=_BAD_PACKET):
+        solvers.run_mapdl(tmp_path, 4, approved_launch_packet=packet)
+    assert calls == []
+
+
+def test_mapdl_refuses_numpy_bool_approved_packet(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    with pytest.raises(TypeError, match=_BAD_PACKET):
+        solvers.run_mapdl(tmp_path, 4, approved_launch_packet=np.bool_(True))
+    assert calls == []

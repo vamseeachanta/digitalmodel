@@ -26,7 +26,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from dataclasses import dataclass
 import math
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from digitalmodel.geotechnical.database_schema import Quantity
 
@@ -469,6 +469,20 @@ class LateralPileResult:
     residual_kn: float
     force_balance_kn: float
     moment_balance_kn_m: float
+    base_shear_kn: float = 0.0
+    base_moment_kn_m: float = 0.0
+    distributed_moment_kn_m_per_m: tuple[float, ...] = ()
+
+
+def _initial_slope(spring: Any) -> float:
+    """Origin slope of a backbone spring (Curve or any deformations/resistances pair)."""
+    xs = getattr(spring, "deformations", None) or spring.displacements_m
+    return spring.resistances[1] / xs[1]
+
+
+def _secant(spring: Any, value: float, scale: float = 1.0) -> float:
+    return (scale * spring.resistance_at(value) / value if value
+            else scale * _initial_slope(spring))
 
 
 def _band_solve(diagonal: Sequence[float], first: Sequence[float],
@@ -504,6 +518,10 @@ def solve_lateral_pile(
     *, depths_m: Sequence[float], ei_kn_m2: float, curves: Sequence[Curve],
     head_shear_kn: float, displacement_tolerance_m: float, force_tolerance_kn: float,
     max_iterations: int, relaxation: float, head_moment_kn_m: float = 0,
+    moment_springs: Sequence[Any] | None = None,
+    moment_scales_with_reaction: bool = False,
+    base_shear_spring: Any | None = None,
+    base_moment_spring: Any | None = None,
 ) -> LateralPileResult:
     """Solve a free-head, free-toe Euler beam with lateral backbone springs.
 
@@ -520,6 +538,22 @@ def solve_lateral_pile(
     unloading, hysteresis, axial coupling and design acceptance are unsupported.
     Displacement increments, nodal residuals and total force balance must
     satisfy their limits; moment balance uses force_tolerance_kn times length.
+
+    Optional rotational and base terms (PISA, #7317), each a backbone with
+    ``resistance_at`` and ``resistances``/``deformations``:
+
+    - ``moment_springs``: one distributed moment spring m(theta) in kN*m/m per
+      element, evaluated at the element rotation theta_i = (y[i+1] - y[i])/h
+      and integrated over the element length h (energy h/2 * k_m * theta_i**2).
+      With ``moment_scales_with_reaction`` each spring is multiplied by the
+      mean |p| of the element's two nodes from the previous iterate, as the
+      General Dunkirk Sand Model normalises m by |p| D.
+    - ``base_shear_spring``: H_b(y_toe) in kN at the toe node.
+    - ``base_moment_spring``: M_b(theta_toe) in kN*m at the toe rotation
+      (y[n-1] - y[n-2])/h.
+
+    All three keep the system pentadiagonal. Force balance adds H_b; moment
+    balance about the mudline adds h * sum(m_i), L * H_b and M_b.
     """
     depths, curves = tuple(depths_m), tuple(curves)
     n = len(depths)
@@ -545,6 +579,11 @@ def solve_lateral_pile(
         raise ValueError("solver requires symmetric lateral curves in kN/m")
     if sum(c.resistances[1] > 0 for c in curves) < 2:
         raise ValueError("foundation requires positive initial support at two depths")
+    moment_springs = tuple(moment_springs) if moment_springs is not None else ()
+    if moment_springs and len(moment_springs) != n - 1:
+        raise ValueError("moment_springs needs one moment spring per element (nodes - 1)")
+    if not isinstance(moment_scales_with_reaction, bool):
+        raise ValueError("moment_scales_with_reaction must be a boolean")
     weights = [h] * n
     weights[0] = weights[-1] = h / 2
     diagonal, first, second = [0.0] * n, [0.0] * n, [0.0] * n
@@ -561,12 +600,34 @@ def solve_lateral_pile(
     loads[0] = shear - moment / h
     loads[1] = moment / h
     y = [0.0] * n
+    reaction = [0.0] * n
+
+    def element_scales(nodal: Sequence[float]) -> list[float]:
+        if not moment_scales_with_reaction:
+            return [1.0] * (n - 1)
+        return [0.5 * (abs(a) + abs(b)) for a, b in zip(nodal, nodal[1:])]
+
     for iteration in range(1, max_iterations + 1):
         secants = [curve.resistance_at(yi) / yi if yi else
                    curve.resistances[1] / curve.displacements_m[1]
                    for curve, yi in zip(curves, y)]
-        candidate = _band_solve([d + w * k for d, w, k in zip(diagonal, weights, secants)],
-                                first, second, loads)
+        diag = [d + w * k for d, w, k in zip(diagonal, weights, secants)]
+        off = list(first)
+        if moment_springs:
+            scales = element_scales(reaction)
+            for i, (spring, scale) in enumerate(zip(moment_springs, scales)):
+                km = _secant(spring, (y[i + 1] - y[i]) / h, scale) / h
+                diag[i] += km
+                diag[i + 1] += km
+                off[i + 1] -= km
+        if base_shear_spring is not None:
+            diag[-1] += _secant(base_shear_spring, y[-1])
+        if base_moment_spring is not None:
+            kb = _secant(base_moment_spring, (y[-1] - y[-2]) / h) / h**2
+            diag[-2] += kb
+            diag[-1] += kb
+            off[-1] -= kb
+        candidate = _band_solve(diag, off, second, loads)
         updated = [old + relax * (new - old) for old, new in zip(y, candidate)]
         increment = max(abs(a - b) for a, b in zip(updated, y))
         y = updated
@@ -578,15 +639,31 @@ def solve_lateral_pile(
             bending[i - 1] += force
             bending[i] -= 2 * force
             bending[i + 1] += force
+        # Rotational and base reactions as nodal forces (virtual work).
+        soil_moments = [0.0] * (n - 1)
+        if moment_springs:
+            for i, (spring, scale) in enumerate(zip(moment_springs, element_scales(reaction))):
+                soil_moments[i] = scale * spring.resistance_at((y[i + 1] - y[i]) / h)
+                bending[i] -= soil_moments[i]
+                bending[i + 1] += soil_moments[i]
+        base_shear = (base_shear_spring.resistance_at(y[-1])
+                      if base_shear_spring is not None else 0.0)
+        base_moment = (base_moment_spring.resistance_at((y[-1] - y[-2]) / h)
+                       if base_moment_spring is not None else 0.0)
+        bending[-1] += base_shear + base_moment / h
+        bending[-2] -= base_moment / h
         residual = max(abs(b + w * p - f) for b, w, p, f in
                        zip(bending, weights, reaction, loads))
         forces = [w * p for w, p in zip(weights, reaction)]
-        force_balance = math.fsum(forces) - shear
-        moment_balance = math.fsum(z * f for z, f in zip(depths, forces)) - moment
+        force_balance = math.fsum(forces) + base_shear - shear
+        moment_balance = (math.fsum(z * f for z, f in zip(depths, forces))
+                          + h * math.fsum(soil_moments) + depths[-1] * base_shear
+                          + base_moment - moment)
         if (increment <= y_tol and residual <= f_tol and abs(force_balance) <= f_tol
                 and abs(moment_balance) <= f_tol * depths[-1]):
             return LateralPileResult(
                 depths, tuple(y), tuple(reaction), iteration, residual,
-                force_balance, moment_balance,
+                force_balance, moment_balance, base_shear, base_moment,
+                tuple(soil_moments) if moment_springs else (),
             )
     raise RuntimeError(f"lateral pile did not converge after {max_iterations} iterations")
