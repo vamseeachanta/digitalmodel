@@ -24,10 +24,10 @@ from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
     {
+        "lateral_buckling",
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
-        "lateral_buckling",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -127,10 +127,10 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['property']} rows use formula {expected}, not {row['formula']}"
             )
-    elif database == "free_span":
-        pass  # Each value is a table entry of at least 1.0; the schema enforces it.
     elif database == "lateral_buckling":
         pass  # Each value is a positive mode coefficient; the schema enforces it.
+    elif database == "free_span":
+        pass  # Each value is a table entry of at least 1.0; the schema enforces it.
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -333,6 +333,13 @@ def load_line_pipe(
     return load_database("line_pipe", directory, allow_synthetic=allow_synthetic)
 
 
+def load_lateral_buckling(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated Hobbs (1984) lateral buckling mode catalogue (#7299)."""
+    return load_database("lateral_buckling", directory, allow_synthetic=allow_synthetic)
+
+
 def load_flexible_pipe(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -359,13 +366,6 @@ def load_free_span(
 ) -> list[dict[str, Any]]:
     """Load the validated free-span screening factor catalogue (#7298)."""
     return load_database("free_span", directory, allow_synthetic=allow_synthetic)
-
-
-def load_lateral_buckling(
-    directory: str | Path, *, allow_synthetic: bool = False
-) -> list[dict[str, Any]]:
-    """Load the validated Hobbs (1984) lateral buckling mode catalogue (#7299)."""
-    return load_database("lateral_buckling", directory, allow_synthetic=allow_synthetic)
 
 
 def load_riser_buoyancy(
