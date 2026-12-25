@@ -83,6 +83,12 @@ def assert_hand_values(data):
     limit_p = 30000 / (data["conditions"]["operating"]["S_H"] / 100)
     assert 500 < limit_p < 550
     assert data["sweep"]["500"]["status"] == "pass" and data["sweep"]["550"]["status"] == "fail"
+    # Stress crossover: constant seating S_H utilisation meets operating S_H near 480.47 psi,
+    # below the bolt-area crossover, so operating S_H governs at 500 psi.
+    cross_p = data["conditions"]["seating"]["S_H"] / (data["conditions"]["operating"]["S_H"] / 100)
+    assert cross_p == pytest.approx(480.47, abs=0.01)
+    assert data["sweep"]["300"]["governing_check"] == "seating.S_H"
+    assert data["sweep"]["500"]["governing_check"] == "operating.S_H"
     assert data["sweep"]["550"]["governing_check"] == "operating.S_H"
     assert data["sweep"]["550"]["utilization"] == pytest.approx(
         data["conditions"]["operating"]["S_H"] * 5.5 / 30000, rel=1e-9)
