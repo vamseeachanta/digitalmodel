@@ -93,6 +93,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_rao_analysis_module_report.py": (
+        "renders the RAO-analysis check review under "
+        "docs/reports/modules/rao_analysis, not docs/api; "
+        "tests/reporting/test_rao_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
