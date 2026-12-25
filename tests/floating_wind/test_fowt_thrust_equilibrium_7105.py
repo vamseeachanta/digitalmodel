@@ -82,6 +82,11 @@ def _geometry():
 
 
 def spread_model():
+    """The module's model; its anchors come from the module's ``catenary_endpoint``.
+
+    The hand comparator places its anchors with the test's own ``_endpoint``,
+    so a difference between the two line solutions would show in H26.
+    """
     span, rise = catenary_endpoint(H0, V0, L, W, EA)
     fair, _, _ = _geometry()
     angles = np.radians(HEADINGS)
