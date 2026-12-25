@@ -28,6 +28,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Mapping, Protocol, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.wind.sources import Source, SourcedValue, as_number
 from digitalmodel.wind.table import ResultsTable
 
@@ -53,6 +54,10 @@ def period_seconds(period: float | str) -> float:
     if not (value > 0.0 and math.isfinite(value)):
         raise ValueError("averaging period must be positive and finite")
     return value
+
+
+def _unwrap(value: object) -> object:
+    return value.require() if isinstance(value, SourcedValue) else value
 
 
 class ConversionModel(Protocol):
@@ -98,14 +103,18 @@ class FroyaTypeModel:
             raise ValueError("z_ref and t_ref must be positive")
 
     def speed(self, u0: float, t: float | str, z: float) -> float:
-        """U(t, z) from the reference speed U0."""
-        u0 = as_number(u0, "reference speed")
-        z = as_number(z, "height")
-        t_s = period_seconds(t)
+        """U(t, z) from the reference speed U0.
+
+        Domain: ``u0`` finite and non-negative (m/s), ``z`` finite and positive
+        (m), ``t`` a :data:`STANDARD_PERIODS` label or finite positive seconds.
+        ``u0`` and ``z`` may be :class:`SourcedValue`. Booleans, complex, None,
+        dates, masked values and numeric text are refused.
+        """
+        u0 = validate.non_negative("reference speed", _unwrap(u0))
+        z = validate.positive("height", _unwrap(z))
+        t_s = period_seconds(t if isinstance(t, str) else validate.positive("averaging period", t))
         if self.restricted_height is not None and z != self.restricted_height:
             raise ValueError("source conversion is confirmed only at its restricted height")
-        if z <= 0.0:
-            raise ValueError("height must be positive")
         c = self.c0 * (1.0 + self.c1 * u0) ** self.c2
         intensity = self.i0 * (1.0 + self.i1 * u0) * (z / self.z_ref) ** (-self.i2)
         profile = 1.0 + c * math.log(z / self.z_ref)
