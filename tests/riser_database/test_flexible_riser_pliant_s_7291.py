@@ -99,6 +99,9 @@ def test_spot_values(rows):
     assert east["arch_buoy"]["buoy_volume_m3"] == 147.0
     assert west["lower_line"]["tether"]["link"] == '10" tether West'
     assert west["lower_line"]["tether"]["anchor_position_m"] == [141.011941, 20.72361869, 4.0]
+    # West pair joins the buoy at (0, 2, 0.178) m in the buoy frame (07_lines.yml).
+    assert west["end_b"]["position_m"] == pytest.approx([0.0, 2.0, 0.178])
+    assert west["lower_line"]["end_a"]["position_on_buoy_m"] == pytest.approx([0.0, 2.0, 0.178])
 
 
 def test_cases_carry_the_tether_and_the_bridge_refuses(rows):
