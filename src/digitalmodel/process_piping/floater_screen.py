@@ -40,9 +40,16 @@ correlation:
   ``KG1 = (D KG + sum w_i z_i) / D1``; free-surface correction
   ``sum rho_i i_i / D1`` for part-filled tanks with a given free-surface
   inertia; ``tan(list) = TCG1 / GM1`` (the same relation as
-  ``naval_architecture.stability.list_angle_deg``). KM_T, LCF and MCT stay at
-  the reference draft and the tank centroid does not move with level, so the
-  result is an estimate; the wall-sided box comparator in the tests gives the
+  ``naval_architecture.stability.list_angle_deg``). With a longitudinal
+  free-surface inertia i_L, MCT 1 m = D GM_L / L falls to
+  ``MCT - sum rho_i i_L,i / L`` for part-filled tanks (the virtual rise
+  ``sum rho_i i_L,i / D`` of G applied to GM_L) and the trim uses that value;
+  trim is not established when it is <= 0. KM_T, LCF and MCT stay at
+  the reference draft unless a ``hydrostatic_table`` (rows of displacement,
+  draft, KM_T, LCF and MCT 1 m) is given: then KM_T, LCF and MCT are
+  interpolated linearly at the final displacement of each step and the sinkage
+  is the table draft difference. The tank centroid does not move with level,
+  so the result is an estimate; the wall-sided box comparator in the tests gives the
   spread. ``ballast_time`` reports these steps, with the elapsed time at each
   step, when it is given ``list_trim``.
 
@@ -239,12 +246,47 @@ LIST_TRIM_REFERENCES = (
     "(naval_architecture.stability.list_angle_deg; EN400 3.4, 4.8.5)",
     "Free-surface correction rho i / displacement (naval_architecture.stability"
     ".free_surface_correction)",
+    "Longitudinal free surface: MCT 1 m = D GM_L / L reduced by sum rho i_L / L",
+    "Hydrostatic table: KM_T, LCF, MCT and draft interpolated linearly in displacement",
 )
+
+TABLE_KEYS = ("displacement_t", "draft_m", "km_t_m", "lcf_m", "mct_t_m_per_m")
+
+
+def _hydrostatic_table(rows: object, lbp: float) -> list[dict[str, float]]:
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError("hydrostatic_table must be a list of at least two rows")
+    table = []
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError(f"hydrostatic_table[{i}] must be a dict")
+        missing = [k for k in TABLE_KEYS if k not in row]
+        if missing:
+            raise ValueError(f"hydrostatic_table[{i}] missing {', '.join(missing)}")
+        entry = {k: _number(f"hydrostatic_table[{i}].{k}", row[k]) for k in TABLE_KEYS}
+        if entry["lcf_m"] > lbp:
+            raise ValueError(f"hydrostatic_table[{i}].lcf_m must not exceed lbp_m")
+        if table and entry["displacement_t"] <= table[-1]["displacement_t"]:
+            raise ValueError("hydrostatic_table displacement_t must increase strictly")
+        table.append(entry)
+    return table
+
+
+def _table_at(table: list[dict[str, float]], disp: float) -> dict[str, float]:
+    lo, hi = table[0]["displacement_t"], table[-1]["displacement_t"]
+    if not lo <= disp <= hi:
+        raise ValueError(f"displacement {disp!r} t lies outside the hydrostatic_table "
+                         f"range [{lo!r}, {hi!r}] t")
+    for a, b in zip(table, table[1:]):
+        if disp <= b["displacement_t"]:
+            u = (disp - a["displacement_t"]) / (b["displacement_t"] - a["displacement_t"])
+            return {k: a[k] + u * (b[k] - a[k]) for k in TABLE_KEYS}
+    raise AssertionError("unreachable")
 
 
 def ballast_list_trim(
     *, hydrostatics: dict[str, float], tanks: list[dict[str, Any]],
-    fill_fractions: list[float],
+    fill_fractions: list[float], hydrostatic_table: list[dict[str, float]] | None = None,
 ) -> dict[str, Any]:
     """List, trim and draft change of a tank set at fill steps (small-weight estimate).
 
@@ -253,8 +295,17 @@ def ballast_list_trim(
     perpendicular, + forward), mct_t_m_per_m [t m per m of trim],
     tonnes_per_m_immersion [t/m] and lbp_m. Each tank gives capacity_m3,
     density_t_m3 and centroid x_m, y_m, z_m on the same axes, and optionally
-    free_surface_inertia_m4 (transverse second moment of its free surface).
+    free_surface_inertia_m4 (transverse second moment of its free surface) and
+    free_surface_inertia_long_m4 (longitudinal second moment, about the
+    surface's own transverse axis, which reduces MCT for part-filled tanks).
     Trim is positive by the stern; list is positive to starboard.
+
+    ``hydrostatic_table`` (optional) is a list of rows with displacement_t
+    (strictly increasing), draft_m, km_t_m, lcf_m and mct_t_m_per_m, from the
+    caller's hydrostatic curves. With it, KM_T, LCF and MCT come from the table
+    at each step's final displacement and the sinkage is the table draft
+    difference; displacements outside the table raise ValueError. MCT is taken
+    as tabulated, on the table's own KG basis.
     """
     if not isinstance(hydrostatics, dict):
         raise ValueError("hydrostatics must be a dict")
@@ -288,6 +339,9 @@ def ballast_list_trim(
         inertia = tank.get("free_surface_inertia_m4")
         entry["inertia"] = None if inertia is None else _number(
             f"tanks[{i}].free_surface_inertia_m4", inertia, allow_zero=True)
+        inertia_long = tank.get("free_surface_inertia_long_m4")
+        entry["inertia_long"] = None if inertia_long is None else _number(
+            f"tanks[{i}].free_surface_inertia_long_m4", inertia_long, allow_zero=True)
         parsed.append(entry)
     if not isinstance(fill_fractions, list) or not fill_fractions:
         raise ValueError("fill_fractions must be a non-empty list")
@@ -298,28 +352,53 @@ def ballast_list_trim(
             raise ValueError(f"fill_fractions must lie in [0, 1], got {f!r}")
         fractions.append(x)
 
-    disp0, lcf, length = h["displacement_t"], h["lcf_m"], h["lbp_m"]
+    disp0, length = h["displacement_t"], h["lbp_m"]
+    table = None if hydrostatic_table is None else _hydrostatic_table(
+        hydrostatic_table, length)
+    draft0 = None if table is None else _table_at(table, disp0)["draft_m"]
     steps = []
     for f in fractions:
         masses = [f * t["mass_full_t"] for t in parsed]
         w = sum(masses)
         disp1 = disp0 + w
+        if table is None:
+            km, lcf, mct0 = h["km_t_m"], h["lcf_m"], h["mct_t_m_per_m"]
+            sinkage = w / h["tonnes_per_m_immersion"]
+            basis = "reference draft (small-weight method)"
+        else:
+            row = _table_at(table, disp1)
+            km, lcf, mct0 = row["km_t_m"], row["lcf_m"], row["mct_t_m_per_m"]
+            sinkage = row["draft_m"] - draft0
+            basis = "table at the final displacement"
         kg1 = (disp0 * h["kg_m"] + sum(m * t["z"] for m, t in zip(masses, parsed))) / disp1
         tcg1 = (disp0 * h["tcg_m"] + sum(m * t["y"] for m, t in zip(masses, parsed))) / disp1
         part = 0 < f < 1
         fsc = sum(t["density"] * t["inertia"] for t in parsed
                   if part and t["inertia"] is not None) / disp1
-        gm1 = h["km_t_m"] - kg1 - fsc
-        trim = -sum(m * (t["x"] - lcf) for m, t in zip(masses, parsed)) / h["mct_t_m_per_m"]
-        sinkage = w / h["tonnes_per_m_immersion"]
+        gm1 = km - kg1 - fsc
+        fs_moment_long = sum(t["density"] * t["inertia_long"] for t in parsed
+                             if part and t["inertia_long"] is not None)
+        mct = mct0 - fs_moment_long / length
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
-            "kg_m": kg1, "tcg_m": tcg1, "free_surface_correction_m": fsc, "gm_t_m": gm1,
-            "sinkage_m": sinkage, "trim_change_m": trim,
-            "draft_change_aft_m": sinkage + trim * lcf / length,
-            "draft_change_fwd_m": sinkage - trim * (length - lcf) / length,
+            "kg_m": kg1, "tcg_m": tcg1, "km_t_m": km, "lcf_m": lcf,
+            "hydrostatics_basis": basis,
+            "free_surface_correction_m": fsc, "gm_t_m": gm1,
+            "free_surface_correction_long_m": fs_moment_long / disp1,
+            "mct_effective_t_m_per_m": mct, "sinkage_m": sinkage,
             "mass_ratio": w / disp0,
         }
+        if mct > 0:
+            trim = -sum(m * (t["x"] - lcf) for m, t in zip(masses, parsed)) / mct
+            step["trim_change_m"] = trim
+            step["trim_status"] = "estimate"
+            step["draft_change_aft_m"] = sinkage + trim * lcf / length
+            step["draft_change_fwd_m"] = sinkage - trim * (length - lcf) / length
+        else:
+            step.update(trim_change_m=None, draft_change_aft_m=None, draft_change_fwd_m=None)
+            step["trim_status"] = "not established"
+            step["trim_gap"] = ("MCT <= 0 after the longitudinal free-surface reduction: "
+                                "the small-angle trim relation does not apply")
         if gm1 > 0:
             step["list_deg"] = math.degrees(math.atan2(tcg1, gm1))
             step["list_status"] = "estimate"
@@ -335,14 +414,24 @@ def ballast_list_trim(
     if any(t["inertia"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
         warnings.append("free-surface inertia not given for a part-filled tank: "
                         "its free-surface correction is not included")
+    if any(s["mct_effective_t_m_per_m"] <= 0 for s in steps):
+        warnings.append("MCT <= 0 at one or more fill steps after the longitudinal "
+                        "free-surface reduction")
+    if any(t["inertia_long"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+        warnings.append("longitudinal free-surface inertia not given for a part-filled "
+                        "tank: its reduction of MCT is not included")
     result = {
         "tool": "ballast_list_trim", "steps": steps,
         "tanks": [t["name"] for t in parsed],
         "assumptions": [
             "hydrostatics are for the condition with the tank set empty",
-            "KM_T, LCF, MCT and TPM held at the reference draft (small-weight method)",
+            "KM_T, LCF, MCT and TPM held at the reference draft (small-weight method)"
+            if table is None else
+            "KM_T, LCF, MCT and draft interpolated linearly in the hydrostatic_table at "
+            "the final displacement; MCT on the table's own KG basis",
             "tank centroids fixed at the given points; no shift with fill level",
-            "longitudinal free-surface effect on trim not included",
+            "longitudinal free surface reduces MCT only for tanks given "
+            "free_surface_inertia_long_m4",
             "trim + by the stern, list + to starboard, x from the aft perpendicular",
         ],
         "warnings": warnings, "references": list(LIST_TRIM_REFERENCES),
