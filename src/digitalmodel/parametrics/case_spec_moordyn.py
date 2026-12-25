@@ -497,12 +497,12 @@ def static_fairlead_loads(case: dict[str, Any], *,
     ``STATIC_RESIDUAL_LIMIT`` of the largest line tension; otherwise
     ``RuntimeError`` is raised (the line has not settled).
     """
-    import moordyn  # optional, BSD-3-Clause
-
     parsed = _parse(case)
     if parsed["wave"] is not None:
         raise CaseSpecError("environment.wave: a wave case has no static state; the static "
                             "fairlead load is for still water or a steady current")
+    import moordyn  # optional, BSD-3-Clause
+
     if hold_s is None:
         hold_s = HOLD_S if parsed["current"] is None else CURRENT_HOLD_S
     hold = _finite(hold_s, "hold_s")
@@ -580,10 +580,10 @@ def wave_kinematics(case: dict[str, Any], points_m: list[list[float]] | list[tup
     the kinematics MoorDyn uses; it gives no line response. Needs the optional
     ``moordyn`` package.
     """
-    import moordyn  # optional, BSD-3-Clause
-
     if _parse(case)["wave"] is None:
         raise CaseSpecError("environment.wave: the case has no wave")
+    import moordyn  # optional, BSD-3-Clause
+
     points = [_position({"position_m": list(p)}, f"points_m.{i}") for i, p in enumerate(points_m)]
     times = [_number(t, f"times_s.{i}") for i, t in enumerate(times_s)]
     if not points or not times or any(b < a for a, b in zip(times, times[1:])):
