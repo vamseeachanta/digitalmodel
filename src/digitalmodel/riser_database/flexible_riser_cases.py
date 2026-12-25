@@ -34,9 +34,10 @@ Limits:
   East') holds two lines joined at the 6D buoy 'Arch': the row's line runs
   from the host to the buoy (``end_b`` in the buoy frame) and
   ``lower_line`` from the buoy to the seabed anchor, with the buoy's mass,
-  volume and position in ``arch_buoy``. The arch's tethers and bridles and
-  the example's other lines on it are not catalogued; the bridge refuses
-  the row.
+  volume and position in ``arch_buoy``. A second row holds the West pair
+  ('10" upper West', '10" lower West') on the same arch; its two lines meet
+  the buoy 0.051 m apart in the example. The arch's tethers and bridles and
+  the umbilical pair on it are not catalogued; the bridge refuses both rows.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
