@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7117: public API inventory, a synthetic worked example of every screen checked against hand calculations, fender root fixes F1 (precision on a near-flat segment) and F2 (domain error at full capacity of a falling segment), NOT_EVALUATED limits.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

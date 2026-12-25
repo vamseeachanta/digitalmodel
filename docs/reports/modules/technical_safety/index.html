@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical safety module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Technical safety module analysis</h1><p>Ship impact energy, emergency move-off, fire heat load, blowdown need, wall heat-up to rupture, tubular denting and fender energy</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public screens of <code>technical_safety</code> reproduce independent hand values for every number in this report: ship-impact kinetic energy 11.000 MJ [H1], move-off time 520.000 s [H2], fire-type selection [H3], blowdown need [H4], a lumped wall heat-up to rupture at 144.244 s [H5], DNV-RP-C204 (2010) Eq. (3.6) denting [H6] and fender energy [H7]. The code review found two defects in <code>fender_response</code>, both fixed here (section 8): F1, a 7 % deflection error on a near-flat force segment from cancellation in the quadratic root; F2, a raw <code>math domain error</code> when the energy equals the capacity of a segment that falls to zero force. Every criterion in this report is synthetic; standard values and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7117: public API inventory, a synthetic worked example of every screen checked against hand calculations, fender root fixes F1 (precision on a near-flat segment) and F2 (domain error at full capacity of a falling segment), NOT_EVALUATED limits.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>43cfc47c6193cf3e39c86eb610853b93b6d722e3</code>. The package screens accidental loads for offshore installations: vessel kinetic energy, emergency move-off kinematics, credible fire types with cited fluxes, blowdown need and the time to rupture of a heated wall, and the energy absorbed by tubular denting or a fender. Each screen reads its limit from an edition-keyed <code>EditionCriteria</code> set; superseded values need an explicit test opt-in. The worked page in <code>docs/domains/fire_safety/technical-safety-screens.html</code> is not repeated here.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/technical_safety/criteria.py">criteria</a></td><td><code>expected_unit(key) [line 53]<br>ScreeningModel [line 85]<br>validate_citation(citation) [line 89]<br>CitedValue [line 98]<br>EditionCriteria [line 108]<br>EditionCriteria.check_values() [line 121]<br>EditionCriteria.serialize_values(values) [line 139]<br>EditionCriteria.require(key) [line 142]<br>get_criteria(key, path) [line 157]</code></td><td>edition-keyed cited values: MJ, kW/m², m, s, t, m³</td></tr><tr><td><a href="../../../../src/digitalmodel/technical_safety/accidental_loads.py">accidental_loads</a></td><td><code>ShipImpactInputs [line 40]<br>ShipImpactInputs.from_units() [line 51]<br>ShipImpactResult [line 88]<br>ShipImpactResult.within_design_energy() [line 96]<br>ShipImpactResult.margin_mj() [line 101]<br>screen_ship_impact(inputs, criteria, application, allow_test_criteria) [line 105]</code></td><td>mass kg, speed m/s, C_a → kinetic energy MJ against a cited comparator</td></tr><tr><td><a href="../../../../src/digitalmodel/technical_safety/move_off.py">move_off</a></td><td><code>MoveOffInputs [line 46]<br>MoveOffInputs.from_units() [line 56]<br>MoveOffResult [line 88]<br>MoveOffResult.within_required_time() [line 97]<br>MoveOffResult.time_margin_s() [line 102]<br>MoveOffResult.required_average_speed_m_s() [line 106]<br>screen_move_off(inputs, criteria, allow_test_criteria) [line 114]</code></td><td>release time s, transit speed m/s → time to reach s, distance at the required time m</td></tr><tr><td><a href="../../../../src/digitalmodel/technical_safety/fire_heat_load.py">fire_heat_load</a></td><td><code>FireScenario [line 37]<br>FireScenario.check_scenario() [line 54]<br>FireWaterEvidence [line 68]<br>FireHeatLoadResult [line 90]<br>FireHeatLoadResult.heat_flux_kw_m2() [line 101]<br>select_fire_types(scenario) [line 105]<br>screen_fire_heat_load(scenario, criteria, flux_basis, fire_water, allow_test_criteria) [line 119]</code></td><td>release scenario → credible fire types and cited incident flux kW/m²</td></tr><tr><td><a href="../../../../src/digitalmodel/technical_safety/blowdown_screen.py">blowdown_screen</a></td><td><code>BlowdownNeedInputs [line 79]<br>BlowdownNeedResult [line 89]<br>screen_blowdown_need(inputs, criteria, allow_test_criteria) [line 100]<br>WallThermalInputs [line 143]<br>WallThermalInputs.check_geometry() [line 161]<br>RuptureInputs [line 185]<br>RuptureInputs.check_curve(value, info) [line 205]<br>RuptureInputs.check_start() [line 209]<br>RuptureResult [line 224]<br>RuptureResult.lumped_model_valid() [line 241]<br>RuptureResult.peak_wall_temperature_c() [line 246]<br>screen_time_to_rupture(wall, rupture, incident_flux, start_delay_s, duration_s, time_step_s) [line 264]</code></td><td>inventory t, volume m³ → need and start delay s; wall, pressure MPa and strength curve → rupture time s</td></tr><tr><td><a href="../../../../src/digitalmodel/technical_safety/impact_absorption.py">impact_absorption</a></td><td><code>DentCurve [line 53]<br>TubularDentInput [line 98]<br>TubularDentInput.curve() [line 133]<br>TubularDentInput.b_over_d() [line 142]<br>TubularDentInput.c1() [line 146]<br>TubularDentInput.c2() [line 150]<br>TubularDentInput.k() [line 154]<br>TubularDentInput.characteristic_resistance_n() [line 163]<br>dent_resistance_n(inp, dent_depth_m) [line 180]<br>dent_energy_j(inp, dent_depth_m) [line 188]<br>DentForEnergyResult [line 199]<br>dent_depth_for_energy(inp, energy_j) [line 211]<br>ImpactResidualAxialResult [line 246]<br>residual_axial_after_impact(inp, energy_j, reduced_slenderness, neutral_axis_bow_ratio, elastic_to_yield_ratio, axial_demand_ratio, simply_supported, sharp_midspan_dent, bow_at_plastic_neutral_axis, has_applied_bending, has_hydrostatic_pressure) [line 254]<br>FenderResult [line 299]<br>fender_response(deflection_m, force_n, energy_j) [line 306]</code></td><td>tube D, t m, f_y Pa, B m, dent w_d m → resistance N, energy J; fender curve m, N → deflection m, reaction N</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs and criteria are synthetic and chosen so every result is a short closed form. The criteria set has status <code>project</code> and the citation “Synthetic report basis, R0”; the bundled NORSOK S-DP-001 Rev. 2 (1996) set is not used.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Vessel</td><td>5000 t, 2.0 m/s, C_a = 0.1</td><td>Synthetic</td></tr><tr><td>Move-off</td><td>release 120 s, transit 0.5 m/s</td><td>Synthetic</td></tr><tr><td>Fire scenario</td><td>two-phase, pressurised, liquid pool possible, enclosed, ventilation-controlled</td><td>Synthetic</td></tr><tr><td>Blowdown segment</td><td>2.0 t, 8.0 m³, manned, manual initiation</td><td>Synthetic</td></tr><tr><td>Wall</td><td>t = 10 mm, D = 0.5 m, ρ = 7850 kg/m³, c = 500 J/(kg K), k = 45 W/(m K), α = 1, ε = 0, h = 0, 20 °C</td><td>Synthetic</td></tr><tr><td>Pressure and strength</td><td>10 MPa held (blowdown starts after the run); strength 400 − 0.4 T MPa from 0 to 1000 °C; flux 100 kW/m²; 600 s at 1 s</td><td>Synthetic</td></tr><tr><td>Tube</td><td>D = 1.0 m, t = 25 mm, f_y = 355 MPa, B = 0, w_d = 0.1 m, N_Sd/N_Rd = 0</td><td>Synthetic</td></tr><tr><td>Fenders</td><td>linear 20 MN/m at 0.5 MJ; F1 and F2 probe curves of section 8</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p><table><thead><tr><th>Criterion key</th><th>Value</th><th>Unit</th></tr></thead><tbody><tr><td><code>supply_vessel_collision_energy</code></td><td>20.000</td><td>MJ</td></tr><tr><td><code>move_off_distance</code></td><td>200.000</td><td>m</td></tr><tr><td><code>move_off_time</code></td><td>600.000</td><td>s</td></tr><tr><td><code>jet_peak</code></td><td>300.000</td><td>kW/m2</td></tr><tr><td><code>pool_ventilation_controlled_peak</code></td><td>200.000</td><td>kW/m2</td></tr><tr><td><code>blowdown_inventory_threshold</code></td><td>1.000</td><td>t</td></tr><tr><td><code>unmanned_exemption_volume</code></td><td>5.000</td><td>m3</td></tr><tr><td><code>manual_blowdown_start_delay</code></td><td>180.000</td><td>s</td></tr></tbody></table><p class="caption">Table 3.2. Synthetic criteria set (status project).</p>
+<h2 id="s4">4. Method</h2>
+<p>[A] E = (m + C_a m) v²/2 (RISP JIP report v2, 2023, ST-16725-2 section 3.4). [M] t_reach = t_release + d/v; d(T) = max(0, T − t_release) v. [F] A pressurised release selects a jet fire; a credible liquid pool adds the pool case for the stated ventilation (Fire and Explosion Guidance issue 2, 2018, 2.10.1–2.10.2). [B] Depressuring is required when the inventory reaches the threshold; a manual start adds the cited delay. Wall: ρ c t dT/dt = α q − ε σ (T⁴ − T_s⁴) − h (T − T_s) (Incropera et al., 6th ed., 2007, 5.3), RK4; hoop stress p (D − t)/(2t) (Roark 7th ed., Table 13.1); rupture at the first time the stress reaches the strength. [D] R = k c1 R_c (w_d/D)^c2, R_c = f_y t²/4 √(D/t), c1 = 22 + 1.2 B/D, c2 = 1.925/(3.5 + B/D) (DNV-RP-C204, October 2010, Sec. 3.6, Eq. (3.6)); dent energy is its integral. Fender: trapezoidal energy of a piecewise-linear curve; on the segment holding the energy the deflection u solves (f0 + s u/2) u = e.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] E = 0.5 × 5 × 10⁶ × 1.1 × 2.0² / 10⁶ = 11.000 MJ; margin 20 − 11 = 9.000 MJ.</p><p>[H2] t_reach = 120 + 200/0.5 = 520.000 s; d(600) = (600 − 120) × 0.5 = 240.000 m; margin 80.000 s; required speed 200/480 = 0.417 m/s.</p><p>[H3] Pressurised: jet, 300 kW/m². Pool possible, enclosed, ventilation-controlled: pool_ventilation_controlled, 200 kW/m². No water credit is claimed.</p><p>[H4] 2.0 t ≥ 1.0 t and the segment is manned: depressuring required; manual start delay 180 s.</p><p>[H5] With ε = 0 and h = 0 the wall heats linearly: dT/dt = 10⁵/(7850 × 500 × 0.01) = 2.548 K/s, which RK4 reproduces exactly. Hoop stress 10 × 0.49/0.02 = 245.000 MPa. Strength reaches 245 MPa at T = (400 − 245)/0.4 = 387.5 °C, so t = 367.5 × 39 250/10⁵ = 144.244 s. Both sides are linear in time, so the interpolated crossing is exact.</p><p>[H6] B = 0: c1 = 22, c2 = 0.55. R_c = 355 × 10⁶ × 0.025²/4 × √40 = 350 815.2 N. R(0.1) = 22 R_c 0.1^0.55; E = 22 R_c × 1.0 × 0.1^1.55/1.55. The inverse returns w_d = 0.1 m.</p><p>[H7] k = 20 MN/m, E = 0.5 MJ: u = √(2E/k) = 0.224 m, reaction √(2Ek) = 4.472 MN, capacity 10 MJ.</p><p>[H8] F1 curve: second segment f0 = 1 MN, s = 10⁻³/0.999 N/m, remaining energy 1 J; u = 2e/(f0 + √(f0² + 2se)) = 1.000 × 10⁻⁶ m. F2 curve: the energy equals the area of the triangle, so the deflection is the last abscissa, 0.992 m, and the reaction is zero.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H8 at relative tolerance 1e-9 (1e-6 for the F1 and F2 probes, which are rounding-limited). A negative control regenerates a consistent report with a wrong ship-impact energy and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The module tests in <code>tests/technical_safety</code> pin the F1 and F2 regressions.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Ship impact energy E</td><td>11.000</td><td>MJ</td><td>[A, H1]</td></tr><tr><td>Margin to synthetic 20 MJ comparator</td><td>9.000</td><td>MJ</td><td>[A, H1]</td></tr><tr><td>Move-off time to reach 200 m</td><td>520.000</td><td>s</td><td>[M, H2]</td></tr><tr><td>Distance at 600 s</td><td>240.000</td><td>m</td><td>[M, H2]</td></tr><tr><td>Required average speed after release</td><td>0.417</td><td>m/s</td><td>[M, H2]</td></tr><tr><td>Jet peak flux (selected)</td><td>300.000</td><td>kW/m²</td><td>[F, H3]</td></tr><tr><td>Ventilation-controlled pool peak flux (selected)</td><td>200.000</td><td>kW/m²</td><td>[F, H3]</td></tr><tr><td>Blowdown start delay (manual)</td><td>180.000</td><td>s</td><td>[B, H4]</td></tr><tr><td>Hoop stress p (D − t)/(2t)</td><td>245.000</td><td>MPa</td><td>[B, H5]</td></tr><tr><td>Wall heating rate</td><td>2.548</td><td>K/s</td><td>[B, H5]</td></tr><tr><td>Time to rupture</td><td>144.244</td><td>s</td><td>[B, H5]</td></tr><tr><td>Dent R_c</td><td>350815.178</td><td>N</td><td>[D, H6]</td></tr><tr><td>Dent resistance at w_d/D = 0.1</td><td>2175209.321</td><td>N</td><td>[D, H6]</td></tr><tr><td>Dent energy at w_d/D = 0.1</td><td>140336.085</td><td>J</td><td>[D, H6]</td></tr><tr><td>Linear fender deflection</td><td>0.224</td><td>m</td><td>[D, H7]</td></tr><tr><td>Linear fender reaction</td><td>4472135.955</td><td>N</td><td>[D, H7]</td></tr><tr><td>F1 deflection on the near-flat segment</td><td>1.000000e-06</td><td>m</td><td>[D, H8]</td></tr><tr><td>F2 deflection at full capacity</td><td>0.992</td><td>m</td><td>[D, H8]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (fixed). <code>fender_response</code> solved the segment quadratic as (−f0 + √(f0² + 2se))/s. On a near-flat segment s e/f0² is small and the subtraction cancels: on the F1 curve with 1 J left the deflection was 9.304 × 10⁻⁷ m, 7 % short of 1.000 × 10⁻⁶ m; with 1 mJ it was zero. The root is now 2e/(f0 + √(f0² + 2se)), which also covers s = 0.</p><p>F2 (fixed). On a segment falling to zero force the discriminant equals f1² = 0 at full capacity, and rounding made it negative: 6 115 of 20 000 random triangle curves loaded to their capacity raised <code>ValueError: math domain error</code>. The discriminant is now clipped at zero and the deflection at the segment length.</p><p>NOT_EVALUATED: every criterion value of a current edition (NORSOK S-001, S-DP-001 successors, API RP 521); the bundled NORSOK S-DP-001 Rev. 2 (1996) values, which are issue-supplied and unverified; the added-mass coefficient for a real collision; energy sharing between vessel and installation; transient blowdown hydraulics; wall heat-up against a fire test or a CFD case; physical validation of the dent curve beyond Figure 3-8.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>Current-edition criteria should be supplied by the project with edition and clause before any design use. A follow-up should compare the rupture screen with one published depressuring case, citing its locator.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[A] <a href="../../../../src/digitalmodel/technical_safety/accidental_loads.py">src/digitalmodel/technical_safety/accidental_loads.py</a>: RISP JIP report version 2 (October 2023), ST-16725-2, section 3.4.</li><li>[M] <a href="../../../../src/digitalmodel/technical_safety/move_off.py">src/digitalmodel/technical_safety/move_off.py</a>: move-off kinematics.</li><li>[F] <a href="../../../../src/digitalmodel/technical_safety/fire_heat_load.py">src/digitalmodel/technical_safety/fire_heat_load.py</a>: Fire and Explosion Guidance, issue 2 (March 2018), 2.10.1–2.10.2, 3.4.2.2, 8.7.4.</li><li>[B] <a href="../../../../src/digitalmodel/technical_safety/blowdown_screen.py">src/digitalmodel/technical_safety/blowdown_screen.py</a>: Incropera, DeWitt, Bergman and Lavine, Fundamentals of Heat and Mass Transfer, 6th ed. (2007), 5.2–5.3; Young and Budynas, Roark's Formulas for Stress and Strain, 7th ed. (2002), Table 13.1.</li><li>[D] <a href="../../../../src/digitalmodel/technical_safety/impact_absorption.py">src/digitalmodel/technical_safety/impact_absorption.py</a>: DNV-RP-C204, Design against accidental loads (October 2010), Sec. 3.6, Eq. (3.6), Figure 3-8.</li><li>[C] <a href="../../../../src/digitalmodel/technical_safety/criteria.py">src/digitalmodel/technical_safety/criteria.py</a> and <a href="../../../../src/digitalmodel/technical_safety/data/technical_safety_criteria.yml">src/digitalmodel/technical_safety/data/technical_safety_criteria.yml</a>: edition-keyed criteria.</li><li>[Q] <a href="../../../../tests/reporting/test_technical_safety_module_report.py">tests/reporting/test_technical_safety_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H8]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/technical_safety/__init__.py">src/digitalmodel/technical_safety/__init__.py</a>; SHA-256: <code>91961d8627c33cab86f51852540f46e8dc4df3b6bc37e865a7b0f845a6c7af5d</code></li><li><a href="../../../../src/digitalmodel/technical_safety/criteria.py">src/digitalmodel/technical_safety/criteria.py</a>; SHA-256: <code>e8634d13f8315ba5c618b90be7fc0f105d98d6ee1f4411702312246ea50089c0</code></li><li><a href="../../../../src/digitalmodel/technical_safety/accidental_loads.py">src/digitalmodel/technical_safety/accidental_loads.py</a>; SHA-256: <code>34ec2defea6975cea3f4ea934f76feee095a391da5f5b35b9b3ec54185835aee</code></li><li><a href="../../../../src/digitalmodel/technical_safety/move_off.py">src/digitalmodel/technical_safety/move_off.py</a>; SHA-256: <code>3e9418d396f59c3c0a948d431d96f9f164e3abe447e2cc1f23151e9b74629e93</code></li><li><a href="../../../../src/digitalmodel/technical_safety/fire_heat_load.py">src/digitalmodel/technical_safety/fire_heat_load.py</a>; SHA-256: <code>b424b74049bb94c162a8910c9935376985959410dad84f35ee3a1b417f7159da</code></li><li><a href="../../../../src/digitalmodel/technical_safety/blowdown_screen.py">src/digitalmodel/technical_safety/blowdown_screen.py</a>; SHA-256: <code>aa6b4e050a34ef2d5bd7341309003e59e2413232600955e546356321ae108b05</code></li><li><a href="../../../../src/digitalmodel/technical_safety/impact_absorption.py">src/digitalmodel/technical_safety/impact_absorption.py</a>; SHA-256: <code>317551f8cb7bc9ac27a2ec0c04fe66bd1f000a318737c6cdf119904ba277f666</code></li><li><a href="../../../../src/digitalmodel/technical_safety/data/technical_safety_criteria.yml">src/digitalmodel/technical_safety/data/technical_safety_criteria.yml</a>; SHA-256: <code>190d59c4ba03f463176bbea0b4df0eea000d8b34d20723953450032a0df0487b</code></li><li><a href="../../../../tests/reporting/test_technical_safety_module_report.py">tests/reporting/test_technical_safety_module_report.py</a>; SHA-256: <code>f0352ceb7129f76361113f39e544be82d1e024a5d6d33fa8ca26cbb4b1f07e40</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;blowdown&quot;: {
+    &quot;basis&quot;: &quot;inventory at or above threshold&quot;,
+    &quot;required&quot;: true,
+    &quot;start_delay_s&quot;: 180.0
+  },
+  &quot;criteria&quot;: {
+    &quot;blowdown_inventory_threshold&quot;: 1.0,
+    &quot;jet_peak&quot;: 300.0,
+    &quot;manual_blowdown_start_delay&quot;: 180.0,
+    &quot;move_off_distance&quot;: 200.0,
+    &quot;move_off_time&quot;: 600.0,
+    &quot;pool_ventilation_controlled_peak&quot;: 200.0,
+    &quot;supply_vessel_collision_energy&quot;: 20.0,
+    &quot;unmanned_exemption_volume&quot;: 5.0
+  },
+  &quot;dent&quot;: {
+    &quot;R_c_N&quot;: 350815.1779249,
+    &quot;c1&quot;: 22.0,
+    &quot;c2&quot;: 0.55,
+    &quot;energy_J&quot;: 140336.0852182,
+    &quot;inverse_dent_depth_m&quot;: 0.1,
+    &quot;resistance_N&quot;: 2175209.320883
+  },
+  &quot;fender&quot;: {
+    &quot;f1_second_segment_deflection_m&quot;: 9.999999999999e-07,
+    &quot;f2_deflection_m&quot;: 0.9919800012391,
+    &quot;f2_energy_J&quot;: 378824.6909048,
+    &quot;f2_reaction_N&quot;: 0.0,
+    &quot;linear_capacity_J&quot;: 10000000.0,
+    &quot;linear_deflection_m&quot;: 0.22360679775,
+    &quot;linear_reaction_N&quot;: 4472135.955
+  },
+  &quot;fire&quot;: [
+    {
+      &quot;fire_type&quot;: &quot;jet&quot;,
+      &quot;flux_kW_m2&quot;: 300.0,
+      &quot;water_credit&quot;: false
+    },
+    {
+      &quot;fire_type&quot;: &quot;pool_ventilation_controlled&quot;,
+      &quot;flux_kW_m2&quot;: 200.0,
+      &quot;water_credit&quot;: false
+    }
+  ],
+  &quot;inputs&quot;: {
+    &quot;blowdown&quot;: {
+      &quot;hydrocarbon_inventory_t&quot;: 2.0,
+      &quot;hydrocarbon_volume_m3&quot;: 8.0,
+      &quot;initiation&quot;: &quot;manual&quot;,
+      &quot;normally_unmanned&quot;: false
+    },
+    &quot;dent&quot;: {
+      &quot;contact_width_m&quot;: 0.0,
+      &quot;dent_depth_m&quot;: 0.1,
+      &quot;diameter_m&quot;: 1.0,
+      &quot;wall_thickness_m&quot;: 0.025,
+      &quot;yield_strength_pa&quot;: 355000000.0
+    },
+    &quot;fender_falling_f2&quot;: {
+      &quot;deflection_m&quot;: [
+        0.0,
+        0.1430206016713,
+        0.9919800012391
+      ],
+      &quot;force_n&quot;: [
+        0.0,
+        763774.855202,
+        0.0
+      ]
+    },
+    &quot;fender_flat_f1&quot;: {
+      &quot;deflection_m&quot;: [
+        0.0,
+        0.001,
+        1.0
+      ],
+      &quot;energy_j&quot;: 501.0,
+      &quot;force_n&quot;: [
+        0.0,
+        1000000.0,
+        1000000.001
+      ]
+    },
+    &quot;fender_linear&quot;: {
+      &quot;deflection_m&quot;: [
+        0.0,
+        1.0
+      ],
+      &quot;energy_j&quot;: 500000.0,
+      &quot;force_n&quot;: [
+        0.0,
+        20000000.0
+      ]
+    },
+    &quot;fire&quot;: {
+      &quot;enclosure&quot;: &quot;enclosed&quot;,
+      &quot;inventory_kg&quot;: 2000.0,
+      &quot;liquid_pool_possible&quot;: true,
+      &quot;phase&quot;: &quot;two_phase&quot;,
+      &quot;pressurised_release&quot;: true,
+      &quot;release_rate_kg_s&quot;: 5.0,
+      &quot;ventilation&quot;: &quot;ventilation_controlled&quot;
+    },
+    &quot;move_off&quot;: {
+      &quot;release_time_s&quot;: 120.0,
+      &quot;transit_speed_m_s&quot;: 0.5
+    },
+    &quot;rupture&quot;: {
+      &quot;depressuring_curve&quot;: [
+        [
+          0.0,
+          10.0
+        ]
+      ],
+      &quot;duration_s&quot;: 600.0,
+      &quot;incident_flux_kw_m2&quot;: 100.0,
+      &quot;initial_pressure_mpa&quot;: 10.0,
+      &quot;start_delay_s&quot;: 900.0,
+      &quot;strength_curve&quot;: [
+        [
+          0.0,
+          400.0
+        ],
+        [
+          1000.0,
+          0.0
+        ]
+      ],
+      &quot;time_step_s&quot;: 1.0
+    },
+    &quot;ship_impact&quot;: {
+      &quot;added_mass_coefficient&quot;: 0.1,
+      &quot;mass_t&quot;: 5000.0,
+      &quot;speed_m_s&quot;: 2.0
+    },
+    &quot;wall&quot;: {
+      &quot;absorptivity&quot;: 1.0,
+      &quot;convection_coefficient_w_m2_k&quot;: 0.0,
+      &quot;density_kg_m3&quot;: 7850.0,
+      &quot;emissivity&quot;: 0.0,
+      &quot;initial_temperature_c&quot;: 20.0,
+      &quot;outside_diameter_m&quot;: 0.5,
+      &quot;sink_temperature_c&quot;: 20.0,
+      &quot;specific_heat_j_kg_k&quot;: 500.0,
+      &quot;thermal_conductivity_w_m_k&quot;: 45.0,
+      &quot;wall_thickness_m&quot;: 0.01
+    }
+  },
+  &quot;move_off&quot;: {
+    &quot;distance_at_required_time_m&quot;: 240.0,
+    &quot;required_average_speed_m_s&quot;: 0.4166666666667,
+    &quot;time_margin_s&quot;: 80.0,
+    &quot;time_to_reach_s&quot;: 520.0,
+    &quot;within_required_time&quot;: true
+  },
+  &quot;rupture&quot;: {
+    &quot;biot_number&quot;: 0.0,
+    &quot;heating_rate_K_s&quot;: 2.547770700637,
+    &quot;hoop_stress_MPa&quot;: 245.0,
+    &quot;status&quot;: &quot;rupture&quot;,
+    &quot;time_to_rupture_s&quot;: 144.24375
+  },
+  &quot;ship_impact&quot;: {
+    &quot;energy_MJ&quot;: 11.0,
+    &quot;margin_MJ&quot;: 9.0,
+    &quot;within_comparator&quot;: true
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7117: public API inventory, a synthetic worked example of every screen checked against hand calculations, fender root fixes F1 (precision on a near-flat segment) and F2 (domain error at full capacity of a falling segment), NOT_EVALUATED limits.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "blowdown": {
+    "basis": "inventory at or above threshold",
+    "required": true,
+    "start_delay_s": 180.0
+  },
+  "criteria": {
+    "blowdown_inventory_threshold": 1.0,
+    "jet_peak": 300.0,
+    "manual_blowdown_start_delay": 180.0,
+    "move_off_distance": 200.0,
+    "move_off_time": 600.0,
+    "pool_ventilation_controlled_peak": 200.0,
+    "supply_vessel_collision_energy": 20.0,
+    "unmanned_exemption_volume": 5.0
+  },
+  "dent": {
+    "R_c_N": 350815.1779249,
+    "c1": 22.0,
+    "c2": 0.55,
+    "energy_J": 140336.0852182,
+    "inverse_dent_depth_m": 0.1,
+    "resistance_N": 2175209.320883
+  },
+  "fender": {
+    "f1_second_segment_deflection_m": 9.999999999999e-07,
+    "f2_deflection_m": 0.9919800012391,
+    "f2_energy_J": 378824.6909048,
+    "f2_reaction_N": 0.0,
+    "linear_capacity_J": 10000000.0,
+    "linear_deflection_m": 0.22360679775,
+    "linear_reaction_N": 4472135.955
+  },
+  "fire": [
+    {
+      "fire_type": "jet",
+      "flux_kW_m2": 300.0,
+      "water_credit": false
+    },
+    {
+      "fire_type": "pool_ventilation_controlled",
+      "flux_kW_m2": 200.0,
+      "water_credit": false
+    }
+  ],
+  "inputs": {
+    "blowdown": {
+      "hydrocarbon_inventory_t": 2.0,
+      "hydrocarbon_volume_m3": 8.0,
+      "initiation": "manual",
+      "normally_unmanned": false
+    },
+    "dent": {
+      "contact_width_m": 0.0,
+      "dent_depth_m": 0.1,
+      "diameter_m": 1.0,
+      "wall_thickness_m": 0.025,
+      "yield_strength_pa": 355000000.0
+    },
+    "fender_falling_f2": {
+      "deflection_m": [
+        0.0,
+        0.1430206016713,
+        0.9919800012391
+      ],
+      "force_n": [
+        0.0,
+        763774.855202,
+        0.0
+      ]
+    },
+    "fender_flat_f1": {
+      "deflection_m": [
+        0.0,
+        0.001,
+        1.0
+      ],
+      "energy_j": 501.0,
+      "force_n": [
+        0.0,
+        1000000.0,
+        1000000.001
+      ]
+    },
+    "fender_linear": {
+      "deflection_m": [
+        0.0,
+        1.0
+      ],
+      "energy_j": 500000.0,
+      "force_n": [
+        0.0,
+        20000000.0
+      ]
+    },
+    "fire": {
+      "enclosure": "enclosed",
+      "inventory_kg": 2000.0,
+      "liquid_pool_possible": true,
+      "phase": "two_phase",
+      "pressurised_release": true,
+      "release_rate_kg_s": 5.0,
+      "ventilation": "ventilation_controlled"
+    },
+    "move_off": {
+      "release_time_s": 120.0,
+      "transit_speed_m_s": 0.5
+    },
+    "rupture": {
+      "depressuring_curve": [
+        [
+          0.0,
+          10.0
+        ]
+      ],
+      "duration_s": 600.0,
+      "incident_flux_kw_m2": 100.0,
+      "initial_pressure_mpa": 10.0,
+      "start_delay_s": 900.0,
+      "strength_curve": [
+        [
+          0.0,
+          400.0
+        ],
+        [
+          1000.0,
+          0.0
+        ]
+      ],
+      "time_step_s": 1.0
+    },
+    "ship_impact": {
+      "added_mass_coefficient": 0.1,
+      "mass_t": 5000.0,
+      "speed_m_s": 2.0
+    },
+    "wall": {
+      "absorptivity": 1.0,
+      "convection_coefficient_w_m2_k": 0.0,
+      "density_kg_m3": 7850.0,
+      "emissivity": 0.0,
+      "initial_temperature_c": 20.0,
+      "outside_diameter_m": 0.5,
+      "sink_temperature_c": 20.0,
+      "specific_heat_j_kg_k": 500.0,
+      "thermal_conductivity_w_m_k": 45.0,
+      "wall_thickness_m": 0.01
+    }
+  },
+  "move_off": {
+    "distance_at_required_time_m": 240.0,
+    "required_average_speed_m_s": 0.4166666666667,
+    "time_margin_s": 80.0,
+    "time_to_reach_s": 520.0,
+    "within_required_time": true
+  },
+  "rupture": {
+    "biot_number": 0.0,
+    "heating_rate_K_s": 2.547770700637,
+    "hoop_stress_MPa": 245.0,
+    "status": "rupture",
+    "time_to_rupture_s": 144.24375
+  },
+  "ship_impact": {
+    "energy_MJ": 11.0,
+    "margin_MJ": 9.0,
+    "within_comparator": true
+  }
+}
+</script>
+</main></body></html>

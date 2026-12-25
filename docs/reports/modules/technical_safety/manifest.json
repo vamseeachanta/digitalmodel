@@ -1,0 +1,28 @@
+{
+  "artifacts": {
+    "README.md": "0a897f6ee52627e4fc97af19bfb8b3157d7eb27937767926f6eecb544432f96c",
+    "changes.json": "099727cdda6281314787d07a414e0c7ef6664dc6a67b9ac5c3a68c6af0757b72",
+    "index.html": "09be01d37df6e9887272a053711700c6579c049efca0c21f50132d50e315512b",
+    "results.json": "064b3bc9fa1104331bc2cc03c14d1b69eace605f81c48b16a466dac7cdab2cfb"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_technical_safety_module_report.py",
+  "generator_sha256": "d1c7e303047e3add8342eab08b0822472b4e38d056ab221208b477fda1720ed7",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "43cfc47c6193cf3e39c86eb610853b93b6d722e3",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/technical_safety/__init__.py": "91961d8627c33cab86f51852540f46e8dc4df3b6bc37e865a7b0f845a6c7af5d",
+    "src/digitalmodel/technical_safety/accidental_loads.py": "34ec2defea6975cea3f4ea934f76feee095a391da5f5b35b9b3ec54185835aee",
+    "src/digitalmodel/technical_safety/blowdown_screen.py": "aa6b4e050a34ef2d5bd7341309003e59e2413232600955e546356321ae108b05",
+    "src/digitalmodel/technical_safety/criteria.py": "e8634d13f8315ba5c618b90be7fc0f105d98d6ee1f4411702312246ea50089c0",
+    "src/digitalmodel/technical_safety/data/technical_safety_criteria.yml": "190d59c4ba03f463176bbea0b4df0eea000d8b34d20723953450032a0df0487b",
+    "src/digitalmodel/technical_safety/fire_heat_load.py": "b424b74049bb94c162a8910c9935376985959410dad84f35ee3a1b417f7159da",
+    "src/digitalmodel/technical_safety/impact_absorption.py": "317551f8cb7bc9ac27a2ec0c04fe66bd1f000a318737c6cdf119904ba277f666",
+    "src/digitalmodel/technical_safety/move_off.py": "3e9418d396f59c3c0a948d431d96f9f164e3abe447e2cc1f23151e9b74629e93",
+    "tests/reporting/test_technical_safety_module_report.py": "f0352ceb7129f76361113f39e544be82d1e024a5d6d33fa8ca26cbb4b1f07e40"
+  }
+}

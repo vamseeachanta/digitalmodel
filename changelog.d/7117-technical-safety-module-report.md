@@ -1,0 +1,1 @@
+- `technical_safety`: module report with a synthetic worked example of every screen; `fender_response` keeps precision on a near-flat force segment and no longer raises a math domain error at the full capacity of a falling segment (#7117).
