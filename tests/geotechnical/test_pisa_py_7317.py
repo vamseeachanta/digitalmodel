@@ -86,3 +86,15 @@ def test_catalogue_rows_carry_the_same_calibration():
     assert methods["pisa_cowden_clay_py"]["constants"] == COWDEN_CLAY
     assert methods["pisa_dunkirk_sand_py"]["constants"] == DUNKIRK_SAND
     assert methods["pisa_monopile"]["status"] == "not_established"
+
+
+@pytest.mark.parametrize("method", ["pisa_cowden_clay_py", "pisa_dunkirk_sand_py"])
+def test_case_runner_refuses_pisa_rows_until_they_are_wired(method):
+    # The PISA springs are catalogued but not yet built by run_lateral_pile_case.
+    from digitalmodel.geotechnical.lateral_pile_cases import run_lateral_pile_case
+
+    spec = {"geometry": {"diameter_m": 8.0, "embedded_length_m": 32.0, "ei_kn_m2": 1.0e9},
+            "soil": {"method": method, "layers": []},
+            "load_case": {"head_shear_kn": 1000.0}, "numerics": {"nodes": 41}}
+    with pytest.raises(ValueError, match="no spring builder"):
+        run_lateral_pile_case(spec)
