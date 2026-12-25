@@ -1,0 +1,724 @@
+{
+ "schema_version": 1,
+ "database": "subsea_lift_structures",
+ "units": {
+  "length": "m",
+  "mass": "kg",
+  "volume": "m3",
+  "area": "m2",
+  "moment_of_inertia": "kg.m2",
+  "density": "kg/m3",
+  "speed": "m/s",
+  "angle": "deg",
+  "period": "s"
+ },
+ "records": [
+  {
+   "id": "orcina-f01-lowered-cone",
+   "status": "cited",
+   "citation_id": "orcina-f01-lowered-cone",
+   "source_dir": "docs/domains/orcaflex/examples/modular/F01/F01 Lowered cone",
+   "buoy_name": "Lumped Cone",
+   "slam_buoy_name": "Slam Buoy",
+   "structure": "cone",
+   "description": "Cone lowered through the splash zone, 10 m high, 10 m base diameter (drag area 78.54 m2); slam area from the attached 'Slam Buoy'",
+   "water_depth_m": 100.0,
+   "mass_kg": 300000.0,
+   "displaced_volume_m3": 281.762,
+   "height_m": 10.0,
+   "centre_of_mass_m": [
+    0.0,
+    0.0,
+    2.5
+   ],
+   "centre_of_volume_m": [
+    0.0,
+    0.0,
+    2.567
+   ],
+   "moments_of_inertia_kg_m2": [
+    4125000.0,
+    4125000.0,
+    2250000.0
+   ],
+   "initial_attitude_deg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drag_area_m2": [
+    52.5,
+    52.5,
+    78.54
+   ],
+   "drag_coefficient": [
+    0.85,
+    0.85,
+    1.12
+   ],
+   "added_mass_coefficient": [
+    0.6,
+    0.6,
+    1.183031542
+   ],
+   "slam_area_m2": 78.54,
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "sea_state": {
+     "type": "dean_stream",
+     "height_m": 0.0,
+     "period_s": 10.0,
+     "direction_deg": 180.0
+    },
+    "current": {
+     "profile": "uniform",
+     "speed_m_s": 0.0,
+     "direction_deg": 180.0
+    }
+   },
+   "gaps": [
+    "structure geometry beyond the lumped inputs (member sizes, perforation ratio): not established",
+    "slam force coefficients for entry and exit: not established",
+    "rigging (sling lengths, hook position) and crane tip motion: not carried",
+    "the example's own sea state is calm (Dean stream wave height 0 m)"
+   ]
+  },
+  {
+   "id": "orcina-f01-trapped-water-pile",
+   "status": "cited",
+   "citation_id": "orcina-f01-trapped-water",
+   "source_dir": "docs/domains/orcaflex/examples/modular/F01/F01 Trapped water",
+   "buoy_name": "Lumped Buoy1",
+   "slam_buoy_name": null,
+   "structure": "pile",
+   "description": "Hollow pile (wire frame 10 m long, radii 1.25 m and 1.5 m), lowered horizontally (attitude 0, 90, 90 deg), local z along the pile axis",
+   "water_depth_m": 100.0,
+   "mass_kg": 169550.0,
+   "displaced_volume_m3": 21.598449,
+   "height_m": 3.0,
+   "centre_of_mass_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "centre_of_volume_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "moments_of_inertia_kg_m2": [
+    1574500.0,
+    1574500.0,
+    323200.0
+   ],
+   "initial_attitude_deg": [
+    0.0,
+    90.0,
+    90.0
+   ],
+   "drag_area_m2": [
+    30.0,
+    30.0,
+    2.159844949
+   ],
+   "drag_coefficient": [
+    0.74,
+    0.74,
+    0.64
+   ],
+   "added_mass_coefficient": [
+    0.82,
+    0.82,
+    0.08
+   ],
+   "slam_area_m2": null,
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "sea_state": {
+     "type": "jonswap",
+     "hs_m": 1.0,
+     "tz_s": 8.0,
+     "gamma": 1.0,
+     "direction_deg": 90.0
+    },
+    "current": {
+     "profile": "uniform",
+     "speed_m_s": 1.0,
+     "direction_deg": 90.0
+    }
+   },
+   "gaps": [
+    "structure geometry beyond the lumped inputs (member sizes, perforation ratio): not established",
+    "slam force coefficients for entry and exit: not established",
+    "rigging (sling lengths, hook position) and crane tip motion: not carried",
+    "trapped-water mass inside the pile: modelled in the example by a separate buoy, not carried",
+    "slam area: not given in the source"
+   ]
+  },
+  {
+   "id": "orcina-f07-suction-anchor",
+   "status": "cited",
+   "citation_id": "orcina-f07-suction-anchor",
+   "source_dir": "docs/domains/orcaflex/examples/modular/F07/F07 Suction anchor lowering",
+   "buoy_name": "Suction anchor",
+   "slam_buoy_name": null,
+   "structure": "suction_anchor",
+   "description": "Suction anchor lowered through the splash zone: spar buoy of 31 stacked cylinders, OD 5 m, 30 m long, top cap 0.05 m (ID 0) then walls of ID 4.9 m; slam entry coefficient 5.15 on the cap cylinder only",
+   "water_depth_m": 500.0,
+   "mass_kg": 190000.0,
+   "displaced_volume_m3": 24.269195948062734,
+   "height_m": 30.0,
+   "centre_of_mass_m": [
+    0.0,
+    0.0,
+    15.0
+   ],
+   "centre_of_volume_m": [
+    0.0,
+    0.0,
+    14.418213702043653
+   ],
+   "moments_of_inertia_kg_m2": [
+    14843750.0,
+    14843750.0,
+    1187500.0
+   ],
+   "initial_attitude_deg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drag_area_m2": [
+    150.0,
+    150.0,
+    489.84999999999974
+   ],
+   "drag_coefficient": [
+    0.85,
+    0.85,
+    0.04174188016739812
+   ],
+   "added_mass_coefficient": null,
+   "slam_area_m2": null,
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "sea_state": {
+     "type": "user_specified_components",
+     "component_count": 202,
+     "direction_deg": 45.0
+    },
+    "current": {
+     "profile": "uniform",
+     "speed_m_s": 1.0,
+     "direction_deg": 50.0
+    }
+   },
+   "gaps": [
+    "added mass: the reference volume OrcaFlex applies to a spar-buoy cylinder's added-mass coefficient is not held in the repository; the cylinder coefficients are kept, the lumped equivalent is not established",
+    "trapped water: the example models the trapped water and the axial added mass once the top cap reaches the sea surface with two child buoys ('Extra mass from trapped water', 'Axial added mass when top cap hits sea surface'); their values are not carried",
+    "slam area: the example gives a slam coefficient per cylinder (entry 5.15 on the cap), not a lumped slam area",
+    "soil penetration and suction installation: not carried (lowering only)",
+    "rigging (crane, winch, slings) and vessel motion: not carried",
+    "the example's sea state is a user-specified component train; the components are held in the source file only"
+   ],
+   "cylinders": [
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 0.0,
+     "length_m": 0.05,
+     "axial_drag_area_m2": 19.63,
+     "drag_coefficient": [
+      0.85,
+      0.85
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 5.15,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 0.95,
+     "axial_drag_area_m2": 14.92,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    },
+    {
+     "outer_diameter_m": 5.0,
+     "inner_diameter_m": 4.9,
+     "length_m": 1.0,
+     "axial_drag_area_m2": 15.7,
+     "drag_coefficient": [
+      0.85,
+      0.008
+     ],
+     "added_mass_coefficient": [
+      0.915,
+      0.0
+     ],
+     "slam_coefficient_entry": 0.0,
+     "slam_coefficient_exit": 0.0
+    }
+   ]
+  }
+ ]
+}

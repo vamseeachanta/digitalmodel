@@ -2,8 +2,8 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Pipelay installation catalogue, loader and case generator (#7300).
 
-Comparator: every catalogue value is re-read here from the public Orcina E01,
-E02 and E03 model files held in this repository, which use the OrcaFlex SI
+Comparator: every catalogue value is re-read here from the public Orcina E01 to E04
+model files held in this repository, which use the OrcaFlex SI
 unit system (m, te, kN), and converted with exact factors (1 te = 1000 kg,
 1 kN = 1000 N). Section properties are checked against hand values for a
 250 mm OD x 15 mm wall pipe (A = pi/4 (0.25^2 - 0.22^2) = 0.0110741 m^2,
@@ -35,6 +35,8 @@ SOURCES = {
                                      "Laypipe", "Pipe Tensioner1"),
     "e03-detailed-hinged-stinger": ("E03/E03 Detailed hinged stinger",
                                     "250mm OD x 15mm WT Steel Pipe", "Tensioner"),
+    "e04-articulated-stinger": ("E04/E04 Articulated stinger",
+                                "250mm OD x 15mm WT Steel Pipe", None),
 }
 
 
@@ -61,11 +63,17 @@ def _expected(row_id):
     else:
         length = sum(r[1] for r in line["LineType, Length, TargetSegmentLength"])
     vessel = _model(folder, "06_vessels.yml")["Vessels"][0]
-    stinger = {"radius_m": None, "curved_length_m": None, "straight_length_m": None}
-    if vessel.get("SupportGeometrySpecification") == "Simple":
-        (straight, _), (curved, radius) = vessel[
-            "SupportPathSectionLength, SupportPathSectionBendRadius"]
-        stinger = {"radius_m": radius, "curved_length_m": curved, "straight_length_m": straight}
+    stinger = _simple_support_path(vessel)
+    if stinger is None:
+        # A hinged stinger is a 6D buoy that carries the pipe's supports (E02, E03).
+        buoys = _model(folder, "08_buoys.yml")["6DBuoys"] if (
+            EXAMPLES / folder / "includes" / "08_buoys.yml").exists() else []
+        paths = [_simple_support_path(b) for b in buoys if "Pipe" in b.get("SupportedLine", [])]
+        paths = [p for p in paths if p is not None]
+        assert len(paths) <= 1
+        stinger = paths[0] if paths else None
+    if stinger is None:
+        stinger = {"radius_m": None, "curved_length_m": None, "straight_length_m": None}
     tension = None
     if winch:
         stages = _named(_model(folder, "12_winches.yml")["Winches"], winch)["StageMode, StageValue"]
@@ -79,7 +87,7 @@ def _expected(row_id):
                  "youngs_modulus_pa": float(pipe["E"]) * KN,
                  "poisson_ratio": pipe["PoissonRatio"],
                  "coating_thickness_m": pipe["CoatingThickness"]},
-        "contents_density_kg_m3": line["ContentsDensity"] * TE,
+        **_contents(line),
         "line_length_m": length,
         "vessel_end": {"x_m": connection[0][1], "z_m": connection[0][3],
                        "declination_deg": connection[0][5]},
@@ -94,6 +102,36 @@ def _expected(row_id):
             "current_reference_speed_m_s": env["RefCurrentSpeed"],
             "current_direction_deg": env["RefCurrentDirection"]},
     }
+
+
+def _contents(line):
+    """Contents of the Pipe line: uniform density, or free flooding (E04)."""
+    if line["ContentsMethod"] == "Free flooding":
+        # Free flooding: the line fills with sea water below the surface, so no
+        # contents density is stated in the model.
+        assert "ContentsDensity" not in line
+        return {"contents_method": "free_flooding", "contents_density_kg_m3": None}
+    assert line["ContentsMethod"] == "Uniform"
+    return {"contents_density_kg_m3": line["ContentsDensity"] * TE}
+
+
+def _simple_support_path(obj):
+    """Straight and curved lengths and bend radius of a simple support path.
+
+    The path is a list of (section length, bend radius) pairs; a radius of
+    Infinity is straight. ``None`` when the supports are given explicitly
+    (positions on frame lines, E03), because no radius is stated there.
+    """
+    if obj.get("SupportGeometrySpecification") != "Simple":
+        return None
+    sections = obj["SupportPathSectionLength, SupportPathSectionBendRadius"]
+    def is_straight(radius):  # the YAML holds the text "Infinity"
+        return str(radius) in {"Infinity", "inf"}
+    straight = float(sum(length for length, radius in sections if is_straight(radius)))
+    curved = [(length, radius) for length, radius in sections if not is_straight(radius)]
+    assert len(curved) == 1, "one curved section per catalogue row"
+    (length, radius), = curved
+    return {"radius_m": radius, "curved_length_m": length, "straight_length_m": straight}
 
 
 def _assert_close(actual, expected, where=""):
@@ -129,8 +167,26 @@ def test_spot_values(rows):
     assert e01["tensioner_set_tension_n"] is None
     assert e01["line_length_m"] == 595.0  # 120 + 205 + 50 + 220
     assert rows["e02-hinged-stinger-piggyback"]["tensioner_set_tension_n"] == 240_000.0
+    # E02 08_buoys.yml, "Stinger Buoy": one 50 m support-path section, bend radius 124 m.
+    assert rows["e02-hinged-stinger-piggyback"]["stinger"] == {
+        "straight_length_m": 0.0, "curved_length_m": 50.0, "radius_m": 124.0}
+    assert rows["e03-detailed-hinged-stinger"]["stinger"]["radius_m"] is None
     assert rows["e03-detailed-hinged-stinger"]["tensioner_set_tension_n"] == 150_000.0
     assert rows["e02-hinged-stinger-piggyback"]["pipe"]["outer_diameter_m"] == 0.3
+    # E04 07_lines.yml, "Pipe": End A on Vessel1 at x = -30 m, z = 7.5 m, declination 90 deg;
+    # sections 150 + 153.776 + 100 + 300 m; ContentsMethod "Free flooding"; no winch.
+    e04 = rows["e04-articulated-stinger"]
+    assert e04["stinger_type"] == "articulated"
+    assert e04["line_length_m"] == pytest.approx(703.776, rel=1e-12)
+    assert e04["vessel_end"] == {"x_m": -30.0, "z_m": 7.5, "declination_deg": 90.0}
+    assert e04["contents_method"] == "free_flooding"
+    assert e04["contents_density_kg_m3"] is None
+    assert e04["tensioner_set_tension_n"] is None
+    assert e04["stinger"]["radius_m"] is None
+    # E04 03_environment.yml: JONSWAP Hs 1.5 m, Tz 8 s from 180 deg; current 0.5 m/s at 180 deg.
+    assert e04["source_environment"]["wave"] == {
+        "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0}
+    assert e04["source_environment"]["current_reference_speed_m_s"] == 0.5
 
 
 def test_line_type_section_properties_match_hand_values(rows):
@@ -156,6 +212,12 @@ def test_base_case_spec_is_cited_and_schema_valid():
     assert spec["environment"]["water_depth_m"] == 100.0
     e01 = pipelay_cases.base_case_spec("e01-simple-stinger", DIRECTORY)
     assert e01["structure"]["tensioner_note"].startswith("not established")
+    assert e01["structure"]["contents_method"] == "uniform"
+    e04 = pipelay_cases.base_case_spec("e04-articulated-stinger", DIRECTORY)
+    validate_case_spec(e04)
+    assert e04["structure"]["stinger_type"] == "articulated"
+    assert e04["structure"]["contents_method"] == "free_flooding"
+    assert e04["structure"]["contents_density_kg_per_m3"] is None
 
 
 def test_worked_matrix_three_depths_three_sea_states_two_sizes():
@@ -201,6 +263,17 @@ def test_rejects_inner_diameter_not_below_outer(tmp_path):
     directory = _copy(tmp_path)
     _edit(directory, lambda d: d["records"][0]["pipe"].update(inner_diameter_m=0.25))
     with pytest.raises(CatalogueValidationError, match="inner diameter"):
+        pipelay_cases.load_pipelay_installation(directory)
+
+
+def test_rejects_contents_density_that_disagrees_with_method(tmp_path):
+    directory = _copy(tmp_path)
+    _edit(directory, lambda d: d["records"][3].update(contents_density_kg_m3=1025.0))
+    with pytest.raises(CatalogueValidationError, match="free flooding"):
+        pipelay_cases.load_pipelay_installation(directory)
+    directory = _copy(tmp_path / "second")
+    _edit(directory, lambda d: d["records"][0].update(contents_density_kg_m3=None))
+    with pytest.raises(CatalogueValidationError, match="uniform contents"):
         pipelay_cases.load_pipelay_installation(directory)
 
 

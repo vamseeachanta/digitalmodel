@@ -125,6 +125,91 @@
     },
     "text": "id,as_built_mm,measured_mm,uncertainty_mm,corrosion_mm,voluntary_mm\nplate,12.000,9.000,0.200,3.000,1.000\n"
   },
+  "global": {
+    "accept": {
+      "age_applicability": {
+        "age_years": 15.0,
+        "applicable": true,
+        "basis": "CSR Ch13 Sec2 [2.2.1] covers special surveys over 10 years of age.",
+        "special_survey": true,
+        "status": "AGE_THRESHOLD_MET"
+      },
+      "failed_checks": [],
+      "gross": {
+        "area_m2": 0.044,
+        "inertia_m4": 0.031166999416666667,
+        "neutral_axis_m": 0.7500000000000001,
+        "sm_deck_m3": 0.024933599533333333,
+        "sm_keel_m3": 0.041555999222222216
+      },
+      "measured": {
+        "area_m2": 0.0412,
+        "inertia_m4": 0.029183606515083334,
+        "neutral_axis_m": 0.75,
+        "sm_deck_m3": 0.023346885212066668,
+        "sm_keel_m3": 0.03891147535344445
+      },
+      "modulus_fraction": 0.9,
+      "modulus_ratios": {
+        "sm_deck_m3": 0.9363624045078043,
+        "sm_keel_m3": 0.9363624045078045
+      },
+      "na_area_m2": 0.0103,
+      "na_corrosion_fraction": 0.5,
+      "na_required_m2": 0.0095,
+      "source": "[H] synthetic section; fractions as the module states CSR Ch13 Sec2 [2.2.2]",
+      "status": "ACCEPT"
+    },
+    "accept_local_status": "ACCEPT",
+    "full_depth_web_refusal": "deck zone must match geometry above or crossing the 0.9D line",
+    "incomplete_section": {
+      "reason": "Contributing section completeness must be confirmed",
+      "status": "NOT_EVALUATED"
+    },
+    "percentage_family": {
+      "reason": "Percentage-family global criteria are not established",
+      "status": "NOT_EVALUATED"
+    },
+    "renew": {
+      "age_applicability": {
+        "age_years": 15.0,
+        "applicable": true,
+        "basis": "CSR Ch13 Sec2 [2.2.1] covers special surveys over 10 years of age.",
+        "special_survey": true,
+        "status": "AGE_THRESHOLD_MET"
+      },
+      "failed_checks": [
+        "deck_modulus",
+        "bottom_modulus",
+        "neutral_axis_area"
+      ],
+      "gross": {
+        "area_m2": 0.044,
+        "inertia_m4": 0.031166999416666667,
+        "neutral_axis_m": 0.7500000000000001,
+        "sm_deck_m3": 0.024933599533333333,
+        "sm_keel_m3": 0.041555999222222216
+      },
+      "measured": {
+        "area_m2": 0.0352,
+        "inertia_m4": 0.024933503701333334,
+        "neutral_axis_m": 0.75,
+        "sm_deck_m3": 0.019946802961066667,
+        "sm_keel_m3": 0.03324467160177778
+      },
+      "modulus_fraction": 0.9,
+      "modulus_ratios": {
+        "sm_deck_m3": 0.7999969252092985,
+        "sm_keel_m3": 0.7999969252092985
+      },
+      "na_area_m2": 0.0088,
+      "na_corrosion_fraction": 0.5,
+      "na_required_m2": 0.0095,
+      "source": "[H] synthetic section; fractions as the module states CSR Ch13 Sec2 [2.2.2]",
+      "status": "RENEW"
+    },
+    "renew_local_status": "ACCEPT"
+  },
   "inputs": {
     "buckling": {
       "gamma_m": 1.15,
@@ -150,6 +235,38 @@
       "reserve_mm": 0.5,
       "uncertainty_mm": 0.2,
       "voluntary_mm": 1.0
+    },
+    "global": {
+      "accept_measured_mm": 10.5,
+      "age_years": 15.0,
+      "depth_m": 2.0,
+      "members": [
+        [
+          "bottom",
+          "bottom",
+          "horizontal",
+          2.0,
+          0.0
+        ],
+        [
+          "deck",
+          "deck",
+          "horizontal",
+          1.0,
+          2.0
+        ],
+        [
+          "web",
+          "neutral_axis",
+          "vertical",
+          1.0,
+          1.0
+        ]
+      ],
+      "modulus_fraction": 0.9,
+      "na_corrosion_fraction": 0.5,
+      "renew_measured_mm": 9.0,
+      "special_survey": true
     },
     "pitting": {
       "cells": {
@@ -383,5 +500,39 @@
       "status": "MONITOR",
       "uncertainty_mm": 0.1
     }
+  },
+  "workflow": {
+    "both_inputs_refusal": "Supply either elements or elements_csv, never both",
+    "element_status": "ACCEPT",
+    "escaped_id": {
+      "escaped": true,
+      "raw": false
+    },
+    "files": [
+      "hull-wastage.html",
+      "hull-wastage.json"
+    ],
+    "html_has_verdict": true,
+    "html_sections": [
+      "Summary",
+      "Representative thickness measurements",
+      "Hull girder",
+      "Buckling",
+      "Pitting intensity",
+      "Method and basis",
+      "CSR input deviations",
+      "Way forward",
+      "Limitations",
+      "Sources and selected basis",
+      "Revision history"
+    ],
+    "lower_bound_mm": 8.8,
+    "reissue_left_files_unchanged": true,
+    "reissue_refusal": "Use a fresh output directory to retain previous analysis revisions",
+    "revision_row_dated": true,
+    "revision_rows": 1,
+    "saved_equals_assess": true,
+    "status": "NOT_EVALUATED",
+    "verdict": "NOT_EVALUATED"
   }
 }

@@ -19,9 +19,11 @@ Production files are empty. Tests use invented fixtures.
 | Riser flex, stress and keel joints | `data/riser_joints` | `load_riser_joints(directory)` |
 | Riser tensioners | `data/riser_tensioners` | `load_riser_tensioners(directory)` |
 | Steel catenary riser configurations (Orcina A05 example inputs) | `data/scr_configurations` | `load_scr_configurations(directory)`; `scr_cases.base_case_spec`, `expand_matrix` |
-| Pipelay installation inputs (Orcina E01-E03 S-lay example inputs) | `data/pipelay_installation` | `pipelay_cases.load_pipelay_installation(directory)`, `base_case_spec`, `expand_matrix` |
+| Pipelay installation inputs (Orcina E01-E04 S-lay example inputs) | `data/pipelay_installation` | `pipelay_cases.load_pipelay_installation(directory)`, `base_case_spec`, `expand_matrix` |
 | Pile axial capacity (API RP 2GEO Table 1 sand) | `data/pile_axial_capacity` | `load_pile_axial_capacity(directory)` |
 | Mooring chain coefficients (breaking, proof, mass, EA) | `data/mooring_chain` | `load_mooring_chain(directory)`; `mooring_chain_cases.chain_properties`, `expand_cases` |
+| Wave scatter (Hs-Tp counts from the NDBC 44008 2023 hourly record, gaps) | `data/wave_scatter` | `wave_scatter.load_wave_scatter(directory)`, `sea_state_cases`, `expand_matrix`; rebuild with `python -m digitalmodel.data_systems.wave_scatter` |
+| Regional metocean (Gulf of Mexico hurricane extremes, API Bulletin 2INT-MET 2007; North Sea Hywind Buchan Deep extremes, Metocean Design Basis RE2014-002 Rev 2; United States East Coast NDBC 44008 scatter reference and ISD 992790 wind statistics; North West Australia IMOS PIL200 measured current profile, 2012-2014) | `data/regional_metocean` | `regional_metocean.load_regional_metocean(directory)`, `extreme_values`, `expand_metocean_cases`, `operational_cases`, `expand_operational_matrix`, `summarise_current_profile`, `current_profile_cases`, `expand_current_profile_matrix`; rebuild the profile with `scripts/data/imos_current_profile.py`; check with `python -m digitalmodel.data_systems.regional_metocean --check` |
 
 Table 1. Catalogue entry points; directories are repository-relative.
 

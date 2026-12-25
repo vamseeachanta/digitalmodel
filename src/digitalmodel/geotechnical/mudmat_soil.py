@@ -16,9 +16,12 @@ unit weight of the row less the water unit weight, which the caller gives
 with its source: the module holds no seawater value. A profile without a
 value the calculator needs is refused with the gap named.
 
-The mudmat calculator uses a constant su, so a profile given as su at the
-mudline with a gradient (the Gulf of Mexico profile) is not evaluable until
-su increasing with depth is implemented.
+A profile given as su at the mudline with a gradient (the Gulf of Mexico
+profile) gives ``su_mudline_kpa`` and ``su_gradient_kpa_per_m``, which
+``mudmat_vhm`` evaluates with the linear-su form of
+:mod:`digitalmodel.geotechnical.mudmat_linear_su`. That form has no
+overburden term (skirted base), so such a profile needs no unit weight and
+the water unit weight is not used.
 """
 
 from __future__ import annotations
@@ -43,6 +46,8 @@ _NEEDED = {
     "undrained": ("total_unit_weight_n_per_m3", "su_pa"),
     "drained": ("total_unit_weight_n_per_m3", "friction_angle_deg"),
 }
+# A profile with an su gradient row is evaluated with the linear-su form.
+_LINEAR_SU = ("su_mudline_pa", "su_gradient_pa_per_m")
 
 
 class MudmatSoilError(ValueError):
@@ -127,7 +132,9 @@ def mudmat_soil(
     Returns:
         ``name``, ``condition``, ``submerged_unit_weight_kn_m3`` and
         ``undrained_shear_strength_kpa`` or ``friction_angle_deg``, with
-        ``provenance`` per value and the profile's ``gaps``.
+        ``provenance`` per value and the profile's ``gaps``. A profile with
+        an su gradient gives ``su_mudline_kpa`` and ``su_gradient_kpa_per_m``
+        instead, without a unit weight.
 
     Raises:
         MudmatSoilError: unknown profile, a needed value not established, an
@@ -139,11 +146,24 @@ def mudmat_soil(
     if soil_id not in soils:
         raise MudmatSoilError(f"unknown soil profile {soil_id!r}")
     profile = soils[soil_id]
-    missing = [key for key in _NEEDED[profile.condition]
+    linear = profile.condition == "undrained" and "su_gradient_pa_per_m" in profile.values
+    needed = _LINEAR_SU if linear else _NEEDED[profile.condition]
+    missing = [key for key in needed
                if key not in profile.values or profile.values[key].value is None]
     if missing:
         reasons = "; ".join(f"{key}: {profile.gaps.get(key, NOT_ESTABLISHED)}" for key in missing)
         raise MudmatSoilError(f"{soil_id} is not evaluable, {NOT_ESTABLISHED}: {reasons}")
+    if linear:
+        su0, kappa = (profile.values[key] for key in _LINEAR_SU)
+        return {
+            "name": soil_id,
+            "condition": "undrained",
+            "su_mudline_kpa": su0.value / 1000.0,
+            "su_gradient_kpa_per_m": kappa.value / 1000.0,
+            "provenance": {"su_mudline_kpa": su0.as_dict(),
+                           "su_gradient_kpa_per_m": kappa.as_dict()},
+            "gaps": dict(profile.gaps),
+        }
     gamma = profile.values["total_unit_weight_n_per_m3"]
     submerged = gamma.value / 1000.0 - gamma_w
     if submerged <= 0:

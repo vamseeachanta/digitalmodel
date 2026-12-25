@@ -1,0 +1,55 @@
+# Sources of the regional metocean values in data.json. The values were
+# transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json and
+# are carried unchanged; they were not re-read from the PDF in this change
+# (the cloud network refuses law.resource.org). Values only, with locators.
+schema_version: 1
+sources:
+  api_2int_met_2007:
+    publisher: American Petroleum Institute (API)
+    title: API Bulletin 2INT-MET, Interim Guidance on Hurricane Conditions in the Gulf of Mexico
+    edition_or_date: May 2007
+    url: https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf
+    locators:
+      gom_west: Table 4.5.1-1A
+      gom_west_central: Table 4.5.2-1A
+    retrieved: "2026-06-18"
+    licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+  hywind_buchan_deep_mdb_rev2:
+    publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
+    title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
+    edition_or_date: Rev 2
+    url: https://marine.gov.scot/sites/default/files/metocean_design_basis_hywind_buchan_deep_mdb_rev2_0.pdf
+    locators:
+      north_sea_buchan_deep: Table 3.8 (Hs, associated Tp); Table 2.11 (1-hour wind)
+    retrieved: "2026-06-18"
+    licence: publicly posted on marine.gov.scot; licence terms not recorded in the transcription; values only, with table locators, never text
+  isd_992790_44008:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind
+    edition_or_date: yearly files 1984 to 2008, read 19 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
+    locators:
+      us_east_nantucket_44008: "file isd_992790_44008_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in src/digitalmodel/wind_energy/data/SOURCES.md, section 'Multi-year wind record of buoy 44008'"
+    retrieved: "2026-12-19"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The statistics are computed from the hourly extract held in the repository
+      (src/digitalmodel/wind_energy/data/isd_992790_44008_hourly.csv.gz, built by
+      scripts/data/wind_isd_44008_hourly.py; 18 calendar years with at least 70 % of
+      hours). The wave scatter of the region is the data/wave_scatter row
+      ndbc-44008-2023 with its own citation.
+  imos_anmn_pil200_velocity_hourly:
+    publisher: Integrated Marine Observing System (IMOS), Australian National Mooring Network (ANMN); mooring operated by the Australian Institute of Marine Science
+    title: Long Timeseries Velocity Hourly Aggregated product, UCUR, VCUR, WCUR, DEPTH at PIL200
+    edition_or_date: FV02, created 2022-06-22; record 2012-02-20 to 2014-08-17 (five ADCP deployments)
+    url: https://imos-data.s3-ap-southeast-2.amazonaws.com/IMOS/ANMN/QLD/PIL200/hourly_timeseries/IMOS_ANMN-QLD_VZ_20120220_PIL200_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc
+    locators:
+      nw_australia_pilbara_pil200: "file IMOS_ANMN-QLD_VZ_20120220_PIL200_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME"
+    retrieved: "2026-12-25"
+    licence: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file's licence attribute
+    note: >-
+      Data was sourced from the Integrated Marine Observing System (IMOS) - IMOS is a
+      national collaborative research infrastructure, supported by the Australian
+      Government. The statistics are computed by scripts/data/imos_current_profile.py
+      (10 m bins, bins kept with at least 90 % of the fullest bin's samples); the file
+      is not held in the repository and its sha256 is stored with the profile.

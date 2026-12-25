@@ -58,7 +58,7 @@ sources:
     edition: Géotechnique 70(11), 2020
     locator: >-
       papers not read in this run (doi.org and the publisher are refused from
-      the cloud network); the distributed lateral load calibrations are cited
+      the cloud network); the calibrations of all four springs are cited
       through openpile-pisa
     url: not recorded in this run
     retrieved: not retrieved
@@ -75,14 +75,20 @@ sources:
     evidence: tests/geotechnical/test_lateral_pile_sand_7317.py (coefficient recomputed by collocation, 2.4292)
   openpile-pisa:
     publisher: OpenPile project (open source, GPL-3.0 code)
-    title: OpenPile 1.0.3, openpile.utils.py_curves and openpile.core.misc
+    title: OpenPile 1.0.3, openpile.utils py_curves, mt_curves, Hb_curves, Mb_curves and openpile.core.misc
     edition: package openpile 1.0.3 (PyPI wheel)
     locator: >-
-      openpile/utils/py_curves.py cowden_clay (Cowden clay parameters, cites
-      Byrne et al. 2020) and dunkirk_sand (Generalised Dunkirk Sand Model
-      parameters, cites Burd et al. 2020); openpile/core/misc.py conic
-      (quadratic coefficients of the normalised conic)
+      openpile/utils/py_curves.py, mt_curves.py, Hb_curves.py and Mb_curves.py,
+      functions cowden_clay (Cowden clay parameters, cites Byrne et al. 2020)
+      and dunkirk_sand (Generalised Dunkirk Sand Model parameters, cites Burd
+      et al. 2020) and bothkennar_clay (Bothkennar clay parameters, cites
+      Burd et al. 2020); openpile/core/misc.py conic (quadratic coefficients of the
+      normalised conic)
     url: https://pypi.org/project/openpile/1.0.3/
     retrieved: "2026-12-25"
     licence: GPL-3.0 code; numbers and equations cited as fact, no code copied
-    evidence: tests/geotechnical/test_pisa_py_7317.py (reference values from an OpenPile 1.0.3 run)
+    evidence: >-
+      tests/geotechnical/test_pisa_py_7317.py,
+      tests/geotechnical/test_pisa_moment_base_7317.py and
+      tests/geotechnical/test_pisa_bothkennar_7317.py (reference values from
+      OpenPile 1.0.3 runs)

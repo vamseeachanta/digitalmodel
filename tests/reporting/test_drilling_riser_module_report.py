@@ -63,6 +63,29 @@ def assert_oracle(data):
         assert p["verdict"] == ("PASS" if util <= 1.0 else "EXCEEDS")
     assert_heave_oracle(data)
     assert_section_oracle(data)
+    assert_joint_oracle(data)
+    assert_tool_oracle(data)
+
+
+def assert_tool_oracle(data):
+    """Revision E: tool_passage by hand (450.0 mm tool, 480.0 mm bore)."""
+    t = data["tool"]
+    close(t["clearance_mm"], (480.0 - 450.0) / 2)
+    close(t["minimum_id_mm"], 450.0 + 2 * 12.7)
+    close(t["spacing_m"], 1.2 + 9.0 + 1.5)
+    close(t["spacing_zero_margin_m"], 1.2 + 9.0)
+    for p in t["sweep"]:
+        close(p["clearance_mm"], (480.0 - p["tool_od_mm"]) / 2)
+    assert t["sweep"][-1]["clearance_mm"] < 0  # F11, open
+    for key in ("f10_minimum_id", "f10_spacing"):
+        assert t[key].startswith("ValueError") and "float range" in t[key], key
+
+
+def test_wrong_tool_value_fails_oracle():
+    data = builder().calculate()
+    data["tool"]["minimum_id_mm"] += 0.1
+    with pytest.raises(AssertionError):
+        assert_tool_oracle(data)
 
 
 def assert_section_oracle(data):
@@ -82,6 +105,38 @@ def assert_section_oracle(data):
     close(data["section"]["imperial"]["area"], math.pi / 4 * (od**2 - bore**2))
     for key in ("f8_overflow_od", "f8_infinite_ei"):
         assert data["section"][key].startswith("ValueError") and "float" in data["section"][key]
+
+
+def assert_joint_oracle(data):
+    """Revision D: riser_properties by hand (10 joints of 25 m of the revision C tube)."""
+    j = data["joint"]
+    p = j["properties"]
+    close(p["inner_diameter_m"], 0.45)
+    close(p["area_m2"], math.pi / 4 * 0.0475)
+    close(p["total_length_m"], 250.0)
+    close(p["total_dry_mass_kg"], 50000.0)
+    close(p["total_submerged_mass_kg"], 40000.0)
+    close(p["dry_mass_kg_per_m"], 200.0)
+    close(p["submerged_mass_kg_per_m"], 160.0)
+    # Db = sqrt(4 x 40 / (pi x 1025) + 0.45^2) = 0.502183 m.
+    close(j["buoyancy_diameter_m"], math.sqrt(160.0 / (math.pi * 1025.0) + 0.2025))
+    close(j["tension"]["inservice_weight_n"], 392266.0)
+    close(j["tension"]["bottom_tension_n"], 1607734.0)
+    close(j["uplift_tension"]["bottom_tension_n"], 1196133.0)
+    close(j["soil_pressure_pa"], 1.0e5)
+    close(j["ratio_mass_kg"], 4000.0)
+    close(j["linear_mass_kg"], 5000.0)
+    close(j["imperial"]["joint_length_m"], 22.86)
+    close(j["imperial"]["dry_mass_per_joint_kg"], 4535.9237)
+    for key in ("f9_mass_per_metre", "f9_buoyancy_diameter", "f9_soil_pressure", "f9_linear_mass"):
+        assert j[key].startswith("ValueError") and "float range" in j[key], key
+
+
+def test_wrong_joint_value_fails_oracle():
+    data = builder().calculate()
+    data["joint"]["tension"]["bottom_tension_n"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_joint_oracle(data)
 
 
 def assert_heave_oracle(data):

@@ -6,7 +6,9 @@ hand, the governing decision and a measured-thickness sweep. Revision B adds the
 pitting-intensity screen (`pitting.py`) worked by hand on four 20-cell grids.
 Revision C adds the unstiffened plate buckling path of `buckling.py` worked by
 hand. Revision D adds the CSV reader (`tm_csv.py`) and fixes finding F6 (IDs
-with surrounding whitespace). It records five open findings and one fixed.
+with surrounding whitespace). Revision E works the hull-girder global check
+(`global_screen`) by hand on a three-member section. Revision F adds the
+offline workflow (`workflow.py`). It records seven open findings and one fixed.
 
 Rebuild from the repository root:
 

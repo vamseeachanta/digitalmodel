@@ -7,7 +7,9 @@ closed form; they are numerical references, recomputed below by two
 integration methods. The Gumbel likelihood fit (extreme-gumbel-mle-seed-maxima)
 and the Weibull moment fit (weibull-fit-over-threshold) are numerical roots,
 checked against their defining equations. The GEV fits (extreme-gev-fit-*) are
-likelihood maxima, re-fitted below by a second optimiser. A case that disagrees is a finding
+likelihood maxima, re-fitted below by a second optimiser. The
+metocean_statistics exponential POT case (stats-pot-exponential-closed-form)
+is a closed-form likelihood maximum, re-derived below. A case that disagrees is a finding
 with an open benchmark-gap issue;
 it is marked xfail (strict) here until the module is fixed, so a fix shows up
 as XPASS. Cases marked ``assumed`` run, but are kept out of the score.
@@ -35,19 +37,17 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 # #6210 (#6347), #6211, #6213, #6214 (#6337), #7273 (#7285), #7272 (#7329) and
-# #7275 are fixed on main; their cases now pass.
+# #7275 and #7413 (#7420) are fixed on main; their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
     "spectrum-statistics-calm-sea":
         "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
-    "extreme-gev-fit-boolean-maxima":
-        "#7413: fit_gev reads booleans as 1.0 and 0.0 and fits them",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
 # Topics the benchmark must keep covering (case id prefix -> minimum count).
 TOPICS = {"spectrum-": 15, "extreme-": 12, "return-": 5, "contour-": 6, "weibull-": 6,
-          "persistence-": 4, "profile-": 4, "profile-froya-": 8}
+          "persistence-": 4, "profile-": 4, "profile-froya-": 8, "stats-": 10}
 
 
 def _param(case):
@@ -79,7 +79,8 @@ def test_case_is_documented(case):
 
 
 def test_case_count_in_scope():
-    assert 40 <= len(CASES) <= 100
+    # The issue aims at 40 to 100; the metocean_statistics cases take it to 108.
+    assert 40 <= len(CASES) <= 110
 
 
 def test_topics_are_covered():
@@ -409,3 +410,23 @@ def test_gev_fit_return_level_follows_eq4():
     y = -math.log1p(-1 / case["kwargs"]["return_period_years"])
     level = fit["loc"] + fit["scale"] * (y ** -fit["xi"] - 1) / fit["xi"]
     assert level == pytest.approx(case["expected"]["level"], rel=1e-9)
+
+
+def test_pot_exponential_reference_is_the_likelihood_maximum():
+    """loc = min(e), scale = mean(e) - min(e) maximises the shifted-exponential likelihood."""
+    case = _case("stats-pot-exponential-closed-form")
+    inputs = case["inputs"]
+    u = inputs["threshold"]
+    excess = [value - u for _, value in inputs["peaks"]]
+    n_years = inputs["last_year"] - inputs["first_year"] + 1
+
+    def loglik(loc, scale):
+        return -len(excess) * math.log(scale) - sum(e - loc for e in excess) / scale
+
+    loc = min(excess)
+    scale = sum(excess) / len(excess) - loc
+    for d_loc, d_scale in ((-1e-3, 0), (0, 1e-3), (0, -1e-3), (-1e-3, 1e-3)):
+        assert loglik(loc + d_loc, scale + d_scale) < loglik(loc, scale)
+    for period in inputs["return_periods"]:
+        level = u + loc + scale * math.log(len(excess) * period / n_years)
+        assert level == pytest.approx(case["expected"][f"T{period}"], rel=1e-9)

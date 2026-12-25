@@ -5,7 +5,7 @@
 
 Expected values are the closed forms H1 to H7 of the report, section 5,
 never builder output. Revision B adds H6 and H7 (pressure.py); revision C
-adds H8 to H12 (line_sizing.py).
+adds H8 to H12 (line_sizing.py); revision D adds H13 (reverse_osmosis.py).
 """
 import copy
 import importlib.util
@@ -162,11 +162,70 @@ def assert_line_sizing_values(data):
     assert ls["bare_string_schedule_refused"] is True
 
 
+def osmotic_bar(concentration):
+    """Ideal van 't Hoff pi = i C R T in bar, i = 2, T = 25 degC, written out here."""
+    return 2.0 * concentration * 8.314462618 * (25.0 + 273.15) / 1e5
+
+
+def assert_ro_values(data):
+    """Revision D, reverse_osmosis.py: H13 stage screen and the F3, F4 refusals."""
+    ro = data["reverse_osmosis"]
+    st = ro["stage"]
+    # H13: Qf 100, Qp 40 m3/h; Cf 600 mol/m3; SP 0.005; Pf 60, dP 1, Pp 0.5 bar; A 2000 m2.
+    cp, dc = 0.005 * 600.0, 600.0 * 0.995 * 100.0 / 60.0
+    assert st["recovery"] == pytest.approx(0.4, **EXACT)
+    assert st["concentrate_flow_m3_h"] == pytest.approx(60.0, **EXACT)
+    assert st["permeate_concentration_mol_m3"] == pytest.approx(3.0, **EXACT)
+    assert st["concentrate_concentration_mol_m3"] == pytest.approx(cp + dc, **EXACT)
+    assert st["concentrate_concentration_mol_m3"] == pytest.approx(998.0, **EXACT)
+    assert st["feed_osmotic_bar"] == pytest.approx(osmotic_bar(600.0), **EXACT)
+    assert st["concentrate_osmotic_bar"] == pytest.approx(osmotic_bar(998.0), **EXACT)
+    ndp = 60.0 - 0.5 - 0.5 - osmotic_bar((600.0 * 0.995 + dc) / 2)
+    exit_dp = 60.0 - 1.0 - 0.5 - osmotic_bar(dc)
+    assert st["net_driving_pressure_bar"] == pytest.approx(ndp, **EXACT)
+    assert st["exit_driving_pressure_bar"] == pytest.approx(exit_dp, **EXACT)
+    assert st["flux_lmh"] == pytest.approx(20.0, **EXACT)
+    assert st["specific_flux_lmh_bar"] == pytest.approx(20.0 / ndp, **EXACT)
+    assert st["feasible"] is True
+    assert ro["f3_huge_integer"] == "ValueError: feed_flow_m3_h is too large for a float"
+    assert ro["f4_osmotic_overflow"].startswith("ValueError: osmotic pressure overflowed")
+    assert ro["f4_flux_overflow"].startswith("ValueError: flux_lmh overflowed")
+
+
+def assert_b31_values(data):
+    """Revision E, b31_wall_thickness.py: H14 four-code wall and the F5, F6 refusals."""
+    bw = data["b31_wall"]
+    r = {x["code"]: x for x in bw["results"]}
+    assert list(r) == ["ASME B31.1", "ASME B31.3", "ASME B31.4", "ASME B31.8"]
+    pd = 10e6 * 0.27305
+    t_power = pd / (2 * (130e6 * 1.0 * 1.0 + 10e6 * 0.4))
+    for code in ("ASME B31.1", "ASME B31.3"):
+        assert r[code]["pressure_design_thickness_m"] == pytest.approx(t_power, **EXACT)
+        assert r[code]["minimum_thickness_m"] == pytest.approx(t_power + 3e-3, **EXACT)
+        assert r[code]["nominal_thickness_m"] == pytest.approx((t_power + 3e-3) / 0.875, **EXACT)
+        assert r[code]["mill_tolerance_applied"] is True
+    t4 = pd / (2 * 0.72 * 1.0 * 358e6)
+    t8 = pd / (2 * 358e6 * 0.60 * 1.0 * 1.0)
+    assert r["ASME B31.4"]["pressure_design_thickness_m"] == pytest.approx(t4, **EXACT)
+    assert r["ASME B31.4"]["nominal_thickness_m"] == pytest.approx(t4 + 3e-3, **EXACT)
+    assert r["ASME B31.8"]["pressure_design_thickness_m"] == pytest.approx(t8, **EXACT)
+    assert r["ASME B31.8"]["nominal_thickness_m"] == pytest.approx(t8 + 3e-3, **EXACT)
+    assert r["ASME B31.4"]["mill_tolerance_applied"] is False
+    assert bw["governing_code"] == "ASME B31.1"
+    assert bw["governing_nominal_thickness_m"] == pytest.approx((t_power + 3e-3) / 0.875, **EXACT)
+    assert bw["thinnest_nominal_thickness_m"] == pytest.approx(t4 + 3e-3, **EXACT)
+    assert round(r["ASME B31.1"]["nominal_thickness_m"] * 1e3, 3) == 15.072
+    assert bw["f5_huge_integer"] == "ValueError: smys_pa is too large for a float"
+    assert bw["f6_wrong_block"].startswith("ValueError: b31_4 must be a LiquidPipeline")
+
+
 def test_public_functions_match_hand_values(tmp_path):
     data = builder().calculate(tmp_path / "calc")
     assert_hand_values(data)
     assert_pressure_values(data)
     assert_line_sizing_values(data)
+    assert_ro_values(data)
+    assert_b31_values(data)
 
 
 def test_delivered_results_match_hand_values():
@@ -174,6 +233,22 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(data)
     assert_pressure_values(data)
     assert_line_sizing_values(data)
+    assert_ro_values(data)
+    assert_b31_values(data)
+
+
+def test_wrong_b31_value_fails_hand_checks(tmp_path):
+    data = copy.deepcopy(builder().calculate(tmp_path / "calc"))
+    data["b31_wall"]["results"][3]["nominal_thickness_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_b31_values(data)
+
+
+def test_wrong_ro_value_fails_hand_checks(tmp_path):
+    data = copy.deepcopy(builder().calculate(tmp_path / "calc"))
+    data["reverse_osmosis"]["stage"]["exit_driving_pressure_bar"] = 9.168755111821667 + 0.5
+    with pytest.raises(AssertionError):
+        assert_ro_values(data)
 
 
 def test_wrong_line_sizing_value_fails_hand_checks(tmp_path):

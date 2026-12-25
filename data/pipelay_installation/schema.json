@@ -146,8 +146,18 @@
               }
             }
           },
+          "contents_method": {
+            "description": "OrcaFlex line ContentsMethod; absent means uniform. Free flooding fills the line with sea water below the surface and states no density.",
+            "enum": [
+              "uniform",
+              "free_flooding"
+            ]
+          },
           "contents_density_kg_m3": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "minimum": 0
           },
           "line_length_m": {
@@ -211,7 +221,7 @@
                 "anyOf": [
                   {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "minimum": 0
                   },
                   {
                     "type": "null"
