@@ -47,6 +47,21 @@ def _dirlik_inputs(inputs):
     return {**inputs, "moments": SpectralMoments(**inputs["moments"])}
 
 
+def _touchdown_state(result):
+    line = result.line
+    return [
+        line.horizontal_tension_n,
+        line.lift_off_angle_rad,
+        result.residual_tension_N,
+        result.residual_curvature_per_m,
+    ]
+
+
+def _spudcan_punch_through(result):
+    return [result["peak_load_kn"], result["interface_load_kn"],
+            result["preload_equilibrium_depth_m"], result["punch_through_flag"]]
+
+
 # Conversion of the table's plain inputs to the call's types, keyed by name.
 PREPARE = {
     "dirlik_damage": _dirlik_inputs,
@@ -56,6 +71,8 @@ PREPARE = {
 REDUCE = {
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,
+    "touchdown_state": _touchdown_state,
+    "spudcan_punch_through": _spudcan_punch_through,
 }
 
 

@@ -32,7 +32,9 @@ when an outcome write fails.</p>
   canary correction and fault regressions because failed terminal retention can
   suppress a consumed-attempt disposition.</td></tr>
   <tr><td>Update</td><td>2026-12-21</td><td>Reproduce and contain OpenFOAM
-  checkpoint failures for pool and MPI execution (#2128).</td></tr></tbody>
+  checkpoint failures for pool and MPI execution (#2128).</td></tr>
+  <tr><td>Update</td><td>2026-12-24</td><td>Reproduce and contain OpenFOAM
+  runner lock-release and run-manifest failures (#2128).</td></tr></tbody>
   <caption>Revision history.</caption>
 </table>
 
@@ -83,9 +85,12 @@ fresh audit before these dispositions can be reused.</p>
     Native execution and storage durability remain unverified.</td></tr>
     <tr><td><a href="../../src/digitalmodel/solvers/openfoam/runner.py"><code>OpenFOAMRunner.run</code></a></td>
     <td>Prebuilt verification failures become failed results, while release runs in
-    finally. Release failure can override the return. No consumed-attempt journal
-    is established by this boundary.</td><td>Source-level follow-up candidate; cleanup-fault
-    reproduction remains unevaluated.</td></tr>
+    finally. A lock-release or run-manifest failure previously raised after the stages
+    ran. Both now return a failed result with the execution status, any earlier error
+    and the error type. No consumed-attempt journal is established by this
+    boundary.</td><td>Corrected; synthetic release, manifest and combined failures are
+    covered in <a href="../../tests/solvers/openfoam/test_runner_prebuilt.py"><code>test_runner_prebuilt.py</code></a>.
+    A retained lock still blocks the next prebuilt run.</td></tr>
     <tr><td><a href="../../src/digitalmodel/solvers/orcaflex/parallel_runner.py"><code>run_one / reextract / run_cases</code></a></td>
     <td>Worker failures are classified. Parent ledger append, callback and final stop
     record are outside that worker handler and can suppress the aggregate return.

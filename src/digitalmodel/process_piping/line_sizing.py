@@ -324,6 +324,11 @@ def size_line(
             raise ValueError(
                 "two-phase pressure-drop sizing is outside the velocity-only model"
             )
+    if isinstance(schedules, str):
+        # A bare "40" iterates as "4", "0": every NPS was skipped (#7112 F2).
+        raise ValueError(
+            f"schedules must be a tuple of labels, e.g. ({schedules!r},), not a string"
+        )
     if not schedules or any(not isinstance(s, str) or not s.strip() for s in schedules):
         raise ValueError("at least one nonempty schedule is required")
     sizes = list_nps() if candidate_nps is None else candidate_nps

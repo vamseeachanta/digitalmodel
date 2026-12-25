@@ -1,0 +1,1 @@
+- Criterion-operator coverage register: the `ansys` package is enumerated (12 modules: 1 shared-operator, 5 signed-by-design, 6 gaps with follow-up issues #6993, #6994, #6996-#6999), and a test now requires a row for every module in an enumerated package that calls the shared or limit operators (#6960).

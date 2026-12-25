@@ -5,7 +5,7 @@
 | Module | `nde/well_acoustic` |
 | Repository | `digitalmodel` |
 | Package path | `src/digitalmodel/nde/well_acoustic` |
-| Pack revision | 1 |
+| Pack revision | 2 |
 | Code revision | `309d343e08a2f83aebc6ea5344e586407b80c1f8` |
 | Analysis family | Engineering calculations; routing code `EC` |
 | Quality role | Engineering calculations quality manager |
@@ -21,6 +21,9 @@
 |---|---|---|
 | 0 | 2026-11-07 | Document wrapper contracts, synthetic evidence and data qualification gaps. |
 | 1 | 2026-11-07 | Record the invalid default dataset identifier and qualify mock checks, import failures, non-finite requests and upstream sample interpretation. |
+| 2 | 2026-12-24 | Status note only: the keyword, default-name and n_steps defects recorded below are fixed on main by #6498 and its follow-up. The body still describes the code revision in the header. |
+
+Status on main (revision 2). The body and its line locators describe code revision `309d343e`. Since then: the loader passes `well_base_path`, `well_dataset_name` and `well_split_name` (the_well 1.2.0 keywords); `basic` maps to `acoustic_scattering_discontinuous`, which is in 1.2.0 `WELL_DATASETS`; and `stream_sample` raises TypeError for a non-integer request (bool, float, NaN, numpy.timedelta64 including NaT) and ValueError below 1. So the interface defect, the dataset identity defect and S3 in section 6 (and the matching rows of sections 2, 3 and 10) are closed on main. Exhaustion (S4), item schema (S5) and real-backend streaming remain open. The current contract and locators are in `src/digitalmodel/nde/docs/agent-pack.md`.
 
 The existing NDE routing entry records maturity `development`; this is routing metadata rather than evidence of physical validation. [docs/registry/module-routing.yaml:L335-L344]
 

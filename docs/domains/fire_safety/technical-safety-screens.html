@@ -112,6 +112,68 @@ assert move.within_required_time  # kinematic comparison only
 and speed units <code>m/s, ft/s, knot</code>. At 0.4 m/s with the same release
 time, t<sub>reach</sub> is 675 s and the unit is 120 m away at 600 s, so the
 check is not met.</p>
+<h2>Blowdown need and time to rupture</h2>
+<p><code>screen_blowdown_need</code> screens whether an isolatable segment
+requires depressuring and when blowdown starts. Depressuring is screened as
+required when the hydrocarbon inventory reaches
+<code>blowdown_inventory_threshold</code> (t), unless the installation is
+normally unmanned and the inventory volume is at or below
+<code>unmanned_exemption_volume</code> (m3). Manual initiation starts
+<code>manual_blowdown_start_delay</code> (s) after detection; automatic
+initiation starts at detection. Whether the historical threshold is inclusive
+is not established from a primary copy; equality is screened as required.</p>
+<p><code>screen_time_to_rupture</code> integrates a lumped-capacitance energy
+balance for a wall section exposed to the cited incident flux of the fire
+screen: <code>rho c t dT/dt = alpha q - eps sigma (T^4 - Ts^4) - h (T - Ts)</code>
+(fourth-order Runge-Kutta, fixed step). Gauge pressure holds until blowdown
+starts and then follows the caller's cited depressuring curve. The thin-wall
+hoop stress <code>p (D_o - t) / (2 t)</code> is compared with a caller-supplied,
+cited strength-temperature curve; rupture is the first time the stress
+reaches the strength. The result reports the Biot number and flags a run at
+0.1 or more, where the lumped model does not hold. Heat taken by the contents,
+longitudinal stress, local heating, creep and blowdown hydraulics are not
+calculated. No pressure or strength curve is bundled. A run that heats the wall
+past the curve's last temperature stops with status
+<code>strength_curve_exceeded</code>: the strength there is not established.</p>
+<pre data-python>
+from digitalmodel.technical_safety import (
+    BlowdownNeedInputs, RuptureInputs, WallThermalInputs,
+    screen_blowdown_need, screen_time_to_rupture,
+)
+
+basis = Citation("Synthetic worked case", "example-1", "assumed input")
+segment = BlowdownNeedInputs(
+    hydrocarbon_inventory_t=2.0, hydrocarbon_volume_m3=10.0,
+    normally_unmanned=False, initiation="manual",
+)
+need = screen_blowdown_need(segment, historical, allow_test_criteria=True)
+assert need.depressuring_required and need.start_delay_s == 180.0
+shell = WallThermalInputs(
+    wall_thickness_m=0.01, outside_diameter_m=0.51, density_kg_m3=7850.0,
+    specific_heat_j_kg_k=500.0, thermal_conductivity_w_m_k=45.0,
+    absorptivity=1.0, emissivity=0.0, convection_coefficient_w_m2_k=0.0,
+    initial_temperature_c=20.0, sink_temperature_c=20.0,
+    property_citation=basis,
+)
+curves = RuptureInputs(
+    initial_pressure_mpa=10.0,
+    depressuring_curve=((0.0, 10.0), (60.0, 2.0)), pressure_citation=basis,
+    strength_curve=((20.0, 400.0), (820.0, 0.0)), strength_citation=basis,
+)
+jet = historical.require("jet_peak", allow_test_criteria=True)  # 250 kW/m2
+late = screen_time_to_rupture(
+    shell, curves, jet, start_delay_s=need.start_delay_s, duration_s=900.0)
+early = screen_time_to_rupture(shell, curves, jet, start_delay_s=0.0, duration_s=900.0)
+# Heating 250,000 / (7850 * 500 * 0.01) = 6.369 K/s; hoop stress 250 MPa at 10 MPa.
+# Manual: strength 250 MPa at 320 degC, reached at 300 / 6.369 = 47.1 s.
+# Automatic: 2 MPa (50 MPa stress) from 60 s; strength 50 MPa at 720 degC, 109.9 s.
+assert abs(late.time_to_rupture_s - 47.1) < 1e-9
+assert abs(early.time_to_rupture_s - 109.9) < 1e-9
+</pre>
+<p>In this synthetic case the cited manual delay of 180 s is longer than the
+time to rupture at full pressure, so depressuring does not start before
+rupture; immediate blowdown delays rupture to 109.9 s but does not prevent it
+at this flux and strength curve.</p>
 <h2>Supplying criteria</h2>
 <p><code>get_criteria(key, path)</code> reads an exact edition key from YAML.
 No latest-edition fallback or merging across editions occurs. The root contains
@@ -133,18 +195,26 @@ selected header. Direct construction uses <code>CitedValue</code> and
 <tr><td>pool_ventilation_controlled_peak; pool_ventilation_controlled_average; pool_ventilation_controlled_water_average</td><td>kW/m2</td></tr>
 <tr><td>move_off_distance</td><td>m</td></tr>
 <tr><td>move_off_time</td><td>s</td></tr>
+<tr><td>blowdown_inventory_threshold</td><td>t</td></tr>
+<tr><td>unmanned_exemption_volume</td><td>m3</td></tr>
+<tr><td>manual_blowdown_start_delay</td><td>s</td></tr>
 <caption>Table 1. Supported criterion keys and required units. These are API fields, not a standard's table.</caption>
 </table>
 <h2>Basis and limits</h2>
 <ul>
 <li><a href="https://www.offshorenorge.no/contentassets/9e11b988dccb4207acfd71c96832164a/risp-report-version-2-final---october-2023.pdf">RISP JIP report, version 2, October 2023</a>, part ST-16725-2 "Ship collision risk", section 3.4, p.11: collision-energy equation. Added mass remains a cited scenario input.</li>
 <li><a href="https://oeuk.org.uk/wp-content/uploads/2022/11/OEUK-Fire-and-Explosion-Guidelines-Issue-2.pdf">Fire and Explosion Guidance, issue 2, March 2018</a>, sections 2.10.1–2.10.2, 3.4.2.2 and 8.7.4: release modes and the need to establish water effectiveness and reliability.</li>
+<li>F. P. Incropera, D. P. DeWitt, T. L. Bergman and A. S. Lavine, Fundamentals of Heat and Mass Transfer, 6th ed., Wiley, 2007, sections 5.2 (Biot-number bound 0.1) and 5.3 (general lumped capacitance analysis with radiation and convection).</li>
+<li>W. C. Young and R. G. Budynas, Roark's Formulas for Stress and Strain, 7th ed., McGraw-Hill, 2002, Table 13.1: thin-walled cylinder membrane hoop stress under uniform internal pressure.</li>
+<li><a href="https://physics.nist.gov/cgi-bin/cuu/Value?sigma">CODATA 2018, Stefan-Boltzmann constant</a>, 5.670374419e-8 W/(m2 K4), exact in the 2019 SI.</li>
 <li><a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8">NIST SP 811, 2008, appendix B.8</a>: unit-conversion basis (mass, speed, length, time).</li>
-<li>NORSOK S-DP-001 Rev. 2 (1996), 7.8, 8.1, 11.3 step 3, 12.7 and 12.5 item 6: the supplied historical regression values (14 MJ, 250 kW/m2, 150 m in 10 min). A public primary copy of this edition was not verified. No private library was accessed and no original standard text or table is included.</li>
+<li>NORSOK S-DP-001 Rev. 2 (1996), 7.8, 8.1, 11.3 step 3, 12.7 and 12.5 item 6, and 9.4, 11.3 steps 4-5 and 13.3.2: the supplied historical regression values (14 MJ, 250 kW/m2, 150 m in 10 min; 1.0 t, 6 m3 on a normally unmanned installation, manual start 3 min after detection). Which of the three blowdown clauses carries each blowdown value is not verified. A public primary copy of this edition was not verified. No private library was accessed and no original standard text or table is included.</li>
 </ul>
 <p>Current NORSOK S-001, N-003, DNV-RP-C204 and applicable API 521 criteria
 require licensed-source verification before design use. Pool and water-reduced
-flux values are not inferred from the historical jet peak. Blowdown, rupture,
-flare, pump redundancy, CFD and company standards are outside scope.
+flux values are not inferred from the historical jet peak. API RP 521, the
+cross-check named for the blowdown screen, is not reproduced and no value is
+taken from it. Flare and knock-out drum checks, CFD and company standards are
+outside scope.
 Explorer and website integration in other repositories remain follow-up work.</p>
 </html>

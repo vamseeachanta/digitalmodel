@@ -13,17 +13,22 @@ Columns (maxima over the wave cycle, found separately for shear and moment):
   ISO 19902 storm values, register ``api2a.cd.*``, ``api2a.cm.*``).
 
 Drag and inertia maxima occur at different phases, so the combined columns are
-not the sum of the single-term columns. Regenerate with
+not the sum of the single-term columns. The inertia columns use the local
+acceleration du/dt at a fixed point. Dean (1974, CERC SR-1) uses the total
+acceleration Du/Dt, so Dean's inertia values differ from these columns
+(``docs/domains/wave/README.md``, "Worked-job check"). Regenerate with
 ``python -m digitalmodel.wave_loads.lookup <out.csv>``.
 """
 
 from __future__ import annotations
 
 import csv
+import math
 import sys
 from pathlib import Path
 
-from digitalmodel.wave_loads.loads import morison_member_load
+from digitalmodel.common import validate
+from digitalmodel.wave_loads.loads import RHO_SEAWATER, morison_member_load
 from digitalmodel.wave_loads.theory import make_wave, select_theory
 
 HEIGHTS = (2.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0)
@@ -66,6 +71,32 @@ def build_row(h: float, t: float, d: float) -> dict[str, str]:
         row[f"{k}_shear_kN"] = f"{ld.base_shear / 1e3:.3f}"
         row[f"{k}_otm_kNm"] = f"{ld.overturning_moment / 1e3:.2f}"
     return row
+
+
+def dean_scales(height: float, period: float, depth: float, rho: float = RHO_SEAWATER) -> dict[str, float]:
+    """Dean (1974) dimensionalizing constants for the four single-term columns.
+
+    Dividing a column by its constant gives Dean's dimensionless value
+    (CERC Special Report No. 1, Vol. I, Tables V to VIII, "SURFACE" rows), for
+    the table's member (D = 1 m, Cd = 1 or Cm = 1)::
+
+        drag force     rho (H/T)^2 h / 2          drag moment     rho (H/T)^2 h^2 / 2
+        inertia force  rho pi (H/T^2) h / 4       inertia moment  rho pi (H/T^2) h^2 / 4
+
+    Values are in kN and kN m, the units of the CSV columns, keyed by column
+    name. ``height``, ``period``, ``depth`` and ``rho`` are finite real scalars
+    > 0 (NumPy integers accepted); bool, None, text, complex, NaN, infinity,
+    masked values, datetime and timedelta raise ``TypeError`` or ``ValueError``
+    (``digitalmodel.common.validate.positive``).
+    """
+    h = validate.positive("height", height)
+    t = validate.positive("period", period)
+    d = validate.positive("depth", depth)
+    r = validate.positive("rho", rho)
+    drag = r * (h / t) ** 2 * d / 2.0 / 1e3
+    inertia = r * math.pi * (h / t**2) * d / 4.0 / 1e3
+    return {"drag_shear_kN": drag, "drag_otm_kNm": drag * d,
+            "inertia_shear_kN": inertia, "inertia_otm_kNm": inertia * d}
 
 
 def grid() -> list[tuple[float, float, float]]:

@@ -702,3 +702,191 @@ class TestIntegrationWithContainers:
     def test_real_mongodb_connection_pooling(self):
         """Test actual MongoDB connection pooling"""
         pass
+
+
+def _split_mongodb_url(conn_str):
+    """Split a mongodb:// URL the way pymongo's uri_parser does.
+
+    pymongo takes the user info before the last '@' of the netloc, splits it
+    at the first ':' and applies unquote_plus to each part.
+    """
+    from urllib.parse import unquote_plus, urlsplit
+
+    parts = urlsplit(conn_str)
+    assert parts.scheme == 'mongodb'
+    assert not parts.fragment and not parts.query
+    userinfo, _, hostport = parts.netloc.rpartition('@')
+    user, password = '', ''
+    if userinfo:
+        assert userinfo.count(':') == 1, userinfo
+        assert '@' not in userinfo and '/' not in userinfo
+        quoted_user, _, quoted_password = userinfo.partition(':')
+        user, password = unquote_plus(quoted_user), unquote_plus(quoted_password)
+    return user, password, hostport, parts.path
+
+
+class TestMongoDBCredentialEscaping:
+    """Reserved URL characters in credentials must not corrupt the URL (#7160)"""
+
+    @pytest.mark.parametrize("user,password", [
+        ("svc", "p:ss@w/rd#1"),
+        ("us@er:x", "plain"),
+        ("svc", "?%&= spaced+"),
+    ])
+    def test_reserved_characters_round_trip(self, user, password):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='mongodb')
+        conn_str = manager._build_mongodb_string({
+            'user': user, 'password': password,
+            'host': 'db.example.com', 'port': 27018, 'database': 'assets',
+        })
+        assert _split_mongodb_url(conn_str) == (
+            user, password, 'db.example.com:27018', '/assets')
+
+    def test_defaults_and_string_port(self):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='mongodb')
+        assert manager._build_mongodb_string({'port': '27017'}) == (
+            'mongodb://localhost:27017/admin')
+
+    def test_explicit_connection_string_passes_through(self):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='mongodb')
+        given = 'mongodb://a:b@h:1/d'
+        assert manager._build_mongodb_string({'connection_string': given}) == given
+
+    @pytest.mark.parametrize("port", ["not-a-port", "27x17", True, 1.5,
+                                      float("nan"), None, "0", 65536, " 27017"])
+    def test_malformed_port_is_refused(self, port):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='mongodb')
+        with pytest.raises((ValueError, TypeError)):
+            manager._build_mongodb_string({'port': port})
+
+    @pytest.mark.parametrize("key", ['user', 'password', 'host', 'database'])
+    @pytest.mark.parametrize("value", [None, True, 123, b"bytes", float("nan")])
+    def test_non_string_text_field_is_refused(self, key, value):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='mongodb')
+        with pytest.raises(TypeError):
+            manager._build_mongodb_string({key: value})
+
+    def test_numpy_integer_port_is_accepted(self):
+        import numpy as np
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='mongodb')
+        assert manager._build_mongodb_string({'port': np.int32(27019)}) == (
+            'mongodb://localhost:27019/admin')
+
+    def test_legacy_properties_with_missing_keys_use_defaults(self):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager.from_legacy_properties(
+            {'server_type': 'mongodb', 'server': 'db.example.com',
+             'user': 'svc', 'password': 'p@ss:w/rd'})
+        assert _split_mongodb_url(manager._build_connection_string()) == (
+            'svc', 'p@ss:w/rd', 'db.example.com:27017', '/admin')
+
+
+class TestPostgreSQLCredentialEscaping:
+    """Reserved URL characters in credentials must not corrupt the URL (#7137)"""
+
+    @pytest.mark.parametrize("user,password", [
+        ("svc", "p:ss@w/rd#1"),
+        ("us@er:x", "plain"),
+        ("svc", "?%&= spaced"),
+    ])
+    def test_reserved_characters_round_trip(self, user, password):
+        from sqlalchemy.engine import make_url
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        conn_str = manager._build_postgresql_string({
+            'user': user, 'password': password,
+            'host': 'db.example.com', 'port': 5433, 'database': 'assets',
+        })
+
+        url = make_url(conn_str)
+        assert url.drivername == 'postgresql+psycopg2'
+        assert url.username == user
+        assert url.password == password
+        assert url.host == 'db.example.com'
+        assert url.port == 5433
+        assert url.database == 'assets'
+
+    def test_password_is_not_masked_in_built_string(self):
+        """str(URL) masks the password as ***; the built string must not"""
+        from sqlalchemy.engine import make_url
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        conn_str = manager._build_postgresql_string({'password': 'secret'})
+        assert make_url(conn_str).password == 'secret'
+        assert '***' not in conn_str
+
+    def test_defaults_and_string_port(self):
+        from sqlalchemy.engine import make_url
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        url = make_url(manager._build_postgresql_string({'port': '5432'}))
+        assert (url.username, url.host, url.port, url.database) == (
+            'postgres', 'localhost', 5432, 'postgres')
+
+    def test_explicit_connection_string_passes_through(self):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        given = 'postgresql+psycopg2://a:b@h:1/d'
+        assert manager._build_postgresql_string({'connection_string': given}) == given
+
+    @pytest.mark.parametrize("port", ["not-a-port", "54x2", True, 1.5, float("nan"), None])
+    def test_malformed_port_is_refused(self, port):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        with pytest.raises((ValueError, TypeError)):
+            manager._build_postgresql_string({'port': port})
+
+    @pytest.mark.parametrize("key", ['user', 'password', 'host', 'database'])
+    @pytest.mark.parametrize("value", [None, True, 123, b"bytes", float("nan")])
+    def test_non_string_text_field_is_refused(self, key, value):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        with pytest.raises(TypeError):
+            manager._build_postgresql_string({key: value})
+
+    @pytest.mark.parametrize("port", ["0", 0, 65536, "99999", -1, " 5432", "５４３２"])
+    def test_out_of_range_or_odd_port_text_is_refused(self, port):
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        with pytest.raises((ValueError, TypeError)):
+            manager._build_postgresql_string({'port': port})
+
+    def test_numpy_integer_port_is_accepted(self):
+        import numpy as np
+        from sqlalchemy.engine import make_url
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager(db_type='postgresql')
+        url = make_url(manager._build_postgresql_string({'port': np.int32(6543)}))
+        assert url.port == 6543
+
+    def test_legacy_properties_with_missing_keys_use_defaults(self):
+        from sqlalchemy.engine import make_url
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        manager = DatabaseManager.from_legacy_properties(
+            {'server_type': 'postgresql', 'server': 'db.example.com',
+             'password': 'p@ss:w/rd'})
+        url = make_url(manager._build_connection_string())
+        assert (url.username, url.password, url.host, url.port, url.database) == (
+            'postgres', 'p@ss:w/rd', 'db.example.com', 5432, 'postgres')

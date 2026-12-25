@@ -1,0 +1,1 @@
+- Add a check after each merge to main: CI re-runs the merged commit's fast-gate selection with slow tests kept, and a red run opens one `main red after <short sha>` issue naming the merge and the failing tests.

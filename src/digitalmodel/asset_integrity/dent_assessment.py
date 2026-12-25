@@ -273,6 +273,8 @@ def assess_dent(
         smys_psi: specified minimum yield strength (psi).  Recorded only;
             the geometric/strain screens implemented here do not use it
             (reserved for pressure-based dent-gouge follow-up models).
+            When given it must be finite and positive, and a validity note
+            states that it was not used (issue #3279, A31).
         plain_dent_depth_limit: plain-dent d/OD acceptance (default 0.07,
             EPRG; ASME B31.8 operational practice = 0.06).
         weld_dent_depth_limit: d/OD acceptance for dents on welds
@@ -294,6 +296,10 @@ def assess_dent(
             _require_finite(name, val)
             if val <= 0:
                 raise ValueError(f"{name} must be > 0 if given (got {val}).")
+    if smys_psi is not None:
+        _require_finite("smys_psi", smys_psi)
+        if smys_psi <= 0:
+            raise ValueError(f"smys_psi must be > 0 if given (got {smys_psi}).")
     for name, val in (("plain_dent_depth_limit", plain_dent_depth_limit),
                       ("weld_dent_depth_limit", weld_dent_depth_limit),
                       ("strain_limit", strain_limit)):
@@ -432,6 +438,10 @@ def assess_dent(
         notes.append(
             "restrained dent: depth may increase if the restraint is "
             "removed; include in fatigue-susceptibility review.")
+    if smys_psi is not None:
+        notes.append(
+            "smys_psi is recorded only: the depth and strain screens do not "
+            "depend on material strength (issue #3279, A31).")
 
     return DentAssessment(
         od_in=od_in,
