@@ -423,6 +423,15 @@
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
     },
+    "thrust": {
+      "hub_m": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "small_thrust_n": 1000.0,
+      "thrust_n": 200000.0
+    },
     "tlp": {
       "column_diameter": 10.0,
       "column_radius": 30.0,
@@ -849,6 +858,18 @@
         "pct_vs_base": -11.111111111111118
       }
     ]
+  },
+  "thrust": {
+    "f38_boolean_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [0.0, 0.0, True]",
+    "f38_nan_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [nan, 0.0, 100.0]",
+    "line_h_n": [
+      874313.405,
+      1071310.364,
+      1071310.364
+    ],
+    "mooring_fx_n": -200000.0,
+    "small_surge_m": 0.007058927,
+    "surge_m": 1.464946585
   },
   "tlp": {
     "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
