@@ -27295,23 +27295,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
-    line: 170
+    line: 201
     kind: function
     what: Applies the US Navy handbook power law by anchor model and soil.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
-    body_sha256: e6675b95d898c8783bb49d40da4850171f7cfc79e28d483cc8fa5959bae8b1f6
+    file_sha256: a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97
+    body_sha256: 6adcc6feea5cc84a2b0e384f27d19ad9d2e165e0bc2b62c13283e1c6c30ea57a
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: suction_anchor_capacity
-    line: 260
+    line: 300
     kind: function
     what: Returns the weaker of two caisson uplift mechanisms.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
-    body_sha256: e3a88df37e46efed9751b8ae2c10d7adef41c809381560f979a2bc8713d9c13e
+    file_sha256: a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97
+    body_sha256: 5f19c941db9aa7c73de895904be4558dc1fbdd6d7825a85965e7a15d055737dc
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
@@ -37514,19 +37514,19 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: DragAnchorResult
-  line: 84
+  line: 112
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: SuctionAnchorResult
-  line: 104
+  line: 132
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: check_anchor_fos
-  line: 133
+  line: 161
   families:
   - geotechnics
   reason: Compares a supplied capacity-to-demand ratio with a supplied criterion; no soil or anchor capacity is calculated.

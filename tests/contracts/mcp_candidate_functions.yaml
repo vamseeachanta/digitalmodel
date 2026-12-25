@@ -239,7 +239,7 @@ functions:
       friction_angle_deg: degrees (drained only)
       output: penetration_m m; lay_factor fraction; static_penetration_m m
     limits:
-      refused: everything static_embedment refuses; boolean, NaN, infinite, zero, negative or non-numeric EI or lay tension; a lay tension not above (3 sqrt(EI) W)^(2/3); a lay factor below 1; a concentrated load needing z above D/2 (undrained) or D (drained)
+      refused: everything static_embedment refuses; boolean, NaN, infinite, zero, negative or non-numeric EI or lay tension; a lay tension not above (3 sqrt(EI) W)^(2/3); a lay factor below 1 at the static embedment; a concentrated load needing z above D/2 (undrained) or D (drained)
       server_only: none proposed
     known_limits: touchdown load concentration only; dynamic lay effects (vessel motion, cyclic remoulding) excluded; lay tension is uncertain, so a range should be run; no partial factor
     inputs:

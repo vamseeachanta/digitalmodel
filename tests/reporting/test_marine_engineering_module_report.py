@@ -79,8 +79,17 @@ def assert_hand_values(data):
     assert data["worst_line_to_lose"] == "L3"
     assert data["l3_removed_offset_x_m"] == pytest.approx(d3, rel=1e-5)
     assert data["l3_removed_L1_slack"] is True
-    # F1 (open): a one-sided spread returns an offset past its own anchors.
+    # F1 (fixed in revision B): the one-sided spread still passes its own anchors,
+    # and is now flagged. H5: zero-offset resultant H0 * |sum of unit vectors|.
     assert data["f1_one_sided_offset_m"] > data["f1_one_sided_anchor_radius_m"]
+    azimuths = [math.radians(a) for a in (0.0, 10.0, 20.0, 30.0)]
+    resultant = h0 * math.hypot(sum(map(math.cos, azimuths)), sum(map(math.sin, azimuths)))
+    assert data["f1_one_sided_zero_load_residual_N"] == pytest.approx(resultant, rel=1e-6)
+    assert data["f1_one_sided_balanced"] is False
+    assert data["f1_one_sided_intact_lines_past_anchor"] == ["L1", "L2", "L3", "L4"]
+    assert data["f1_one_sided_warning_count"] >= 2
+    assert data["balanced_warnings"] == []
+    assert data["balanced_zero_load_residual_N"] <= 1e-3
 
 
 def test_public_functions_match_hand_values(tmp_path):

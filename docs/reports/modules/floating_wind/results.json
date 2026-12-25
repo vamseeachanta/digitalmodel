@@ -252,6 +252,23 @@
   "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "free_thrust": {
+    "heave_m": -0.006778124,
+    "line_h_n": [
+      874160.722,
+      1071212.78,
+      1071212.78
+    ],
+    "line_v_n": [
+      468951.614,
+      516740.957,
+      516740.957
+    ],
+    "mass_kg": 10097042.568,
+    "mooring_fx_n": -199952.806,
+    "pitch_rad": 0.02172468531,
+    "surge_m": 1.739771636
+  },
   "inputs": {
     "barge": {
       "beam": 50.0,
@@ -281,6 +298,13 @@
       0.08,
       0.1
     ],
+    "free_thrust": {
+      "g": 9.80665,
+      "k33_n_per_m": 1000000.0,
+      "k55_n_m_per_rad": 1000000000.0,
+      "rho": 1025.0,
+      "volume_m3": 10000.0
+    },
     "load_cases": [
       {
         "hs_m": 3.0,
@@ -422,6 +446,15 @@
       "opex_per_kw_year": 100.0,
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
+    },
+    "thrust": {
+      "hub_m": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "small_thrust_n": 1000.0,
+      "thrust_n": 200000.0
     },
     "tlp": {
       "column_diameter": 10.0,
@@ -717,6 +750,62 @@
     "rise_m": 118.28398875,
     "span_m": 782.81182506
   },
+  "spread_stiffness": {
+    "f37_boolean_q0": "ValueError: q0 must be six finite real numbers, got array([False, False, False, False, False, False])",
+    "f37_nan_q0": "ValueError: q0 must be six finite real numbers, got array([nan,  0.,  0.,  0.,  0.,  0.])",
+    "f37_short_q0": "ValueError: q0 must be six finite real numbers, got array([0., 0., 0., 0., 0.])",
+    "int_q0_k33_n_per_m": 22202.7,
+    "k_matrix": [
+      [
+        141692.0,
+        0.0,
+        0.0,
+        0.0,
+        -1796149.4,
+        0.0
+      ],
+      [
+        0.0,
+        141692.0,
+        0.0,
+        1796149.4,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        22202.7,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1796149.8,
+        0.0,
+        60613930.5,
+        0.0,
+        0.0
+      ],
+      [
+        -1796149.8,
+        0.0,
+        0.0,
+        0.0,
+        60613930.5,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        30383234.0
+      ]
+    ]
+  },
   "standardization": {
     "capex_both": {
       "array_cable": 200.0,
@@ -793,6 +882,18 @@
         "pct_vs_base": -11.111111111111118
       }
     ]
+  },
+  "thrust": {
+    "f38_boolean_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [0.0, 0.0, True]",
+    "f38_nan_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [nan, 0.0, 100.0]",
+    "line_h_n": [
+      874313.405,
+      1071310.364,
+      1071310.364
+    ],
+    "mooring_fx_n": -200000.0,
+    "small_surge_m": 0.007058927,
+    "surge_m": 1.464946585
   },
   "tlp": {
     "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
