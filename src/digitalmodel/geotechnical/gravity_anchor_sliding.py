@@ -41,9 +41,29 @@ __all__ = [
 
 
 def _check_phi(phi_deg: float) -> float:
-    if not (math.isfinite(phi_deg) and 0.0 <= phi_deg < 90.0):
+    phi = _finite("phi_deg", phi_deg)
+    if not 0.0 <= phi < 90.0:
         raise ValueError(f"friction angle must be in [0, 90) degrees, got {phi_deg}")
-    return math.radians(phi_deg)
+    return math.radians(phi)
+
+
+def _finite(name: str, value) -> float:
+    """The value as a finite Python float, else ``ValueError`` (``TypeError`` for text or complex).
+
+    A boolean is refused: ``True`` would otherwise be read as 1 (a 1 deg
+    friction angle, a 1 kPa strength). An integer too large for a float is
+    refused with ``ValueError`` instead of the ``OverflowError`` of ``float()``.
+    """
+    _check_real(name, value)
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+        raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
+    try:
+        out = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite, got {value}")
+    return out
 
 
 def _check_nonnegative(**values: float) -> tuple[float, ...]:
@@ -56,10 +76,10 @@ def _check_nonnegative(**values: float) -> tuple[float, ...]:
     """
     out = []
     for name, value in values.items():
-        _check_real(name, value)
-        if not (math.isfinite(value) and value >= 0.0):
+        number = _finite(name, value)
+        if not number >= 0.0:
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
-        out.append(float(value))
+        out.append(number)
     return tuple(out)
 
 
@@ -83,9 +103,8 @@ def _exact(value) -> int | Fraction:
     exactly and rounded once. Anything with ``__index__`` counts as an integer:
     Python ``int`` and ``bool``, NumPy integer scalars and 0-d NumPy integer
     arrays (which are not ``numbers.Integral``). Floats, 0-d float arrays and
-    ``Fraction`` raise ``TypeError`` there and take the float path. Under
-    NumPy 1.x ``np.bool_`` passes ``operator.index`` with a DeprecationWarning;
-    either path gives the same value (0 or 1).
+    ``Fraction`` raise ``TypeError`` there and take the float path. Booleans
+    never reach this function: ``_finite`` refuses them first.
     """
     try:
         return operator.index(value)
@@ -98,13 +117,21 @@ def submerged_weight(mass: float, volume: float, water_density: float, gravity: 
 
     The default ``gravity = 1`` returns a submerged mass (e.g. t), not a
     force; pass ``gravity = 9.80665`` (m/s2) for a weight in kN from t.
+    Each input must be finite and >= 0; the result is negative for a body
+    lighter than the water it displaces.
     """
+    mass, volume, water_density, gravity = _check_nonnegative(
+        mass=mass, volume=volume, water_density=water_density, gravity=gravity)
     return (mass - water_density * volume) * gravity
 
 
 def line_load_components(tension: float, angle_above_horizontal_deg: float) -> tuple[float, float]:
-    """Horizontal and vertical (uplift) parts ``(T cos theta, T sin theta)``."""
-    a = math.radians(angle_above_horizontal_deg)
+    """Horizontal and vertical (uplift) parts ``(T cos theta, T sin theta)``.
+
+    The tension must be finite and >= 0 and the angle finite.
+    """
+    (tension,) = _check_nonnegative(tension=tension)
+    a = math.radians(_finite("angle_above_horizontal_deg", angle_above_horizontal_deg))
     return tension * math.cos(a), tension * math.sin(a)
 
 
@@ -131,8 +158,7 @@ def drained_front_resistance(reaction_factor: float, submerged_unit_weight: floa
     """Front-face resistance ``1/2 K_rd gamma' D^2 B``."""
     gamma, depth, width = _check_nonnegative(submerged_unit_weight=submerged_unit_weight, depth=depth,
                                              width=width)
-    _check_real("reaction_factor", reaction_factor)
-    return 0.5 * float(reaction_factor) * gamma * depth**2 * width
+    return 0.5 * _finite("reaction_factor", reaction_factor) * gamma * depth**2 * width
 
 
 def undrained_sliding_resistance(undrained_shear_strength: float, effective_area: float) -> float:
@@ -152,7 +178,9 @@ def undrained_bearing_capacity(undrained_shear_strength: float, bearing_factor: 
 
 
 def factor_of_safety(resistance: float, load: float) -> float:
-    """``resistance / load``."""
-    if load == 0.0:
-        raise ValueError("load must be non-zero")
+    """``resistance / load``, with a finite resistance >= 0 and a finite load > 0."""
+    (resistance,) = _check_nonnegative(resistance=resistance)
+    load = _finite("load", load)
+    if not load > 0.0:
+        raise ValueError(f"load must be > 0, got {load}")
     return resistance / load
