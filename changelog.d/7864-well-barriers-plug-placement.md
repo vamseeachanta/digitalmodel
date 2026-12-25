@@ -1,0 +1,1 @@
+- The well barriers module report revision B works `well.barriers.plug_placement` by hand: required P&A plug intervals for a reservoir and a liner-top rule, three proposed plugs and the refusal of an interval above MD 0 (#7864).

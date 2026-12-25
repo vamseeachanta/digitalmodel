@@ -153,7 +153,7 @@ def assert_plug_oracle(data):
         assert check["passes"] is (not defects)
     assert [c["passes"] for c in pp["checks"]] == [True, False, True]
     assert pp["flow_zone"] == {"zone_id": "res-1", "reference_md_m": 3000.0, "required_barriers": 2,
-                               "min_plug_length_md_m": 30.0, "min_cover_md_m": 15.0}
+                               "min_plug_length_md_m": 30.0, "min_above_zone_md_m": 15.0}
     assert pp["refusal"].startswith("ValueError: rule for kind 'reservoir' cannot be met below MD 0")
 
 
