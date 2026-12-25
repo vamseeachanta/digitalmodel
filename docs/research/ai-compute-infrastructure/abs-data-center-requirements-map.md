@@ -31,10 +31,10 @@ Issue: #5850. Gap issue: #6494. Checked 23 Dec 2026. Public source only. This no
 | R13 | 2/2.1, 2/2.2, 2/2.3 | barge notation limit, persons on board | 36 | persons | `power/datacenter/abs_notation_survey.py` | #6494 |
 | R14 | 2/8 | power bilge pumps where cooling water runs below deck, count and capacity each | 2, 11.0 | pumps; m3/h | `power/datacenter/abs_emergency_bilge.py` | #6494 |
 | R15 | 2/11 | escape route minimum width and maximum dead-end corridor length | 0.71, 7 | m | `power/datacenter/abs_fire_safety.py` | #6494 |
-| R16 | 2/19 | liferaft capacity | 100 | percent of persons on board | `power/datacenter/abs_notation_survey.py` | #6494 |
+| R16 | 2/19 | liferaft capacity (jetty-moored and support-vessel exceptions not modelled) | 100 | percent of persons on board | `power/datacenter/abs_notation_survey.py` | #6494 |
 | R17 | 2/22 | bottom-founded mat barge, share of bottom bearing area taken as unsupported | 20 | percent | `geotechnical/mudmat.py` (in part) | #6494 |
 | R18 | 4/3.3.2 | long-term station period that brings in Part 7B site-specific surveys | 5 | years | `power/datacenter/abs_notation_survey.py` | #6494 |
-| R19 | 4/3.3.2 | UWILD taken as drydocking up to Special Periodical Survey No. 4 or this age | 4, 20 | survey number; years | `power/datacenter/abs_notation_survey.py` | #6494 |
+| R19 | 4/3.3.2 | UWILD taken as drydocking, for a long-term unit on station only, up to and including Special Periodical Survey No. 4 or this age | 4, 20 | survey number; years | `power/datacenter/abs_notation_survey.py` | #6494 |
 | R20 | 2/13 | data-centre barge within 5 NM of shore (not under 2/21), every lithium-ion battery for the data-centre operation needs a recognised standard and third-party certification (no energy threshold) | any size | - | `power/datacenter/abs_fire_safety.py` | #6494 |
 | N01 | 1/4, 2/3 | thermal limits and cooling capacity of IT equipment (outside class scope; above-deck cooling performance excluded for barges) | not set | - | `thermal/datacenter.py` | - |
 | N02 | 1/4 | cooling-water intake and discharge temperatures (below-deck cooling water follows Offshore Rules Part 4 Ch 2 for sea inlets and overboard discharges) | not set | - | `thermal/liquid_cooling.py` | - |
