@@ -25,7 +25,7 @@ SPEC = kit.ReportSpec(
              "flange class selection and shell test, a bolt-up screen, and a looped "
              "Hazen-Williams network checked against EPANET",
     package=PACKAGE,
-    reviewed_revision="182e7006fe3497a7ae1fb7822e8da3c7d469283c",
+    reviewed_revision="c0011916a30b5ae01e6ef6fbdaedbea4c3dbaf28",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -77,7 +77,32 @@ SPEC = kit.ReportSpec(
               "Network 1 pipe loops (eleven Hazen-Williams pipes, three loops), with the pump, "
               "tank and tank pipe replaced by a fixed-head node; flows and heads are compared "
               "with an EPANET 2.2 solution of the same network (H17). The review found no defect "
-              "in solve_network."}],
+              "in solve_network."},
+             {"revision": "H", "date": "2026-12-25", "change":
+              "F1 completed after the second reading: the guard on the Hazen-Williams equivalent "
+              "Darcy factor now tests the divisor (L/D) x V^2/(2g) as well as the velocity head, "
+              "and needs it finite. A pipe shorter than its diameter no longer raises "
+              "ZeroDivisionError, a subnormal divisor gives NaN instead of a wrong factor, and an "
+              "overflowing divisor gives NaN instead of 0.0. Flows of NumPy timedelta64 or NaT, "
+              "and integers too large for a float, now raise ValueError. No reported value "
+              "changes."},
+             {"revision": "I", "date": "2026-12-25", "change":
+              "Fix F10: network_system_curve built a curve from an empty pipe list, a non-Pipe "
+              "item, a source or sink that no pipe connects, an unhashable node, fluid=None or an "
+              "unknown friction method, and the error came only from head(), for some inputs as "
+              "TypeError or AttributeError. Each is now refused with ValueError when the curve is "
+              "built. No reported value changes."},
+             {"revision": "J", "date": "2026-12-25", "change":
+              "Fix F11: npsh_available, check_suction and total_dynamic_head raised "
+              "OverflowError for an integer too large for a float (an elevation, height or "
+              "pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned "
+              "inf heads for a subnormal density. Each is now refused with ValueError. No "
+              "reported value changes."},
+             {"revision": "K", "date": "2026-12-25", "change":
+              "Rebinds the reviewed source revision to main commit c0011916 (the merge of "
+              "#7950), which holds the bound bytes. Revision J named branch commit 6452089, "
+              "which the squash merge dropped, so the ancestry test failed on main. No "
+              "reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
@@ -86,7 +111,10 @@ SPEC = kit.ReportSpec(
                   "screen and fixes F3 and F4; revision E adds the four-code B31\n"
                   "wall comparison and fixes F5 and F6; revision F adds flange\n"
                   "rating and bolting and fixes F7 to F9; revision G checks the\n"
-                  "network solver against EPANET on the Net1 loops. All inputs are\n"
+                  "network solver against EPANET on the Net1 loops; revision H\n"
+                  "completes the F1 guard; the following revision fixes F10 in the\n"
+                  "network system curve; revision J fixes F11 in the pump-suction\n"
+                  "and TDH overflow checks. All inputs are\n"
                   "synthetic; code values and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
@@ -202,6 +230,12 @@ def calculate(scratch):
     n = dict(INPUTS["npsh"])
     suction = check_suction(**n, required_ratio_basis="synthetic report input")
     tdh = total_dynamic_head(**INPUTS["tdh"])
+    f11 = {
+        "npsha_huge_height": _refusal(lambda: check_suction(
+            **{**n, "surface_height_m": 10**400}, required_ratio_basis="synthetic report input")),
+        "tdh_huge_velocity": _refusal(lambda: total_dynamic_head(
+            **INPUTS["tdh"], destination_velocity_m_s=1e200)),
+    }
     probe = INPUTS["f1_probe"]
     hw = Pipe("A", "B", probe["length_m"], probe["diameter_m"],
               hazen_williams_c=probe["hazen_williams_c"])
@@ -223,6 +257,7 @@ def calculate(scratch):
                  "margin_ratio": suction.margin_ratio, "acceptable": suction.acceptable},
         "tdh": {"pressure_head_m": tdh.pressure_head_m, "static_head_m": tdh.static_head_m,
                 "loss_head_m": tdh.loss_head_m, "tdh_m": tdh.tdh_m},
+        "f11_refusals": f11,
         "f1_probe": {"equivalent_factor_is_nan": math.isnan(tiny.friction_factor),
                      "slope_finite": math.isfinite(tiny.slope_s_m2)},
     })
@@ -421,7 +456,11 @@ def calculate_network():
     flows = {p.name: q for p, q in zip(r.pipes, r.flows_m3_s)}
     flow_rel = {k: abs(flows[k] / ref["flows_m3_s"][k] - 1.0) for k in flows}
     head_abs = {k: abs(r.node_heads_m[k] - ref["heads_m"][k]) for k in n["demands_gpm"]}
+    from digitalmodel.process_piping.hydraulics import network_system_curve
+
+    f10 = _refusal(lambda: network_system_curve(pipes, n["source_node"], "99"))
     return {"network": {
+        "f10_unknown_sink": f10,
         "loops": len(r.loops), "iterations": r.iterations,
         "max_loop_residual_m": r.max_loop_residual_m,
         "inflow_m3_s": -demands[n["source_node"]],
@@ -575,10 +614,10 @@ def sections(data):
         f"<p>[H15] Class 150 at 250 F: 260 + (220 − 260) × (250 − 200)/(300 − 200) = {fl['rated_150_250f_psig']:.3f} psig; 250/240 = {fs[0]['utilisation']:.4f} &gt; 1, fails. Class 300 at 250 F: 640 + (600 − 640) × 0.5 = {fs[1]['rated_pressure_psig']:.3f} psig; 250/620 = {fs[1]['utilisation']:.4f} ≤ 1, passes, so the lowest passing class is 300; no interpolation between classes. Shell test: Class 150, 1.5 × 300 = 450 psig, an exact multiple of 25 psi, kept; Class 300, 1.5 × 710 = 1065 psig, rounded up to 43 × 25 = 1075 psig = 1075 × 6894.757 Pa = {fl['shell_300']['shell_test_pa'] * mpa:.3f} MPa. Refused: 450 F above the 400 F top row, −30 F below the −20 F lowest row of a '-20 to 100 F' table, and Class 600, which the table does not hold.</p>"
         f"<p>[H16] F = n A_b S_b = 8 × 1.0 × 10⁻⁴ × 300 × 10⁶ = {b8['assembly_load_n'] * 1e-3:.3f} kN, at most the 300 kN flange limit, with 200 ≤ 300 ≤ 400 MPa; torque K (F/n) d = 0.2 × 30 000 × 0.016 = {b8['torque_per_bolt_nm']:.3f} N m. Assembly gasket stress F/A_g = 240 000/0.004 = {b8['assembly_gasket_stress_pa'] * mpa:.3f} MPa, between 40 and 100 MPa. End force P π G_i²/4 = 2 × 10⁶ × π × 0.1²/4 = 15 707.963 N. Retained 0.8: (192 000 − 15 707.963)/0.004 = {b8['residual_gasket_stress_pa'] * mpa:.3f} MPa ≥ 20 MPa. Appendix 2: Wm2 = π b G y = π × 0.008 × 0.12 × 20 × 10⁶ = {b8['seating_design_load_n'] * 1e-3:.3f} kN ≤ 240 kN; Wm1 = π G² P/4 + 2 π b G m P = 22.619 + 36.191 = {b8['operating_design_load_n'] * 1e-3:.3f} kN ≤ 192 kN. Every check passes. Retained 0.1: (24 000 − 15 707.963)/0.004 = {b1['residual_gasket_stress_pa'] * mpa:.3f} MPa &lt; 20 MPa, and Wm1 {b1['operating_design_load_n'] * 1e-3:.3f} kN &gt; 24 kN, so those two checks fail. Tightening passes for 8 bolts (quarter 2): cross order 1, 5, 3, 7, 2, 6, 4, 8 at 0, 30, 60 and 100 %, then a circular pass 1 to 8 repeated until no nut turns; 6 bolts is refused.</p>",
         f"<p>[H17] Net1.inp gives the eleven pipes in ft and in with C = 100 and the junction base demands in gpm; 1 ft = 0.3048 m, 1 in = 0.0254 m, 1 gpm = 6.30902 × 10⁻⁵ m³/s, so the inflow is 1100 × 6.30902 × 10⁻⁵ = {nw['inflow_m3_s']:.6f} m³/s. Eleven pipes and nine nodes give 11 − 9 + 1 = {nw['loops']} loops. The pump 9, reservoir 9, tank 2 and pipe 110 are removed and node 10 is held at 1000 ft = 304.800 m. <code>solve_network</code> converges in {nw['iterations']} sweeps to a largest loop residual of {nw['max_loop_residual_m']:.1e} m. EPANET 2.2 (through wntr, accuracy 10⁻⁸; script <code>tests/process_piping/data/epanet_net1_reference.py</code>) gives pipe 11 {nw['reference']['flows_m3_s']['11']:.6f} m³/s against {nw['flows_m3_s']['11']:.6f} m³/s here, and node 32 {nw['reference']['heads_m']['32']:.4f} m against {nw['heads_m']['32']:.4f} m. EPANET writes Hazen-Williams as 4.727 C⁻¹·⁸⁵² d⁻⁴·⁸⁷¹ L q¹·⁸⁵² in US units; the package uses 10.67 and D⁴·⁸⁷⁰⁴ in SI. The two forms differ by under 0.1 % in head loss, which bounds the differences above. The regression test <code>tests/process_piping/test_network_epanet_net1_7112.py</code> holds every flow to 0.1 % and every head to 5 mm; with C = 101 in place of 100 all eight head checks fail.</p>"
-        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H12 at relative tolerance 1e-9, and checks the F1 probe, the 304.1.2(b) refusal and the F2 refusal. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>; the F2 regression is in <code>tests/process_piping/test_line_sizing_string_schedules_7112.py</code>; the F3 and F4 regressions are in <code>tests/process_piping/test_reverse_osmosis_overflow_7112.py</code>. H13 and the F3 and F4 refusals are checked by the same report test. The F5 and F6 regressions are in <code>tests/process_piping/test_b31_wall_inputs_7112.py</code>; H14 and the F5 and F6 refusals are checked by the report test. The F7 to F9 regressions are in <code>tests/process_piping/test_flange_rating_inputs_7112.py</code>; H15, H16 and the F7 to F9 refusals are checked by the report test, and H17 by the same test and the Net1 regression.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H12 at relative tolerance 1e-9, and checks the F1 probe, the 304.1.2(b) refusal and the F2 refusal. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>; the F2 regression is in <code>tests/process_piping/test_line_sizing_string_schedules_7112.py</code>; the F3 and F4 regressions are in <code>tests/process_piping/test_reverse_osmosis_overflow_7112.py</code>. H13 and the F3 and F4 refusals are checked by the same report test. The F5 and F6 regressions are in <code>tests/process_piping/test_b31_wall_inputs_7112.py</code>; H14 and the F5 and F6 refusals are checked by the report test. The F7 to F9 regressions are in <code>tests/process_piping/test_flange_rating_inputs_7112.py</code>; H15, H16 and the F7 to F9 refusals are checked by the report test, and H17 by the same test and the Net1 regression. The F11 regression is in <code>tests/process_piping/test_npsh_overflow_7112.py</code>; the F11 refusals are checked by the report test.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged.</p>"
+        "<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged. Revision H: the guard first tested only the velocity head, but the divisor is L/D × V²/(2g). For a pipe shorter than its diameter (L = 0.05 m, D = 0.1 m, Q = 7 × 10⁻¹⁶⁴ m³/s) a subnormal velocity head times L/D rounded to zero and still raised <code>ZeroDivisionError</code>. For L/D = 1000 and Q = 10⁻¹⁶³ m³/s the subnormal divisor gave f 16.4 % below the closed form. At the top of the range, Q = 10¹⁵² m³/s with L/D = 1000 gives a velocity head of 8.27 × 10³⁰⁶ m and an infinite divisor, and f was 0.0. The factor is now NaN unless the velocity head and the divisor are both finite and at least the smallest normal float, 2.2 × 10⁻³⁰⁸.</p>"
         "<p>F2 (fixed). <code>size_line</code> accepted <code>schedules=\"40\"</code> because a string is a sequence of one-character strings. The schedules \"4\" and \"0\" are not in the catalog, every NPS was skipped and the call raised \"no candidate meets supplied criteria; \" with no reason, which reads as a velocity or pressure-budget failure. A bare string is now refused with a message that names the tuple form; tuples are unchanged.</p>"
         f"<p>F3 (fixed). Every input of <code>ro_stage</code> and <code>osmotic_pressure_pa</code> raised <code>OverflowError: int too large to convert to float</code> for an integer of 10⁴⁰⁰, so a caller that catches <code>ValueError</code> missed it. Now: <code>{_escape(ro['f3_huge_integer'])}</code>.</p>"
         f"<p>F4 (fixed). Finite inputs that overflow were returned as results: a feed concentration of 10³⁰⁶ mol/m³ gave infinite feed and concentrate osmotic pressures, and the roundoff rule then reported the net and exit driving pressures as exactly 0.0 instead of refusing; a 10⁻³²⁰ m² membrane gave an infinite flux and specific flux with <code>feasible=True</code>. Now: <code>{_escape(ro['f4_osmotic_overflow'])}</code>; <code>{_escape(ro['f4_flux_overflow'])}</code>.</p>"
@@ -587,6 +626,8 @@ def sections(data):
         f"<p>F7 (fixed). <code>rating_table_from_mapping</code> converted each class key with <code>int()</code>, so a key of 150.5 became Class 150, True became Class 1 and −150 was kept: a typing error in a user table relabelled a rating without a message. Keys are now positive integers, given as 150, 150.0 or \"150\"; a class given twice is refused. Now: <code>{_escape(fl['refusals']['f7_fractional_class'])}</code>.</p>"
         f"<p>F8 (fixed). The module's own finite check called <code>math.isfinite</code> on the raw input, so a temperature or table value of 10⁴⁰⁰ raised <code>OverflowError</code>, as F5 did in <code>_basis</code>. Now: <code>{_escape(fl['refusals']['f8_huge_integer'])}</code>.</p>"
         f"<p>F9 (fixed). A class row given as a list or None raised <code>AttributeError</code>. Now: <code>{_escape(fl['refusals']['f9_row_not_mapping'])}</code>.</p>"
+        f"<p>F10 (fixed). <code>network_system_curve</code> built a curve from an empty pipe list, a non-<code>Pipe</code> item, a source or sink that no pipe connects, an unhashable node, <code>fluid=None</code> or an unknown friction method; the error came only from <code>head()</code>, as <code>TypeError</code> for an unhashable node and <code>AttributeError</code> for <code>fluid=None</code>. Each is now refused with <code>ValueError</code> when the curve is built. On the Net1 pipes with sink node 99: <code>{_escape(nw['f10_unknown_sink'])}</code>.</p>"
+        f"<p>F11 (fixed). <code>npsh_available</code>, <code>check_suction</code> and <code>total_dynamic_head</code> raised <code>OverflowError</code> for an integer too large for a float (a height, elevation or pressure of 10⁴⁰⁰), for a velocity of 10²⁰⁰ (<code>float ** 2</code>) and in <code>check_suction</code> for an infinite NPSHa (<code>Fraction(inf)</code>); a density of 10⁻³⁰⁵ or 10⁻³²⁰ kg/m³ returned an infinite NPSHa or TDH. Each is now refused with <code>ValueError</code>; a head that overflows is never returned. Surface height 10⁴⁰⁰ m: <code>{_escape(data['f11_refusals']['npsha_huge_height'])}</code>. Destination velocity 10²⁰⁰ m/s: <code>{_escape(data['f11_refusals']['tdh_huge_velocity'])}</code>.</p>"
         "<p>NOT_EVALUATED: real ASME B16.5 ratings (the module takes them as user input, and the synthetic table here is not one), the B16.5-2013 paragraph numbers and the 'Min. to 100 F' lowest-row rule of later editions against publisher copies; gasket m, y and stress limits, bolt strengths, nut factors, retained-load fractions and the PCC-1-2019 and BPVC VIII-1 Appendix 2 clause numbers against publisher copies or a gasket maker's data; flange rotation, operating bolt stress and joint fatigue, which <code>check_bolt_up</code> does not evaluate. The B31.1, B31.4 and B31.8 equation forms, design-factor limits and the SMTS/3.5 and SMTS/3 stress bases against publisher copies of a named edition (the module records 'edition not checked'); the omission of the mill tolerance for B31.4 and B31.8 against those codes; the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the B31.3 clause numbers, the 0.385 boundary and the removal of the S_T/S cap of 6.5 in the 2024 edition against the publisher copy (the module records the cap removal as an assumption); allowable stresses, quality factors and Y for a real material; the ASHRAE 2017 Table 22 bounds and the API RP 14E eq. (2.14) constant against the publisher copies (the module records their locators); constant-viscosity, constant-Z gas flow against a compressible-flow reference; noise, solids and two-phase pressure drop, which the module does not model; the network solver against a published loop example; physical validation against measured head loss; the ideal van 't Hoff osmotic pressure against measured seawater or brine values, concentration polarisation, the temperature correction of permeability, scaling limits and multi-stage arrays (the module does not model these).</p>",
         "<p>NOT_EVALUATED for the network solver: Net1 with its pump curve and tank (the solver has no pumps, tanks or fixed-head nodes other than the reference node), extended-period runs, Darcy-Weisbach networks against a published Colebrook loop example, and any measured network data.</p>",
         f"<ul><li>[H] {kit.source_link(PACKAGE + '/hydraulics.py')}: Darcy-Weisbach, Colebrook-White, Swamee-Jain, Hazen-Williams and Hardy Cross.</li>"

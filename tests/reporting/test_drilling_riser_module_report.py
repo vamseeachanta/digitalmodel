@@ -462,3 +462,126 @@ def test_report_records_revision_k_and_f22_f23():
     for marker in ("<b>F22, fixed (revision K).</b>", "<b>F23, fixed (revision K).</b>",
                    "Table 12.", "Revision K: conductor moment", "<td>K</td>"):
         assert marker in text
+
+
+def assert_capacity_oracle(data):
+    """Revision L, conductor_capacity: overburden, averaged Su, friction, Q(t) and Matlock by hand."""
+    cc = data["capacity"]
+    close(cc["sv_kpa"][-1], 6.0 * 60.0)
+    close(cc["su_avg_kpa"][-1], 2.0 + 0.75 * 60.0)
+    close(cc["friction_kpa"][-1], 0.5 * (92.0 / 360.0) ** -0.5 * 92.0)
+    close(cc["q0_kn"], 0.8 * 1250.0)
+    set_up = 0.055 * 47.0 * math.pi * 0.9144 * 60.0
+    close(cc["jetted"][0]["q_kn"], 1000.0)
+    close(cc["jetted"][1]["q_kn"], 1000.0 + 2.0 * set_up)
+    close(cc["jetted"][2]["q_kn"], 1000.0 + 3.0 * set_up)
+    close(cc["f27_below_0_01_day_kn"], 1000.0 - set_up)
+    close(cc["matlock"][0]["ultimate_kpa"], 15.0 + 12.0 + 0.5 * 5.0 * 2.0 / 0.9144)
+    close(cc["matlock"][1]["ultimate_kpa"], 9.0 * 17.0)
+    for key in ("f24_huge_integer", "f25_boolean_length", "f25_minus_inf_length",
+                "f26_negative_width", "f26_negative_diameter"):
+        assert cc[key].startswith("ValueError:"), cc[key]
+
+
+def test_committed_capacity_matches_hand_values():
+    assert_capacity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_capacity_matches_hand_values():
+    assert_capacity_oracle(builder().calculate())
+
+
+def test_wrong_capacity_value_fails_oracle():
+    data = builder().calculate()
+    data["capacity"]["jetted"][1]["q_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_capacity_oracle(data)
+
+
+def test_report_records_revision_l_and_f24_f27():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F24, fixed (revision L, by #7712).</b>", "<b>F25, fixed (revision L).</b>",
+                   "<b>F26, fixed (revision L).</b>", "<b>F27, open (revision L).</b>",
+                   "Table 13.", "Table 14.", "Revision L: conductor capacity", "<td>L</td>"):
+        assert marker in text
+
+
+def assert_operability_oracle(data):
+    """Revision M, operability: Hs limit, fraction and watch circle by hand."""
+    om = data["operability"]
+    close(om["hs_limit_m"], 2.0 / 0.8)
+    close(om["fraction"], 3.0 / 5.0)
+    close(om["watch_circle_m"], 0.05 * 1500.0)
+    assert [r["operable"] for r in om["rows"]] == [True, True, True, False, False]
+    assert "at least one sea state" in om["f30_empty_scatter"]
+    for key in ("f28_nan_entry", "f28_negative_entry", "f28_boolean_entry",
+                "f29_hs_limit_overflow", "f29_watch_circle_overflow", "f30_empty_scatter"):
+        assert om[key].startswith("ValueError:"), om[key]
+
+
+def test_committed_operability_matches_hand_values():
+    assert_operability_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_operability_matches_hand_values():
+    assert_operability_oracle(builder().calculate())
+
+
+def test_wrong_operability_value_fails_oracle():
+    data = builder().calculate()
+    data["operability"]["hs_limit_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_operability_oracle(data)
+
+
+def test_report_records_revision_m_and_f28_f31():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F28, fixed (revision M).</b>", "<b>F29, fixed (revision M).</b>",
+                   "<b>F31, open (revision M).</b>",
+                   "Table 15.", "Revision M: operability", "<td>M</td>"):
+        assert marker in text
+
+
+def test_report_records_revision_n_f30_fixed():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F30, fixed (revision N).</b>", "<td>N</td>"):
+        assert marker in text
+    assert "<b>F30, open" not in text
+
+
+def assert_screening_oracle(data):
+    """Revision O, operability_screening: verdict band uc x (1 -/+ eps) by hand."""
+    sg = data["screening"]
+    lights = []
+    for r in sg["rows"]:
+        lo, hi = r["uc"] * (1 - r["eps"]), r["uc"] * (1 + r["eps"])
+        lights.append("ESCALATE" if lo <= 1.0 <= hi else ("OPERABLE" if r["uc"] <= 1.0 else "INOPERABLE"))
+    assert [r["light"] for r in sg["rows"]] == lights == ["OPERABLE", "ESCALATE"]
+    assert sg["node_direct_uc"] == pytest.approx(sg["node_atlas_uc"], rel=1e-12)
+    assert sg["negative_offset_light"] == "ESCALATE"
+    for key in ("f32_boolean_offset", "f32_string_current", "f32_boolean_depth",
+                "f33_negative_current", "f34_zero_length", "f34_offset_overflow"):
+        assert sg[key].startswith("ValueError:"), sg[key]
+
+
+def test_committed_screening_matches_hand_values():
+    assert_screening_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_screening_matches_hand_values():
+    assert_screening_oracle(builder().calculate())
+
+
+def test_wrong_screening_value_fails_oracle():
+    data = builder().calculate()
+    data["screening"]["rows"][0]["uc"] = 1.0
+    with pytest.raises(AssertionError):
+        assert_screening_oracle(data)
+
+
+def test_report_records_revision_o_and_f32_f34():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F32, fixed (revision O).</b>", "<b>F33, fixed (revision O).</b>",
+                   "<b>F34, fixed (revision O).</b>", "Table 16.",
+                   "Revision O: operability screening", "<td>O</td>"):
+        assert marker in text

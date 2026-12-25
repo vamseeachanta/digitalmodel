@@ -48,5 +48,50 @@
     "change": "Adds economics_report: the LCOE/TOTEX data sheet of the synthetic project, every CAPEX and TOTEX cell recomputed from closed forms (H17). The sheet printed any LCOEResult under any project: the packaged base-case result rendered under the synthetic project's inputs with a headline of $184.0/MWh against the project's own 126.9 $/MWh (F24). A result that compute_lcoe(econ) does not reproduce is now refused.",
     "date": "2026-12-25",
     "revision": "J"
+  },
+  {
+    "change": "Adds economics_workflow: the router summary of the synthetic project equals the closed-form annuities of H1 to the printed precision (H18). A key under floating_wind_economics that no part of the workflow reads was ignored, so a misspelt reliablity block ran the case without the scenario (F25); an empty reliability block or a sensitivities block that is not a list was skipped or failed on its keys (F26). Both are now refused with a ValueError.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Adds an optional centre column to SemiSubmersible: the revision D semi with a 10 m centre column, worked by hand (H19). Before this revision a centre_column_diameter was dropped without a note and the semi was screened without it; it now enters the waterplane, the volume and the own-section inertia, and a centre column that overlaps the ring columns is refused (F14, semi centre column). Heave plates stay open.",
+    "date": "2026-12-25",
+    "revision": "L"
+  },
+  {
+    "change": "Adds the qualification gate: three synthetic concepts scored on the packaged criteria and ranked, worked by hand (H20). Four defects are fixed. trl_to_maturity read True as TRL 1, returned NaN for a NaN TRL and took a fractional TRL (F27). A criterion weight of inf gave a NaN score with a not_qualified verdict, and a boolean weight was read as 1 (F28). A boolean maturity score or threshold was read as 1.0 (F29). A score key that no criterion reads was ignored, so a misspelt key scored 0 without a note (F30). Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "M"
+  },
+  {
+    "change": "Adds the standardisation lever: the synthetic project on the packaged learning curve at 400 cumulative units (two doublings, factor 0.81) with a 10 % standardisation discount, worked by hand (H21). Three defects are fixed. LearningCurve.factor took a NaN count (NaN CAPEX), an infinite count (zero CAPEX) and True as one unit (F31). A boolean learning rate, reference count or discount fraction was read as a number, and an infinite reference count passed construction and failed later with a ZeroDivisionError (F32). A component named twice in a discount took the discount twice (F33). Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "N"
+  },
+  {
+    "change": "Adds the elastic catenary of fowt_static_checks: one synthetic line with part of it on the seabed, at touchdown and fully suspended, checked against an integration of the line equations (H22). One defect is fixed. catenary_endpoint and solve_catenary read a boolean as 1 (True as H gave a 300.014 m span for a 1 N tension), and inputs whose spans overflow raised OverflowError or returned NaN spans (F34). Each is now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "O"
+  },
+  {
+    "change": "Adds the mooring stiffness of a whole fowt_static_checks model: a synthetic three-line spread 120 deg apart, each line the revision O line with 300 m on the seabed, worked by hand from the closed-form catenary partials (H23). One defect is fixed. mooring_stiffness took a zero, negative or boolean finite-difference step or angle: a zero step gave a NaN stiffness and True was read as 1 m (F35). Each is now refused with ValueError, and a NaN or infinite step is refused with a message about the step.",
+    "date": "2026-12-25",
+    "revision": "P"
+  },
+  {
+    "change": "Adds the still-water equilibrium of a whole fowt_static_checks model: the revision P spread with its anchors set so that each line carries H 1,000 kN and V 500 kN at a heave of -2 m, and the hull mass from the heave balance by hand (H24). One defect is fixed. equilibrium took steps=0 and failed with UnboundLocalError, read a boolean steps, thrust or tilt as 1, accepted a repeated or out-of-range degree of freedom, and passed a NaN thrust to the line solver (F36). Each is now refused with ValueError naming the input.",
+    "date": "2026-12-25",
+    "revision": "Q"
+  },
+  {
+    "change": "Adds the full 6x6 mooring stiffness of the revision P spread, every entry checked against a closed-form linearisation of the lines, with heave and yaw also in closed form (H25). One defect is fixed. mooring_stiffness took the finite-difference step in place on q0, so an integer q0 truncated every step to zero and returned an all-zero stiffness; a boolean q0 was read as numbers, a wrong shape raised IndexError or TypeError and a NaN position failed inside the line solver (F37). An integer q0 is now taken as floats and the others are refused with ValueError naming q0.",
+    "date": "2026-12-25",
+    "revision": "R"
+  },
+  {
+    "change": "Adds the equilibrium under a steady thrust of a whole fowt_static_checks model: the revision P spread pushed in surge by 200 kN at a 100 m hub, checked against an independent bisection solve of the surge balance with its own catenary inversion (H26), and a 1 kN thrust against T / K11. One defect is fixed. equilibrium took the hub without a check: a NaN, infinite or boolean hub was accepted and a surge-only solve returned an offset as if it were valid, and a text or wrong-length hub failed inside NumPy (F38). A list or integer hub is now taken as floats and the others are refused with ValueError naming hub.",
+    "date": "2026-12-25",
+    "revision": "S"
   }
 ]

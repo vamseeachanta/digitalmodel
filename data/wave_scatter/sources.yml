@@ -48,6 +48,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-2015-2018:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 2015 to 2018"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h2015, 44008h2016, 44008h2017, 44008h2018 (no 44008h2014 file is published)"
+    revision: "Annual historical files, as fetched 25 Dec 2026"
+    date: "2026-12-25"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in data/wave_scatter/series/ndbc_44008_2015_2018_hourly.csv and ndbc_44008_2015_2018_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: c250908bd2430979ff745d9c0a10857646e12387020a08e39e61285dff210a9a 2015; 40925abd42ac94e32c94628649221b63b3cd06d4ed1837edb74cb1fa3e474383 2016; 7f3b16f482593fc2c5f038e921e05a15fa6905b126f0f29b7b18cec3957ec403 2017; 8adbdfe7ded2d03b2011c634c811ef5e92cc0f8e003160579fd6cc56a43bee2d 2018"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"
@@ -55,7 +66,7 @@ citations:
     catalogue_number: "42002h2019, 42002h2020, 42002h2021, 42002h2022, 42002h2023"
     revision: "Annual historical files, as fetched 25 Dec 2026"
     date: "2026-12-25"
-    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); station position 25.950 N 93.780 W and water depth 3208 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42002 as read 25 Dec 2026; hourly extract in data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; file sha256: 666acf37401b532c55c35d3b5d732d38ab835ce4412f9916f23d042d35f174e0 2019; a359fbaa45f784c87205a15e0b6b8da5adfc207ba1dfe804951710c3405e5b17 2020; 6a4db9068828b3cb72a87aefc95558347c611196274e0992451f2f7e1a387fbd 2021; 45ef7f0395a362c09ed215466ba4e933f98bd03d00a028ffbe512887e3e31ff0 2022; 1b9906c76b1da6cb6abccf521db4e6e59d035cf341f86f2b3351507c9db54f0b 2023"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 25.950 N 93.780 W and water depth 3208 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42002 as read 25 Dec 2026; hourly extracts in data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv and ndbc_42002_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 666acf37401b532c55c35d3b5d732d38ab835ce4412f9916f23d042d35f174e0 2019; a359fbaa45f784c87205a15e0b6b8da5adfc207ba1dfe804951710c3405e5b17 2020; 6a4db9068828b3cb72a87aefc95558347c611196274e0992451f2f7e1a387fbd 2021; 45ef7f0395a362c09ed215466ba4e933f98bd03d00a028ffbe512887e3e31ff0 2022; 1b9906c76b1da6cb6abccf521db4e6e59d035cf341f86f2b3351507c9db54f0b 2023"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
