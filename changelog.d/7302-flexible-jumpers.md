@@ -1,0 +1,1 @@
+- Flexible jumpers have a cited catalogue `data/flexible_jumpers/` (work in progress, #7302).
