@@ -1,0 +1,1 @@
+- Geotechnical module report revision P: py_curves clay_tz, clay_qz and clay_tz_kraft worked by hand; F31 to F33 fixed (part of #7103).
