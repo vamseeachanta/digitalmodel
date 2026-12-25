@@ -60,6 +60,7 @@ def assert_oracle(data):
     assert_natick_oracle(data["natick"])
     assert_network_oracle(data["network"])
     assert_liquid_oracle(data["liquid"])
+    assert_cold_plate_oracle(data["cold_plate"])
 
 
 def cap_area_quadrature(a, b, n=20_000):
@@ -195,6 +196,72 @@ def assert_liquid_oracle(q):
     ks = q["k_sweep"]
     assert (round(ks[0]["imbalance_ratio"], 3), round(ks[-1]["imbalance_ratio"], 3)) == (1.183, 2.646)
     assert q["f10_pump_overflow"].startswith("ValueError")
+
+
+def cold_plate_hand(flow_lpm=1.5):
+    """Module default cold plate by hand from the published forms, not the module code.
+
+    Shah and London (1978) fits for fRe, K(inf) and Nu_H1 at alpha = 0.6/3.0 = 0.2; Hausen
+    mean-Nusselt increment 0.0668 Gz / (1 + 0.04 Gz^(2/3)); fin tanh(mH)/(mH); Lee et al. (1995)
+    spreading with circular equivalents of the 26 x 31 mm die and the 50 x 40 mm plate.
+    """
+    rho, cp_w, mu, k_w = 995.0, 4178.0, 7.5e-4, 0.62
+    a = 0.2
+    fre = 24 * (1 - 1.3553 * a + 1.9467 * a**2 - 1.7012 * a**3 + 0.9564 * a**4 - 0.2537 * a**5)
+    kinf = 0.6796 + 1.2197 * a + 3.3089 * a**2 - 9.5921 * a**3 + 8.9089 * a**4 - 2.9959 * a**5
+    nu_fd = 8.235 * (1 - 2.0421 * a + 3.0853 * a**2 - 2.4765 * a**3 + 1.0578 * a**4 - 0.1861 * a**5)
+    dh = 4 * 0.6e-3 * 3.0e-3 / (2 * 3.6e-3)  # 1.0 mm
+    m_dot = flow_lpm / 60_000 * rho
+    v = flow_lpm / 60_000 / (40 * 0.6e-3 * 3.0e-3)
+    re = rho * v * dh / mu
+    pr = mu * cp_w / k_w
+    gz = dh * re * pr / 0.050
+    nu = nu_fd + 0.0668 * gz / (1 + 0.04 * gz ** (2 / 3))
+    h = nu * k_w / dh
+    mh = math.sqrt(2 * h / (390.0 * 0.4e-3)) * 3.0e-3
+    eta = math.tanh(mh) / mh
+    h_eff = h * (2 * 3.0e-3 * eta + 0.6e-3) / 1.0e-3
+    a_die, a_plate = 26e-3 * 31e-3, 50e-3 * 40e-3
+    ra, rb = math.sqrt(a_die / math.pi), math.sqrt(a_plate / math.pi)
+    eps, tau, bi = ra / rb, 2.0e-3 / rb, h_eff * rb / 390.0
+    lam = math.pi + 1 / (math.sqrt(math.pi) * eps)
+    phi = (math.tanh(lam * tau) + lam / bi) / (1 + lam / bi * math.tanh(lam * tau))
+    r_sp = 0.5 * (1 - eps) ** 1.5 * phi / (math.sqrt(math.pi) * 390.0 * ra)
+    r_sp_max = (1 - eps) * phi / math.sqrt(math.pi) / (math.sqrt(math.pi) * 390.0 * ra)
+    r_die = 0.75e-3 / (130.0 * a_die)
+    r_tim = 0.10e-3 / (5.0 * a_die)
+    r_1d = 2.0e-3 / (390.0 * a_plate)
+    r_conv = 1 / (h_eff * a_plate)
+    r_cal = 1 / (m_dot * cp_w)
+    r_ca = r_tim + r_1d + r_sp + r_conv + r_cal / 2
+    r_ja = r_die + r_ca
+    dp = (4 * fre / re * 0.050 / dh + kinf) * 0.5 * rho * v**2
+    return {"re": re, "fre": fre, "nu": nu, "h": h, "eta": eta, "r_sp": r_sp, "r_ja": r_ja, "dp": dp,
+            "t_j": 30 + 700 * r_ja, "t_j_max": 30 + 700 * (r_ja + r_sp_max - r_sp),
+            "t_out": 30 + 700 * r_cal}
+
+
+def assert_cold_plate_oracle(c):
+    w, hand = c["worked"], cold_plate_hand()
+    close(w["flow"]["re"], hand["re"])
+    close(w["flow"]["fRe"], hand["fre"])
+    close(w["flow"]["dp_with_entry_pa"], hand["dp"])
+    close(w["heat"]["nu_mean_hausen"], hand["nu"])
+    close(w["heat"]["h_w_m2k"], hand["h"])
+    close(w["heat"]["fin_eff"], hand["eta"])
+    close(w["resistance_k_w"]["spreading_avg"], hand["r_sp"])
+    close(w["summary"]["r_ja_k_w"], hand["r_ja"])
+    close(w["summary"]["t_junction_avg_c"], hand["t_j"])
+    close(w["summary"]["t_junction_max_c"], hand["t_j_max"])
+    close(w["summary"]["t_out_c"], hand["t_out"])
+    assert w["flow"]["dh_mm"] == pytest.approx(1.0, rel=1e-12)
+    assert round(w["summary"]["t_junction_max_c"], 3) == 90.022
+    for p in c["flow_sweep"]:
+        close(p["r_ja_k_w"], cold_plate_hand(p["flow_lpm"])["r_ja"])
+        close(p["dp_pa"], cold_plate_hand(p["flow_lpm"])["dp"])
+    assert c["f12_source_larger_than_plate"].startswith("ValueError")
+    assert c["f12_negative_power"].startswith("ValueError")
+    assert c["f13_high_flow_re"] > 2300
 
 
 def test_committed_results_match_hand_calculation():

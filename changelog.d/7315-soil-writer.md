@@ -1,0 +1,1 @@
+- Shared soil writer (#7315): `geotechnical.soil_seabed_writer` turns regional soil cases (`expand_soil_cases`) and pipe-soil cases (`pipe_soil_case_matrix`) into OrcaFlex modular-generator `environment.seabed` records, campaign `soils` entries and validated specs. Stiffness and friction are caller inputs with a named source; the soil rows and their gaps travel with every record.

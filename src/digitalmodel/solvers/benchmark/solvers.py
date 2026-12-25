@@ -22,8 +22,22 @@ import time
 from pathlib import Path
 
 if __package__ == "benchmark":  # stdlib-only solver_benchmark.py
+    from launch_packet import (
+        LaunchPacket,
+        LaunchPacketMismatch,
+        record_launch_packet,
+        sha256_file,
+        verify_launch_packet,
+    )
     from openfoam_runtime import resolve_openfoam
 else:
+    from ..launch_packet import (
+        LaunchPacket,
+        LaunchPacketMismatch,
+        record_launch_packet,
+        sha256_file,
+        verify_launch_packet,
+    )
     from ..openfoam_runtime import resolve_openfoam
 from . import cases
 from .runner import Case
@@ -282,27 +296,72 @@ def _mapdl_cores(cores) -> int:
     return int(value)
 
 
-def run_mapdl(work_dir: Path, cores: int) -> dict:
+def _mapdl_command(work_dir: Path, cores) -> tuple[Path, list[str]] | None:
+    """Write the deck and return it with the exact argv; None without MAPDL."""
+    cores = _mapdl_cores(cores)
+    exe = mapdl_executable()
+    if exe is None:
+        return None
+    work_dir = Path(work_dir).resolve()
+    deck = work_dir / "block.inp"
+    deck.write_text(cases.apdl_deck())
+    return deck, [exe, "-b", "-smp", "-np", str(cores), "-j", "bench",
+                  "-dir", str(work_dir), "-i", str(deck), "-o", str(work_dir / "bench.out")]
+
+
+def mapdl_launch_packet(work_dir: Path, cores: int) -> LaunchPacket | None:
+    """Packet ``run_mapdl(work_dir, cores)`` would launch with, for approval (C1, #7049).
+
+    Writes the deck into ``work_dir``; None when no MAPDL executable is found.
+    """
+    staged = _mapdl_command(work_dir, cores)
+    if staged is None:
+        return None
+    deck, command = staged
+    return record_launch_packet(command, {"deck": deck}, cwd=work_dir)
+
+
+def run_mapdl(work_dir: Path, cores: int, approved_launch_packet=None) -> dict:
     """Run the MAPDL block case on ``cores`` SMP cores (a positive whole number).
 
     A licence denial on bench.out, stdout or stderr is classed ahead of the
     exit code as ``failure_kind`` = ``license``, even with exit code 0 (#7050);
     any other failed launch is ``solver_error``.
+
+    Before launch the deck, the resolved executable and its SHA-256 and the argv
+    are recorded (C1, #7049). With ``approved_launch_packet`` (a LaunchPacket or
+    its ``to_dict()``, from :func:`mapdl_launch_packet`) a launch that differs is
+    refused with ``failure_kind`` = ``launch_packet``; a deck whose bytes change
+    during the run fails the same way, with or without an approved packet.
     """
     from digitalmodel.ansys.runner import license_failure_excerpt
 
-    cores = _mapdl_cores(cores)
-    exe = mapdl_executable()
-    if exe is None:
+    if approved_launch_packet is not None and not isinstance(approved_launch_packet,
+                                                             LaunchPacket):
+        try:
+            approved_launch_packet = LaunchPacket.from_dict(approved_launch_packet)
+        except KeyError as exc:
+            raise ValueError(f"approved_launch_packet is missing {exc}") from None
+    staged = _mapdl_command(work_dir, cores)
+    if staged is None:
         return {"ok": False, "error": "MAPDL executable not found"}
-    deck = work_dir / "block.inp"
-    deck.write_text(cases.apdl_deck())
-    command = [exe, "-b", "-smp", "-np", str(cores), "-j", "bench",
-               "-dir", str(work_dir), "-i", str(deck), "-o", str(work_dir / "bench.out")]
+    deck, command = staged
+    try:
+        if approved_launch_packet is None:
+            packet = record_launch_packet(command, {"deck": deck}, cwd=work_dir)
+        else:
+            packet = verify_launch_packet(approved_launch_packet, command,
+                                          {"deck": deck}, cwd=work_dir)
+    except (LaunchPacketMismatch, ValueError) as exc:
+        return {"ok": False, "failure_kind": "launch_packet",
+                "error": f"MAPDL launch refused: {exc}"}
     start = _now()
     proc = subprocess.run(command, cwd=work_dir, capture_output=True, text=True,
                           timeout=7200)
     wall = _now() - start
+    if not deck.is_file() or sha256_file(deck) != packet.inputs["deck"]:
+        return {"ok": False, "failure_kind": "launch_packet",
+                "error": "MAPDL deck changed or was removed during the run"}
     out_file = work_dir / "bench.out"
     text = out_file.read_text(errors="replace") if out_file.exists() else ""
     for where, stream in (("bench.out", text), ("stdout", proc.stdout),

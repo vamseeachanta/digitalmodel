@@ -40,7 +40,8 @@
         "seabed_axial_friction": "-",
         "wave_height_m": "m",
         "wave_period_s": "s",
-        "current_reference_speed_m_per_s": "m/s"
+        "current_reference_speed_m_per_s": "m/s",
+        "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)"
       }
     },
     "records": {
@@ -198,6 +199,41 @@
             "type": "string",
             "minLength": 1,
             "pattern": "\\S"
+          },
+          "flex_joint_stiffness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "source_name",
+              "angle_deg",
+              "moment_n_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "source_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "angle_deg": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "moment_n_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }

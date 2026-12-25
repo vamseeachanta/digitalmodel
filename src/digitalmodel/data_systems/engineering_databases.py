@@ -148,8 +148,25 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             abs_tol=1e-9,
         ):
             raise CatalogueValidationError("hang-off angle must equal 180 minus declination")
+        if "flex_joint_stiffness" in row:
+            _check_end_stiffness_table(row["flex_joint_stiffness"])
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+def _check_end_stiffness_table(table: dict[str, Any]) -> None:
+    """Moment-angle table: equal lengths, angles increasing from (0 deg, 0 N.m)."""
+    angles, moments = table["angle_deg"], table["moment_n_m"]
+    if len(angles) != len(moments):
+        raise CatalogueValidationError("flex-joint stiffness: angle and moment counts differ")
+    if not all(math.isfinite(v) for v in (*angles, *moments)):
+        raise CatalogueValidationError("flex-joint stiffness: values must be finite")
+    if angles[0] != 0 or moments[0] != 0:
+        raise CatalogueValidationError("flex-joint stiffness: table must start at (0 deg, 0 N.m)")
+    if any(b <= a for a, b in zip(angles, angles[1:])):
+        raise CatalogueValidationError("flex-joint stiffness: angles must increase")
+    if any(m < 0 for m in moments):
+        raise CatalogueValidationError("flex-joint stiffness: moments must be >= 0")
 
 
 def _require_reynolds_range(citation: dict[str, Any]) -> None:

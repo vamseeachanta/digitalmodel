@@ -1,0 +1,1 @@
+- **field_development.stranded_barrels**: `load_field_recoveries` no longer reads YAML 1.1 base-60 (`1:30`), leading-zero octal (`010`), hex or binary forms as numbers; they stay text and the validators refuse them. Plain decimal integers and dotted floats load as before (follow-up to #7015).

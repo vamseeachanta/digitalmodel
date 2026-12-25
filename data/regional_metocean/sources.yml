@@ -14,3 +14,68 @@ sources:
       gom_west_central: Table 4.5.2-1A
     retrieved: "2026-06-18"
     licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+  hywind_buchan_deep_mdb_rev2:
+    publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
+    title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
+    edition_or_date: Rev 2
+    url: https://marine.gov.scot/sites/default/files/metocean_design_basis_hywind_buchan_deep_mdb_rev2_0.pdf
+    locators:
+      north_sea_buchan_deep: Table 3.8 (Hs, associated Tp); Table 2.11 (1-hour wind)
+    retrieved: "2026-06-18"
+    licence: publicly posted on marine.gov.scot; licence terms not recorded in the transcription; values only, with table locators, never text
+  isd_992790_44008:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind
+    edition_or_date: yearly files 1984 to 2008, read 19 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
+    locators:
+      us_east_nantucket_44008: "file isd_992790_44008_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in src/digitalmodel/wind_energy/data/SOURCES.md, section 'Multi-year wind record of buoy 44008'"
+    retrieved: "2026-12-19"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The statistics are computed from the hourly extract held in the repository
+      (src/digitalmodel/wind_energy/data/isd_992790_44008_hourly.csv.gz, built by
+      scripts/data/wind_isd_44008_hourly.py; 18 calendar years with at least 70 % of
+      hours). The wave scatter of the region is the data/wave_scatter row
+      ndbc-44008-2023 with its own citation.
+  imos_anmn_pil200_velocity_hourly:
+    publisher: Integrated Marine Observing System (IMOS), Australian National Mooring Network (ANMN); mooring operated by the Australian Institute of Marine Science
+    title: Long Timeseries Velocity Hourly Aggregated product, UCUR, VCUR, WCUR, DEPTH at PIL200
+    edition_or_date: FV02, created 2022-06-22; record 2012-02-20 to 2014-08-17 (five ADCP deployments)
+    url: https://imos-data.s3-ap-southeast-2.amazonaws.com/IMOS/ANMN/QLD/PIL200/hourly_timeseries/IMOS_ANMN-QLD_VZ_20120220_PIL200_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc
+    locators:
+      nw_australia_pilbara_pil200: "file IMOS_ANMN-QLD_VZ_20120220_PIL200_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME"
+    retrieved: "2026-12-25"
+    licence: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file's licence attribute
+    note: >-
+      Data was sourced from the Integrated Marine Observing System (IMOS) - IMOS is a
+      national collaborative research infrastructure, supported by the Australian
+      Government. The statistics are computed by scripts/data/imos_current_profile.py
+      (10 m bins, bins kept with at least 90 % of the fullest bin's samples); the file
+      is not held in the repository and its sha256 is stored with the profile.
+  dotwa_rottnest_island_02_2005_2010:
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    title: "Wave buoys measurements at Rottnest Island 02, delayed-mode wave parameters, yearly files 2005 to 2010"
+    edition_or_date: "Delayed-mode (DM) files as fetched 25 Dec 2026; DOT-WA_20041231_ROTTNEST-ISLAND-02_DM_WAVE-PARAMETERS_END-20051231.nc to DOT-WA_20091231_ROTTNEST-ISLAND-02_DM_WAVE-PARAMETERS_END-20101231.nc"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/ROTTNEST-ISLAND-02/"
+    locators:
+      sw_australia_rottnest_island_02: "data/wave_scatter row dotwa-rottnest-island-02-2005-2010: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv"
+    retrieved: "2026-12-25"
+    licence: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row dotwa-rottnest-island-02-2005-2010, whose citation (same source, with file hashes) is in
+      data/wave_scatter/sources.yml.
+  dotwa_exmouth_2006_2009:
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    title: "Wave buoys measurements at Exmouth, delayed-mode wave parameters, files 2006-10-03 to 2009-08-17"
+    edition_or_date: "Delayed-mode (DM) files as fetched 25 Dec 2026; DOT-WA_20061003_EXMOUTH_DM_WAVE-PARAMETERS_END-20061231.nc to DOT-WA_20081231_EXMOUTH_DM_WAVE-PARAMETERS_END-20090817.nc"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/EXMOUTH/"
+    locators:
+      nw_australia_exmouth: "data/wave_scatter row dotwa-exmouth-2006-2009: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv"
+    retrieved: "2026-12-25"
+    licence: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row dotwa-exmouth-2006-2009, whose citation (same source, with file hashes) is in
+      data/wave_scatter/sources.yml.
