@@ -99,10 +99,21 @@ and the reaction components beyond p-y (m-psi, H_B, M_B). A PISA monopile
 response against a published calibration pile is also open. Each needs the
 PISA paper tables, which were not reachable from the worker.
 
+## Accepted inputs
+
+`openpile_sand_head` and `openpile_sand_springs` check every case value before
+the worker starts: diameter, embedded length, EI, gamma' and k must be finite
+and positive, phi in (0, 90) degrees, the head height above the mudline finite
+and nonnegative, scour 0 and the wall under D/2. A missing k is refused;
+openpile itself would replace it by its own phi fit (38,625.8 kN/m3 at
+phi = 39 deg, against the case's 33,930.9). Python and NumPy integers and
+floats are accepted; bool, NaN, inf, None, strings and NumPy values of any
+other dtype (np.timedelta64, np.datetime64) are refused with ValueError.
+
 ## References
 
-- Matlock, H. (1970). Correlations for design of laterally loaded piles in
-  soft clay. OTC 1204.
+- Matlock, H. (1970). Correlation for design of laterally loaded piles in
+  soft clay. OTC 1204, doi:10.4043/1204-MS.
 - Matlock, H. and Reese, L.C. (1960). Generalized solutions for laterally
   loaded piles. J. Soil Mech. Found. Div., ASCE 86(SM5).
 - Reese, L.C., Cox, W.R. and Koop, F.D. (1974). Analysis of laterally loaded

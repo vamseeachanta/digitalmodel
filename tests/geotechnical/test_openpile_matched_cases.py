@@ -302,6 +302,63 @@ def test_openpile_sand_head_accepts_numpy_scalars(tmp_path, monkeypatch):
         crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=np.bool_(True))
 
 
+def test_positive_refuses_numpy_time_spans():
+    np = pytest.importorskip("numpy")
+    for value in (np.timedelta64(100, "ns"), np.timedelta64(100), np.timedelta64(100, "s"),
+                  np.timedelta64("NaT")):
+        with pytest.raises(ValueError):
+            crosscheck._positive("x", value)
+    assert crosscheck._positive("x", np.int32(3)) == 3.0
+    assert crosscheck._positive("x", np.uint8(3)) == 3.0
+    assert crosscheck._positive("x", np.float32(0.5)) == 0.5
+
+
+def test_openpile_sand_head_refuses_time_span_load_before_the_worker(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    with pytest.raises(ValueError, match="lateral_load_kn"):
+        crosscheck.openpile_sand_head(SHEN_D3, np.timedelta64(100, "ns"), wall_m=0.04)
+    with pytest.raises(ValueError, match="depth_m"):
+        crosscheck.api_sand_curve_difference(
+            friction_angle_deg=35.0, effective_unit_weight_kn_m3=10.0, depth_m=np.timedelta64(6, "ns"),
+            diameter_m=1.0, subgrade_modulus_kn_m3=16300.0)
+    with pytest.raises(ValueError, match="diameter_m"):
+        crosscheck.LateralCase(np.timedelta64(2, "ns"), 10.0, 1.0, 10.0, 1e5, 20.0, 17.0, 0.02)
+    assert not log.exists()
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("subgrade_modulus_kn_m3", None), ("subgrade_modulus_kn_m3", math.nan), ("subgrade_modulus_kn_m3", 0.0),
+    ("ei_kn_m2", math.nan), ("ei_kn_m2", None), ("effective_unit_weight_kn_m3", math.nan),
+    ("embedded_length_m", math.nan), ("embedded_length_m", 0.0), ("head_above_mudline_m", math.nan),
+    ("head_above_mudline_m", None), ("head_above_mudline_m", -1.0), ("diameter_m", math.nan),
+    ("friction_angle_deg", math.nan), ("friction_angle_deg", 90.0), ("friction_angle_deg", None),
+])
+def test_openpile_sand_case_values_checked_before_the_worker(tmp_path, monkeypatch, field, bad):
+    from dataclasses import replace
+
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    case = replace(SHEN_D3, **{field: bad})
+    with pytest.raises(ValueError, match=field):
+        crosscheck.openpile_sand_head(case, 100.0, wall_m=0.04)
+    with pytest.raises(ValueError, match=field):
+        crosscheck.openpile_sand_springs(case, wall_m=0.04)
+    assert not log.exists()
+
+
+def test_openpile_sand_head_accepts_zero_head_and_numpy_case_values(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    np = pytest.importorskip("numpy")
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    case = replace(SHEN_D3, head_above_mudline_m=0.0, embedded_length_m=np.int32(24),
+                   subgrade_modulus_kn_m3=np.float32(33930.9))
+    crosscheck.openpile_sand_head(case, 100.0, wall_m=0.04)
+    args = json.loads(log.read_text())["args"]
+    assert (args["top_m"], args["bottom_m"]) == (0.0, -24.0)
+    assert args["k_kn_m3"] == pytest.approx(33930.9, rel=1e-7)
+
+
 @pytest.mark.parametrize("column", ["elevation_m", "deflection_m", "moment_elevation_m", "moment_kn_m"])
 def test_openpile_sand_head_refuses_missing_column(tmp_path, monkeypatch, column):
     _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": {**HEAD_REPLY, column: []}})

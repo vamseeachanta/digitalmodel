@@ -110,12 +110,25 @@ def run_gpl_worker(op: str, args: dict[str, Any], *, timeout_s: float = 900.0) -
     return reply["result"]
 
 
-def _positive(name: str, value: float) -> float:
-    # numbers.Real admits NumPy scalars such as np.int32 and np.float32; bool and np.bool_ are refused.
-    if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value) \
-            or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
+def _finite(name: str, value: float) -> float:
+    # numbers.Real admits NumPy scalars such as np.int32 and np.float32; bool and np.bool_ are refused,
+    # and so is any NumPy value whose dtype is not integer or float (np.timedelta64 is a signed integer
+    # to numbers.Real on numpy 1.26, but float() of it is a raw count in its unit).
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) \
+            or (getattr(value, "dtype", None) is not None and value.dtype.kind not in "iuf") \
+            or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite real number")
     return float(value)
+
+
+def _positive(name: str, value: float) -> float:
+    try:
+        number = _finite(name, value)
+    except ValueError:
+        raise ValueError(f"{name} must be finite and positive") from None
+    if number <= 0:
+        raise ValueError(f"{name} must be finite and positive")
+    return number
 
 
 # ---------------------------------------------------------------------------
@@ -405,7 +418,10 @@ def openpile_sand_head(case: MonopileScourCase, lateral_load_kn: float, *, wall_
     mudline and total weight gamma' + 10 kN/m3 (as ``openpile_lateral_head``),
     load at the pile head, ``case.head_above_mudline_m`` above the mudline.
     Compare with ``monopile_scour_lateral.solve_head_load``; both use
-    Euler-Bernoulli beams when ``element_type="EulerBernoulli"``.
+    Euler-Bernoulli beams when ``element_type="EulerBernoulli"``. Every case
+    value is checked before the worker starts (finite, positive; phi in
+    (0, 90); head height nonnegative), so a missing k is refused rather than
+    replaced by openpile's own phi fit.
     """
     load = _positive("lateral_load_kn", lateral_load_kn)
     args = _sand_model_args(case, wall_m, coarseness, element_type)
@@ -440,13 +456,22 @@ def _sand_model_args(case: MonopileScourCase, wall_m: float, coarseness: float,
     if case.scour_depth_m != 0:
         raise ValueError("openpile_sand_head models no scour; scour_depth_m must be 0")
     wall = _positive("wall_m", wall_m)
-    if case.diameter_m <= 2 * wall:
+    # Every case value goes to openpile, which would replace a missing k by its own phi fit.
+    diameter = _positive("diameter_m", case.diameter_m)
+    if diameter <= 2 * wall:
         raise ValueError("diameter_m must exceed twice wall_m")
-    top, bottom = round(case.head_above_mudline_m, 3), -round(case.embedded_length_m, 3)
+    head = _finite("head_above_mudline_m", case.head_above_mudline_m)
+    if head < 0:
+        raise ValueError("head_above_mudline_m must be finite and nonnegative")
+    phi = _positive("friction_angle_deg", case.friction_angle_deg)
+    if phi >= 90:
+        raise ValueError("friction_angle_deg must be in (0, 90) degrees")
+    top, bottom = round(head, 3), -round(_positive("embedded_length_m", case.embedded_length_m), 3)
     return {
-        "diameter_m": case.diameter_m, "wall_m": wall, "top_m": top, "bottom_m": bottom,
-        "ei_kn_m2": case.ei_kn_m2, "total_unit_weight_kn_m3": case.effective_unit_weight_kn_m3 + 10.0,
-        "phi_deg": case.friction_angle_deg, "k_kn_m3": case.subgrade_modulus_kn_m3,
+        "diameter_m": diameter, "wall_m": wall, "top_m": top, "bottom_m": bottom,
+        "ei_kn_m2": _positive("ei_kn_m2", case.ei_kn_m2),
+        "total_unit_weight_kn_m3": _positive("effective_unit_weight_kn_m3", case.effective_unit_weight_kn_m3) + 10.0,
+        "phi_deg": phi, "k_kn_m3": _positive("subgrade_modulus_kn_m3", case.subgrade_modulus_kn_m3),
         "coarseness": _positive("coarseness", coarseness), "element_type": element_type,
     }
 
