@@ -530,6 +530,22 @@ docs/reports/*
 !/docs/reports/modules/reservoir/changes.json
 !/docs/reports/modules/reservoir/results.json
 !/docs/reports/modules/reservoir/manifest.json
+# drilling_riser module report (#7102)
+!/docs/reports/modules/drilling_riser/
+/docs/reports/modules/drilling_riser/*
+!/docs/reports/modules/drilling_riser/README.md
+!/docs/reports/modules/drilling_riser/index.html
+!/docs/reports/modules/drilling_riser/changes.json
+!/docs/reports/modules/drilling_riser/results.json
+!/docs/reports/modules/drilling_riser/manifest.json
+# geotechnical module report (#7103)
+!/docs/reports/modules/geotechnical/
+/docs/reports/modules/geotechnical/*
+!/docs/reports/modules/geotechnical/README.md
+!/docs/reports/modules/geotechnical/index.html
+!/docs/reports/modules/geotechnical/changes.json
+!/docs/reports/modules/geotechnical/results.json
+!/docs/reports/modules/geotechnical/manifest.json
 # thermal module report (#7116)
 !/docs/reports/modules/thermal/
 /docs/reports/modules/thermal/*
@@ -979,6 +995,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
+!/scripts/reports/build_drilling_riser_module_report.py
+!/scripts/reports/build_geotechnical_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py

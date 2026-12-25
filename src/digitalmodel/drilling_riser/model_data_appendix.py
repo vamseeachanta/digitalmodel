@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from digitalmodel.common import validate
+from digitalmodel.drilling_riser.model_appendix_lumped import (
+    LumpedBodySnapshot, lumped_body_table)
 
 
 MORISON_SOURCE = (
@@ -394,6 +396,7 @@ def build_appendix(
     water_density_source: str,
     screening_limits: Mapping[str, float] | None = None,
     design_basis: Mapping[str, Mapping[str, Mapping[str, float | str | None]]] | None = None,
+    lumped_bodies: Sequence[LumpedBodySnapshot] | None = None,
 ) -> dict:
     """Return C.1-C.3, C.5, optional C.6 and Figure C-1 data as strict JSON.
 
@@ -410,6 +413,9 @@ def build_appendix(
     absolute difference is its magnitude, including when the basis is zero.
     Passing None omits C.6; an empty mapping reports missing basis evidence.
     This comparison does not establish extraction authenticity or acceptability.
+
+    Optional lumped_bodies adds C.3 "lumped_bodies" rows (see
+    model_appendix_lumped.LumpedBodySnapshot); None omits them.
     """
     limits = dict(screening_limits or {})
     _validate_inputs(model_bytes, water_density_kg_m3, water_density_source, limits)
@@ -421,6 +427,10 @@ def build_appendix(
     transitions = [_transition(a, b, limits) for a, b in zip(merged, merged[1:])]
     tables = _tables(sections, transitions, loading, digest)
     tables["C.5"] = _discretisation_table(sections, digest)
+    if lumped_bodies is not None:
+        tables["C.3"]["lumped_bodies"] = lumped_body_table(
+            lumped_bodies, digest, water_density_kg_m3,
+            sections[0]["top_elevation_m"], sections[-1]["bottom_elevation_m"])
     if design_basis is not None:
         tables["C.6"] = _reconciliation_table(sections, design_basis, digest)
     figures = {"C-1": _step_profile(merged, transitions, digest)}
@@ -434,7 +444,8 @@ def build_appendix(
         "not_evaluated": [
             "Solved-model extraction and snapshot authenticity",
             "Axial loading, non-circular or partially submerged components",
-            "Lumped bodies (C.3) and special components (C.4)",
+            *(["Lumped bodies (C.3)"] if lumped_bodies is None else []),
+            "Special components (C.4)",
             "Node positions and target-segment rules (C.5 uses supplied lengths)",
             *(["Shared model-to-basis reconciliation (C.6)"]
               if design_basis is None else []),
