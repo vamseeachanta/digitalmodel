@@ -48,5 +48,10 @@
     "change": "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman and Sumer 2016): API inventory, the published worked example of pages 29 to 31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), current alone (Se = 0.6 D) and waves alone (the fit reduces to S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect.",
     "date": "2026-12-25",
     "revision": "J"
+  },
+  {
+    "change": "Adds monopile_scour_lateral (API sand p-y chain with scour, benchmark Shen et al. 2023) and the post-scour stress of scour.post_scour_vertical_stress_kpa: API inventory, the Reese, Cox and Koop (1974) coefficients at phi 30 with k0 = 0 by hand (C1 = 3 sqrt(3) tan 15, C2 = 8/3, C3 = 80/3) and at the Shen inputs, the general-scour equivalent depths of the Shen D = 3 m pile, and the local-scour Boussinesq stress against its far-field point-deficit limit at 200 m. Fix F26: reese_sand_coefficients read a boolean as a number (True as 1 degree or k0 1) and raised TypeError for text; both are now ValueError. The p-y solve against the published response is not compared here.",
+    "date": "2026-12-25",
+    "revision": "K"
   }
 ]
