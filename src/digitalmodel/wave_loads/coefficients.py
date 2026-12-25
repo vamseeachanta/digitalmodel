@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from digitalmodel.current_loads.codes import dnv_cd_steady
 from digitalmodel.wave_loads.sources import MissingCodeValue, load_register
+from digitalmodel.wave_loads.theory import _positive, _real
 
 __all__ = ["Coefficients", "keulegan_carpenter", "dnv_wake_amplification", "dnv_cm", "dnv_coefficients",
            "api_coefficients", "iso_coefficients"]
@@ -31,9 +32,22 @@ class Coefficients:
 
 
 def keulegan_carpenter(u_max: float, period: float, diameter: float) -> float:
-    if diameter <= 0 or period <= 0 or u_max < 0:
+    """KC = u_m T / D; finite real inputs only, a bool is refused (#6378, #7121)."""
+    u_max = _real(u_max, "u_max")
+    period, diameter = _positive(period, "period"), _positive(diameter, "diameter")
+    if u_max < 0:
         raise ValueError("u_max >= 0, period > 0, diameter > 0")
     return u_max * period / diameter
+
+
+def _check_kc(kc: float) -> float:
+    try:
+        kc = _real(kc, "kc")
+    except ValueError as exc:
+        raise ValueError(f"kc must be finite and >= 0, got {kc!r}") from exc
+    if kc < 0:
+        raise ValueError(f"kc must be finite and >= 0, got {kc}")
+    return kc
 
 
 def _check_cds(cds: float) -> None:
@@ -47,8 +61,7 @@ def _c_pi(cds: float) -> float:
 
 def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = None) -> float:
     """DNV-RP-C205 wake amplification factor psi(KC) (register ``dnv.cd.wake_amplification``)."""
-    if kc < 0 or not math.isfinite(kc):
-        raise ValueError("kc must be finite and >= 0")
+    kc = _check_kc(kc)
     _check_cds(cds)
     cp = _c_pi(cds)
     if kc >= 12.0:
@@ -56,7 +69,12 @@ def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = No
             raise MissingCodeValue(
                 "dnv.cd.wake_amplification_high_kc: psi for KC >= 12 is read from a figure in "
                 "DNV-RP-C205 Sec. 6.7.2; pass psi_high_kc")
-        return float(psi_high_kc)
+        # A zero, negative or non-finite psi gave a zero or negative Cd (#7121).
+        try:
+            psi = _positive(psi_high_kc, "psi_high_kc")
+        except ValueError as exc:
+            raise ValueError(f"psi_high_kc must be finite and > 0, got {psi_high_kc!r}") from exc
+        return psi
     if kc >= 2.0:
         return cp + 0.10 * (kc - 12.0)
     if kc >= 0.75:
@@ -66,8 +84,7 @@ def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = No
 
 def dnv_cm(kc: float, cds: float) -> float:
     """DNV-RP-C205 inertia coefficient by KC and C_DS (register ``dnv.cm.kc``)."""
-    if kc < 0 or not math.isfinite(kc):
-        raise ValueError(f"kc must be finite and >= 0, got {kc}")
+    kc = _check_kc(kc)
     _check_cds(cds)
     if kc < 3.0:
         return 2.0
