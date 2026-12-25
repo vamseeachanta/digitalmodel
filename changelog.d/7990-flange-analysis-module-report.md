@@ -1,0 +1,1 @@
+- Add the `structural/flange_analysis` module report on the PVEng (2008) integral flange; the rating now refuses a boolean temperature, numbers too large for a float and a non-mapping input with ValueError (#7990).
