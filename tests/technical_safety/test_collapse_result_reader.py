@@ -121,3 +121,32 @@ def test_json_constants_nan_are_refused(tmp_path):
     path.write_text('{"schema": "%s", "member_uc": {"M1": NaN}}' % SCHEMA, encoding="utf-8")
     with pytest.raises(ValueError, match="NaN"):
         read_collapse_result(path)
+
+
+def test_reader_summarises_the_tension_section():
+    doc = {"schema": SCHEMA, "pile_axial_tension_kn": {"B1": 400.0, "B2": 900.0}}
+    r = read_collapse_result(doc, pile_tension_capacities={"B1": 1200.0, "B2": 1350.0},
+                             required_tension_fos=1.5, required_tension_fos_source=SOURCE)
+    assert r.tension_piles.governing_id == "B2"
+    assert r.tension_piles.governing_fos == pytest.approx(1.5)
+    assert r.tension_piles.status == "meets_required"
+    assert "pile_axial_tension_kn" not in r.not_evaluated
+    assert "pile_axial_compression_kn" in r.not_evaluated
+
+
+def test_reader_tension_section_without_capacities_is_not_evaluated():
+    r = read_collapse_result({"schema": SCHEMA, "pile_axial_tension_kn": {"B1": 400.0}})
+    assert r.tension_piles is None
+    assert "pile_axial_tension_kn" in r.not_evaluated
+    assert "no pile tension capacities" in r.notes["pile_axial_tension_kn"]
+
+
+def test_reader_absent_tension_section_is_named():
+    r = read_collapse_result({"schema": SCHEMA, "member_uc": {"M1": 0.5}})
+    assert r.notes["pile_axial_tension_kn"] == "section absent from the document"
+
+
+def test_reader_tension_capacities_without_required_fos_are_refused():
+    with pytest.raises(ValueError, match="required_tension_fos"):
+        read_collapse_result({"schema": SCHEMA, "pile_axial_tension_kn": {"B1": 400.0}},
+                             pile_tension_capacities={"B1": 1200.0})
