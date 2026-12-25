@@ -63,6 +63,18 @@ SOURCES = {
         "scripts/capabilities/build_viv_explorer.py",
         "Synthetic member screening; source status is not a fatigue qualification.",
     ),
+    "sloshing_master_curve": (
+        "structural/sloshing-explorer.json",
+        "scripts/capabilities/build_sloshing_explorer.py",
+        "Linear first-mode curves; horizontal-cylinder and elliptical use the "
+        "equivalent-rectangle method; Omega1 rounded to 4 decimals.",
+    ),
+    "sloshing_resonance_screen": (
+        "structural/sloshing-explorer.json",
+        "scripts/capabilities/build_sloshing_explorer.py",
+        "One synthetic upright-cylinder ballast tank against one roll period; "
+        "periods rounded to 0.01 s; flags use unrounded periods.",
+    ),
     "pore_pressure": (
         "structural/pore-pressure-explorer.json",
         "scripts/capabilities/build_pore_pressure_explorer.py",

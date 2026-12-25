@@ -300,6 +300,53 @@ def casing_design_profile_rows(doc: dict | None = None) -> list[dict]:
             for i in range(len(columns["depth_ft"]))]
 
 
+def sloshing_master_curve_rows(doc: dict | None = None) -> list[dict]:
+    """shapes[].curve [[x, Omega1]] -> one row per (shape, fill ratio).
+
+    Omega1 = omega_1 * sqrt(Lc / g) is dimensionless; the fill-ratio basis and the
+    characteristic length Lc differ per shape and are kept as text columns.
+    Domain: key, ratio and lc non-empty text; each curve a non-empty list of
+    [x, Omega1] pairs, both positive. Values are copied, not solved.
+    """
+    doc = _load("structural/sloshing-explorer.json") if doc is None else doc
+    out: list[dict] = []
+    for s in doc["shapes"]:
+        base = {"shape": _text("key", s["key"]),
+                "fill_ratio_basis": _text("ratio", s["ratio"]),
+                "characteristic_length": _text("lc", s["lc"])}
+        if not s["curve"]:
+            raise ValueError(f"{base['shape']} curve is empty")
+        for point in s["curve"]:
+            if len(point) != 2:
+                raise ValueError(f"curve point must be [x, Omega1], got {point!r}")
+            out.append({**base, "fill_ratio": positive("fill_ratio", point[0]),
+                        "omega1": positive("omega1", point[1])})
+    return out
+
+
+def sloshing_resonance_rows(doc: dict | None = None) -> list[dict]:
+    """resonance[] -> one row per fill depth of the upright-cylinder roll screen.
+
+    Domain: fill depth, first-mode period, roll period, cylinder diameter and tank
+    height positive; fill percent and tolerance non-negative; resonant a Python
+    bool; at least one point. The flag is the generator's own resonance_check
+    result on the unrounded period and is copied, not re-derived.
+    """
+    doc = _load("structural/sloshing-explorer.json") if doc is None else doc
+    meta = doc["meta"]
+    screen = {"roll_period_s": positive("roll_t", meta["roll_t"]),
+              "tolerance_fraction": non_negative("tol", meta["tol"]),
+              "cylinder_diameter_m": positive("cyl_d", meta["cyl_d"]),
+              "tank_height_m": positive("tank_h", meta["tank_h"])}
+    if not doc["resonance"]:
+        raise ValueError("resonance screen is empty")
+    return [{"fill_depth_m": positive("h", p["h"]),
+             "fill_pct": non_negative("fillpct", p["fillpct"]),
+             "first_mode_period_s": positive("cyl", p["cyl"]),
+             "resonant": _flag("resonant", p["resonant"]), **screen}
+            for p in doc["resonance"]]
+
+
 #: dataset id -> {table name: builder}. Grouped per the epic's decision 1 — one dataset
 #: per coherent projection, several capabilities to a dataset.
 DATASETS = {
@@ -316,6 +363,8 @@ DATASETS = {
     "digitalmodel-hydro": {
         "ship_resistance": ship_resistance_rows,
         "viv": viv_rows,
+        "sloshing_master_curve": sloshing_master_curve_rows,
+        "sloshing_resonance_screen": sloshing_resonance_rows,
     },
     "digitalmodel-well": {
         "pore_pressure": pore_pressure_rows,
