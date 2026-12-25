@@ -43,5 +43,15 @@
     "change": "Fix F10: network_system_curve built a curve from an empty pipe list, a non-Pipe item, a source or sink that no pipe connects, an unhashable node, fluid=None or an unknown friction method, and the error came only from head(), for some inputs as TypeError or AttributeError. Each is now refused with ValueError when the curve is built. No reported value changes.",
     "date": "2026-12-25",
     "revision": "I"
+  },
+  {
+    "change": "Fix F11: npsh_available, check_suction and total_dynamic_head raised OverflowError for an integer too large for a float (an elevation, height or pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned inf heads for a subnormal density. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit c0011916 (the merge of #7950), which holds the bound bytes. Revision J named branch commit 6452089, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "K"
   }
 ]
