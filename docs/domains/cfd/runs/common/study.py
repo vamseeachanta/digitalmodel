@@ -51,7 +51,8 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     uncertainty is claimed ("undefined"). When the observed order exceeds the
     scheme's order, the order used for the GCI is capped at ``p_theory`` so
     that the uncertainty is not understated. A fine value of 0 leaves the
-    percentages (``change_fine_pct``, ``U_fine_pct``) as None.
+    percentages (``change_fine_pct``, ``U_fine_pct``) as None, except "no
+    change", which gives ``U_fine_pct`` 0.0.
 
     Raises ``ValueError`` unless the spacings are finite with
     h_coarse > h_medium > h_fine > 0 and both refinement ratios are finite.

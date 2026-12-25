@@ -1,0 +1,738 @@
+{
+ "Nc": 9.0,
+ "profile_layer_m": 1.0,
+ "cells_refined_total": 116960,
+ "cells_base_total": 30016,
+ "violations_total": 0,
+ "build_seconds": {
+  "base": 0.46655209304299206,
+  "refined": 4.662506466032937
+ },
+ "tables": {
+  "uniform_plugged": {
+   "function": "digitalmodel.geotechnical.pile_capacity.alpha_method_capacity",
+   "fixed": {
+    "tip": "plugged"
+   },
+   "base": {
+    "axes": {
+     "D": 8,
+     "L": 7,
+     "Su": 8,
+     "sigma_v": 9
+    },
+    "cells": 4032,
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0": 0,
+     "alpha > 0": 0,
+     "f <= Su": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "D": 8,
+     "L": 7,
+     "Su": 21,
+     "sigma_v": 17
+    },
+    "axis_ranges": {
+     "D": [
+      0.3,
+      3.0
+     ],
+     "L": [
+      10.0,
+      100.0
+     ],
+     "Su": [
+      10.0,
+      200.0
+     ],
+     "sigma_v": [
+      10.0,
+      500.0
+     ]
+    },
+    "cells": 19992,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 19992,
+     "alpha <= 1.0": 19992,
+     "alpha > 0": 19992,
+     "f <= Su": 19992,
+     "Q non-decreasing in L": 17136,
+     "Q non-decreasing in Su": 19040,
+     "Q non-decreasing in D": 17493,
+     "capacity >= 0": 19992,
+     "total = shaft + tip": 19992
+    },
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0": 0,
+     "alpha > 0": 0,
+     "f <= Su": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    },
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 4118042,
+     "meta": 1534,
+     "parquet": 215633
+    }
+   },
+   "flag_counts": {
+    "alpha_capped": 8008,
+    "psi_above_1": 5488,
+    "tip_basis": 19992
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 51.67970899492502,
+    "direct_call_us": 2.3896810016594827,
+    "rel_error_Q_median_all": 0.001165001527554363,
+    "rel_error_Q_p99_all": 0.016985003327529818,
+    "rel_error_Q_max_all": 0.035393677498015245,
+    "trusted_points": 798,
+    "rel_error_Q_median_trusted": 0.0009768587052032785,
+    "rel_error_Q_p99_trusted": 0.006282174956299276,
+    "rel_error_Q_max_trusted": 0.012728215108071707,
+    "flag_boundary_points": 202,
+    "rel_error_Q_max_at_flag_boundary": 0.035393677498015245
+   }
+  },
+  "uniform_open_lower_bound": {
+   "function": "digitalmodel.geotechnical.pile_capacity.alpha_method_capacity",
+   "fixed": {
+    "tip": "open_lower_bound"
+   },
+   "base": {
+    "axes": {
+     "D": 8,
+     "L": 7,
+     "Su": 8,
+     "sigma_v": 9
+    },
+    "cells": 4032,
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0": 0,
+     "alpha > 0": 0,
+     "f <= Su": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "D": 12,
+     "L": 9,
+     "Su": 15,
+     "sigma_v": 12
+    },
+    "axis_ranges": {
+     "D": [
+      0.3,
+      3.0
+     ],
+     "L": [
+      10.0,
+      100.0
+     ],
+     "Su": [
+      10.0,
+      200.0
+     ],
+     "sigma_v": [
+      10.0,
+      500.0
+     ]
+    },
+    "cells": 19440,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 19440,
+     "alpha <= 1.0": 19440,
+     "alpha > 0": 19440,
+     "f <= Su": 19440,
+     "Q non-decreasing in L": 17280,
+     "Q non-decreasing in Su": 18144,
+     "Q non-decreasing in D": 17820,
+     "capacity >= 0": 19440,
+     "total = shaft + tip": 19440
+    },
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0": 0,
+     "alpha > 0": 0,
+     "f <= Su": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    },
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 4738669,
+     "meta": 1427,
+     "parquet": 250437
+    }
+   },
+   "flag_counts": {
+    "alpha_capped": 5184,
+    "psi_above_1": 8100,
+    "tip_is_shaft": 720,
+    "tip_basis": 19440
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 78.45993299270049,
+    "direct_call_us": 4.36374603305012,
+    "rel_error_Q_median_all": 0.0017947049886564072,
+    "rel_error_Q_p99_all": 0.03640360915128478,
+    "rel_error_Q_max_all": 0.05096960472698701,
+    "trusted_points": 705,
+    "rel_error_Q_median_trusted": 0.0011931195553451857,
+    "rel_error_Q_p99_trusted": 0.007744172561584389,
+    "rel_error_Q_max_trusted": 0.012302587157124532,
+    "flag_boundary_points": 295,
+    "rel_error_Q_max_at_flag_boundary": 0.05096960472698701
+   }
+  },
+  "uniform_wall": {
+   "function": "digitalmodel.geotechnical.pile_capacity.alpha_method_capacity",
+   "fixed": {
+    "tip": "wall"
+   },
+   "base": {
+    "axes": {
+     "D": 8,
+     "L": 7,
+     "Su": 8,
+     "sigma_v": 9,
+     "t_D": 5
+    },
+    "cells": 20160,
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0": 0,
+     "alpha > 0": 0,
+     "f <= Su": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "D": 12,
+     "L": 9,
+     "Su": 12,
+     "sigma_v": 9,
+     "t_D": 5
+    },
+    "axis_ranges": {
+     "D": [
+      0.3,
+      3.0
+     ],
+     "L": [
+      10.0,
+      100.0
+     ],
+     "Su": [
+      10.0,
+      200.0
+     ],
+     "sigma_v": [
+      10.0,
+      500.0
+     ],
+     "t_D": [
+      0.005,
+      0.08
+     ]
+    },
+    "cells": 58320,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 58320,
+     "alpha <= 1.0": 58320,
+     "alpha > 0": 58320,
+     "f <= Su": 58320,
+     "Q non-decreasing in L": 51840,
+     "Q non-decreasing in Su": 53460,
+     "Q non-decreasing in D": 53460,
+     "capacity >= 0": 58320,
+     "total = shaft + tip": 58320
+    },
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0": 0,
+     "alpha > 0": 0,
+     "f <= Su": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    },
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 10416770,
+     "meta": 1323,
+     "parquet": 202744
+    }
+   },
+   "flag_counts": {
+    "alpha_capped": 23220,
+    "psi_above_1": 16200,
+    "unplugged": 1210,
+    "tip_basis": 58320
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 94.16919498471543,
+    "direct_call_us": 4.654530028346926,
+    "rel_error_Q_median_all": 0.004735325838047713,
+    "rel_error_Q_p99_all": 0.05197878733559677,
+    "rel_error_Q_max_all": 0.0624063523137674,
+    "trusted_points": 590,
+    "rel_error_Q_median_trusted": 0.0036547605893145164,
+    "rel_error_Q_p99_trusted": 0.014342187066690078,
+    "rel_error_Q_max_trusted": 0.015488183678881468,
+    "flag_boundary_points": 410,
+    "rel_error_Q_max_at_flag_boundary": 0.0624063523137674
+   }
+  },
+  "profile_plugged": {
+   "function": "digitalmodel.geotechnical.pile_capacity.alpha_method_capacity_multilayer",
+   "fixed": {},
+   "base": {
+    "axes": {
+     "D": 4,
+     "L": 7,
+     "su0": 4,
+     "k": 4,
+     "gamma": 4
+    },
+    "cells": 1792,
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0 (every layer)": 0,
+     "alpha > 0 (every layer)": 0,
+     "f <= Su (every layer)": 0,
+     "f <= Su (tip layer)": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in su0": 0,
+     "Q non-decreasing in k": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "D": 4,
+     "L": 14,
+     "su0": 7,
+     "k": 7,
+     "gamma": 7
+    },
+    "axis_ranges": {
+     "D": [
+      0.5,
+      3.0
+     ],
+     "L": [
+      10.0,
+      100.0
+     ],
+     "su0": [
+      0.0,
+      20.0
+     ],
+     "k": [
+      0.5,
+      2.0
+     ],
+     "gamma": [
+      4.0,
+      10.0
+     ]
+    },
+    "cells": 19208,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 19208,
+     "alpha <= 1.0 (every layer)": 19208,
+     "alpha > 0 (every layer)": 19208,
+     "f <= Su (every layer)": 19208,
+     "f <= Su (tip layer)": 19208,
+     "Q non-decreasing in L": 17836,
+     "Q non-decreasing in su0": 16464,
+     "Q non-decreasing in k": 16464,
+     "Q non-decreasing in D": 14406,
+     "capacity >= 0": 19208,
+     "total = shaft + tip": 19208
+    },
+    "violations": {
+     "no NaN": 0,
+     "alpha <= 1.0 (every layer)": 0,
+     "alpha > 0 (every layer)": 0,
+     "f <= Su (every layer)": 0,
+     "f <= Su (tip layer)": 0,
+     "Q non-decreasing in L": 0,
+     "Q non-decreasing in su0": 0,
+     "Q non-decreasing in k": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
+     "total = shaft + tip": 0
+    },
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 4003312,
+     "meta": 1212,
+     "parquet": 496760
+    }
+   },
+   "flag_counts": {
+    "any_layer_capped": 11024,
+    "tip_psi_above_1": 4,
+    "tip_basis": 19208
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 75.73067100020126,
+    "direct_call_us": 113.35113900713623,
+    "rel_error_Q_median_all": 0.009417092065627547,
+    "rel_error_Q_p99_all": 0.03373303555285642,
+    "rel_error_Q_max_all": 0.04760309862653922,
+    "trusted_points": 642,
+    "rel_error_Q_median_trusted": 0.010450227443706382,
+    "rel_error_Q_p99_trusted": 0.03373303555285642,
+    "rel_error_Q_max_trusted": 0.04760309862653922,
+    "flag_boundary_points": 358,
+    "rel_error_Q_max_at_flag_boundary": 0.044901307153519664
+   }
+  }
+ },
+ "cross_table": {
+  "pairs": 30240,
+  "below_lower_bound": 0,
+  "above_plugged": 0
+ },
+ "deckhand": {
+  "source": "Deckhand MCP tool pile_axial_capacity_clay (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of alpha_method_capacity and tip_resistance), called on 23 Dec 2026 at 12 nodes of the uniform tables (cell 5 recalled with tip plugged on 23 Dec 2026; the earlier closed call at that node is kept under equivalences). Values are the tool's own output, copied unrounded. Nc is the default 9.",
+  "cells": [
+   {
+    "table": "uniform_plugged",
+    "inputs": {
+     "D": 1.0,
+     "L": 40.0,
+     "Su": 40.0,
+     "sigma_v": 100.0
+    },
+    "tool_Q_kn": 4256.5786451415215,
+    "table_Q_kn": 4256.5786451415215,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_plugged",
+    "inputs": {
+     "D": 0.3,
+     "L": 10.0,
+     "Su": 10.0,
+     "sigma_v": 500.0
+    },
+    "tool_Q_kn": 100.60950473121312,
+    "table_Q_kn": 100.60950473121312,
+    "max_rel_diff": 1.3961282552377576e-16,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_plugged",
+    "inputs": {
+     "D": 3.0,
+     "L": 100.0,
+     "Su": 200.0,
+     "sigma_v": 10.0
+    },
+    "tool_Q_kn": 57290.47361261718,
+    "table_Q_kn": 57290.47361261718,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_plugged",
+    "inputs": {
+     "D": 2.0,
+     "L": 60.0,
+     "Su": 150.0,
+     "sigma_v": 75.0
+    },
+    "tool_Q_kn": 28016.936087665774,
+    "table_Q_kn": 28016.936087665774,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_plugged",
+    "inputs": {
+     "D": 0.75,
+     "L": 80.0,
+     "Su": 60.0,
+     "sigma_v": 250.0
+    },
+    "tool_Q_kn": 11548.29824505523,
+    "table_Q_kn": 11548.29824505523,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_open_lower_bound",
+    "inputs": {
+     "D": 0.5,
+     "L": 20.0,
+     "Su": 25.0,
+     "sigma_v": 100.0
+    },
+    "tool_Q_kn": 829.5768100885548,
+    "table_Q_kn": 829.5768100885548,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "table_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_open_lower_bound",
+    "inputs": {
+     "D": 3.0,
+     "L": 10.0,
+     "Su": 10.0,
+     "sigma_v": 10.0
+    },
+    "tool_Q_kn": 942.4777960769379,
+    "table_Q_kn": 942.4777960769379,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "table_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_open_lower_bound",
+    "inputs": {
+     "D": 3.0,
+     "L": 20.0,
+     "Su": 10.0,
+     "sigma_v": 40.0
+    },
+    "tool_Q_kn": 2521.128104505809,
+    "table_Q_kn": 2521.128104505809,
+    "max_rel_diff": 1.78704416670433e-16,
+    "tool_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "table_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_wall",
+    "inputs": {
+     "D": 3.0,
+     "L": 10.0,
+     "Su": 10.0,
+     "sigma_v": 10.0,
+     "t_D": 0.01
+    },
+    "tool_Q_kn": 958.2454496053051,
+    "table_Q_kn": 958.2454496053051,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "unplugged",
+    "table_tip_basis": "unplugged",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_wall",
+    "inputs": {
+     "D": 1.0,
+     "L": 40.0,
+     "Su": 40.0,
+     "sigma_v": 100.0,
+     "t_D": 0.02
+    },
+    "tool_Q_kn": 4256.5786451415215,
+    "table_Q_kn": 4256.5786451415215,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged",
+    "table_tip_basis": "plugged",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_wall",
+    "inputs": {
+     "D": 2.5,
+     "L": 30.0,
+     "Su": 100.0,
+     "sigma_v": 100.0,
+     "t_D": 0.08
+    },
+    "tool_Q_kn": 16198.83712007237,
+    "table_Q_kn": 16198.83712007237,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged",
+    "table_tip_basis": "plugged",
+    "tip_basis_match": true
+   },
+   {
+    "table": "uniform_wall",
+    "inputs": {
+     "D": 1.5,
+     "L": 20.0,
+     "Su": 15.0,
+     "sigma_v": 20.0,
+     "t_D": 0.005
+    },
+    "tool_Q_kn": 1054.774406037373,
+    "table_Q_kn": 1054.774406037373,
+    "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged",
+    "table_tip_basis": "plugged",
+    "tip_basis_match": true
+   }
+  ],
+  "max_rel_diff": 1.78704416670433e-16,
+  "tip_basis_matches": 12,
+  "all_tip_basis_match": true,
+  "equivalences": [
+   {
+    "what": "closed and plugged tip give the same numbers (both use q on the full end area); a closed call is not a node of the plugged table",
+    "inputs": {
+     "D": 0.75,
+     "L": 80.0,
+     "Su": 60.0,
+     "sigma_v": 250.0
+    },
+    "bases": [
+     "closed (stated by the caller)",
+     "plugged (stated by the caller)"
+    ],
+    "max_rel_diff": 0.0
+   }
+  ]
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 plugged, 0.25 < psi <= 1",
+   "table": "uniform_plugged",
+   "inputs": {
+    "D": 1.0,
+    "L": 40.0,
+    "Su": 40.0,
+    "sigma_v": 100.0
+   },
+   "hand_Q_kn": 4256.58,
+   "table_Q_kn": 4256.5786451415215,
+   "rel_diff": 3.182974308969995e-07
+  },
+  {
+   "cell": "H2 plugged, alpha capped",
+   "table": "uniform_plugged",
+   "inputs": {
+    "D": 0.3,
+    "L": 10.0,
+    "Su": 10.0,
+    "sigma_v": 500.0
+   },
+   "hand_Q_kn": 100.6095,
+   "table_Q_kn": 100.60950473121312,
+   "rel_diff": 4.7025510755813994e-08
+  },
+  {
+   "cell": "H3 plugged, psi > 1",
+   "table": "uniform_plugged",
+   "inputs": {
+    "D": 2.0,
+    "L": 60.0,
+    "Su": 150.0,
+    "sigma_v": 75.0
+   },
+   "hand_Q_kn": 28016.9,
+   "table_Q_kn": 28016.936087665774,
+   "rel_diff": 1.28806776525442e-06
+  },
+  {
+   "cell": "H4 open, lower bound = shaft",
+   "table": "uniform_open_lower_bound",
+   "inputs": {
+    "D": 3.0,
+    "L": 10.0,
+    "Su": 10.0,
+    "sigma_v": 10.0
+   },
+   "hand_Q_kn": 942.478,
+   "table_Q_kn": 942.4777960769379,
+   "rel_diff": 2.1636904206910745e-07
+  },
+  {
+   "cell": "H5 wall t/D 0.01, unplugged",
+   "table": "uniform_wall",
+   "inputs": {
+    "D": 3.0,
+    "L": 10.0,
+    "Su": 10.0,
+    "sigma_v": 10.0,
+    "t_D": 0.01
+   },
+   "hand_Q_kn": 958.245,
+   "table_Q_kn": 958.2454496053051,
+   "rel_diff": 4.6919660953834383e-07
+  },
+  {
+   "cell": "H6 profile su0 10, k 2, gamma' 8",
+   "table": "profile_plugged",
+   "inputs": {
+    "D": 1.0,
+    "L": 10.0,
+    "su0": 10.0,
+    "k": 2.0,
+    "gamma": 8.0
+   },
+   "hand_Q_kn": 644.94,
+   "table_Q_kn": 644.9399988022349,
+   "rel_diff": 1.857173049569099e-09
+  }
+ ],
+ "chart": {
+  "path": "pile_clay_alpha_and_tip.png",
+  "bytes": 68684
+ }
+}

@@ -28,6 +28,8 @@ import math
 import numbers
 from dataclasses import dataclass
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 G_M_S2 = 9.81  # matches 50 t = 490.5 kN in the reference case of #5102
@@ -134,7 +136,9 @@ def lift_dynamic_factor(
 
     Give exactly one of ``dynamic_factor`` (the project's own value) and
     ``lift_location`` ("onshore", "inshore" or "offshore"), which takes the factor
-    from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load.
+    from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load. A given
+    ``dynamic_factor`` is a finite real number of at least 1.0; booleans and
+    text are refused, NumPy numbers are accepted.
     """
     _positive(static_hook_load_t, "static_hook_load_t")
     if (dynamic_factor is None) == (lift_location is None):
@@ -143,6 +147,9 @@ def lift_dynamic_factor(
             "offshore) for DNVGL-ST-N001 (2016) Table 16-1; no factor is assumed"
         )
     if dynamic_factor is not None:
+        # Booleans and text are refused, not read as 1 or parsed (#6350).
+        if not _is_number(dynamic_factor):
+            raise ValueError(f"the lift dynamic factor must be a number, got {dynamic_factor!r}")
         factor = float(dynamic_factor)
         if not (math.isfinite(factor) and factor >= 1.0):
             raise ValueError(f"the lift dynamic factor must be at least 1.0, got {dynamic_factor!r}")
@@ -220,7 +227,8 @@ def dnv_273_load_factors(
 ) -> list[LoadFactor]:
     """2.7-3 factors from unit weight to the in-line padeye load, 3.5.1 and 3.5.4.
 
-    ``sling_angle_deg`` is from vertical, at most 60 degrees.
+    ``sling_angle_deg`` is from vertical, a real number from 0 to 60 degrees;
+    booleans and text are refused.
     """
     _positive(gross_mass_t, "gross_mass_t")
     if operational_class not in _DNV_273_DF:
@@ -229,8 +237,7 @@ def dnv_273_load_factors(
     design = constant if gross_mass_t >= 50.0 else 1.4 + slope * math.sqrt(50.0 / gross_mass_t)
     factors = [LoadFactor("design", design, f"DNV 2.7-3 (2011-05) Table 3-4, {operational_class}")]
     clause = "DNV 2.7-3 (2011-05) 3.5.4"
-    if isinstance(legs, bool) or not isinstance(legs, numbers.Integral) \
-            or legs not in (1, 2, 3, 4):
+    if not _is_number(legs, numbers.Integral) or legs not in (1, 2, 3, 4):
         raise ValueError("num_slings must be an integer from 1 to 4")
     legs = int(legs)
     if legs == 1:
@@ -247,7 +254,8 @@ def dnv_273_load_factors(
     _positive(most_loaded_share, "most_loaded_share")
     if not 1.0 / legs - 1e-9 <= most_loaded_share <= 1.0:
         raise ValueError("most_loaded_share must be between 1/num_slings and 1")
-    if not math.isfinite(sling_angle_deg) or not 0.0 <= sling_angle_deg <= 60.0:
+    if not _is_number(sling_angle_deg) or not math.isfinite(sling_angle_deg) \
+            or not 0.0 <= sling_angle_deg <= 60.0:
         raise ValueError("sling_angle_deg must be from 0 to 60 degrees from vertical")
     return [
         *factors,
@@ -335,10 +343,18 @@ def _result(name: str, demand: float, limit: float, utilization: float, clause: 
             "utilization": utilization, "passes": within_limit(utilization, 1.0), "clause": clause}
 
 
+def _is_number(value: object, kind: type = numbers.Real) -> bool:
+    """True for a real number (or integer, with ``kind=numbers.Integral``).
+
+    numbers.Real covers NumPy integers and floats; bool and numpy.bool_ are refused.
+    numpy.timedelta64 is refused too: it subclasses numpy.signedinteger, so NumPy
+    registers it as numbers.Integral, but it is a duration, not a count or a load.
+    """
+    return isinstance(value, kind) and not isinstance(value, (bool, np.timedelta64))
+
+
 def _positive(value: float, name: str) -> float:
-    # numbers.Real covers NumPy integers and floats; bool and numpy.bool_ are refused.
-    if isinstance(value, bool) or not isinstance(value, numbers.Real) \
-            or not math.isfinite(value) or value <= 0.0:
+    if not _is_number(value) or not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and positive")
     return float(value)
 

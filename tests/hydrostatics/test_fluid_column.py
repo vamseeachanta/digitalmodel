@@ -110,10 +110,15 @@ class TestSeabedPressure:
             None,
             np.array([np.nan, None], dtype=object),
             _nested_object(101325.0),  # review round 4: nested cells refused
+            # Issue #6674: text and time dtypes are not real numbers.
+            "100",
+            np.array([101325], dtype="timedelta64[s]"),
+            np.array([np.timedelta64("NaT", "s")]),
         ],
         ids=[
             "nan", "inf", "-inf", "float32-nan", "array-with-nan",
             "nonnumeric-text", "none", "object-nan-none", "nested-object-real",
+            "numeric-text", "timedelta64", "nat",
         ],
     )
     def test_non_finite_surface_pressure_refused(self, surface):

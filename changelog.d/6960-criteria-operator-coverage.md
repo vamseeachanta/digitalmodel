@@ -1,0 +1,1 @@
+- Criterion-operator coverage register for the CalculiX, GHS and OrcaWave adapters (`docs/standards/analysis-criteria-operator-coverage.yml`), with a test that checks its module paths, lines and classes (#6960).

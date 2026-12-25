@@ -76,12 +76,30 @@ The paper quotes surge, heave and pitch frequencies to one or two significant
 figures. The computed frequencies lie inside the rounding band of each quoted
 value: surge 0.0088 Hz, heave 0.0579 Hz and pitch 0.0393 Hz.
 
+## OpenFAST free decays
+
+| Mode | Initial offset | OpenFAST decay | Cycles | Difference from linearisation |
+|---|---|---|---|---|
+| Surge | 5 m | 113.3 s | 4 | +6.0 % |
+| Heave | 2 m | 17.35 s | 33 | +0.36 % |
+| Pitch | 2 deg | 25.96 s | 22 | +2.0 % |
+| Yaw | 5 deg | 81.0 s | 6 | +0.95 % |
+
+Table 3. Damped free-decay periods from OpenFAST v5.0.0 on the r-test case
+`5MW_OC4Semi_WSt_WavesWN` (MoorDyn) at the `basis.yml` commit, in still water
+with no wind and the rotor parked, 600 s per run. Each period is the mean
+zero-up-crossing interval about the record mean.
+
+`scripts/fowt/run_oc4_openfast_decay.py --fst <case .fst>` writes
+`openfast_decay.json`. The time-domain surge period lies within 0.4 % of this
+model's frequency-dependent value, 113.7 s, and 6.0 % above the linearisation
+period; the cause of that difference is not established.
+
 ## Not established
 
 - That the generated model loads and solves in OrcaFlex. No licensed load has
   been performed.
-- Time-domain decay periods and damping, including the surge added-mass
-  question above.
+- Damping ratios from the decays, and decays in OrcaFlex.
 - Wave response. As in the IEA case, the VesselType carries no load RAOs.
 - Any line utilisation, because the report publishes no breaking load.
 
