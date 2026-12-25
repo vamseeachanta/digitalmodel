@@ -33,5 +33,15 @@
     "change": "Adds the cost-driver sweep: two lever changes on the synthetic project (substructure CAPEX -25 %, capacity factor 0.45), each worked by hand (H14). apply_change copied the project without validation, so a capacity factor of 1.5 or a discount rate of 0 was computed and an infinite scale gave an infinite LCOE (F17); a boolean lever was read as 1 (F18); an integer field was rounded, so design life 25 x 1.01 stayed 25 years without a note (F19). All three are now refused.",
     "date": "2026-12-25",
     "revision": "G"
+  },
+  {
+    "change": "Adds the trade space: the Pareto front over steel mass and governing margin of a six-variant spar sweep, checked against an independent non-dominated filter, and the parameter correlations, checked against the Python statistics module (H15). pareto_front with an objective key that no record holds returned every variant as the front (F20), and correlation_map dropped an unknown column without a note (F21). Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Adds tradespace_economics: the LCOE of each revision H spar variant, with substructure CAPEX scaled by steel mass against the 3,000 t mean, worked by hand (H16), and the front over LCOE and governing margin. A NaN reference steel mass gave a NaN LCOE and an infinite one dropped the substructure CAPEX without a note (F22); pareto_front_with_lcoe with an objective key that no record holds returned every variant as the front (F23), the defect F20 fixed in tradespace. Both are now refused.",
+    "date": "2026-12-25",
+    "revision": "I"
   }
 ]
