@@ -29,6 +29,13 @@ Limits:
   at the tether arclength. The bridge writes them as a riser link, a clump
   type and one clump attachment. The example's detailed tether variant
   (two lines on a 6D buoy clamp) is not catalogued.
+- The steep-S row (A02 Steep S, lines '10" upper East' and '10" lower
+  East') holds two lines joined at the 6D buoy 'Arch': the row's line runs
+  from the host to the buoy (``end_b`` in the buoy frame) and
+  ``lower_line`` from the buoy to the seabed anchor, with the buoy's mass,
+  volume and position in ``arch_buoy``. The arch's tethers and bridles and
+  the example's other lines on it are not catalogued; the bridge refuses
+  the row.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
@@ -80,12 +87,18 @@ def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
     return float(value)
 
 
-def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
+def extract_row(source_dir: str | Path, line_name: str, *,
+                lower_line_name: str | None = None) -> dict[str, Any]:
     """Read the catalogue fields of one example line, in SI units.
 
     Returns the fields that the catalogue row must equal: water depth, line
     types used by the line, sections, end connections, contents, seabed and
     the example's own wave.
+
+    A line whose End B is on a 6D buoy (the upper line of a steep-S riser)
+    needs ``lower_line_name``: the line from that buoy to the seabed. The
+    row then also holds ``arch_buoy`` and ``lower_line``; ``end_b`` is the
+    upper line's End B in the buoy frame.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -101,11 +114,30 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     vessels = _include(source_dir, "06_vessels.yml")["Vessels"]
     end_a, end_b = line[_CONNECTION]
     vessel = _named(vessels, end_a[0])
+    buoys = {b["Name"]: b for b in (_include(source_dir, "08_buoys.yml")["6DBuoys"]
+                                    if (source_dir / "includes" / "08_buoys.yml").exists()
+                                    else [])}
+    lower = None
+    if end_b[0] in buoys:
+        if lower_line_name is None:
+            raise ValueError(f"End B of {line_name!r} is on 6D buoy {end_b[0]!r}: "
+                             "give lower_line_name, the line from that buoy to the seabed")
+        lower = _named(lines, lower_line_name)
+        lower_a, lower_b = lower[_CONNECTION]
+        if lower_a[0] != end_b[0]:
+            raise ValueError(f"End A of {lower_line_name!r} is not on the same buoy "
+                             f"{end_b[0]!r} as End B of {line_name!r}")
+        if lower_b[0] != "Anchored":
+            raise ValueError(f"End B of {lower_line_name!r} must be anchored")
+    elif lower_line_name is not None:
+        raise ValueError(f"End B of {line_name!r} is not on a 6D buoy: "
+                         "lower_line_name applies to a line ending on a buoy only")
 
     used: list[str] = []
-    for name, _length, _segment in line[_SECTIONS]:
-        if name not in used:
-            used.append(name)
+    for item in [line] + ([lower] if lower is not None else []):
+        for name, _length, _segment in item[_SECTIONS]:
+            if name not in used:
+                used.append(name)
     line_types = {}
     for name in used:
         lt = _named(types, name)
@@ -159,6 +191,28 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     arch = _mid_water_arch(source_dir, line)
     if arch is not None:
         row["mid_water_arch"] = arch
+    if lower is not None:
+        buoy = buoys[end_b[0]]
+        row["arch_buoy"] = {
+            "buoy": buoy["Name"],
+            "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
+            "buoy_volume_m3": float(buoy["Volume"]),
+            "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        }
+        row["lower_line"] = {
+            "line_name": lower["Name"],
+            "sections": [{"line_type": name, "length_m": float(length)}
+                         for name, length, _segment in lower[_SECTIONS]],
+            "end_a": {"buoy": lower_a[0],
+                      "position_on_buoy_m": [float(v) for v in lower_a[1:4]],
+                      "azimuth_deg": float(lower_a[4]),
+                      "declination_deg": float(lower_a[5])},
+            "end_b": {"position_m": [float(v) for v in lower_b[1:4]],
+                      "azimuth_deg": float(lower_b[4]),
+                      "declination_deg": float(lower_b[5])},
+            "contents": {"density_kg_m3": float(lower["ContentsDensity"]) * 1000.0,
+                         "pressure_pa": float(lower["ContentsPressure"]) * 1000.0},
+        }
     tether = _seabed_tether(source_dir, line)
     if tether is not None:
         row["tether"] = tether
@@ -302,7 +356,7 @@ def load_flexible_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
-        for section in row["sections"]:
+        for section in row["sections"] + row.get("lower_line", {}).get("sections", []):
             if section["line_type"] not in row["line_types"]:
                 raise CatalogueValidationError("section names an undefined line type")
         for props in row["line_types"].values():
@@ -371,7 +425,13 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                  **({"mid_water_arch": json.loads(json.dumps(row["mid_water_arch"]))}
                                     if "mid_water_arch" in row else {}),
                                  **({"tether": json.loads(json.dumps(row["tether"]))}
-                                    if "tether" in row else {})},
+                                    if "tether" in row else {}),
+                                 **({"arch_buoy": json.loads(json.dumps(row["arch_buoy"])),
+                                     "lower_line": {
+                                         **json.loads(json.dumps(row["lower_line"])),
+                                         "total_length_m": sum(
+                                             s["length_m"] for s in row["lower_line"]["sections"])}}
+                                    if "lower_line" in row else {})},
                     "materials": {"line_types": {k: dict(v) for k, v in row["line_types"].items()},
                                   "contents": dict(row["contents"])},
                     "environment": {
@@ -401,6 +461,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
+    if "arch_buoy" in geometry:
+        raise ValueError("the bridge does not build a two-line riser on a mid-water arch "
+                         "(6D buoy, upper and lower lines, bridles and tethers): not established")
     if "mid_water_arch" in geometry:
         raise ValueError("the bridge does not build a mid-water arch (6D buoy, clamp "
                          "constraint, bridles and tethers): not established")
