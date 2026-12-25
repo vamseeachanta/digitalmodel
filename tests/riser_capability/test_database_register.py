@@ -594,6 +594,34 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7288: the environmental load-case rules are a Metocean register row; each citation_id resolves in sources.yml.
+def test_environmental_load_case_rules_are_registered_with_resolved_citations(builder):
+    path = "data/environmental_load_cases/data.json"
+    data = json.loads((ROOT / path).read_text(encoding="utf-8"))
+    rules = [row for key in ("return_period_rules", "combination_rules", "direction_count_rules") for row in data[key]]
+    citations = yaml.safe_load((ROOT / "data/environmental_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert {row["citation_id"] for row in rules} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    assert row["selector"] == "rules"
+    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004).
+    assert row["count"] == len(rules) == 9
+    assert row["unit"] == "load-case rule rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_environmental_load_case_unresolved_citation_stops_generation(builder, inputs):
+    path = inputs / "data/environmental_load_cases/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["combination_rules"][0]["citation_id"] = "missing-clause"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-clause"):
+        builder.build_register(inputs)
+
+
 # #7317: the lateral pile p-y method catalogue is a Soil register row; each source id resolves in sources.yml.
 def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     path = "data/lateral_pile/data.json"

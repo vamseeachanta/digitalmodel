@@ -40,6 +40,117 @@
     ],
     "thinnest_nominal_thickness_m": 0.008296593730602
   },
+  "bolting": {
+    "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "passes_8_bolts": [
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 0
+      },
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 0.3
+      },
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 0.6
+      },
+      {
+        "bolt_order": [
+          1,
+          5,
+          3,
+          7,
+          2,
+          6,
+          4,
+          8
+        ],
+        "repeat_until_stable": false,
+        "target_fraction": 1
+      },
+      {
+        "bolt_order": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "repeat_until_stable": true,
+        "target_fraction": 1
+      }
+    ],
+    "retained_0_1": {
+      "assembly_gasket_stress_pa": 60000000.0,
+      "assembly_load_n": 240000.0,
+      "checks": {
+        "appendix2_operating": false,
+        "appendix2_seating": true,
+        "bolt_maximum": true,
+        "bolt_minimum": true,
+        "flange_load": true,
+        "gasket_maximum": true,
+        "operating_gasket": false,
+        "seating_gasket": true
+      },
+      "operating_design_load_n": 58810.6144752,
+      "residual_gasket_stress_pa": 2073009.183013,
+      "seating_design_load_n": 60318.57894892,
+      "torque_per_bolt_nm": 96.0
+    },
+    "retained_0_8": {
+      "assembly_gasket_stress_pa": 60000000.0,
+      "assembly_load_n": 240000.0,
+      "checks": {
+        "appendix2_operating": true,
+        "appendix2_seating": true,
+        "bolt_maximum": true,
+        "bolt_minimum": true,
+        "flange_load": true,
+        "gasket_maximum": true,
+        "operating_gasket": true,
+        "seating_gasket": true
+      },
+      "operating_design_load_n": 58810.6144752,
+      "residual_gasket_stress_pa": 44073009.18301,
+      "seating_design_load_n": 60318.57894892,
+      "torque_per_bolt_nm": 96.0
+    }
+  },
   "f1_probe": {
     "equivalent_factor_is_nan": true,
     "slope_finite": true
@@ -50,6 +161,46 @@
     "minor_head_m": 0.1653101658851,
     "slope_s_m2": 363.6823649473,
     "velocity_m_s": 1.273239544735
+  },
+  "flange": {
+    "rated_150_250f_psig": 240.0,
+    "refusals": {
+      "above_top": "ValueError: 450 F is above the highest tabulated temperature 400 F for group S1 Class 150 (synthetic report table (not ASME B16.5 values))",
+      "below_minus_20": "ValueError: -30 F is below -20 F, the lowest row of synthetic report table (not ASME B16.5 values) ('-20 to 100 F'); this table gives no rating there",
+      "f7_fractional_class": "ValueError: pressure class 150.5 must be a positive integer such as 150",
+      "f8_huge_integer": "ValueError: temperature_f is too large for a float",
+      "f9_row_not_mapping": "ValueError: Class 150 row must be a mapping with temperatures_f and pressures_psig",
+      "missing_class": "ValueError: Class 600 is not in the table for group S1 (classes [150, 300]); interpolation between classes is not permitted"
+    },
+    "selection": {
+      "checks": [
+        {
+          "passes": false,
+          "pressure_class": 150,
+          "rated_pressure_psig": 240.0,
+          "utilisation": 1.041666666667
+        },
+        {
+          "passes": true,
+          "pressure_class": 300,
+          "rated_pressure_psig": 620.0,
+          "utilisation": 0.4032258064516
+        }
+      ],
+      "lowest_passing_class": 300
+    },
+    "shell_150": {
+      "rating_100f_psig": 300.0,
+      "shell_test_pa": 3102640.781926,
+      "shell_test_psig": 450.0,
+      "unrounded_psig": 450.0
+    },
+    "shell_300": {
+      "rating_100f_psig": 710.0,
+      "shell_test_pa": 7411864.090156,
+      "shell_test_psig": 1075.0,
+      "unrounded_psig": 1065.0
+    }
   },
   "inputs": {
     "b31_1": {
@@ -81,6 +232,29 @@
       "smts_pa": 455000000.0,
       "smys_pa": 358000000.0
     },
+    "bolt_up": {
+      "bolt_area_m2": 0.0001,
+      "bolt_count": 8,
+      "bolt_diameter_m": 0.016,
+      "effective_gasket_width_m": 0.008,
+      "facing": "rf_spiral_wound",
+      "flange_load_limit_n": 300000.0,
+      "gasket_contact_area_m2": 0.004,
+      "gasket_inside_diameter_m": 0.1,
+      "gasket_m": 3.0,
+      "gasket_max_pa": 100000000.0,
+      "gasket_operating_min_pa": 20000000.0,
+      "gasket_reaction_diameter_m": 0.12,
+      "gasket_seating_min_pa": 40000000.0,
+      "gasket_y_pa": 20000000.0,
+      "maximum_bolt_stress_pa": 400000000.0,
+      "minimum_bolt_stress_pa": 200000000.0,
+      "nut_factor": 0.2,
+      "pressure_pa": 2000000.0,
+      "retained_load_fraction": 0.8,
+      "target_bolt_stress_pa": 300000000.0
+    },
+    "bolt_up_low_retained_fraction": 0.1,
     "f1_probe": {
       "diameter_m": 0.1,
       "flow_m3_s": 1e-170,
@@ -93,6 +267,46 @@
       "friction_factor": 0.02,
       "length_m": 100.0,
       "minor_loss_k": 2.0
+    },
+    "flange_design": {
+      "design_pressure_psig": 250.0,
+      "design_temperature_f": 250.0
+    },
+    "flange_table": {
+      "classes": {
+        "150": {
+          "pressures_psig": [
+            300.0,
+            260.0,
+            220.0,
+            180.0
+          ],
+          "temperatures_f": [
+            100.0,
+            200.0,
+            300.0,
+            400.0
+          ]
+        },
+        "300": {
+          "pressures_psig": [
+            710.0,
+            640.0,
+            600.0,
+            560.0
+          ],
+          "temperatures_f": [
+            100.0,
+            200.0,
+            300.0,
+            400.0
+          ]
+        }
+      },
+      "edition": "synthetic report table (not ASME B16.5 values)",
+      "group": "S1",
+      "lowest_row": "-20 to 100 F",
+      "source": "synthetic table, process_piping report revision F"
     },
     "gas_flows_m3_s": {
       "gas_isothermal": 0.1,

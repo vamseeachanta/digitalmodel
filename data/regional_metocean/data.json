@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014.",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014. Two Western Australia regions (Rottnest Island 02 and Exmouth) reference the WA Department of Transport buoy scatters of data/wave_scatter.",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -159,6 +159,64 @@
         }
       ],
       "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
+    },
+    {
+      "id": "sw_australia_rottnest_island_02",
+      "label": "South West Australia, off Rottnest Island, WA DoT Waverider Rottnest Island 02 (32.094S 115.408E, 48 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the WA Department of Transport delayed-mode wave parameter files, held as the hourly extract data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv",
+      "bounds": {
+        "west_lon_deg": 115.4078,
+        "east_lon_deg": 115.4078,
+        "north_of_lat_deg": -32.0942,
+        "south_of_lat_deg": -32.0942
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "dotwa_rottnest_island_02_2005_2010",
+      "locator": "data/wave_scatter row dotwa-rottnest-island-02-2005-2010: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 48.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "dotwa-rottnest-island-02-2005-2010"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (no public extreme table read; the scatter is an operational record), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), years after 2010 (not counted), transfer of the 48 m station waves to other water depths"
+    },
+    {
+      "id": "nw_australia_exmouth",
+      "label": "North West Australia, off North West Cape, WA DoT Waverider Exmouth (21.699S 114.099E, 54 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the WA Department of Transport delayed-mode wave parameter files, held as the hourly extract data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv",
+      "bounds": {
+        "west_lon_deg": 114.0986,
+        "east_lon_deg": 114.0986,
+        "north_of_lat_deg": -21.6994,
+        "south_of_lat_deg": -21.6994
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "dotwa_exmouth_2006_2009",
+      "locator": "data/wave_scatter row dotwa-exmouth-2006-2009: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 54.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "dotwa-exmouth-2006-2009"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period, including tropical-cyclone extremes (a 2.9-year record, Oct 2006 to Aug 2009, does not establish return-period values), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), the 2011 file of the buoy (not counted), transfer of the 54 m station waves to other water depths"
     }
   ],
   "not_established": {
