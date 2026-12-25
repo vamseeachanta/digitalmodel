@@ -57,8 +57,9 @@ ArrayLike = Union[float, "object"]  # float or numpy ndarray (numpy not required
 # Standard gravity (m/s^2)
 G_STANDARD = 9.81
 
-# Unit conversion constants. The psi factor follows the exact definitions.
-PPG_TO_KG_M3 = 119.826426627972   # 1 lb/US-gal -> kg/m^3
+# Unit conversion constants, from the exact definitions (NIST Handbook 44 App. C):
+# 1 lb = 0.45359237 kg, 1 US gal = 231 in^3, 1 in = 0.0254 m.
+PPG_TO_KG_M3 = 0.45359237 / (231 * 0.0254**3)  # 1 lb/US-gal -> kg/m^3 (119.8264273...)
 FT_TO_M = 0.3048                  # 1 ft -> m
 PSI_TO_PA = PA_PER_PSI            # 1 psi -> Pa
 PA_TO_PSI = 1.0 / PSI_TO_PA

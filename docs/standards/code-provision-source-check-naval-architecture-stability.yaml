@@ -843,13 +843,13 @@ provisions:
   - id: hydrostatics.unit_conversions
     file: src/digitalmodel/hydrostatics/fluid_column.py
     key: PPG_TO_KG_M3, FT_TO_M, PSI_TO_PA, BAR_TO_PSI
-    provision: "1 lb/US gal = 119.826426627972 kg/m3; 1 ft = 0.3048 m; psi from exact definitions; 1 bar = 1e5 Pa"
+    provision: "1 lb/US gal = 0.45359237/(231 x 0.0254^3) = 119.826427317 kg/m3; 1 ft = 0.3048 m; psi from exact definitions; 1 bar = 1e5 Pa"
     verdict: assumed
     finding: >-
       All agree with NIST SP 811 B.8 (ft 0.3048 exact, bar 1e5 Pa exact, psi
       6.894757e3 Pa, lb/gal 1.198264e2 kg/m3). The code's lb/gal constant
-      differs from the exact quotient 0.45359237 / 0.003785411784 =
-      119.826427317 by 6e-9 relative, which is immaterial. Only one source
+      is the exact quotient 0.45359237 / 0.003785411784 = 119.826427317
+      (was 119.826426627972, rel 6e-9 low, until #6147). Only one source
       (NIST) was opened for these factors.
     sources:
       - title: "NIST SP 811, Appendix B.8, conversion factors"
