@@ -405,7 +405,7 @@ def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
         return isinstance(actual, (bool, np.bool_)) and bool(actual) == expected, None
     if isinstance(expected, str) or expected is None:
         return actual == expected, None
-    if actual is None or isinstance(actual, (str, bool)):
+    if actual is None or isinstance(actual, (str, bool, np.bool_)):
         return False, None
     actual = float(actual)
     if not math.isfinite(actual):
@@ -497,7 +497,9 @@ def run_case(case: dict) -> dict:
 
 def load_cases(path: Path = DEFAULT_CASES) -> list[dict]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    cases = data["cases"]
+    cases = data.get("cases") if isinstance(data, dict) else None
+    if not isinstance(cases, list):
+        raise ValueError(f"{path} must hold a list under 'cases'")
     ids = [c["id"] for c in cases]
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
@@ -528,8 +530,9 @@ def _fmt(value: Any) -> str:
     return str(value)
 
 
-def report(results: list[dict], out=sys.stdout) -> int:
+def report(results: list[dict], out=None) -> int:
     """Print every case; return the number of scored (not assumed) cases that pass."""
+    out = sys.stdout if out is None else out  # read at call time, so redirect_stdout works
     counted = [r for r in results if not r.get("assumed")]
     passed = sum(r["passes"] for r in counted)
     for r in results:

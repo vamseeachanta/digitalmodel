@@ -8,6 +8,7 @@ here until the module is fixed, so a fix shows up as XPASS.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import io
 import sys
@@ -28,19 +29,9 @@ CASES = run.load_cases()
 SCORED = run.scored(CASES)
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #6303, #6305 and #6309 were fixed on main (#6514, #6504, #6512); their six cases now pass.
-KNOWN_GAPS: dict[str, str] = {
-    "splashin-max-hook-load-with-added-mass":
-        "#6306: max hook load 641.2 kN leaves out the 59.3 kN added-mass force (700.4 kN)",
-    "splash-calm-water-slamming":
-        "#6307: slamming takes the significant tip speed as characteristic: 72070 N against 169445 N",
-    "splash-dnv-varying-buoyancy-hs2":
-        "#6307: varying buoyancy uses Hs/2, not 0.9 Hs: 502591 N against 904663 N",
-    "splash-dnv-slamming-hs2":
-        "#6307: slamming velocity not per DNV-RP-H103 4.3.5.2: 302048 N against 756896 N",
-    "splash-refuses-zero-tp": "#6308: splash_zone_assessment raises ZeroDivisionError for Tp = 0",
-    "splash-refuses-negative-tp": "#6308: splash_zone_assessment accepts Tp = -8 s",
-}
+# Empty: #6303, #6305 and #6309 were fixed on main by #6514, #6504 and #6512, and #6306, #6307
+# and #6308 by #6326, so all 99 scored cases pass.
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
@@ -175,7 +166,7 @@ def _h103_reference(inp: dict, tz_ratio: float = 1.4049) -> dict:
     # is known only when the tip is still (eta_ct = 0); with a moving tip dV is not computed.
     if vct == 0.0:
         # Half immersed (the module's assumption): the excursion cannot exceed h/2.
-        ref["varying_buoyancy_N"] = _RHO * _G * area * min(zeta_a, inp["height_m"] / 2.0)
+        ref["varying_buoyancy_N"] = _RHO * _G * area * np.minimum(zeta_a, inp["height_m"] / 2.0)
     return ref
 
 
@@ -219,8 +210,15 @@ def test_h103_reference_leaves_out_dv_for_a_moving_tip():
     assert _h103_reference(dict(calm, crane_tip_velocity_m_s=0.0))["varying_buoyancy_N"] == 0.0
 
 
+def test_h103_reference_nan_height_gives_nan_dv():
+    """min(0.9 Hs, nan) is 0.9 Hs; a NaN box height must not give the uncapped 904663 N."""
+    still = {"length_m": 10.0, "width_m": 5.0, "height_m": float("nan"), "hs_m": 2.0,
+             "tp_s": 8.0, "crane_tip_velocity_m_s": 0.0, "lowering_velocity_m_s": 0.25}
+    assert np.isnan(_h103_reference(still)["varying_buoyancy_N"])
+
+
 def test_no_h103_case_scores_dv_with_a_moving_tip():
-    """A scored dV from the module with vct > 0 would pin the missing eta_ct term (#6307)."""
+    """No case gives eta_ct, so a dV scored with vct > 0 would drop the 4.3.6.2 eta_ct term."""
     for case in CASES:
         if case.get("adapter") != "splash_case" or case["source"]["type"] != "standard":
             continue
@@ -246,6 +244,29 @@ def test_bool_expectation_needs_a_bool():
     assert not run._within(float("nan"), False, {})[0]
 
 
+def test_numeric_expectation_refuses_a_bool():
+    """A flag is not a number: True would otherwise score as 1.0."""
+    assert not run._within(True, 1.0, {"rel": 1e-9})[0]
+    assert not run._within(np.bool_(True), 1.0, {"rel": 1e-9})[0]
+    assert not run._within(np.bool_(False), 0, {"abs": 0.5})[0]
+    assert run._within(np.int32(1), 1.0, {"rel": 1e-9})[0]
+
+
 def test_strict_run_with_no_case_fails():
     assert run.main(["--strict", "--id", "no-such-case"]) == 1
     assert run.main(["--id", "no-such-case"]) == 0
+
+
+@pytest.mark.parametrize("text", ["", "other: 1\n", "cases: 3\n"])
+def test_cases_file_without_a_case_list_is_refused(tmp_path, text):
+    path = tmp_path / "cases.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="list under 'cases'"):
+        run.load_cases(path)
+
+
+def test_report_writes_to_the_current_stdout():
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        run.report(run.run([c for c in CASES if c["id"] == "splash-int64-inputs"]))
+    assert "1/1 cases pass" in buffer.getvalue()
