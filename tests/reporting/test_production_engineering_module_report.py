@@ -437,3 +437,71 @@ def test_report_records_revision_g_and_f19_f21():
     for marker in ("<b>F19, fixed (revision G).</b>", "<b>F20, open (revision G).</b>",
                    "<b>F21, open (revision G).</b>", "Table 3e.", "Table 4g.", "Table 4h."):
         assert marker in page
+
+
+# Revision H: model-to-test check written from the rules of section 4,
+# independent of the module's constants. The traverse Pwf is the API value
+# (revision C works that traverse by hand); the rest is repeated here.
+def gigo_hand(case):
+    f, options = case["fields"], case["options"]
+    model = 1.0 * (3000.0 - case["pwf_psi"])
+    test = f["oil_rate_bopd"]
+    divergence = abs(model - test) / model if model > 0 else 1.0
+    causes = []
+    if divergence >= 0.20:
+        watercut = f["water_rate_bwpd"] / (f["oil_rate_bopd"] + f["water_rate_bwpd"])
+        if watercut >= 0.60:
+            causes.append("watercut_change")
+        if (1000.0 - 200.0) / 1000.0 < 0.03:
+            causes.append("reservoir_pressure_wrong")
+        gor = 1000.0 * f["gas_rate_mscfd"] / f["oil_rate_bopd"]
+        model_gor = options.get("model_gor_scf_per_bbl")
+        if model_gor is not None and abs(gor / model_gor - 1.0) > 0.25:
+            causes.append("gor_pvt_mismatch")
+        if options.get("skin", 0.0) > 0.0 and test < model:
+            causes.append("scale_or_formation_damage")
+        causes = causes or ["unknown"]
+    return model, divergence, causes
+
+
+def assert_gigo_oracle(gg):
+    assert [c["causes"] for c in gg["cases"]] == [
+        [], ["unknown"], ["watercut_change", "scale_or_formation_damage"]]
+    assert [c["flagged"] for c in gg["cases"]] == [False, True, True]
+    for case in gg["cases"]:
+        model, divergence, causes = gigo_hand(case)
+        close(case["model_rate_bopd"], model, rel=1e-9)
+        close(case["divergence"], divergence, rel=1e-9)
+        assert case["causes"] == causes
+    # The 500 scf/bbl case is the revision C oil traverse at 1000 bbl/d.
+    close(gg["cases"][1]["pwf_psi"], 1257.4046970339627, rel=1e-9)
+    # Dead oil: GOR 0 is used; the unfixed 500 scf/bbl gives the revision C model rate (F23).
+    assert gg["cases"][0]["gor_scf_bbl"] == 0.0
+    close(gg["f23_unfixed"]["model_rate_bopd"], 3000.0 - 1257.4046970339627, rel=1e-9)
+    assert gg["f23_unfixed"]["divergence"] >= 0.20 > gg["cases"][0]["divergence"]
+    assert gg["refusals"]["end rate infinite (F22)"] == "rate_end_bopd must be finite, got inf"
+    assert "static_wellhead_pressure_psi must be positive" in gg["refusals"]["static WHP 0 psi (F22)"]
+    assert "non-finite model rate" in gg["refusals"]["IPR returns NaN (F24)"]
+
+
+def test_committed_gigo_matches_hand_rules(results):
+    assert_gigo_oracle(results["gigo"])
+
+
+def test_api_replay_gigo_matches_hand_rules():
+    assert_gigo_oracle(builder().calculate()["gigo"])
+
+
+def test_wrong_gigo_value_fails_oracle():
+    data = builder().calculate()["gigo"]
+    data["cases"][1]["divergence"] = 0.1
+    with pytest.raises(AssertionError):
+        assert_gigo_oracle(data)
+
+
+def test_report_records_revision_h_and_f22_f26():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision H).</b>", "<b>F23, fixed (revision H).</b>",
+                   "<b>F24, fixed (revision H).</b>", "<b>F25, open (revision H).</b>",
+                   "<b>F26, open (revision H).</b>", "Table 3f.", "Table 4i.", "Table 4j."):
+        assert marker in page
