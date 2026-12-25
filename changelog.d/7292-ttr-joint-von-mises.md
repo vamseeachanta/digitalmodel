@@ -1,0 +1,1 @@
+- Report Lame hoop and radial stress at the bore and outer surface and the von Mises stress (worst of four wall points) along the tapered TTR stress joint when the internal pressure is given; the allowable stress and utilisation stay not established (#7292).

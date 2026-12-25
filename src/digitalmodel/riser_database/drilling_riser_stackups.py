@@ -18,8 +18,12 @@ does not give (``gaps``).
 (``digitalmodel.parametrics.case_spec``); ``expand_matrix`` varies water
 depth, mud density and wave height with ``full_factorial``. A varied water
 depth leaves the riser length unset (``None``) for the stack-up designer or
-solver to supply. No OrcaFlex bridge is given: the B01 tensioners are links,
-which the case-spec riser bridge does not cover yet (#7287).
+solver to supply. ``bop_stack`` returns a BOP record of ``bop_stacks``: the
+first is the BOP of the public example B06 "Running BOP" (mass, inertia,
+centre of mass and cylinder stack), which is not the stack of the B01 riser;
+``bop_apparent_mass`` is its displaced-volume hand check.
+:mod:`digitalmodel.riser_database.drilling_riser_bridge` writes a case as a
+modular-generator spec, with the B01 tensioners as nonlinear spring links.
 """
 
 from __future__ import annotations
@@ -130,7 +134,10 @@ def source_value(row: dict[str, Any], field: str) -> float:
 
 
 def source_tensioners(row: dict[str, Any]) -> list[list[list[float]]]:
-    """Stroke-tension tables (m, kN) of the example's tensioner links, in link order."""
+    """Link length-tension tables (m, kN) of the example's tensioner links, in link order.
+
+    The source column is OrcaFlex SpringLength (total link length), not tensioner stroke.
+    """
     links = _read_include(_source_dir(row), _LINKS)["Links"]
     tables = []
     for name in TENSIONER_LINKS:
@@ -154,14 +161,7 @@ def catalogue_value(row: dict[str, Any], field: str) -> float:
     return float(value)
 
 
-def load_stackups(directory: str | Path = DATABASE_DIR, *,
-                  allow_synthetic: bool = False) -> list[dict[str, Any]]:
-    """Return validated rows, each with its resolved ``citation``.
-
-    Raises:
-        CatalogueValidationError: files, schema or citations fail.
-    """
-    directory = Path(directory)
+def _read_catalogue(directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     try:
         schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"),
                             object_pairs_hook=_unique_pairs)
@@ -183,17 +183,21 @@ def load_stackups(directory: str | Path = DATABASE_DIR, *,
     except (OSError, ValueError, TypeError, KeyError, RecursionError,
             yaml.YAMLError, SchemaError):
         raise CatalogueValidationError("cannot read catalogue files or schema") from None
+    return data, sources
+
+
+def _cited(data: dict[str, Any], sources: dict[str, Any], key: str, *,
+           allow_synthetic: bool) -> list[dict[str, Any]]:
+    """Rows of ``data[key]`` with their citations; every citation must be used once or more."""
     citations = sources["citations"]
     seen: set[str] = set()
-    used: set[str] = set()
     result = []
-    for row in data["records"]:
+    for row in data.get(key, []):
         if row["id"] in seen:
             raise CatalogueValidationError("duplicate row id")
         seen.add(row["id"])
         if row["citation_id"] not in citations:
             raise CatalogueValidationError("unresolved row citation")
-        used.add(row["citation_id"])
         citation = citations[row["citation_id"]]
         _citation_address(citation["url"])
         synthetic = citation["source_class"] == "synthetic_fixture"
@@ -201,13 +205,69 @@ def load_stackups(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
-        for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
-            if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
-                raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")
         result.append({**row, "citation": citation})
+    used = {row["citation_id"] for part in ("records", "bop_stacks") for row in data.get(part, [])}
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def load_stackups(directory: str | Path = DATABASE_DIR, *,
+                  allow_synthetic: bool = False) -> list[dict[str, Any]]:
+    """Return validated rows, each with its resolved ``citation``.
+
+    Raises:
+        CatalogueValidationError: files, schema or citations fail.
+    """
+    data, sources = _read_catalogue(Path(directory))
+    rows = _cited(data, sources, "records", allow_synthetic=allow_synthetic)
+    for row in rows:
+        for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
+            if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
+                raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")
+    return rows
+
+
+def load_bop_stacks(directory: str | Path = DATABASE_DIR, *,
+                    allow_synthetic: bool = False) -> list[dict[str, Any]]:
+    """Return the validated ``bop_stacks`` records, each with its resolved ``citation``.
+
+    Raises:
+        CatalogueValidationError: files, schema or citations fail, or a
+            cylinder bore is not below its outer diameter.
+    """
+    data, sources = _read_catalogue(Path(directory))
+    stacks = _cited(data, sources, "bop_stacks", allow_synthetic=allow_synthetic)
+    for stack in stacks:
+        if any(c["inner_diameter_m"] >= c["outer_diameter_m"] for c in stack["cylinders"]):
+            raise CatalogueValidationError("cylinder inner diameter must be below outer diameter")
+    return stacks
+
+
+def bop_stack(stack_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
+    """Return one validated BOP stack record with its citation."""
+    stacks = {stack["id"]: stack for stack in load_bop_stacks(directory)}
+    if stack_id not in stacks:
+        raise ValueError(f"no BOP stack {stack_id!r}; known: {sorted(stacks)}")
+    return stacks[stack_id]
+
+
+def bop_apparent_mass(stack: dict[str, Any]) -> dict[str, float]:
+    """Hand check of a BOP stack's displaced volume and apparent mass in sea water.
+
+    ``V = sum(pi/4 (D_o^2 - D_i^2) L)`` over the listed cylinders, the stack
+    fully submerged; ``m_apparent = m - rho_w V``. Masses, not weights: no
+    value of gravity is assumed. The cylinders are the example's hydrodynamic
+    stack, so ``V`` is the displaced volume the example's model uses, not a
+    measured BOP volume.
+    """
+    volume = sum(math.pi / 4.0 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
+                 * c["length_m"] for c in stack["cylinders"])
+    return {
+        "displaced_volume_m3": volume,
+        "height_m": sum(c["length_m"] for c in stack["cylinders"]),
+        "apparent_mass_kg": stack["mass_kg"] - stack["seawater_density_kg_m3"] * volume,
+    }
 
 
 def stackup_row(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
@@ -272,7 +332,7 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "choke_and_kill": dict(row["choke_and_kill"]),
             "drill_pipe": dict(row["drill_pipe"]),
             "tensioners": {**row["tensioners"],
-                           "stroke_tension_m_kn": [list(p) for p in row["tensioners"]["stroke_tension_m_kn"]]},
+                           "link_length_tension_m_kn": [list(p) for p in row["tensioners"]["link_length_tension_m_kn"]]},
             "buoyancy": row["gaps"]["buoyancy"],
             "lmrp_bop": row["gaps"]["lmrp_bop"],
             "flex_joint": row["gaps"]["flex_joint_stiffness"],

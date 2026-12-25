@@ -226,11 +226,23 @@ def _segment_row(section: dict) -> dict:
 
 
 def _discretisation_table(sections, digest):
+    """C.5 table for sections from _section_row, ordered top to bottom.
+
+    Domain: each segment_length_m is None or a finite real >= 0 (checked in
+    _section_row); None or zero leaves its interfaces NOT_EVALUATED. The
+    lower/upper ratio of two positive lengths must itself be finite and
+    positive: a float overflow (inf) or underflow (0.0) is refused, as in C.2.
+    """
     rows = [_segment_row(section) for section in sections]
     interfaces = []
     for upper, lower in zip(rows, rows[1:]):
         a, b = upper["segment_length_m"], lower["segment_length_m"]
-        ratio = b / a if a and b else None
+        ratio = None
+        if a and b:
+            ratio = validate.positive(
+                "segment length ratio",
+                validate.positive("lower segment_length_m", b)
+                / validate.positive("upper segment_length_m", a))
         interfaces.append({
             "upper_component_id": upper["component_id"],
             "lower_component_id": lower["component_id"],
