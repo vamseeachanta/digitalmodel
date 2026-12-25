@@ -123,3 +123,8 @@ def test_cases_carry_the_clamp_and_the_bridge_refuses(row):
     assert "arch_buoy" not in geometry
     with pytest.raises(ValueError, match="not established"):
         to_modular_spec(case)
+
+
+def test_simple_row_no_longer_lists_the_detailed_variant_as_a_gap():
+    (simple,) = [r for r in load_flexible_rows(DATABASE_DIR) if r["id"] == "orcina-a01-pliant-wave"]
+    assert not any("detailed tether variant" in gap for gap in simple["gaps"])
