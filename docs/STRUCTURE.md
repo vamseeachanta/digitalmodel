@@ -176,6 +176,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/riser_fleet_study/`](../data/riser_fleet_study/) | Holds the inputs, case results and summaries of the fleet-wide riser screening study. | — | — |
 | [`data/riser_joints/`](../data/riser_joints/) | Catalogs riser flex, stress and keel joints with their schema and sources. | — | — |
 | [`data/riser_tensioners/`](../data/riser_tensioners/) | Catalogs riser tensioner records with their schema and sources. | — | — |
+| [`data/scr_configurations/`](../data/scr_configurations/) | Catalogs steel catenary riser configuration rows with their schema and sources. | — | — |
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
 | [`data/ship_structure_reference/`](../data/ship_structure_reference/) | Stores elastic reference inputs, research schemas and source metadata for ship structures. | — | — |
 | [`data/soil_stiffness/`](../data/soil_stiffness/) | Catalogs soil stiffness records with their units, schema and sources. | — | — |
