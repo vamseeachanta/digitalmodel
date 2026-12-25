@@ -110,9 +110,9 @@ def assert_bending_values(data):
     assert abs(alpha - coarse[0]) < 1e-10 and abs(beta - coarse[1]) < 1e-7
     assert abs(edge - coarse[2]) < 2e-6
     assert data["galerkin_terms"] == 12
-    assert data["galerkin_alpha"] == pytest.approx(alpha, rel=1e-9)
-    assert data["galerkin_beta"] == pytest.approx(beta, rel=1e-9)
-    assert data["galerkin_edge"] == pytest.approx(edge, rel=1e-9)
+    assert data["galerkin_alpha"] == pytest.approx(alpha, abs=1e-11)  # rounded by the builder
+    assert data["galerkin_beta"] == pytest.approx(beta, abs=1e-10)  # rounded by the builder
+    assert data["galerkin_edge"] == pytest.approx(edge, abs=1e-9)  # rounded by the builder
     assert alpha == pytest.approx(0.0012653, abs=5e-8)
     assert beta == pytest.approx(0.022905, abs=5e-7)
     assert edge == pytest.approx(-0.051336, abs=2e-6)
