@@ -668,6 +668,14 @@ docs/reports/*
 !/docs/reports/modules/umbilicals/changes.json
 !/docs/reports/modules/umbilicals/results.json
 !/docs/reports/modules/umbilicals/manifest.json
+# on_bottom_stability module report (#7858)
+!/docs/reports/modules/on_bottom_stability/
+/docs/reports/modules/on_bottom_stability/*
+!/docs/reports/modules/on_bottom_stability/README.md
+!/docs/reports/modules/on_bottom_stability/index.html
+!/docs/reports/modules/on_bottom_stability/changes.json
+!/docs/reports/modules/on_bottom_stability/results.json
+!/docs/reports/modules/on_bottom_stability/manifest.json
 
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
@@ -1049,6 +1057,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
 !/scripts/reports/build_umbilicals_module_report.py
+!/scripts/reports/build_on_bottom_stability_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
