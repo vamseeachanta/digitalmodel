@@ -26,6 +26,12 @@ Method (stated so the fit can be repeated):
 The fit describes the record it was given. It is not a design value: extreme
 values, directionality and the record's representativeness for a site are
 not established by this fit.
+
+:func:`fit_wave_scatter_row` fits the held hourly series behind a
+``data/wave_scatter`` row by its id (``HELD_SERIES``). On the NDBC 44008 and
+42002 2019-2023 records the model Hs quantiles from 50 % to 99.9 % lie within
+5 % of the record's; the 1 % quantile does not (tested). The 2006-2009 Exmouth
+record is refused: its sigma(h) fit is not positive at Hs 0.45 m.
 """
 
 from __future__ import annotations
@@ -186,4 +192,46 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                                 bin_width_m=bin_width_m, min_bin_count=min_bin_count,
                                 hs_method=hs_method)
     fit["diagnostics"].update(source=Path(path).as_posix(), hours_in_file=len(rows))
+    return fit
+
+
+# Hourly series held behind the ``data/wave_scatter`` rows, by row id. Each is
+# read by ``wave_scatter.read_hourly``; a row without a held series is absent.
+HELD_SERIES = {
+    "ndbc-44008-2023": "NDBC_44008_2023",
+    "dotwa-rottnest-island-02-2005-2010": "DOTWA_ROTTNEST_02",
+    "dotwa-exmouth-2006-2009": "DOTWA_EXMOUTH",
+    "dotwa-cape-naturaliste-02-2011-2020": "DOTWA_CAPE_NATURALISTE_02",
+    "ndbc-44008-2019-2023": "NDBC_44008_2019_2023",
+    "ndbc-42002-2019-2023": "NDBC_42002_2019_2023",
+}
+
+
+def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
+                         bin_width_m: float = 0.5, min_bin_count: int = 50,
+                         hs_method: str = "mm") -> dict[str, Any]:
+    """Fit the joint model to the held hourly series of a ``data/wave_scatter`` row.
+
+    ``diagnostics`` also names the row, its ``citation_id`` and its
+    ``period_basis`` (NDBC rows use DPD, the dominant period; DoT WA rows use
+    the spectral peak period), because the fitted Tp is of that kind. The pair
+    count must equal the row's ``record.valid_hours``.
+
+    Raises:
+        CaseSpecError: unknown row, a series that disagrees with its row, or a
+            fit refused by :func:`fit_hs_tp_joint_model`.
+    """
+    from digitalmodel.data_systems import wave_scatter
+
+    if row_id not in HELD_SERIES:
+        raise CaseSpecError(f"{row_id!r}: no held hourly series; known rows: {sorted(HELD_SERIES)}")
+    row = wave_scatter.scatter_row(row_id)
+    fit = fit_hs_tp_record(getattr(wave_scatter, HELD_SERIES[row_id]), hs_path=hs_path,
+                           tp_path=tp_path, bin_width_m=bin_width_m,
+                           min_bin_count=min_bin_count, hs_method=hs_method)
+    diag = fit["diagnostics"]
+    if diag["n_pairs"] != row["record"]["valid_hours"]:
+        raise CaseSpecError(f"{row_id}: {diag['n_pairs']} pairs in the series, "
+                            f"{row['record']['valid_hours']} valid hours in the row")
+    diag.update(row_id=row_id, citation_id=row["citation_id"], period_basis=row["period_basis"])
     return fit
