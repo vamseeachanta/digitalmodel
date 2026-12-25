@@ -1,5 +1,5 @@
 # ABOUTME: #5988 — alpha method pile capacity refuses a bad diameter and bad layers.
-# ABOUTME: Cases are the issue's benchmark gaps plus NaN, inf and NumPy integer inputs.
+# ABOUTME: The guards are main's (#7239, #6200); these cases add NaN, inf and NumPy integers.
 """Input checks for ``pile_capacity`` alpha method functions (#5988)."""
 
 import math
@@ -30,17 +30,24 @@ def test_single_layer_accepts_good_diameter(D):
     assert result.total_capacity_kn > 0
 
 
+# The message names the layer (1-based) for thickness (#7239), and the field
+# for Su and sigma_v', which skin_friction_clay checks (#6200).
+_THICK = "layer {n} thickness"
+_SU = "undrained_shear_strength_kpa"
+_SIGMA = "effective_overburden_kpa"
 BAD_LAYERS = [
-    ((-5.0, 50.0, 100.0), "thickness"),  # issue case pile-multilayer-negative-thickness
-    ((0.0, 50.0, 100.0), "thickness"),
-    ((NAN, 50.0, 100.0), "thickness"),
-    ((INF, 50.0, 100.0), "thickness"),
-    ((np.int32(-5), 50.0, 100.0), "thickness"),
-    ((5.0, NAN, 100.0), "Su"),
-    ((5.0, -50.0, 100.0), "Su"),
-    ((5.0, 50.0, NAN), "sigma_v"),
-    ((5.0, 50.0, -100.0), "sigma_v"),
-    ((5.0, 50.0, INF), "sigma_v"),
+    ((-5.0, 50.0, 100.0), _THICK),  # issue case pile-multilayer-negative-thickness
+    ((0.0, 50.0, 100.0), _THICK),
+    ((NAN, 50.0, 100.0), _THICK),
+    ((INF, 50.0, 100.0), _THICK),
+    ((np.int32(-5), 50.0, 100.0), _THICK),
+    ((5.0, NAN, 100.0), _SU),
+    ((5.0, -50.0, 100.0), _SU),
+    ((5.0, 50.0, NAN), _SIGMA),
+    ((5.0, 50.0, -100.0), _SIGMA),
+    ((5.0, 50.0, INF), _SIGMA),
+    ((5.0, 50.0, 0.0), _SIGMA),
+    ((5.0, np.float32(NAN), 100.0), _SU),
 ]
 
 
@@ -49,7 +56,8 @@ BAD_LAYERS = [
 def test_multilayer_refuses_bad_layer(bad, field, position):
     good = (5.0, 50.0, 100.0)
     layers = {"only": [bad], "top": [bad, good], "tip": [good, bad]}[position]
-    with pytest.raises(ValueError, match=f"layer .*{field}"):
+    n = 2 if position == "tip" else 1  # main numbers layers from 1, top down
+    with pytest.raises(ValueError, match=field.format(n=n)):
         alpha_method_capacity_multilayer(1.0, layers, tip_condition="closed")
 
 

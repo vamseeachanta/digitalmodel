@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -56,6 +57,100 @@ def assert_oracle(data):
     for p in data["liquid_sweep"]:
         x = p["liquid_fraction"]
         close(p["rack_kg_s"], 100_000.0 * (1 - x) / (1006.0 * 15.0))
+    assert_natick_oracle(data["natick"])
+    assert_network_oracle(data["network"])
+
+
+def cap_area_quadrature(a, b, n=20_000):
+    """Half oblate spheroid as a surface of revolution, x = a cos t, r = b sin t,
+    dA = 2 pi r sqrt(a^2 sin^2 t + b^2 cos^2 t) dt, midpoint rule; no closed form used."""
+    dt = (math.pi / 2) / n
+    total = 0.0
+    for k in range(n):
+        t = (k + 0.5) * dt
+        total += math.sin(t) * math.sqrt(a**2 * math.sin(t) ** 2 + b**2 * math.cos(t) ** 2)
+    return 2 * math.pi * b * total * dt
+
+
+def natick_hand(h_internal=3.0, current=0.5):
+    """Default NatickNetwork worked by hand: module constants and stated assumptions."""
+    rho, cp, mu, k = 1027.0, 3990.0, 1.39e-3, 0.58
+    area = 2 * math.pi * 1.4 * (12.2 - 2.0) + 2 * cap_area_quadrature(1.0, 1.4)
+    re = current * 12.2 * rho / mu
+    pr = mu * cp / k
+    h_o = 1.2 * 0.0308 * re**0.8 * pr ** (1 / 3) * k / 12.2
+    ua = 1 / (1 / (h_internal * area) + 0.025 / (45.0 * area) + 1 / (h_o * area))
+    q, c_gas = 240e3, 240e3 / 12.0
+    c_sw = 240e3 / (cp * 1.0) * cp
+    e_c = 0.8 * min(c_gas, c_sw)
+    # Q = e Cmin (Tca + Q/Cg - Tsw) + UA (Tca + Q/(2 Cg) - Tsw), solved for Tca
+    t_ca = 10.0 + (q - e_c * q / c_gas - ua * q / (2 * c_gas)) / (e_c + ua)
+    q_hull = ua * (t_ca + q / (2 * c_gas) - 10.0)
+    return {"area": area, "h_o": h_o, "ua": ua, "t_ca": t_ca, "t_hot": t_ca + 12.0,
+            "q_hull": q_hull, "discharge_rise": (q - q_hull) / c_sw}
+
+
+def assert_natick_oracle(n):
+    rel = 1e-9  # the quadrature of the cap area converges to about 1e-10
+    w, hand = n["worked"], natick_hand()
+    assert w["inputs"]["vessel"]["area_m2"] == pytest.approx(hand["area"], rel=rel)
+    assert w["h_external"] == pytest.approx(hand["h_o"], rel=1e-12)
+    assert w["ua_hull_w_k"] == pytest.approx(hand["ua"], rel=rel)
+    assert w["t_cold_aisle_c"] == pytest.approx(hand["t_ca"], rel=rel)
+    assert w["t_hot_aisle_c"] == pytest.approx(hand["t_hot"], rel=rel)
+    assert w["q_hull_w"] == pytest.approx(hand["q_hull"], rel=rel)
+    assert w["discharge_rise_k"] == pytest.approx(hand["discharge_rise"], rel=rel)
+    assert w["t_cold_aisle_c"] == pytest.approx(12.819, abs=5e-4)
+    # energy balance closes: hull plus rack heat exchanger carry the IT load
+    hx = 0.8 * (240e3 / 12.0) * (w["t_hot_aisle_c"] - 10.0)
+    assert hx + w["q_hull_w"] == pytest.approx(240e3, rel=1e-12)
+    for h_i, row in zip(n["inputs"]["sweep_h_internal"], n["h_internal_sweep"], strict=True):
+        assert row["t_cold_aisle_c"] == pytest.approx(natick_hand(h_internal=h_i)["t_ca"], rel=rel)
+    for u, row in zip(n["inputs"]["sweep_current_m_s"], n["current_sweep"], strict=True):
+        assert row["t_cold_aisle_c"] == pytest.approx(natick_hand(current=u)["t_ca"], rel=rel)
+    assert n["f6_effectiveness_1_5"].startswith("ValueError")
+
+
+def network_hand(re_, correlation):
+    """README duct and fin array by hand; textbook forms, not the module code."""
+    dh = 4 * (0.005 * 0.025) / (2 * (0.005 + 0.025))
+    if correlation == "db":
+        nu = 0.023 * re_**0.8 * 0.70**0.4
+    else:
+        f = (0.790 * math.log(re_) - 1.64) ** -2
+        nu = (f / 8) * (re_ - 1000) * 0.70 / (1 + 12.7 * math.sqrt(f / 8) * (0.70 ** (2 / 3) - 1))
+    h = nu * 0.026 / dh
+    perimeter, area_c = 2 * (0.200 + 0.001), 0.200 * 0.001
+    m_h = 0.025 * math.sqrt(h * perimeter / (200.0 * area_c))
+    eta = math.tanh(m_h) / m_h
+    r = 1 / (h * (0.011 + 10 * eta * perimeter * 0.025))
+    return {"nu": nu, "h": h, "eta": eta, "r": r, "base": 25.0 + 100.0 * r}
+
+
+def assert_network_oracle(n):
+    hand = network_hand(20_000.0, "db")
+    close(n["nusselt"], hand["nu"])
+    close(n["h_w_m2k"], hand["h"])
+    close(n["fin_efficiency"], hand["eta"])
+    close(n["sink_r_k_w"], hand["r"])
+    close(n["base_c"], hand["base"])
+    close(n["junction_c"], 25.0 + 100.0 * (0.20 + hand["r"]))
+    # the README pins these rounded values
+    assert (round(n["nusselt"], 2), round(n["h_w_m2k"], 2), round(n["sink_r_k_w"], 5)) == (
+        55.03, 171.69, 0.06755)
+    ratios = []
+    for row in n["correlation_sweep"]:
+        db, gn = network_hand(row["reynolds"], "db"), network_hand(row["reynolds"], "gn")
+        close(row["nu_dittus_boelter"], db["nu"])
+        close(row["nu_gnielinski"], gn["nu"])
+        close(row["base_c_dittus_boelter"], db["base"])
+        close(row["base_c_gnielinski"], gn["base"])
+        ratios.append(1 - gn["nu"] / db["nu"])
+    # the prose of section 7 quotes 5.7 % and 10.4 %, 0.20 K and 0.55 K
+    assert (round(ratios[0] * 100, 1), round(ratios[-1] * 100, 1)) == (5.7, 10.4)
+    rises = [r["base_c_gnielinski"] - r["base_c_dittus_boelter"] for r in n["correlation_sweep"]]
+    assert (round(min(rises), 2), round(max(rises), 2)) == (0.20, 0.55)
+    assert n["f9_boolean_thickness"].startswith("ValueError")
 
 
 def test_committed_results_match_hand_calculation():

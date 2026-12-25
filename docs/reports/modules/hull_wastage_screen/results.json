@@ -1,5 +1,110 @@
 {
+  "buckling": {
+    "accept": {
+      "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+      "capacity_retained_fraction": 0.5377777777777779,
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+      "remaining_thickness_mm": 8.8,
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "ACCEPT",
+      "utilization": 0.6380844420386732
+    },
+    "combined": {
+      "cases": [
+        {
+          "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+          "capacity_retained_fraction": 0.5377777777777779,
+          "code_qualified": false,
+          "element_id": "plate",
+          "gamma_m": 1.15,
+          "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+          "remaining_thickness_mm": 8.8,
+          "sigma_x_mpa": 50.0,
+          "source": "[H] synthetic",
+          "status": "ACCEPT",
+          "utilization": 0.6380844420386732
+        },
+        {
+          "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+          "capacity_retained_fraction": 0.5377777777777779,
+          "code_qualified": false,
+          "element_id": "plate",
+          "gamma_m": 1.15,
+          "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+          "remaining_thickness_mm": 8.8,
+          "sigma_x_mpa": 90.0,
+          "source": "[H] synthetic",
+          "status": "RENEW",
+          "utilization": 1.1485519956696117
+        }
+      ],
+      "status": "RENEW"
+    },
+    "inelastic_nominal": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Nominal or measured inelastic capacity lacks primary citations and independent benchmarks",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    },
+    "limit_stress_mpa": 78.35953473532518,
+    "overall_with_accept": "NOT_EVALUATED",
+    "renew": {
+      "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+      "capacity_retained_fraction": 0.5377777777777779,
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+      "remaining_thickness_mm": 8.8,
+      "sigma_x_mpa": 90.0,
+      "source": "[H] synthetic",
+      "status": "RENEW",
+      "utilization": 1.1485519956696117
+    },
+    "shear": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Shear capacity and interaction lack primary citations and independent benchmarks",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    },
+    "transverse": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Existing plate solver does not evaluate transverse compression",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    }
+  },
   "inputs": {
+    "buckling": {
+      "gamma_m": 1.15,
+      "length_mm": 2400.0,
+      "low_yield_mpa": 235.0,
+      "material": {
+        "density": 7850.0,
+        "poissons_ratio": 0.3,
+        "ultimate_strength": 490.0,
+        "yield_strength": 355.0,
+        "youngs_modulus": 206000.0
+      },
+      "sigma_x_accept_mpa": 50.0,
+      "sigma_x_renew_mpa": 90.0,
+      "sigma_y_mpa": 10.0,
+      "tau_mpa": 5.0,
+      "width_mm": 800.0
+    },
     "csr": {
       "as_built_mm": 12.0,
       "corrosion_mm": 3.0,
@@ -7,6 +112,59 @@
       "reserve_mm": 0.5,
       "uncertainty_mm": 0.2,
       "voluntary_mm": 1.0
+    },
+    "pitting": {
+      "cells": {
+        "adjacent_at_limit": [
+          [
+            1,
+            1,
+            8.9
+          ],
+          [
+            1,
+            2,
+            8.9
+          ]
+        ],
+        "deep_pit": [
+          [
+            1,
+            1,
+            7.9
+          ]
+        ],
+        "diagonal_at_limit": [
+          [
+            0,
+            0,
+            8.9
+          ],
+          [
+            1,
+            1,
+            8.9
+          ]
+        ],
+        "scattered": [
+          [
+            1,
+            1,
+            8.9
+          ],
+          [
+            2,
+            3,
+            9.0
+          ]
+        ]
+      },
+      "columns": 5,
+      "over_nominal_mm": 14.0,
+      "pit_threshold_fraction": 0.9,
+      "representative_mm": 10.0,
+      "rows": 4,
+      "scattered_limit_fraction": 0.1
     },
     "sweep_measured_mm": [
       7.0,
@@ -24,6 +182,67 @@
       "renewal_mm": 7.0,
       "substantial_fraction": 0.75,
       "uncertainty_mm": 0.1
+    }
+  },
+  "pitting": {
+    "cases": {
+      "adjacent_at_limit": {
+        "intensity_class": "AT_OR_ABOVE_LIMIT",
+        "intensity_percent": 10.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 1,
+        "pitted_cells": 2,
+        "reason": "At or above the selected scattered-pitting limit. Obtain survey review.",
+        "status": "NOT_EVALUATED",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "deep_pit": {
+        "intensity_class": "SCATTERED",
+        "intensity_percent": 5.0,
+        "lower_bound_mm": 7.7,
+        "minimum_mm": 7.9,
+        "pit_count": 1,
+        "pitted_cells": 1,
+        "status": "RENEW",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "diagonal_at_limit": {
+        "intensity_class": "AT_OR_ABOVE_LIMIT",
+        "intensity_percent": 10.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 2,
+        "pitted_cells": 2,
+        "reason": "At or above the selected scattered-pitting limit. Obtain survey review.",
+        "status": "NOT_EVALUATED",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "scattered": {
+        "intensity_class": "SCATTERED",
+        "intensity_percent": 5.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 1,
+        "pitted_cells": 1,
+        "status": "ACCEPT",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      }
+    },
+    "missing_grid": {
+      "missing_grids": [
+        "q"
+      ],
+      "status": "NOT_EVALUATED"
+    },
+    "over_nominal": {
+      "buckling": "NOT_EVALUATED",
+      "local": "ACCEPT",
+      "pitting": "ACCEPT"
     }
   },
   "sweep": [

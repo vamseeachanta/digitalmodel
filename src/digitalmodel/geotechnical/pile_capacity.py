@@ -70,7 +70,8 @@ def alpha_method_capacity(
     Returns:
         PileCapacityResult with total capacity and breakdown.
     """
-    # #5364, #5988: refuse NaN and values with no physical meaning.
+    # #5364: refuse NaN and values with no physical meaning.
+    # #7103: D = -1 m gave a capacity of -1868 kN.
     v = float(D)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"D must be finite and > 0, got {D!r}")
@@ -136,10 +137,8 @@ def alpha_method_capacity_multilayer(
         plus alpha and unit_skin_friction from the last (tip) layer.
 
     Raises:
-        ValueError: If D or Nc is not finite and > 0, layers is empty, a
-            layer thickness or sigma_v is not finite and > 0, a layer Su is
-            not finite and >= 0, or the tip
-            is not stated.
+        ValueError: If layers is empty, a layer thickness is not finite and
+            positive, or the tip is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
     v = float(D)
@@ -150,26 +149,16 @@ def alpha_method_capacity_multilayer(
         raise ValueError(f"Nc must be finite and > 0, got {Nc!r}")
     if not layers:
         raise ValueError("layers must not be empty")
-    # #5988: a bad layer would give a NaN or negative shaft resistance.
-    # Thickness and sigma_v' must be > 0 (alpha divides Su by sigma_v'). Su may
-    # be 0, as in skin_friction_clay (#5986): that layer adds no friction.
-    for i, (thickness, su, sigma_v) in enumerate(layers):
-        for name, value, lower in (
-            ("thickness", thickness, 0.0),
-            ("Su (undrained_shear_strength_kpa)", su, None),
-            ("sigma_v (effective_overburden_kpa)", sigma_v, 0.0),
-        ):
-            v = float(value)
-            ok = math.isfinite(v) and (v >= 0 if lower is None else v > lower)
-            if not ok:
-                bound = ">= 0" if lower is None else "> 0"
-                raise ValueError(f"layer {i} {name} must be finite and {bound}, got {value!r}")
 
     perimeter = math.pi * D
 
     total_skin_friction_kn = 0.0
 
-    for thickness, su, sigma_v in layers:
+    for index, (thickness, su, sigma_v) in enumerate(layers, start=1):
+        # #7103: a negative layer subtracted its friction; NaN gave NaN.
+        v = float(thickness)
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"layer {index} thickness must be finite and > 0 m, got {thickness!r}")
         sf = skin_friction_clay(
             undrained_shear_strength_kpa=su,
             effective_overburden_kpa=sigma_v,
