@@ -101,8 +101,8 @@ SPEC = kit.ReportSpec(
                   "wall comparison and fixes F5 and F6; revision F adds flange\n"
                   "rating and bolting and fixes F7 to F9; revision G checks the\n"
                   "network solver against EPANET on the Net1 loops; revision H\n"
-                  "completes the F1 guard; revision I fixes F10 in the network\n"
-                  "system curve. All inputs are\n"
+                  "completes the F1 guard; the next revision fixes F10 in the\n"
+                  "network system curve. All inputs are\n"
                   "synthetic; code values and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
