@@ -34,8 +34,8 @@ licensed_scope:
 c3_present_means: a licence check fails closed before launch and a licence denial is classed as a licence failure, never as a result
 c4_present_means: a parser of native solver output accepts only a layout it names or checks, and refuses
   or returns not established otherwise; parsers in other modules are assessed only where the row cites them
-c5_fixture_scan: 'tests/governance/test_native_fixture_headers.py scans every committed fixture under tests/fixtures/solver
-  for user, host and licence header text (slice 5 of #2096)'
+c5_fixture_scan: tests/governance/test_native_fixture_headers.py scans every committed fixture under tests/fixtures/solver
+  for user, host and licence header text
 c5_present_means: native solver text that a module writes to a public or published path is inspected and
   host, licence or user fields are removed first; not-applicable means the module promotes no native header
 routes:
