@@ -514,6 +514,14 @@ docs/reports/*
 !/docs/reports/modules/uncertainty/changes.json
 !/docs/reports/modules/uncertainty/results.json
 !/docs/reports/modules/uncertainty/manifest.json
+# weather_window module report (#7123)
+!/docs/reports/modules/weather_window/
+/docs/reports/modules/weather_window/*
+!/docs/reports/modules/weather_window/README.md
+!/docs/reports/modules/weather_window/index.html
+!/docs/reports/modules/weather_window/changes.json
+!/docs/reports/modules/weather_window/results.json
+!/docs/reports/modules/weather_window/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -937,6 +945,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_uncertainty_module_report.py
+!/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
