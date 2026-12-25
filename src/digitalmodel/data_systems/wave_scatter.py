@@ -40,9 +40,16 @@ UTC hour). Its period is the spectral peak period ``WPPE``; its Tp edges run
 to 23 s because the record holds swell periods above 18 s.
 ``build_dotwa_rottnest_record`` rebuilds that row.
 
+A second DoT row, ``dotwa-exmouth-2006-2009``, comes from the Exmouth
+Waverider off North West Cape (54 m water depth, 2006-10-03 to 2009-08-17,
+four delayed-mode files, same extract rules and Tp edges);
+``build_dotwa_exmouth_record`` rebuilds it.
+
 Not established here (#7313): a long-term scatter from the NDBC archive
 (NDBC was not reachable from the cloud runs),
 wave direction distributions (the held hourly file keeps no ``MWD`` column),
+tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
+does not establish return-period values),
 and the regional metocean schema of #7308-#7312.
 """
 
@@ -80,6 +87,7 @@ NDBC_44008_2023 = (
 DOTWA_ROTTNEST_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
 )
+DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_hourly.csv"
 
 # Bin widths of the catalogue rows. They are a counting choice of this
 # catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
@@ -218,20 +226,16 @@ def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
     }
 
 
-def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02) -> dict[str, Any]:
-    """Catalogue row of the WA DoT Rottnest Island 02 buoy, 2005-2010, from the held file.
-
-    Station position and depth are the global attributes of the source files
-    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``).
-    """
+def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
+                  not_established: list[str]) -> dict[str, Any]:
+    """Catalogue row of a WA DoT buoy from its held hourly extract (WPPE period basis)."""
     rows = read_hourly(path)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
-        "id": "dotwa-rottnest-island-02-2005-2010",
+        "id": row_id,
         "status": "cited",
-        "citation_id": "dotwa-rottnest-island-02-2005-2010",
-        "station": {"publisher_id": "ROTTNEST-ISLAND-02", "latitude_deg": -32.0942,
-                    "longitude_deg": 115.4078, "water_depth_m": 48.0},
+        "citation_id": row_id,
+        "station": station,
         "period_basis": "peak_spectral_period_wppe",
         "record": record_summary(rows),
         "hs_edges_m": list(HS_EDGES_M),
@@ -239,16 +243,53 @@ def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02) -> dict[st
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": None,
-        "not_established": [
+        "not_established": not_established,
+    }
+
+
+def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Rottnest Island 02 buoy, 2005-2010, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``).
+    """
+    return _dotwa_record(
+        path, "dotwa-rottnest-island-02-2005-2010",
+        {"publisher_id": "ROTTNEST-ISLAND-02", "latitude_deg": -32.0942,
+         "longitude_deg": 115.4078, "water_depth_m": 48.0},
+        [
             "long-term statistics beyond 2005-2010: later years of the buoy are not counted",
             "wave direction distribution: the source files hold no direction variable",
             "deep-water conditions: the buoy lies in 48 m water depth off the south-west"
             " coast of Western Australia, outside the North West Shelf",
         ],
-    }
+    )
 
 
-RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record)
+def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Exmouth buoy, Oct 2006 to Aug 2009, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min`` -21.699431, ``geospatial_lon_min`` 114.098621,
+    ``water_depth`` 54.0).
+    """
+    return _dotwa_record(
+        path, "dotwa-exmouth-2006-2009",
+        {"publisher_id": "EXMOUTH", "latitude_deg": -21.6994,
+         "longitude_deg": 114.0986, "water_depth_m": 54.0},
+        [
+            "long-term statistics: the record covers 2.9 years (Oct 2006 to Aug 2009);"
+            " the 2011 file of the buoy is not counted",
+            "tropical cyclone extremes: a 2.9-year record does not establish return-period"
+            " values; the largest hourly Hs in the record is 5.66 m",
+            "wave direction distribution: the source files hold no direction variable",
+            "deep-water conditions: the buoy lies in 54 m water depth off North West Cape,"
+            " Western Australia",
+        ],
+    )
+
+
+RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
