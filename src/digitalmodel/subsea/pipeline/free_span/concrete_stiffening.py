@@ -92,8 +92,8 @@ def concrete_stiffness_factor(
     if 2 * wt >= od:
         raise ValueError("steel_wt_m must be less than half of steel_od_m")
     e_steel = _positive("steel_e_modulus_pa", steel_e_modulus_pa)
-    d_in = _positive("concrete_inner_diameter_m", concrete_inner_diameter_m)
-    if d_in < od:
+    d_inner = _positive("concrete_inner_diameter_m", concrete_inner_diameter_m)
+    if d_inner < od:
         raise ValueError("concrete_inner_diameter_m must not be less than steel_od_m")
     t_conc = _positive("concrete_thickness_m", concrete_thickness_m)
     if corrosion_coating not in KC_BY_CORROSION_COATING:
@@ -103,7 +103,7 @@ def concrete_stiffness_factor(
 
     e_conc = concrete_young_modulus_pa(concrete_strength_pa)
     ei_steel = e_steel * _ring_inertia(od, od - 2 * wt)
-    ei_conc = e_conc * _ring_inertia(d_in + 2 * t_conc, d_in)
+    ei_conc = e_conc * _ring_inertia(d_inner + 2 * t_conc, d_inner)
     csf = kc * (ei_conc / ei_steel) ** CSF_EXPONENT
 
     warnings: list[str] = []
@@ -132,7 +132,7 @@ def concrete_stiffness_factor(
         "kc": kc,
         "corrosion_coating": corrosion_coating,
         "concrete_e_modulus_pa": e_conc,
-        "concrete_inner_diameter_m": d_in,
+        "concrete_inner_diameter_m": d_inner,
         "ei_steel_nm2": ei_steel,
         "ei_concrete_nm2": ei_conc,
         "within_validity": valid,
