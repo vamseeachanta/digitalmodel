@@ -5,12 +5,15 @@ measured data or published material properties. Approximate comparisons use
 pytest's default floating-point roundoff allowance, not engineering acceptance.
 """
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.rectangular_h103_qualification import (
     FiniteLookupDomain,
+    beyond_table_sensitivity,
     flow_numbers,
     qualify_rectangular_h103,
 )
@@ -233,3 +236,126 @@ def test_invalid_flow_is_rejected(field, invalid):
     inputs[field] = invalid
     with pytest.raises(ValueError, match=field):
         flow_numbers(**inputs)
+
+
+# --- Lookups above the last finite table node (issue 2136) -------------------
+# All ratios and coefficients below are synthetic arithmetic inputs, not
+# values from DNV-RP-H103 or any other licensed table.
+
+SYNTHETIC = "Synthetic arithmetic table, this test"
+
+
+def _beyond(**overrides):
+    inputs = dict(
+        ratio=109,
+        last_ratio=10,
+        last_value=1.0,
+        limit_value=2.0,
+        sentinel_ratio=1000,
+        source=SYNTHETIC,
+    )
+    inputs.update(overrides)
+    return beyond_table_sensitivity(**inputs)
+
+
+def test_beyond_table_hand_calculation():
+    """Legacy linear interpolation from node (10, 1.0) to sentinel (1000, 2.0).
+
+    At r=109: 1.0 + (2.0-1.0)*(109-10)/(1000-10) = 1.0 + 99/990 = 1.1.
+    The infinite-ratio value is 2.0, so the legacy value is 0.9 below it.
+    Under an assumed monotone approach the coefficient lies in [1.0, 2.0].
+    """
+    result = _beyond()
+    assert result["legacy_linear_value"] == pytest.approx(1.1)
+    assert result["legacy_linear_value"] == pytest.approx(
+        float(np.interp(109, [10, 1000], [1.0, 2.0]))
+    )
+    assert result["legacy_deviation_from_limit"] == pytest.approx(0.9)
+    assert result["monotone_bounds"] == (1.0, 2.0)
+    assert result["bound_width"] == pytest.approx(1.0)
+    assert result["bound_basis"] == "ASSUMED_MONOTONE"
+    assert result["status"] == "NOT_EVALUATED"
+    assert result["source"] == SYNTHETIC
+
+
+def test_beyond_table_sentinel_choice_moves_legacy_value():
+    """Sentinel 100 instead of 1000: at r=55, 1.0 + 45/90 = 1.5.
+
+    The same ratio 55 with sentinel 1000 gives 1.0 + 45/990, about 1.04545.
+    The legacy value depends on the sentinel; the bounds do not.
+    """
+    near = _beyond(ratio=55, sentinel_ratio=100)
+    far = _beyond(ratio=55, sentinel_ratio=1000)
+    assert near["legacy_linear_value"] == pytest.approx(1.5)
+    assert far["legacy_linear_value"] == pytest.approx(1.0 + 45 / 990)
+    assert near["monotone_bounds"] == far["monotone_bounds"]
+
+
+def test_beyond_table_decreasing_limit_and_above_sentinel():
+    """Limit below the last node: bounds sort to (0.5, 1.0).
+
+    Above the sentinel the legacy interp1d call raises, so no legacy value.
+    """
+    result = _beyond(limit_value=0.5, ratio=2000)
+    assert result["monotone_bounds"] == (0.5, 1.0)
+    assert result["legacy_linear_value"] is None
+    assert result["legacy_deviation_from_limit"] is None
+    assert result["sentinel_coverage"] == "ABOVE_SENTINEL"
+    assert _beyond()["sentinel_coverage"] == "WITHIN_SENTINEL"
+
+
+def test_beyond_table_accepts_numpy_integers():
+    result = _beyond(ratio=np.int32(109), last_ratio=np.int64(10))
+    assert result["legacy_linear_value"] == pytest.approx(1.1)
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["ratio", "last_ratio", "last_value", "limit_value", "sentinel_ratio"],
+)
+@pytest.mark.parametrize(
+    "invalid,error",
+    [
+        (math.nan, ValueError),
+        (math.inf, ValueError),
+        (0, ValueError),
+        (-1, ValueError),
+        (True, TypeError),
+        (np.bool_(True), TypeError),
+        (None, TypeError),
+        (1j, TypeError),
+        ("2", TypeError),
+        (np.ma.masked, TypeError),
+        (datetime.timedelta(seconds=1), TypeError),
+        (datetime.datetime(2026, 1, 1), TypeError),
+    ],
+)
+def test_beyond_table_refuses_invalid_scalars(field, invalid, error):
+    with pytest.raises(error, match=field):
+        _beyond(**{field: invalid})
+
+
+@pytest.mark.parametrize(
+    "overrides,match",
+    [
+        (dict(ratio=10), "ratio must exceed last_ratio"),
+        (dict(ratio=5), "ratio must exceed last_ratio"),
+        (dict(sentinel_ratio=10), "sentinel_ratio must exceed last_ratio"),
+        (dict(source=" "), "source"),
+        (dict(source=None), "source"),
+    ],
+)
+def test_beyond_table_refuses_inconsistent_inputs(overrides, match):
+    with pytest.raises(ValueError, match=match):
+        _beyond(**overrides)
+
+
+@pytest.mark.parametrize("invalid", [True, np.bool_(True), None, "1", 1j])
+def test_existing_diagnostics_refuse_non_real_scalars(invalid):
+    """The shared validator refuses booleans and non-real values everywhere."""
+    with pytest.raises(TypeError, match="length_m"):
+        qualify_rectangular_h103(length_m=invalid, width_m=1, height_m=1)
+    with pytest.raises(TypeError, match="speed_m_s"):
+        flow_numbers(speed_m_s=invalid, characteristic_length_m=1)
+    with pytest.raises(TypeError, match="lower"):
+        FiniteLookupDomain(invalid, 2, SYNTHETIC)
