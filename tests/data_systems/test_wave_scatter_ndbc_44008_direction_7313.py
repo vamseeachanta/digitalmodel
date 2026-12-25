@@ -87,6 +87,11 @@ def test_sector_rule_on_its_edges():
     assert table == [[4, 1] + [0] * 10]
     with pytest.raises(ValueError):
         count_direction_table([1.0], [361.0], hs_edges_m=(0.0, 2.0))
+    # 360 degrees is north; a width that does not divide 360 is refused.
+    assert count_direction_table([1.0], [360.0], hs_edges_m=(0.0, 2.0))[0][0] == 1
+    for width in (0.0, -30.0, 25.0, float("nan")):
+        with pytest.raises(ValueError):
+            count_direction_table([1.0], [10.0], hs_edges_m=(0.0, 2.0), sector_width_deg=width)
 
 
 def test_script_keeps_mwd_of_the_chosen_record():
