@@ -98,13 +98,23 @@ SG_TOL = 0.25
 
 
 def _unwrap(x):
-    """A 0-d NumPy array becomes its scalar; anything else is returned unchanged.
+    """A plain 0-d NumPy array of a real number becomes its scalar.
 
-    An array with one or more dimensions is refused here: it is not a point.
+    Only an exact ``np.ndarray`` (not a subclass) of integer, unsigned,
+    floating or object dtype is unwrapped; an object item then goes through
+    the build-up's own check. Every other array is refused with
+    ``ValueError``: one with a dimension (not a point), a masked array or
+    ``np.ma.masked`` (``.item()`` ignores the mask), and a 0-d array of
+    booleans, complex numbers or time types (``.item()`` turns a
+    nanosecond ``timedelta64`` or ``datetime64`` into an int).
     """
     if isinstance(x, np.ndarray):
+        if type(x) is not np.ndarray:
+            raise ValueError(f"expected a number, not a {type(x).__name__}")
         if x.ndim > 0:
             raise ValueError(f"expected a number, not an array of shape {x.shape}")
+        if x.dtype.kind not in "iufO":
+            raise ValueError(f"expected a number, not a 0-d array of dtype {x.dtype}")
         return x.item()
     return x
 
@@ -194,6 +204,9 @@ def cell(
         **{k: _unwrap(v) for k, v in kw.items()},
     )
     res = e305.weight_build_up(pipe, g=G)
+    if not res.buoyancy_n_m > 0.0:
+        # A positive OD so small that its area underflows to zero.
+        raise ValueError("steel_od_m is too small: the buoyancy underflows to zero")
     masses = dict(res.component_mass_kg_m)
     # One coating with the same outer diameter and the same coating mass.
     coat_t = pipe.corrosion_coating_m + pipe.concrete_m
@@ -455,11 +468,12 @@ def lookup_weight(table: Table, outputs: Optional[Sequence[str]] = None,
     """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or non-numeric input.
 
     Accepted input domain: every swept axis must be given, as a finite real
-    number (int, float, a NumPy integer or floating scalar, or a 0-d array of
-    one). Diameter, wall and densities other than the contents must be
-    positive; the two layer thicknesses and the contents density may be zero.
-    Booleans (bare or wrapped), ``timedelta64``, complex numbers, Decimal,
-    strings and arrays with a dimension raise ``ValueError``. An input held
+    number (int, float, a NumPy integer or floating scalar, or a plain 0-d
+    array of one). Diameter, wall and densities other than the contents must
+    be positive; the two layer thicknesses and the contents density may be
+    zero. Booleans (bare or wrapped), ``timedelta64`` and ``datetime64`` (bare
+    or 0-d arrays), masked values, complex numbers, Decimal, strings and
+    arrays with a dimension raise ``ValueError``. An input held
     constant in the table (:data:`FIXED`) may be given only at its held value;
     any other key raises ``ValueError`` from ``lookup``.
 

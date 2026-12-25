@@ -295,7 +295,11 @@ from decimal import Decimal  # noqa: E402
 
 WRAPPED = [np.array(True), np.array(True, dtype=object), np.array([True]), np.timedelta64(1),
            np.complex128(1 + 3j), Decimal("1"), "1", np.array([1.0]), [1.0],
-           datetime.date(2026, 12, 24)]
+           datetime.date(2026, 12, 24),
+           # Review round 4: ``.item()`` ignores a mask and turns 0-d time arrays into ints.
+           np.ma.masked, np.ma.array(0.508, mask=True), np.ma.array(0.508),
+           np.array(np.timedelta64(1, "ns")), np.array(np.timedelta64(1)),
+           np.array(np.datetime64(1, "ns")), np.array(1 + 0j), np.array(np.int32(1)).view(np.matrix)]
 
 
 @pytest.mark.parametrize("bad", [True, np.bool_(True)] + WRAPPED)
@@ -362,3 +366,49 @@ def test_equivalent_density_refuses_bad_inputs(args):
 def test_all_range_probes_are_refused():
     """#6334, #6335 and #6336 are fixed on main (#6427): every probe is now refused."""
     assert all(p["refused"] and p["error"] is None for p in swl.range_probes())
+
+
+# --- Review round 4: masked values, 0-d time arrays, buoyancy underflow ---
+
+MASKED_OR_TIME = [np.ma.masked, np.ma.array(0.05, mask=True), np.ma.array(625.0, mask=True),
+                  np.array(np.timedelta64(1025, "ns")), np.array(np.datetime64(1, "ns"))]
+
+
+@pytest.mark.parametrize("axis", ["concrete_m", "contents_density_kg_m3", "water_density_kg_m3",
+                                  "corrosion_coating_m"])
+@pytest.mark.parametrize("bad", MASKED_OR_TIME)
+def test_masked_and_time_arrays_are_refused_on_every_kind_of_axis(small, axis, bad):
+    with pytest.raises(ValueError):
+        swl.cell(**dict(POINT, **{axis: bad}))
+    with pytest.raises(ValueError):
+        swl.lookup_weight(small, **dict(POINT, **{axis: bad}))
+
+
+@pytest.mark.parametrize("bad", [np.ma.masked, np.ma.array(0.0, mask=True)])
+def test_masked_held_input_is_refused(small, bad):
+    with pytest.raises(ValueError):
+        swl.cell(**dict(POINT, marine_growth_m=bad))
+    with pytest.raises(ValueError):
+        swl.lookup_weight(small, **dict(POINT, marine_growth_m=bad))
+
+
+def test_masked_equivalent_density_input_is_refused():
+    with pytest.raises(ValueError):
+        swl.equivalent_coating_density(0.508, np.ma.masked, 900, 0.05, 2250)
+
+
+def test_numpy_int32_and_object_0d_are_accepted():
+    a = swl.cell(**dict(POINT, contents_density_kg_m3=np.array(np.int32(625)),
+                        water_density_kg_m3=np.array(1025.0, dtype=object)))
+    assert a == swl.cell(**POINT)
+
+
+@pytest.mark.parametrize("od", [1e-170, 1e-300, 5e-324])
+def test_cell_refuses_an_od_whose_buoyancy_underflows(od):
+    with pytest.raises(ValueError):
+        swl.cell(0.0, od, od / 10, 0.0, 900, 2250, 0, 1025)
+
+
+def test_cell_still_accepts_a_tiny_od_whose_buoyancy_is_positive():
+    row = swl.cell(0.0, 1e-160, 1e-161, 0.0, 900, 2250, 0, 1025)
+    assert row["buoyancy_n_m"] > 0 and math.isfinite(row["specific_gravity"])
