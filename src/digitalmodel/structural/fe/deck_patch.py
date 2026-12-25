@@ -12,10 +12,11 @@ as consistent nodal forces of the serendipity element (corner -1/12, mid-side
 footprint edges are grid lines, so the loaded elements cover the footprint,
 and each carries the pressure times its own area (#6809 follow-up). An edge
 within 1e-3 of the element size of a structural grid line is moved onto it,
-so no sliver elements form; the loaded area then matches the footprint to
-that tolerance per edge, and the total load is still load_n.
+so no sliver elements form from such an edge; the loaded area then matches
+the footprint to that tolerance per edge, and the total load is still load_n.
 Inside the pedestal's radial-move zone the plate elements are moved after the
-load is set; their load uses the area before the move.
+load is set; their load uses the area before the move, and there the loaded
+area differs from the footprint (edges inside the zone are bent with it).
 
 Buckling (assumed solver semantics): CalculiX repeats the loads in a *BUCKLE
 step; APDL solves the static step with PSTRES,ON, then ANTYPE,BUCKLE.
@@ -205,7 +206,9 @@ def build_mesh(patch: DeckPatch, per_bay: int) -> Mesh:
     pedestal line is moved onto that line (#7182 fix round 2), so a rounding
     error such as (0.1 + 0.2) * 1000 against a line at 300 adds no sliver
     element. The loaded area then equals the footprint with each edge within
-    that tolerance, and the total load stays load_n exactly. A footprint that
+    that tolerance (except inside a pedestal's radial-move zone, where plate
+    nodes are moved after the load is set), and the total load stays load_n
+    exactly. A footprint that
     snaps to zero width is refused.
     """
     if not isinstance(patch, DeckPatch):

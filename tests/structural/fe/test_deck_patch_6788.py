@@ -443,3 +443,35 @@ def test_build_mesh_refuses_bad_inputs(bad):
         build_mesh(_patch(), per_bay=bad)
     with pytest.raises(ValueError):
         build_mesh(bad, per_bay=2)
+
+
+# #7182 round 3: on-grid footprints change too when the loaded elements differ in size.
+def test_on_grid_footprint_with_off_centre_girder_loads_by_area():
+    # Full patch, girder at x = 300, per_bay 2 (250 mm target): x elements 2 x 150
+    # and 3 x 233.33, y elements 4 x 250. Pressure 1e5 / 1e6 = 0.1 N/mm2, so a
+    # 150 x 250 element carries 3750 N and a 233.33 x 250 one 5833.33 N
+    # (8 * 3750 + 12 * 5833.33 = 1e5). Mid-side (225, 250) is on two small
+    # elements: 2 * -3750 / 3 = -2500 N; (416.67, 250) on two large: -3888.89 N.
+    # The old equal split (1e5 / 20 = 5000 N each) gave -3333.33 N at both.
+    patch = _patch(girder_x=(300.0,), girder_h=400.0, girder_t=12.0,
+                   footprint=(0.0, 1000.0, 0.0, 1000.0))
+    mesh = build_mesh(patch, per_bay=2)
+
+    def force(x, y):
+        (n,) = [n for n, p in enumerate(mesh.nodes) if np.allclose(p, (x, y, 0.0))]
+        return mesh.nodal_fz[n]
+    assert force(225.0, 250.0) == pytest.approx(-2500.0, rel=1e-12)
+    assert force(300.0 + 700.0 / 6, 250.0) == pytest.approx(-2.0 * 1e5 * 700 / 3 * 250 / 1e6 / 3,
+                                                            rel=1e-12)
+    assert sum(mesh.nodal_fz.values()) == pytest.approx(-1.0e5, rel=1e-12)
+
+
+@pytest.mark.parametrize("per_bay", [2, 4, 8])
+def test_pedestal_move_zone_bends_the_loaded_footprint(per_bay):
+    # Documented exception: the pedestal map moves plate nodes after the load is
+    # set, so footprint edges at 150 and 350 inside the move zone of a pedestal
+    # at (250, 250), r 120, end up at 130 and 370. The total is still load_n.
+    mesh = build_mesh(_pedestal(footprint=(150.0, 350.0, 150.0, 350.0)), per_bay=per_bay)
+    xs = mesh.nodes[list(mesh.nodal_fz), 0]
+    assert xs.min() == pytest.approx(130.0, abs=1e-9) and xs.max() == pytest.approx(370.0, abs=1e-9)
+    assert sum(mesh.nodal_fz.values()) == pytest.approx(-1.0e5, rel=1e-12)
