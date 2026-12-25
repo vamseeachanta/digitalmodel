@@ -638,8 +638,8 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     row = rows[0]
     assert row["category"] == "Soil"
     assert row["selector"] == "methods"
-    # 17 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
-    assert row["count"] == len(methods) == 19
+    # 18 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
+    assert row["count"] == len(methods) == 20
     assert sum(1 for m in methods if m["status"] == "not_established") == 2
     assert row["unit"] == "soil-reaction method rows"
     assert row["status"] == "populated"
