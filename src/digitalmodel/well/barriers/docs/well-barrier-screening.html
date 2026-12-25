@@ -31,6 +31,7 @@ is never assigned to permanent cement.</p>
 <tr><td>5</td><td>2026-12-24</td><td>Add P&amp;A plug placement per zone kind from a caller rule table (issue 3831).</td></tr>
 <tr><td>6</td><td>2026-12-24</td><td>Plug placement and permanent screen: inclusive limits hold within float round-off; required interval above MD 0 raises; timedelta barrier counts refused.</td></tr>
 <tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
+<tr><td>8</td><td>2026-12-24</td><td>Add the cement-bond section. Its minimum bonded length now holds within float round-off and a run is measured base minus top, so a log whose run spans exactly the minimum in decimal depths is no longer refused.</td></tr>
 </tbody>
 </table>
 
@@ -109,6 +110,28 @@ ends on the hold end when its times were converted from seconds (133/60 to
 15 min, with a 12-min hold. End = 4982 + (4975 &minus; 4982) &times; 2/5 = 4979.2.
 Decline = 5000 &minus; 4979.2 = 20.8, and the minimum is 4979.2. With a test pressure of 4900 and an
 allowance of 21 the hold passes.</p>
+
+<h2>Cement-bond length acceptance</h2>
+<p><code>assess_cement_bond</code> compares a bond log (measured depth against a
+bond index from 0 to 1) with a caller <code>CementBondCriteria</code>: the
+minimum bond index for a sample to count as bonded, the minimum continuous
+bonded length and the basis. No standard value is embedded. Depths share one
+length unit of the caller's choice. A segment between two consecutive samples
+is bonded only when both end samples reach the index minimum (inclusive). A
+run of bonded segments is measured as its base depth minus its top depth, and
+the longest run decides acceptance; the shallowest is reported when runs tie
+within round-off. The length minimum is inclusive within float round-off of 64
+machine epsilons of the largest value involved, so a run from 2040.7 to 2050.7
+passes a 10 minimum while a run one 0.1 step shorter fails. How the bond index
+is derived (amplitude, impedance or attenuation), its calibration and the
+position of the interval against a zone are not assessed. The defect is
+<code>bond_length</code>.</p>
+<p>Hand check (synthetic): depths 1000 to 1060 at 10 with bond indices 0.9,
+0.85, 0.6, 0.9, 0.95, 0.8 and 0.82, and an index minimum of 0.8. The bonded
+samples are 1000, 1010, 1030, 1040, 1050 and 1060, so the bonded segments are
+1000&ndash;1010 (10) and 1030&ndash;1060 (30). The longest run is 30, the total
+bonded length 40 and the logged length 60; with a length minimum of 25 the log
+passes, and with 31 it fails.</p>
 
 <h2>Leak-path graph and probability</h2>
 <p>Nodes represent sources, cavities (annuli, tubing, wellhead voids) and sinks.

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the inflow performance models: code review, hand-calculated linear, Vogel, Fetkovich and composite worked examples and an IPR curve sweep. flowing_pressure now refuses a non-finite rate (a NaN rate had returned Pwf = Pr for Vogel and 0 psi for Fetkovich). CompositeIpr now refuses a reservoir pressure below bubble point; it had given 455.6 bopd at zero drawdown for Pr 2000, Pb 2500, PI 1.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,8 +1,8 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Output-driven single-zone CP screening: ledger, calculation and output checks.
+"""Output-driven CP screening: ledger, calculation and output checks.
 
-This wraps ``design_spec`` in the three stages of the output-driven pipeline
+This wraps ``design_spec`` (one zone) and ``multi_zone_design_spec`` in the three stages of the output-driven pipeline
 pattern (digitalmodel#689, after the diffraction pilot #622):
 
 1. Assumption ledger: ``CPDesignSpec`` has no defaults, so every design input
@@ -13,6 +13,8 @@ pattern (digitalmodel#689, after the diffraction pilot #622):
 3. Sanity-checked output: ``sanity_check_design`` recomputes current demand,
    lifetime charge and net anode mass from the input basis and compares each
    with the reported value before the result is returned.
+   ``sanity_check_zones`` runs those checks on every zone of a multi-zone
+   result and compares each total with the sum of the zone values.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from pathlib import Path
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.design_spec import CPDesignSpec, calculate_design
+from digitalmodel.cathodic_protection.multi_zone_design_spec import design_zones_from_yaml
 from digitalmodel.common import validate
 from digitalmodel.common.assumption_ledger import (
     AssumptionLedger,
@@ -33,6 +36,11 @@ from digitalmodel.common.assumption_ledger import (
 # Relative tolerance for comparing a reported value with its recomputation;
 # both use the same double-precision operations, so only rounding differs.
 REL_TOL = 1e-9
+_OUTPUTS = {
+    "current_demand_A": "current",
+    "required_charge_Ah": "charge",
+    "required_anode_mass_kg": "mass",
+}
 
 
 def design_assumptions() -> AssumptionLedger:
@@ -98,7 +106,7 @@ def sanity_check_design(result: Mapping) -> list[dict]:
     )
     reported = {
         key: validate.non_negative(key, _field(result, key, "result"))
-        for key in ("current_demand_A", "required_charge_Ah", "required_anode_mass_kg")
+        for key in _OUTPUTS
     }
     current = area * density * fraction
     charge = reported["current_demand_A"] * life * kernel.HOURS_PER_YEAR
@@ -143,4 +151,83 @@ def checked_design_from_yaml(path: str | Path) -> dict:
     }
 
 
-__all__ = ["REL_TOL", "checked_design_from_yaml", "design_assumptions", "sanity_check_design"]
+def sanity_check_zones(result: Mapping) -> list[dict]:
+    """Check every zone of a ``design_zones_from_yaml`` result and its totals.
+
+    Accepted domain: ``zones`` is a nonempty list of mappings, each with a
+    nonblank ``str`` ``name`` and the fields ``sanity_check_design`` accepts;
+    each value in ``totals`` is a finite, non-negative real scalar (Python or
+    NumPy; booleans, NaN, None, masked, complex, date or time values and text
+    are refused).
+
+    Returns:
+        The checks of each zone in order, each ``check`` prefixed with the zone
+        name, then one ``totals:`` check per output comparing the reported total
+        with ``math.fsum`` of the zone values (relative tolerance ``REL_TOL``).
+
+    Raises:
+        TypeError: A value is not a real scalar, a name is not text or a
+            container has the wrong type.
+        ValueError: A field is missing, blank, not finite or out of its domain.
+    """
+    zones = _field(result, "zones", "result")
+    if not isinstance(zones, list):
+        raise TypeError(f"zones must be a list, got {type(zones).__name__}")
+    if not zones:
+        raise ValueError("zones must not be empty")
+    checks = []
+    for zone in zones:
+        name = _field(zone, "name", "zone")
+        if not isinstance(name, str):
+            raise TypeError(f"zone name must be text, got {type(name).__name__}")
+        if not name.strip():
+            raise ValueError("zone name must not be blank")
+        checks += [{**c, "check": f"{name}: {c['check']}"} for c in sanity_check_design(zone)]
+    totals = _field(result, "totals", "result")
+    for key, label in _OUTPUTS.items():
+        reported = validate.non_negative(key, _field(totals, key, "totals"))
+        expected = math.fsum(validate.non_negative(key, zone[key]) for zone in zones)
+        checks.append(
+            {
+                "check": f"totals: {label} = sum of zone values",
+                "reported": reported,
+                "expected": expected,
+                "passed": math.isclose(reported, expected, rel_tol=REL_TOL),
+            }
+        )
+    return checks
+
+
+def checked_design_zones_from_yaml(path: str | Path) -> dict:
+    """Run the multi-zone YAML screening with its ledger and output checks.
+
+    Returns:
+        The ``design_zones_from_yaml`` mapping plus ``assumption_ledger`` (the
+        same single-zone ledger: every zone uses the same design year) and
+        ``sanity_checks`` (all passed).
+
+    Raises:
+        OSError, yaml.YAMLError, pydantic.ValidationError: As
+            ``MultiZoneCPDesignSpec.from_yaml``.
+        ValueError: A result exceeds floating-point range or a check fails.
+    """
+    result = design_zones_from_yaml(path)
+    checks = sanity_check_zones(result)
+    failed = [check["check"] for check in checks if not check["passed"]]
+    if failed:
+        raise ValueError(f"CP output sanity check failed: {'; '.join(failed)}")
+    return {
+        **result,
+        "assumption_ledger": design_assumptions().to_dict(),
+        "sanity_checks": checks,
+    }
+
+
+__all__ = [
+    "REL_TOL",
+    "checked_design_from_yaml",
+    "checked_design_zones_from_yaml",
+    "design_assumptions",
+    "sanity_check_design",
+    "sanity_check_zones",
+]
