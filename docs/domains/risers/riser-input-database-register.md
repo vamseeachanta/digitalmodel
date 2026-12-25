@@ -45,6 +45,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |
 | 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |
 | 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |
+| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -76,7 +77,7 @@ Table 1. Register revision history.
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
-| Metocean | `data/environmental_load_cases/data.json` | json | 9 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/environmental_load_cases/data.json` | json | 12 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/regional_metocean/data.json` | json | 8 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
 | Metocean | `data/wave_scatter/data.json` | json | 7 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | csv | 5 | rows | populated | wiki_path, code_id, registry_revision | none |
