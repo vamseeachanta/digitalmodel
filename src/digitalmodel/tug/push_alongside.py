@@ -26,12 +26,21 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.tug.constants import (
+    AIR_DENSITY_T_M3,
+    GRAVITY_M_S2,
+    SEAWATER_DENSITY_T_M3,
+)
+
 #: Standard gravity, m/s^2; 1 tonne-force = 9.80665 kN (exact).
-G = 9.80665
+G = GRAVITY_M_S2
 TF_N = 1000.0 * G
 
-#: ISO 2533:1975 International Standard Atmosphere, sea-level air density.
-RHO_AIR_ISA = 1.225
+#: Densities shared with ``required_bollard_pull`` (tug toolkit constants), so
+#: the same wind or current gives the same force in tf: air 1.222 kg/m^3 as in
+#: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101, sea water 1025 kg/m^3.
+DEFAULT_AIR_DENSITY_KG_M3 = AIR_DENSITY_T_M3 * 1000.0
+DEFAULT_WATER_DENSITY_KG_M3 = SEAWATER_DENSITY_T_M3 * 1000.0
 
 
 def _num(name: str, value, *, positive: bool = False, non_negative: bool = False) -> float:
@@ -72,8 +81,8 @@ def tug_push_alongside(
     push_fraction_of_bollard_pull: float,
     tugs_forward: int | None = None,
     tugs_aft: int | None = None,
-    air_density_kg_per_m3: float = RHO_AIR_ISA,
-    water_density_kg_per_m3: float = 1025.0,
+    air_density_kg_per_m3: float = DEFAULT_AIR_DENSITY_KG_M3,
+    water_density_kg_per_m3: float = DEFAULT_WATER_DENSITY_KG_M3,
 ) -> dict:
     """Push needed at the forward and aft tugs, tugs needed, limiting wind speed."""
     length = _num("ship_length_m", ship_length_m, positive=True)
@@ -183,8 +192,8 @@ def tug_push_alongside(
         "assumptions": [
             "steady beam wind and current acting in the same lateral direction",
             "two pushing positions; the yaw moment is about midships, bow away from the tugs positive",
-            f"air density {rho_a} kg/m^3 (ISO 2533 sea level by default), "
-            f"water density {rho_w} kg/m^3",
+            f"air density {rho_a:g} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
+            f"B101, as in required_bollard_pull), water density {rho_w:g} kg/m^3",
             "1 tf = 9.80665 kN",
         ],
         "method": "drag-form wind and current loads with two-support statics",

@@ -26,6 +26,7 @@ steps of the source fit at m = 0.4 and 0.7. Revision K works the Reese sand
 coefficients, the equivalent depths and the post-scour stress of
 `monopile_scour_lateral` (far-field limit at 200 m) and fixes F26. Revision L
 works the `scour.py` sediment-motion and pipeline screens by hand and fixes F27.
+Revision M works the HEC-18 pier scour screen by hand and fixes F28.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
