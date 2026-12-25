@@ -24,7 +24,11 @@ set to ``None`` and the solver's static solution must supply it.
 ``modular_case`` writes a flex-joint row as a bare-pipe case spec that
 ``digitalmodel.parametrics.case_spec_orcaflex.to_modular_spec`` takes (OrcaFlex
 units: m, te, kN, kPa): one section of the riser pipe over the cited line
-length, steel section plus coating mass, the row's seabed and regular wave.
+length, steel section plus coating mass, the row's seabed and regular wave,
+and the row's flex-joint moment-angle table at End A
+(``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
+``bending_stiffness_table``, as the source line's End A names its
+"Flexjoint Stiffness" table).
 The layout (vessel and end positions, azimuths, End B declination, segment
 length, added-mass coefficient, wave heading, time step) is caller input,
 because the catalogue holds none of it. With the layout of example
@@ -32,9 +36,8 @@ because the catalogue holds none of it. With the layout of example
 writer gives that example's line type, line and environment.
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the flex joint
-(the rows carry its End A moment-angle table as ``flex_joint_stiffness``; the
-writer leaves End A pinned), the Reynolds-number drag table (``normal_drag``),
+site soil, cited parametric ranges, and in the modular writer the
+Reynolds-number drag table (``normal_drag``),
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -57,7 +60,7 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
                "wave_heading_deg", "time_step_s")
 
 MODULAR_CASE_NOT_ESTABLISHED = (
-    "the flex joint at End A is not carried (End A is pinned); its moment-angle table is in the row",
+    "the source line's other sections and line types (strakes, flex-joint section) are not carried",
     "the Reynolds-number normal drag table, strakes and current are not carried",
     "vessel motions and the source's vessel trim are not carried",
     "static equilibrium and dynamics are not run (no OrcaFlex licence)",
@@ -207,13 +210,19 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     _positive("time_step_s", layout["time_step_s"])
     lt = line_type(row)
     name = "riser_pipe"
+    flex = row["flex_joint_stiffness"]
+    if flex["end"] != "A":
+        raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
+    table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
+             "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
     return {
         "case_id": f"orcaflex-scr-{row['id']}-bare-pipe",
         "basis": {
             "status": "synthetic",
             "statement": (f"bare-pipe simplification of data/scr_configurations row {row['id']} "
                           f"({_source(row)}): one section of the riser pipe over the cited line "
-                          "length, without the flex joint, drag table, current or vessel motions; "
+                          "length with the row's End A flex-joint table, without the drag table, "
+                          "current or vessel motions; "
                           "the layout is caller input, not a design"),
         },
         "structure": {
@@ -222,13 +231,15 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                        "position_m": list(layout["vessel_position_m"]),
                        "orientation_deg": [0, 0, 0], "primary_motion": "None",
                        "superimposed_motion": "None", "included_in_statics": "None"},
+            "end_stiffness_tables": [table],
             "lines": [{
                 "name": "SCR",
                 "configuration": "catenary",
                 "end_a": {"type": "vessel", "name": layout["vessel_name"],
                           "position_m": list(layout["end_a_position_m"]),
                           "azimuth_deg": layout["end_a_azimuth_deg"],
-                          "declination_deg": row["hang_off_declination_deg"]},
+                          "declination_deg": row["hang_off_declination_deg"],
+                          "bending_stiffness_table": table["name"]},
                 "end_b": {"type": "anchor", "position_m": list(layout["end_b_position_m"]),
                           "azimuth_deg": layout["end_b_azimuth_deg"],
                           "declination_deg": layout["end_b_declination_deg"]},
