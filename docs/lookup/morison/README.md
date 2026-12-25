@@ -44,7 +44,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_morison_table.py` builds the 12 tables in 12 parallel processes, which took 437 s (7.3 minutes) here. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, Parquet and meta JSON) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built.
+- **Build.** `python scripts/lookup/build_morison_table.py` builds the 12 tables in 12 parallel processes, which took 437 s (7.3 minutes) here. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, Parquet and meta JSON) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, `RuntimeError` counts and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The 4,818 invariant breaks, the hand values, the Deckhand comparison and the probes do not depend on this.
 - **Flags.**
   - `breaking`: H >= H_b at the apparent period. These cells hold NaN loads.
   - `stream_function`: the chart chose the stream function.
@@ -62,6 +62,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
   Every table reached its cell cap after one or two passes, so the breaking and theory boundaries are resolved only to the first midpoints.
 - **Accepted inputs.** `morison.lookup_load(table, outputs, **point)` and the cell functions take `int`, `float` and NumPy integer or floating scalars (`np.int32` included). With `ValueError` they refuse:
   - booleans (`numpy.bool_` included), `None` and text;
+  - other NumPy scalars, such as `numpy.timedelta64` (a NumPy integer subclass, so `float()` would give its raw count) and `numpy.datetime64`;
   - NaN and infinity;
   - H, T, d or D at or below 0, a negative Cd, Cm or Cl, and z/d outside [−1, 0] (seabed to still water level).
 

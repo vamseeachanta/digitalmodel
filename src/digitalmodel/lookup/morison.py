@@ -42,7 +42,8 @@ refused cells.
 
 Inputs: the cell functions and :func:`lookup_load` take ``int``, ``float``
 and NumPy integer or floating scalars, and refuse ``bool``, ``numpy.bool_``,
-``None`` and text with ``ValueError``; see :func:`lookup_load` for the full
+``None``, text and other NumPy scalars (``numpy.timedelta64``,
+``numpy.datetime64``) with ``ValueError``; see :func:`lookup_load` for the full
 accepted domain.
 """
 
@@ -170,10 +171,14 @@ def _f(x, name: str = "input") -> float:
 
     Accepts ``int``, ``float`` and NumPy integer and floating scalars. Refuses
     ``bool`` and ``numpy.bool_`` (not read as 0 or 1, as the module functions
-    refuse them since issue 6378), ``None`` and text with ``ValueError``. NaN
-    and infinity pass through here; the module function refuses them.
+    refuse them since issue 6378), ``None``, text and any other NumPy scalar,
+    such as ``numpy.timedelta64`` (a ``numpy.signedinteger`` subclass whose
+    ``float()`` is its raw count), with ``ValueError``. NaN and infinity pass
+    through here; the module function refuses them.
     """
     if isinstance(x, (bool, np.bool_)) or not isinstance(x, numbers.Real):
+        raise ValueError(f"{name} must be a real number, not {type(x).__name__} {x!r}")
+    if isinstance(x, np.generic) and x.dtype.kind not in "iuf":
         raise ValueError(f"{name} must be a real number, not {type(x).__name__} {x!r}")
     return float(x)
 
@@ -364,8 +369,10 @@ def pile_cell(height_m: float, period_s: float, depth_m: float, diameter_m: floa
     of breaking (H_b <= 0.78 d). Any other refusal is raised.
     """
     h, t, d = _f(height_m, "height_m"), _f(period_s, "period_s"), _f(depth_m, "depth_m")
-    D = _f(diameter_m, "diameter_m")
-    cd, cm = _f(cd, "cd"), _f(cm, "cm")
+    # D, Cd and Cm are checked first, so a bad one is raised and not hidden by
+    # the H >= 2d branch below.
+    D = _checked("diameter_m", diameter_m)
+    cd, cm = _checked("cd", cd), _checked("cm", cm)
     ch = select_theory(h, t, d)
     try:
         tot = morison_pile_load(h, t, d, D, cd, cm)

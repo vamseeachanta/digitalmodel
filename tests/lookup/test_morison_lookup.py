@@ -79,7 +79,7 @@ def test_pile_cell_records_refusal_at_twice_depth():
     assert not [v for v in rep.violations if v.invariant not in ml.KNOWN_BREAKS], rep.violations
 
 
-BAD_SCALARS = [True, False, np.bool_(True), None, "2.0"]
+BAD_SCALARS = [True, False, np.bool_(True), None, "2.0", np.timedelta64(6), np.timedelta64(6, "ns")]
 
 
 @pytest.mark.parametrize("bad", BAD_SCALARS)
@@ -92,6 +92,7 @@ def test_cells_refuse_booleans_and_non_numbers(bad):
                  lambda: ml.elevation_cell(-0.5, bad, 8.0, 50.0),
                  lambda: ml.pile_cell(bad, 8.0, 30.0, 1.0),
                  lambda: ml.pile_cell(2.0, 8.0, 30.0, 1.0, cd=bad),
+                 lambda: ml.pile_cell(2.0, 8.0, 30.0, bad),
                  lambda: ml.instant_cell(0.4239, bad, 0.5, 0.7, 3.29, 0.9),
                  lambda: ml.instant_cell(0.4239, 1.0, 0.5, 0.7, 3.29, 0.9, rho=bad)):
         with pytest.raises(ValueError):
@@ -203,12 +204,27 @@ def instant_table():
     return _small("instant")
 
 
-@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, 0.0, -1.0, True, np.float64("nan"), np.bool_(True)])
-def test_lookup_refuses_bad_inputs(instant_table, bad):
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, 0.0, -1.0, True, np.float64("nan"), np.bool_(True),
+                                 np.timedelta64(1), np.timedelta64(1, "ns")])
+@pytest.mark.parametrize("key", ["diameter_m", "velocity_m_s"])
+def test_lookup_refuses_bad_inputs(instant_table, bad, key):
     point = {"diameter_m": 0.5, "velocity_m_s": 1.0, "acceleration_m_s2": 0.5, "cd": 1.0, "cm": 2.0, "cl": 0.9}
-    point["diameter_m"] = bad
+    if key == "velocity_m_s" and isinstance(bad, float) and math.isfinite(bad):
+        pytest.skip("a finite velocity of any sign is a valid input")
+    point[key] = bad
     with pytest.raises(ValueError):
         ml.lookup_load(instant_table, **point)
+
+
+@pytest.mark.parametrize("bad", [0.0, math.nan, -1.0, np.timedelta64(1)])
+@pytest.mark.parametrize("arg", ["diameter_m", "cd", "cm"])
+def test_pile_cell_raises_other_refusals_at_h_over_2d(bad, arg):
+    """At H >= 2d a bad D, Cd or Cm is raised, not hidden as a pile_refused cell."""
+    if arg != "diameter_m" and bad == 0.0:
+        pytest.skip("Cd 0 or Cm 0 is a valid input")
+    kw = {"diameter_m": 1.0, "cd": 1.0, "cm": 2.0, arg: bad}
+    with pytest.raises(ValueError):
+        ml.pile_cell(20.0, 8.0, 10.0, kw.pop("diameter_m"), **kw)
 
 
 def test_lookup_accepts_numpy_and_signed_kinematics(instant_table):
@@ -262,7 +278,7 @@ def test_lookup_accepts_the_fixed_value(member_table):
     assert a.values == b.values and a.trusted
 
 
-@pytest.mark.parametrize("bad", [None, "4", np.bool_(True)])
+@pytest.mark.parametrize("bad", [None, "4", np.bool_(True), np.timedelta64(4), np.timedelta64(4, "ns")])
 def test_lookup_refuses_non_numbers(member_table, bad):
     with pytest.raises(ValueError):
         ml.lookup_load(member_table, height_m=bad, period_s=10, depth_m=75)
