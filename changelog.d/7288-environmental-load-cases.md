@@ -1,0 +1,1 @@
+- Add cited environmental load-case rules (ISO/DIS 19901-7 return periods and governing-event types) and a solver-neutral case matrix generator (#7288).

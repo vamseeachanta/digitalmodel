@@ -618,7 +618,7 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
                         well_type: str = "gas",
                         service_temp_f: Optional[float] = None,
                         gas_oil_ratio_scf_bbl: Optional[float] = None,
-                        sour_crude_service_confirmed: bool = False,
+                        sour_crude_service_confirmed: Optional[bool] = False,
                         ) -> SourServiceAssessment:
     """Screen an environment for sour service and list acceptable grades.
 

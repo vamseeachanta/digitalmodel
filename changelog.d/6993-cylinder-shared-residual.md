@@ -1,0 +1,1 @@
+- ANSYS cylinder canary checks decide each verdict with the shared `absolute_residual` operator through `evaluate_cylinder_check`; record shape and verdicts unchanged (#6993).

@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from pydantic import BaseModel, Field, field_validator
 
+from digitalmodel.ansys.runner import license_failure_excerpt
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     hz_to_rad_per_s,
     radians_to_degrees,
@@ -85,6 +86,12 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     require_water_depth,
 )
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
+from digitalmodel.solvers.launch_packet import (
+    LaunchPacket,
+    LaunchPacketMismatch,
+    record_launch_packet,
+    verify_launch_packet,
+)
 
 if TYPE_CHECKING:
     from digitalmodel.hydrodynamics.diffraction.assumption_ledger import (
@@ -184,8 +191,26 @@ class RunConfig(BaseModel):
             "(status FAILED, return code -2) even if the solver succeeded."
         ),
     )
+    approved_launch_packet: LaunchPacket | None = Field(
+        default=None,
+        description=(
+            "Approved launch packet (C1, #7049), as a LaunchPacket or its "
+            "to_dict(). When set, execute() launches the subprocess only if "
+            "the staged inputs, executable and argv match it, and refuses the "
+            "OrcFxAPI path. None launches unbound."
+        ),
+    )
 
     model_config = {"arbitrary_types_allowed": True}
+
+    @field_validator("approved_launch_packet", mode="before")
+    @classmethod
+    def coerce_launch_packet(cls, v: Any) -> LaunchPacket | None:
+        if v is None or isinstance(v, LaunchPacket):
+            return v
+        if not isinstance(v, dict):
+            raise TypeError(f"approved_launch_packet must be a mapping, got {v!r}")
+        return LaunchPacket.from_dict(v)
 
     @field_validator("executable_path", mode="before")
     @classmethod
@@ -234,6 +259,12 @@ class RunResult:
     return_code: int | None = None
     duration_seconds: float | None = None
     error_message: str | None = None
+    # #7050: "license" for a licence denial, "solver_error" for any other
+    # solver failure; "launch_packet" when the approved packet refused the
+    # launch (C1, #7049); None unless the solver was launched and failed.
+    failure_kind: str | None = None
+    # C1 (#7049): the verified launch packet (to_dict()); None when unbound.
+    launch_packet: dict | None = None
     spec_name: str | None = None
     water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract ---
@@ -506,8 +537,16 @@ class OrcaWaveRunner:
             )
             return self._result
 
+        api = self._config.use_api and self._check_api_available()
+        if self._config.approved_launch_packet is not None and api:
+            return self._refuse_launch(
+                start,
+                "the approved packet binds a subprocess launch; "
+                "set use_api=False to run it",
+            )
+
         # Try OrcFxAPI Python binding first
-        if self._config.use_api and self._check_api_available():
+        if api:
             return self._execute_via_api(start)
 
         # Fall back to subprocess
@@ -519,6 +558,18 @@ class OrcaWaveRunner:
                 "No OrcaWave executable found; no diffraction results produced"
             )
             return self._result
+
+        if self._config.approved_launch_packet is not None:
+            try:
+                observed = verify_launch_packet(
+                    self._config.approved_launch_packet,
+                    self._solver_command(exe),
+                    self._staged_inputs(),
+                    cwd=self._result.output_dir,
+                )
+            except (LaunchPacketMismatch, ValueError, TypeError) as exc:
+                return self._refuse_launch(start, str(exc))
+            self._result.launch_packet = observed.to_dict()
 
         self._result.status = RunStatus.RUNNING
         return_code, stdout, stderr = self._invoke_solver(
@@ -535,11 +586,19 @@ class OrcaWaveRunner:
         self._result.return_code = return_code
         self._result.duration_seconds = elapsed
 
-        if return_code == 0:
+        # #7050: a licence denial is its own failure kind and outranks the
+        # exit code, so a denial reported with exit code 0 still fails closed.
+        licence_error = self._detect_licence_failure(stdout, stderr)
+        if licence_error is None and return_code == 0:
             self._result.status = RunStatus.COMPLETED
         else:
             self._result.status = RunStatus.FAILED
-            self._result.error_message = stderr or f"Exit code {return_code}"
+            self._result.error_message = (
+                licence_error or stderr or f"Exit code {return_code}"
+            )
+            self._result.failure_kind = (
+                "license" if licence_error else "solver_error"
+            )
             self._mark_validation_skipped(
                 "Solver failed; no diffraction results to validate"
             )
@@ -547,6 +606,40 @@ class OrcaWaveRunner:
         # Capture log
         self._result.log_file = self._capture_log(self._result.output_dir)
 
+        return self._result
+
+    def launch_packet(self) -> LaunchPacket:
+        """Record the packet execute() would launch, for approval (C1, #7049).
+
+        Call after prepare(). Digests the staged input file and mesh files,
+        the detected executable and the exact subprocess argv. Raises
+        RuntimeError before prepare() or when no executable is found.
+        """
+        if self._result is None or self._result.input_file is None:
+            raise RuntimeError("prepare() must be called before launch_packet()")
+        exe = self._detect_executable()
+        if exe is None:
+            raise RuntimeError("No OrcaWave executable found; no launch packet")
+        return record_launch_packet(
+            self._solver_command(exe), self._staged_inputs(), cwd=self._result.output_dir
+        )
+
+    def _staged_inputs(self) -> dict[str, Path]:
+        """Staged input file and mesh files, labelled by file name."""
+        files = [self._result.input_file, *self._result.mesh_files]
+        return {f.name: f.resolve() for f in files if f is not None}
+
+    def _solver_command(self, executable: Path) -> list[str]:
+        """Exact argv of the subprocess launch; see _invoke_solver."""
+        return [str(executable), str(self._result.input_file), *self._config.extra_args]
+
+    def _refuse_launch(self, start: float, reason: str) -> RunResult:
+        """Fail the run without launching the solver (C1, #7049)."""
+        self._result.status = RunStatus.FAILED
+        self._result.duration_seconds = time.monotonic() - start
+        self._result.error_message = f"Solver not launched: {reason}"
+        self._result.failure_kind = "launch_packet"
+        self._mark_validation_skipped("Launch refused by the approved packet; no results")
         return self._result
 
     @staticmethod
@@ -620,7 +713,11 @@ class OrcaWaveRunner:
             self._result.status = RunStatus.FAILED
             self._result.return_code = -1
             self._result.duration_seconds = elapsed
-            self._result.error_message = str(e)
+            licence_error = self._detect_licence_failure("", str(e))
+            self._result.error_message = licence_error or str(e)
+            self._result.failure_kind = (
+                "license" if licence_error else "solver_error"
+            )
             self._result.stderr = str(e)
             self._mark_validation_skipped(
                 "OrcFxAPI calculation failed; no diffraction results to validate"
@@ -1046,6 +1143,21 @@ class OrcaWaveRunner:
 
         except OSError as e:
             return -1, "", f"OS error: {e}"
+
+    @staticmethod
+    def _detect_licence_failure(stdout: str, stderr: str) -> str | None:
+        """Return a licence-failure message from OrcaWave output, or None.
+
+        Uses the ANSYS runner's licence-failure class (#7050). Each stream
+        must be ``str`` or ``None`` (read as empty); anything else raises
+        ``TypeError``. A false positive only fails a run closed; it never
+        passes one.
+        """
+        for where, text in (("stdout", stdout), ("stderr", stderr)):
+            excerpt = license_failure_excerpt("" if text is None else text)
+            if excerpt is not None:
+                return f"OrcaWave {where} reported a licence failure: {excerpt!r}"
+        return None
 
     def _capture_log(self, output_dir: Path) -> Path | None:
         """Find and return the path to the OrcaWave log file, if present."""
