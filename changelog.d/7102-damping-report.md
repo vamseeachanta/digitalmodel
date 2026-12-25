@@ -1,1 +1,1 @@
-- drilling_riser module report revision I: `damping` (Rayleigh coefficients and modal damping worked by hand), part of #7102.
+- drilling_riser module report revision I: `damping`, Rayleigh coefficients and modal damping worked by hand; `structural_damping_ratio` now raises ValueError for an unknown key (F17) and the Rayleigh coefficient units are documented (F18), part of #7102.
