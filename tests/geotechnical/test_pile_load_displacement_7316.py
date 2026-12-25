@@ -114,3 +114,45 @@ def test_tip_displacements_must_be_positive_and_increasing():
     with pytest.raises(ValueError, match="increasing"):
         load_displacement_curve(segments, tip, axial_stiffness_kn=1e7,
                                 tip_displacements_m=[0.01, 0.005])
+
+
+# Free length above the mudline (slice 4). Comparator: the unsupported length
+# L_f is a bar in series with the embedded pile, so the head flexibility is
+# 1 / K_mudline + L_f / EA (elementary axial bar; no soil on L_f).
+@pytest.mark.parametrize("free_length", [0.0, 15.0, 120.0])
+def test_free_length_adds_series_bar_flexibility(free_length):
+    ea, k, p, length, kb = 2.0e7, 2.0e4, 3.0, 30.0, 2.0e5
+    segments, tip = _linear_pile(k, length, p, kb)
+    curve = load_displacement_curve(segments, tip, axial_stiffness_kn=ea,
+                                     tip_displacements_m=[0.001, 0.002],
+                                     free_length_m=free_length)
+    k_mudline = _closed_form_head_stiffness(ea, k, p, length, kb)
+    expected = 1.0 / (1.0 / k_mudline + free_length / ea)
+    for point in curve["points"]:
+        assert point["head_load_kn"] / point["head_displacement_m"] == pytest.approx(
+            expected, rel=2e-4)
+        assert point["head_displacement_m"] - point["mudline_displacement_m"] == pytest.approx(
+            point["head_load_kn"] * free_length / ea, rel=1e-12)
+    assert curve["model"]["free_length_m"] == free_length
+
+
+def test_free_length_is_carried_into_the_head_displacement_at_load():
+    (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
+                           soil_profiles=[SAND], tip_condition="plugged")
+    ea = 1.0e7
+    embedded = case_load_displacement(case, axial_stiffness_kn=ea)
+    raised = case_load_displacement(case, axial_stiffness_kn=ea, free_length_m=50.0)
+    load = 0.5 * embedded["peak_head_load_kn"]
+    a = head_displacement_at_load(embedded, load)
+    b = head_displacement_at_load(raised, load)
+    assert b["mudline_displacement_m"] == pytest.approx(a["head_displacement_m"], rel=1e-9)
+    assert b["head_displacement_m"] - a["head_displacement_m"] == pytest.approx(
+        load * 50.0 / ea, rel=1e-6)
+
+
+@pytest.mark.parametrize("bad", [-1.0, float("nan"), float("inf"), True, "10"])
+def test_free_length_must_be_finite_and_not_negative(bad):
+    segments, tip = _linear_pile(2.0e4, 30.0, 3.0, 0.0, n=10)
+    with pytest.raises(ValueError, match="free_length_m"):
+        load_displacement_curve(segments, tip, axial_stiffness_kn=2.0e7,
+                                tip_displacements_m=[0.001], free_length_m=bad)
