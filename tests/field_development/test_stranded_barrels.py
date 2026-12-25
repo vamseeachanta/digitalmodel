@@ -113,3 +113,52 @@ def test_load_refuses_missing_column(tmp_path):
     p.write_text("other: 1\n")
     with pytest.raises(ValueError, match="fields"):
         load_field_recoveries(p)
+
+
+# --- reconciliation against a basin resource range (#894) ---------------------
+
+def test_reconcile_share_worked_by_hand():
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    r = aggregate_stranded_barrels([A, B], 40.0, 80.0)  # 60 to 260 MMbbl
+    # Synthetic resource range 3000 to 15000 MMboe.
+    c = reconcile_with_resource(r, resource_low_mmboe=3000.0, resource_high_mmboe=15000.0)
+    # Smallest share: 60 / 15000 = 0.004; largest: 260 / 3000 = 0.08667
+    assert c.share_low == pytest.approx(0.004)
+    assert c.share_high == pytest.approx(260.0 / 3000.0)
+    assert c.exceeds_resource is False
+
+
+def test_reconcile_flags_aggregate_above_resource():
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    r = aggregate_stranded_barrels([A, B], 40.0, 80.0)  # high 260 MMbbl
+    c = reconcile_with_resource(r, resource_low_mmboe=200.0, resource_high_mmboe=1000.0)
+    assert c.share_high == pytest.approx(1.3)
+    assert c.exceeds_resource is True
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan"), float("inf"), None, True,
+                                 np.bool_(True), "3000", 1 + 0j, dt.timedelta(1),
+                                 dt.datetime(2026, 1, 1), np.ma.masked])
+@pytest.mark.parametrize("arg", ["resource_low_mmboe", "resource_high_mmboe"])
+def test_reconcile_refuses_bad_resource(arg, bad):
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    r = aggregate_stranded_barrels([A], 40.0, 80.0)
+    kwargs = dict(resource_low_mmboe=3000.0, resource_high_mmboe=15000.0)
+    kwargs[arg] = bad
+    with pytest.raises((TypeError, ValueError)):
+        reconcile_with_resource(r, **kwargs)
+
+
+def test_reconcile_numpy_ints_and_order():
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    r = aggregate_stranded_barrels([A], 40.0, 80.0)  # 50 to 150 MMbbl
+    c = reconcile_with_resource(r, np.int32(3000), np.int64(15000))
+    assert c.share_high == pytest.approx(0.05)
+    with pytest.raises(ValueError):
+        reconcile_with_resource(r, 15000.0, 3000.0)
+    with pytest.raises(TypeError):
+        reconcile_with_resource({"stranded_low_mmbbl": 1.0}, 3000.0, 15000.0)

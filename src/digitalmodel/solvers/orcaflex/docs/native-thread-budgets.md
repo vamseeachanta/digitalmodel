@@ -22,8 +22,8 @@ The source audit leaves runtime budgets at `NOT_EVALUATED`.
 | Operation | Entry points | Resource contract |
 |---|---|---|
 | Simulation and saved-result extraction | `parallel_runner.run_one`, `reextract` | Explicit count, native readback and host check |
-| Simulation | `orcaflex_parallel_analysis`, `run_to_sim` | Explicit count and readback when `solver_threads` is supplied. Otherwise the native default applies. |
-| Simulation | Both `orcaflex_optimized_parallel` modules, `universal/batch_processor` | Pool size controls concurrent files. Native constructors use the default. |
+| Simulation | `orcaflex_parallel_analysis`, `orcaflex_optimized_parallel`, `run_to_sim`, `universal/batch_processor`, `universal/universal_runner` | Explicit count and readback when `solver_threads` is supplied. Otherwise the native default applies. |
+| Simulation | `orcaflex_optimized_parallel_v2` | Pool size controls concurrent files. The native constructor uses the default. |
 | Results and views | `universal_cli._generate_html_report`, `opp_visualization` | Native default. View preparation can also invoke statics. |
 | Conversion | `orcaflex_converter_enhanced`, `orcaflex_yml_converter`, `parameterised_model`, `examples_integration/converter` | Native default, including parallel file conversion |
 | Vessel preprocessing | `preprocess/load_vessel` | Explicit single native thread at construction |

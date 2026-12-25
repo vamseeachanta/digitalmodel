@@ -42,6 +42,10 @@ DERIVED_UNITS = {
     "added_mass_kg_m": "kg/m", "total_inertial_mass_kg_m": "kg/m",
     "normal_drag_factor_kg_m2": "kg/m^2", "ca_d2_m2": "m^2",
 }
+# Figure C-1 series: hydrodynamic D, EI, mass/m (dry, as in C.2), added mass/m.
+PROFILE_FIELDS = (
+    "hydrodynamic_diameter_m", "ei_n_m2", "dry_mass_kg_m", "added_mass_kg_m",
+)
 TRANSITION_FIELDS = (
     "stress_od_m", "stress_id_m", "section_modulus_m3", "ei_n_m2", "ea_n",
     "hydrodynamic_diameter_m", "dry_mass_kg_m", "added_mass_kg_m", "ca_d2_m2",
@@ -235,6 +239,39 @@ def _discretisation_table(sections, digest):
             "line_node_status": "NOT_EVALUATED" if total is None else "CALCULATED"}
 
 
+def _step_profile(merged, transitions, digest):
+    """Figure C-1 data: one constant step per component, top to bottom.
+
+    Elevations are the snapshot elevations (the stack-up drawing axis). A
+    flagged interface lists each C.2 metric whose screen flag is True.
+    Rendering is not performed; the data are for the report builder.
+    """
+    units = {**PROPERTY_UNITS, **DERIVED_UNITS}
+    series = {}
+    for name in PROFILE_FIELDS:
+        steps = [{"component_id": row["component_id"],
+                  "top_elevation_m": row["top_elevation_m"],
+                  "bottom_elevation_m": row["bottom_elevation_m"],
+                  "value": row[name],
+                  "status": "NOT_EVALUATED" if row[name] is None else "SUPPLIED"
+                  if name in PROPERTY_UNITS else "CALCULATED"}
+                 for row in merged]
+        series[name] = {"units": units[name], "steps": steps}
+    flagged = []
+    for item in transitions:
+        names = [name for name, metric in item["metrics"].items()
+                 if metric["flag"] is True]
+        if names:
+            flagged.append({"elevation_m": item["elevation_m"],
+                            "upper_component_id": item["upper_component_id"],
+                            "lower_component_id": item["lower_component_id"],
+                            "metrics": names})
+    return {"caption": f"Step profiles against elevation; model SHA-256 {digest}",
+            "elevation_axis": "snapshot elevation_m, top to bottom",
+            "series": series, "flagged_interfaces": flagged,
+            "render_status": "NOT_EVALUATED"}
+
+
 def _validate_inputs(model_bytes, density, density_source, limits):
     if not isinstance(model_bytes, bytes) or not model_bytes:
         raise ValueError("non-empty model bytes are required")
@@ -358,7 +395,7 @@ def build_appendix(
     screening_limits: Mapping[str, float] | None = None,
     design_basis: Mapping[str, Mapping[str, Mapping[str, float | str | None]]] | None = None,
 ) -> dict:
-    """Return C.1-C.3, C.5 and optional C.6 tables for strict JSON serialization.
+    """Return C.1-C.3, C.5, optional C.6 and Figure C-1 data as strict JSON.
 
     Screening limits apply to max(lower/upper, upper/lower), flagging strict
     exceedance only. Both properties must be positive for a ratio. No limit
@@ -386,13 +423,14 @@ def build_appendix(
     tables["C.5"] = _discretisation_table(sections, digest)
     if design_basis is not None:
         tables["C.6"] = _reconciliation_table(sections, design_basis, digest)
+    figures = {"C-1": _step_profile(merged, transitions, digest)}
     return {
         "model_sha256": digest, "model_extraction_status": "NOT_EVALUATED",
         "screening_is_code_criterion": False,
         "water_density_kg_m3": water_density_kg_m3,
         "water_density_source": water_density_source,
         "equation_sources": [MORISON_SOURCE],
-        "tables": tables,
+        "tables": tables, "figures": figures,
         "not_evaluated": [
             "Solved-model extraction and snapshot authenticity",
             "Axial loading, non-circular or partially submerged components",
@@ -400,6 +438,6 @@ def build_appendix(
             "Node positions and target-segment rules (C.5 uses supplied lengths)",
             *(["Shared model-to-basis reconciliation (C.6)"]
               if design_basis is None else []),
-            "Elevation step-profile figure",
+            "Step-profile figure rendering (Figure C-1 data are returned)",
         ],
     }
