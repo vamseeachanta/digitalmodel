@@ -151,6 +151,10 @@
       "torque_per_bolt_nm": 96.0
     }
   },
+  "f11_refusals": {
+    "npsha_huge_height": "ValueError: surface_height_m is too large for a float",
+    "tdh_huge_velocity": "ValueError: velocity_head_m overflowed a float (inf); check the inputs"
+  },
   "f1_probe": {
     "equivalent_factor_is_nan": true,
     "slope_finite": true
@@ -549,6 +553,7 @@
   },
   "minor_loss_head_m": 0.1019716212978,
   "network": {
+    "f10_unknown_sink": "ValueError: sink '99' is not a network node",
     "flows_m3_s": {
       "10": 0.06939921604,
       "11": 0.03937301199946,
