@@ -1,5 +1,5 @@
 # ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
-# ABOUTME: US East Coast (#7312), North West Australia (#7311). Loads extremes, scatter references, wind statistics
+# ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313). Loads extremes, scatter references, wind statistics
 # ABOUTME: and measured current profiles; expands solver-neutral cases.
 """Regional metocean criteria.
 
@@ -31,6 +31,13 @@ extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
+
+Western Australia buoy scatters (#7313): the regions
+``sw_australia_rottnest_island_02`` and ``nw_australia_exmouth`` hold no
+extremes, wind or current. Each references one WA Department of Transport
+Hs-Tp scatter of ``data/wave_scatter`` (Rottnest Island 02, 2005-2010, 48 m;
+Exmouth, 2006-2009, 54 m), so :func:`operational_cases` gives one sea-state
+case per scatter bin with the wind ``not established``.
 
 North West Australia (#7311): the region ``nw_australia_pilbara_pil200`` holds
 no extremes. It carries a measured current profile: speed statistics by 10 m

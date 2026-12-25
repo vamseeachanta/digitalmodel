@@ -1,0 +1,91 @@
+"""Western Australia buoy scatters as regions of the regional metocean catalogue (#7313)."""
+
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.data_systems.regional_metocean import (
+    RegionalMetoceanError,
+    expand_metocean_cases,
+    extreme_values,
+    load_regional_metocean,
+    operational_cases,
+)
+from digitalmodel.parametrics.case_spec import validate_case_spec
+
+ROOT = Path(__file__).resolve().parents[2]
+SCATTER = ROOT / "data" / "wave_scatter"
+# Region id -> data/wave_scatter row it references. Valid hours, station position and
+# depth are read from the scatter row below, which recounts them from the DoT hourly
+# extract (data/wave_scatter/series/); the values are not retyped here.
+REGIONS = {
+    "sw_australia_rottnest_island_02": "dotwa-rottnest-island-02-2005-2010",
+    "nw_australia_exmouth": "dotwa-exmouth-2006-2009",
+}
+# Valid hours stated in the #7313 slices (#7526 Rottnest Island 02, #7548 Exmouth).
+VALID_HOURS = {
+    "dotwa-rottnest-island-02-2005-2010": 50_202,
+    "dotwa-exmouth-2006-2009": 21_555,
+}
+
+
+@pytest.fixture(scope="module")
+def catalogue():
+    return load_regional_metocean()
+
+
+@pytest.fixture(scope="module")
+def scatter_rows():
+    data = json.loads((SCATTER / "data.json").read_text(encoding="utf-8"))
+    return {row["id"]: row for row in data["records"]}
+
+
+@pytest.mark.parametrize("region_id,record_id", sorted(REGIONS.items()))
+def test_region_references_its_scatter_row(catalogue, scatter_rows, region_id, record_id):
+    region = catalogue.regions[region_id]
+    assert region["scatter_diagrams"] == [{"database": "wave_scatter", "record_id": record_id}]
+    station = scatter_rows[record_id]["station"]
+    # A point region at the buoy, valid for waves from the buoy's water depth.
+    assert region["bounds"] == {
+        "west_lon_deg": station["longitude_deg"], "east_lon_deg": station["longitude_deg"],
+        "north_of_lat_deg": station["latitude_deg"], "south_of_lat_deg": station["latitude_deg"],
+    }
+    assert region["applicability"]["wave_min_water_depth_m"] == station["water_depth_m"]
+    assert region["return_periods_years"] == [] and region["extremes"] == {}
+    assert region["current_profiles"] == [] and "wind_resource" not in region
+
+
+@pytest.mark.parametrize("region_id,record_id", sorted(REGIONS.items()))
+def test_region_cites_the_same_source_as_the_scatter_row(catalogue, region_id, record_id):
+    scatter_sources = yaml.safe_load((SCATTER / "sources.yml").read_text(encoding="utf-8"))
+    scatter_source = scatter_sources["citations"][record_id]
+    region = catalogue.regions[region_id]
+    source = catalogue.sources[region["citation_id"]]
+    assert source["url"] == scatter_source["url"]
+    assert source["title"] == scatter_source["title"]
+    assert source["locators"][region_id] == region["locator"]
+
+
+@pytest.mark.parametrize("region_id,record_id", sorted(REGIONS.items()))
+def test_operational_cases_cover_every_valid_hour(catalogue, region_id, record_id):
+    cases = operational_cases(region_id, catalogue=catalogue)
+    assert sum(c["environment"]["occurrence"]["hours"] for c in cases) == VALID_HOURS[record_id]
+    assert sum(c["environment"]["occurrence"]["probability"] for c in cases) == pytest.approx(1.0)
+    for case in cases:
+        assert case["case_id"].startswith(f"{region_id}-")
+        assert case["load_case"]["region"] == region_id
+        assert case["environment"]["wind"]["value"] == "not established"
+    validate_case_spec(cases[0])
+
+
+@pytest.mark.parametrize("region_id", sorted(REGIONS))
+def test_region_holds_no_extremes_and_says_why(catalogue, region_id):
+    with pytest.raises(RegionalMetoceanError, match="no extremes listed"):
+        extreme_values(catalogue, region_id, 100)
+    with pytest.raises(RegionalMetoceanError, match="no extremes listed"):
+        expand_metocean_cases([region_id], return_periods_years=[100], water_depths_m=[60.0],
+                              catalogue=catalogue)
+    reason = catalogue.regions[region_id]["not_established"]
+    assert "extremes" in reason and "wave direction" in reason
