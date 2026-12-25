@@ -1,0 +1,1 @@
+- Report a zero-offset pretension imbalance (`pattern_check`) and lines whose fairlead has passed its anchor (`lines_past_anchor`) in the spread-mooring screen, each with a warning; marine_engineering module report revision B (#7849 F1).
