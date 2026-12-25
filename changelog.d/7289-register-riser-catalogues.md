@@ -1,0 +1,1 @@
+- Add the SCR (#7289) and drilling-riser stack-up (#7293) catalogues to the riser input-database register; the register reads record fields behind a local schema reference.

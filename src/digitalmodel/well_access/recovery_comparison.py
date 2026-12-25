@@ -15,16 +15,19 @@ dry-tree and a subsea field. When each architecture sits in a different play
 mixes architecture with reservoir quality, and the result says so. A subsea
 Miocene analog (Thunder Horse, MC778) makes the Miocene ratio separable; a
 play that still holds one architecture only is named in a caveat. A play that
-holds both architectures but whose subsea fields report no oil (a gas field, a
-tieback before first oil) keeps the effect separable; its ratio is undefined,
-and the play is listed in ``undefined_ratio_plays`` and in a caveat.
+holds both architectures but whose pooled subsea oil per well is zero (a gas
+field, a tieback before first oil) keeps the effect separable
+(``architecture_effect_separable`` True, no "confounded" caveat); its ratio is
+undefined, and the play is listed in ``undefined_ratio_plays`` and in a caveat.
 
 Accepted inputs: ``cumulative_oil_bbl`` finite and >= 0; ``well_count`` a whole
 number > 0 and at most 2**53 (exact in a float); ``producing_years`` and
 ``ooip_bbl`` None (not given) or finite and > 0, with ``ooip_bbl`` >=
 ``cumulative_oil_bbl`` and a finite oil per well-year; each number a Python or
-NumPy real scalar (bool, timedelta, datetime, complex, masked and text values
-are refused); ``name``, ``play`` and
+NumPy real scalar or a 0-d array of one (bool, timedelta, datetime, complex,
+masked and text values are refused). A ``well_count`` shall equal its float
+exactly, so an int, NumPy integer, 0-d array, ``Fraction`` or ``Decimal`` above
+2**53, or a near-whole ``Fraction(3) + Fraction(1, 10**20)``, is refused; ``name``, ``play`` and
 ``well_count_unit`` non-empty text; ``access_class`` an ``AccessClass``;
 ``ooip_lower_bound`` a bool, True only with an ``ooip_bbl``;
 ``production_scope`` None (not stated) or the text ``"field"`` or ``"lease"``
@@ -146,6 +149,12 @@ def _is_dry(access_class: AccessClass) -> bool:
     return access_class is not AccessClass.SUBSEA_HUB_SPOKE
 
 
+def _mixed_plays(rows: Sequence[RecoveryRow]) -> list[str]:
+    """Plays that hold both a dry-tree and a subsea row, sorted."""
+    return [p for p in sorted({r.play for r in rows})
+            if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 2]
+
+
 def _text(label: str, value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise TypeError(f"{label} must be non-empty text, got {value!r}")
@@ -163,9 +172,14 @@ def _row(f: FieldRecord) -> tuple[RecoveryRow, Optional[float]]:
     wells = positive(f"{name} well_count", f.well_count)
     if not wells.is_integer():
         raise ValueError(f"{name} well_count must be a whole number, got {f.well_count!r}")
-    if wells > _MAX_EXACT_COUNT or (isinstance(f.well_count, (int, np.integer))
-                                    and int(f.well_count) != int(wells)):
-        raise ValueError(f"{name} well_count must be at most 2**53, got {f.well_count!r}")
+    # Compare the input with its float exactly: a 0-d array is unwrapped, a
+    # NumPy integer is compared as a Python int, and int, Fraction and Decimal
+    # compare exactly with a float, so 2**53 + 1 or 3 + 1e-20 is refused.
+    raw = f.well_count[()] if isinstance(f.well_count, np.ndarray) else f.well_count
+    exact = int(raw) == int(wells) if isinstance(raw, np.integer) else raw == wells
+    if wells > _MAX_EXACT_COUNT or not exact:
+        raise ValueError(f"{name} well_count must be a whole number at most 2**53, exact "
+                         f"in a float, got {f.well_count!r}")
     per_well = cum / wells
     per_year = years = None
     if f.producing_years is not None:
@@ -190,6 +204,11 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
 
     Returns one row per field, the dry-to-subsea ratio of pooled cumulative
     per well within each play that holds both architectures, and caveats.
+    The ratio is >= 0; a play whose pooled subsea oil per well is zero has no
+    ratio (it would be infinite or undefined), but it still holds both
+    architectures, so the "no play holds both" caveat does not fire for it,
+    ``architecture_effect_separable`` is True (it is True when any play holds
+    both architectures) and the play is listed in ``undefined_ratio_plays``.
     Raises ``ValueError`` for an empty input, repeated names, mixed
     well-count units or mixed production scopes (field, lease, not stated).
     """
@@ -212,8 +231,7 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
         raise ValueError("field names must be unique")
 
     plays = sorted({r.play for r in rows})
-    shared = [p for p in plays
-              if len({_is_dry(r.access_class) for r in rows if r.play == p}) == 2]
+    shared = _mixed_plays(rows)
     ratios: dict[str, float] = {}
     undefined = []
     for play in shared:
@@ -241,7 +259,7 @@ def compare_recovery(fields: Sequence[FieldRecord]) -> RecoveryComparison:
                            "difference against another play mixes architecture with "
                            "reservoir quality")
     for play in undefined:
-        caveats.append(f"{play}: subsea fields report no oil, ratio undefined")
+        caveats.append(f"{play}: subsea oil per well is zero, ratio undefined")
     if any(r.recovery_factor is None for r in rows):
         caveats.append("cumulative oil per well is not a recovery factor: OOIP not "
                        "supplied for every field")
@@ -265,7 +283,27 @@ def _cell(label: str, value: object) -> str:
 
 
 def _mmbbl(label: str, value: object) -> str:
-    return f"{non_negative(label, value) / 1e6:,.2f}"
+    # + 0.0 turns a negative zero, which non_negative accepts, into 0.0.
+    return f"{non_negative(label, value) / 1e6 + 0.0:,.2f}"
+
+
+_UNDEFINED = "undefined (subsea oil per well is zero)"
+
+
+def _ratios(comparison: RecoveryComparison) -> str:
+    given = comparison.within_play_dry_to_subsea_ratio
+    if not isinstance(given, dict):
+        raise TypeError(f"within_play_dry_to_subsea_ratio must be a dict, got {given!r}")
+    undefined = comparison.undefined_ratio_plays
+    if not isinstance(undefined, tuple) or set(undefined) & set(given):
+        raise ValueError("undefined_ratio_plays must be a tuple of plays without a ratio, "
+                         f"got {undefined!r}")
+    # + 0.0 turns a negative zero, which non_negative accepts, into 0.0.
+    cells = {_cell("play", play): f"{non_negative(f'{play} ratio', ratio) + 0.0:.2f}"
+             for play, ratio in given.items()}
+    for play in (*(_cell("play", p) for p in undefined), *_mixed_plays(comparison.rows)):
+        cells.setdefault(play, _UNDEFINED)
+    return ", ".join(f"{play}: {cells[play]}" for play in sorted(cells))
 
 
 def recovery_table(comparison: RecoveryComparison) -> str:
@@ -273,13 +311,27 @@ def recovery_table(comparison: RecoveryComparison) -> str:
 
     Oil volumes are in MMbbl (two decimals), the recovery factor in percent
     (one decimal); a value not supplied prints ``n/a``. The caption follows the
-    table. Raises ``TypeError`` when ``comparison`` is not a
-    ``RecoveryComparison`` and ``TypeError``/``ValueError`` for a row value
-    outside the domain ``compare_recovery`` produces.
+    table. A play holding both architectures with no ratio prints
+    ``undefined (subsea oil per well is zero)``.
+
+    Accepted input: a ``RecoveryComparison`` whose ``rows`` is a non-empty
+    tuple of ``RecoveryRow``; ``cumulative_oil_bbl`` and ``cum_per_well_bbl``
+    real, finite and >= 0; ``cum_per_well_year_bbl`` None or so;
+    ``recovery_factor`` None or in [0, 1]; ``well_count`` a whole number > 0;
+    ``within_play_dry_to_subsea_ratio`` a dict from play text to a ratio
+    finite and >= 0; ``undefined_ratio_plays`` a tuple of play text with no
+    key in that dict; ``caveats`` a tuple of text; text cells non-empty, with
+    no ``|`` or line break. Booleans, masked, NaN, None, time and complex
+    values are refused (``digitalmodel.common.validate``). Raises
+    ``TypeError``/``ValueError`` for anything else.
     """
     if not isinstance(comparison, RecoveryComparison):
         raise TypeError(f"comparison must be a RecoveryComparison, got {comparison!r}")
     unit = _cell("well_count_unit", comparison.well_count_unit)
+    if not isinstance(comparison.rows, tuple) or not comparison.rows:
+        raise TypeError(f"rows must be a non-empty tuple, got {comparison.rows!r}")
+    if not isinstance(comparison.caveats, tuple):
+        raise TypeError(f"caveats must be a tuple, got {comparison.caveats!r}")
     lines = [
         f"| Field | Architecture | Play | Cumulative oil (MMbbl) | Wells ({unit}) "
         "| Oil per well (MMbbl) | Oil per well-year (MMbbl/yr) | Recovery factor |",
@@ -297,7 +349,7 @@ def recovery_table(comparison: RecoveryComparison) -> str:
         per_year = ("n/a" if r.cum_per_well_year_bbl is None
                     else _mmbbl(f"{name} cum_per_well_year_bbl", r.cum_per_well_year_bbl))
         rf = ("n/a" if r.recovery_factor is None
-              else f"{100 * in_range(f'{name} recovery_factor', r.recovery_factor, 0, 1):.1f}%")
+              else f"{100 * in_range(f'{name} recovery_factor', r.recovery_factor, 0, 1) + 0.0:.1f}%")
         lines.append(
             f"| {name} | {r.access_class.value} | {_cell('play', r.play)} "
             f"| {_mmbbl(f'{name} cumulative_oil_bbl', r.cumulative_oil_bbl)} | {int(wells)} "
@@ -305,16 +357,7 @@ def recovery_table(comparison: RecoveryComparison) -> str:
         )
     scope = comparison.production_scope
     scope = "" if scope is None else f", per {_scope('comparison', scope)}"
-    defined = comparison.within_play_dry_to_subsea_ratio
-    undefined = comparison.undefined_ratio_plays
-    if not isinstance(undefined, tuple) or set(undefined) & set(defined):
-        raise ValueError("undefined_ratio_plays must be a tuple of plays without a ratio, "
-                         f"got {undefined!r}")
-    texts = {_cell("play", play): f"{non_negative(f'{play} ratio', ratio):.2f}"
-             for play, ratio in defined.items()}
-    texts.update({_cell("play", play): "undefined (subsea fields report no oil)"
-                  for play in undefined})
-    ratios = ", ".join(f"{play}: {texts[play]}" for play in sorted(texts))
+    ratios = _ratios(comparison)
     lines += ["", "Table: dry-tree vs subsea recovery comparison, cumulative oil per "
               f"well counted as {unit}{scope}.", "",
               "Within-play dry/subsea ratio of oil per well: "

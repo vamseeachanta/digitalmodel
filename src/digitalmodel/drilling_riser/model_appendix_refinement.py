@@ -48,9 +48,24 @@ def _validated(rules: Mapping, component_ids: list[str]) -> tuple[dict, float | 
     return targets, limit, source
 
 
+def _segment(row: Mapping) -> float | None:
+    value = row.get("segment_length_m")
+    if value is None:
+        return None
+    return validate.non_negative(
+        f"segment_length_m[{row['component_id']}]", value)
+
+
 def refinement_screen(rows: list[dict], rules: Mapping, digest: str) -> dict:
-    """Return the C.5 refinement table for C.5 rows ordered top to bottom."""
+    """Return the C.5 refinement table for C.5 rows ordered top to bottom.
+
+    Domain: each row's segment_length_m is None (or absent) or a finite real
+    >= 0, checked with validate.non_negative; None or zero leaves its
+    interfaces NOT_EVALUATED. A step factor must be finite: float overflow
+    of max(b/a, a/b) is refused, as the C.2 step factor is.
+    """
     targets, limit, source = _validated(rules, [r["component_id"] for r in rows])
+    rows = [{**row, "segment_length_m": _segment(row)} for row in rows]
     out = []
     for row in rows:
         segment, target = row["segment_length_m"], targets.get(row["component_id"])
@@ -63,7 +78,9 @@ def refinement_screen(rows: list[dict], rules: Mapping, digest: str) -> dict:
     interfaces = []
     for upper, lower in zip(rows, rows[1:]):
         a, b = upper["segment_length_m"], lower["segment_length_m"]
-        factor = max(b / a, a / b) if a and b else None
+        factor = None
+        if a and b:
+            factor = validate.positive("step factor", max(b / a, a / b))
         screened = factor is not None and limit is not None
         interfaces.append({
             "upper_component_id": upper["component_id"],

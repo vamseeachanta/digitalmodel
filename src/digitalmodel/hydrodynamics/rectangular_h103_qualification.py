@@ -382,14 +382,17 @@ def beyond_table_sensitivity(
     Accepted domain: every ratio and coefficient is a finite positive real
     scalar (Python or NumPy; booleans, None, NaN, complex, text, dates and
     masked values are refused); last_ratio < ratio; last_ratio <
-    sentinel_ratio; source is non-empty text naming the table. Above the
-    sentinel the legacy call raises, so legacy_linear_value is None.
+    sentinel_ratio; source is non-empty text naming the table. Scalars are
+    checked by digitalmodel.common.validate.positive. For every finite input
+    in this domain the legacy value is finite and lies between last_value and
+    limit_value. Above the sentinel the legacy call raises, so
+    legacy_linear_value is None.
     """
-    r = _positive("ratio", ratio)
-    r_last = _positive("last_ratio", last_ratio)
-    c_last = _positive("last_value", last_value)
-    c_inf = _positive("limit_value", limit_value)
-    r_sentinel = _positive("sentinel_ratio", sentinel_ratio)
+    r = validate.positive("ratio", ratio)
+    r_last = validate.positive("last_ratio", last_ratio)
+    c_last = validate.positive("last_value", last_value)
+    c_inf = validate.positive("limit_value", limit_value)
+    r_sentinel = validate.positive("sentinel_ratio", sentinel_ratio)
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source must identify the table and edition")
     if r <= r_last:
@@ -401,7 +404,10 @@ def beyond_table_sensitivity(
     deviation = None
     if within:
         # Linear interpolation between the last node and the sentinel node.
-        legacy = c_last + (c_inf - c_last) * (r - r_last) / (r_sentinel - r_last)
+        # Divide first: the fraction lies in (0, 1], so the product cannot
+        # overflow or underflow for finite inputs (the difference product can).
+        fraction = (r - r_last) / (r_sentinel - r_last)
+        legacy = c_last + (c_inf - c_last) * fraction
         deviation = abs(c_inf - legacy)
     low, high = min(c_last, c_inf), max(c_last, c_inf)
     return {
