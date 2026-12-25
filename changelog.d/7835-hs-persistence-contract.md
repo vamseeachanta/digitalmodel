@@ -1,1 +1,1 @@
-- `tests/contracts/mcp_ported_functions.yaml` pins `weather_window.persistence.hs_persistence`, the engine of the Deckhand tool `hs_persistence` (case 1 of #7835: 4.46491738 days).
+- `tests/contracts/mcp_ported_functions.yaml` pins `weather_window.persistence.hs_persistence`, the engine of the Deckhand tool `hs_persistence` (case 1 of #7835: 4.46491738 days). The marine software map is regenerated, adding five table rows it lacked on main.
