@@ -53,6 +53,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
@@ -583,4 +585,99 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                 "statics_step2": "Full statics",
             }],
         },
+    }
+
+
+STATICS_GAPS = (
+    "small-slope extensible beam-column: the axial strain force is uniform along the span "
+    "and the stretch is half the integral of the squared slope; geometric stiffening "
+    "beyond that is not included",
+    f"{NOT_ESTABLISHED}: the external-pressure and Poisson terms of the solver's effective "
+    "tension; the force here is the axial-strain force EA strain",
+    "drag is 0.5 rho Cd D U^2 on the outer coated diameter with the full cross-flow "
+    "current, uniform over the span; the drag reduction of the sagged line's slope is "
+    "not included",
+    "seabed contact is flagged, not solved: a span with touches_seabed true is not a "
+    "free span in this solution",
+)
+
+_SERIES_TERMS = 100_000  # odd sine terms; moment truncation error ~1e-10 relative
+
+
+def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
+    """Closed-form static equilibrium of a span spec from :func:`to_modular_spec`.
+
+    The span is solved without a solver as a pinned-pinned extensible beam-column
+    under a uniform load: the submerged weight (vertical, from the line type mass
+    and outer diameter) and the cross-flow current drag (lateral). Both share one
+    mode shape, so the sag lies along their resultant. The deflection is the sine
+    series ``v = sum b_n sin(n pi x / L)`` over odd ``n`` with
+    ``b_n = 4 q / (n pi) / (EI a^4 + T a^2)``, ``a = n pi / L``, the solution
+    of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial force ``T`` solves
+    ``T = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
+    ``s = 1/2 int v'^2 dx``. See ``STATICS_GAPS``.
+
+    Returns the loads (N/m), axial force (N), midspan sag (m, resultant,
+    vertical downward and lateral), midspan moment (N.m), seabed clearance
+    (m, gap less the vertical sag) and the ``touches_seabed`` flag.
+    """
+    from scipy.optimize import brentq
+
+    riser = spec["riser"]
+    line, lt = riser["lines"][0], riser["line_types"][0]
+    pos_a, pos_b = line["end_a"]["position"], line["end_b"]["position"]
+    span = math.dist(pos_a, pos_b)
+    length = sum(s["length"] for s in line["sections"])
+    ei, ea = lt["bending_stiffness"] * 1e3, lt["axial_stiffness"] * 1e3
+    d_out = lt["outer_diameter"]
+    rho_w = spec["environment"]["water"]["density"] * 1e3
+    weight = GRAVITY_M_S2 * (lt["mass_per_length"] * 1e3 - rho_w * math.pi / 4 * d_out**2)
+    u = spec["environment"]["current"]["speed"]
+    drag = 0.5 * rho_w * lt["drag_coefficient"] * d_out * u**2
+    load = math.hypot(weight, drag)
+    gap = pos_a[2] - d_out / 2
+
+    n = np.arange(1, 2 * _SERIES_TERMS, 2, dtype=float)
+    a = n * math.pi / span
+    q_n = 4.0 * load / (n * math.pi)
+    sign = np.where((n % 4) == 1, 1.0, -1.0)  # sin(n pi / 2) for odd n
+    euler = math.pi**2 * ei / span**2
+    base = ea * (span / length - 1.0)
+
+    def coefficients(force: float) -> np.ndarray:
+        return q_n / (ei * a**4 + force * a**2)
+
+    def residual(force: float) -> float:
+        b = coefficients(force)
+        stretch = 0.25 * span * float(np.sum(b**2 * a**2))
+        return force - base - ea * stretch / length
+
+    if load == 0.0:
+        force = base
+    else:
+        lower = -euler * (1.0 - 1e-12)
+        upper = max(base, 0.0) + max(euler, 1.0)
+        while residual(upper) <= 0.0:
+            upper *= 2.0
+        force = brentq(residual, lower, upper, xtol=1e-12, rtol=1e-14, maxiter=500)
+    b = coefficients(force)
+    sag = float(np.sum(b * sign))
+    moment = ei * float(np.sum(b * a**2 * sign))
+    vertical = sag * weight / load if load else 0.0
+    lateral = sag * drag / load if load else 0.0
+    return {
+        "span_length_m": span,
+        "weight_n_per_m": weight,
+        "drag_n_per_m": drag,
+        "axial_force_n": float(force),
+        "euler_load_n": euler,
+        "midspan_sag_m": sag,
+        "sag_vertical_m": vertical,
+        "sag_lateral_m": lateral,
+        "midspan_moment_n_m": moment,
+        "seabed_clearance_m": gap - vertical,
+        "touches_seabed": bool(vertical > gap),
+        "method": "extensible pinned-pinned beam-column, EI v'''' - T v'' = q, "
+                  "odd sine series",
+        "gaps": list(STATICS_GAPS),
     }
