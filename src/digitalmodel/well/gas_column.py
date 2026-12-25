@@ -22,13 +22,17 @@ Method:
 * Column, bottom up: ``n = round(TVD / step_ft)`` steps, linear temperature
   from ``T_bh`` to ``T_s``; each step iterates
   ``p2 = p1 exp(-0.01875 gamma_g dz / (T_avg Z_avg))`` from ``p2 = 0.8 p1``
-  (at most 10 passes, stop below 0.1 psi).
+  (at most 10 passes). A pass whose update is under 0.1 psi stops the step
+  and keeps the ``p2`` it started from (test before assign).
 
 Golden-case agreement (issue #7827, synthetic inputs): pseudo-criticals,
 gamma_g and Z agree to 1e-6 relative. The legacy density uses 459.69, so
 density and gradient here sit 2.8e-5 relative above the golden values. The
-wellhead pressure agrees to 1.7e-5 relative at worst (case 3); the source of
-that residual is not established.
+wellhead pressure agrees to 3.3e-7 relative at worst (case 3), inside the
+issue's 1e-5; assigning the update before the 0.1 psi test instead gives
+1.7e-5 in case 3. The RK4 integration of ``dp/dh = -rho/144``
+(``shut_in_wellhead_pressure_ode``) sits 1.4e-4 to 1.8e-4 relative above the
+golden values, inside the issue's 0.05 % allowance for an ODE variant.
 
 Hall-Yarborough is a private helper here until the gas PVT port (#7824)
 provides ``production_engineering.gas_pvt.z_hall_yarborough``.
@@ -185,10 +189,13 @@ def pressure_profile(p_bh: float, t_bh: float, t_s: float, tvd: float,
         for _ in range(10):
             z2 = z_factor(p2, t2, pc)
             p_new = p1 * math.exp(-0.01875 * pc.gamma_g * dz / (t_avg * 0.5 * (z1 + z2)))
-            done = abs(p_new - p2) < 0.1
-            p2 = p_new
-            if done:
+            # Test before assign: a converged pass keeps p2 (and its Z), so
+            # the step returns the last pressure that Z was evaluated at.
+            if abs(p_new - p2) < 0.1:
                 break
+            p2 = p_new
+        else:
+            z2 = z_factor(p2, t2, pc)
         p1, t1, z1 = p2, t2, z2
         out.append(ProfilePoint(tvd - i * dz, p1, t1, z1,
                                 gas_density(p1, t1, z1, pc.mw) / 144.0))
@@ -200,3 +207,50 @@ def shut_in_wellhead_pressure(p_bh: float, t_bh: float, t_s: float, tvd: float,
                               step_ft: float = 100.0) -> float:
     """Shut-in wellhead pressure of a static gas column, psia."""
     return pressure_profile(p_bh, t_bh, t_s, tvd, composition, step_ft)[-1].pressure_psia
+
+
+def shut_in_wellhead_pressure_ode(p_bh: float, t_bh: float, t_s: float, tvd: float,
+                                  composition: Mapping[str, float],
+                                  rtol: float = 1e-8) -> float:
+    """Shut-in wellhead pressure by integrating ``dp/dh = -rho(p, T) / 144``, psia.
+
+    ``h`` is the height above the bottom; the temperature is linear from
+    ``t_bh`` to ``t_s``. Classical Runge-Kutta (RK4) with the step count
+    doubled from 16 until two successive results differ by less than
+    ``rtol`` relative (at most 2**16 steps). An independent check of the
+    stepwise scheme: issue #7827 allows up to 0.05 % between the two.
+    """
+    positive("p_bh", p_bh)
+    finite("t_bh", t_bh)
+    finite("t_s", t_s)
+    non_negative("tvd", tvd)
+    positive("rtol", rtol)
+    if tvd == 0.0:
+        return p_bh
+    pc = pseudo_criticals(composition)
+
+    def slope(h: float, p: float) -> float:
+        t = t_bh + (t_s - t_bh) * h / tvd
+        return -gas_density(p, t, z_factor(p, t, pc), pc.mw) / 144.0
+
+    def integrate(n: int) -> float:
+        dh = tvd / n
+        p = p_bh
+        for i in range(n):
+            h = i * dh
+            k1 = slope(h, p)
+            k2 = slope(h + 0.5 * dh, p + 0.5 * dh * k1)
+            k3 = slope(h + 0.5 * dh, p + 0.5 * dh * k2)
+            k4 = slope(h + dh, p + dh * k3)
+            p += dh * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
+        return p
+
+    n = 16
+    prev = integrate(n)
+    while n < 2 ** 16:
+        n *= 2
+        cur = integrate(n)
+        if abs(cur - prev) <= rtol * abs(cur):
+            return cur
+        prev = cur
+    raise ValueError(f"RK4 did not converge to rtol={rtol} in {n} steps")
