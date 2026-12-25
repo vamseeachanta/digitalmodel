@@ -177,7 +177,7 @@ def test_recorded_values_match_the_code():
     assert (rc.IMO_GZ_30_MIN, rc.IMO_MAX_GZ_ANGLE_MIN, rc.IMO_GM_MIN) == (0.20, 25.0, 0.15)
     assert (me.IMO_ADVANCE_LIMIT_L, me.IMO_TACTICAL_DIAMETER_LIMIT_L) == (4.5, 5.0)
     assert (me.IMO_INITIAL_TURNING_LIMIT_L, me.IMO_STOPPING_TRACK_REACH_LIMIT_L) == (2.5, 15.0)
-    assert fluid_column.G_STANDARD == 9.81
+    assert fluid_column.G_STANDARD == 9.80665
     assert constants.H2_LOWER_HEATING_VALUE_MJ_PER_KG == 119.96
     assert constants.METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG == 19.9
 
