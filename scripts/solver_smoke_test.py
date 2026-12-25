@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--keep",
         action="store_true",
-        help="keep the scratch output instead of deleting it",
+        help="also keep a passing probe's scratch (a failed one is always kept)",
     )
     parser.add_argument(
         "--json", action="store_true", help="emit a machine-readable JSON report"
@@ -112,15 +112,23 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
 
+    # A failed or raising probe keeps its scratch as evidence (#2124); only a
+    # passing probe's temp scratch is removed. The notice goes to stderr so a
+    # --json document stays the only thing on stdout.
     try:
         if args.json:
             with contextlib.redirect_stdout(io.StringIO()):
                 report = run_probes(selected, root, include_host=args.include_host)
         else:
             report = run_probes(selected, root, include_host=args.include_host)
-    finally:
+    except BaseException:
         if ephemeral:
-            shutil.rmtree(root, ignore_errors=True)
+            print(f"Failed probe scratch retained: {root}", file=sys.stderr)
+        raise
+    if ephemeral and report["ok"]:
+        shutil.rmtree(root, ignore_errors=True)
+    elif ephemeral:
+        print(f"Failed probe scratch retained: {root}", file=sys.stderr)
 
     if args.json:
         print(json.dumps(report, indent=2, default=str))

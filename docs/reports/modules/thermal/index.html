@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thermal module report: data-centre air side and engine-room ventilation</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Thermal module report: data-centre air side and engine-room ventilation</h1>
+<p>Rack air flow, Rack Cooling Index, Return Temperature Index and ISO 8861 engine-room ventilation air; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic pod (10 racks of 40 kW, all heat to air, 15 K rack rise, 20 C supply, supply ratio 1.1) each rack needs 2.6508 kg/s (2.2275 m&sup3;/s) of air. The mixed return is 33.636 C and the RTI is 90.909 %, which indicates bypass air [H]. Six synthetic inlets give RCI<sub>HI</sub> 86.667 % and RCI<sub>LO</sub> 88.889 %; both are below the 90 % that the module docstring calls poor [H, S]. For the module's generic engine room the ISO 8861 supply air is 33.009 m&sup3;/s, governed by 1.5 q_c [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: <code>rci</code> counted a NaN inlet reading as inside the recommended range, so four NaN readings scored RCI<sub>HI</sub> = RCI<sub>LO</sub> = 100 %. A missing sensor therefore read as a compliant room. Non-finite inlets are now refused. Four further findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the data-centre air-side and ISO 8861 engine-room ventilation modules: code review, hand-calculated worked example and a liquid-cooling share sweep. rci counted a NaN inlet reading as inside the recommended range (four NaN readings scored RCI_HI = RCI_LO = 100 %); non-finite inlets are now refused.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/thermal</code> holds hand calculations behind the heat-transfer CFD cases: data-centre air side (<code>datacenter</code>), ISO 8861 engine-room ventilation (<code>iso8861</code>), a cold-plate resistance network, liquid cooling, a lumped resistance network and a subsea data-centre vessel [S]. This report covers the public names of <code>datacenter</code> and <code>iso8861</code>, one worked example and a liquid-cooling share sweep. <code>cold_plate</code>, <code>liquid_cooling</code>, <code>lumped_network</code> and <code>natick</code> are not covered by this revision and are listed as follow-up work on issue #7116.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The code values are module constants with the source the module docstring names [S]. Their editions and clause numbers have not been checked against publisher copies and are stated as the module gives them.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Pod: racks; kW per rack; liquid share</td><td>10; 40; 0</td><td>-; kW; -</td><td>[H]</td></tr>
+<tr><td>Rack rise; supply; supply ratio</td><td>15; 20; 1.1</td><td>K; C; -</td><td>[H]</td></tr>
+<tr><td>Air cp; density (data centre)</td><td>1006; 1.19</td><td>J/(kg K); kg/m&sup3;</td><td>[S] module constants</td></tr>
+<tr><td>Inlets</td><td>20, 22, 25, 28, 30, 16</td><td>C</td><td>[H]</td></tr>
+<tr><td>Recommended; A1 allowable; A2 allowable inlet</td><td>18 to 27; 15 to 32; 10 to 35</td><td>C</td><td>[S] ASHRAE TC 9.9 Thermal Guidelines, 5th ed., as the module docstring states</td></tr>
+<tr><td>RCI and RTI definitions</td><td>-</td><td>-</td><td>[S] Herrlin, ASHRAE Transactions 111(2), 2005, and Herrlin 2007, as the module docstring states</td></tr>
+<tr><td>ISO 8861 air density; cp; design rise; outside air</td><td>1.13; 1.01; 12.5; 35</td><td>kg/m&sup3;; kJ/(kg K); K; C</td><td>[S] ISO 8861:1998 design basis, as the module docstring states</td></tr>
+<tr><td>Combustion air, two-stroke; four-stroke</td><td>0.0023; 0.0020</td><td>kg/(kW s)</td><td>[S] ISO 8861:1998 default without maker data, as the module docstring states</td></tr>
+<tr><td>Engine room: main engine; gensets; alternator efficiency</td><td>9,000 kW; 2 x 1,000 kWe; 0.96</td><td>-</td><td>[S] <code>typical_engine_room</code>, stated assumptions</td></tr>
+<tr><td>Radiated heat: main engine; genset diesel</td><td>1.2 % of MCR; 3.0 % of output</td><td>-</td><td>[S] <code>typical_engine_room</code>, stated assumptions, not maker data</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Rack air: m = P (1 - liquid share) / (c<sub>p</sub> &Delta;T). Supply air = racks &times; m &times; supply ratio; mixed return T<sub>s</sub> + racks &times; P<sub>air</sub> / (m<sub>supply</sub> c<sub>p</sub>); RTI = (T<sub>return</sub> - T<sub>supply</sub>) / &Delta;T<sub>equipment</sub> &times; 100 %. RCI<sub>HI</sub> = [1 - &Sigma;(T<sub>x</sub> - T<sub>max,rec</sub>) / (n (T<sub>max,all</sub> - T<sub>max,rec</sub>))] &times; 100 % over inlets above the recommended maximum; RCI<sub>LO</sub> likewise below the minimum. ISO 8861: q<sub>c</sub> = &Sigma; P m<sub>ad</sub> / &rho;; q<sub>h</sub> = max(&Sigma;&Phi; / (&rho; c &Delta;T) - [0.4 (q<sub>dp</sub> + q<sub>dg</sub>) + q<sub>b</sub>], 0); q = max(q<sub>c</sub> + q<sub>h</sub>, 1.5 q<sub>c</sub>); generator loss P<sub>el</sub> (1 - &eta;) / &eta; [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>datacenter.CP_AIR</code></td><td>-</td><td>1006 J/(kg K). [S]</td></tr><tr><td><code>datacenter.RHO_AIR</code></td><td>-</td><td>1.19 kg/m3, about 22 C at sea level. [S]</td></tr><tr><td><code>datacenter.ASHRAE_RECOMMENDED</code></td><td>-</td><td>Server inlet 18 to 27 C. [S]</td></tr><tr><td><code>datacenter.ASHRAE_A1_ALLOWABLE</code></td><td>-</td><td>Server inlet 15 to 32 C. [S]</td></tr><tr><td><code>datacenter.ASHRAE_A2_ALLOWABLE</code></td><td>-</td><td>Server inlet 10 to 35 C. [S]</td></tr><tr><td><code>datacenter.rack_mass_flow</code></td><td>Power [W]; rise [K]; cp [J/(kg K)].</td><td>Air mass flow P / (cp dT) [kg/s]. [S]</td></tr><tr><td><code>datacenter.rci</code></td><td>Inlet temperatures [C]; recommended and allowable ranges.</td><td>(RCI_HI, RCI_LO) [%]; ValueError for no or non-finite inlets. [S]</td></tr><tr><td><code>datacenter.rti</code></td><td>Return, supply [C]; equipment rise [K].</td><td>RTI [%]. [S]</td></tr><tr><td><code>datacenter.classify</code></td><td>Inlet temperature [C].</td><td>recommended, A1 allowable, A2 allowable or outside A2. [S]</td></tr><tr><td><code>datacenter.RowDesign</code></td><td>Racks; kW per rack; liquid share; rack rise [K]; supply [C]; supply ratio.</td><td>Rack and supply air flow, mixed return [C] and RTI [%]. [S]</td></tr><tr><td><code>iso8861.RHO_AIR</code></td><td>-</td><td>1.13 kg/m3 at 35 C. [S]</td></tr><tr><td><code>iso8861.CP_AIR</code></td><td>-</td><td>1.01 kJ/(kg K). [S]</td></tr><tr><td><code>iso8861.DT_DESIGN</code></td><td>-</td><td>12.5 K design rise. [S]</td></tr><tr><td><code>iso8861.T_OUTSIDE_C</code></td><td>-</td><td>35 C design outside air. [S]</td></tr><tr><td><code>iso8861.M_AD_TWO_STROKE</code></td><td>-</td><td>0.0023 kg/(kW s) combustion air. [S]</td></tr><tr><td><code>iso8861.M_AD_FOUR_STROKE</code></td><td>-</td><td>0.0020 kg/(kW s) combustion air. [S]</td></tr><tr><td><code>iso8861.HeatSource</code></td><td>Radiated heat [kW]; engine power [kW]; m_ad; generator kWe and efficiency; boiler.</td><td>Heat [kW], combustion air and heat credit [kg/s]. [S]</td></tr><tr><td><code>iso8861.VentilationResult</code></td><td>-</td><td>Combustion, heat and total air [m3/s], governing term, mixed rises [K]. [S]</td></tr><tr><td><code>iso8861.ventilation</code></td><td>Heat sources; dT [K]; rho; cp.</td><td>VentilationResult; ValueError for non-positive dT, rho or cp. [S]</td></tr><tr><td><code>iso8861.typical_engine_room</code></td><td>-</td><td>One 9 MW two-stroke main engine and two 1 MWe gensets (stated assumptions). [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Module-level public names of <code>datacenter</code> and <code>iso8861</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Pod: m = 40,000 / (1006 &times; 15) = 40,000 / 15,090 = 2.6508 kg/s per rack, 2.2275 m&sup3;/s at 1.19 kg/m&sup3;. Supply 10 &times; 2.6508 &times; 1.1 = 29.1584 kg/s; return 20 + 15 / 1.1 = 33.636 C; RTI (15 / 1.1) / 15 = 1 / 1.1 = 90.909 % [H].</p>
+<p>RCI: inlets above 27 C exceed by 1 and 3 K, sum 4 K; RCI<sub>HI</sub> = (1 - 4 / (6 &times; 5)) &times; 100 = 86.667 %. The 16 C inlet is 2 K below 18 C; RCI<sub>LO</sub> = (1 - 2 / (6 &times; 3)) &times; 100 = 88.889 % [H].</p>
+<table><thead><tr><th>Inlet [C]</th><th>Class</th></tr></thead><tbody><tr><td>20.0</td><td>recommended</td></tr><tr><td>22.0</td><td>recommended</td></tr><tr><td>25.0</td><td>recommended</td></tr><tr><td>28.0</td><td>A1 allowable</td></tr><tr><td>30.0</td><td>A1 allowable</td></tr><tr><td>16.0</td><td>A1 allowable</td></tr></tbody></table>
+<p class="caption">Table 4. Inlet classes from the public API.</p>
+<p>Engine room: main engine radiated 0.012 &times; 9,000 = 108.000 kW, combustion 9,000 &times; 0.0023 = 20.700 kg/s. Each genset engine is 1,000 / 0.96 = 1,041.667 kW: radiated 31.250 kW, alternator loss 1,000 &times; 0.04 / 0.96 = 41.667 kW, combustion 2.0833 kg/s. Heat 253.833 kW; q<sub>c</sub> = 24.8667 / 1.13 = 22.006 m&sup3;/s; gross heat air 253.833 / (1.13 &times; 1.01 &times; 12.5) = 17.793 m&sup3;/s; deduction 0.4 &times; 24.8667 / 1.13 = 8.802 m&sup3;/s; q<sub>h</sub> = 8.990 m&sup3;/s. q<sub>c</sub> + q<sub>h</sub> = 30.996 m&sup3;/s is below 1.5 q<sub>c</sub> = 33.009 m&sup3;/s, which governs [H].</p>
+<table><thead><tr><th>Source</th><th>Heat [kW]</th><th>Generator loss [kW]</th><th>Combustion air [kg/s]</th></tr></thead><tbody><tr><td>main_engine</td><td>108.000</td><td>0.000</td><td>20.7000</td></tr><tr><td>genset_1</td><td>72.917</td><td>41.667</td><td>2.0833</td></tr><tr><td>genset_2</td><td>72.917</td><td>41.667</td><td>2.0833</td></tr></tbody></table>
+<p class="caption">Table 5. ISO 8861 heat sources of <code>typical_engine_room</code> from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/thermal/test_thermal_hand_calcs.py</code> asserts the rack flow, RCI, RTI, classes and the ISO 8861 flows by hand, and the F1 refusal. <code>tests/reporting/test_thermal_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on synthetic inputs and module constants; no measured room data or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Liquid share [-]</th><th>Air heat [kW]</th><th>Air flow [kg/s]</th><th>Air flow [m&sup3;/s]</th><th>Return [C]</th></tr></thead><tbody><tr><td>0.00</td><td>100.000</td><td>6.6269</td><td>5.5688</td><td>33.636</td></tr><tr><td>0.25</td><td>75.000</td><td>4.9702</td><td>4.1766</td><td>33.636</td></tr><tr><td>0.50</td><td>50.000</td><td>3.3135</td><td>2.7844</td><td>33.636</td></tr><tr><td>0.70</td><td>30.000</td><td>1.9881</td><td>1.6706</td><td>33.636</td></tr><tr><td>0.80</td><td>20.000</td><td>1.3254</td><td>1.1138</td><td>33.636</td></tr><tr><td>0.90</td><td>10.000</td><td>0.6627</td><td>0.5569</td><td>33.636</td></tr></tbody></table>
+<p class="caption">Table 6. Air side of one 100 kW rack against the share of heat taken by direct liquid cooling (15 K rise, 20 C supply, supply ratio 1.1).</p>
+<p>The air flow falls in proportion to the air share of the heat: at a liquid share of 0.8 a 100 kW rack needs the air of a 20 kW rack. The return temperature does not change with the share, because supply ratio and rack rise are fixed. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>rci([nan, nan, nan, nan])</code> returned (100.0, 100.0): a NaN fails both range comparisons and counted as inside. It now raises <code>ValueError: inlet temperatures must be finite</code> [S, T].</li>
+<li><b>F2, open.</b> With combustion air ducted to the turbochargers, the module's own energy balance gives a room rise of 20.213 K for the generic engine room, above the 12.5 K design rise; with room air drawn by the engines it gives 6.738 K. The result reports both rises but flags neither [S].</li>
+<li><b>F3, open.</b> <code>RowDesign</code> does not check the liquid share (a share above 1 gives negative air heat) or the supply ratio (0 raises ZeroDivisionError) [S].</li>
+<li><b>F4, open.</b> <code>HeatSource</code> does not check the generator efficiency: 0 raises ZeroDivisionError and a value above 1 gives a negative loss. Negative radiated heat is not refused [S].</li>
+<li><b>F5, open.</b> The ASHRAE ranges, the RCI and RTI definitions and the ISO 8861 clause numbers and design values are stated as the module docstrings give them; they are not checked against publisher copies here [S].</li>
+<li>NOT_EVALUATED: <code>cold_plate</code>, <code>liquid_cooling</code>, <code>lumped_network</code> and <code>natick</code>; humidity and dew point; air distribution and recirculation in a room; engine-room heat from maker data; class-society ventilation rules.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. The four modules not covered here should each receive a report revision. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the data-centre air-side and ISO 8861 engine-room ventilation modules: code review, hand-calculated worked example and a liquid-cooling share sweep. rci counted a NaN inlet reading as inside the recommended range (four NaN readings scored RCI_HI = RCI_LO = 100 %); non-finite inlets are now refused.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and docstrings; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/thermal/__init__.py</code>; SHA-256: <code>9922abc2be9f132b559a14a0d3d5396d40758cbc41b30fe2e48c80703d088d44</code></li><li><code>src/digitalmodel/thermal/datacenter.py</code>; SHA-256: <code>d314d0cd3212b145b0f7f51311d828d7915f9172c137e49b4a3ce658cdba9dd8</code></li><li><code>src/digitalmodel/thermal/iso8861.py</code>; SHA-256: <code>3ac8ec3c6c2dc847054c0fdd80fdce99fe5ec5caf7a58d07a662a82e8f3f0f85</code></li><li><code>scripts/reports/build_thermal_module_report.py</code>; SHA-256: <code>ccd30ca43262df469525ace6b1459cd584a753fec851501c7d95ac0b954075d6</code></li><li><code>tests/reporting/test_thermal_module_report.py</code>; SHA-256: <code>ab807b760797ce7a59c566a0595290cf015fb1735bb1dc1158eb083051cb8d8a</code></li><li><code>tests/thermal/test_thermal_hand_calcs.py</code>; SHA-256: <code>cac60a67114e88492a37a8175f02385a845cd8c367dc001c7c0e68b7919866de</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"inlets_c": [20.0, 22.0, 25.0, 28.0, 30.0, 16.0], "liquid_sweep": [0.0, 0.25, 0.5, 0.7, 0.8, 0.9], "row": {"liquid_fraction": 0.0, "n_racks": 10, "rack_dt_k": 15.0, "rack_kw": 40.0, "supply_c": 20.0, "supply_ratio": 1.1}, "sweep_rack_kw": 100.0}, "liquid_sweep": [{"liquid_fraction": 0.0, "n_racks": 1, "rack_air_kw": 100.0, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 6.626905235255136, "rack_kw": 100.0, "rack_m3_s": 5.568827928785829, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 7.28959575878065, "supply_ratio": 1.1}, {"liquid_fraction": 0.25, "n_racks": 1, "rack_air_kw": 75.0, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 4.970178926441352, "rack_kw": 100.0, "rack_m3_s": 4.176620946589371, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 5.467196819085488, "supply_ratio": 1.1}, {"liquid_fraction": 0.5, "n_racks": 1, "rack_air_kw": 50.0, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 3.313452617627568, "rack_kw": 100.0, "rack_m3_s": 2.7844139643929147, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 3.644797879390325, "supply_ratio": 1.1}, {"liquid_fraction": 0.7, "n_racks": 1, "rack_air_kw": 30.000000000000004, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 1.988071570576541, "rack_kw": 100.0, "rack_m3_s": 1.6706483786357489, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 2.186878727634195, "supply_ratio": 1.1}, {"liquid_fraction": 0.8, "n_racks": 1, "rack_air_kw": 19.999999999999996, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 1.325381047051027, "rack_kw": 100.0, "rack_m3_s": 1.1137655857571656, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 1.4579191517561298, "supply_ratio": 1.1}, {"liquid_fraction": 0.9, "n_racks": 1, "rack_air_kw": 9.999999999999998, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 0.6626905235255135, "rack_kw": 100.0, "rack_m3_s": 0.5568827928785828, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 0.7289595758780649, "supply_ratio": 1.1}], "worked": {"classes": ["recommended", "recommended", "recommended", "A1 allowable", "A1 allowable", "A1 allowable"], "f1_nan_inlets": "ValueError: inlet temperatures must be finite", "rci_hi_pct": 86.66666666666667, "rci_lo_pct": 88.88888888888889, "row": {"liquid_fraction": 0.0, "n_racks": 10, "rack_air_kw": 40.0, "rack_dt_k": 15.0, "rack_exhaust_c_hand": 35.0, "rack_kg_s": 2.6507620941020544, "rack_kw": 40.0, "rack_m3_s": 2.2275311715143316, "return_c_hand": 33.63636363636363, "rti_hand_pct": 90.90909090909088, "server_inlet_c_hand": 20.0, "supply_c": 20.0, "supply_kg_s": 29.1583830351226, "supply_ratio": 1.1}, "ventilation": {"governing": "1.5 q_c", "heat_kw": 253.83333333333343, "m_combustion_kg_s": 24.866666666666667, "m_exhaust_kg_s": 12.43333333333333, "m_total_kg_s": 37.3, "per_source": {"genset_1": {"combustion_kg_s": 2.0833333333333335, "generator_loss_kw": 41.66666666666671, "heat_kw": 72.91666666666671}, "genset_2": {"combustion_kg_s": 2.0833333333333335, "generator_loss_kw": 41.66666666666671, "heat_kw": 72.91666666666671}, "main_engine": {"combustion_kg_s": 20.7, "generator_loss_kw": 0.0, "heat_kw": 108.0}}, "q_combustion_m3s": 22.005899705014752, "q_heat_deduction_m3s": 8.802359882005899, "q_heat_gross_m3s": 17.792575717748772, "q_heat_m3s": 8.990215835742873, "q_total_m3s": 33.008849557522126, "rise_design_k": 12.5, "rise_exhaust_ducted_combustion_k": 20.213415443421027, "rise_mixed_room_air_combustion_k": 6.737805147807009}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the data-centre air-side and ISO 8861 engine-room ventilation modules: code review, hand-calculated worked example and a liquid-cooling share sweep. rci counted a NaN inlet reading as inside the recommended range (four NaN readings scored RCI_HI = RCI_LO = 100 %); non-finite inlets are now refused.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
