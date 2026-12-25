@@ -327,9 +327,16 @@ class RiserLink(BaseModel):
         name: Unique link name for OrcaFlex.
         link_type: Type of link (tether or spring_damper).
         connections: Exactly 2 connection points.
-        unstretched_length: Unstretched length (m).
+        unstretched_length: Unstretched length (m). Required unless
+            ``length_tension`` is given.
         stiffness: Tether axial stiffness EA (kN), or spring/damper
-            stiffness (kN/m), as in the OrcaFlex link data.
+            stiffness (kN/m), as in the OrcaFlex link data. Required unless
+            ``length_tension`` is given.
+        length_tension: Optional nonlinear spring of a spring/damper link:
+            rows of [link length (m), tension (kN)], lengths increasing, as
+            the OrcaFlex ``SpringLength, SpringTension`` table (#7293). It
+            replaces ``unstretched_length`` and ``stiffness``.
+        damping: Linear damping constant of a spring/damper (kN.s/m).
         release_stage: Optional release stage number.
     """
 
@@ -338,12 +345,43 @@ class RiserLink(BaseModel):
     connections: list[LinkConnection] = Field(
         ..., min_length=2, max_length=2, description="Exactly 2 connection points"
     )
-    unstretched_length: float = Field(..., gt=0, description="Unstretched length (m)")
-    stiffness: float = Field(
-        ..., gt=0,
+    unstretched_length: float | None = Field(
+        default=None, gt=0, description="Unstretched length (m)")
+    stiffness: float | None = Field(
+        default=None, gt=0,
         description="Tether: axial stiffness EA (kN); spring/damper: stiffness (kN/m)",
     )
+    length_tension: list[list[float]] | None = Field(
+        default=None, description="Spring/damper [length (m), tension (kN)] rows")
+    damping: float = Field(default=0, ge=0, description="Spring/damper damping (kN.s/m)")
     release_stage: int | None = Field(default=None, ge=1, description="Release stage")
+
+    @model_validator(mode="after")
+    def validate_spring(self) -> "RiserLink":
+        """A linear link needs length and stiffness; a table link needs a spring/damper."""
+        if self.length_tension is None:
+            if self.unstretched_length is None or self.stiffness is None:
+                raise ValueError(
+                    f"Link '{self.name}': unstretched_length and stiffness are required "
+                    "unless length_tension is given")
+            return self
+        if self.link_type != LinkType.SPRING_DAMPER:
+            raise ValueError(f"Link '{self.name}': length_tension needs a spring_damper link")
+        if self.unstretched_length is not None or self.stiffness is not None:
+            raise ValueError(
+                f"Link '{self.name}': give length_tension or unstretched_length and "
+                "stiffness, not both")
+        rows = self.length_tension
+        if len(rows) < 2 or any(len(r) != 2 for r in rows):
+            raise ValueError(
+                f"Link '{self.name}': length_tension needs two or more [length, tension] rows")
+        if not all(math.isfinite(v) for r in rows for v in r):
+            raise ValueError(f"Link '{self.name}': length_tension values must be finite")
+        lengths = [r[0] for r in rows]
+        if lengths[0] < 0 or any(b <= a for a, b in zip(lengths, lengths[1:])):
+            raise ValueError(
+                f"Link '{self.name}': length_tension lengths must be >= 0 and increasing")
+        return self
 
 
 def _vector3(v: list[float]) -> list[float]:
