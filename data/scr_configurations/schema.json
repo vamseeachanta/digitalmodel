@@ -43,6 +43,7 @@
         "current_reference_speed_m_per_s": "m/s",
         "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
         "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
+        "axial_drag": "cdz dimensionless (axial drag coefficient of each line type on the line, order of first use)",
         "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
         "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
         "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
@@ -87,7 +88,8 @@
           "current_reference_speed_m_per_s",
           "current_profile",
           "straked_section",
-          "flowline_section"
+          "flowline_section",
+          "axial_drag"
         ],
         "properties": {
           "id": {
@@ -317,6 +319,37 @@
                     "items": {
                       "type": "number",
                       "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "axial_drag": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_type_cdz"
+            ],
+            "properties": {
+              "line_type_cdz": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line_type",
+                    "cdz"
+                  ],
+                  "properties": {
+                    "line_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cdz": {
+                      "type": "number",
+                      "minimum": 0
                     }
                   }
                 }

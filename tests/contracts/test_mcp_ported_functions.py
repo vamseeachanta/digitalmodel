@@ -235,6 +235,29 @@ def _screen_ttr(fn):
     )
 
 
+def _solve_static_response(fn):
+    # Constant tension, kL = 100: y'(0) = X/L + wL/(2T) - kC = 0.059 rad
+    # (closed form in the docstring of digitalmodel/drilling_riser/riser_response.py).
+    return fn(
+        length_m=1000.0, top_offset_m=10.0, tension_n=1.0e6, ei_nm2=1.0e8,
+        current_load_n_per_m=100.0, constant_tension=True,
+    )
+
+
+def _solve_static_response_base_spring(fn):
+    # Varying tension 1.2e6 to 0.8e6 N, stress-joint spring 1e8 N.m/rad at the base.
+    from digitalmodel.drilling_riser.riser_response import solve_static_response
+
+    case = dict(length_m=1000.0, top_offset_m=10.0, tension_n=1.2e6, bottom_tension_n=0.8e6, ei_nm2=1.0e8)
+    response, base_moment = fn(line_load_n_per_m=100.0, base_rotational_stiffness_nm_per_rad=1.0e8, **case)
+    assert math.isclose(base_moment, 1.0e8 * response.angle_lower_rad, rel_tol=REL_TOL)
+    pinned, pinned_moment = fn(line_load_n_per_m=100.0, base_rotational_stiffness_nm_per_rad=0.0, **case)
+    reference = solve_static_response(current_load_n_per_m=100.0, **case)
+    assert pinned_moment == 0.0
+    assert math.isclose(pinned.angle_lower_rad, reference.angle_lower_rad, rel_tol=REL_TOL)
+    return base_moment
+
+
 def _hole_stress_concentration(fn):
     # Ellipse a/b = 2, load normal to the a-axis: Kt = 1 + 2a/b = 5 (Inglis 1913).
     return fn("ellipse", 20.0, 10.0, 90.0, 100.0)

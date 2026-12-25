@@ -14,7 +14,7 @@ properties, buoyancy diameter and tension balance of `riser_properties`
 and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
 (revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H, and the Rayleigh damping of `damping` (revision I), and the flex-joint response correction of `response_correction` (revision J), and the wellhead conductor moment of `conductor_response` (revision K), and the
 jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit,
-operability fraction and watch circle of `operability` (revision M). It records twenty-one fixed defects (a negative failure count read
+operability fraction and watch circle of `operability` (revision M). It records twenty-two fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
@@ -26,7 +26,7 @@ an unchecked maximum-limit override, F21; conductor moments that overflowed to N
 an overstated stand-off moment factor in a docstring, F23; a huge integer raised
 OverflowError, F24; a boolean or -inf section length, F25; negative widths and
 diameters, F26; unchecked scatter entries, F28; an Hs limit or watch circle
-that overflowed to inf, F29) and ten open findings. The other drilling_riser modules are not covered yet.
+that overflowed to inf, F29; an empty scatter read 0.0, F30, revision N) and nine open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 
