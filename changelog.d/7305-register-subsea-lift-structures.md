@@ -1,1 +1,1 @@
-- The input-database register counts the subsea lift-structure catalogue `data/subsea_lift_structures/` (3 structure records, register revision 16), and a `records` row whose `citation_id` is not in `sources.yml` now stops generation (#7305).
+- The input-database register counts the subsea lift-structure catalogue `data/subsea_lift_structures/` (3 structure records, register revision 17), and a `records` row whose `citation_id` is not in `sources.yml` now stops generation (#7305).
