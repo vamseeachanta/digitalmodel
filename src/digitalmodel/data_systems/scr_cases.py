@@ -40,8 +40,9 @@ writer gives that example's riser pipe line type, End B and environment; the
 example has no flex-joint section.
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the
-Reynolds-number drag table (``normal_drag``),
+site soil, cited parametric ranges, and in the modular writer the source
+line's straked and flowline sections, the Reynolds-number drag table
+(``normal_drag``),
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
