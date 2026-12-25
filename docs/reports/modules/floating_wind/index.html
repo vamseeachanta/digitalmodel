@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floating wind module report: LCOE and TOTEX economics</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Floating wind module report: LCOE and TOTEX economics</h1>
+<p>Discounted levelised cost of energy from a CAPEX, OPEX and DECOMEX stack; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The synthetic 100 MW project (10 &times; 10 MW, capacity factor 0.40, CAPEX 4,000 $/kW, OPEX 100 $/kW/yr escalating at 2 %, DECOMEX 200 $/kW, 5 % discount rate, 20 years) has an LCOE of 126.911 $/MWh [H, S]. CAPEX is 91.601 $/MWh of that, OPEX 33.584 and DECOMEX 1.726. The engine agrees with closed-form annuity sums to a relative tolerance of 1e-12 [T]. The packaged base case (15 MW &times; 33) gives 183.999 $/MWh. The module states that this reproduces the $184/MWh of its public source; that figure is not checked against the source here [S].</p>
+<p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the floating_wind economics core: code review, a synthetic project worked by closed-form annuities, the packaged base case and a discount-rate sweep. The engine read a boolean as a count (design_life_years=True gave a one-year life and $1,989.78/MWh for the base case) and accepted infinite inputs (an infinite turbine rating gave a NaN LCOE). Both are now refused.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/floating_wind</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>economics</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
+<table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
+<tr><td>Turbine rating; count</td><td>10; 10</td><td>15; 33</td><td>MW; -</td></tr>
+<tr><td>Capacity factor</td><td>0.40</td><td>0.50</td><td>-</td></tr>
+<tr><td>Discount rate; OPEX escalation; life</td><td>0.05; 0.02; 20</td><td>0.06; 0.03; 25</td><td>-; -; years</td></tr>
+<tr><td>OPEX, year 1</td><td>100</td><td>140</td><td>$/kW/yr</td></tr>
+<tr><td>DECOMEX</td><td>200</td><td>250</td><td>$/kW</td></tr>
+<tr><td>Hours per year</td><td colspan="2">8760</td><td>h</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used: synthetic [H] and packaged base case [S].</p>
+<table><thead><tr><th>CAPEX component</th><th>Synthetic [$/kW]</th><th>Base case [$/kW]</th></tr></thead><tbody><tr><td>turbine</td><td>1500</td><td>2356</td></tr><tr><td>substructure</td><td>1000</td><td>2278</td></tr><tr><td>mooring</td><td>300</td><td>707</td></tr><tr><td>array_cable</td><td>200</td><td>393</td></tr><tr><td>export_cable</td><td>300</td><td>628</td></tr><tr><td>installation</td><td>500</td><td>1100</td></tr><tr><td>development</td><td>200</td><td>392</td></tr></tbody></table>
+<p class="caption">Table 3. Overnight CAPEX components.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>LCOE = [CAPEX + &Sigma;<sub>t=1..N</sub> OPEX<sub>0</sub> (1 + g)<sup>t-1</sup> / (1 + d)<sup>t</sup> + DECOMEX / (1 + d)<sup>N</sup>] / &Sigma;<sub>t=1..N</sub> AEP / (1 + d)<sup>t</sup>, with AEP = P 8760 CF constant over the life. CAPEX is at t = 0 and DECOMEX at t = N [S]. The sums have closed forms that the engine does not use, and the test uses them as an independent check: &Sigma; (1 + d)<sup>-t</sup> = (1 - (1 + d)<sup>-N</sup>) / d, and &Sigma; (1 + g)<sup>t-1</sup> (1 + d)<sup>-t</sup> = (1 - ((1 + g)/(1 + d))<sup>N</sup>) / (d - g) for d &ne; g [H].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>HOURS_PER_YEAR</code></td><td>-</td><td>8760 h. [S]</td></tr><tr><td><code>FinancialParameters</code></td><td>Discount rate d in (0, 1); OPEX escalation g in [0, 1); design life N [years], integer.</td><td>Settings record; ValidationError outside the ranges, for non-finite values and for a boolean life. [S]</td></tr><tr><td><code>CapexBreakdown</code></td><td>Seven overnight CAPEX components [$/kW], each finite and &gt;= 0.</td><td>Components and total_per_kw [$/kW]. [S]</td></tr><tr><td><code>ProjectEconomics</code></td><td>Turbine rating [MW], count (integer), capacity factor; site provenance; FinancialParameters; CapexBreakdown; OPEX [$/kW/yr]; DECOMEX [$/kW].</td><td>Project record; farm capacity [MW, kW]; from_mapping and from_yaml. [S]</td></tr><tr><td><code>LCOEResult</code></td><td>-</td><td>LCOE [$/MWh]; discounted TOTEX, CAPEX, OPEX and DECOMEX [$]; AEP and discounted energy [MWh]; per-MWh split. [S]</td></tr><tr><td><code>annual_energy_production_mwh</code></td><td>ProjectEconomics.</td><td>AEP = P 8760 CF [MWh/yr]. [S]</td></tr><tr><td><code>capex_total_usd</code></td><td>ProjectEconomics.</td><td>Overnight CAPEX at t = 0 [$]. [S]</td></tr><tr><td><code>opex_year_usd</code></td><td>ProjectEconomics; operating year &gt;= 1.</td><td>OPEX_0 (1 + g)^(t - 1) [$]. [S]</td></tr><tr><td><code>decomex_total_usd</code></td><td>ProjectEconomics.</td><td>DECOMEX at t = N [$]. [S]</td></tr><tr><td><code>compute_lcoe</code></td><td>ProjectEconomics.</td><td>LCOEResult. [S]</td></tr><tr><td><code>base_case</code></td><td>-</td><td>The packaged public base case, 15 MW x 33. [S]</td></tr></tbody></table>
+<p class="caption">Table 4. Public names of <code>economics</code> (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Capacity 100 MW = 100,000 kW. AEP = 100 &times; 8760 &times; 0.40 = 350,400 MWh/yr. Annuity factor (1 - 1.05<sup>-20</sup>) / 0.05 = 12.46221, so discounted energy is 4,366,758.5 MWh. CAPEX = 4,000 &times; 100,000 = 400.000 M$. Escalating OPEX: 10.000 M$ &times; (1 - (1.02 / 1.05)<sup>20</sup>) / 0.03 = 146.654 M$. In year 20 the OPEX is 10.000 &times; 1.02<sup>19</sup> = 14.5681 M$. DECOMEX: 20.000 M$ &times; 1.05<sup>-20</sup> = 7.538 M$. Discounted TOTEX 554.192 M$; LCOE = 554.192 M$ / 4,366,758.5 MWh = 126.911 $/MWh [H].</p>
+<table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody><tr><td>Synthetic, 100 MW</td><td>91.601</td><td>33.584</td><td>1.726</td><td>126.911</td></tr><tr><td>Packaged base case, 495 MW</td><td>140.272</td><td>42.686</td><td>1.040</td><td>183.999</td></tr></tbody></table>
+<p class="caption">Table 5. Levelised cost split from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S].</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody><tr><td>3</td><td>5,213,067</td><td>588.340</td><td>76.730</td><td>112.859</td></tr><tr><td>5</td><td>4,366,759</td><td>554.192</td><td>91.601</td><td>126.911</td></tr><tr><td>6</td><td>4,019,060</td><td>540.405</td><td>99.526</td><td>134.460</td></tr><tr><td>8</td><td>3,440,279</td><td>517.823</td><td>116.270</td><td>150.518</td></tr><tr><td>10</td><td>2,983,153</td><td>500.363</td><td>134.086</td><td>167.730</td></tr></tbody></table>
+<p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
+<p>The discount rate acts mainly through CAPEX. CAPEX is spent at t = 0, while the energy is discounted over the life, so the CAPEX share of LCOE rises with the rate. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> A boolean was accepted as an integer count. <code>design_life_years=True</code> gave a one-year life ($1,989.78/MWh for the base case), and <code>turbine_count=True</code> gave one turbine. Both now raise <code>ValidationError: Value error, design_life_years must be an integer, not a boolean</code> [S, T].</li>
+<li><b>F2, fixed.</b> Infinite inputs passed the range constraints. An infinite turbine rating gave a NaN LCOE, and an infinite CAPEX component or OPEX gave an infinite LCOE. The three input models now refuse non-finite numbers [S, T].</li>
+<li><b>F3, open.</b> CAPEX is overnight at t = 0. There is no construction-period spend profile or interest during construction, so the LCOE of a multi-year build is understated relative to a phased-spend model [S].</li>
+<li><b>F4, open.</b> AEP is constant over the life: there is no degradation, wake loss beyond the capacity factor, or ramp-up year [S].</li>
+<li><b>F5, open.</b> <code>water_depth_m</code>, <code>distance_to_shore_km</code> and <code>fabrication_region</code> are carried for provenance only and do not change any cost. A user who changes them sees the same LCOE [S].</li>
+<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; and the sub-modules floaters, screening, tradespace, reliability, scaling, sweep, qualification, standardisation and the FOWT model builders.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The reliability and scaling drivers, which adjust this engine's inputs, should be the next report revision, and their calibration to the public source should be checked against that source.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the floating_wind economics core: code review, a synthetic project worked by closed-form annuities, the packaged base case and a discount-rate sweep. The engine read a boolean as a count (design_life_years=True gave a one-year life and $1,989.78/MWh for the base case) and accepted infinite inputs (an infinite turbine rating gave a NaN LCOE). Both are now refused.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
+<li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/floating_wind/economics.py</code>; SHA-256: <code>daf423dfe49366262682987227ad97087b3030534b688f51aaf528a3427fbb42</code></li><li><code>src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml</code>; SHA-256: <code>c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe</code></li><li><code>scripts/reports/build_floating_wind_module_report.py</code>; SHA-256: <code>c3de31b8ebf7cb8daac754988631bf99babc2d6a742178b19163e18f4b2546f6</code></li><li><code>tests/reporting/test_floating_wind_module_report.py</code>; SHA-256: <code>72cb42c9d11f72b0f88a396cb3d1b4e7c965d91db772378b2367caa857ef9549</code></li><li><code>tests/floating_wind/test_economics.py</code>; SHA-256: <code>dc0c51128a3880363a2ac876702e799c32ff87f8bf3b17e0050117ac14dffb7f</code></li><li><code>tests/floating_wind/test_economics_inputs_7105.py</code>; SHA-256: <code>49bb25f4754a9f3d005aff66bf090aed7c41025592c0f1118de133d40684a1ad</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"base_case": {"inputs": {"capacity_factor": 0.5, "capex": {"array_cable": 393.0, "development": 392.0, "export_cable": 628.0, "installation": 1100.0, "mooring": 707.0, "substructure": 2278.0, "turbine": 2356.0}, "decomex_per_kw": 250.0, "distance_to_shore_km": 100.0, "fabrication_region": "Europe", "financial": {"design_life_years": 25, "discount_rate": 0.06, "inflation_rate": 0.03}, "name": "wood_orec_base_case_2025", "opex_per_kw_year": 140.0, "turbine_count": 33, "turbine_rating_mw": 15.0, "water_depth_m": 100.0}, "result": {"aep_mwh": 2168100.0, "capex_per_mwh": 140.27229334228315, "capex_usd": 3887730000.0, "decomex_discounted_usd": 28833580.524857037, "decomex_per_mwh": 1.0403377975042218, "energy_discounted_mwh": 27715594.48674172, "lcoe_usd_per_mwh": 183.9987993628798, "opex_discounted_usd": 1183072528.6640708, "opex_per_mwh": 42.68616822309245, "totex_discounted_usd": 5099636109.188928}}, "discount_sweep": [{"aep_mwh": 350400.0, "capex_per_mwh": 76.73025981376615, "capex_usd": 400000000.0, "decomex_discounted_usd": 11073515.083726691, "decomex_per_mwh": 2.1241842235650186, "energy_discounted_mwh": 5213067.191103608, "lcoe_usd_per_mwh": 112.85879279250938, "opex_discounted_usd": 177266954.85046437, "opex_per_mwh": 34.00434875517821, "totex_discounted_usd": 588340469.934191}, {"aep_mwh": 350400.0, "capex_per_mwh": 91.60112693001295, "capex_usd": 400000000.0, "decomex_discounted_usd": 7537789.657460008, "decomex_per_mwh": 1.7261750679618326, "energy_discounted_mwh": 4366758.50402601, "lcoe_usd_per_mwh": 126.9114853189748, "opex_discounted_usd": 146654018.1177453, "opex_per_mwh": 33.58418332100002, "totex_discounted_usd": 554191807.7752053}, {"aep_mwh": 350400.0, "capex_per_mwh": 99.52574997357476, "capex_usd": 400000000.0, "decomex_discounted_usd": 6236094.537721686, "decomex_per_mwh": 1.5516299644321594, "energy_discounted_mwh": 4019060.394985264, "lcoe_usd_per_mwh": 134.46046735686667, "opex_discounted_usd": 134168644.5074701, "opex_per_mwh": 33.38308741885976, "totex_discounted_usd": 540404739.0451918}, {"aep_mwh": 350400.0, "capex_per_mwh": 116.26964477528615, "capex_usd": 400000000.0, "decomex_discounted_usd": 4290964.1480811285, "decomex_per_mwh": 1.247272193102203, "energy_discounted_mwh": 3440278.8515702295, "lcoe_usd_per_mwh": 150.51776172962064, "opex_discounted_usd": 113532108.31601961, "opex_per_mwh": 33.00084476123228, "totex_discounted_usd": 517823072.4641007}, {"aep_mwh": 350400.0, "capex_per_mwh": 134.08632964902495, "capex_usd": 400000000.0, "decomex_discounted_usd": 2972872.560482869, "decomex_per_mwh": 0.9965539253736171, "energy_discounted_mwh": 2983152.7274033986, "lcoe_usd_per_mwh": 167.729694649963, "opex_discounted_usd": 97390423.5010935, "opex_per_mwh": 32.64681107556443, "totex_discounted_usd": 500363296.06157637}], "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean", "inputs": {"discount_sweep": [0.03, 0.05, 0.06, 0.08, 0.1], "synthetic": {"capacity_factor": 0.4, "capex": {"array_cable": 200.0, "development": 200.0, "export_cable": 300.0, "installation": 500.0, "mooring": 300.0, "substructure": 1000.0, "turbine": 1500.0}, "decomex_per_kw": 200.0, "financial": {"design_life_years": 20, "discount_rate": 0.05, "inflation_rate": 0.02}, "name": "synthetic_100MW", "opex_per_kw_year": 100.0, "turbine_count": 10, "turbine_rating_mw": 10.0}}, "worked": {"capex_per_kw": 4000.0, "opex_year_20_usd": 14568111.725277988, "result": {"aep_mwh": 350400.0, "capex_per_mwh": 91.60112693001295, "capex_usd": 400000000.0, "decomex_discounted_usd": 7537789.657460008, "decomex_per_mwh": 1.7261750679618326, "energy_discounted_mwh": 4366758.50402601, "lcoe_usd_per_mwh": 126.9114853189748, "opex_discounted_usd": 146654018.1177453, "opex_per_mwh": 33.58418332100002, "totex_discounted_usd": 554191807.7752053}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the floating_wind economics core: code review, a synthetic project worked by closed-form annuities, the packaged base case and a discount-rate sweep. The engine read a boolean as a count (design_life_years=True gave a one-year life and $1,989.78/MWh for the base case) and accepted infinite inputs (an infinite turbine rating gave a NaN LCOE). Both are now refused.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

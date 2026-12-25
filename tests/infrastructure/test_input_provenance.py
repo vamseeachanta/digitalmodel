@@ -14,6 +14,9 @@ import pytest
 
 from digitalmodel.infrastructure.input_provenance import (
     bounded_leaves,
+    check_closed_fields,
+    check_stable_closure,
+    descendant_closure,
     load_bounded_json,
     load_bounded_yaml,
     verify_payload_inventory,
@@ -362,3 +365,184 @@ def test_zero_alias_budget_and_root_scalars():
                              max_aliases=0) is None
     assert load_bounded_yaml(b"'yes'", max_bytes=5, max_nodes=1, max_depth=0,
                              max_aliases=0) == "yes"
+
+
+RIGHTS_REQUIRED = {"decision", "source_id"}
+RIGHTS_OPTIONAL = {"note"}
+
+
+def _closed(record):
+    return check_closed_fields(record, required=RIGHTS_REQUIRED,
+                               optional=RIGHTS_OPTIONAL)
+
+
+def test_closed_record_with_required_and_optional_fields_passes():
+    """Two required plus one optional field: all three are declared."""
+    result = _closed({"decision": "permitted", "source_id": "s1", "note": "x"})
+    assert result == {"field_set": "CLOSED", "field_count": 3,
+                      "terms": "NOT_EVALUATED"}
+    assert _closed({"decision": "permitted", "source_id": "s1"})["field_count"] == 2
+
+
+@pytest.mark.parametrize("term", ["revoked", "expires", "conditions", "scope_excludes"])
+def test_unknown_limiting_rights_term_refuses(term):
+    """An undeclared field is refused, never ignored as permission."""
+    record = {"decision": "permitted", "source_id": "s1", term: "limiting"}
+    with pytest.raises(ValueError, match=f"Undeclared fields: {term}"):
+        _closed(record)
+
+
+def test_missing_required_field_refuses():
+    with pytest.raises(ValueError, match="Missing required fields: source_id"):
+        _closed({"decision": "permitted"})
+
+
+def test_field_names_are_listed_in_sorted_order():
+    record = {"decision": "p", "source_id": "s", "zeta": 1, "alpha": 2}
+    with pytest.raises(ValueError, match="Undeclared fields: alpha, zeta$"):
+        _closed(record)
+
+
+@pytest.mark.parametrize("record", [
+    None, [], "decision", 1, np.int32(1), float("nan"), True,
+    {"decision": "p", "source_id": "s", 1: "x"},
+    {"decision": "p", "source_id": "s", np.str_("note"): "x"},
+    {"decision": "p", "source_id": "s", None: "x"},
+    {"decision": "p", "source_id": "s", True: "x"},
+])
+def test_non_object_or_non_string_keys_refuse(record):
+    with pytest.raises(ValueError, match="Record must be an object with string keys"):
+        _closed(record)
+
+
+@pytest.mark.parametrize("required,optional", [
+    (set(), set()),
+    ({"a"}, {"a"}),
+    (["a"], set()),
+    ({"a"}, ["b"]),
+    ({"a", 1}, set()),
+    ({"a"}, {np.str_("b")}),
+    ({"a"}, {""}),
+    (None, set()),
+])
+def test_declared_field_sets_must_be_disjoint_nonempty_strings(required, optional):
+    with pytest.raises(ValueError, match="Field declaration"):
+        check_closed_fields({"a": 1}, required=required, optional=optional)
+
+
+def test_frozenset_declarations_and_empty_optional_are_admitted():
+    result = check_closed_fields({"a": None}, required=frozenset({"a"}),
+                                 optional=frozenset())
+    assert result["field_count"] == 1
+
+
+# Process closure: synthetic parent maps (PID -> parent PID). Expected closures
+# are enumerated by hand: seed 10 -> 11 -> 12 -> 13 is a multi-generation
+# chain; bound controller 30 has an ordinary child 31 and grandchild 32;
+# 20 and its child 21 are unrelated; 1 is the root with parent 0 (none).
+TREE = {1: 0, 10: 1, 11: 10, 12: 11, 13: 12, 20: 1, 21: 20,
+        30: 1, 31: 30, 32: 31}
+
+
+def test_multi_generation_descendants_of_a_seed_are_included():
+    """10 and its three descendant generations; 20, 21 and 30-32 excluded."""
+    assert descendant_closure(TREE, seeds={10}) == frozenset({10, 11, 12, 13})
+
+
+def test_children_of_a_bound_controller_are_included():
+    """Bound 30 is a closure root, so its unpinned children 31 and 32 count.
+
+    Adding 30 only after the seed closure would give {10, 11, 12, 13, 30}.
+    """
+    assert descendant_closure(TREE, seeds={10}, bound={30}) == frozenset(
+        {10, 11, 12, 13, 30, 31, 32})
+
+
+def test_bound_pid_inside_seed_closure_and_last_leaf_seed():
+    """Bound 12 is already a descendant of 10; seed 32 is a leaf (last key)."""
+    assert descendant_closure(TREE, seeds={10}, bound={12}) == frozenset(
+        {10, 11, 12, 13})
+    assert descendant_closure(TREE, seeds={32}) == frozenset({32})
+
+
+def test_root_seed_covers_whole_map_and_edge_ids_are_admitted():
+    """Seed 1 (smallest positive PID, parent 0) reaches all ten entries."""
+    assert descendant_closure(TREE, seeds={1}) == frozenset(TREE)
+    assert descendant_closure({1: 0}, seeds={1}) == frozenset({1})
+
+
+def test_unobserved_parent_is_admitted_as_outside_population():
+    """Parent 99 exited or is outside the map; 5 is still a closure root."""
+    assert descendant_closure({5: 99, 6: 5}, seeds={5}) == frozenset({5, 6})
+
+
+@pytest.mark.parametrize("parents", [
+    {10: 11, 11: 10}, {10: 10}, {1: 0, 10: 12, 11: 10, 12: 11}])
+def test_parent_cycles_refuse(parents):
+    with pytest.raises(ValueError, match="cycle"):
+        descendant_closure(parents, seeds={10})
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.int32(5), np.int64(5), 5.0, float("nan"), None, "5", 0, -1,
+    complex(5, 0)])
+def test_invalid_pids_refuse_in_every_role(bad):
+    with pytest.raises(ValueError, match="PID"):
+        descendant_closure({bad: 0}, seeds={1})
+    if not (type(bad) is int and bad == 0):  # parent 0 means no parent
+        with pytest.raises(ValueError, match="PID"):
+            descendant_closure({1: 0, 2: bad}, seeds={1})
+    with pytest.raises(ValueError, match="PID"):
+        descendant_closure({1: 0}, seeds={bad})
+    with pytest.raises(ValueError, match="PID"):
+        descendant_closure({1: 0}, seeds={1}, bound={bad})
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"seeds": set()}, {"seeds": [1]}, {"seeds": 1}, {"seeds": {7}},
+    {"seeds": {1}, "bound": {7}}, {"seeds": {1}, "bound": [1]}])
+def test_seed_and_bound_sets_must_be_observed_sets(kwargs):
+    with pytest.raises(ValueError):
+        descendant_closure({1: 0}, **kwargs)
+
+
+@pytest.mark.parametrize("parents", [{}, [(1, 0)], None])
+def test_parent_map_must_be_nonempty_dict(parents):
+    with pytest.raises(ValueError, match="parent map"):
+        descendant_closure(parents, seeds={1})
+
+
+def test_identical_initial_detail_and_final_samples_are_stable():
+    """Three samples of TREE with seed 10 and bound 30: seven processes."""
+    receipt = check_stable_closure([TREE, dict(TREE), dict(TREE)],
+                                   seeds={10}, bound={30})
+    assert receipt == {"closure": "STABLE", "process_count": 7,
+                       "sample_count": 3,
+                       "continuous_observation": "NOT_EVALUATED"}
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_descendant_present_in_one_sample_only_refuses(index):
+    """New child 14 of 13 in the first, middle or last sample only."""
+    samples = [dict(TREE), dict(TREE), dict(TREE)]
+    samples[index][14] = 13
+    with pytest.raises(ValueError, match="population changed"):
+        check_stable_closure(samples, seeds={10})
+
+
+def test_unrelated_process_churn_does_not_refuse():
+    """21 exits and 22 starts under 20; neither is in the closure of 10."""
+    final = {k: v for k, v in TREE.items() if k != 21} | {22: 20}
+    assert check_stable_closure([TREE, final], seeds={10})["process_count"] == 4
+
+
+def test_reused_pid_with_new_parent_refuses():
+    """13 is re-parented to 10 in the final sample: same set, new lineage."""
+    with pytest.raises(ValueError, match="population changed"):
+        check_stable_closure([TREE, TREE | {13: 10}], seeds={10})
+
+
+@pytest.mark.parametrize("samples", [[TREE], [], (TREE, TREE), None])
+def test_stability_needs_a_list_of_two_or_more_samples(samples):
+    with pytest.raises(ValueError, match="samples"):
+        check_stable_closure(samples, seeds={10})
