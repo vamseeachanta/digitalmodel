@@ -236,7 +236,8 @@ def _screen_ttr(fn):
 
 
 def _solve_static_response(fn):
-    # Constant tension, kL = 100: y'(0) = X/L + wL/(2T) - kC = 0.059 rad (module docstring).
+    # Constant tension, kL = 100: y'(0) = X/L + wL/(2T) - kC = 0.059 rad
+    # (closed form in the docstring of digitalmodel/drilling_riser/riser_response.py).
     return fn(
         length_m=1000.0, top_offset_m=10.0, tension_n=1.0e6, ei_nm2=1.0e8,
         current_load_n_per_m=100.0, constant_tension=True,
