@@ -39,3 +39,9 @@ def test_wrong_code_block_type_is_value_error(block, value):
 def test_valid_case_unchanged():
     r = compare_b31_wall_thickness(B31WallCase(**BASE, b31_4=LiquidPipeline(0.72, 1.0)))
     assert r.results[0].nominal_thickness_m == pytest.approx(10e6 * 0.27305 / (2 * 0.72 * 358e6) + 0.003)
+
+
+def test_huge_integer_in_a_nonnegative_input_is_value_error():
+    case = B31WallCase(**{**BASE, "corrosion_allowance_m": 10**400}, b31_4=LiquidPipeline(0.72, 1.0))
+    with pytest.raises(ValueError, match="corrosion_allowance_m is too large for a float"):
+        compare_b31_wall_thickness(case)
