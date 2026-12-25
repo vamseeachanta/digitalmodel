@@ -266,6 +266,8 @@ UNIT = "distinct API_WELL_NUMBER"
 SUB = AccessClass.SUBSEA_HUB_SPOKE
 
 # BSEE OGOR-A 1996-2025 cumulative oil and distinct well numbers (issue #893 comments).
+# Mars is per field (MC807); Julia and Stones per lease (G20351, G17001), so their
+# scope is left unstated here; see JULIA_FIELD and STONES_FIELD below for per field.
 MARS = FieldRecord("Mars", AccessClass.DRY_TREE_TLP, "Miocene", 1_855_059_903, 230, UNIT)
 JULIA = FieldRecord("Julia", SUB, "Lower Tertiary", 75.2e6, 8, UNIT)
 STONES = FieldRecord("Stones", SUB, "Lower Tertiary", 87.3e6, 23, UNIT)
@@ -325,3 +327,212 @@ def test_refuses_mixed_units_duplicates_and_empty():
         compare_recovery([JULIA, JULIA])
     with pytest.raises(ValueError):
         compare_recovery([])
+
+
+# --- Side-by-side recovery table (#893) ---
+
+from digitalmodel.well_access import recovery_table  # noqa: E402
+
+
+def test_recovery_table_mars_julia_stones():
+    text = recovery_table(compare_recovery([MARS, JULIA, STONES]))
+    lines = text.splitlines()
+    assert lines[0] == ("| Field | Architecture | Play | Cumulative oil (MMbbl) "
+                        "| Wells (distinct API_WELL_NUMBER) | Oil per well (MMbbl) "
+                        "| Oil per well-year (MMbbl/yr) | Recovery factor |")
+    # 1,855,059,903 / 1e6 = 1,855.06; / 230 = 8.07 MMbbl per well
+    assert lines[2] == ("| Mars | dry_tree_tlp | Miocene | 1,855.06 | 230 | 8.07 "
+                        "| n/a | n/a |")
+    # 75.2e6 / 8 = 9.40; 87.3e6 / 23 = 3.80
+    assert lines[3] == "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |"
+    assert lines[4] == ("| Stones | subsea_hub_spoke | Lower Tertiary | 87.30 | 23 | 3.80 "
+                        "| n/a | n/a |")
+    assert "Within-play dry/subsea ratio of oil per well: none" in text
+    assert text.count("\n- ") == 3  # three caveats
+    # caption below the table
+    assert text.index("Table:") > text.index("| Stones")
+
+
+def test_recovery_table_within_play_ratio_and_rf():
+    dry = FieldRecord("D", AccessClass.DRY_TREE_SPAR, "P", 3e6, np.int32(3), UNIT, 10, 10e6)
+    wet = FieldRecord("W", SUB, "P", 1e6, 2, UNIT, 10, 5e6)
+    text = recovery_table(compare_recovery([dry, wet]))
+    # 3e6/3 = 1.00 MMbbl/well; /10 yr = 0.10; RF 3e6/10e6 = 30.0 %
+    assert "| D | dry_tree_spar | P | 3.00 | 3 | 1.00 | 0.10 | 30.0% |" in text
+    assert "| W | subsea_hub_spoke | P | 1.00 | 2 | 0.50 | 0.05 | 20.0% |" in text
+    assert "P: 2.00" in text
+    assert "Caveats" not in text
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), "table", 1.0, [], float("nan")])
+def test_recovery_table_refuses_non_comparison(bad):
+    with pytest.raises(TypeError):
+        recovery_table(bad)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("cum_per_well_bbl", float("nan")), ("cumulative_oil_bbl", -1.0),
+    ("well_count", True), ("cum_per_well_year_bbl", float("inf")),
+    ("recovery_factor", 1.5), ("recovery_factor", np.ma.masked), ("name", "a|b"),
+])
+def test_recovery_table_refuses_bad_rows(field, bad):
+    out = compare_recovery([JULIA])
+    row = replace(out.rows[0], **{field: bad})
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, rows=(row,)))
+
+
+# --- OOIP from the BSEE 2024 Sands Atlas and recovery factors (#893) ---
+
+from digitalmodel.well_access import FieldOOIP, field_ooip  # noqa: E402
+
+# BSEE 2024 Atlas Update, table 2024sands, column OIP (bbl), one value per sand.
+JULIA_SANDS_OIP = [110_831_885, 191_568_429, 134_160_019, 55_320_121, 206_927_524]
+STONES_SANDS_OIP = [424_686_060, 309_191_925, 80_102_849, 42_124_969, 60_158_920]
+MARS_OIP_REPORTED = 6_076_386_058  # 41 of the 43 MC807 sands; 2 report no OIP
+
+
+def test_field_ooip_sums_atlas_sands():
+    julia = field_ooip("WR627", JULIA_SANDS_OIP)
+    assert julia == FieldOOIP("WR627", 698_807_978.0, 5, 0, False)
+    stones = field_ooip("WR508", np.array(STONES_SANDS_OIP, dtype=np.int64))
+    assert stones.ooip_bbl == 916_264_723.0
+    mars = field_ooip("MC807", [MARS_OIP_REPORTED], unreported_sands=np.int32(2))
+    assert (mars.reported_sands, mars.unreported_sands, mars.lower_bound) == (1, 2, True)
+
+
+@pytest.mark.parametrize("bad", [[], [float("nan")], [-1.0], [True], [1 + 2j], "12",
+                                 [None], [dt.timedelta(days=1)],
+                                 np.ma.masked_array([1.0, 2.0], mask=[0, 1]), [[1.0]], [0.0]])
+def test_field_ooip_refuses_bad_sands(bad):
+    with pytest.raises((TypeError, ValueError)):
+        field_ooip("WR627", bad)
+
+
+@pytest.mark.parametrize("field_code,unreported", [
+    ("", 0), (None, 0), ("WR627", -1), ("WR627", 1.5), ("WR627", True), ("WR627", None),
+    ("WR627", float("nan")), ("WR627", np.bool_(False)),
+])
+def test_field_ooip_refuses_bad_code_or_count(field_code, unreported):
+    with pytest.raises((TypeError, ValueError)):
+        field_ooip(field_code, JULIA_SANDS_OIP, unreported_sands=unreported)
+
+
+def test_mars_julia_stones_recovery_factors():
+    mars = field_ooip("MC807", [MARS_OIP_REPORTED], unreported_sands=2)
+    rows = compare_recovery([
+        replace(MARS, ooip_bbl=mars.ooip_bbl, ooip_lower_bound=mars.lower_bound),
+        replace(JULIA, ooip_bbl=field_ooip("WR627", JULIA_SANDS_OIP).ooip_bbl),
+        replace(STONES, ooip_bbl=field_ooip("WR508", STONES_SANDS_OIP).ooip_bbl),
+    ])
+    rf = {r.name: r.recovery_factor for r in rows.rows}
+    # 1,855,059,903 / 6,076,386,058; 75.2e6 / 698,807,978; 87.3e6 / 916,264,723
+    assert rf["Mars"] == pytest.approx(0.305290, abs=5e-7)
+    assert rf["Julia"] == pytest.approx(0.107612, abs=5e-7)
+    assert rf["Stones"] == pytest.approx(0.095278, abs=5e-7)
+    assert not any("not a recovery factor" in c for c in rows.caveats)
+    assert any("Mars" in c and "upper bound" in c for c in rows.caveats)
+
+
+def test_ooip_lower_bound_needs_ooip_and_a_bool():
+    with pytest.raises(ValueError):
+        compare_recovery([replace(JULIA, ooip_lower_bound=True)])
+    for bad in (1, "yes", None, np.int32(1)):
+        with pytest.raises(TypeError):
+            compare_recovery([replace(JULIA, ooip_bbl=1e9, ooip_lower_bound=bad)])
+
+
+# --- Within-play analog: Thunder Horse, Miocene subsea (#893) ---
+
+# BSEE OGOR-A 1996-2025 (ogora<year>delimit), field code MC778: oil summed over
+# all rows, distinct API_WELL_NUMBER over all rows (the unit counted for Mars).
+# OOIP: BSEE 2024 Sands Atlas, 15 of 15 MC778 sands report OIP. Wet-tree subsea
+# wells to a semisubmersible, Upper Miocene turbidites (Oil & Gas Journal).
+THUNDER_HORSE = FieldRecord("Thunder Horse", SUB, "Miocene", 401_174_667, 39, UNIT,
+                            ooip_bbl=1_526_757_061)
+
+
+def test_thunder_horse_separates_miocene_architecture():
+    out = compare_recovery([MARS, THUNDER_HORSE])
+    per_well = {r.name: r.cum_per_well_bbl for r in out.rows}
+    # 401,174,667 / 39 = 10,286,529.9; Mars 8,065,477.8; ratio 0.784082
+    assert per_well["Thunder Horse"] == pytest.approx(10_286_529.9, abs=0.1)
+    assert out.architecture_effect_separable is True
+    assert out.within_play_dry_to_subsea_ratio == {"Miocene": pytest.approx(0.784082, abs=5e-7)}
+    # 401,174,667 / 1,526,757,061
+    assert out.rows[1].recovery_factor == pytest.approx(0.262763, abs=5e-7)
+    assert not any("confounded" in c for c in out.caveats)
+
+
+def test_play_with_one_architecture_stays_confounded():
+    out = compare_recovery([MARS, THUNDER_HORSE, JULIA, STONES])
+    assert out.within_play_dry_to_subsea_ratio == {"Miocene": pytest.approx(0.784082, abs=5e-7)}
+    confounded = [c for c in out.caveats if "confounded" in c]
+    assert len(confounded) == 1
+    assert "Lower Tertiary" in confounded[0] and "Miocene" not in confounded[0]
+
+
+def test_one_architecture_only_has_no_confounding_caveat():
+    out = compare_recovery([THUNDER_HORSE, JULIA, STONES])
+    assert out.architecture_effect_separable is False
+    assert not any("confounded" in c for c in out.caveats)
+
+
+# --- One counting scope for every field: per field, not per lease (#893) ---
+
+# BSEE OGOR-A 1996-2025, oil summed by field code (WR627 Julia, WR508 Stones);
+# distinct API_WELL_NUMBER per field from the issue #893 comments.
+JULIA_FIELD = FieldRecord("Julia", SUB, "Lower Tertiary", 89_853_327, 10, UNIT,
+                          production_scope="field")
+STONES_FIELD = FieldRecord("Stones", SUB, "Lower Tertiary", 89_060_157, 25, UNIT,
+                           production_scope="field")
+MARS_FIELD = replace(MARS, production_scope="field")
+THUNDER_HORSE_FIELD = replace(THUNDER_HORSE, production_scope="field")
+
+
+def test_per_field_recovery_factors_match_field_ooip():
+    out = compare_recovery([
+        replace(JULIA_FIELD, ooip_bbl=field_ooip("WR627", JULIA_SANDS_OIP).ooip_bbl),
+        replace(STONES_FIELD, ooip_bbl=field_ooip("WR508", STONES_SANDS_OIP).ooip_bbl),
+    ])
+    assert out.production_scope == "field"
+    rf = {r.name: r.recovery_factor for r in out.rows}
+    # 89,853,327 / 698,807,978; 89,060,157 / 916,264,723
+    assert rf["Julia"] == pytest.approx(0.128581, abs=5e-7)
+    assert rf["Stones"] == pytest.approx(0.097199, abs=5e-7)
+    per_well = {r.name: r.cum_per_well_bbl for r in out.rows}
+    assert per_well["Julia"] == pytest.approx(8_985_332.7, abs=0.1)
+    assert per_well["Stones"] == pytest.approx(3_562_406.28, abs=0.01)
+
+
+def test_per_field_thunder_horse_to_lower_tertiary():
+    out = compare_recovery([MARS_FIELD, THUNDER_HORSE_FIELD, JULIA_FIELD, STONES_FIELD])
+    assert out.within_play_dry_to_subsea_ratio == {"Miocene": pytest.approx(0.784082, abs=5e-7)}
+    pooled_lt = (89_853_327 + 89_060_157) / 35
+    assert pooled_lt == pytest.approx(5_111_813.83, abs=0.01)
+    th = next(r for r in out.rows if r.name == "Thunder Horse")
+    # 10,286,529.9 / 5,111,813.83 = 2.012305
+    assert th.cum_per_well_bbl / pooled_lt == pytest.approx(2.012305, abs=5e-7)
+    assert "per field" in recovery_table(out)
+
+
+@pytest.mark.parametrize("other", [
+    replace(JULIA_FIELD, production_scope="lease"),
+    replace(JULIA_FIELD, production_scope=None),
+])
+def test_refuses_mixed_production_scope(other):
+    with pytest.raises(ValueError, match="one scope"):
+        compare_recovery([MARS_FIELD, other])
+
+
+@pytest.mark.parametrize("bad", ["", " ", "well", 1, True, np.bool_(True), float("nan"),
+                                 dt.datetime(2020, 1, 1), b"field"])
+def test_refuses_bad_production_scope(bad):
+    with pytest.raises((TypeError, ValueError)):
+        compare_recovery([replace(JULIA_FIELD, production_scope=bad)])
+
+
+def test_scope_text_is_normalised_and_unstated_scope_is_none():
+    out = compare_recovery([replace(JULIA_FIELD, production_scope=" Field ")])
+    assert out.production_scope == "field"
+    assert compare_recovery([JULIA]).production_scope is None

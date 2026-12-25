@@ -2,12 +2,14 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """An explicit, shell-free DWG-to-DXF converter interface; no bundled tool."""
 
-import math
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass, replace
 from pathlib import Path
 from string import Formatter
+
+from digitalmodel.common import validate
 
 from .dxf import read_dxf
 from .models import CadGeometry, CadReadError, LengthUnit
@@ -20,7 +22,11 @@ class DwgConverter:
     ``command`` contains both ``{input}`` and ``{output}`` placeholders. Other
     fields, format specifications and conversions are refused. No shell is
     used. Supply an absolute executable path or an executable available on PATH.
-    The caller supplies a writable scratch directory and a positive timeout.
+    The caller supplies a writable scratch directory and a timeout in seconds:
+    a real, finite value > 0 and <= ``threading.TIMEOUT_MAX`` (the longest
+    wait the platform's subprocess and lock calls accept; a larger value
+    overflowed on Windows). Python and NumPy integers and floats are accepted;
+    booleans, None, NaN, text, complex, masked and time values are refused.
     The tool must preserve coordinate values and units in its DXF output.
     """
 
@@ -53,12 +59,17 @@ class DwgConverter:
             raise CadReadError(
                 "Converter command requires input and output placeholders"
             )
-        if (
-            not isinstance(self.timeout_seconds, (int, float))
-            or not math.isfinite(self.timeout_seconds)
-            or self.timeout_seconds <= 0
-        ):
-            raise CadReadError("Converter timeout must be finite and positive")
+        try:
+            timeout = validate.in_range(
+                "timeout_seconds", self.timeout_seconds, 0, threading.TIMEOUT_MAX,
+                low_inclusive=False,
+            )
+        except (TypeError, ValueError):
+            raise CadReadError(
+                "Converter timeout must be finite, positive and at most "
+                "threading.TIMEOUT_MAX seconds"
+            ) from None
+        object.__setattr__(self, "timeout_seconds", timeout)
         object.__setattr__(self, "command", tuple(self.command))
         object.__setattr__(self, "work_dir", Path(self.work_dir))
 
@@ -72,6 +83,11 @@ def read_dwg(
     and command arguments are never included in an exception message. A
     successful converter exit is not evidence of geometric fidelity.
     """
+    return replace(read_dxf(convert_dwg(path, converter), units), format="dwg")
+
+
+def convert_dwg(path: Path, converter: DwgConverter) -> Path:
+    """Run the converter once into a fresh scratch subdirectory; return the DXF."""
     if not converter.work_dir.is_dir():
         raise CadReadError("Converter scratch directory does not exist")
     try:
@@ -103,4 +119,4 @@ def read_dwg(
         raise CadReadError("Converter failed; inspect retained diagnostics")
     if output.is_symlink() or not output.is_file():
         raise CadReadError("Converter did not create a regular DXF output")
-    return replace(read_dxf(output, units), format="dwg")
+    return output
