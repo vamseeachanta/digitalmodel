@@ -10,6 +10,8 @@ beam-on-springs solver (``py_curves.solve_lateral_pile``) and returns plain
 values suitable for a later MCP tool.
 
 Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
+``api_rp2a_soft_clay_table`` (the API RP 2A-WSD point table of the same
+curve, static and cyclic; layered, with no defaults),
 ``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
 inputs per layer, with no figure fits built in; layered profiles use the
 integrated vertical effective stress), ``pisa_cowden_clay_py``,
@@ -37,6 +39,7 @@ from typing import Any, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 
+from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
@@ -191,6 +194,9 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
                                     displacements_m=grid,
                                     cyclic=bool(spec["load_case"].get("cyclic", False)))
         return family.curves
+    if method == "api_rp2a_soft_clay_table":
+        return _api_clay_table_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                      bool(spec["load_case"].get("cyclic", False)))
     if method == "api_sand":
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
@@ -473,6 +479,28 @@ def _stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float,
         soil = SoftClay(*(float(layer[name]) for name in _STIFF_CLAY_INPUTS))
         curves.append(modified_matlock_stiff_clay_py(
             soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+def _api_clay_table_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                           diameter_m: float, cyclic: bool) -> tuple[Curve, ...]:
+    """API RP 2A-WSD point-table soft-clay springs with integrated sigma'_v.
+
+    su, gamma', eps50 and J have no defaults; each layer supplies them.
+    """
+    method = "api_rp2a_soft_clay_table"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _STIFF_CLAY_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = SoftClay(*(float(layer[name]) for name in _STIFF_CLAY_INPUTS))
+        curves.append(api_soft_clay_table_py(
+            soil, depth_m=depth, diameter_m=diameter_m, cyclic=cyclic,
             effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
     return tuple(curves)
 

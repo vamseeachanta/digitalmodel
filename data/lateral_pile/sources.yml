@@ -96,6 +96,19 @@ sources:
     retrieved: "2026-12-25"
     licence: public documentation; equations cited as fact, no code copied
     evidence: tests/geotechnical/test_stiff_clay_py_7317.py
+  openpile-api-clay:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.api_clay
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py api_clay, docstring Notes: static and cyclic
+      piece-wise points (p/Pmax against y/y50), transition depth X_R; cites
+      API RP 2GEO (2014) and DNV-RP-C212; reference values from one run of
+      the function with ymax = 20 y50 and output_length=8 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; point values cited as fact, no code copied
+    evidence: tests/geotechnical/test_api_clay_table_py_7317.py
   byrne-2020-pisa:
     publisher: ICE Publishing (Géotechnique)
     title: PISA design model papers for monopiles in clay and sand (Byrne et al.; Burd et al.)
