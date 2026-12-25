@@ -212,6 +212,17 @@ def parallel_load_sharing(
         gen_outputs : list[dict] with gen_id, power_kw, pct_rated
         unserved_kw : float
     """
+    # #7106: a NaN load returned 0 kW served with 0 kW unserved; a non-isochronous
+    # 0 % droop machine carried nothing while its rating counted as capacity.
+    if not math.isfinite(total_load_kw):
+        raise ValueError(f"total_load_kw must be finite, got {total_load_kw}")
+    _require_positive("nominal_freq_hz", nominal_freq_hz)
+    for g in generators:
+        if not g.is_isochronous and g.governor.droop_percent == 0:
+            raise ValueError(
+                f"generator {g.gen_id!r} has 0 % droop but is_isochronous=False; "
+                "a 0 % droop machine is isochronous"
+            )
     if total_load_kw <= 0.0:
         return {
             "frequency_hz": nominal_freq_hz,
@@ -301,19 +312,24 @@ def _solve_droop_only(
     f_low = nominal_freq_hz * (1.0 - max_droop_pct / 100.0) - 0.1
     f_high = nominal_freq_hz
 
+    freq = None
     for _ in range(200):
         f_mid = (f_low + f_high) / 2.0
         total_gen = sum(
             power_at_frequency(g.governor, f_mid) for g in generators
         )
+        if abs(total_gen - effective_load) < 0.01:
+            # #7106: the midpoint of the next interval was returned instead of the
+            # converged point; at full load 1500 kW of capacity served 1492.45 kW.
+            freq = f_mid
+            break
         if total_gen < effective_load:
             f_high = f_mid
         else:
             f_low = f_mid
-        if abs(total_gen - effective_load) < 0.01:
-            break
 
-    freq = (f_low + f_high) / 2.0
+    if freq is None:
+        freq = (f_low + f_high) / 2.0
     outputs = []
     for gen in generators:
         p = power_at_frequency(gen.governor, freq)
@@ -364,9 +380,12 @@ def recommend_droop_settings(
 
     raw = []
     for gen, split in zip(generators, target_splits):
-        if split <= 0:
-            raise ValueError("target_splits must be positive")
+        # #7106: a NaN split gave a 10 % droop through the clamp.
+        if not (math.isfinite(split) and split > 0):
+            raise ValueError(f"target_splits must be finite and positive, got {split}")
         raw.append(gen.governor.rated_power_kw / split)
+    if not math.isclose(sum(target_splits), 1.0, rel_tol=0.0, abs_tol=1e-9):
+        raise ValueError(f"target_splits must sum to 1.0, got {sum(target_splits)}")
 
     # Normalize: set average droop to 5%
     target_avg = 5.0
