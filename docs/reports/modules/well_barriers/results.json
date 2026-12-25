@@ -175,6 +175,159 @@
         12.5
       ]
     },
+    "leak_path": {
+      "connections": [
+        {
+          "closure_demanded": false,
+          "element_id": "DHSV",
+          "event_id": "DHSV",
+          "from_node": "reservoir",
+          "to_node": "tubing",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "master valve",
+          "event_id": "MV",
+          "from_node": "tubing",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production packer",
+          "event_id": "PKR",
+          "from_node": "reservoir",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "tubing",
+          "event_id": "TUB",
+          "from_node": "tubing",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "annulus valve",
+          "event_id": "AV",
+          "from_node": "a_annulus",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production casing",
+          "event_id": "CSG",
+          "from_node": "a_annulus",
+          "to_node": "aquifer",
+          "valve_state": "closed"
+        }
+      ],
+      "events": [
+        {
+          "event_id": "DHSV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        },
+        {
+          "event_id": "MV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "PKR",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "TUB",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "AV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "CSG",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        }
+      ],
+      "nodes": [
+        {
+          "kind": "source",
+          "node_id": "reservoir"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "tubing"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "a_annulus"
+        },
+        {
+          "kind": "sink",
+          "node_id": "surface"
+        },
+        {
+          "kind": "sink",
+          "node_id": "aquifer"
+        }
+      ],
+      "policy": {
+        "gas_weight": 3.0,
+        "high_pressure_mpa": 10.0,
+        "high_pressure_multiplier": 5.0,
+        "oil_weight": 2.0,
+        "sour_h2s_mole_fraction": 0.01,
+        "sour_multiplier": 10.0,
+        "water_weight": 1.0
+      },
+      "sinks": [
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.0,
+          "pressure_mpa": 25.0,
+          "sink_id": "surface"
+        },
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.02,
+          "pressure_mpa": 8.0,
+          "sink_id": "aquifer"
+        }
+      ]
+    },
     "permanent": {
       "barriers": [
         {
@@ -581,6 +734,685 @@
         2,
         3
       ]
+    }
+  },
+  "leak_path": {
+    "cases": [
+      {
+        "case": "base",
+        "rows": [
+          {
+            "consequence_class": "HP_SWEET_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "master valve"
+                ],
+                "event_ids": [
+                  "DHSV",
+                  "MV"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0008,
+                  "low": 5e-05,
+                  "nominal": 0.0002
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 8.000000000000001e-06,
+                  "low": 1.2500000000000002e-07,
+                  "nominal": 1.0000000000000002e-06
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.0012072832,
+              "low": 7.5122190625e-05,
+              "nominal": 0.0003009551
+            },
+            "risk": {
+              "high": 0.018109248,
+              "low": 0.001126832859375,
+              "nominal": 0.0045143265
+            },
+            "severity_weight": 15.0,
+            "sink_id": "surface",
+            "source_id": "reservoir"
+          },
+          {
+            "consequence_class": "LP_SOUR_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 4.000000000000001e-06,
+                  "low": 6.250000000000001e-08,
+                  "nominal": 5.000000000000001e-07
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.00020396000000000002,
+              "low": 1.256234375e-05,
+              "nominal": 5.04975e-05
+            },
+            "risk": {
+              "high": 0.006118800000000001,
+              "low": 0.0003768703125,
+              "nominal": 0.001514925
+            },
+            "severity_weight": 30.0,
+            "sink_id": "aquifer",
+            "source_id": "reservoir"
+          }
+        ]
+      },
+      {
+        "case": "dhsv_known_failed",
+        "event_overrides": {
+          "DHSV": {
+            "known_failed": true
+          }
+        },
+        "rows": [
+          {
+            "consequence_class": "HP_SWEET_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds",
+              "known_failed_event"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "master valve"
+                ],
+                "event_ids": [
+                  "DHSV",
+                  "MV"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.04,
+                  "low": 0.01,
+                  "nominal": 0.02
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.040764159999999994,
+              "low": 0.010049438125,
+              "nominal": 0.02019551
+            },
+            "risk": {
+              "high": 0.6114624,
+              "low": 0.150741571875,
+              "nominal": 0.30293265
+            },
+            "severity_weight": 15.0,
+            "sink_id": "surface",
+            "source_id": "reservoir"
+          },
+          {
+            "consequence_class": "LP_SOUR_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds",
+              "known_failed_event"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.000398,
+              "low": 2.496875e-05,
+              "nominal": 9.975000000000001e-05
+            },
+            "risk": {
+              "high": 0.011940000000000001,
+              "low": 0.0007490625,
+              "nominal": 0.0029925000000000004
+            },
+            "severity_weight": 30.0,
+            "sink_id": "aquifer",
+            "source_id": "reservoir"
+          }
+        ]
+      },
+      {
+        "case": "master_valve_open",
+        "connections": [
+          {
+            "closure_demanded": false,
+            "element_id": "DHSV",
+            "event_id": "DHSV",
+            "from_node": "reservoir",
+            "to_node": "tubing",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "master valve",
+            "event_id": "MV",
+            "from_node": "tubing",
+            "to_node": "surface",
+            "valve_state": "open"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "master valve",
+            "event_id": null,
+            "from_node": "tubing",
+            "to_node": "surface",
+            "valve_state": "open"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "production packer",
+            "event_id": "PKR",
+            "from_node": "reservoir",
+            "to_node": "a_annulus",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "tubing",
+            "event_id": "TUB",
+            "from_node": "tubing",
+            "to_node": "a_annulus",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "annulus valve",
+            "event_id": "AV",
+            "from_node": "a_annulus",
+            "to_node": "surface",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "production casing",
+            "event_id": "CSG",
+            "from_node": "a_annulus",
+            "to_node": "aquifer",
+            "valve_state": "closed"
+          }
+        ],
+        "rows": [
+          {
+            "consequence_class": "HP_SWEET_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "DHSV",
+                  "master valve"
+                ],
+                "event_ids": [
+                  "DHSV"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.02,
+                  "low": 0.005,
+                  "nominal": 0.01
+                }
+              },
+              {
+                "element_ids": [
+                  "production packer",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.020392,
+              "low": 0.005024875,
+              "nominal": 0.010099
+            },
+            "risk": {
+              "high": 0.30588,
+              "low": 0.075373125,
+              "nominal": 0.151485
+            },
+            "severity_weight": 15.0,
+            "sink_id": "surface",
+            "source_id": "reservoir"
+          },
+          {
+            "consequence_class": "LP_SOUR_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 4.000000000000001e-06,
+                  "low": 6.250000000000001e-08,
+                  "nominal": 5.000000000000001e-07
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.00020396000000000002,
+              "low": 1.256234375e-05,
+              "nominal": 5.04975e-05
+            },
+            "risk": {
+              "high": 0.006118800000000001,
+              "low": 0.0003768703125,
+              "nominal": 0.001514925
+            },
+            "severity_weight": 30.0,
+            "sink_id": "aquifer",
+            "source_id": "reservoir"
+          }
+        ]
+      }
+    ],
+    "inputs": {
+      "connections": [
+        {
+          "closure_demanded": false,
+          "element_id": "DHSV",
+          "event_id": "DHSV",
+          "from_node": "reservoir",
+          "to_node": "tubing",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "master valve",
+          "event_id": "MV",
+          "from_node": "tubing",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production packer",
+          "event_id": "PKR",
+          "from_node": "reservoir",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "tubing",
+          "event_id": "TUB",
+          "from_node": "tubing",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "annulus valve",
+          "event_id": "AV",
+          "from_node": "a_annulus",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production casing",
+          "event_id": "CSG",
+          "from_node": "a_annulus",
+          "to_node": "aquifer",
+          "valve_state": "closed"
+        }
+      ],
+      "events": [
+        {
+          "event_id": "DHSV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        },
+        {
+          "event_id": "MV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "PKR",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "TUB",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "AV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "CSG",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        }
+      ],
+      "nodes": [
+        {
+          "kind": "source",
+          "node_id": "reservoir"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "tubing"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "a_annulus"
+        },
+        {
+          "kind": "sink",
+          "node_id": "surface"
+        },
+        {
+          "kind": "sink",
+          "node_id": "aquifer"
+        }
+      ],
+      "policy": {
+        "gas_weight": 3.0,
+        "high_pressure_mpa": 10.0,
+        "high_pressure_multiplier": 5.0,
+        "oil_weight": 2.0,
+        "sour_h2s_mole_fraction": 0.01,
+        "sour_multiplier": 10.0,
+        "water_weight": 1.0
+      },
+      "sinks": [
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.0,
+          "pressure_mpa": 25.0,
+          "sink_id": "surface"
+        },
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.02,
+          "pressure_mpa": 8.0,
+          "sink_id": "aquifer"
+        }
+      ]
+    },
+    "refusals": {
+      "common_cause_pair": "ValueError: dependent common-cause events require an explicit shared event model",
+      "rare_event_limit": "ValueError: lambda*tau exceeds the 0.1 rare-event approximation limit"
     }
   },
   "permanent": {
