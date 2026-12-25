@@ -1,0 +1,1 @@
+- floating_wind module report revision M: `qualification` (in progress, part of #7105).
