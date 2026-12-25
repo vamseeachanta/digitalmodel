@@ -13,8 +13,12 @@ fields. Fields used (0-based): 3 days on production, 5 oil volume, 6 gas
 volume, 8 API well number, 10 area and block (the area code is its first two
 letters), 16 first-production date YYYYMMDD (blank allowed).
 
-A well is active when any of its rows has days, oil or gas above zero. Its
-first-production year is the earliest date over all its rows. Water depth (ft)
+A well (12-digit API, so a wellbore including its sidetrack code) is counted
+when at least one of its rows has days, oil or gas above zero and an area in
+``areas``; row order does not matter. Its first-production year is the
+earliest date over all its rows, in any area. BSEE words FIRST_PROD_DATE as
+the date a lease is first placed on production, but in the 2025 file it
+differs between wells on the same lease, so it is used as a well date. Water depth (ft)
 comes from the BSEE borehole file (``WATER_DEPTH`` by ``API_WELL_NUMBER``).
 Scope is GoM federal OCS only.
 
@@ -50,12 +54,13 @@ def inventory_by_first_year(
     """Return ``{first-production year: active wells}`` for wells in ``areas``.
 
     Domain: ``ogor_rows`` rows of at least 17 text fields; days and volumes are
-    digits, the date blank or 8 digits from year 1900 on. ``areas`` text codes.
+    digits, API (field 8) and area (field 10) non-blank text, the date blank
+    or 8 digits from year 1900 on. ``areas`` text codes.
     ``min_water_depth_ft`` finite >= 0. When it is above 0, every active well
     in ``areas`` needs a finite depth >= 0 in ``water_depth_ft`` (by API); a
     well counts when its depth is >= the minimum (within rel 1e-9). An active
     well without a date raises ValueError. Booleans, NaN, None, complex, time
-    values and malformed text are refused.
+    values, blank API or area and malformed text are refused.
     """
     floor = non_negative("min_water_depth_ft", min_water_depth_ft)
     if isinstance(areas, str) or not all(isinstance(a, str) for a in areas):
@@ -64,20 +69,23 @@ def inventory_by_first_year(
     for i, row in enumerate(ogor_rows):
         if isinstance(row, str) or len(row) < 17:
             raise ValueError(f"OGOR row {i} must hold at least 17 fields")
-        api, date = str(row[8]).strip(), row[16]
-        state = wells.setdefault(api, [False, False, None])
-        state[0] = str(row[10]).strip()[:2] in areas
-        if any([_count(f"OGOR row {i} field {k}", row[k]) > 0 for k in (3, 5, 6)]):
-            state[1] = True
+        for k in (8, 10):
+            if not isinstance(row[k], str) or not row[k].strip():
+                raise ValueError(f"OGOR row {i} field {k} must be non-blank text, got {row[k]!r}")
+        api, date = row[8].strip(), row[16]
+        state = wells.setdefault(api, [False, None])
+        producing = any([_count(f"OGOR row {i} field {k}", row[k]) > 0 for k in (3, 5, 6)])
+        if producing and row[10].strip()[:2] in areas:
+            state[0] = True  # never cleared: one producing row in ``areas`` counts the well
         if isinstance(date, str) and not date.strip():
             continue
         year = _count(f"OGOR row {i} first-production date", date) // 10000
         if len(date.strip()) != 8 or year < 1900:
             raise ValueError(f"OGOR row {i} first-production date must be YYYYMMDD, got {date!r}")
-        state[2] = year if state[2] is None else min(state[2], year)
+        state[1] = year if state[1] is None else min(state[1], year)
     cohorts: dict[int, int] = {}
-    for api, (in_area, active, year) in wells.items():
-        if not (in_area and active):
+    for api, (active_in_area, year) in wells.items():
+        if not active_in_area:
             continue
         if year is None:
             raise ValueError(f"active well {api} has no first-production date")

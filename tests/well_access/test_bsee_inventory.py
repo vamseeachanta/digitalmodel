@@ -71,6 +71,15 @@ def test_bad_depth_floor_and_depth_refused(bad):
         [_row("A", date="2016-05-15")],
         [_row("A", date="")],  # active well without a date
         [_row("A")[:16]],  # field 16 missing
+        [_row(float("nan"))],  # API missing
+        [_row(None)],
+        [_row("")],
+        [_row("   ")],
+        [_row(np.int32(608))],
+        [_row("A", area=float("nan"))],  # area missing
+        [_row("A", area=None)],
+        [_row("A", area="")],
+        [_row("A", area="  ")],
         ["not a row of fields, only text"],
     ],
 )
@@ -93,3 +102,18 @@ def test_shipped_inventory_is_the_yearly_ogor_snapshot():
     years = [r["first_year"] for r in inv]
     assert years == list(range(1990, 2026))
     assert sum(r["wells"] for r in inv) == 870
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_producing_row_in_area_counts_in_either_order(order):
+    # One producing MC row and an idle shelf row: counted whatever the row order.
+    rows = [_row("A", area="MC  809", date="20160101"),
+            _row("A", area="GA  272", date="20100101", days="00", oil="0")][::order]
+    assert inventory_by_first_year(rows) == {2010: 1}
+    assert inventory_by_first_year(rows, areas=("MC",)) == {2010: 1}
+    # Producing only outside ``areas``: not counted, in either order.
+    assert inventory_by_first_year(rows, areas=("GA",)) == {}
+    # Producing in both areas: counted for each area asked.
+    both = [_row("B", area="MC  809"), _row("B", area="WD  100")][::order]
+    assert inventory_by_first_year(both, areas=("MC",)) == {2016: 1}
+    assert inventory_by_first_year(both, areas=("WD",)) == {2016: 1}

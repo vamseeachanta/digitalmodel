@@ -19,8 +19,10 @@ meta:
     when any 2025 month has days, oil or gas above zero; its first-production year
     is the earliest FIRST_PROD_DATE over its completions.
   inventory_note: >-
-    870 active deepwater-area wells. The decade counts posted on digitalmodel#891
-    on 2026-06-20 (859, from an earlier, less complete 2025 file) are replaced.
+    870 active deepwater-area wellbores (12-digit API). The decade counts posted
+    on digitalmodel#891 on 2026-06-20 (859; no file or method given) are
+    replaced; they may come from an earlier 2025 file and a different counting
+    rule [assumed].
   wells_by_min_water_depth_ft:
     note: >-
       Same wells with BSEE borehole WATER_DEPTH (BoreholeRawData.zip, retrieved
