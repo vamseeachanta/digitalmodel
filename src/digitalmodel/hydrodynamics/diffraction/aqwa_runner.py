@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from digitalmodel.ansys.runner import license_failure_excerpt
 from digitalmodel.hydrodynamics.diffraction.export_contract import (
     ExportDisposition,
     describe_exports,
@@ -57,6 +58,12 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     require_water_depth,
 )
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
+from digitalmodel.solvers.launch_packet import (
+    LaunchPacket,
+    LaunchPacketMismatch,
+    record_launch_packet,
+    verify_launch_packet,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +144,25 @@ class AQWARunConfig(BaseModel):
         ),
     )
 
+    approved_launch_packet: LaunchPacket | None = Field(
+        default=None,
+        description=(
+            "Approved launch packet (C1, #7049), as a LaunchPacket or its "
+            "to_dict(). When set, execute() launches only if the staged inputs, "
+            "executable and argv match it. None launches unbound."
+        ),
+    )
+
     model_config = {"arbitrary_types_allowed": True}
+
+    @field_validator("approved_launch_packet", mode="before")
+    @classmethod
+    def coerce_launch_packet(cls, v: Any) -> LaunchPacket | None:
+        if v is None or isinstance(v, LaunchPacket):
+            return v
+        if not isinstance(v, dict):
+            raise TypeError(f"approved_launch_packet must be a mapping, got {v!r}")
+        return LaunchPacket.from_dict(v)
 
     @field_validator("executable_path", mode="before")
     @classmethod
@@ -186,6 +211,11 @@ class AQWARunResult:
     return_code: int | None = None
     duration_seconds: float | None = None
     error_message: str | None = None
+    # #7050: "license" for a licence denial, "solver_error" for any other
+    # FAILED run; None unless the solver was launched and failed.
+    failure_kind: str | None = None
+    # C1 (#7049): the verified launch packet (to_dict()); None when unbound.
+    launch_packet: dict | None = None
     spec_name: str | None = None
     water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract (no owr_path: AQWA produces no .owr) ---
@@ -387,6 +417,25 @@ class AQWARunner:
             )
             return self._result
 
+        if self._config.approved_launch_packet is not None:
+            try:
+                observed = verify_launch_packet(
+                    self._config.approved_launch_packet,
+                    self._solver_command(exe),
+                    self._staged_inputs(),
+                    cwd=self._result.output_dir,
+                )
+            except (LaunchPacketMismatch, ValueError, TypeError) as exc:
+                self._result.status = AQWARunStatus.FAILED
+                self._result.duration_seconds = time.monotonic() - start
+                self._result.error_message = f"Solver not launched: {exc}"
+                self._result.failure_kind = "launch_packet"
+                self._mark_validation_skipped(
+                    "Launch refused by the approved packet; no results"
+                )
+                return self._result
+            self._result.launch_packet = observed.to_dict()
+
         self._result.status = AQWARunStatus.RUNNING
         solver_started_at = time.time()
         return_code, stdout, stderr = self._invoke_solver(
@@ -422,7 +471,10 @@ class AQWARunner:
         if self._result.lis_file and self._result.lis_file.exists():
             lis_content = self._result.lis_file.read_text(errors="replace")
 
-        aqwa_error = self._detect_aqwa_error(
+        # #7050: a licence denial is its own failure kind and outranks any
+        # exit-code or error-marker reason, whatever the exit code.
+        licence_error = self._detect_licence_failure(stdout, stderr, lis_content)
+        aqwa_error = licence_error or self._detect_aqwa_error(
             stdout, stderr, return_code, lis_content
         )
         if aqwa_error is None and self._result.lis_file is None:
@@ -443,11 +495,44 @@ class AQWARunner:
         else:
             self._result.status = AQWARunStatus.FAILED
             self._result.error_message = aqwa_error
+            self._result.failure_kind = (
+                "license" if licence_error else "solver_error"
+            )
             self._mark_validation_skipped(
                 "Solver failed; no diffraction results to validate"
             )
 
         return self._result
+
+    def launch_packet(self) -> LaunchPacket:
+        """Record the packet execute() would launch, for approval (C1, #7049).
+
+        Call after prepare(). Digests the staged .dat and mesh files, the
+        detected executable and the exact argv. Raises RuntimeError before
+        prepare() or when no executable is found.
+        """
+        if self._result is None or self._result.input_file is None:
+            raise RuntimeError("prepare() must be called before launch_packet()")
+        exe = self._detect_executable()
+        if exe is None:
+            raise RuntimeError("No AQWA executable found; no launch packet")
+        return record_launch_packet(
+            self._solver_command(exe), self._staged_inputs(), cwd=self._result.output_dir
+        )
+
+    def _staged_inputs(self) -> dict[str, Path]:
+        """Staged .dat and mesh files, labelled by name in the output dir."""
+        files = [self._result.input_file, *self._result.mesh_files]
+        return {f.name: f for f in files if f is not None}
+
+    def _solver_command(self, executable: Path) -> list[str]:
+        """Exact argv for a launch from output_dir; see _invoke_solver."""
+        cmd = [str(executable)]
+        if self._config.nowind:
+            cmd.append("/nowind")
+        cmd.append(self._result.input_file.name)
+        cmd.extend(self._config.extra_args)
+        return cmd
 
     # ----- #625 extraction + validation wiring -----
 
@@ -769,6 +854,23 @@ class AQWARunner:
 
         except OSError as e:
             return -1, "", f"OS error: {e}"
+
+    @staticmethod
+    def _detect_licence_failure(
+        stdout: str, stderr: str, lis_content: str = ""
+    ) -> str | None:
+        """Return a licence-failure message from AQWA output, or None.
+
+        Uses the ANSYS runner's licence-failure class (#7050). A false
+        positive only fails a run closed; it never passes one.
+        """
+        for where, text in (
+            ("stdout", stdout), ("stderr", stderr), ("LIS", lis_content)
+        ):
+            excerpt = license_failure_excerpt(text or "")
+            if excerpt is not None:
+                return f"AQWA {where} reported a licence failure: {excerpt!r}"
+        return None
 
     @staticmethod
     def _detect_aqwa_error(

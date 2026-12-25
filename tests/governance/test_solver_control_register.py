@@ -1,4 +1,6 @@
-"""Solver control register: every launcher module has a row with C2 assessed (#6961, part of #2096).
+"""Solver control register: every launcher module has a row with C2 assessed (#6961, part of #2096);
+licensed-solver rows also have C1 and C3 assessed (slice 2 of #2096); every row has
+C4 assessed (slice 3 of #2096).
 
 The scan finds modules under ``src/digitalmodel/ansys``, ``src/digitalmodel/solvers``
 and ``src/digitalmodel/hydrodynamics`` that call ``subprocess.run``, ``Popen``,
@@ -18,6 +20,17 @@ SCOPE = ("src/digitalmodel/ansys", "src/digitalmodel/solvers", "src/digitalmodel
 CALLS = {"run", "Popen", "call", "check_call", "check_output"}
 ASSESSED = {"present", "absent", "not-applicable"}
 OTHER = ("C1", "C3", "C4", "C5")
+# Rows that launch, queue or probe a licensed solver: C1 and C3 must be assessed.
+LICENSED = (
+    "src/digitalmodel/ansys/",
+    "src/digitalmodel/solvers/benchmark/solvers.py",
+    "src/digitalmodel/solvers/ghs/",
+    "src/digitalmodel/solvers/orcawave/",
+    "src/digitalmodel/hydrodynamics/aqwa/",
+    "src/digitalmodel/hydrodynamics/diffraction/",
+)
+SLICE2 = ("C1", "C3")
+SLICE3 = ("C4",)
 
 
 def _launch_lines(path: Path) -> list[int]:
@@ -97,3 +110,45 @@ def test_present_and_absent_cite_existing_lines(rows):
         for item in evidence:
             assert _line_exists(item["file"], item["line"]), (module, item)
         assert row.get("finding", "").strip(), f"{module}: state what was found"
+
+
+def _licensed(module: str) -> bool:
+    return any(module == p or (p.endswith("/") and module.startswith(p)) for p in LICENSED)
+
+
+def test_header_records_licensed_scope(register):
+    assert register["licensed_scope"] == list(LICENSED)
+
+
+def test_licensed_rows_assess_c1_and_c3(rows):
+    licensed = [m for m in rows if _licensed(m)]
+    assert len(licensed) >= 6, "licensed scope matched too few rows"
+    for module in licensed:
+        for control in SLICE2:
+            assert rows[module][control] in ASSESSED, (module, control)
+
+
+def test_every_row_assesses_c4(register, rows):
+    for control in SLICE3:
+        assert str(register.get(f"{control.lower()}_present_means", "")).strip(), control
+    for module, row in rows.items():
+        for control in SLICE3:
+            assert row[control] in ASSESSED, (module, control)
+
+
+@pytest.mark.parametrize("control", SLICE2 + SLICE3)
+def test_assessments_cite_evidence(register, rows, control):
+    for module, row in rows.items():
+        value = row[control]
+        if value == "not-assessed":
+            continue
+        assert str(row.get(f"{control}_note", "")).strip(), f"{module}: {control} needs a note"
+        if value == "not-applicable":
+            continue
+        evidence = row.get(f"{control}_evidence") or []
+        assert evidence, f"{module}: {control} {value} needs file and line evidence"
+        for item in evidence:
+            assert _line_exists(item["file"], item["line"]), (module, control, item)
+        if value == "absent":
+            route = register.get("routes", {}).get(control, "")
+            assert str(route).startswith("#"), f"{control} absent rows need a follow-up issue"

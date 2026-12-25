@@ -116,3 +116,84 @@ def test_numpy_integer_inputs_accepted():
     a = allocate_thrust(_four_azimuths(), (100.0, 0.0, 0.0),
                         weights=np.ones(4, dtype=np.int32), n_sides=np.int32(72))
     assert a.cost == pytest.approx(2500.0, rel=1e-9)
+
+
+# Rate limits (#3929): each thrust vector may move at most max_change_kN from previous_kN.
+_ZERO = {"T1": (0.0, 0.0), "T2": (0.0, 0.0)}
+
+
+def test_rate_limit_moves_load_to_the_other_thruster():
+    # 60 kN surge, free optimum (30, 30). T1 may move 20 kN from rest (the polygon has a
+    # vertex on the x axis, so the full 20 kN): T1 = 20, T2 = 40; cost 20^2 + 40^2 = 2000.
+    a = allocate_thrust(_pair(), (60.0, 0.0, 0.0), previous_kN=_ZERO,
+                        max_change_kN=(20.0, 100.0))
+    assert a.thrust_kN["T1"] == pytest.approx((20.0, 0.0), abs=1e-5)
+    assert a.thrust_kN["T2"] == pytest.approx((40.0, 0.0), abs=1e-5)
+    assert a.cost == pytest.approx(2000.0, rel=1e-6)
+
+
+def test_rate_limit_can_make_a_demand_infeasible():
+    # From rest with 10 kN each, at most 20 kN of surge: 60 kN has no allocation.
+    a = allocate_thrust(_pair(), (60.0, 0.0, 0.0), previous_kN=_ZERO,
+                        max_change_kN=np.array([10, 10], dtype=np.int32))
+    assert not a.feasible and a.thrust_kN == {} and a.cost == math.inf
+
+
+def test_zero_change_freezes_a_thruster():
+    # T2 held at its previous 5 kN surge: T1 gives the other 55 kN.
+    a = allocate_thrust(_pair(), (60.0, 0.0, 0.0),
+                        previous_kN={"T1": (0.0, 0.0), "T2": (5.0, 0.0)},
+                        max_change_kN=(100.0, 0.0))
+    assert a.thrust_kN["T1"] == pytest.approx((55.0, 0.0), abs=1e-5)
+    assert a.thrust_kN["T2"] == pytest.approx((5.0, 0.0), abs=1e-5)
+
+
+def _tunnel_pair():
+    return [Thruster("TT", 40.0, 0.0, 80.0, azimuth=False, direction_deg=90.0),
+            Thruster("AZ", -40.0, 0.0, 80.0)]
+
+
+def test_rate_limit_on_a_tunnel_thruster():
+    # Yaw balance needs 50 kN sway from each. TT from 30 kN may move 30: reaches 50.
+    ok = allocate_thrust(_tunnel_pair(), (0.0, 100.0, 0.0),
+                         previous_kN={"TT": (0.0, 30.0), "AZ": (0.0, 0.0)},
+                         max_change_kN=(30.0, 80.0))
+    assert ok.thrust_kN["TT"] == pytest.approx((0.0, 50.0), abs=1e-5)
+    # From 10 kN, TT reaches 40 at most: the demand cannot be met.
+    no = allocate_thrust(_tunnel_pair(), (0.0, 100.0, 0.0),
+                         previous_kN={"TT": (0.0, 10.0), "AZ": (0.0, 0.0)},
+                         max_change_kN=(30.0, 80.0))
+    assert not no.feasible
+
+
+_GOOD_PREV = {"T1": (0.0, 0.0), "T2": (0.0, 0.0)}
+
+
+@pytest.mark.parametrize("previous, change", [
+    (_GOOD_PREV, None), (None, (10.0, 10.0)),
+    ({"T1": (0.0, 0.0)}, (10.0, 10.0)),
+    ({**_GOOD_PREV, "T9": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (math.nan, 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (True, 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (None, 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (1j, 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": ("0", 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (0.0,), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": np.ma.masked_array([0.0, 0.0], mask=[1, 0]), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (np.timedelta64(1, "s"), 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ([(0.0, 0.0), (0.0, 0.0)], (10.0, 10.0)),
+    (_GOOD_PREV, (10.0, -1.0)), (_GOOD_PREV, (10.0, math.nan)), (_GOOD_PREV, (10.0, math.inf)),
+    (_GOOD_PREV, (10.0, True)), (_GOOD_PREV, (10.0,)), (_GOOD_PREV, (10.0, None)),
+    (_GOOD_PREV, (10.0, 1j)), (_GOOD_PREV, "11"),
+    (_GOOD_PREV, (10.0, np.datetime64("2026-01-01"))),
+])
+def test_bad_rate_limit_inputs_refused(previous, change):
+    with pytest.raises((TypeError, ValueError), match=r"^(previous_kN|max_change_kN)"):
+        allocate_thrust(_pair(), (10.0, 0.0, 0.0), previous_kN=previous, max_change_kN=change)
+
+
+def test_previous_off_the_line_of_a_fixed_thruster_refused():
+    with pytest.raises(ValueError, match=r"^previous_kN\['TT'\]"):
+        allocate_thrust(_tunnel_pair(), (0.0, 10.0, 0.0),
+                        previous_kN={"TT": (5.0, 10.0), "AZ": (0.0, 0.0)},
+                        max_change_kN=(30.0, 80.0))

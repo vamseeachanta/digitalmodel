@@ -32,9 +32,9 @@ class TestHydroRAOIntegration:
     """Integration tests for hydrodynamic coefficients and RAO processing."""
 
     @pytest.fixture
-    def output_dir(self):
+    def output_dir(self, tmp_path):
         """Create output directory for test charts."""
-        output_path = Path(__file__).parent / "charts" / "hydro_rao"
+        output_path = tmp_path / "charts" / "hydro_rao"
         output_path.mkdir(parents=True, exist_ok=True)
         return output_path
 
