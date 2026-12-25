@@ -281,19 +281,30 @@ class TestApiEllipseEnvelope:
             expected_collapse = -self.geom.collapse_rating_psi / 1.0
             assert min_dp == pytest.approx(expected_collapse, rel=0.05)
 
-    def test_axial_tension_reduces_burst_capacity(self):
-        # Biaxial correction: burst is reduced by tensile axial load
-        result = self.envelope.compute(n_points=200)
+    def test_axial_tension_raises_burst_capacity(self):
+        # Burst-side ellipse root (#6276): tension raises the burst limit.
+        # 202 points: 101 per branch on F/F_y = -1 + 0.02 k, so k = 50 is
+        # zero load and k = 81 is r = +0.62.  At 200 points the smallest |F|
+        # was 6,100 lbf and the |F| < 5,000 lbf mask was empty.
+        result = self.envelope.compute(n_points=202)
         axial = result[:, 0]
         dp = result[:, 1]
-        # Burst side (dp > 0)
         burst_pts = dp > 0
         low_axial = (axial > -5_000) & (axial < 5_000)
-        high_tension = axial > self.geom.yield_force_lbf * 0.6
-        if burst_pts.any() and low_axial.any() and high_tension.any():
-            dp_low = dp[burst_pts & low_axial].max()
-            dp_high = dp[burst_pts & high_tension].max()
-            assert dp_high < dp_low
+        # 0.61 F_y sits midway between k = 80 (r = 0.60, which lands one ulp
+        # below 0.6 F_y) and k = 81 (r = 0.62), so the count does not hang on roundoff.
+        high_tension = axial > self.geom.yield_force_lbf * 0.61
+        assert (burst_pts & low_axial).sum() == 1
+        assert (burst_pts & high_tension).sum() == 20   # k = 81 .. 100
+        dp_low = dp[burst_pts & low_axial].max()
+        dp_high = dp[burst_pts & high_tension].max()
+        assert dp_low == pytest.approx(5_180.0, rel=1e-12)
+        assert dp_high > dp_low
+        # r = 0.62: 5,180 x (sqrt(1 - 0.75 x 0.3844) + 0.31)
+        #         = 5,180 x (0.84362313861 + 0.31) = 5,975.768 psi
+        assert axial[81] / self.geom.yield_force_lbf == pytest.approx(0.62, rel=1e-12)
+        assert dp[81] == pytest.approx(5_180.0 * (math.sqrt(0.7117) + 0.31), rel=1e-12)
+        assert dp[81] == pytest.approx(5_975.768, abs=5e-4)
 
     def test_all_points_finite(self):
         result = self.envelope.compute(n_points=100)
@@ -450,25 +461,24 @@ class TestKnownDesignCases:
         expected_fy = geom.yield_force_lbf
         assert max_tension == pytest.approx(expected_fy, rel=0.02)
 
-    def test_biaxial_burst_reduction_under_tension(self):
-        """API biaxial: burst capacity is reduced under tensile axial load.
+    def test_biaxial_burst_increase_under_tension(self):
+        """Von Mises ellipse: the burst limit rises under tensile axial load.
 
-        At axial = 0.5 * SMYS * area, burst is reduced by the API biaxial factor.
-        API TR 5C3 formula (correct form with square root):
-            p_burst_axial = p_burst * (sqrt(1 - 0.75*(sa/Y)^2) - 0.5*(sa/Y))
+        At axial = 0.5 * SMYS * area the burst branch takes the upper root of
+        r^2 + q^2 - r*q = 1 (#6276); sqrt(1 - 0.75*r^2) - 0.5*r is the
+        collapse-side root:
+            p_burst_axial = p_burst * (sqrt(1 - 0.75*(sa/Y)^2) + 0.5*(sa/Y))
         where sa = sigma_axial = F_axial / area, Y = SMYS.
-
-        Note: the simplified form (1 - 0.75*r^2 - 0.5*r) is an approximation
-        that is NOT used in the implementation; the sqrt form is the API standard.
+        r = 0.5: (sqrt(0.8125) + 0.25) x 5,180 = 1.15138782 x 5,180 = 5,964.19 psi.
         """
         geom = make_7in_26ppf_l80()
         area = geom.cross_section_area_in2
         f_axial = 0.5 * geom.smys_psi * area  # 50% of yield force (tension)
         sa_ratio = (f_axial / area) / geom.smys_psi  # = 0.5
 
-        # API TR 5C3 biaxial factor: sqrt(1 - 0.75*r^2) - 0.5*r
-        expected_factor = math.sqrt(1.0 - 0.75 * sa_ratio**2) - 0.5 * sa_ratio
+        expected_factor = math.sqrt(1.0 - 0.75 * sa_ratio**2) + 0.5 * sa_ratio
         expected_burst = geom.burst_rating_psi * expected_factor
+        assert expected_burst == pytest.approx(5_964.188901725866, rel=1e-12)
 
         env = ApiEllipseEnvelope(geom, design_factor=1.0)
         pts = env.compute(n_points=400)
