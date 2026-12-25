@@ -1,0 +1,1 @@
+- `subsea/viv_analysis` vortex shedding core module report (`docs/reports/modules/viv_analysis/`); `analyze_with_profile` takes a surface condition and `shedding_frequency` refuses booleans (#7850).
