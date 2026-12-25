@@ -143,9 +143,9 @@ tension_kn,stress_mpa
 ```
 
 Headers may carry units, such as `Tension (kN)` or `Stress Range (MPa)`. A unit
-other than kN for tension, or other than MPa (or N/mm2) for stress, is refused,
+other than kN for tension, or other than MPa (or N/mm2 or N/mm^2) for stress, is refused,
 whether it is written before or after the word tension or stress. Besides the
-unit, a header may hold only the words range, effective, hot and spot, so
+unit, a header may hold only the words range, ranges, effective, hot and spot, so
 `Effective Tension (kN)` and `Hot-spot stress (MPa)` load and `Pretension (kN)`
 is refused.
 Tensions outside the table are extrapolated linearly; the output file records
@@ -153,7 +153,12 @@ how many were (`# Extrapolated ranges:`).
 
 #### 2. `input/stress_concentration_factors.csv` (Optional)
 SCF values for different locations. The `location` and `scf` headers are matched
-without regard to case. Each SCF must be finite and positive. A named SCF file
+without regard to case; two `location` or two `scf` columns are refused. Each
+SCF must be finite and positive. Locations are matched as text after one
+normalisation: surrounding spaces are dropped, and numeric ids written as 3 or
+3.0 (pandas writes 1, 2, NaN as 1.0, 2.0 and a blank) both name location `3`, so
+a location argument of 3, `np.int64(3)`, 3.0 or `"3"` finds it. A row with a
+blank location is skipped with a warning; a location listed twice is refused. A named SCF file
 that is missing, or a location not listed in it, is refused. With no SCF file,
 the SCF is 1.0. The output file records the SCF applied (`# SCF:`).
 

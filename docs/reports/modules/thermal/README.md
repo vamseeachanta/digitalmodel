@@ -1,10 +1,13 @@
-# Thermal module report: data-centre air side and engine-room ventilation
+# Thermal module report: data-centre air side, engine-room ventilation and subsea vessel
 
-The [module report](index.html) reviews `datacenter` and `iso8861` in
-`src/digitalmodel/thermal`, works a rack pod, the Rack Cooling Index and the ISO 8861
-ventilation of a generic engine room by hand, and sweeps the liquid-cooling
-share. It records one fixed defect (`rci` counted NaN inlets as compliant)
-and four open findings. The other thermal modules are not covered yet.
+The [module report](index.html) reviews `datacenter`, `iso8861` and `natick`
+in `src/digitalmodel/thermal`, works a rack pod, the Rack Cooling Index, the ISO 8861
+ventilation of a generic engine room and the heat balance of a subsea
+data-centre vessel by hand, and sweeps the liquid-cooling share, the internal
+hull-side convection and the current. It records two fixed defects (`rci`
+counted NaN inlets as compliant; `natick` accepted impossible inputs) and six
+open findings. `cold_plate`, `liquid_cooling` and `lumped_network` are not
+covered yet.
 
 Rebuild from the repository root:
 

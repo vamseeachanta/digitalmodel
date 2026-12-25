@@ -146,3 +146,55 @@ def test_two_tension_columns_are_refused(tmp_path):
 def test_missing_stress_column_is_refused(tmp_path):
     with pytest.raises(ValueError, match="tension and stress columns"):
         _make(tmp_path, lookup="tension (kN),load\n0,0\n100,40\n")
+
+
+# Round 3: SCF keys and the location argument use one normalisation with main's
+# file-name tokens (#6669), so numeric ids keep their SCF.
+@pytest.mark.parametrize("location", [3, np.int64(3), np.int32(3), 3.0, np.float64(3.0), "3", " 3 "])
+def test_numeric_location_finds_its_scf(tmp_path, location):
+    # pandas writes the ids 1, 2, 3, NaN as 1.0, 2.0, 3.0, '' ; 100 kN x 0.4 x 1.3 = 52.0 MPa
+    conv = _make(tmp_path, scf="location,scf\n1.0,2.0\n2.0,1.1\n3.0,1.3\n,9.9\n")
+    assert sorted(conv.scf_dict) == ["1", "2", "3"]
+    assert float(conv.convert_tension_to_stress(100.0, location)) == pytest.approx(52.0)
+
+
+@pytest.mark.parametrize("location", [0, np.int64(0), 0.0, "0"])
+def test_location_zero_finds_its_scf(tmp_path, location):
+    # 250 kN x 0.4 x 2.0 = 200.0 MPa
+    conv = _make(tmp_path, scf="location,scf\n0,2.0\n1,1.5\n")
+    assert float(conv.convert_tension_to_stress(250.0, location)) == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("location", [np.nan, np.inf, 2.5])
+def test_nan_or_fractional_location_is_refused(tmp_path, location):
+    conv = _make(tmp_path, scf="location,scf\n2,1.5\n")
+    with pytest.raises(TypeError, match="location"):
+        conv.scf_for(location)
+
+
+def test_unlisted_numeric_location_is_refused(tmp_path):
+    conv = _make(tmp_path, scf="location,scf\n1.0,2.0\n")
+    with pytest.raises(KeyError, match="9"):
+        conv.scf_for(np.int64(9))
+
+
+def test_blank_location_row_is_skipped_with_a_warning(tmp_path, caplog):
+    with caplog.at_level("WARNING"):
+        conv = _make(tmp_path, scf="location,scf\nStrut1,1.5\n ,9.9\n")
+    assert conv.scf_dict == {"Strut1": 1.5}
+    assert "blank location is skipped" in caplog.text
+    with pytest.raises(KeyError):
+        conv.scf_for("")
+
+
+@pytest.mark.parametrize("scf", ["location,scf,SCF\nStrut1,1.5,2.0\n",
+                                 "location,Location,scf\nStrut1,Strut2,1.5\n"])
+def test_two_scf_or_location_columns_are_refused(tmp_path, scf):
+    with pytest.raises(ValueError, match="needs one"):
+        _make(tmp_path, scf=scf)
+
+
+@pytest.mark.parametrize("rows", ["Strut1,1.5\nStrut1,2.0\n", "3,1.5\n3.0,2.0\n"])
+def test_duplicate_location_rows_are_refused(tmp_path, rows):
+    with pytest.raises(ValueError, match="twice"):
+        _make(tmp_path, scf="location,scf\n" + rows)

@@ -1,5 +1,42 @@
 {
+  "esp": {
+    "below_minimum": {
+      "governing_check": "rate_within_range",
+      "rate_utilization": 1.6,
+      "screening_status": "fail"
+    },
+    "design": {
+      "brake_power_hp": 46.25,
+      "discharge_head_m": 101.9367991845056,
+      "friction_head_m": 5.004158061347492,
+      "governing_check": "rate_within_range",
+      "screening_status": "pass",
+      "stages_required": 185,
+      "total_dynamic_head_m": 1106.940957245853,
+      "utilizations": {
+        "motor_power": 0.578125,
+        "pump_stages": 0.74,
+        "rate_within_range": 0.8
+      }
+    }
+  },
   "inputs": {
+    "esp": {
+      "bhp_per_stage_hp": 0.25,
+      "dynamic_fluid_level_m": 1000.0,
+      "flow_rate_m3_per_day": 100.0,
+      "hazen_williams_c": 120.0,
+      "head_per_stage_m": 6.0,
+      "max_rate_m3_per_day": 250.0,
+      "max_stages": 250,
+      "min_rate_m3_per_day": 80.0,
+      "motor_rating_hp": 80.0,
+      "pump_setting_depth_m": 1200.0,
+      "specific_gravity": 1.0,
+      "tubing_inner_diameter_m": 0.062,
+      "wellhead_pressure_kpa": 1000.0
+    },
+    "esp_below_minimum_m3_per_day": 50.0,
     "fetkovich": {
       "c_bopd_psi2n": 0.001,
       "n": 0.8

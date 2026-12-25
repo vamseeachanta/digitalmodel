@@ -73,6 +73,61 @@ def _find_column(columns, keyword: str, path) -> str:
     return matches[0]
 
 
+def _location_token(location) -> Optional[str]:
+    """Text a location shows in a file name; None for a blank (NaN) entry."""
+    if location is None:
+        return None
+    if isinstance(location, (float, np.floating)):
+        if not np.isfinite(location):
+            return None
+        if float(location).is_integer():
+            return str(int(location))  # pandas reads 1, 2, NaN as 1.0, 2.0, NaN
+    token = str(location).strip()
+    return token or None
+
+
+_INTEGER_TEXT = re.compile(r"[+-]?\d+\.0*")
+
+
+def _scf_key(location) -> str:
+    """Normalised SCF key of ``location``, as ``_location_token`` writes it in a file name.
+
+    Text is stripped, and text such as '3.0' becomes '3' (pandas writes the ids
+    1, 2, NaN as 1.0, 2.0, ''). An int, a NumPy integer or an integer-valued
+    float becomes its int text, so 0, np.int64(0) and 0.0 all give '0'.
+    A bool, a NaN or infinite float, a non-integer float and any other type are
+    refused with TypeError; a blank text gives '' (no location matches it).
+    """
+    if isinstance(location, (bool, np.bool_)):
+        raise TypeError(f"location must be text, an integer or None, got {location!r}")
+    if isinstance(location, str):
+        token = location.strip()
+        return str(int(token.split('.')[0])) if _INTEGER_TEXT.fullmatch(token) else token
+    if isinstance(location, (int, np.integer)):
+        return str(int(location))
+    if isinstance(location, (float, np.floating)) and np.isfinite(location) \
+            and float(location).is_integer():
+        return str(int(location))
+    raise TypeError(f"location must be text, an integer or None, got {location!r}")
+
+
+def match_location(file_name: Union[str, Path], locations: Dict) -> Optional[object]:
+    """Location whose pattern is a whole "_"-separated token of the file stem.
+
+    The longest matching pattern wins, so FC001_Strut1_top_cycles.csv takes
+    Strut1_top over Strut1, and Strut1 never matches FC001_Strut12_cycles.csv.
+    """
+    stem = Path(file_name).stem
+    best = None
+    for pattern, location in locations.items():
+        token = _location_token(pattern)
+        if token is None or not re.search(rf"(?:^|_){re.escape(token)}(?:_|$)", stem):
+            continue
+        if best is None or len(token) > len(best[0]):
+            best = (token, location)
+    return best[1] if best else None
+
+
 class TensionStressConverter:
     """Converts tension ranges to stress ranges using FEA lookup tables"""
     
@@ -130,7 +185,11 @@ class TensionStressConverter:
         """Load stress concentration factors; refuse a missing file or unreadable columns.
 
         Headers 'location' and 'scf' are matched without regard to case or
-        surrounding spaces. Each SCF must be finite and positive (#6750).
+        surrounding spaces; two headers that both read 'location' or both read
+        'scf' are refused. Each SCF must be finite and positive (#6750).
+        Locations are keyed by ``_scf_key``, so the ids 0, 3 and 3.0 give the
+        keys '0', '3' and '3'. A row with a blank location is skipped with a
+        warning, and two rows with the same key are refused.
         """
         self.scf_dict = {}
         if not self.scf_path:
@@ -141,15 +200,26 @@ class TensionStressConverter:
             raise FileNotFoundError(f"SCF file not found: {path}")
         logger.info(f"Loading SCF data from {path}")
         self.scf_data = pd.read_csv(path, keep_default_na=False)
-        names = {str(c).strip().lower(): c for c in self.scf_data.columns}
+        names = {}
+        for c in self.scf_data.columns:
+            names.setdefault(str(c).strip().lower(), []).append(c)
         if 'location' not in names or 'scf' not in names:
             raise ValueError(
                 f"SCF file {path} needs location and scf columns; found {list(self.scf_data.columns)}")
-        for loc, raw in zip(self.scf_data[names['location']], self.scf_data[names['scf']]):
+        for name in ('location', 'scf'):
+            if len(names[name]) > 1:
+                raise ValueError(f"SCF file {path} needs one {name} column; found {names[name]}")
+        for loc, raw in zip(self.scf_data[names['location'][0]], self.scf_data[names['scf'][0]]):
+            key = _scf_key(str(loc))
+            if not key:
+                logger.warning(f"SCF file {path}: a row with a blank location is skipped")
+                continue
+            if key in self.scf_dict:
+                raise ValueError(f"SCF file {path} lists location {key!r} twice")
             value = pd.to_numeric(raw, errors='coerce') if isinstance(raw, str) else raw
             if isinstance(raw, str) and pd.isna(value):
                 raise ValueError(f"SCF for {loc!r} must be a number, got {raw!r}")
-            self.scf_dict[str(loc)] = validate.positive(f"SCF for {loc!r}", value)
+            self.scf_dict[key] = validate.positive(f"SCF for {loc!r}", value)
     
     def _create_interpolator(self):
         """Create the linear interpolation function from the lookup table."""
@@ -166,16 +236,20 @@ class TensionStressConverter:
     def scf_for(self, location: Optional[str] = None) -> float:
         """Return the SCF applied at ``location``: 1.0 for None, else the SCF file value.
 
-        A location that is not text, or that is not in the SCF file, is refused;
-        it used to get SCF 1.0 without a record (#6750).
+        ``location`` and the SCF keys are compared after ``_scf_key``, so text,
+        an int, a NumPy integer or an integer-valued float is accepted: 0, 0.0
+        and '0' all name location '0'. A bool, a NaN or non-integer float or
+        another type is refused with TypeError, and a location that is not in
+        the SCF file with KeyError; either used to get SCF 1.0 without a
+        record (#6750).
         """
         if location is None:
             return 1.0
-        if not isinstance(location, str):
-            raise TypeError(f"location must be text or None, got {location!r}")
-        if location not in self.scf_dict:
-            raise KeyError(f"No SCF for location {location!r}; known: {sorted(self.scf_dict)}")
-        return self.scf_dict[location]
+        key = _scf_key(location)
+        table = {_scf_key(k): v for k, v in self.scf_dict.items()}
+        if key not in table:
+            raise KeyError(f"No SCF for location {location!r}; known: {sorted(table)}")
+        return table[key]
 
     def extrapolated(self, tension_range) -> np.ndarray:
         """Return True where a tension range (kN) lies outside the lookup table."""
@@ -243,7 +317,15 @@ class TensionStressConverter:
                 'extrapolated': np.array([], dtype=bool),
                 'stress_ranges': np.array([]),
                 'cycle_counts': np.array([]),
-                'statistics': {}
+                'statistics': {
+                    'num_ranges': 0,
+                    'max_stress': float('nan'),
+                    'min_stress': float('nan'),
+                    'mean_stress': float('nan'),
+                    'weighted_mean_stress': float('nan'),
+                    'total_cycles': 0.0,
+                    'num_extrapolated': 0,
+                }
             }
         
         # Convert tension ranges to stress ranges
@@ -318,7 +400,9 @@ class TensionStressConverter:
         Args:
             input_dir: Directory containing cycle count files
             pattern: File pattern to match
-            locations: Dictionary mapping file patterns to locations
+            locations: Dictionary mapping file patterns to locations; a
+                pattern matches a whole "_"-separated token of the file stem
+                (see match_location). A file that matches none is logged.
         
         Returns:
             Summary DataFrame with all results
@@ -333,11 +417,10 @@ class TensionStressConverter:
         for i, file_path in enumerate(files):
             # Determine location if provided
             location = None
-            if locations:
-                for pattern, loc in locations.items():
-                    if pattern in file_path.name:
-                        location = loc
-                        break
+            if locations is not None:
+                location = match_location(file_path.name, locations)
+                if location is None:
+                    logger.warning(f"{file_path.name} matches no SCF location; SCF 1.0 is used")
             
             # Process file
             result = self.process_rainflow_results(file_path, location)
@@ -349,7 +432,7 @@ class TensionStressConverter:
             # Add to summary
             results.append({
                 'file': file_path.name,
-                'location': location or 'default',
+                'location': 'default' if location is None else location,
                 'scf': result['scf'],
                 'num_ranges': result['statistics']['num_ranges'],
                 'num_extrapolated': result['statistics'].get('num_extrapolated', 0),
@@ -501,13 +584,15 @@ def main():
         viz_path = Path(args.output_dir) / "lookup_visualization.png"
         converter.visualize_lookup_table(viz_path)
     
-    # Match each file to the longest SCF location in its name
-    locations = {loc: loc for loc in sorted(converter.scf_dict, key=lambda k: -len(str(k)))}
+    # Match each file to the SCF location that is a whole token of its name
+    locations = {loc: loc for loc in converter.scf_dict} if args.scf_file else None
 
     if args.single_file:
         # Process single file
         name = Path(args.single_file).name
-        location = next((loc for loc in locations if str(loc) in name), None)
+        location = match_location(name, locations) if locations is not None else None
+        if locations is not None and location is None:
+            logger.warning(f"{name} matches no SCF location; SCF 1.0 is used")
         result = converter.process_rainflow_results(args.single_file, location)
         output_path = Path(args.output_dir) / f"{Path(args.single_file).stem}_stress.csv"
         converter.save_stress_data(result, output_path)
