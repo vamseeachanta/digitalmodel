@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7a85f9dcce37a4bb935ebb0955f6f9f1d73ad1bdc48ce6c721e813ed6a3153d0",
     "changes.json": "edd1bbd75b48a0be19fba7adbd0dd990d716ba5c5236e54252bee59e6c151cde",
-    "index.html": "980e561d3724a0fb3c7efe2e1d505d257bf46a1e36e3a2d6e07210c678922ee2",
+    "index.html": "276505fadd2349dc8c7c2ee5d28c5a3acdf43be51695b9eb667e8126f57f3432",
     "results.json": "8e0a723a6392d7833b62995b91364c5bba803cc7c83e4b2bf4b373f870f80cfb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_hull_wastage_screen_module_report.py": "3a0e3f5caff721717d7b0fb792e4d0275f5804065051ab3da189ef559fefa5a4",
+    "scripts/reports/build_hull_wastage_screen_module_report.py": "6b7832609848fe351b8416fb1fc571487e2d53c6ce6bd287836eba5e9c52d798",
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",

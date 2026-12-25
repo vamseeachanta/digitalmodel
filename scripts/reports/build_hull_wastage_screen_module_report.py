@@ -371,9 +371,10 @@ def calculate_csv():
 
 
 def calculate_workflow():
-    """Run workflow.router on the revision A CSR plate in fresh folders (revision F).
+    """Run workflow.router on the revision A CSR plate in fresh folders (revisions F, G).
 
-    The HTML carries the run date, so only date-independent facts are recorded.
+    Without an issue mapping the HTML carries the run date, so only date-independent
+    facts are recorded for that run; the configured-issue runs are compared byte for byte.
     """
     from digitalmodel.hull_wastage_screen.screen import assess
     from digitalmodel.hull_wastage_screen.workflow import router
