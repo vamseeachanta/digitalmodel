@@ -1038,3 +1038,38 @@ def test_non_dyadic_spectrum_stations_are_evaluated(kind):
     assert row["spectral_arc_length_m"] == floats
     assert row["screen_spectral_damage"] == reference["screen_spectral_damage"]
     assert all(d > 0 for d in row["screen_spectral_damage"])
+
+
+@pytest.mark.parametrize(
+    "station",
+    [
+        True,
+        np.True_,
+        np.array(True),
+        None,
+        float("nan"),
+        float("inf"),
+        -1.0,
+        1j,
+        "1.0",
+        b"1",
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"),
+        np.ma.masked,
+        np.ma.array(1.0, mask=True),
+    ],
+)
+def test_spectrum_station_refuses_non_numbers(station):
+    """A bool, time, text, masked or non-finite station is refused, not read as 1.0.
+
+    np.True_ equals and hashes like 1.0, so without the check it would match a
+    1.0 m station and be evaluated as a PSD there.
+    """
+    with pytest.raises(ValueError, match="spectrum station"):
+        StressSpectrum(station, (0.0, 1.0), (1.0, 1.0), "s")
+
+
+@pytest.mark.parametrize("station", [np.int32(1), np.float32(1.0), np.array(1.0)])
+def test_spectrum_station_accepts_numpy_reals_as_float(station):
+    spectrum = StressSpectrum(station, (0.0, 1.0), (1.0, 1.0), "s")
+    assert type(spectrum.arc_length_m) is float and spectrum.arc_length_m == 1.0

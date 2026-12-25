@@ -8,7 +8,9 @@
   -> 738.8 (1.15e-14) for 100. Spectrum stations are matched to the stations
   as floats, both when the response is built and when spectral damage is
   computed, so a `Decimal('0.1')` or `Fraction(1, 10)` station still matches
-  and its damage is evaluated. `CandidateResponse` checks its stations and
+  and its damage is evaluated. `StressSpectrum` checks its station with
+  `validate.non_negative` and stores it as a float, so a boolean, time value,
+  text, masked value or None is refused with ValueError. `CandidateResponse` checks its stations and
   touchdown interval with `validate.non_negative_values`, stores them as
   float tuples, and refuses a non-`BuoyancyLayout` layout and non-response
   excursions or spectra.

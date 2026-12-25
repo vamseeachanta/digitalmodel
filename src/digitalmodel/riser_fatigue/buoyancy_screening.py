@@ -269,9 +269,15 @@ class StressSpectrum:
     source: str
 
     def __post_init__(self):
-        _finite((self.arc_length_m,), "spectrum station")
-        if self.arc_length_m < 0:
-            raise ValueError("spectrum station must be nonnegative")
+        # Accepted station: one finite, nonnegative Python or NumPy real number
+        # (Decimal and Fraction too), stored as a float. Booleans, NumPy
+        # booleans, masked values, NaN, None, complex, time values and text
+        # are refused through validate.non_negative.
+        try:
+            station = validate.non_negative("spectrum station", self.arc_length_m)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"spectrum station must be a finite number ({exc})") from exc
+        object.__setattr__(self, "arc_length_m", station)
         _increasing(self.frequency_Hz, "frequency")
         _finite(self.psd_MPa2_per_Hz, "PSD")
         if len(self.frequency_Hz) != len(self.psd_MPa2_per_Hz):
