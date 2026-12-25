@@ -1,0 +1,1 @@
+- Well barriers module report revision E works the `leak_path` ranking by hand: PFDavg bands, minimal failure-event sets, the exact union of a shared event and the consequence scores (part of #7864).
