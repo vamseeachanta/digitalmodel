@@ -27,6 +27,10 @@ coefficients, the equivalent depths and the post-scour stress of
 `monopile_scour_lateral` (far-field limit at 200 m) and fixes F26. Revision L
 works the `scour.py` sediment-motion and pipeline screens by hand and fixes F27.
 Revision M works the HEC-18 pier scour screen by hand and fixes F28.
+Revision N works the legacy monopile scour and rock armour screens by hand and
+fixes F29. Revision O works the soft-clay p-y backbone of `py_curves` by hand
+and fixes F30. Revision P works its t-z and Q-z backbones by hand and fixes
+F31 to F33.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

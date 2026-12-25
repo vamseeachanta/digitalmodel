@@ -260,12 +260,13 @@ class SpanAllowableLength:
         """
         if self._external is not None:
             return self._external[mode] * (self._inp.span_length_m / length) ** 2
+        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # F105 (2006) Sec. 6.7.2
         axial = 1.0 + self._inp.effective_axial_force_N * length**2 / (
-            _EULER_FACTORS[self._inp.bc] * self._EI
+            _EULER_FACTORS[self._inp.bc] * self._EI * stiffening
         )
         return (
             _C1[self._inp.bc] / (_TWO_PI * length**2)
-            * math.sqrt(self._EI / self._m_e) * math.sqrt(max(0.0, axial))
+            * math.sqrt(stiffening * self._EI / self._m_e) * math.sqrt(max(0.0, axial))
         )
 
     def _flow_velocity(self) -> float:
@@ -308,7 +309,8 @@ class SpanAllowableLength:
         compression = -self._inp.effective_axial_force_N
         if compression <= 0.0:
             return math.inf
-        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI / compression)
+        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # Pcr, F105 (2006) Sec. 6.7.2
+        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI * stiffening / compression)
         return length * (1.0 - 1e-12)
 
     # ------------------------------------------------------------------
@@ -339,9 +341,11 @@ class SpanAllowableLength:
         """Expected maximum scour span without better data, Sec. 2.2.2 [m].
 
         Length whose static mid-span deflection equals one outer diameter. Not an
-        allowable span.
+        allowable span. The deflection takes the stiffness EI (1 + CSF), as in the
+        Sec. 6.7.7 static deflection; its axial-force term is not applied here.
         """
         if self._W_sub == 0.0:
             return math.inf
         coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        return (self._EI * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25
+        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)  # Sec. 6.7.7
+        return (stiffness * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25

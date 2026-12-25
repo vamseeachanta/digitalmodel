@@ -35,6 +35,9 @@ segment length, the riser pipe taking the rest of the cited line length,
 the row's seabed and regular wave,
 the row's Reynolds-number normal drag table (``normal_drag``: the table, each
 line type's source Cdn, the kinematic viscosity and the Reynolds-number basis),
+each line type's source axial drag coefficient (``axial_drag``: Cdz 0 for the
+flex-joint, riser pipe and flowline types of the A05 rows, so the generator
+default of 0.008 never applies),
 and the row's flex-joint moment-angle table at End A
 (``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
 ``bending_stiffness_table``, as the source line's End A names its
@@ -56,11 +59,22 @@ which the General line type uses for drag and buoyancy; ``EA`` and ``EI``
 are the steel section, with the steel OD and bore as stress diameters; Cdn
 and Cdz are the source values (1.6 and 0.25).
 
-Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the source's
-segment lengths along the straked, riser pipe and flowline runs, the source
-axial drag coefficients of the other line types (not held in the catalogue;
-the generator default applies),
+``cited_design_basis_ranges`` reads cited parametric ranges (water depth, OD,
+wall, OD over wall, host types) from the published case-study design bases in
+``data/scr_design_bases`` (a 2008 JIP report to the US MMS: two semisubmersible
+and one FPSO case). Those rows hold no line length, coating, material or
+soil, so they are not expanded into case specs.
+
+``touchdown_bearing_factor`` gives the touchdown backbone bearing factor
+``Np = F/(c_h D) = a (h/D)^b`` (Eq. 4), capped for trench width by Eqs. 5 to 8,
+from ``data/scr_touchdown_soil`` (a 2006 MMS project 510 report). Table 1 of
+that report prints ``h/D < 0.5`` over both coefficient columns, so only the
+first column, ``0 < h/D < 0.5``, is applied; deeper trenches are not
+established.
+
+Not covered (see #7289): as-built field configurations, TLP hosts,
+site soil at a named field, ranges wider than those design bases, and in the modular writer the source's
+segment lengths along the straked, riser pipe and flowline runs,
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -83,8 +97,7 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
                "wave_heading_deg", "time_step_s")
 
 MODULAR_CASE_NOT_ESTABLISHED = (
-    "current is not carried; axial drag coefficients other than the straked "
-    "section's are the generator default, not the source values",
+    "current is not carried",
     "the source's segment lengths are not carried; the caller's segment length "
     "applies to every section after the End A section",
     "vessel motions and the source's vessel trim are not carried",
@@ -262,6 +275,9 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
     sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
                name: "Riser Pipe", "flowline": flowline["line_type"]}
+    # The loader holds axial_drag to the line types of normal_drag, so every
+    # source line type with a Cdn also has a Cdz.
+    cdz = {item["line_type"]: item["cdz"] for item in row["axial_drag"]["line_type_cdz"]}
     missing_cdn = sorted(src for src in sources.values() if src not in cdn)
     if missing_cdn:
         raise ValueError(f"row {row_id!r} holds no Cdn for source line types {missing_cdn}")
@@ -330,6 +346,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources["flex_joint"]],
+            "axial_drag_coefficient": float(cdz[sources["flex_joint"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -346,7 +363,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources["straked"]],
-            "axial_drag_coefficient": straked["cdz"],
+            "axial_drag_coefficient": float(cdz[sources["straked"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -360,6 +377,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources[name]],
+            "axial_drag_coefficient": float(cdz[sources[name]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -375,6 +393,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
             "drag_coefficient": cdn[sources["flowline"]],
+            "axial_drag_coefficient": float(cdz[sources["flowline"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }],
@@ -393,4 +412,89 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         "load_case": {"name": "regular_wave", "type": "dynamic"},
         "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
         "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
+    }
+
+
+def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Cited ranges over published SCR design-basis rows (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_design_bases`.
+    Each range is ``(minimum, maximum)`` over the rows: ``water_depth_m``,
+    ``od_m``, ``wall_thickness_m`` and ``od_over_wall`` (OD / wall, per row).
+    ``host_types`` is the sorted tuple of distinct hosts and ``row_count`` the
+    number of rows. A study axis outside these ranges is the caller's, not a
+    cited value. The rows are not changed.
+    """
+    rows = list(rows)
+    if not rows:
+        raise ValueError("cited_design_basis_ranges needs at least one row")
+
+    def span(values: list[float]) -> tuple[float, float]:
+        return (min(values), max(values))
+
+    return {
+        "water_depth_m": span([float(r["water_depth_m"]) for r in rows]),
+        "od_m": span([float(r["od_m"]) for r in rows]),
+        "wall_thickness_m": span([float(r["wall_thickness_m"]) for r in rows]),
+        "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in rows]),
+        "host_types": tuple(sorted({r["host_type"] for r in rows})),
+        "row_count": len(rows),
+    }
+
+
+_ROUGHNESS = ("smooth", "rough")
+
+
+def touchdown_bearing_factor(rows, roughness: str, h_over_d: float,
+                             w_over_d: float) -> dict[str, Any]:
+    """Backbone bearing factor of an SCR in a touchdown trench (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_touchdown_soil`.
+    For the ``theoretical_backbone`` row of ``roughness`` (``smooth`` or
+    ``rough``): ``np_eq4 = a (h/D)^b`` (Eq. 4, Table 1 first column) and
+    ``np_max = intercept - slope (w/D - 1)`` below the w/D limit, the plateau
+    from it (Eqs. 5 to 8). ``np`` is the lesser, and ``cap_governs`` says
+    whether the cap governs. The resistance per unit length is
+    ``np c_h D``, with ``c_h`` the undrained shear strength at the trench base.
+
+    Raises:
+        ValueError: ``h_over_d`` is not in (0, 0.5) (0.5 and over: not
+            established, the second column of Table 1 prints the same range),
+            ``w_over_d`` is below 1 or not finite, or ``roughness`` is neither
+            ``smooth`` nor ``rough``.
+    """
+    if roughness not in _ROUGHNESS:
+        raise ValueError("roughness must be 'smooth' or 'rough'")
+    h = float(h_over_d)
+    w = float(w_over_d)
+    if not math.isfinite(h) or h <= 0.0:
+        raise ValueError("h_over_d must be a finite value above 0")
+    if h >= 0.5:
+        raise ValueError(
+            "h_over_d of 0.5 and over is not established: Table 1 prints "
+            "h/D < 0.5 over both coefficient columns"
+        )
+    if not math.isfinite(w) or w < 1.0:
+        raise ValueError("w_over_d must be a finite value of at least 1 (Eqs. 5 to 8)")
+    matches = [r for r in rows
+               if r.get("kind") == "theoretical_backbone" and r.get("roughness") == roughness]
+    if len(matches) != 1:
+        raise ValueError(f"rows must hold one theoretical_backbone row for {roughness}")
+    row = matches[0]
+    fit = row["backbone"]
+    cap = row["np_max_cap"]
+    np_eq4 = fit["a"] * h ** fit["b"]
+    if w < cap["w_over_d_limit"]:
+        np_max = cap["intercept"] - cap["slope"] * (w - cap["w_over_d_ref"])
+    else:
+        np_max = cap["plateau"]
+    return {
+        "np": min(np_eq4, np_max),
+        "np_eq4": np_eq4,
+        "np_max": np_max,
+        "cap_governs": np_max < np_eq4,
+        "roughness": roughness,
+        "source_row": row["id"],
     }

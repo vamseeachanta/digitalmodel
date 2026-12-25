@@ -259,7 +259,8 @@ def _motion(
             _positive(name, value)
     missing = [name for name, value in inputs.items() if value is None]
     if missing:
-        return None, "NOT_EVALUATED", "Missing motion inputs: " + ", ".join(missing)
+        # F29: end the sentence so a later reason clause does not run into the list.
+        return None, "NOT_EVALUATED", "Missing motion inputs: " + ", ".join(missing) + "."
     critical = critical_current_velocity(**inputs)
     status = "AT_OR_ABOVE_THRESHOLD" if current >= critical else "BELOW_THRESHOLD"
     return critical, status, "Current motion only; local scour is not established."

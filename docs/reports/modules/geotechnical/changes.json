@@ -63,5 +63,20 @@
     "change": "Adds scour.monopile_scour_depth_hec18 (FHWA-HIF-12-003, 2012, Eqs. 7.2 and 7.3 with K1 = K2 = 1 and Table 7.3 K3) worked by hand on two synthetic piers, one below and one at the Eq. 7.2 cap, with the no-flow and section 7.4 wide-pier branches. Fix F28: the shared scour.py checks raised OverflowError for an integer too large for a float, and the HEC-18 screen raised TypeError for a boolean or text input; all are now ValueError.",
     "date": "2026-12-25",
     "revision": "M"
+  },
+  {
+    "change": "Adds the legacy scour.monopile_scour_depth (steady-current motion status from FHWA-RD-03-052 ch. 5 eq. 3; the nonzero depth stays NOT_EVALUATED) and scour.rock_armour_thickness (stability number against a supplied limit and the nominal layer thickness) worked by hand on a synthetic 5 m pile in 30 m and a 0.3 m rock grading. Fix F29: a missing-input reason of the scour.py screens ran into the next sentence without a full stop.",
+    "date": "2026-12-25",
+    "revision": "N"
+  },
+  {
+    "change": "Adds py_curves.soft_clay_py (Matlock 1970 soft-clay p-y backbone: pu, y50, the transition depth zr, the static and cyclic curves) and degradation_factor worked by hand on a synthetic 1.0 m pile at 5 m in Su 20 kPa clay. Fix F30: a degradation argument that is not a CyclicDegradation raised AttributeError; it is now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "O"
+  },
+  {
+    "change": "Adds py_curves.clay_tz, clay_qz and clay_tz_kraft (the 1981 load-transfer equation as held in the module) worked by hand on synthetic 0.8 m pile tables, with the degraded t-z curve. Fix F31: the axial curves ignored a falsy degradation argument (0, False) and raised AttributeError for any other non-CyclicDegradation; both are now ValueError. Fix F32: an integer too large for a float raised OverflowError in every py_curves input check; it is now ValueError. Fix F33: clay_tz_kraft raised TypeError when load_ratios was not a sequence; it is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "P"
   }
 ]
