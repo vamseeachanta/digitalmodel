@@ -3,7 +3,8 @@
 
 """Hand checks and delivery integrity of the plate_capacity module report (#7844).
 
-Expected values are the hand calculations H1 to H3 of the report, section 5,
+Expected values are the hand calculations H1 to H5 of the report, section 5,
+and an independent Navier double series for the simply supported square,
 never builder output.
 """
 import copy
@@ -32,6 +33,47 @@ def square(t, b):
     return 4 * math.pi**2 * E / (12 * (1 - NU**2)) * (t / b) ** 2
 
 
+def navier_square(terms=801, nu=NU):
+    """Centre deflection and moment coefficients of a simply supported square."""
+    w = m = 0.0
+    for i in range(1, terms, 2):
+        for j in range(1, terms, 2):
+            sign = (-1) ** ((i + j) // 2 - 1)
+            w += sign / (i * j * (i * i + j * j) ** 2)
+            m += sign * (i * i + nu * j * j) / (i * j * (i * i + j * j) ** 2)
+    return 16 * w / math.pi**6, 16 * m / math.pi**4
+
+
+def assert_bending_values(data):
+    # H4 and H5: square a = 800 mm, t = 12 mm, q = 0.02 MPa, E = 210 000 MPa.
+    a, t, q = 800.0, 12.0, 0.02
+    rigidity = E * t**3 / (12 * (1 - NU**2))
+    ss, cl = data["bending_simply_supported"], data["bending_clamped"]
+    for result, alpha, beta in ((ss, 0.00406, 0.0479), (cl, 0.00126, 0.0231)):
+        assert result["rigidity_n_mm"] == pytest.approx(rigidity, **EXACT)
+        assert result["w_mm"] == pytest.approx(alpha * q * a**4 / rigidity, **EXACT)
+        assert result["mx_n_mm_per_mm"] == pytest.approx(beta * q * a**2, **EXACT)
+        assert result["my_n_mm_per_mm"] == result["mx_n_mm_per_mm"]
+        assert result["sigma_x_mpa"] == pytest.approx(6 * beta * q * a**2 / t**2, **EXACT)
+        assert result["a_over_t"] == pytest.approx(a / t, **EXACT)
+    assert rigidity == pytest.approx(33_230_769.231, abs=5e-4)
+    assert ss["w_mm"] == pytest.approx(1.000865, abs=5e-7)
+    assert ss["sigma_x_mpa"] == pytest.approx(25.546667, abs=5e-7)
+    assert ss["edge_mx_n_mm_per_mm"] is None and ss["edge_sigma_x_mpa"] is None
+    assert cl["w_mm"] == pytest.approx(0.310613, abs=5e-7)
+    assert cl["sigma_x_mpa"] == pytest.approx(12.32, **EXACT)
+    assert cl["edge_mx_n_mm_per_mm"] == pytest.approx(-0.0513 * q * a**2, **EXACT)
+    assert cl["edge_sigma_x_mpa"] == pytest.approx(-27.36, **EXACT)
+    # N: the rounded simply supported coefficients lie within half a unit of
+    # their last digit of the Navier series.
+    alpha, beta = navier_square()
+    assert data["navier_alpha"] == pytest.approx(alpha, rel=1e-9)
+    assert data["navier_beta"] == pytest.approx(beta, rel=1e-9)
+    assert abs(alpha - 0.00406) < 5e-6 and abs(beta - 0.0479) < 5e-5
+    # Refusals: non-square, nu other than 0.3, the wrong support helper.
+    assert data["refusals"] == {"non_square": True, "nu_0_25": True, "support_mismatch": True}
+
+
 def assert_hand_values(data):
     # H1: k = 4 for the simply supported square.
     assert data["square_sigma_cr_MPa"] == pytest.approx(square(12.0, 800.0), **EXACT)
@@ -55,6 +97,7 @@ def assert_hand_values(data):
     assert sigma * (1 + 0.2 / (1 - sigma / (FY / lam**2))) == pytest.approx(FY, rel=1e-12)
     # F1 (fixed in revision B): a boolean aspect ratio is refused.
     assert data["f1_boolean_aspect_refused"] is True
+    assert_bending_values(data)
 
 
 def test_public_functions_match_hand_values(tmp_path):
