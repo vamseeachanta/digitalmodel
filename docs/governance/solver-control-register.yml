@@ -1,7 +1,7 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
-issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4: slice 3 of #2096'
-assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1
+issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096'
+assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d
 scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
@@ -34,10 +34,13 @@ licensed_scope:
 c3_present_means: a licence check fails closed before launch and a licence denial is classed as a licence failure, never as a result
 c4_present_means: a parser of native solver output accepts only a layout it names or checks, and refuses
   or returns not established otherwise; parsers in other modules are assessed only where the row cites them
+c5_present_means: native solver text that a module writes to a public or published path is inspected and
+  host, licence or user fields are removed first; not-applicable means the module promotes no native header
 routes:
   C1: '#7049'
   C3: '#7050'
   C4: '#7149'
+  C5: '#7150'
 c1_c3_limits: The ANSYS runner (ansys/runner.py through runner_process) and ghs/_owned_process.py launch outside the subprocess scan; they have no row and were not assessed.
 rows:
 - module: src/digitalmodel/ansys/analysis_intake.py
@@ -52,7 +55,8 @@ rows:
   C4: present
   C4_note: 'the response digest parser refuses an incomplete label,value pair, duplicate labels and missing required responses'
   C4_evidence: [{file: src/digitalmodel/ansys/analysis_evidence.py, line: 26}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'native captures are cited by id and digest; only parsed response values reach the package written to the caller output root; no native header copied'
 - module: src/digitalmodel/ansys/analysis_pressure_source.py
   calls:
   - 44
@@ -65,7 +69,8 @@ rows:
   C3_note: 'no licensed solver started'
   C4: not-applicable
   C4_note: 'git metadata only; no solver output parsed'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'git metadata only; no fixture written'
 - module: src/digitalmodel/ansys/cylinder_absence_collection.py
   calls:
   - 156
@@ -77,7 +82,8 @@ rows:
   C3_note: 'no licensed solver started'
   C4: not-applicable
   C4_note: 'parses a PowerShell process query (JSON), not solver output'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'process-name query only; no fixture written'
 - module: src/digitalmodel/ansys/cylinder_diagnostic_preflight.py
   calls:
   - 104
@@ -90,7 +96,8 @@ rows:
   C4: present
   C4_note: 'the lmstat increment parser refuses an incomplete layout or unsupported expiry text'
   C4_evidence: [{file: src/digitalmodel/ansys/cylinder_diagnostic_resources.py, line: 87}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'reads an existing bundle for preflight; no fixture written'
 - module: src/digitalmodel/ansys/cylinder_reference_provenance.py
   calls:
   - 41
@@ -102,7 +109,8 @@ rows:
   C3_note: 'no licensed solver started'
   C4: not-applicable
   C4_note: 'verifies committed JSON captures by digest; no solver output parsed'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'reads committed evidence under examples/ansys/cylinder-benchmark; no fixture written'
 - module: src/digitalmodel/ansys/cylinder_runtime_bundle.py
   calls:
   - 57
@@ -115,7 +123,8 @@ rows:
   C3_note: 'no licensed solver started'
   C4: not-applicable
   C4_note: 'git metadata and digests only; no solver output parsed'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'copies only committed examples/ansys/cylinder-benchmark evidence, checked by digest, into examples/ansys/cylinder-runtime; no new native output promoted'
 - module: src/digitalmodel/ansys/mapdl_queue.py
   calls:
   - 60
@@ -144,7 +153,8 @@ rows:
   C4: present
   C4_note: 'one exact lmstat summary line or None; the comment marks the layout as assumed, not vendor-confirmed'
   C4_evidence: [{file: src/digitalmodel/ansys/mapdl_queue.py, line: 50}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'receipt.json in the job directory holds deck digest, version, timing and status only; no native header copied'
 - module: src/digitalmodel/solvers/benchmark/env.py
   calls:
   - 51
@@ -155,7 +165,8 @@ rows:
   C3: not-assessed
   C4: not-applicable
   C4_note: 'reads /proc and PowerShell host data, not solver output'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/benchmark/solvers.py
   calls:
   - 285
@@ -183,7 +194,9 @@ rows:
   C4: present
   C4_note: 'missing MAPDL elapsed time fails the case; the core count is None without the exact line; parsers in cases.py and the AQWA extractor were not assessed in this row'
   C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 297}]
-  C5: not-assessed
+  C5: present
+  C5_note: 'native output reaches the results only as allow-listed keys; error text from native logs is passed through sanitise, which removes host names, licence servers and directories (user names are not matched)'
+  C5_evidence: [{file: src/digitalmodel/solvers/benchmark/runner.py, line: 64}, {file: src/digitalmodel/solvers/benchmark/runner.py, line: 97}]
 - module: src/digitalmodel/solvers/blender_automation/core/blender_wrapper.py
   calls:
   - 40
@@ -199,7 +212,8 @@ rows:
   C3: not-assessed
   C4: not-applicable
   C4_note: 'reads the Blender version line only'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/blender_automation/utils/file_utils.py
   calls:
   - 42
@@ -211,7 +225,8 @@ rows:
   C3: not-assessed
   C4: not-applicable
   C4_note: 'reads the Blender version line only'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/elbow_study.py
   calls:
   - 128
@@ -226,7 +241,8 @@ rows:
   C4: present
   C4_note: 'the GAUGE table reader refuses missing, unmatched or wrongly sized U and RF tables'
   C4_evidence: [{file: src/digitalmodel/solvers/calculix/elbow_deck.py, line: 187}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/fem_chain.py
   calls:
   - 245
@@ -241,7 +257,8 @@ rows:
   C4: absent
   C4_note: 'partial: FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; the DAT reaction regex spans lines (DOTALL) and an unmatched layout returns an empty list, not a refusal'
   C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 383}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/nozzle.py
   calls:
   - 41
@@ -256,7 +273,8 @@ rows:
   C4: present
   C4_note: 'exactly one full-load RF table for ALL with the expected header, else refused'
   C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 79}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
   calls:
   - 33
@@ -269,7 +287,8 @@ rows:
   C3_note: 'no licensed solver started'
   C4: not-applicable
   C4_note: 'fixed Python sentinel child; no solver output parsed'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/mystran/fem_chain.py
   calls:
   - 302
@@ -284,7 +303,8 @@ rows:
   C4: present
   C4_note: 'F06 getters refuse missing blocks as unknown; non-numeric, nonfinite or conflicting rows are refused'
   C4_evidence: [{file: src/digitalmodel/solvers/mystran/result_parser.py, line: 136}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/kcs_actuator_disk.py
   calls:
   - 424
@@ -302,7 +322,8 @@ rows:
   C4: present
   C4_note: 'invalid force.dat rows and a log without a cell count are refused'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam/kcs_actuator_disk.py, line: 384}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'build_case writes the case and its manifest under the caller destination; docs/ is named only as the cited geometry source; no native header copied'
 - module: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py
   calls:
   - 267
@@ -317,7 +338,8 @@ rows:
   C4: present
   C4_note: 'a prebuilt mesh is accepted only with manifest schema 1 and the pinned toolchain versions'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam/prebuilt_mesh.py, line: 178}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
   - 673
@@ -342,7 +364,8 @@ rows:
   C4: absent
   C4_note: 'a stage is a success when its exit code is 0 and no error or divergence marker appears; no positive completion line is required'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 817}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
   calls:
   - 107
@@ -360,7 +383,8 @@ rows:
   C4: absent
   C4_note: 'a log without bounding alpha.water or Phase-1 volume fraction lines passes the bounding and mass-drift checks'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/checks.py, line: 73}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/cli.py
   calls:
   - 221
@@ -388,7 +412,8 @@ rows:
   C3: not-assessed
   C4: not-applicable
   C4_note: 'reads its own marker and script files; native fields go through fields.py and checks.py'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
   calls:
   - 21
@@ -411,7 +436,8 @@ rows:
   C4: present
   C4_note: 'ASCII dictionary header required; internalField values must match their stated count'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/fields.py, line: 486}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam_runtime.py
   calls:
   - 33
@@ -422,7 +448,8 @@ rows:
   C4: present
   C4_note: 'the mesh cell count is read from a named header line or returned as None'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam_runtime.py, line: 91}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
   - 234
@@ -451,7 +478,8 @@ rows:
     line: 324
   C4: not-applicable
   C4_note: 'parses no solver output; conversion runs in helper scripts outside the scan'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
   calls:
   - 150
@@ -476,7 +504,8 @@ rows:
   C4: present
   C4_note: 'the stdout parsers accept only the layout named in STDOUT_LAYOUT and refuse any other (#7149); the layout is the one the code was written for, not checked against native output, and the AQWA version is not established'
   C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py, line: 327}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
   calls:
   - 78
@@ -508,7 +537,8 @@ rows:
   C4: present
   C4_note: 'MES status separates MISSING, EMPTY and STALE; body count is None unless contiguous; the LIS is read only when newer than the launch'
   C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py, line: 118}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
   calls:
   - 141
@@ -525,7 +555,8 @@ rows:
   C3: not-assessed
   C4: not-applicable
   C4_note: 'returns the completed process; parses only the version line'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
   calls:
   - 840
@@ -548,7 +579,8 @@ rows:
   C4: present
   C4_note: 'a failed or empty extraction is SKIPPED, never PASS, and FAILED in strict mode; the AQWAResultExtractor parser was not assessed in this row'
   C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 562}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
   - 1048
@@ -571,7 +603,8 @@ rows:
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
   C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 755}]
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
   calls:
   - 233
@@ -583,7 +616,9 @@ rows:
   C4: present
   C4_note: 'source fields not matched by the header pattern are recorded as not stated in source; unstated units are not inferred'
   C4_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 107}]
-  C5: not-assessed
+  C5: absent
+  C5_note: 'the whole native Summary!A2 header, including its by <name> field, is stored as the source description and written to the public data/rao_database.manifest.json; no inspection or redaction found'
+  C5_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 115}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 347}]
 - module: src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py
   calls:
   - 97
@@ -593,4 +628,5 @@ rows:
   C3: not-assessed
   C4: not-applicable
   C4_note: 'git rev-parse for the report header; no solver output parsed'
-  C5: not-assessed
+  C5: not-applicable
+  C5_note: 'writes a docs/ report from the Python passing-ship model; no native solver output or header copied'

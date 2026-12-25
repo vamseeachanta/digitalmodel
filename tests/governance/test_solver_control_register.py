@@ -1,6 +1,6 @@
 """Solver control register: every launcher module has a row with C2 assessed (#6961, part of #2096);
 licensed-solver rows also have C1 and C3 assessed (slice 2 of #2096); every row has
-C4 assessed (slice 3 of #2096).
+C4 and C5 assessed (slice 3 of #2096).
 
 The scan finds modules under ``src/digitalmodel/ansys``, ``src/digitalmodel/solvers``
 and ``src/digitalmodel/hydrodynamics`` that call ``subprocess.run``, ``Popen``,
@@ -9,6 +9,7 @@ and ``src/digitalmodel/hydrodynamics`` that call ``subprocess.run``, ``Popen``,
 """
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -30,7 +31,7 @@ LICENSED = (
     "src/digitalmodel/hydrodynamics/diffraction/",
 )
 SLICE2 = ("C1", "C3")
-SLICE3 = ("C4",)
+SLICE3 = ("C4", "C5")
 
 
 def _launch_lines(path: Path) -> list[int]:
@@ -128,7 +129,7 @@ def test_licensed_rows_assess_c1_and_c3(rows):
             assert rows[module][control] in ASSESSED, (module, control)
 
 
-def test_every_row_assesses_c4(register, rows):
+def test_every_row_assesses_c4_and_c5(register, rows):
     for control in SLICE3:
         assert str(register.get(f"{control.lower()}_present_means", "")).strip(), control
     for module, row in rows.items():
@@ -152,3 +153,15 @@ def test_assessments_cite_evidence(register, rows, control):
         if value == "absent":
             route = register.get("routes", {}).get(control, "")
             assert str(route).startswith("#"), f"{control} absent rows need a follow-up issue"
+
+
+# A module that names a committed public path needs its own C5 note, not the generic one.
+COMMITTED = re.compile(r"['\"](docs|data|examples|tests/fixtures)/")
+GENERIC_C5 = "no write to a committed repository path"
+
+
+def test_generic_c5_note_only_for_modules_naming_no_committed_path(rows):
+    generic = [m for m, row in rows.items() if str(row.get("C5_note", "")).startswith(GENERIC_C5)]
+    assert generic, "no row uses the generic C5 note"
+    for module in generic:
+        assert not COMMITTED.search((ROOT / module).read_text(encoding="utf-8")), module
