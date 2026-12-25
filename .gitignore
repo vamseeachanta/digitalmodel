@@ -652,6 +652,14 @@ docs/reports/*
 !/docs/reports/modules/aqwa/manifest.json
 !/docs/reports/modules/aqwa/README.md
 
+# wind_energy module report (#7852)
+!/docs/reports/modules/wind_energy/
+/docs/reports/modules/wind_energy/*
+!/docs/reports/modules/wind_energy/README.md
+!/docs/reports/modules/wind_energy/index.html
+!/docs/reports/modules/wind_energy/changes.json
+!/docs/reports/modules/wind_energy/results.json
+!/docs/reports/modules/wind_energy/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
