@@ -82,3 +82,43 @@ def test_unit_check_rejects_mutated_unit(entry, mutant, monkeypatch):
     check = _bind(entry, monkeypatch, MUTANTS[mutant])
     with pytest.raises((AssertionError, KeyError, TypeError)):
         check()
+
+
+def _set_state(key, sub, value):
+    def mutate(s):
+        if sub is None:
+            s["state_units"][key] = value
+        else:
+            s["state_units"][key][sub] = value
+
+    return mutate
+
+
+def _drop_state(key):
+    def mutate(s):
+        del s["state_units"][key]
+
+    return mutate
+
+
+# Open-water frame and vessel units are maps of x, y (and z). A check that
+# reads a whole map as one string passes when a single value is unmarked.
+OPEN_WATER_STATE_MUTANTS = {
+    "frame x m": _set_state("frame", "x", "m"),
+    "frame y m": _set_state("frame", "y", "m"),
+    "frame z NaN": _set_state("frame", "z", float("nan")),
+    "frame x numpy int": _set_state("frame", "x", np.int64(3)),
+    "vessel y m": _set_state("vessel", "y", "m"),
+    "vessel x None": _set_state("vessel", "x", None),
+    # Controls that main already rejects.
+    "top_tension kN": _set_state("top_tension", None, "kN"),
+    "top_tension NaN": _set_state("top_tension", None, float("nan")),
+    "frame map missing": _drop_state("frame"),
+}
+
+
+@pytest.mark.parametrize("mutant", sorted(OPEN_WATER_STATE_MUTANTS))
+def test_open_water_unit_check_rejects_mutated_state_unit(mutant, monkeypatch):
+    check = _bind("open_water", monkeypatch, OPEN_WATER_STATE_MUTANTS[mutant])
+    with pytest.raises((AssertionError, KeyError, TypeError)):
+        check()

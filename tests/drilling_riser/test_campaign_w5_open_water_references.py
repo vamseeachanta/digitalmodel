@@ -140,9 +140,18 @@ def test_units_match_declaration_or_are_marked_assumed():
             else:
                 assert "not declared in UNITS" in unit, (m, key)
     assert s["state_units"]["stroke"] == declared["stroke"]
-    for key in ("frame", "vessel", "top_tension"):
-        text = json.dumps(s["state_units"][key])
-        assert "assumed" in text and "not declared in UNITS" in text, key
+    # Check each frame and vessel unit on its own: one marked value must not
+    # cover an unmarked one. top_tension is a single unit string.
+    state = s["state_units"]
+    units = [
+        (key, sub, unit)
+        for key in ("frame", "vessel")
+        for sub, unit in state[key].items()
+    ]
+    units.append(("top_tension", None, state["top_tension"]))
+    for key, sub, unit in units:
+        assert isinstance(unit, str), (key, sub)
+        assert "assumed" in unit and "not declared in UNITS" in unit, (key, sub)
     assert s["consumer_evidence_ref"] is None
     assert s["status"] == "NOT_EVALUATED"
     assert s["conditions"] and s["limitations"] and s["source_revision"]
