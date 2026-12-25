@@ -103,7 +103,18 @@ def test_page_records_f2_as_corrected_not_open():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "F2 (corrected)" in page
     assert "F2 (open)" not in page
-    assert "open findings F2" not in page.lower()
+    assert "Open findings F2" not in page  # old summary; the revision A row keeps lower-case text
+    assert "Open finding F3 is in section 8" in page
     assert "F2 should be closed" not in page
     history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert [row["revision"] for row in history] == ["A", "B"]
+
+
+def test_docs_index_row_records_f2_as_fixed():
+    """The hand-written docs index row must match the page: F2 fixed, F3 open."""
+    index = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+    rows = [line for line in index.splitlines() if "reports/modules/fatigue_apps/index.html" in line]
+    assert len(rows) == 1
+    assert "open findings F2" not in rows[0]
+    assert "F2 (batch converters need an explicit table and do not clamp)" in rows[0]
+    assert "open finding F3" in rows[0]
