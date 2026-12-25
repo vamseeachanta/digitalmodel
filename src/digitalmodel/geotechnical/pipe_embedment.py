@@ -27,7 +27,18 @@ established: the standard could not be opened from this run. Agreement with
 groundhog is a second-implementation check, not an independent validation.
 
 The quasi-static result excludes touchdown load concentration and dynamic lay
-effects, which increase the as-laid embedment. Units: m, kPa, kN/m3, kN/m.
+effects, which increase the as-laid embedment. ``touchdown_embedment`` adds the
+touchdown load concentration through the lay factor::
+
+      k_lay = 0.6 + 0.4 (EI k / T0^2)^0.25 >= 1,  valid for T0 > (3 sqrt(EI) W)^(2/3)
+
+with ``k = Qv(z)/z`` the secant seabed stiffness and ``T0`` the effective lay
+tension at touchdown; the as-laid embedment is the penetration where
+``Qv(z) = k_lay(z) W``. Provenance as above: groundhog 0.15.0
+``lay_touchdown_factor`` (its ``seabed_stiffness`` argument is Qv/W, so its
+``EI k W / (z T0^2)`` is the same group), citing DNV-RP-F114 without a clause.
+Dynamic lay effects (vessel motion, cyclic remoulding) are still excluded.
+Units: m, kPa, kN/m3, kN/m, kN, kN m2.
 """
 
 from __future__ import annotations
@@ -58,6 +69,20 @@ class EmbedmentResult:
     reference: str = REFERENCE
     clause_locator: str = NOT_ESTABLISHED
     note: str = "quasi-static; touchdown load concentration and dynamic lay effects excluded"
+
+
+@dataclass(frozen=True)
+class TouchdownEmbedmentResult:
+    penetration_m: float
+    z_over_d: float
+    resistance_kn_per_m: float
+    lay_factor: float
+    static_penetration_m: float
+    minimum_lay_tension_kn: float
+    drainage: str
+    reference: str = REFERENCE + "; lay_touchdown_factor"
+    clause_locator: str = NOT_ESTABLISHED
+    note: str = "touchdown load concentration included; dynamic lay effects excluded"
 
 
 def _finite(name: str, value: float, *, positive: bool = False) -> float:
@@ -191,3 +216,101 @@ def static_embedment(
     z = 0.5 * (lo + hi)
     return EmbedmentResult(
         penetration_m=z, z_over_d=z / d, resistance_kn_per_m=qv(z), drainage=drainage)
+
+
+def minimum_lay_tension_kn(bending_stiffness_knm2: float, submerged_weight_kn_per_m: float) -> float:
+    """Lowest lay tension for which the lay-factor form applies: (3 sqrt(EI) W)^(2/3)."""
+    ei = _finite("bending_stiffness_knm2", bending_stiffness_knm2, positive=True)
+    w = _finite("submerged_weight_kn_per_m", submerged_weight_kn_per_m, positive=True)
+    return (3.0 * math.sqrt(ei) * w) ** (2.0 / 3.0)
+
+
+def touchdown_lay_factor(
+    *, bending_stiffness_knm2: float, secant_stiffness_kpa: float,
+    lay_tension_kn: float, submerged_weight_kn_per_m: float,
+) -> float:
+    """Touchdown load concentration k_lay = 0.6 + 0.4 (EI k / T0^2)^0.25.
+
+    ``secant_stiffness_kpa`` is Qv/z in kN/m per m. A lay tension below the
+    minimum, or a factor below 1, is outside the form and refused.
+    """
+    ei = _finite("bending_stiffness_knm2", bending_stiffness_knm2, positive=True)
+    k = _finite("secant_stiffness_kpa", secant_stiffness_kpa, positive=True)
+    t0 = _finite("lay_tension_kn", lay_tension_kn, positive=True)
+    t_min = minimum_lay_tension_kn(ei, submerged_weight_kn_per_m)
+    if t0 <= t_min:
+        raise PipeEmbedmentError(
+            f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
+            "for the lay-factor form")
+    k_lay = 0.6 + 0.4 * (ei * k / (t0 * t0)) ** 0.25
+    if k_lay < 1.0:
+        raise PipeEmbedmentError(
+            f"lay factor {NOT_ESTABLISHED}: the form gives {k_lay:.4g} < 1")
+    return k_lay
+
+
+def touchdown_embedment(
+    *, diameter_m: float, submerged_weight_kn_per_m: float, drainage: str,
+    gamma_submerged_kn_per_m3: float, bending_stiffness_knm2: float,
+    lay_tension_kn: float, su_mudline_kpa: float | None = None,
+    su_gradient_kpa_per_m: float | None = None,
+    friction_angle_deg: float | None = None,
+) -> TouchdownEmbedmentResult:
+    """As-laid embedment where Qv(z) = k_lay(z) W, with k = Qv(z)/z.
+
+    Starts from :func:`static_embedment` (same soil inputs and method limits)
+    and bisects between the static penetration and the method limit. A
+    concentrated load beyond the limit is refused as not established.
+    """
+    static = static_embedment(
+        diameter_m=diameter_m, submerged_weight_kn_per_m=submerged_weight_kn_per_m,
+        drainage=drainage, gamma_submerged_kn_per_m3=gamma_submerged_kn_per_m3,
+        su_mudline_kpa=su_mudline_kpa, su_gradient_kpa_per_m=su_gradient_kpa_per_m,
+        friction_angle_deg=friction_angle_deg)
+    d = float(diameter_m)
+    w = float(submerged_weight_kn_per_m)
+    t_min = minimum_lay_tension_kn(bending_stiffness_knm2, w)
+
+    if drainage == "undrained":
+        su0, grad = float(su_mudline_kpa), float(su_gradient_kpa_per_m)
+
+        def qv(z: float) -> float:
+            return undrained_penetration_resistance_kn_per_m(
+                d, z, su0 + grad * z, gamma_submerged_kn_per_m3)
+
+        z_max = d / 2
+    else:
+
+        def qv(z: float) -> float:
+            return drained_penetration_resistance_kn_per_m(
+                d, z, gamma_submerged_kn_per_m3, friction_angle_deg)
+
+        z_max = d
+
+    def k_lay(z: float) -> float:
+        return touchdown_lay_factor(
+            bending_stiffness_knm2=bending_stiffness_knm2,
+            secant_stiffness_kpa=qv(z) / z, lay_tension_kn=lay_tension_kn,
+            submerged_weight_kn_per_m=w)
+
+    lo = static.penetration_m
+    k_lay(lo)  # refuses a tension or factor outside the form before searching
+    if qv(z_max) < k_lay(z_max) * w:
+        raise PipeEmbedmentError(
+            f"as-laid embedment {NOT_ESTABLISHED}: k_lay W exceeds the resistance "
+            f"at the method limit z = {z_max:g} m")
+    hi = z_max
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if qv(mid) < k_lay(mid) * w:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= 1e-12 * d:
+            break
+    z = 0.5 * (lo + hi)
+    q = qv(z)
+    return TouchdownEmbedmentResult(
+        penetration_m=z, z_over_d=z / d, resistance_kn_per_m=q, lay_factor=q / w,
+        static_penetration_m=static.penetration_m, minimum_lay_tension_kn=t_min,
+        drainage=drainage)

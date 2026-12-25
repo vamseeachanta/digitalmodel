@@ -18,8 +18,12 @@ These templates are the repository's geometric convention, not published
 dimensions. Every dimension, pipe section and material value is a caller input.
 Corners are sharp (``mesh_polyline``); bend radii are not modelled.
 
-Not established in this slice (see #7301): published or public example jumper
-dimensions, end connections (hub and connector types and loads), insulation and
+One public example spool (Orcina F06: leg lengths, 3D bends, pipe section) is
+read by :mod:`.f06_example_spool`; its ``f06_section`` gives a ``section``
+mapping for :func:`expand_cases`.
+
+Not established in this slice (see #7301): published jumper dimensions beyond
+the F06 example, end connections (hub and connector types and loads), insulation and
 contents data, bend radii, a modular-generator or solver writer, and a row in
 the input-database register (#3954).
 """
