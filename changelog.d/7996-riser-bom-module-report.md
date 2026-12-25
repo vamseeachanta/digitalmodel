@@ -1,1 +1,1 @@
-- riser_bom module report (`docs/reports/modules/riser_bom/index.html`), work in progress.
+- riser_bom module report (`docs/reports/modules/riser_bom/index.html`) with the synthetic roll-up worked by hand, a riser-length sweep and the lazy-wave adapter path; quantities and rates outside the float range now raise ValueError (1E+1000000 had taken 13 s in the joint ceiling).
