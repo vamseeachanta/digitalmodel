@@ -34,8 +34,10 @@ overflow. One layer gives the formula above.
 
 ``propagate_outcrop_record`` applies the column transfer function to a
 rock-outcrop record in the frequency domain (FFT, multiply by F, inverse
-FFT). This is the linear step of a SHAKE-type analysis only.
-Strain-compatible (equivalent-linear) iteration is not done here (#1185).
+FFT). ``layer_strain_stress`` returns the linear shear strain and stress at
+mid-depth of each layer for a rock-outcrop acceleration record. This is the
+linear step of a SHAKE-type analysis only. Strain-compatible
+(equivalent-linear) iteration is not done here (#1185).
 """
 
 from __future__ import annotations
@@ -191,6 +193,23 @@ def layered_column_transfer(
 _MAX_FFT_SIZE = 2**26
 
 
+def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3):
+    """Return the checked record, time step, padded FFT size and column."""
+    samples = finite_values("record", record)
+    if samples.ndim != 1 or samples.size < 2:
+        raise ValueError(f"record must be 1-D with at least 2 samples, got shape {samples.shape}")
+    step = positive("time_step_s", time_step_s)
+    column = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
+    thickness, speed = column[0], column[1]
+    pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    if math.isclose(pad, round(pad), rel_tol=1e-9):
+        pad = float(round(pad))  # a decimal-built travel time on a whole step
+    if samples.size + pad > _MAX_FFT_SIZE:
+        raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
+    size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
+    return samples, step, size, column
+
+
 def propagate_outcrop_record(
     record: object,
     time_step_s: float,
@@ -226,19 +245,82 @@ def propagate_outcrop_record(
             phase overflows.
         TypeError: The time step or a damping ratio is not a real number.
     """
-    samples = finite_values("record", record)
-    if samples.ndim != 1 or samples.size < 2:
-        raise ValueError(f"record must be 1-D with at least 2 samples, got shape {samples.shape}")
-    step = positive("time_step_s", time_step_s)
-    thickness, speed, _, _ = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
-    pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
-    if math.isclose(pad, round(pad), rel_tol=1e-9):
-        pad = float(round(pad))  # a decimal-built travel time on a whole step
-    if samples.size + pad > _MAX_FFT_SIZE:
-        raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
-    size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
+    samples, step, size, _ = _padded_record(
+        record, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     frequency = np.fft.rfftfreq(size, step)
     transfer = layered_column_transfer(
         frequency, thickness_m=thickness_m, shear_wave_speed_m_s=shear_wave_speed_m_s,
         damping_ratio=damping_ratio, density_kg_m3=density_kg_m3)
     return np.fft.irfft(np.fft.rfft(samples, size) * transfer, size)[: samples.size]
+
+
+def layer_strain_stress(
+    acceleration_m_s2: object,
+    time_step_s: float,
+    *,
+    thickness_m: object,
+    shear_wave_speed_m_s: object,
+    damping_ratio: object,
+    density_kg_m3: object,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the linear shear strain and stress at mid-depth of each layer.
+
+    In layer m, u = A_m*exp(i*k*z) + B_m*exp(-i*k*z) per unit outcrop
+    displacement, so the strain at z = h/2 is
+    gamma = i*k*(A_m*exp(i*k*h/2) - B_m*exp(-i*k*h/2)) and the stress is
+    tau = G*·gamma with G* = rho*v*^2. The outcrop displacement spectrum is
+    -a/w**2; the zero-frequency bin is set to zero (no strain from a rigid
+    translation). Padding and wrap-around are as in
+    ``propagate_outcrop_record``; a record that does not end at rest (net
+    velocity change sum(a)*dt not zero) also wraps its residual velocity.
+
+    Args:
+        acceleration_m_s2: 1-D, at least two finite real rock-outcrop
+            acceleration samples, in m/s2.
+        time_step_s: Finite positive sample interval, in s.
+        thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3:
+            The column, as ``layered_column_transfer`` takes it.
+
+    Returns:
+        ``(strain, stress_pa)``: float arrays of shape (layers, samples), the
+        dimensionless shear strain and the shear stress in Pa.
+
+    Raises:
+        ValueError: An input is not finite, not real, out of its domain or
+            of the wrong shape, or the padded length exceeds 2**26 samples.
+        TypeError: The time step or a damping ratio is not a real number.
+    """
+    samples, step, size, column = _padded_record(
+        acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
+    thickness, speed, damping, density = column
+    v_star = speed * np.sqrt(1.0 + 2.0j * damping)
+    impedance = density * v_star
+    omega = 2.0 * np.pi * np.fft.rfftfreq(size, step)
+    spectrum = np.fft.rfft(samples, size)
+    layers = thickness.size
+    up = np.ones(omega.shape, dtype=complex)
+    down = np.ones(omega.shape, dtype=complex)
+    brackets, delays = [], []
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+        for m in range(layers):
+            half = np.exp(-0.5j * omega * (thickness[m] / v_star[m]))
+            brackets.append(up * half - down * half**3)
+            delay = half * half
+            ratio = impedance[m] / impedance[m + 1]
+            up, down = (0.5 * (up * (1.0 + ratio) + down * delay**2 * (1.0 - ratio)),
+                        0.5 * (up * (1.0 - ratio) + down * delay**2 * (1.0 + ratio)))
+            delays.append(delay)
+        below = np.ones(omega.shape, dtype=complex)
+        strain = np.empty((layers, samples.size))
+        stress = np.empty((layers, samples.size))
+        safe = np.where(omega > 0.0, omega, 1.0)
+        for m in range(layers - 1, -1, -1):
+            # i*k*U/(2*A_{n+1}) with U = -a/w**2 and k = w/v*.
+            gamma = -1j * spectrum * brackets[m] * below / (2.0 * up * safe * v_star[m])
+            gamma[0] = 0.0
+            strain[m] = np.fft.irfft(gamma, size)[: samples.size]
+            stress[m] = np.fft.irfft(gamma * density[m] * v_star[m] ** 2, size)[: samples.size]
+            below = below * delays[m]
+    if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
+        raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
+    return strain, stress

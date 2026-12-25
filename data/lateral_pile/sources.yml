@@ -1,0 +1,69 @@
+# One entry per source. Values only, with locators; no licensed text is reproduced.
+schema_version: 1
+sources:
+  openpile-notes:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves
+    edition: documentation version 1.0.3
+    locator: >-
+      matlock_1970 sections Ultimate resistance, Strain normalization,
+      Transition zone, p-y formulation; api_sand sections Ultimate resistance,
+      Factor A, p-y formulation
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-11-18"
+    licence: public documentation; equations cited as fact
+    evidence: src/digitalmodel/geotechnical/lateral_soil_response.citations.json
+  api-rp-2a-wsd-2000:
+    publisher: American Petroleum Institute
+    title: API RP 2A-WSD, Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design
+    edition: 21st edition, December 2000, with Supplement 3 (October 2007)
+    locator: 6.8.2 (soft-clay lateral resistance coefficients), 6.8.3 (yc coefficient, static and cyclic p-y points)
+    url: not public (licensed standard)
+    retrieved: verified in an earlier run, see evidence
+    licence: licensed standard; numbers and clause locators only
+    evidence: src/digitalmodel/citations/edition_evidence.yaml (api-rp-2a-wsd-2000-pile-soil)
+  matlock-1970:
+    publisher: Offshore Technology Conference
+    title: Matlock, H., Correlations for Design of Laterally Loaded Piles in Soft Clay, OTC 1204
+    edition: "1970"
+    locator: cited through openpile-notes matlock_1970; paper not read in this run
+    url: https://doi.org/10.4043/1204-MS
+    retrieved: not retrieved in this run (DOI recorded only)
+    licence: copyright; cited as fact
+    evidence: src/digitalmodel/geotechnical/py_curves.py (soft_clay_py docstring)
+  hetenyi-1946:
+    publisher: University of Michigan Press
+    title: Hetényi, M., Beams on Elastic Foundation
+    edition: "1946"
+    locator: section 9, equation 19a, printed page 24
+    url: https://archive.org/details/in.ernet.dli.2015.73919
+    retrieved: not retrieved in this run; equation as recorded in the evidence test
+    licence: open scan on archive.org; equation cited as fact
+    evidence: tests/geotechnical/test_py_workflow.py
+  reese-1975:
+    publisher: Offshore Technology Conference
+    title: Reese, L.C., Cox, W.R. and Koop, F.D., Field Testing and Analysis of Laterally Loaded Piles in Stiff Clay, OTC 2312
+    edition: "1975"
+    locator: not read in this run
+    url: https://doi.org/10.4043/2312-MS
+    retrieved: not retrieved in this run (DOI recorded only)
+    licence: copyright; cited as fact
+    evidence: none in this repository
+  byrne-2020-pisa:
+    publisher: ICE Publishing (Géotechnique)
+    title: PISA design model papers for monopiles in clay and sand (Byrne et al.; Burd et al.)
+    edition: Géotechnique 70(11), 2020
+    locator: not read in this run
+    url: not recorded in this run
+    retrieved: not retrieved
+    licence: not checked in this run
+    evidence: none in this repository
+  matlock-reese-1960:
+    publisher: American Society of Civil Engineers
+    title: Matlock, H. and Reese, L.C., Generalized Solutions for Laterally Loaded Piles, Journal of the Soil Mechanics and Foundations Division 86(SM5)
+    edition: "1960"
+    locator: free-head long pile, deflection coefficient Ay at z/T = 0; table not read in this run
+    url: not recorded in this run
+    retrieved: not retrieved in this run
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_lateral_pile_sand_7317.py (coefficient recomputed by collocation, 2.4292)

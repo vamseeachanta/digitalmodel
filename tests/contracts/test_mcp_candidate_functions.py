@@ -57,6 +57,11 @@ def _touchdown_state(result):
     ]
 
 
+def _spudcan_punch_through(result):
+    return [result["peak_load_kn"], result["interface_load_kn"],
+            result["preload_equilibrium_depth_m"], result["punch_through_flag"]]
+
+
 # Conversion of the table's plain inputs to the call's types, keyed by name.
 PREPARE = {
     "dirlik_damage": _dirlik_inputs,
@@ -67,6 +72,7 @@ REDUCE = {
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
+    "spudcan_punch_through": _spudcan_punch_through,
 }
 
 
