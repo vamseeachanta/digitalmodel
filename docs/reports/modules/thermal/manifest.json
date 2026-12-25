@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "a213089167a123a24d65ecfe10696e11591db65b38966b0b9340c0c882986486",
     "changes.json": "6384ec979b05d47e208628d820a71123af58f3290b045807f3f807ea76477061",
-    "index.html": "856345f64909cf79f4eae31fcec4f8d76d5c87e88cddb35efc65fe97d62e877f",
+    "index.html": "b7d88ef71e73a3d88da019d3109597014122cdc63328282103bb5086cbf3ba2c",
     "results.json": "27d26ed4f994efff273554320e0f6491ed5d94d08dd2486445084e1c9ac2a9cc"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -17,7 +17,7 @@
     "src/digitalmodel/thermal/liquid_cooling.py": "f976e655a7d5ec0a447a35aab1edd3149d70cb401ff48e21eb47a05e7118ebf1",
     "src/digitalmodel/thermal/lumped_network.py": "d83844be3a2bd794083d5de031f1891bc41bb6083c9d02e94db8087edf556160",
     "src/digitalmodel/thermal/natick.py": "e654cfed50dc5eae2005dbb22c7eee0d86b5b6ee7aaeff086ae1d3681b2373e4",
-    "tests/reporting/test_thermal_module_report.py": "4cea92321263e77b5a4a68fb990db2b22f5d62849f325aceaa6f26ee3c3269df",
+    "tests/reporting/test_thermal_module_report.py": "e7c7f6d8261975a5aa27b34378bfb416c2070ea6aba67440b17f431e7e004310",
     "tests/thermal/test_liquid_cooling_inputs_7116.py": "cd22cf7da10de94d3a172189f4fbc70c85ba63a54fee3b47bb2b72734daa4049",
     "tests/thermal/test_lumped_network_inputs_7116.py": "7ed1cd9f7b7a4e3a4e2711c144fb26beb39dbcf1ddd894e196f1b2382c0cdbbf",
     "tests/thermal/test_natick_inputs_7116.py": "bd7683ec7f606b50c046e61f2a9096d0a82d36933635e7223b81a0964f5d1bbd",

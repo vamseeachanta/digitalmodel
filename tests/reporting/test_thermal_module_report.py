@@ -188,6 +188,12 @@ def assert_liquid_oracle(q):
         close(row["ua_w_k"], 40_000.0 / row["lmtd_k"])
     for row in q["k_sweep"]:
         close(row["imbalance_ratio"], math.sqrt(liquid_hand_resistance(row["k3"]) / r[0]))
+    # the prose of sections 1 and 7 quotes these rounded values
+    assert round(q["split"]["imbalance_ratio"], 4) == 1.4832
+    sweep = q["cdu_sweep"]
+    assert round(sweep[-1]["ua_w_k"] / sweep[0]["ua_w_k"], 2) == 3.80
+    ks = q["k_sweep"]
+    assert (round(ks[0]["imbalance_ratio"], 3), round(ks[-1]["imbalance_ratio"], 3)) == (1.183, 2.646)
     assert q["f10_pump_overflow"].startswith("ValueError")
 
 
