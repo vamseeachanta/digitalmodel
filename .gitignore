@@ -562,6 +562,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# cathodic_protection module report (#7101)
+!/docs/reports/modules/cathodic_protection/
+/docs/reports/modules/cathodic_protection/*
+!/docs/reports/modules/cathodic_protection/README.md
+!/docs/reports/modules/cathodic_protection/index.html
+!/docs/reports/modules/cathodic_protection/changes.json
+!/docs/reports/modules/cathodic_protection/results.json
+!/docs/reports/modules/cathodic_protection/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -991,6 +999,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
+!/scripts/reports/build_cathodic_protection_module_report.py
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py

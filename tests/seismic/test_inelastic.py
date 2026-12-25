@@ -12,7 +12,10 @@ import math
 import numpy as np
 import pytest
 
-from digitalmodel.seismic.inelastic import integrate_elastoplastic_sdof
+from digitalmodel.seismic.inelastic import (
+    constant_ductility_spectrum,
+    integrate_elastoplastic_sdof,
+)
 from digitalmodel.seismic.sdof import integrate_sdof
 
 
@@ -171,3 +174,112 @@ def test_inputs_not_modified():
     t0, ag0 = t.copy(), ag.copy()
     integrate_elastoplastic_sdof(t, ag, natural_period_s=1.0, yield_displacement_m=1e-4)
     assert np.array_equal(t, t0) and np.array_equal(ag, ag0)
+
+
+def _step(accel=2.0, duration=3.0, dt=1e-3):
+    t = np.arange(round(duration / dt) + 1) * dt
+    return t, np.full_like(t, accel)
+
+
+@pytest.mark.parametrize("mu", [2.0, 4.0])
+def test_constant_ductility_step_matches_energy_balance(mu):
+    # Undamped step ag = A from rest: elastic peak u0 = 2A/w². Work A*um
+    # equals k*uy²/2 + fy*(um - uy), so mu = fybar/(2*fybar - 1) and
+    # fybar = mu/(2*mu - 1): 2/3 for mu = 2, 4/7 for mu = 4. Ay = fybar*2A.
+    accel = 2.0
+    t, ag = _step(accel)
+    s = constant_ductility_spectrum(
+        t, ag, [1.0], target_ductility=mu, damping_ratio=0.0
+    )
+    fybar = mu / (2.0 * mu - 1.0)
+    assert s.strength_ratio[0] == pytest.approx(fybar, rel=2e-3)
+    assert s.reduction_factor[0] == pytest.approx(1.0 / fybar, rel=2e-3)
+    assert s.yield_pseudo_acceleration_m_s2[0] == pytest.approx(fybar * 2 * accel, rel=2e-3)
+    assert s.elastic_sd_m[0] == pytest.approx(2 * accel / (2 * math.pi) ** 2, rel=1e-4)
+    assert s.achieved_ductility[0] == pytest.approx(mu, rel=1e-6)
+
+
+@pytest.mark.parametrize("mu", [1.0, 1.0 + 1e-12, 1.0 - 1e-12, np.int32(1)])
+def test_unit_ductility_is_elastic_strength(mu):
+    t, ag = _step()
+    s = constant_ductility_spectrum(t, ag, [1.0], target_ductility=mu)
+    assert s.strength_ratio[0] == 1.0 and s.reduction_factor[0] == 1.0
+    assert s.target_ductility == 1.0
+
+
+def test_returned_strength_is_largest_and_array_ends_match_single_runs():
+    dt = 0.002
+    t = np.arange(4000) * dt
+    ag = 3.0 * np.sin(2 * math.pi / 0.7 * t) * np.exp(-0.3 * t)
+    periods = [0.3, 0.7, 1.5]
+    s = constant_ductility_spectrum(t, ag, periods, target_ductility=np.int32(3))
+    for j, period in enumerate(periods):
+        uy = s.yield_displacement_m[j]
+        at = integrate_elastoplastic_sdof(
+            t, ag, natural_period_s=period, yield_displacement_m=uy, damping_ratio=0.05
+        ).ductility_demand
+        above = integrate_elastoplastic_sdof(
+            t, ag, natural_period_s=period, yield_displacement_m=uy * 1.001,
+            damping_ratio=0.05,
+        ).ductility_demand
+        assert at == pytest.approx(3.0, rel=1e-6) and above < 3.0
+    for j in (0, -1):
+        one = constant_ductility_spectrum(t, ag, [periods[j]], target_ductility=3.0)
+        assert one.strength_ratio[0] == s.strength_ratio[j]
+
+
+def test_time_step_exactly_t_over_ten_is_accepted():
+    dt = 0.01
+    t = np.arange(301) * dt
+    s = constant_ductility_spectrum(
+        t, np.full_like(t, 1.0), [10 * 0.01], target_ductility=2.0, damping_ratio=0.0
+    )
+    assert s.strength_ratio[0] == pytest.approx(2.0 / 3.0, rel=2e-2)
+    with pytest.raises(ValueError, match="T/10"):
+        constant_ductility_spectrum(t, np.ones_like(t), [0.099], target_ductility=2.0)
+
+
+_BAD_SCALARS = [True, np.bool_(True), None, 2 + 0j, "2", datetime.timedelta(1),
+                np.datetime64("2020-01-01")]
+
+
+@pytest.mark.parametrize("bad", _BAD_SCALARS)
+@pytest.mark.parametrize("field", ["target_ductility", "damping_ratio",
+                                   "min_strength_ratio", "grid_points"])
+def test_constant_ductility_refuses_non_real_scalars(field, bad):
+    t, ag = _step(duration=1.0)
+    kwargs = {"target_ductility": 2.0, field: bad}
+    with pytest.raises(TypeError):
+        constant_ductility_spectrum(t, ag, [1.0], **kwargs)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"target_ductility": math.nan}, {"target_ductility": math.inf},
+    {"target_ductility": 0.5}, {"damping_ratio": -0.01},
+    {"damping_ratio": math.nan}, {"min_strength_ratio": 0.0},
+    {"min_strength_ratio": 1.0}, {"grid_points": 1},
+    {"target_ductility": 10.0, "min_strength_ratio": 0.9},
+])
+def test_constant_ductility_refuses_out_of_domain_scalars(kwargs):
+    t, ag = _step(duration=1.0)
+    with pytest.raises(ValueError):
+        constant_ductility_spectrum(t, ag, [1.0], **{"target_ductility": 2.0, **kwargs})
+
+
+@pytest.mark.parametrize("periods", [
+    [], [math.nan], [-1.0], [0.0], [True], np.ma.masked_array([1.0], mask=[True]),
+    [1 + 0j], np.array([1], dtype="timedelta64[s]"),
+])
+def test_constant_ductility_refuses_bad_periods(periods):
+    t, ag = _step(duration=1.0)
+    with pytest.raises((TypeError, ValueError)):
+        constant_ductility_spectrum(t, ag, periods, target_ductility=2.0)
+
+
+@pytest.mark.parametrize("ag_fill", [0.0, math.nan])
+def test_constant_ductility_refuses_null_or_nan_record(ag_fill):
+    t, ag = _step(duration=1.0)
+    ag[:] = 0.0
+    ag[-1] = ag_fill
+    with pytest.raises(ValueError):
+        constant_ductility_spectrum(t, ag, [1.0], target_ductility=2.0)
