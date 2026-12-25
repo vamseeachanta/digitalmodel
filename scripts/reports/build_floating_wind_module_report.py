@@ -191,6 +191,56 @@ CHANGES = [{
         "whose spans overflow raised OverflowError or returned NaN spans (F34). "
         "Each is now refused with ValueError."
     ),
+}, {
+    "revision": "P", "date": "2026-12-25",
+    "change": (
+        "Adds the mooring stiffness of a whole fowt_static_checks model: a "
+        "synthetic three-line spread 120 deg apart, each line the revision O "
+        "line with 300 m on the seabed, worked by hand from the closed-form "
+        "catenary partials (H23). One defect is fixed. mooring_stiffness took a "
+        "zero, negative or boolean finite-difference step or angle: a zero "
+        "step gave a NaN stiffness and True was read as 1 m (F35). Each is now "
+        "refused with ValueError, and a NaN or infinite step is refused with a "
+        "message about the step."
+    ),
+}, {
+    "revision": "Q", "date": "2026-12-25",
+    "change": (
+        "Adds the still-water equilibrium of a whole fowt_static_checks model: "
+        "the revision P spread with its anchors set so that each line carries "
+        "H 1,000 kN and V 500 kN at a heave of -2 m, and the hull mass from the "
+        "heave balance by hand (H24). One defect is fixed. equilibrium took "
+        "steps=0 and failed with UnboundLocalError, read a boolean steps, "
+        "thrust or tilt as 1, accepted a repeated or out-of-range degree of "
+        "freedom, and passed a NaN thrust to the line solver (F36). Each is now "
+        "refused with ValueError naming the input."
+    ),
+}, {
+    "revision": "R", "date": "2026-12-25",
+    "change": (
+        "Adds the full 6x6 mooring stiffness of the revision P spread, every "
+        "entry checked against a closed-form linearisation of the lines, with "
+        "heave and yaw also in closed form (H25). One defect is fixed. "
+        "mooring_stiffness took the finite-difference step in place on q0, so "
+        "an integer q0 truncated every step to zero and returned an all-zero "
+        "stiffness; a boolean q0 was read as numbers, a wrong shape raised "
+        "IndexError or TypeError and a NaN position failed inside the line "
+        "solver (F37). An integer q0 is now taken as floats and the others are "
+        "refused with ValueError naming q0."
+    ),
+}, {
+    "revision": "S", "date": "2026-12-25",
+    "change": (
+        "Adds the equilibrium under a steady thrust of a whole "
+        "fowt_static_checks model: the revision P spread pushed in surge by "
+        "200 kN at a 100 m hub, checked against an independent bisection solve "
+        "of the surge balance with its own catenary inversion (H26), and a "
+        "1 kN thrust against T / K11. One defect is fixed. equilibrium took the "
+        "hub without a check: a NaN, infinite or boolean hub was accepted and a "
+        "surge-only solve returned an offset as if it were valid, and a text or "
+        "wrong-length hub failed inside NumPy (F38). A list or integer hub is "
+        "now taken as floats and the others are refused with ValueError naming hub."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -228,6 +278,10 @@ SOURCES = [
     "tests/floating_wind/test_standardization_inputs_7105.py",
     f"{PACKAGE}/fowt_static_checks.py",
     "tests/floating_wind/test_fowt_static_checks_inputs_7105.py",
+    "tests/floating_wind/test_fowt_mooring_stiffness_7105.py",
+    "tests/floating_wind/test_fowt_equilibrium_7105.py",
+    "tests/floating_wind/test_fowt_spread_stiffness_7105.py",
+    "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -311,6 +365,18 @@ INPUTS = {
     # three fairlead vertical forces V [N]: grounded, touchdown at the anchor, suspended.
     "catenary": {"length_m": 800.0, "w_n_per_m": 1000.0, "ea_n": 5.0e8, "h_n": 1.0e6,
                  "v_n": [5.0e5, 8.0e5, 1.2e6]},
+    # Revision P. Three revision O lines at H 1.0 MN and V 0.5 MN, 120 deg apart,
+    # fairleads on a 10 m radius at -15 m; synthetic, not a mooring design.
+    "spread": {"fairlead_radius_m": 10.0, "fairlead_z_m": -15.0, "v_n": 5.0e5,
+               "headings_deg": [0.0, 120.0, 240.0]},
+    # Revision Q. The revision P spread with the anchors lowered by the target heave,
+    # a hull of 10,000 m3 with heave stiffness 3.0e6 N/m; synthetic, not a design.
+    "still_water": {"volume_m3": 1.0e4, "rho": 1025.0, "g": 9.80665, "k33_n_per_m": 3.0e6,
+                    "k_rot_n_m_per_rad": 1.0e9, "target_heave_m": -2.0},
+    # Revision S. The revision P spread held in heave and pitch and pushed in
+    # surge by a steady thrust [N] along +x at a hub [m, hull axes], and a
+    # small thrust [N] for the linear limit; synthetic, not a rotor load case.
+    "thrust": {"thrust_n": 2.0e5, "hub_m": [0.0, 0.0, 100.0], "small_thrust_n": 1.0e3},
 }
 
 
@@ -363,6 +429,10 @@ def calculate():
         "qualification": calculate_qualification(),
         "standardization": calculate_standardization(econ),
         "catenary": calculate_catenary(),
+        "spread": calculate_spread(),
+        "still_water": calculate_still_water(),
+        "spread_stiffness": calculate_spread_stiffness(),
+        "thrust": calculate_thrust(),
         "inputs": i,
         "worked": {"capex_per_kw": econ.capex.total_per_kw, "result": ec.compute_lcoe(econ).model_dump(),
                    "opex_year_20_usd": ec.opex_year_usd(econ, 20)},
@@ -608,6 +678,181 @@ def calculate_catenary():
         "f34_boolean_tension": refusal(lambda: fs.catenary_endpoint(True, 5.0e5, length, w, ea)),
         "f34_boolean_span": refusal(lambda: fs.solve_catenary(True, 100.0, length, w, ea)),
         "f34_overflow": refusal(lambda: fs.catenary_endpoint(h, 1.0e200, length, w, ea)),
+    }
+
+
+def calculate_spread():
+    """Revision P: the horizontal mooring stiffness of a synthetic three-line spread, and F35."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    ca, cfg = INPUTS["catenary"], INPUTS["spread"]
+    length, w, ea, h, v = ca["length_m"], ca["w_n_per_m"], ca["ea_n"], ca["h_n"], cfg["v_n"]
+    span, rise = fs.catenary_endpoint(h, v, length, w, ea)
+    rf, zf = cfg["fairlead_radius_m"], cfg["fairlead_z_m"]
+    heads = [math.radians(a) for a in cfg["headings_deg"]]
+    model = fs.Model(
+        mass=1.0, cog=np.zeros(3), inertia_cg=np.eye(3), volume=0.0, rho=1025.0, g=9.80665,
+        k_hydro=np.zeros((3, 3)),
+        fairleads=np.array([[rf * math.cos(a), rf * math.sin(a), zf] for a in heads]),
+        anchors=np.array([[(rf + span) * math.cos(a), (rf + span) * math.sin(a), zf - rise]
+                          for a in heads]),
+        length=length, w=w, ea=ea, mbl=None)
+    k = fs.mooring_stiffness(model, np.zeros(6))
+
+    def refusal(fn):
+        try:
+            fn()
+            return "accepted"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+
+    # Rounded to 0.01 N/m: the finite-difference stiffness carries solver noise in
+    # its last digits, and the committed report must rebuild byte for byte.
+    return {
+        "span_m": round(span, 9), "rise_m": round(rise, 9),
+        "k11_n_per_m": round(float(k[0, 0]), 2), "k22_n_per_m": round(float(k[1, 1]), 2),
+        "k12_n_per_m": round(float(k[0, 1]), 2) + 0.0,  # + 0.0 drops a -0.0
+        "f35_zero_step": refusal(lambda: fs.mooring_stiffness(model, np.zeros(6), step=0.0)),
+        "f35_boolean_angle": refusal(lambda: fs.mooring_stiffness(model, np.zeros(6), angle=True)),
+    }
+
+
+def calculate_still_water():
+    """Revision Q: still-water equilibrium of a synthetic moored hull, and F36."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    ca, cfg, sw = INPUTS["catenary"], INPUTS["spread"], INPUTS["still_water"]
+    length, w, ea, h, v = ca["length_m"], ca["w_n_per_m"], ca["ea_n"], ca["h_n"], cfg["v_n"]
+    span, rise = fs.catenary_endpoint(h, v, length, w, ea)
+    rf, zf, zs = cfg["fairlead_radius_m"], cfg["fairlead_z_m"], sw["target_heave_m"]
+    rho, g, vol, k33 = sw["rho"], sw["g"], sw["volume_m3"], sw["k33_n_per_m"]
+    heads = [math.radians(a) for a in cfg["headings_deg"]]
+    mass = (rho * g * vol - len(heads) * v - k33 * zs) / g
+    model = fs.Model(
+        mass=mass, cog=np.zeros(3), inertia_cg=np.eye(3), volume=vol, rho=rho, g=g,
+        k_hydro=np.diag([k33, sw["k_rot_n_m_per_rad"], sw["k_rot_n_m_per_rad"]]),
+        fairleads=np.array([[rf * math.cos(a), rf * math.sin(a), zf] for a in heads]),
+        anchors=np.array([[(rf + span) * math.cos(a), (rf + span) * math.sin(a), zf + zs - rise]
+                          for a in heads]),
+        length=length, w=w, ea=ea, mbl=None)
+    eq = fs.equilibrium(model)
+    q = eq["position"]
+
+    def refusal(fn):
+        try:
+            fn()
+            return "accepted"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+
+    # Rounded so that solver noise in the last digits does not change the
+    # committed report, which must rebuild byte for byte.
+    return {
+        "mass_kg": round(mass, 6),
+        "heave_m": round(float(q[2]), 9),
+        "surge_m": round(float(q[0]), 9) + 0.0,
+        "pitch_deg": round(math.degrees(float(q[4])), 9) + 0.0,
+        "line_h_n": [round(line["horizontal"], 3) for line in eq["lines"]],
+        "line_v_n": [round(line["vertical"], 3) for line in eq["lines"]],
+        "f36_zero_steps": refusal(lambda: fs.equilibrium(model, thrust=1.0e5, steps=0)),
+        "f36_repeated_free": refusal(lambda: fs.equilibrium(model, free=(0, 0, 2))),
+    }
+
+
+def calculate_spread_stiffness():
+    """Revision R: the full 6x6 mooring stiffness of the revision P spread, and F37."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    ca, cfg = INPUTS["catenary"], INPUTS["spread"]
+    length, w, ea, h, v = ca["length_m"], ca["w_n_per_m"], ca["ea_n"], ca["h_n"], cfg["v_n"]
+    span, rise = fs.catenary_endpoint(h, v, length, w, ea)
+    rf, zf = cfg["fairlead_radius_m"], cfg["fairlead_z_m"]
+    heads = [math.radians(a) for a in cfg["headings_deg"]]
+    model = fs.Model(
+        mass=1.0, cog=np.zeros(3), inertia_cg=np.eye(3), volume=0.0, rho=1025.0, g=9.80665,
+        k_hydro=np.zeros((3, 3)),
+        fairleads=np.array([[rf * math.cos(a), rf * math.sin(a), zf] for a in heads]),
+        anchors=np.array([[(rf + span) * math.cos(a), (rf + span) * math.sin(a), zf - rise]
+                          for a in heads]),
+        length=length, w=w, ea=ea, mbl=None)
+    k = fs.mooring_stiffness(model, np.zeros(6))
+    k_int = fs.mooring_stiffness(model, np.zeros(6, dtype=int))
+
+    def refusal(fn):
+        try:
+            fn()
+            return "accepted"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+
+    # Rounded to 0.1 N/m or N m/rad: the finite-difference stiffness carries
+    # solver noise in its last digits, and the report must rebuild byte for byte.
+    # Entries below 1 in magnitude are that noise (the H25 hand value is 0 for
+    # each of them, the largest is 0.204 N m/rad) and are stored as 0.
+    return {
+        "k_matrix": [[round(float(x), 1) + 0.0 if abs(x) >= 1.0 else 0.0 for x in row]
+                     for row in k],  # + 0.0 drops -0.0
+        "int_q0_k33_n_per_m": round(float(k_int[2, 2]), 1),
+        "f37_boolean_q0": refusal(lambda: fs.mooring_stiffness(model, np.zeros(6, dtype=bool))),
+        "f37_short_q0": refusal(lambda: fs.mooring_stiffness(model, np.zeros(5))),
+        "f37_nan_q0": refusal(lambda: fs.mooring_stiffness(model, np.array([math.nan] + [0.0] * 5))),
+    }
+
+
+def calculate_thrust():
+    """Revision S: surge equilibrium of the revision P spread under a steady thrust, and F38."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    ca, cfg, th = INPUTS["catenary"], INPUTS["spread"], INPUTS["thrust"]
+    length, w, ea, h, v = ca["length_m"], ca["w_n_per_m"], ca["ea_n"], ca["h_n"], cfg["v_n"]
+    span, rise = fs.catenary_endpoint(h, v, length, w, ea)
+    rf, zf = cfg["fairlead_radius_m"], cfg["fairlead_z_m"]
+    heads = [math.radians(a) for a in cfg["headings_deg"]]
+    model = fs.Model(
+        mass=1.0e7, cog=np.zeros(3), inertia_cg=np.eye(3), volume=1.0e4, rho=1025.0,
+        g=9.80665, k_hydro=np.zeros((3, 3)),
+        fairleads=np.array([[rf * math.cos(a), rf * math.sin(a), zf] for a in heads]),
+        anchors=np.array([[(rf + span) * math.cos(a), (rf + span) * math.sin(a), zf - rise]
+                          for a in heads]),
+        length=length, w=w, ea=ea, mbl=None)
+    hub = np.array(th["hub_m"])
+    eq = fs.equilibrium(model, th["thrust_n"], hub, 0.0, free=(0,))
+    small = fs.equilibrium(model, th["small_thrust_n"], hub, 0.0, free=(0,))
+
+    def refusal(fn):
+        try:
+            fn()
+            return "accepted"
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+
+    # Rounded so that solver noise in the last digits does not change the
+    # committed report, which must rebuild byte for byte.
+    return {
+        "surge_m": round(float(eq["position"][0]), 9),
+        "mooring_fx_n": round(float(eq["mooring_load"][0]), 3) + 0.0,
+        "line_h_n": [round(line["horizontal"], 3) for line in eq["lines"]],
+        "small_surge_m": round(float(small["position"][0]), 9),
+        "f38_nan_hub": refusal(lambda: fs.equilibrium(
+            model, th["thrust_n"], [math.nan, 0.0, 100.0], 0.0, free=(0,))),
+        "f38_boolean_hub": refusal(lambda: fs.equilibrium(
+            model, th["thrust_n"], [0.0, 0.0, True], 0.0, free=(0,))),
     }
 
 
@@ -876,6 +1121,17 @@ def render(data):
     sd = data["standardization"]
     ca = data["catenary"]
     ca_in = INPUTS["catenary"]
+    ms = data["spread"]
+    seq = data["still_water"]
+    seq_in = INPUTS["still_water"]
+    kr = data["spread_stiffness"]["k_matrix"]
+    krs = data["spread_stiffness"]
+    th, th_in = data["thrust"], INPUTS["thrust"]
+    kr_names = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
+    kr_rows = "".join(
+        f"<tr><td>{name}</td>" + "".join(f"<td>{x:,.1f}</td>" for x in row) + "</tr>"
+        for name, row in zip(kr_names, kr)
+    )
     ca_kind = ["part on the seabed", "touchdown at the anchor", "fully suspended"]
     ca_rows = "".join(
         f"<tr><td>{esc(k)}</td><td>{row['v_n'] / 1e3:,.1f}</td><td>{row['grounded_m']:.3f}</td>"
@@ -955,8 +1211,12 @@ nav a {{ margin-right: 1em; }}
 <p>Revision M adds the technology-qualification gate <code>qualification</code>. It scores a concept as the weighted mean of its maturity on the packaged criteria (technology readiness 0.35, track record 0.25, supply-chain readiness 0.20, cost confidence 0.20) and splits the score at {qu['criteria']['qualified_threshold']:.2f} and {qu['criteria']['conditional_threshold']:.2f}. The weights and thresholds are module inputs with no cited calibration [S]. Three synthetic concepts score {qu_score['mature_semi']:.2f} (qualified), {qu_score['pilot_spar']:.2f} (conditional) and {qu_score['novel_tlp']:.2f} (not qualified) [H20]. The review fixed four defects. F27: a boolean, NaN or fractional TRL was taken. F28: an infinite criterion weight gave a NaN score, and a boolean weight was read as 1. F29: a boolean maturity score or threshold was read as 1.0. F30: a score key that no criterion reads was ignored. Each is now refused.</p>
 <p>Revision N adds the standardisation lever <code>standardization</code>. A Wright's-law learning curve multiplies the learning components by (n / n<sub>ref</sub>)<sup>log<sub>2</sub> LR</sup>, and a standardisation discount takes a fixed fraction off its own components. The packaged curve has LR {sd_lc['learning_rate']:.2f}, n<sub>ref</sub> {sd_lc['reference_units']:.0f} units, on substructure and installation; the learning rate is a calibration input that the module attributes to IRENA and Wiser et al., not checked here [S]. The synthetic project at {sd_in['cumulative_units']:.0f} units, two doublings, has a learning factor of {sd['factor']:.4f}; with a {sd_in['discount_fraction'] * 100:.0f} % discount on substructure, installation and development its CAPEX falls from {data['worked']['capex_per_kw']:,.1f} to {sd['capex_both_total_per_kw']:,.1f} $/kW and its LCOE from {sd_base:.3f} to {sd['lcoe_both']:.3f} $/MWh [H21]. The review fixed three defects. F31: a NaN, infinite or boolean deployment count was taken. F32: a boolean learning rate, reference count or discount fraction was read as a number, and an infinite reference count failed late. F33: a component named twice in a discount took the discount twice. Each is now refused.</p>
 <p>Revision O adds the elastic catenary of <code>fowt_static_checks</code>, the licence-free mooring check of a generated FOWT model. <code>catenary_endpoint</code> gives the horizontal span and vertical rise of a line from its fairlead forces H and V, with a frictionless seabed at the anchor elevation, by the closed forms of Jonkman (2007), NREL/TP-500-41958, Sec. 4.2, which the module cites [S]. A synthetic line of {ca_in['length_m']:.0f} m, {ca_in['w_n_per_m']:,.0f} N/m submerged and EA {ca_in['ea_n']:.1e} N under H = {ca_in['h_n'] / 1e3:,.0f} kN is worked with part of it on the seabed, at touchdown and fully suspended, and checked against an integration of the line equations that uses no closed form [H22]. The review fixed one defect. F34: a boolean was read as 1, and inputs whose spans overflow raised OverflowError or returned NaN spans. Both are now refused. Equilibrium, stiffness and natural periods of the whole model are not covered by this revision.</p>
+<p>Revision P adds the mooring stiffness of a whole <code>fowt_static_checks</code> model. <code>mooring_stiffness</code> differentiates the mooring load about the hull origin by central differences [S]. A synthetic spread of three revision O lines 120&deg; apart, each at H = 1,000 kN and V = 500 kN with 300 m on the seabed, has a horizontal stiffness of {ms['k11_n_per_m'] / 1e3:,.3f} kN/m in surge and {ms['k22_n_per_m'] / 1e3:,.3f} kN/m in sway, worked by hand from the closed-form catenary partials [H23]. The review fixed one defect. F35: a zero, negative or boolean step or angle was taken; a zero step gave a NaN stiffness and True was read as 1 m. Each is now refused. Equilibrium and natural periods of the whole model are not covered by this revision.</p>
+<p>Revision Q adds the still-water equilibrium of a whole <code>fowt_static_checks</code> model. <code>equilibrium</code> solves the sum of mooring, hydrostatic and weight loads for the free surge, heave and pitch [S]. The revision P spread is placed so that each line carries exactly H = 1,000 kN and V = 500 kN when the hull has heaved to {seq_in['target_heave_m']:.3f} m, and the hull mass of {seq['mass_kg'] / 1e3:,.3f} t follows from the heave balance by hand [H24]. The module returns a heave of {seq['heave_m']:.6f} m, with surge {seq['surge_m']:.6f} m and pitch {seq['pitch_deg']:.6f}&deg;. The review fixed one defect. F36: <code>equilibrium</code> took <code>steps=0</code> and failed with UnboundLocalError, read a boolean steps, thrust or tilt as 1, accepted a repeated or out-of-range degree of freedom, and passed a NaN thrust to the line solver. Each is now refused. Natural periods of the whole model are not covered by this revision.</p>
+<p>Revision R adds the full 6&times;6 mooring stiffness of the revision P spread. Every entry of <code>mooring_stiffness</code> is checked against a closed-form linearisation of the three lines that uses no finite differences [H25]: heave K<sub>33</sub> = {kr[2][2]:,.1f} N/m, roll and pitch K<sub>44</sub> = K<sub>55</sub> = {kr[4][4]:,.1f} N&middot;m/rad, yaw K<sub>66</sub> = {kr[5][5]:,.1f} N&middot;m/rad and the surge-pitch coupling K<sub>15</sub> = {kr[0][4]:,.1f} N/rad (Table 5k). The review fixed one defect. F37: <code>mooring_stiffness</code> took the step in place on <code>q0</code>, so an integer <code>q0</code> truncated every step to zero and the stiffness came back as all zeros. An integer <code>q0</code> is now taken as floats (heave {krs['int_q0_k33_n_per_m']:,.1f} N/m), and a boolean, misshapen or non-finite <code>q0</code> is refused. Natural periods of the whole model and the equilibrium under thrust are not covered by this revision.</p>
+<p>Revision S adds the equilibrium of a whole <code>fowt_static_checks</code> model under a steady thrust. <code>equilibrium</code> applies the thrust at the hub in equal steps and solves the free degrees of freedom [S]. The revision P spread, held in heave and pitch (<code>free=(0,)</code>), is pushed along +x by {th_in['thrust_n'] / 1e3:,.0f} kN at a hub {th_in['hub_m'][2]:.0f} m above the hull origin. It moves {th['surge_m']:.6f} m in surge, and the mooring returns {th['mooring_fx_n'] / 1e3:,.3f} kN in x. The downwind line slackens to H = {th['line_h_n'][0] / 1e3:,.3f} kN and the two upwind lines tighten to {th['line_h_n'][1] / 1e3:,.3f} kN. An independent bisection solve of the surge balance, with its own inversion of the line equations, gives 1.464947 m [H26]. A {th_in['small_thrust_n'] / 1e3:.0f} kN thrust moves the hull {th['small_surge_m'] * 1e3:.4f} mm, against T / K<sub>11</sub> = {th_in['small_thrust_n'] / ms['k11_n_per_m'] * 1e3:.4f} mm with the revision P surge stiffness [H23, H26]. The review fixed one defect. F38: <code>equilibrium</code> took the hub without a check. A NaN, infinite or boolean hub was accepted, and a surge-only solve returned an offset as if the hub were valid; a text or wrong-length hub failed inside NumPy. A list or integer hub is now taken as floats, and the others are refused. The equilibrium under thrust with heave and pitch free has no independent comparator in this report, and the natural periods of the whole model are not covered by this revision.</p>
 <p>Revision E adds the tension-leg platform. A synthetic TLP (four columns of 10 m diameter on a 30 m radius, draft 25 m, pontoons 6 m high with 8,000 m&sup3;, 3,000 t of steel, four tendons of EA 5.0 &times; 10<sup>9</sup> N over 175 m) carrying the same topside displaces {tlp['displacement_t']:,.1f} t and has a hydrostatic GM of {tlp['GM_m']:.3f} m; the tendons, not the waterplane, restrain pitch, so the module reports GM without judging it. Its tendon heave and pitch periods are {tlp['heave_natural_period_s']:.3f} s and {tlp['pitch_natural_period_s']:.3f} s [H12]. These periods rest on two module factors with no cited source (F15). <code>TLP</code> had the F12 defects, now fixed: an infinite tendon stiffness or a boolean dimension was accepted (F14, TLP part).</p>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi, and (revision M) the qualification gate <code>qualification</code>, and (revision N) the standardisation lever <code>standardization</code>, and (revision O) the elastic catenary of <code>fowt_static_checks</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi, and (revision M) the qualification gate <code>qualification</code>, and (revision N) the standardisation lever <code>standardization</code>, and (revision O) the elastic catenary of <code>fowt_static_checks</code>, and (revision P) its mooring stiffness, and (revision Q) its still-water equilibrium, and (revision R) its full mooring stiffness, and (revision S) its surge equilibrium under a steady thrust. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -1007,12 +1267,18 @@ nav a {{ margin-right: 1em; }}
 <p>[H22] Elastic catenary of the synthetic line [H, S]. With H constant along the line and V(s) = V<sub>A</sub> + w s on the unstretched arc length s, T = (H<sup>2</sup> + V<sup>2</sup>)<sup>1/2</sup>, the line equations are dx/ds = H / T + H / EA and dz/ds = V / T + V / EA. A line with V &lt; w L rests on the seabed over L<sub>B</sub> = L &minus; V / w, where the tension is H, so that part adds L<sub>B</sub> (1 + H / EA) to x and nothing to z. For V = 500 kN: L<sub>B</sub> = 800 &minus; 500 = 300 m, (H / w) asinh(V / H) = 1,000 &times; asinh(0.5) = 481.2118 m and H L / EA = 1.6 m, so x = 782.8118 m; z = 1,000 &times; (1.25<sup>1/2</sup> &minus; 1) + V<sup>2</sup> / (2 EA w) = 118.0340 + 0.2500 = 118.2840 m. <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> integrates the equations by Simpson's rule (20,000 intervals) for the three cases and matches the module within 1e-10 relative (Table 5j). <code>solve_catenary</code> returns H = {ca['round_trip']['h_n'] / 1e3:,.3f} kN and V = {ca['round_trip']['v_n'] / 1e3:,.3f} kN for the suspended span and rise, within 1e-8 relative of the inputs [T].</p>
 <table><thead><tr><th>Case</th><th>V [kN]</th><th>On seabed [m]</th><th>Span x [m]</th><th>Rise z [m]</th></tr></thead><tbody>{ca_rows}</tbody></table>
 <p class="caption">Table 5j. Endpoint of the synthetic line from <code>catenary_endpoint</code>, H = 1,000 kN, L = 800 m, w = 1,000 N/m, EA = 5.0e8 N.</p>
+<p>[H23] Horizontal mooring stiffness of the synthetic spread [H, S]. A body offset d shortens each line's span by u &middot; d, where u is the unit vector from fairlead to anchor, and turns u by &minus;(I &minus; u u<sup>T</sup>) d / s, so K<sub>h</sub> = &Sigma; [k<sub>t</sub> u u<sup>T</sup> + (H / s)(I &minus; u u<sup>T</sup>)], with k<sub>t</sub> = dH/ds at a fixed rise. For three equal lines 120&deg; apart, K<sub>11</sub> = K<sub>22</sub> = 1.5 (k<sub>t</sub> + H / s) and K<sub>12</sub> = 0. With r = V / H = 0.5 the grounded closed forms of H22 give &part;x/&part;H = asinh(r) / w &minus; r / (w (1 + r<sup>2</sup>)<sup>1/2</sup>) + L / EA, &part;x/&part;V = (1 / w)((1 + r<sup>2</sup>)<sup>&minus;1/2</sup> &minus; 1), &part;z/&part;H = ((1 + r<sup>2</sup>)<sup>1/2</sup> &minus; 1 &minus; r<sup>2</sup> (1 + r<sup>2</sup>)<sup>&minus;1/2</sup>) / w and &part;z/&part;V = r / (w (1 + r<sup>2</sup>)<sup>1/2</sup>) + V / (EA w); k<sub>t</sub> = (&part;z/&part;V) / det J = 93,183.85 N/m. The span is s = {ms['span_m']:.4f} m, so H / s = 1,277.446 N/m and K<sub>11</sub> = 1.5 &times; (93,183.85 + 1,277.45) = 141,691.94 N/m. <code>tests/floating_wind/test_fowt_mooring_stiffness_7105.py</code> matches the module within 1e-6 relative, checks K<sub>12</sub> = 0 (module {ms['k12_n_per_m']:.2f} N/m) and checks the hand partials against central differences of <code>catenary_endpoint</code> [T].</p>
+<p>[H24] Still-water equilibrium of the synthetic moored hull [H, S]. With the anchors set from <code>catenary_endpoint</code> for fairleads at &minus;15 m + z* and z* = {seq_in['target_heave_m']:.1f} m, each line carries H = 1,000 kN and V = 500 kN at z*. The heave balance &rho; g Vol &minus; m g &minus; 3 V &minus; k<sub>33</sub> z* = 0 gives m g = 1,025 &times; 9.80665 &times; 10,000 &minus; 1,500,000 + 3.0 &times; 10<sup>6</sup> &times; 2.0 = 105,018,162.5 N, so m = {seq['mass_kg']:,.2f} kg. The fairlead x coordinates sum to zero and the horizontal line forces cancel, so surge and pitch are zero. <code>tests/floating_wind/test_fowt_equilibrium_7105.py</code> matches the module heave within 1e-8 m and each line's H and V within 1e-8 relative [T].</p>
+<p>[H25] Full mooring stiffness of the synthetic spread [H, S]. Each line pulls the hull at its fairlead r with F = H u &minus; V e<sub>z</sub>, u the horizontal unit vector from fairlead to anchor. A fairlead displacement d changes the span by &minus;u &middot; d<sub>h</sub> and the rise by d<sub>z</sub>, so with G = J<sup>&minus;1</sup>, the inverse of the H23 catenary partials, dH = &minus;G<sub>HH</sub> u &middot; d<sub>h</sub> + G<sub>HV</sub> d<sub>z</sub>, dV = &minus;G<sub>VH</sub> u &middot; d<sub>h</sub> + G<sub>VV</sub> d<sub>z</sub> and dF = dH u &minus; (H / s)(I &minus; u u<sup>T</sup>) d<sub>h</sub> &minus; dV e<sub>z</sub> = &minus;K<sub>l</sub> d. A rigid motion (t, &omega;) moves the fairlead by t + &omega; &times; r and turns the arm, so K<sub>tt</sub> = &Sigma; K<sub>l</sub>, K<sub>t&omega;</sub> = &minus;&Sigma; K<sub>l</sub> [r]<sub>&times;</sub>, K<sub>&omega;t</sub> = &Sigma; [r]<sub>&times;</sub> K<sub>l</sub> and K<sub>&omega;&omega;</sub> = &minus;&Sigma; ([r]<sub>&times;</sub> K<sub>l</sub> [r]<sub>&times;</sub> + [F]<sub>&times;</sub> [r]<sub>&times;</sub>). Two entries close by hand: heave K<sub>33</sub> = 3 G<sub>VV</sub> = 3 &times; 7,400.891 = 22,202.673 N/m, and yaw, where each fairlead moves r<sub>f</sub> &theta; across a line of span s, K<sub>66</sub> = 3 H r<sub>f</sub> (r<sub>f</sub> + s) / s = 3 &times; 10<sup>6</sup> &times; 10 &times; 792.8118 / 782.8118 = 30,383,233.863 N&middot;m/rad. <code>tests/floating_wind/test_fowt_spread_stiffness_7105.py</code> matches every module entry within 1e-6 of its block's diagonal scale, and K<sub>33</sub> and K<sub>66</sub> within 1e-6 relative [T].</p>
+<p>[H26] Surge equilibrium of the synthetic spread under a steady thrust [H, S]. With the hull moved x in surge and heave and pitch held at zero, each fairlead moves x along +x, each line keeps its rise and takes the span s<sub>i</sub>(x) from fairlead to anchor. The test inverts the grounded elastic catenary of H22 for (H<sub>i</sub>, V<sub>i</sub>) by nested bisection, written in the test, and solves T + &Sigma; H<sub>i</sub> u<sub>i,x</sub> = 0 for x by bisection, u<sub>i</sub> the horizontal unit vector from fairlead to anchor. At x = 0 the inversion returns H = 1,000 kN and V = 500 kN to 1e-9 relative. For T = 200 kN it gives x = 1.464947 m, and <code>tests/floating_wind/test_fowt_thrust_equilibrium_7105.py</code> matches the module within 1e-5 m and the mooring x force to &minus;T within 1e-6 relative. For T = 1 kN the offset matches T / K<sub>11</sub> of H23 within 0.2 % [T].</p>
+<table><thead><tr><th>Row</th><th>surge</th><th>sway</th><th>heave</th><th>roll</th><th>pitch</th><th>yaw</th></tr></thead><tbody>{kr_rows}</tbody></table>
+<p class="caption">Table 5k. Mooring stiffness of the revision P spread about the hull origin from <code>mooring_stiffness</code> (N/m, N/rad, N&middot;m/m or N&middot;m/rad by row and column).</p>
 <table><thead><tr><th>Summary field</th><th>Value [$/MWh]</th></tr></thead><tbody>{ew_rows}</tbody></table>
 <p class="caption">Table 5g. LCOE summary of the synthetic project from <code>FloatingWindEconomicsWorkflow.router</code>.</p>
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed). Revision O: <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> checks H22 and the F34 refusals; it failed on the unfixed code (8 failed, 5 passed).</p>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed). Revision O: <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> checks H22 and the F34 refusals; it failed on the unfixed code (8 failed, 5 passed). Revision P: <code>tests/floating_wind/test_fowt_mooring_stiffness_7105.py</code> checks H23 and the F35 refusals; it failed on the unfixed code (5 failed, 5 passed); the NaN and infinite steps were already refused, by <code>solve_catenary</code> with a message about the line, not the step. Revision Q: <code>tests/floating_wind/test_fowt_equilibrium_7105.py</code> checks H24 and the F36 refusals; it failed on the unfixed code (10 failed, 5 passed). Revision R: <code>tests/floating_wind/test_fowt_spread_stiffness_7105.py</code> checks H25 and the F37 refusals; it failed on the unfixed code (7 failed, 3 passed). Revision S: <code>tests/floating_wind/test_fowt_thrust_equilibrium_7105.py</code> checks H26 and the F38 refusals; it failed on the unfixed code (7 failed, 7 passed).</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
@@ -1061,18 +1327,22 @@ nav a {{ margin-right: 1em; }}
 <li><b>F32, fixed (revision N).</b> A boolean learning rate (True read as LR 1.0, no learning), reference count or discount fraction was read as a number, and an infinite reference count passed construction and failed at the first call with a ZeroDivisionError. Now: <code>{esc(sd['f32_boolean_rate'][:120])}</code>; <code>{esc(sd['f32_infinite_reference'][:120])}</code> [S, T].</li>
 <li><b>F33, fixed (revision N).</b> A component named twice in a discount took the discount twice: the packaged base-case substructure of 2,278 $/kW at 10 % became 1,845.18 $/kW, a 19 % cut. Now: <code>{esc(sd['f33_repeated_component'][:120])}</code> [S, T].</li>
 <li><b>F34, fixed (revision O).</b> <code>catenary_endpoint</code> and <code>solve_catenary</code> read a boolean as 1: True as H gave a span of 300.014 m for a 1 N tension. A fairlead force whose square overflows a float raised OverflowError, and V = 1e300 N over H = 1e-300 N returned NaN spans. Now: <code>{esc(ca['f34_boolean_tension'][:120])}</code>; <code>{esc(ca['f34_overflow'][:120])}</code>&hellip; [S, T].</li>
+<li><b>F35, fixed (revision P).</b> <code>mooring_stiffness</code> took a zero, negative or boolean finite-difference step or angle: a zero step gave a NaN stiffness, and True was read as 1 m or 1 rad. A NaN or infinite step failed inside <code>solve_catenary</code> with a message about the line. Now: <code>{esc(ms['f35_zero_step'][:120])}</code>; <code>{esc(ms['f35_boolean_angle'][:120])}</code> [S, T].</li>
+<li><b>F36, fixed (revision Q).</b> <code>equilibrium</code> took <code>steps=0</code> and failed with UnboundLocalError, read True as one load step, a 1 N thrust or a 1&deg; tilt, accepted a repeated degree of freedom in <code>free</code> and failed with IndexError for one above 5, and passed a NaN thrust to the line solver, whose message named the line tension. Now: <code>{esc(seq['f36_zero_steps'][:120])}</code>; <code>{esc(seq['f36_repeated_free'][:120])}</code> [S, T].</li>
+<li><b>F37, fixed (revision R).</b> <code>mooring_stiffness</code> took the finite-difference step in place on <code>q0</code>: an integer array truncated each step to zero and returned an all-zero stiffness, a boolean array was read as numbers, a wrong shape raised IndexError or TypeError, and a NaN position failed inside the line solver with a message about the line tension. An integer position is now taken as floats. Now: <code>{esc(krs['f37_boolean_q0'][:120])}</code>; <code>{esc(krs['f37_nan_q0'][:120])}</code> [S, T].</li>
+<li><b>F38, fixed (revision S).</b> <code>equilibrium</code> took the hub position without a check. A NaN, infinite or boolean hub was accepted, and with <code>free=(0,)</code> the H26 thrust case returned a surge of 1.465 m as if the hub were valid, because the hub enters only the moments; a text or wrong-length hub failed inside NumPy. A list or integer hub is now taken as floats. Now: <code>{esc(th['f38_nan_hub'][:120])}</code>; <code>{esc(th['f38_boolean_hub'][:120])}</code> [S, T].</li>
 <li>Catenary limits as the module states: one line type, equal line lengths, zero seabed friction, the seabed at the anchor elevation; the line equations neglect current and line dynamics [S].</li>
 <li>Standardisation limits: the learning rate, the reference count and the discount fraction are module inputs; the packaged LR 0.90 and reference 100 units have no cited calibration in this report, and the lever applies the same factor to every learning component [S].</li>
 <li>Qualification limits: the packaged weights and thresholds, and the mapping of TRL 0 to 7 onto a linear 0 to 1 scale, are module inputs with no cited calibration; the gate is a ranking aid, not a DNV-RP-A203 qualification [S].</li>
 <li>Trade-space LCOE limits as the module states: a variant differs from the base project only in substructure CAPEX, scaled linearly with hull steel mass; mooring, installation and OPEX do not change with the floater; the mean-mass reference makes the LCOE relative to the variant set, not to a known design [S].</li>
-<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); the calibration of the qualification weights and thresholds; the calibration of the learning rate and reference count; the equilibrium, mooring stiffness and natural periods of <code>fowt_static_checks</code>; and the FOWT model builders.</li>
+<li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); the calibration of the qualification weights and thresholds; the calibration of the learning rate and reference count; the natural periods of <code>fowt_static_checks</code>; its equilibrium under thrust with heave and pitch free (revision S holds them at zero); and the FOWT model builders.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the equilibrium and natural periods of <code>fowt_static_checks</code> and the FOWT model builders, should be the next report revisions.</p>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the natural periods of <code>fowt_static_checks</code> and the FOWT model builders, should be the next report revisions.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column, [H20] the revision M qualification gate, [H21] the revision N standardisation lever, [H22] the revision O elastic catenary.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column, [H20] the revision M qualification gate, [H21] the revision N standardisation lever, [H22] the revision O elastic catenary, [H23] the revision P mooring stiffness, [H24] the revision Q still-water equilibrium, [H25] the revision R full mooring stiffness, [H26] the revision S surge equilibrium under thrust.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -1112,7 +1382,15 @@ Revision M adds the `qualification` gate, worked by hand, and four more
 fixed defects (F27 to F30). Revision N adds the `standardization` lever,
 worked by hand, and three more fixed defects (F31 to F33). Revision O adds
 the elastic catenary of `fowt_static_checks`, checked against an integration
-of the line equations, and one more fixed defect (F34).
+of the line equations, and one more fixed defect (F34). Revision P adds
+the horizontal mooring stiffness of a three-line spread, worked by hand,
+and one more fixed defect (F35). Revision Q adds
+the still-water equilibrium of the moored spread, worked by hand, and one
+more fixed defect (F36). Revision R adds the full 6x6 mooring stiffness of
+the spread, checked against a closed-form linearisation, and one more fixed
+defect (F37). Revision S adds the surge equilibrium of the spread under a
+steady thrust, checked against an independent bisection solve, and one more
+fixed defect (F38).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

@@ -35,6 +35,7 @@ INPUTS = (
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
+    ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -44,6 +45,7 @@ INPUTS = (
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
+    ("Soil", "data/scr_touchdown_soil/data.json", "records", "touchdown soil records"),
     ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
     ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
@@ -139,15 +141,29 @@ def array(value, name: str) -> list:
     return value
 
 
-def record_fields(schema: dict) -> dict:
-    """Record properties, inline or behind one local ``#/$defs/<name>`` reference."""
-    item = schema["properties"]["records"]["items"]
+def _local_item(schema: dict, item: dict) -> dict:
+    """Follow one local ``#/$defs/<name>`` reference; refuse any other."""
     reference = item.get("$ref")
-    if reference is not None:
-        prefix = "#/$defs/"
-        if not (isinstance(reference, str) and reference.startswith(prefix)):
-            raise ValueError(f"records items $ref {reference!r} is not a local #/$defs reference")
-        item = schema["$defs"][reference[len(prefix):]]
+    if reference is None:
+        return item
+    prefix = "#/$defs/"
+    if not (isinstance(reference, str) and reference.startswith(prefix)):
+        raise ValueError(f"records items $ref {reference!r} is not a local #/$defs reference")
+    return schema["$defs"][reference[len(prefix):]]
+
+
+def record_fields(schema: dict) -> dict:
+    """Record properties, inline or behind one local ``#/$defs/<name>`` reference.
+
+    A ``oneOf`` over row kinds (#7289) gives the union of every kind's
+    properties, each kind inline or behind a local reference.
+    """
+    item = _local_item(schema, schema["properties"]["records"]["items"])
+    if "oneOf" in item:
+        fields = {}
+        for kind in array(item["oneOf"], "records items oneOf"):
+            fields.update(_local_item(schema, kind)["properties"])
+        return fields
     return item["properties"]
 
 
@@ -510,7 +526,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |",
              "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
              "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |",
-             "| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |", "",
+             "| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |",
+             "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

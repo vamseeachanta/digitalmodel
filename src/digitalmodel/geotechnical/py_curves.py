@@ -29,6 +29,10 @@ from digitalmodel.geotechnical.database_schema import Quantity
 def _number(value: float, name: str, *, positive: bool = False) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:  # an int too large for a float (F32)
+        raise ValueError(f"{name} must be a finite number") from error
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
         raise ValueError(f"{name} must be finite and {bound}")
@@ -38,6 +42,10 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 def _signed(value: float, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:  # an int too large for a float (F32)
+        raise ValueError(f"{name} must be finite") from error
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")
     return float(value)
@@ -237,6 +245,10 @@ def _axial_scaled_curve(
     x: Sequence[float], p: Sequence[float], symmetric: bool,
     degradation: CyclicDegradation | None,
 ) -> Curve:
+    # F31: a falsy non-None value (0, False) was silently ignored, and any other
+    # non-CyclicDegradation raised AttributeError.
+    if degradation is not None and not isinstance(degradation, CyclicDegradation):
+        raise ValueError("degradation must be a CyclicDegradation or None")
     strength = degradation.strength_factor if degradation else 1.0
     stiffness = degradation.stiffness_factor if degradation else 1.0
     return Curve(tuple(v * strength / stiffness for v in x),
@@ -313,7 +325,10 @@ def clay_tz_kraft(
     slip = _number(residual_slip_m, "residual_slip_m", positive=True)
     if radius <= 1 or fitting >= 1 or residual > 1:
         raise ValueError("require R>1, 0<=Rf<1, and 0<=residual_ratio<=1")
-    ratios = tuple(load_ratios)
+    try:
+        ratios = tuple(load_ratios)
+    except TypeError as error:  # F33: a number or None raised TypeError
+        raise ValueError("load_ratios must be a sequence from zero to unity") from error
     if len(ratios) < 2 or ratios[0] != 0 or ratios[-1] != 1:
         raise ValueError("load_ratios must run from zero to unity")
     for ratio in ratios:
@@ -403,6 +418,14 @@ class CurveFamily:
         return tuple(curve.resistances for curve in self.curves)
 
 
+def _sequence(value: Any, name: str) -> tuple:
+    """Return the items of an iterable argument, refusing a non-iterable one."""
+    try:
+        return tuple(value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be a sequence") from error
+
+
 def assemble_py_family(
     *, layers: Sequence[ClayLayer], depths_m: Sequence[float], diameter_m: float,
     displacements_m: Sequence[float], cyclic: bool = False,
@@ -415,8 +438,13 @@ def assemble_py_family(
     integrated overburden and average effective unit weight for zr. Layered
     wedge mechanisms, group effects and monopile calibration are NOT_EVALUATED.
     """
-    layers = tuple(layers)
-    depths = tuple(depths_m)
+    # F34: a non-sequence argument raised TypeError and a non-ClayLayer item
+    # raised AttributeError; both are input errors like the other checks.
+    layers = _sequence(layers, "layers")
+    depths = _sequence(depths_m, "depths_m")
+    grid = _sequence(displacements_m, "displacements_m")
+    if not all(isinstance(layer, ClayLayer) for layer in layers):
+        raise ValueError("layers must hold ClayLayer items")
     if not layers or layers[0].top_m != 0:
         raise ValueError("profile must start at mudline")
     if any(a.bottom_m != b.top_m for a, b in zip(layers, layers[1:])):
@@ -429,7 +457,6 @@ def assemble_py_family(
         raise ValueError("depths must increase inside the profile")
     tops = tuple(layer.top_m for layer in layers)
     curves, indices, provenance = [], [], []
-    grid = tuple(displacements_m)
     for depth in depths:
         index = bisect_right(tops, depth) - 1
         layer = layers[index]
