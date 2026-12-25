@@ -127,32 +127,32 @@ rows:
   C5_note: 'copies only committed examples/ansys/cylinder-benchmark evidence, checked by digest, into examples/ansys/cylinder-runtime; no new native output promoted'
 - module: src/digitalmodel/ansys/mapdl_queue.py
   calls:
-  - 60
+  - 70
   C1: absent
   C1_note: 'partial: the deck SHA-256 is taken at launch and rechecked after the run (a change fails the job) and the release is recorded; the executable and argv are not bound to an approved packet'
   C1_evidence:
   - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 150
+    line: 213
   - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 179
+    line: 239
   C2: not-applicable
   reason: licence feature query (lmutil lmstat); not a solver launch (relevant to C3, not assessed here)
   C3: present
   C3_note: 'a seat check runs before each launch; unreadable or ambiguous lmstat counts as zero seats; jobs that never get a seat stay queued after max_idle_checks; the runner classifies licence-denial text as a licence failure, never a result'
   C3_evidence:
   - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 128
-  - file: src/digitalmodel/ansys/mapdl_queue.py
-    line: 143
-  - file: src/digitalmodel/ansys/mapdl_queue.py
     line: 156
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 172
+  - file: src/digitalmodel/ansys/mapdl_queue.py
+    line: 185
   - file: src/digitalmodel/ansys/runner.py
     line: 56
   - file: src/digitalmodel/ansys/runner.py
     line: 516
   C4: present
   C4_note: 'one exact lmstat summary line or None; the comment marks the layout as assumed, not vendor-confirmed'
-  C4_evidence: [{file: src/digitalmodel/ansys/mapdl_queue.py, line: 50}]
+  C4_evidence: [{file: src/digitalmodel/ansys/mapdl_queue.py, line: 60}]
   C5: not-applicable
   C5_note: 'receipt.json in the job directory holds deck digest, version, timing and status only; no native header copied'
 - module: src/digitalmodel/solvers/benchmark/env.py
