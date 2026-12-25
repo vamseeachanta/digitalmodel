@@ -69,7 +69,8 @@ Tp; the largest hourly Hs is 10.76 m on 2020-10-09T05 UTC.
 
 Not established here (#7313): NDBC 44008 years before 2019, NDBC 42002 years
 outside 2019-2023, Gulf of Mexico hurricane extremes,
-wave direction distributions (the held hourly files keep no ``MWD`` column),
+wave direction distributions other than 44008 2019-2023 (its Hs-by-sector
+MWD table is counted from ``ndbc_44008_2019_2023_hourly_mwd.csv``),
 tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
 does not establish return-period values),
 and the regional metocean schema of #7308-#7312.
@@ -114,6 +115,9 @@ DOTWA_CAPE_NATURALISTE_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
 )
 NDBC_44008_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly.csv"
+NDBC_44008_2019_2023_MWD = (
+    _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly_mwd.csv"
+)
 NDBC_42002_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42002_2019_2023_hourly.csv"
 
 # Bin widths of the catalogue rows. They are a counting choice of this
@@ -123,6 +127,7 @@ TP_EDGES_S = tuple(float(i) for i in range(2, 19))  # 2 to 18 s
 TP_EDGES_SWELL_S = tuple(float(i) for i in range(2, 24))  # 2 to 23 s, for long-period swell
 TP_EDGES_WIDE_S = tuple(float(i) for i in range(1, 31))  # 1 to 30 s, Cape Naturaliste 02
 _HOUR = timedelta(hours=1)
+DIRECTION_SECTOR_WIDTH_DEG = 30.0  # twelve sectors, sector 0 centred on true north
 
 
 def _strictly_increasing(edges: Sequence[float], label: str) -> list[float]:
@@ -167,6 +172,80 @@ def count_scatter(
     for hs, tp in zip(hs_values, tp_values):
         counts[_bin(float(hs), hs_edges, "Hs")][_bin(float(tp), tp_edges, "Tp")] += 1
     return counts
+
+
+def count_direction_table(
+    hs_m: Iterable[float],
+    direction_deg: Iterable[float],
+    hs_edges_m: Sequence[float] = HS_EDGES_M,
+    sector_width_deg: float = DIRECTION_SECTOR_WIDTH_DEG,
+) -> list[list[int]]:
+    """Count paired ``(Hs, direction)`` values into ``counts[hs_bin][sector]``.
+
+    Sector ``k`` is centred on ``k * sector_width_deg`` and holds directions
+    from half a width below its centre (inclusive) to half a width above it
+    (exclusive); sector 0 therefore holds 345 to 360 and 0 to 15 degrees for
+    30-degree sectors. Directions run from 0 to 360 degrees inclusive.
+
+    Raises:
+        ValueError: unequal lengths, bad edges or width, or a value outside the range.
+    """
+    hs_edges = _strictly_increasing(hs_edges_m, "Hs edges")
+    width = float(sector_width_deg)
+    sectors = round(360.0 / width) if math.isfinite(width) and width > 0 else 0
+    if sectors < 1 or not math.isclose(sectors * width, 360.0):
+        raise ValueError("sector width must divide 360 degrees")
+    hs_values, directions = list(hs_m), list(direction_deg)
+    if len(hs_values) != len(directions):
+        raise ValueError("Hs and direction must be paired")
+    counts = [[0] * sectors for _ in range(len(hs_edges) - 1)]
+    for hs, deg in zip(hs_values, directions):
+        deg = float(deg)
+        if not math.isfinite(deg) or deg < 0.0 or deg > 360.0:
+            raise ValueError(f"direction {deg} lies outside 0 to 360 degrees")
+        sector = int(((deg + width / 2.0) % 360.0) // width)
+        counts[_bin(float(hs), hs_edges, "Hs")][sector] += 1
+    return counts
+
+
+def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
+    """Read an hourly direction file: ``time_utc`` with ``mwd_deg`` or ``None``."""
+    with open(path, encoding="utf-8", newline="") as handle:
+        return [{"time_utc": _parse_time(row["time_utc"]),
+                 "mwd_deg": float(row["mwd_deg"]) if row["mwd_deg"] else None}
+                for row in csv.DictReader(handle)]
+
+
+def direction_distribution(rows: Sequence[dict[str, Any]],
+                           direction_rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Hs-by-direction-sector table of the hours that hold Hs, Tp and MWD.
+
+    The direction file must list the same hours as the Hs/Tp file, and an hour
+    may hold MWD only when it holds Hs and Tp (both come from one record).
+    """
+    if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
+        raise ValueError("direction file hours differ from the Hs/Tp file")
+    hs, deg, missing = [], [], 0
+    for row, direction in zip(rows, direction_rows):
+        if row["hs_m"] is None or row["tp_s"] is None:
+            if direction["mwd_deg"] is not None:
+                raise ValueError("an hour holds MWD without Hs and Tp")
+            continue
+        if direction["mwd_deg"] is None:
+            missing += 1
+            continue
+        hs.append(row["hs_m"])
+        deg.append(direction["mwd_deg"])
+    sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
+    return {
+        "basis": "mean_wave_direction_mwd_from_true_north",
+        "sector_width_deg": DIRECTION_SECTOR_WIDTH_DEG,
+        "sector_centres_deg": [DIRECTION_SECTOR_WIDTH_DEG * k for k in range(sectors)],
+        "hs_edges_m": list(HS_EDGES_M),
+        "valid_hours": len(hs),
+        "missing_direction_hours": missing,
+        "counts": count_direction_table(hs, deg),
+    }
 
 
 def _parse_time(text: str) -> datetime:
@@ -346,15 +425,20 @@ def build_dotwa_cape_naturaliste_record(
     )
 
 
-def build_ndbc_44008_multiyear_record(path: str | Path = NDBC_44008_2019_2023) -> dict[str, Any]:
+def build_ndbc_44008_multiyear_record(
+    path: str | Path = NDBC_44008_2019_2023,
+    direction_path: str | Path = NDBC_44008_2019_2023_MWD,
+) -> dict[str, Any]:
     """Catalogue row of NDBC station 44008, 2019-2023, from the held hourly extract.
 
     The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
     the yearly historical stdmet files 44008h2019 to 44008h2023 (the used
     record nearest each top of hour within 30 minutes). DPD reaches 19.05 s in
-    this record, so the Tp edges run to 23 s.
+    this record, so the Tp edges run to 23 s. The direction table counts the
+    MWD of the same chosen records (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
+    direction = direction_distribution(rows, read_hourly_direction(direction_path))
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-44008-2019-2023",
@@ -368,13 +452,13 @@ def build_ndbc_44008_multiyear_record(path: str | Path = NDBC_44008_2019_2023) -
         "tp_edges_s": list(TP_EDGES_SWELL_S),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
                                 tp_edges_s=TP_EDGES_SWELL_S),
-        "wave_direction": None,
+        "wave_direction": direction,
         "not_established": [
             "long-term statistics beyond 2019-2023: earlier years of the buoy are not"
             " counted (no 2014 file; 2015-2018 files hold 5,800 to 8,400 hourly records)",
             "2019 is a partial year: 5,564 of 8,760 hours hold both Hs and Tp",
-            "wave direction distribution: the stdmet files hold MWD, but the held"
-            " extract keeps Hs and Tp only and no direction table is counted",
+            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
+            " only; no spectral directional data are counted",
         ],
     }
 
@@ -493,6 +577,17 @@ def _check_row(row: dict[str, Any]) -> None:
         record["longest_gap_hours"] > record["missing_hours"]
     ):
         raise CatalogueValidationError("gap summary disagrees with missing hours")
+    direction = row["wave_direction"]
+    if direction is not None:
+        table = direction["counts"]
+        if len(table) != len(direction["hs_edges_m"]) - 1 or any(
+            len(line) != len(direction["sector_centres_deg"]) for line in table
+        ):
+            raise CatalogueValidationError("direction table shape does not match its bins")
+        if sum(map(sum, table)) != direction["valid_hours"]:
+            raise CatalogueValidationError("direction table total differs from its valid hours")
+        if direction["valid_hours"] + direction["missing_direction_hours"] != record["valid_hours"]:
+            raise CatalogueValidationError("direction hours do not sum to the valid Hs/Tp hours")
 
 
 def scatter_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:

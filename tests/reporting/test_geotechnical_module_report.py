@@ -510,3 +510,71 @@ def test_report_records_revision_j_and_f25():
     for marker in ("<b>F25, open (revision J).</b>", "Table 4m.", "Table 4n.", "<td>J</td>",
                    "pipeline_scour"):
         assert marker in page
+
+
+def _reese(phi_deg, k0):
+    """Reese, Cox and Koop (1974) wedge and flow coefficients, transcribed independently."""
+    p = math.radians(phi_deg)
+    a, b = p / 2.0, math.pi / 4.0 + p / 2.0
+    ka = math.tan(math.pi / 4.0 - p / 2.0) ** 2
+    c1 = (k0 * math.tan(p) * math.sin(b) / (math.tan(b - p) * math.cos(a))
+          + math.tan(b) ** 2 * math.tan(a) / math.tan(b - p)
+          + k0 * math.tan(b) * (math.tan(p) * math.sin(b) - math.tan(a)))
+    return c1, math.tan(b) / math.tan(b - p) - ka, ka * (math.tan(b) ** 8 - 1.0) + k0 * math.tan(p) * math.tan(b) ** 4
+
+
+def assert_monopile_scour_oracle(data):
+    """Revision K: monopile_scour_lateral closed forms and the post-scour stress."""
+    ms = data["monopile_scour"]
+    c1, c2, c3 = ms["reese_k0_zero_phi30"]
+    close(c1, 3.0 * math.sqrt(3.0) * math.tan(math.radians(15.0)))
+    close(c2, 3.0 - 1.0 / 3.0)
+    close(c3, 80.0 / 3.0)
+    for got, want in zip(ms["reese_shen"], _reese(39.0, 0.4)):
+        close(got, want)
+    g = ms["general_scour"]
+    # Shen D = 3 m case, head 3 m above the seabed, general scour 1.5 D = 4.5 m.
+    close(g["soil_top_m"], 3.0 + 4.5)
+    close(g["equivalent_depth_at_10m"], 10.0 - 7.5)
+    close(g["unscoured_equivalent_depth_at_10m"], 10.0 - 3.0)
+    assert g["soil_nodes"] == round((27.0 - 7.5) / 0.1) + 1
+    assert g["unscoured_soil_nodes"] == round((27.0 - 3.0) / 0.1) + 1
+    s = ms["post_scour_stress"]
+    close(s["general_2.5m_kpa"], 10.4 * 2.5)
+    assert s["local_at_base_kpa"] == 0.0
+    # Far field: the removed load (ramp of width 6 m and the pile disc, unit
+    # weight times Sd = 46.8 kPa) acts as a point deficit
+    # dQ = 46.8 x (2 pi x 10.5 + pi x 2.25) = 3418.3 kN at 200 m depth:
+    # sigma = 10.4 z + 46.8 - 3 dQ / (2 pi z^2).
+    dq = 46.8 * (2.0 * math.pi * 10.5 + math.pi * 1.5**2)
+    far = 10.4 * 200.0 + 46.8 - 3.0 * dq / (2.0 * math.pi * 200.0**2)
+    assert s["far_field_refined_kpa"] == pytest.approx(far, abs=1e-3)
+    assert 10.4 * 200.0 < s["far_field_default_kpa"] < 10.4 * 200.0 + 46.8
+    rf = ms["refusals"]
+    assert rf["friction angle True (F26)"].startswith("ValueError:")
+    assert rf["friction angle '39' (F26)"].startswith("ValueError:")
+    assert rf["friction angle 90"].startswith("ValueError: friction angle must be in (0, 90)")
+    assert rf["scoured base case"].startswith("ValueError: case must be the unscoured pile")
+
+
+def test_committed_monopile_scour_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_monopile_scour_oracle(data)
+
+
+def test_api_replay_monopile_scour_matches_hand_values():
+    assert_monopile_scour_oracle(builder().calculate())
+
+
+def test_wrong_monopile_scour_value_fails_oracle():
+    data = builder().calculate()
+    data["monopile_scour"]["reese_shen"][0] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_monopile_scour_oracle(data)
+
+
+def test_report_records_revision_k_and_f26():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F26, fixed (revision K).</b>", "Table 4p.", "Table 4q.", "<td>K</td>",
+                   "monopile_scour_lateral"):
+        assert marker in page
