@@ -23,5 +23,10 @@
     "change": "Adds b31_wall_thickness.py: one synthetic pipe compared under B31.1, B31.3, B31.4 and B31.8, checked against hand calculations (H14), with the tie rule for the governing code. Fix F5: an integer too large for a float raised OverflowError in every scalar check of _basis, so in every module of the package; it is now ValueError. Fix F6: a code block of the wrong type, such as a tuple for b31_4, raised AttributeError; it is now refused with ValueError naming the block.",
     "date": "2026-12-25",
     "revision": "E"
+  },
+  {
+    "change": "Adds flange_rating.py and bolting.py: a synthetic two-class rating table worked by hand through interpolation, class selection and the shell test with its 25 psi round-up (H15), and one bolted joint through bolt load, torque, the PCC-1 Appendix O gasket stresses and the BPVC VIII-1 Appendix 2 Wm1 and Wm2 screens, with the 8-bolt tightening passes (H16). Fix F7: a rating-table class key of 150.5, True or -150 was truncated or kept, so a typing error relabelled a rating; it is now refused. Fix F8: a temperature or table value of 10**400 raised OverflowError; it is now ValueError. Fix F9: a class row that is not a mapping raised AttributeError; it is now ValueError. The review of bolting.py found no defect.",
+    "date": "2026-12-25",
+    "revision": "F"
   }
 ]
