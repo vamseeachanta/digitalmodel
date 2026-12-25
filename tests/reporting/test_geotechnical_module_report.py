@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to V (#7103)."""
 
 import hashlib
 import importlib.util
