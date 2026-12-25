@@ -20,30 +20,156 @@ embedment, soil profile and load case with the unfactored bearing and sliding
 utilisations and e/B. No load or material factor is applied: the utilisations
 are against ultimate capacity, not a design check to any code.
 
+Two-way eccentricity: ``moment_other_axis_knm`` (in ``vh_envelope`` and as
+an optional load-case key) is the moment about the other axis. It reduces L
+to L - 2 e_L while ``moment_knm`` reduces B to B - 2 e_B (Meyerhof effective
+area, as in ``mudmat_bearing_capacity``). A load case without the key has
+no moment about the other axis.
+
+Soil from the geotechnical database: :func:`digitalmodel.geotechnical.
+mudmat_soil.mudmat_soil` gives a soil dict for these functions with the
+provenance of each value.
+
+su increasing with depth: a soil dict with ``su_mudline_kpa`` and
+``su_gradient_kpa_per_m`` (undrained) takes the vertical capacity from
+:func:`digitalmodel.geotechnical.mudmat_linear_su.undrained_capacity_linear_su`
+(API RP 2GEO form, skirted base) on the Meyerhof effective area B' x L'. su
+at base level is su_mudline + kappa D; the depth factor uses the average su
+between the seabed and base level, su_mudline + kappa D / 2. The sliding
+resistance is A' su at base level, the limit of that function's inclination
+factor; above it the base slides and no vertical capacity is given (a skirted
+base has no overburden term). An optional ``roughness`` (default 0.67, the
+function's default) is passed on. Such a soil needs no unit weight.
+
+Skirt side resistance (optional): a base with ``skirt_side_resistance: True``
+adds the skirts' resistance Delta H to sliding, in the API RP 2GEO (2011)
+form as implemented in groundhog 0.15.0 (clause locator not established).
+A_h = D x L, the skirt section normal to H (H acts along B). Undrained:
+Delta H = K_ru su_ave A_h, su_ave the average su over the skirt depth, K_ru
+from ``skirt_reaction_coefficient`` (default 4 for full contact; 2 if the
+active side cannot be relied on; 1 to 6 accepted). Drained: Delta H =
+0.5 K_rd gamma' D A_h with K_rd = K_p - 1/K_p, K_p = tan^2(45 + phi/2). The
+base then carries H - Delta H (bearing and base sliding). The default, no
+key, is unchanged.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), two-way eccentricity, torsion,
-soil strength from the geotechnical database, and benchmark comparisons.
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion and benchmark
+comparisons.
 """
 
 from __future__ import annotations
 
 import itertools
 import math
-from typing import Any
+from typing import Any, NamedTuple
 
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
+from digitalmodel.geotechnical.mudmat_linear_su import (
+    REFERENCE as METHOD_LINEAR_SU,
+    undrained_capacity_linear_su,
+)
 
 CASE_KEYS = ("case_id", "geometry", "soil", "load_case", "method")
 METHOD = "DNV-RP-C212 / Brinch Hansen (1970), via mudmat_bearing_capacity"
+SKIRT_REFERENCE = ("API RP 2GEO (2011) skirt sliding form as implemented in groundhog 0.15.0 "
+                   "slidingcapacity_undrained_api / slidingcapacity_drained_api; clause "
+                   "locator not established")
+SKIRT_REACTION_COEFFICIENT = 4.0  # K_ru, full contact (groundhog 0.15.0 default; 2 without active side)
+
+
+class _LinearSuCapacity(NamedTuple):
+    vertical_capacity_kn: float
+    sliding_capacity_kn: float
+    notes: tuple[str, ...]
+
+
+def _is_linear_su(soil: dict[str, Any]) -> bool:
+    return "su_gradient_kpa_per_m" in soil
+
+
+def _method(soil: dict[str, Any]) -> str:
+    return METHOD_LINEAR_SU if _is_linear_su(soil) else METHOD
+
+
+def _linear_su_capacity(base, soil, vertical: float, horizontal: float, moment: float,
+                        moment_other: float) -> _LinearSuCapacity:
+    if soil.get("condition") != "undrained":
+        raise ValueError("su_gradient_kpa_per_m needs condition 'undrained'")
+    depth = base["embedment_depth_m"]
+    su_mudline, kappa = soil["su_mudline_kpa"], soil["su_gradient_kpa_per_m"]
+    for name, value in (("su_mudline_kpa", su_mudline), ("su_gradient_kpa_per_m", kappa)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be a finite number >= 0")
+    if not vertical > 0:
+        raise ValueError("vertical_load_kn must be positive")
+    b_eff = base["width_b_m"] - 2.0 * abs(moment) / vertical
+    l_eff = base["length_l_m"] - 2.0 * abs(moment_other) / vertical
+    if b_eff <= 0.0 or l_eff <= 0.0:
+        axis = "B" if b_eff <= 0.0 else "L"
+        raise ValueError(
+            f"load eccentricity falls outside the base ({axis} - 2e <= 0): foundation overturns")
+    su_base = su_mudline + kappa * depth
+    sliding = b_eff * l_eff * su_base
+    notes = ["su increasing with depth: API RP 2GEO linear-su form on the effective area"]
+    if horizontal > sliding:
+        notes.append("horizontal load exceeds A' su_base: the base slides and no "
+                     "vertical capacity is given")
+        return _LinearSuCapacity(0.0, sliding, tuple(notes))
+    small, large = sorted((b_eff, l_eff))
+    result = undrained_capacity_linear_su(
+        effective_width_m=small, effective_length_m=large, su_base_kpa=su_base,
+        su_gradient_kpa_per_m=kappa,
+        su_above_base_kpa=su_mudline + 0.5 * kappa * depth if depth > 0 else None,
+        base_depth_m=depth, roughness=soil.get("roughness", 0.67),
+        horizontal_load_kn=horizontal)
+    return _LinearSuCapacity(result["vertical_capacity_kn"], sliding,
+                             tuple(notes + result["notes"]))
+
+
+def _skirt_side_resistance(base: dict[str, Any], soil: dict[str, Any]) -> float:
+    """Delta H of the skirts normal to H (along B), A_h = D x L; 0 if not asked for."""
+    if not base.get("skirt_side_resistance"):
+        return 0.0
+    depth, length = base["embedment_depth_m"], base["length_l_m"]
+    area_h = depth * length
+    if soil.get("condition") == "undrained":
+        k_ru = base.get("skirt_reaction_coefficient", SKIRT_REACTION_COEFFICIENT)
+        if isinstance(k_ru, bool) or not isinstance(k_ru, (int, float)) \
+                or not 1.0 <= k_ru <= 6.0:
+            raise ValueError("skirt_reaction_coefficient must be a number from 1 to 6")
+        if _is_linear_su(soil):
+            su_ave = soil["su_mudline_kpa"] + 0.5 * soil["su_gradient_kpa_per_m"] * depth
+        else:
+            su_ave = soil["undrained_shear_strength_kpa"]
+        return k_ru * su_ave * area_h
+    k_p = math.tan(math.radians(45.0 + 0.5 * soil["friction_angle_deg"])) ** 2
+    return 0.5 * (k_p - 1.0 / k_p) * soil["submerged_unit_weight_kn_m3"] * depth * area_h
 
 
 def _capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float, horizontal: float,
-              moment: float):
+              moment: float, moment_other: float = 0.0):
+    skirt = _skirt_side_resistance(base, soil)
+    if skirt > 0.0:
+        inner = _base_capacity(base, soil, vertical, max(horizontal - skirt, 0.0), moment,
+                               moment_other)
+        note = (f"skirt side resistance {skirt:.1f} kN added to sliding; the base carries "
+                f"H - {skirt:.1f} kN ({SKIRT_REFERENCE})")
+        return _LinearSuCapacity(inner.vertical_capacity_kn, inner.sliding_capacity_kn + skirt,
+                                 (*inner.notes, note))
+    return _base_capacity(base, soil, vertical, horizontal, moment, moment_other)
+
+
+def _base_capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float,
+                   horizontal: float, moment: float, moment_other: float = 0.0):
+    if _is_linear_su(soil):
+        return _linear_su_capacity(base, soil, vertical, horizontal, moment, moment_other)
     return mudmat_bearing_capacity(
         width_b_m=base["width_b_m"], length_l_m=base["length_l_m"],
         embedment_depth_m=base["embedment_depth_m"], condition=soil["condition"],
         submerged_unit_weight_kn_m3=soil["submerged_unit_weight_kn_m3"],
         vertical_load_kn=vertical, moment_knm=moment, horizontal_load_kn=horizontal,
+        moment_other_axis_knm=moment_other,
         undrained_shear_strength_kpa=soil.get("undrained_shear_strength_kpa"),
         friction_angle_deg=soil.get("friction_angle_deg"),
         effective_cohesion_kpa=soil.get("effective_cohesion_kpa", 0.0),
@@ -51,9 +177,10 @@ def _capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float, horiz
     )
 
 
-def _feasible(base, soil, vertical: float, horizontal: float, moment: float) -> bool:
+def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
+              moment_other: float = 0.0) -> bool:
     try:
-        result = _capacity(base, soil, vertical, horizontal, moment)
+        result = _capacity(base, soil, vertical, horizontal, moment, moment_other)
     except ValueError:
         return False  # eccentricity outside the base: overturning
     return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
@@ -75,23 +202,24 @@ def _vertical_upper_bound(base, soil) -> float:
     return 1.5 * _capacity(base, soil, 1.0, 0.0, 0.0).vertical_capacity_kn
 
 
-def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int) -> float | None:
+def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int,
+           moment_other: float = 0.0) -> float | None:
     step = v_upper / grid
     last = None
     for index in range(1, grid + 1):
-        if _feasible(base, soil, index * step, horizontal, moment):
+        if _feasible(base, soil, index * step, horizontal, moment, moment_other):
             last = index
     if last is None:
         return None
     if last == grid:
         raise ValueError("envelope exceeds the vertical upper bound; widen it")
-    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment),
+    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
                    last * step, (last + 1) * step)
 
 
 def vh_envelope(
     base: dict[str, Any], soil: dict[str, Any], *, moment_knm: float = 0.0,
-    n_points: int = 11, grid: int = 400,
+    n_points: int = 11, grid: int = 400, moment_other_axis_knm: float = 0.0,
 ) -> list[dict[str, float]]:
     """Upper branch V_max(H) of the failure envelope at one moment.
 
@@ -101,6 +229,8 @@ def vh_envelope(
             and undrained_shear_strength_kpa or friction_angle_deg (optional
             effective_cohesion_kpa, interface_friction_angle_deg).
         moment_knm: Moment at base level (kNm), eccentricity on B.
+        moment_other_axis_knm: Moment about the other axis (kNm), eccentricity
+            on L (two-way eccentricity). Default 0.
         n_points: Points from H = 0 to the largest H carried.
 
     Returns:
@@ -110,19 +240,25 @@ def vh_envelope(
         raise ValueError("n_points must be an integer >= 2")
     if not math.isfinite(moment_knm):
         raise ValueError("moment_knm must be finite")
+    if not math.isfinite(moment_other_axis_knm):
+        raise ValueError("moment_other_axis_knm must be finite")
+    other = moment_other_axis_knm
+
+    def v_max(horizontal: float) -> float | None:
+        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other)
+
     v_upper = _vertical_upper_bound(base, soil)
-    if _v_max(base, soil, 0.0, moment_knm, v_upper, grid) is None:
+    if v_max(0.0) is None:
         raise ValueError("no vertical load is carried at this moment: the base overturns")
     h_upper = _capacity(base, soil, v_upper, 0.0, 0.0).sliding_capacity_kn
-    if _v_max(base, soil, h_upper, moment_knm, v_upper, grid) is not None:
+    if v_max(h_upper) is not None:
         h_max = h_upper
     else:
-        h_max = _bisect(lambda h: _v_max(base, soil, h, moment_knm, v_upper, grid) is not None,
-                        0.0, h_upper, iterations=40)
+        h_max = _bisect(lambda h: v_max(h) is not None, 0.0, h_upper, iterations=40)
     points = []
     for index in range(n_points):
         horizontal = h_max * index / (n_points - 1)
-        vertical = _v_max(base, soil, horizontal, moment_knm, v_upper, grid)
+        vertical = v_max(horizontal)
         points.append({"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0})
     return points
 
@@ -142,10 +278,12 @@ def _positive(name: str, values: Any, *, allow_zero: bool = False) -> list[float
 def expand_cases(
     *, widths_m: Any, lengths_m: Any, embedments_m: Any,
     soil_profiles: list[dict[str, Any]], load_cases: list[dict[str, Any]],
+    skirt_side_resistance: bool = False,
 ) -> list[dict[str, Any]]:
     """Expand base sizes, embedments, soils and loads into solver-neutral specs.
 
     Combinations with width greater than length are skipped (B <= L).
+    ``skirt_side_resistance=True`` sets that key in every case's geometry.
     """
     widths = _positive("widths_m", widths_m)
     lengths = _positive("lengths_m", lengths_m)
@@ -157,6 +295,8 @@ def expand_cases(
         _positive("horizontal_kn", [load["horizontal_kn"]], allow_zero=True)
         if not math.isfinite(load["moment_knm"]):
             raise ValueError("moment_knm must be finite")
+        if not math.isfinite(load.get("moment_other_axis_knm", 0.0)):
+            raise ValueError("moment_other_axis_knm must be finite")
     cases = []
     for width, length, depth, soil, load in itertools.product(
             widths, lengths, embedments, soil_profiles, load_cases):
@@ -164,27 +304,32 @@ def expand_cases(
             continue
         cases.append({
             "case_id": f"b{width:g}-l{length:g}-d{depth:g}-{soil['name']}-{load['name']}",
-            "geometry": {"width_b_m": width, "length_l_m": length, "embedment_depth_m": depth},
+            "geometry": {"width_b_m": width, "length_l_m": length, "embedment_depth_m": depth,
+                         **({"skirt_side_resistance": True} if skirt_side_resistance else {})},
             "soil": dict(soil),
             "load_case": dict(load),
-            "method": METHOD,
+            "method": _method(soil),
         })
     return cases
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
-    """Unfactored bearing and sliding utilisations and e/B of one case."""
+    """Unfactored bearing and sliding utilisations, e/B and e_L/L of one case."""
     base, soil, load = case["geometry"], case["soil"], case["load_case"]
     vertical, horizontal, moment = load["vertical_kn"], load["horizontal_kn"], load["moment_knm"]
-    ratio = abs(moment) / vertical / base["width_b_m"]
-    out = {"case_id": case["case_id"], "eccentricity_ratio": ratio, "method": case["method"]}
+    other = load.get("moment_other_axis_knm", 0.0)
+    out = {"case_id": case["case_id"],
+           "eccentricity_ratio": abs(moment) / vertical / base["width_b_m"],
+           "eccentricity_ratio_l": abs(other) / vertical / base["length_l_m"],
+           "method": case["method"]}
     try:
-        result = _capacity(base, soil, vertical, horizontal, moment)
+        result = _capacity(base, soil, vertical, horizontal, moment, other)
     except ValueError as exc:
         if "overturn" not in str(exc):
             raise
+        axis = "L" if "(L - 2e" in str(exc) else "B"
         return {**out, "bearing_utilisation": math.inf, "sliding_utilisation": math.nan,
-                "status": "fail", "governing": "overturning: B - 2e <= 0"}
+                "status": "fail", "governing": f"overturning: {axis} - 2e <= 0"}
     bearing = vertical / result.vertical_capacity_kn if result.vertical_capacity_kn > 0 else math.inf
     sliding = horizontal / result.sliding_capacity_kn if result.sliding_capacity_kn > 0 else math.inf
     governing = "bearing" if bearing >= sliding else "sliding"

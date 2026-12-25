@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "database": "umbilicals",
+  "units": {
+    "outer_diameter_m": "m",
+    "mass_per_length_kg_m": "kg/m (mass in air)",
+    "bending_stiffness_n_m2": "N m^2",
+    "axial_stiffness_n": "N",
+    "torsional_stiffness_n_m2": "N m^2 (null where the model leaves torsion out, GJ = 0)",
+    "minimum_bend_radius_m": "m",
+    "normal_added_mass_coefficient": "-",
+    "normal_drag_coefficient": "-",
+    "axial_drag_coefficient": "-",
+    "water_depth_m": "m",
+    "seawater_density_kg_m3": "kg/m^3",
+    "sections.length_m": "m"
+  },
+  "line_types": [
+    {
+      "id": "a03-umbilical",
+      "status": "cited",
+      "citation_id": "orcina-a03",
+      "source_line_type": "Umbilicals",
+      "role": "bare_umbilical",
+      "outer_diameter_m": 0.263,
+      "mass_per_length_kg_m": 110.64,
+      "bending_stiffness_n_m2": 30000.0,
+      "axial_stiffness_n": 35000000.0,
+      "torsional_stiffness_n_m2": 80000.0,
+      "minimum_bend_radius_m": null,
+      "normal_added_mass_coefficient": 1,
+      "normal_drag_coefficient": null,
+      "axial_drag_coefficient": 0.008
+    },
+    {
+      "id": "a04-umbilical",
+      "status": "cited",
+      "citation_id": "orcina-a04",
+      "source_line_type": "Umbilical",
+      "role": "bare_umbilical",
+      "outer_diameter_m": 0.248,
+      "mass_per_length_kg_m": 110.7072,
+      "bending_stiffness_n_m2": 45758.976,
+      "axial_stiffness_n": 357120000.0,
+      "torsional_stiffness_n_m2": null,
+      "minimum_bend_radius_m": 3.29999995231628,
+      "normal_added_mass_coefficient": 1,
+      "normal_drag_coefficient": null,
+      "axial_drag_coefficient": 0.008
+    },
+    {
+      "id": "a04-umbilical-buoyancy",
+      "status": "cited",
+      "citation_id": "orcina-a04",
+      "source_line_type": "Umb+Buoys",
+      "role": "buoyancy_section",
+      "outer_diameter_m": 0.584970084705192,
+      "mass_per_length_kg_m": 209.303974223217,
+      "bending_stiffness_n_m2": 45758.976,
+      "axial_stiffness_n": 357120000.0,
+      "torsional_stiffness_n_m2": null,
+      "minimum_bend_radius_m": 3.29999995231628,
+      "normal_added_mass_coefficient": 0.556167626172594,
+      "normal_drag_coefficient": null,
+      "axial_drag_coefficient": 0.207241935483871
+    },
+    {
+      "id": "c03-umbilical",
+      "status": "cited",
+      "citation_id": "orcina-c03",
+      "source_line_type": "Umbilical",
+      "role": "bare_umbilical",
+      "outer_diameter_m": 0.248,
+      "mass_per_length_kg_m": 159.2,
+      "bending_stiffness_n_m2": 64900.0,
+      "axial_stiffness_n": 217000000.0,
+      "torsional_stiffness_n_m2": null,
+      "minimum_bend_radius_m": 3.299999952316284,
+      "normal_added_mass_coefficient": 0.8,
+      "normal_drag_coefficient": 0.65,
+      "axial_drag_coefficient": 0
+    },
+    {
+      "id": "c03-umbilical-buoyancy",
+      "status": "cited",
+      "citation_id": "orcina-c03",
+      "source_line_type": "Umb+Buoys",
+      "role": "buoyancy_section",
+      "outer_diameter_m": 0.8038,
+      "mass_per_length_kg_m": 364.0,
+      "bending_stiffness_n_m2": 64900.0,
+      "axial_stiffness_n": 217000000.0,
+      "torsional_stiffness_n_m2": null,
+      "minimum_bend_radius_m": 3.299999952316284,
+      "normal_added_mass_coefficient": 0.89,
+      "normal_drag_coefficient": 0.73,
+      "axial_drag_coefficient": 0.41
+    }
+  ],
+  "configurations": [
+    {
+      "id": "a03-control-n",
+      "status": "cited",
+      "citation_id": "orcina-a03",
+      "source_line": "Control N",
+      "configuration": "jumper",
+      "water_depth_m": 1350,
+      "seawater_density_kg_m3": 1025.0,
+      "end_a": "FPSO",
+      "end_b": "Top Can",
+      "sections": [
+        {
+          "line_type_id": "a03-umbilical",
+          "length_m": 3
+        },
+        {
+          "line_type_id": "a03-umbilical",
+          "length_m": 7
+        },
+        {
+          "line_type_id": "a03-umbilical",
+          "length_m": 250
+        },
+        {
+          "line_type_id": "a03-umbilical",
+          "length_m": 10
+        }
+      ]
+    },
+    {
+      "id": "a04-umb",
+      "status": "cited",
+      "citation_id": "orcina-a04",
+      "source_line": "Umb",
+      "configuration": "lazy_wave",
+      "water_depth_m": 200,
+      "seawater_density_kg_m3": 1025.0,
+      "end_a": "Turret",
+      "end_b": "Anchored",
+      "sections": [
+        {
+          "line_type_id": "a04-umbilical",
+          "length_m": 95
+        },
+        {
+          "line_type_id": "a04-umbilical-buoyancy",
+          "length_m": 65
+        },
+        {
+          "line_type_id": "a04-umbilical",
+          "length_m": 100
+        }
+      ]
+    },
+    {
+      "id": "c03-umb-1",
+      "status": "cited",
+      "citation_id": "orcina-c03",
+      "source_line": "Umb 1",
+      "configuration": "lazy_wave",
+      "water_depth_m": 80,
+      "seawater_density_kg_m3": 1025.0,
+      "end_a": "Turret buoy",
+      "end_b": "Anchored",
+      "sections": [
+        {
+          "line_type_id": "c03-umbilical",
+          "length_m": 97.5
+        },
+        {
+          "line_type_id": "c03-umbilical-buoyancy",
+          "length_m": 65.7
+        },
+        {
+          "line_type_id": "c03-umbilical-buoyancy",
+          "length_m": 10
+        },
+        {
+          "line_type_id": "c03-umbilical",
+          "length_m": 3.1
+        },
+        {
+          "line_type_id": "c03-umbilical",
+          "length_m": 36.2
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,10 @@ The [module report](index.html) reviews the core of `src/digitalmodel/hull_wasta
 hand, the governing decision and a measured-thickness sweep. Revision B adds the
 pitting-intensity screen (`pitting.py`) worked by hand on four 20-cell grids.
 Revision C adds the unstiffened plate buckling path of `buckling.py` worked by
-hand. It records five open findings and no status-changing defect.
+hand. Revision D adds the CSV reader (`tm_csv.py`) and fixes finding F6 (IDs
+with surrounding whitespace). Revision E works the hull-girder global check
+(`global_screen`) by hand on a three-member section. It records six open
+findings and one fixed.
 
 Rebuild from the repository root:
 

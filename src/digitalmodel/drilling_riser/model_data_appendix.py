@@ -23,6 +23,7 @@ from fractions import Fraction
 from digitalmodel.common import validate
 from digitalmodel.drilling_riser.model_appendix_lumped import (
     LumpedBodySnapshot, lumped_body_table)
+from digitalmodel.drilling_riser.model_appendix_refinement import refinement_screen
 
 
 MORISON_SOURCE = (
@@ -52,6 +53,10 @@ TRANSITION_FIELDS = (
     "stress_od_m", "stress_id_m", "section_modulus_m3", "ei_n_m2", "ea_n",
     "hydrodynamic_diameter_m", "dry_mass_kg_m", "added_mass_kg_m", "ca_d2_m2",
 )
+# Software budget, not an engineering limit: node lists longer than this are
+# NOT_EVALUATED (counts are still reported) so a tiny segment cannot exhaust
+# memory or bloat the JSON.
+MAX_LISTED_NODES = 100_000
 
 
 @dataclass(frozen=True)
@@ -233,12 +238,49 @@ def _discretisation_table(sections, digest):
             "status": "CALCULATED" if ratio is not None else "NOT_EVALUATED"})
     counts = [row["segment_count"] for row in rows]
     total = None if None in counts else sum(counts) + 1
+    line = _node_positions(rows, total)
     return {"caption": f"Discretisation; model SHA-256 {digest}",
             "units": {"length_m": "m", "segment_length_m": "m",
-                      "segment_count": "1", "node_count": "1", "ratio": "1"},
+                      "segment_count": "1", "node_count": "1", "ratio": "1",
+                      "node_arc_length_from_line_top_m": "m"},
             "rows": rows, "interfaces": interfaces,
             "line_node_count": total,
-            "line_node_status": "NOT_EVALUATED" if total is None else "CALCULATED"}
+            "line_node_status": "NOT_EVALUATED" if total is None else "CALCULATED",
+            "line_node_arc_length_from_line_top_m": line,
+            "line_node_position_status":
+                "NOT_EVALUATED" if line is None else "CALCULATED"}
+
+
+def _node_positions(rows, total):
+    """C.5 node positions as arc length from the line top (m), in place.
+
+    s = (sum of length_m above) + k * segment_length_m, k = 0..segment_count,
+    worked exactly on each value's decimal text, then rounded once to float.
+    A component is NOT_EVALUATED if its count is unresolved, any length above
+    is missing, or the line exceeds MAX_LISTED_NODES. Shared nodes appear once
+    in the returned line list, which is None unless every component resolves.
+    """
+    start, line = Fraction(0), [] if total is not None else None
+    for row in rows:
+        count, reason = row["segment_count"], None
+        if start is None:
+            reason = "a length_m above this component is missing"
+        elif count is None:
+            reason = "segment count is NOT_EVALUATED"
+        elif count + 1 > MAX_LISTED_NODES or (
+                total is not None and total > MAX_LISTED_NODES):
+            reason = f"node list exceeds the {MAX_LISTED_NODES}-node budget"
+        positions = None
+        if reason is None:
+            step = Fraction(str(row["segment_length_m"]))
+            positions = [float(start + k * step) for k in range(count + 1)]
+            if line is not None:
+                line.extend(positions[1:] if line else positions)
+        row["node_arc_length_from_line_top_m"] = positions
+        row["node_position_reason"] = reason
+        length = row["length_m"]
+        start = None if start is None or length is None else start + Fraction(str(length))
+    return line if line is not None and len(line) == total else None
 
 
 def _step_profile(merged, transitions, digest):
@@ -397,6 +439,7 @@ def build_appendix(
     screening_limits: Mapping[str, float] | None = None,
     design_basis: Mapping[str, Mapping[str, Mapping[str, float | str | None]]] | None = None,
     lumped_bodies: Sequence[LumpedBodySnapshot] | None = None,
+    discretisation_rules: Mapping[str, object] | None = None,
 ) -> dict:
     """Return C.1-C.3, C.5, optional C.6 and Figure C-1 data as strict JSON.
 
@@ -416,6 +459,11 @@ def build_appendix(
 
     Optional lumped_bodies adds C.3 "lumped_bodies" rows (see
     model_appendix_lumped.LumpedBodySnapshot); None omits them.
+
+    Optional discretisation_rules adds C.5 "refinement": caller-stated target
+    segment lengths per component_id and a maximum adjacent segment-length
+    step factor, with their source (see model_appendix_refinement); None
+    omits them.
     """
     limits = dict(screening_limits or {})
     _validate_inputs(model_bytes, water_density_kg_m3, water_density_source, limits)
@@ -427,6 +475,9 @@ def build_appendix(
     transitions = [_transition(a, b, limits) for a, b in zip(merged, merged[1:])]
     tables = _tables(sections, transitions, loading, digest)
     tables["C.5"] = _discretisation_table(sections, digest)
+    if discretisation_rules is not None:
+        tables["C.5"]["refinement"] = refinement_screen(
+            tables["C.5"]["rows"], discretisation_rules, digest)
     if lumped_bodies is not None:
         tables["C.3"]["lumped_bodies"] = lumped_body_table(
             lumped_bodies, digest, water_density_kg_m3,
@@ -446,7 +497,8 @@ def build_appendix(
             "Axial loading, non-circular or partially submerged components",
             *(["Lumped bodies (C.3)"] if lumped_bodies is None else []),
             "Special components (C.4)",
-            "Node positions and target-segment rules (C.5 uses supplied lengths)",
+            *(["Target-segment rules (C.5 uses supplied segment lengths)"]
+              if discretisation_rules is None else []),
             *(["Shared model-to-basis reconciliation (C.6)"]
               if design_basis is None else []),
             "Step-profile figure rendering (Figure C-1 data are returned)",

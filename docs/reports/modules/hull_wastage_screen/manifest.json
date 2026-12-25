@@ -1,25 +1,28 @@
 {
   "artifacts": {
-    "README.md": "93985af7959ed799fca247e941296458b25ee71c7dfb6d3647dcec2cd86465be",
-    "changes.json": "8850a0de0eb977e78a251f9ca80a6e396ae23b935831e5646b6f8c5787c2b969",
-    "index.html": "09ac1d6ee07840602a8b4da0e6e32c410821a2edba0819752bdcc0e251fe2f36",
-    "results.json": "beb3e2362a34ad1b7e4259abeae806daf6b11cd744bbd6bf82d6eee57275b37e"
+    "README.md": "a1573e44dbb3e3bf79fe3b464d060a02aca4b00b4c435c6d0f963da7fb6256ad",
+    "changes.json": "8b684a015d652f532fe81280b2a2403fc8568761996c92aa4526bcbb1ead97a1",
+    "index.html": "53f38c694bd4c7e5d5fceabfdb6c5d4fc6fdc60eef3bb9beecf20bd14a4357fe",
+    "results.json": "9dc8b972163caa1806149448b50052f3e49b067e1bc302f2e377fd170e20d7bd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_hull_wastage_screen_module_report.py": "41c9b5b0e0b1e7556ab89db9a307ca7bcaa673e79cfc95277bfb8aa949890028",
+    "scripts/reports/build_hull_wastage_screen_module_report.py": "3526e074ceb9722bb4fd121fdc4529afa01f50b91135c97fba2c043c777fbcb7",
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",
     "src/digitalmodel/hull_wastage_screen/buckling.py": "11a364ba921e18e90d68789205dbe6ce80d035c60fe034c89420d28256084d3c",
     "src/digitalmodel/hull_wastage_screen/pitting.py": "46a1541bdfef5455bc0f7c83424e584ed816ff005eef3322734ec8dcd1709b9c",
-    "src/digitalmodel/hull_wastage_screen/screen.py": "2c811b9c7e33009e84f85c1113e7cf3b12c5d64e133c82b5419a29337d3d563a",
+    "src/digitalmodel/hull_wastage_screen/screen.py": "5431e182265512cdd2cb4367c94633fb00c50127f70c2653df3875489cc2098e",
+    "src/digitalmodel/hull_wastage_screen/tm_csv.py": "97ce1f8584ca312ad24a6e47c8597e02c56e37ed00bdd8e9748a5b780e18e0ae",
+    "src/digitalmodel/naval_architecture/hull_girder_screening.py": "fcf952171b35344e5ce35c038bdfd165bba45a541bae189ec1f80ba4db6bfef8",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
     "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "20d3286c773ed735b955359295122f2ff18dfbf5cb1a58bcdaa435c322065062",
     "tests/asset_integrity/hull_wastage_screen/test_screen.py": "34be1988210c01f62af3f2a34dc711d9cbc4275c2cad181cd2337d612770b9cc",
-    "tests/reporting/test_hull_wastage_screen_module_report.py": "89c5b28e6ad43f3db60c901362164fd7e376868e3856312bc6cfb3e9ed88a250"
+    "tests/asset_integrity/hull_wastage_screen/test_tm_csv.py": "1b231f854eb0118b19c01cfe2ea06a47ec7de4f3e70835c012d243bfdbecb767",
+    "tests/reporting/test_hull_wastage_screen_module_report.py": "b37362b26a1f04cb05851c8938780543a8167b91914366f9922bb3b389214523"
   }
 }

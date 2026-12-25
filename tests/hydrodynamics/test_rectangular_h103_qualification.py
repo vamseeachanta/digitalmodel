@@ -13,6 +13,7 @@ import pytest
 
 from digitalmodel.hydrodynamics.rectangular_h103_qualification import (
     FiniteLookupDomain,
+    SuppliedFlowRange,
     beyond_table_sensitivity,
     flow_numbers,
     qualify_rectangular_h103,
@@ -452,3 +453,179 @@ def test_every_dimension_refuses_non_real_scalars(field, invalid):
     inputs[field] = invalid
     with pytest.raises((TypeError, ValueError), match=field):
         qualify_rectangular_h103(**inputs)
+
+
+def test_supplied_flow_ranges_hand_calculation():
+    """Synthetic U=2, D=0.5, nu=0.000002, T=3 gives Re=500000, KC=12.
+
+    Re range [100000, 400000] excludes 500000; KC range [10, 20] holds 12.
+    Both ranges are synthetic arithmetic limits, not published thresholds.
+    """
+    result = flow_numbers(
+        speed_m_s=2,
+        characteristic_length_m=0.5,
+        kinematic_viscosity_m2_s=0.000002,
+        period_s=3,
+        reynolds_range=SuppliedFlowRange(100000, 400000, SYNTHETIC),
+        kc_range=SuppliedFlowRange(10, 20, SYNTHETIC),
+    )
+    assert result["reynolds_range_status"] == "OUTSIDE_SUPPLIED_RANGE"
+    assert result["kc_range_status"] == "WITHIN_SUPPLIED_RANGE"
+    assert result["range_sources"] == {"reynolds": SYNTHETIC, "kc": SYNTHETIC}
+    assert result["status"] == "NOT_EVALUATED"
+    assert "unverified" in result["limitation"]
+
+
+def test_flow_ranges_absent_or_number_missing_stay_not_evaluated():
+    """No range, or a range without the number it bounds, is not evaluated."""
+    plain = flow_numbers(speed_m_s=1, characteristic_length_m=1)
+    assert plain["reynolds_range_status"] == "NOT_EVALUATED"
+    assert plain["kc_range_status"] == "NOT_EVALUATED"
+    assert plain["range_sources"] == {"reynolds": None, "kc": None}
+    assert plain["limitation"] == (
+        "No geometry-specific Reynolds or oscillatory-flow limits supplied"
+    )
+    ranged = flow_numbers(
+        speed_m_s=1,
+        characteristic_length_m=1,
+        reynolds_range=SuppliedFlowRange(0, 1, SYNTHETIC),
+        kc_range=SuppliedFlowRange(0, 1, SYNTHETIC),
+    )
+    assert ranged["reynolds_range_status"] == "NOT_EVALUATED"
+    assert ranged["kc_range_status"] == "NOT_EVALUATED"
+
+
+def test_flow_range_edges_built_from_decimal_inputs_count_as_inside():
+    """KC = 0.1*3/0.1 is 2.9999999999999996 in floats; on edge 3 it is inside.
+
+    The lower edge 0 admits KC=0 at zero speed; just past an edge is outside.
+    """
+    kc = flow_numbers(speed_m_s=0.1, characteristic_length_m=0.1, period_s=3)
+    assert kc["keulegan_carpenter_number"] != 3
+    for edges in ((3, 5), (1, 3)):
+        r = flow_numbers(
+            speed_m_s=0.1,
+            characteristic_length_m=0.1,
+            period_s=3,
+            kc_range=SuppliedFlowRange(*edges, SYNTHETIC),
+        )
+        assert r["kc_range_status"] == "WITHIN_SUPPLIED_RANGE"
+    still = flow_numbers(
+        speed_m_s=0,
+        characteristic_length_m=1,
+        period_s=1,
+        kc_range=SuppliedFlowRange(0, 1, SYNTHETIC),
+    )
+    assert still["kc_range_status"] == "WITHIN_SUPPLIED_RANGE"
+    rng = SuppliedFlowRange(np.int32(1), np.int32(3), SYNTHETIC)
+    assert rng.coverage(3.000001) == "OUTSIDE_SUPPLIED_RANGE"
+    assert rng.coverage(0.999999) == "OUTSIDE_SUPPLIED_RANGE"
+
+
+@pytest.mark.parametrize(
+    "lower,upper,source,error",
+    [
+        (-1, 2, SYNTHETIC, ValueError),
+        (0, 0, SYNTHETIC, ValueError),
+        (3, 2, SYNTHETIC, ValueError),
+        (math.nan, 2, SYNTHETIC, ValueError),
+        (0, math.inf, SYNTHETIC, ValueError),
+        (True, 2, SYNTHETIC, TypeError),
+        (np.bool_(False), 2, SYNTHETIC, TypeError),
+        (None, 2, SYNTHETIC, TypeError),
+        (1j, 2, SYNTHETIC, TypeError),
+        ("1", 2, SYNTHETIC, TypeError),
+        (datetime.timedelta(1), 2, SYNTHETIC, TypeError),
+        (np.ma.masked, 2, SYNTHETIC, TypeError),
+        (0, 2, " ", ValueError),
+        (0, 2, None, ValueError),
+    ],
+)
+def test_supplied_flow_range_refuses_invalid_bounds(lower, upper, source, error):
+    with pytest.raises(error):
+        SuppliedFlowRange(lower, upper, source)
+
+
+@pytest.mark.parametrize("invalid", [-1, math.nan, True, None, "1", 1j])
+def test_supplied_flow_range_coverage_refuses_invalid_values(invalid):
+    with pytest.raises((TypeError, ValueError), match="value"):
+        SuppliedFlowRange(0, 1, SYNTHETIC).coverage(invalid)
+
+
+@pytest.mark.parametrize("bad", [(0, 1), FiniteLookupDomain(1, 2, "x"), "range"])
+def test_flow_numbers_refuses_non_range_limits(bad):
+    with pytest.raises(TypeError, match="kc_range"):
+        flow_numbers(speed_m_s=1, characteristic_length_m=1, kc_range=bad)
+
+
+def _heave_factor(a, b, c):
+    """Independent restatement: lambda = sqrt(ab)/(c + sqrt(ab))."""
+    lam = math.sqrt(a * b) / (c + math.sqrt(a * b))
+    return lam, 1 + math.sqrt((1 - lam**2) / (2 * (1 + lam**2)))
+
+
+def test_heave_correction_hand_calculation_and_axis_roles():
+    """For L=8, W=2, H=1 m the sorted faces are (1,2,8), (1,8,2), (2,8,1).
+
+    z: lambda = 4/5 = 0.8, factor = 1 + sqrt(0.36/3.28) = 1.331295...
+    y: lambda = sqrt(8)/(2+sqrt(8)) = 0.585786..., factor = 1.4945...
+    x: lambda = sqrt(2)/(8+sqrt(2)) = 0.150221..., factor = 1.6913...
+    Only z is the heave axis the correction was written for; x and y are
+    the legacy permutation, reported as unqualified.
+    """
+    axes = qualify_rectangular_h103(length_m=8, width_m=2, height_m=1)["axes"]
+    assert axes["z"]["heave_lambda"] == pytest.approx(0.8)
+    assert axes["z"]["heave_correction_factor"] == pytest.approx(
+        1 + math.sqrt(0.36 / 3.28)
+    )
+    for axis, face in (("x", (1, 2, 8)), ("y", (1, 8, 2)), ("z", (2, 8, 1))):
+        lam, factor = _heave_factor(*face)
+        row = axes[axis]
+        assert row["heave_lambda"] == pytest.approx(lam)
+        assert row["heave_correction_factor"] == pytest.approx(factor)
+        assert row["heave_correction_increase"] == pytest.approx(factor - 1)
+    assert axes["z"]["heave_correction_axis_role"] == "HEAVE_SOURCE_AXIS"
+    assert axes["z"]["heave_correction_applicability"] == "NOT_EVALUATED"
+    for axis in "xy":
+        assert axes[axis]["heave_correction_axis_role"] == "HORIZONTAL_PERMUTATION"
+        assert axes[axis]["heave_correction_applicability"] == "UNQUALIFIED"
+
+
+def test_heave_correction_cube_and_limits():
+    """Cube: lambda = 1/2 exactly, factor = 1 + sqrt(0.3) on every axis.
+
+    lambda lies in (0, 1), so the factor lies in (1, 1 + sqrt(1/2)): a thin
+    face (c -> 0) tends to 1, slowly (as sqrt(c)), a slender body (c -> inf) to 1.7071...
+    """
+    for row in qualify_rectangular_h103(length_m=1, width_m=1, height_m=1)[
+        "axes"
+    ].values():
+        assert row["heave_lambda"] == 0.5
+        assert row["heave_correction_factor"] == pytest.approx(1 + math.sqrt(0.3))
+        assert row["heave_correction_bounds"] == (1.0, 1 + math.sqrt(0.5))
+    thin = qualify_rectangular_h103(length_m=1, width_m=1, height_m=1e-9)["axes"]
+    slender = qualify_rectangular_h103(length_m=1, width_m=1, height_m=1e9)["axes"]
+    # c = 1e-9: 1 - lambda^2 ~ 2e-9 and 1 + lambda^2 ~ 2, so factor ~ 1 + sqrt(5e-10).
+    assert thin["z"]["heave_correction_factor"] == pytest.approx(
+        1 + math.sqrt(5e-10), rel=1e-9
+    )
+    assert slender["z"]["heave_correction_factor"] == pytest.approx(
+        1 + math.sqrt(0.5), abs=1e-6
+    )
+    for row in (*thin.values(), *slender.values()):
+        low, high = row["heave_correction_bounds"]
+        assert low <= row["heave_correction_factor"] <= high
+
+
+def test_heave_correction_numpy_integer_dimensions():
+    """int32 millimetres converted to metres give the Python-float factor."""
+    typed = qualify_rectangular_h103(
+        length_m=np.int32(8000) / np.int32(1000),
+        width_m=np.int32(2),
+        height_m=np.int64(1),
+    )["axes"]
+    plain = qualify_rectangular_h103(length_m=8.0, width_m=2.0, height_m=1.0)["axes"]
+    for axis in "xyz":
+        assert typed[axis]["heave_correction_factor"] == pytest.approx(
+            plain[axis]["heave_correction_factor"], rel=1e-12
+        )
