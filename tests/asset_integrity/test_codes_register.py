@@ -87,3 +87,15 @@ def test_rp_2rd_edition_prose_matches_the_1998_label():
     assert "the register's RP year remains unverified" not in audit_text
     assert ("the implementation is not yet compared with the register's "
             "1998 document") in audit_text
+
+
+def test_sensitivity_map_riser_scope_names_the_1998_label():
+    # #6713 review s3, item 1: the sensitivity map's riser row quoted the
+    # register's old 2013 RP label; the register now says 1998.
+    docs = _REGISTER_DOC.parents[1] / "domains"
+    expected = ("The register labels RP 2RD as 1998. Equivalence of this "
+                "implementation to that RP (US2) is not established.")
+    for name in ("sensitivity-map.md", "sensitivity-map.yaml"):
+        text = " ".join((docs / name).read_text(encoding="utf-8").split())
+        assert "RP 2RD as 2013" not in text, name
+        assert expected in text, name
