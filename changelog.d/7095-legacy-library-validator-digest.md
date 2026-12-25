@@ -1,0 +1,1 @@
+- Re-pinned the OrcaFlex legacy-library validator records after #7054 changed `yaml_timestep_validation.py`; all 94 published model verdicts are unchanged (#7095).
