@@ -18,5 +18,10 @@
     "change": "Adds method_selector: nine IPR selection cases and four VLP requests checked against the decision rule written from the docstrings, with five input refusals. Every selection stays NOT_EVALUATED for qualification. Fix F14: a list regime raised TypeError (unhashable) instead of the documented ValueError for an unknown regime; a non-text regime is now refused as unknown.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds pi_diagnostics: the PI and its Pwf-error band, the Darcy radial PI, skin, skin pressure drop, flow efficiency and PI ratio worked by hand, and eight triage cases that stop at each cause. Fix F15: a NaN choke compared as equal, so the triage diagnosed skin damage (S = 29.34) from an unrecorded choke; a water cut outside 0 to 1 and a negative GOR were also accepted. Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]
