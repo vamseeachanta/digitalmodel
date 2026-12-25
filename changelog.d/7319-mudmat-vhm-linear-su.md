@@ -1,0 +1,1 @@
+- The mudmat V-H-M envelope and case matrix now evaluate clay with su increasing with depth (`su_mudline_kpa`, `su_gradient_kpa_per_m`) through the API RP 2GEO linear-su capacity on the effective area, and the Gulf of Mexico profile (rows P30, P31) is evaluable (#7319).

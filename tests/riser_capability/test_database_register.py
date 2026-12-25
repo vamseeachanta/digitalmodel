@@ -489,3 +489,162 @@ def test_check_detects_runtime_catalogue_drift(builder, inputs, monkeypatch):
     assert (row["count"], row["status"], row["provenance"]) == (0, "empty", "none")
     assert builder.main(["--check"], inputs) == 1
     assert original == {path: (inputs / path).read_bytes() for path in OUTPUTS}
+
+
+# #7289 and #7293: the #7286 riser catalogues are register rows with recounted records.
+RISER_CATALOGUES_7286 = {
+    "data/scr_configurations/data.json": ("Steel catenary risers", 3),
+    "data/drilling_riser_stackups/data.json": ("Stack-ups and rig interface", 1),
+}
+
+
+def test_riser_catalogues_7286_are_registered_and_recounted(builder):
+    by_path = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}
+    for path, (category, expected) in RISER_CATALOGUES_7286.items():
+        records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+        assert all(r["status"] == "cited" for r in records), path
+        row = by_path[path]
+        assert row["category"] == category
+        assert row["count"] == len(records) == expected
+        assert row["status"] == "populated"
+        assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_record_fields_follow_a_local_schema_reference(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    (folder / "data.json").write_text(json.dumps({"records": [{"id": "a", "citation_id": "s"}]}), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  - id: s\n", encoding="utf-8")
+    item = {"type": "object", "properties": {"id": {}, "citation_id": {}}}
+    schema = {"properties": {"records": {"items": {"$ref": "#/$defs/record"}}}, "$defs": {"record": item}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    assert builder.count_input(tmp_path, "data/example/data.json", "records") == (
+        1, "citation_id per row resolved in sources.yml", "populated")
+    schema["properties"]["records"]["items"] = {"$ref": "https://example.org/record.json"}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    with pytest.raises(ValueError, match="local"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+# #7307: the floating wind platform catalogue is a register row with recounted, cited records.
+def test_floating_wind_platform_catalogue_is_registered_and_recounted(builder):
+    path = "data/floating_wind_platforms/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Floating wind platforms"
+    # VolturnUS-S, OC4 DeepCwind, OC3-Hywind, ITI barge and MIT/NREL TLP since #7448.
+    assert row["count"] == len(records) == 5
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7321: the spudcan penetration catalogue is a Soil register row with recounted, cited records.
+def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
+    path = "data/spudcan_penetration/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Soil"
+    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
+    assert row["count"] == len(records) == 2
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7294: the landing-string catalogue is a register row with recounted, cited records.
+def test_landing_string_catalogue_is_registered_and_recounted(builder):
+    path = "data/landing_strings/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Landing strings and completion/workover strings"
+    # The OrcaFlex B01 drill string is the one catalogue row (#7449).
+    assert row["count"] == len(records) == 1
+
+
+# #7300: the pipelay installation catalogue is a register row with recounted, cited records.
+def test_pipelay_installation_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipelay_installation/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/pipelay_installation/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Pipelay installation"
+    # Orcina S-lay examples E01 (simple and explicit stinger), E02, E03 and E04 (#7542).
+    assert row["count"] == len(records) == 5
+
+
+# #7298: the free-span safety factors are a register row; each citation_id resolves in sources.yml.
+def test_free_span_factors_are_registered_with_resolved_citations(builder):
+    path = "data/free_span/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/free_span/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline free spans"
+    assert row["selector"] == "records"
+    # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_k and gamma_s.
+    assert row["count"] == len(records) == 6
+    assert row["unit"] == "safety factor records"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7288: the environmental load-case rules are a Metocean register row; each citation_id resolves in sources.yml.
+def test_environmental_load_case_rules_are_registered_with_resolved_citations(builder):
+    path = "data/environmental_load_cases/data.json"
+    data = json.loads((ROOT / path).read_text(encoding="utf-8"))
+    rules = [row for key in ("return_period_rules", "combination_rules", "direction_count_rules") for row in data[key]]
+    citations = yaml.safe_load((ROOT / "data/environmental_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert {row["citation_id"] for row in rules} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    assert row["selector"] == "rules"
+    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004).
+    assert row["count"] == len(rules) == 9
+    assert row["unit"] == "load-case rule rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_environmental_load_case_unresolved_citation_stops_generation(builder, inputs):
+    path = inputs / "data/environmental_load_cases/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["combination_rules"][0]["citation_id"] = "missing-clause"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-clause"):
+        builder.build_register(inputs)
+
+
+# #7317: the lateral pile p-y method catalogue is a Soil register row; each source id resolves in sources.yml.
+def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
+    path = "data/lateral_pile/data.json"
+    methods = json.loads((ROOT / path).read_text(encoding="utf-8"))["methods"]
+    sources = yaml.safe_load((ROOT / "data/lateral_pile/sources.yml").read_text(encoding="utf-8"))["sources"]
+    assert {sid for row in methods for sid in row["source_ids"]} <= set(sources)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "methods"
+    # 16 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
+    assert row["count"] == len(methods) == 18
+    assert sum(1 for m in methods if m["status"] == "not_established") == 2
+    assert row["unit"] == "soil-reaction method rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "source_ids per row resolved in sources.yml"
+
+
+def test_lateral_pile_unresolved_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/lateral_pile/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_ids"].append("missing-source")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-source"):
+        builder.build_register(inputs)

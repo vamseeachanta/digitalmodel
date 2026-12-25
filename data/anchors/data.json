@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "database": "anchors",
+  "description": "Anchor holding-capacity methods and where their numbers live. Drag-anchor coefficients are held once, in digitalmodel.geotechnical.anchors.DRAG_ANCHOR_POWER_LAW, transcribed from the cited table.",
+  "methods": [
+    {
+      "id": "drag_embedment",
+      "anchor_class": "drag embedment (fluke) anchor",
+      "quantity": "ultimate holding capacity H = m W^b, line parallel to the seafloor, anchor and buried chain together, no factor of safety",
+      "status": "implemented",
+      "source_id": "navfac_sp2209",
+      "locator": "Section 7.5.2, Equation 7-2, Table 7.5-1",
+      "implementation": "digitalmodel.geotechnical.anchors.drag_anchor_capacity",
+      "anchor_models": [
+        "boss", "bruce_cast", "bruce_ffts", "bruce_ffts_mk4", "bruce_twin_shank",
+        "danforth", "flipper_delta", "gs_ac14", "hook", "lwt", "moorfast", "navmoor",
+        "offdrill_ii", "stato", "stevdig", "stevfix", "stevin", "stevmud",
+        "stevpris_mk3", "stevpris_mk5", "stockless_fixed_fluke",
+        "stockless_movable_fluke", "stockless_movable_fluke_48deg"
+      ],
+      "gap": "trajectory and embedment depth during drag are not established; DNV-RP-E301 method not implemented"
+    },
+    {
+      "id": "vertically_loaded_plate",
+      "anchor_class": "vertically loaded plate anchor",
+      "quantity": "holding capacity and keying loss",
+      "status": "not established",
+      "source_id": "dnv_rp_e302",
+      "locator": "not read",
+      "implementation": null,
+      "anchor_models": [],
+      "gap": "DNV-RP-E302 could not be opened from this run (network policy refuses dnv.com); no bearing factor is written"
+    },
+    {
+      "id": "dynamically_installed",
+      "anchor_class": "dynamically installed (torpedo) anchor",
+      "quantity": "penetration depth from impact velocity and holding capacity",
+      "status": "not established",
+      "source_id": null,
+      "locator": "not read",
+      "implementation": null,
+      "anchor_models": [],
+      "gap": "no open-access published method is recorded in the repository source lists"
+    }
+  ]
+}

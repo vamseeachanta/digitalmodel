@@ -3,5 +3,35 @@
     "change": "Initial module report for the core thickness screen of hull_wastage_screen (screen.py local screen and decision): code review, CSR BC&OT and UR Z7 thickness screens worked by hand and a measured-thickness sweep. The review found no defect that changes a status; four open findings are recorded.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds pitting.py: four 20-cell grids worked by hand (5 % scattered, 10 % at the selected limit with adjacent and diagonal cells, and a deep pit to renewal) and the missing-grid path. Corrects finding F1: revision A said the pitting check returns NOT_EVALUATED for a reading above as-built; it returns ACCEPT, and only the buckling check refuses such a reading.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds the unstiffened plate path of buckling.py: elastic plate buckling worked by hand at the measured lower bound (utilization 0.638 ACCEPT at 50 MPa, 1.149 RENEW at 90 MPa), the inelastic, transverse and shear refusals and a two-case combination. The review found no status-changing defect; finding F5 records that the result omits the elastic stress it rests on. The stiffened-panel path stays a follow-up.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds tm_csv.py: the CSR plate read from a one-row CSV with its SHA-256 provenance, the imported element screening as the inline one, and four refusals with their row and field. Finding F6, fixed in this revision: an element ID with surrounding whitespace was accepted, so 'plate' and ' plate' were screened as two elements; the reader and assess() now refuse it. No status of a valid input changes.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds the worked global check of screen.global_screen: a three-member section (bottom and deck strakes, one neutral-axis web) worked by hand at gross offered 11.000 mm and at two measured lower bounds. At 8.800 mm every member passes the local thickness screen, but both moduli fall to 0.800 of gross and the web area to 0.0088 of the required 0.0095 m2, so the global check is RENEW; at 10.300 mm it is ACCEPT. The percentage-family and incomplete-section refusals are shown. The review found no status-changing defect; finding F7 records that the 0.9D deck-zone test rejects a vertical member reaching the deck unless it is zoned deck.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds workflow.py: the router run on the revision A CSR plate writes hull-wastage.json, equal to the assess() result, and hull-wastage.html with eleven sections; an element ID with markup is written escaped; a second issue into the same folder and elements given together with elements_csv are refused, and the first issue's files are left unchanged. The review found no status-changing defect; finding F8 records that the HTML revision row carries the run date and is always revision 0, so the analysis bytes differ from day to day.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds the stiffened-panel path of buckling.py: the revision C plate field with one 150 mm flat-bar stiffener whose web is a second CSR element (lower bound 8.800 mm), worked by hand through the plate field, the DNV-RP-C201 Sec. 7.7.1 column check and the Sec. 7.5.2 tripping check. At 50 MPa the column mode governs at 0.669 (ACCEPT); at 90 MPa it governs at 1.204 (RENEW). A fully consumed web, a span shorter than the spacing and a flat bar with a flange are shown. The review found no status-changing defect; the tripping length is fixed at the panel span.",
+    "date": "2026-12-25",
+    "revision": "G"
   }
 ]

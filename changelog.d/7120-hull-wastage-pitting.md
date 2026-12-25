@@ -1,0 +1,1 @@
+- `hull_wastage_screen`: module report revision B adds the pitting-intensity screen (`pitting.py`) worked by hand on four 20-cell grids and the missing-grid path, and corrects finding F1: the pitting check accepts a reading above as-built thickness; only the buckling check refuses it (#7120).

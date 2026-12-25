@@ -5,8 +5,10 @@ coefficients. It reports geometry, supplied finite table coverage and flow
 numbers; it does not establish hydrodynamic validity. Overall qualification
 remains NOT_EVALUATED pending a geometry/flow-specific engineering basis and
 an independent force benchmark. Horizontal use of the heave correction is
-unqualified. ``beyond_table_sensitivity`` reports how far the legacy
-infinity-sentinel interpolation can move a coefficient. The heave basis also needs independent source readback.
+unqualified; each axis reports the size of that factor.
+``beyond_table_sensitivity`` reports how far the legacy infinity-sentinel
+interpolation can move a coefficient. The heave basis also needs independent
+source readback.
 
 Sources opened for the dimensionless definitions:
 * NASA Glenn, 'Reynolds Number' (undated), Re = U D / nu:
@@ -72,12 +74,51 @@ class FiniteLookupDomain:
         return "OUTSIDE_SUPPLIED_DOMAIN"
 
 
+@dataclass(frozen=True)
+class SuppliedFlowRange:
+    """Caller-sourced inclusive range for a Reynolds or KC number.
+
+    The source should identify the document, edition and clause or figure
+    that sets the range. This class does not verify it, so a range never
+    makes the result qualified. Accepted domain: lower is a finite
+    non-negative real scalar, upper a finite positive one, lower <= upper
+    (booleans, None, NaN, complex, text, dates and masked values refused by
+    digitalmodel.common.validate); source is non-empty text.
+    """
+
+    lower: float
+    upper: float
+    source: str
+
+    def __post_init__(self) -> None:
+        validate.non_negative("lower", self.lower)
+        _positive("upper", self.upper)
+        if self.lower > self.upper:
+            raise ValueError("lower must not exceed upper")
+        if not isinstance(self.source, str) or not self.source.strip():
+            raise ValueError("source must identify the flow range basis")
+
+    def coverage(self, value: float) -> str:
+        """Report inclusive coverage; a value on an edge (rel_tol=1e-9) is inside."""
+        number = validate.non_negative("value", value)
+        lower = validate.non_negative("lower", self.lower)
+        upper = _positive("upper", self.upper)
+        on_edge = math.isclose(number, lower, rel_tol=1e-9) or math.isclose(
+            number, upper, rel_tol=1e-9
+        )
+        if on_edge or lower <= number <= upper:
+            return "WITHIN_SUPPLIED_RANGE"
+        return "OUTSIDE_SUPPLIED_RANGE"
+
+
 def flow_numbers(
     *,
     speed_m_s: float,
     characteristic_length_m: float,
     kinematic_viscosity_m2_s: float | None = None,
     period_s: float | None = None,
+    reynolds_range: SuppliedFlowRange | None = None,
+    kc_range: SuppliedFlowRange | None = None,
 ) -> dict:
     """Return Re and KC without assuming a fluid property or acceptance limit.
 
@@ -86,7 +127,16 @@ def flow_numbers(
     by the selected reference geometry; sqrt(projected area) is not selected
     automatically. Missing viscosity or period yields None, not a true zero.
     A missing period does not establish steady flow.
+
+    ``reynolds_range`` and ``kc_range`` are optional caller-sourced ranges.
+    Each status is WITHIN_SUPPLIED_RANGE or OUTSIDE_SUPPLIED_RANGE, or
+    NOT_EVALUATED when the range or the number it bounds is missing. The
+    overall status stays NOT_EVALUATED: a supplied range is unverified here.
+    Each range must be a SuppliedFlowRange or None; anything else is refused.
     """
+    for name, limits in (("reynolds_range", reynolds_range), ("kc_range", kc_range)):
+        if limits is not None and not isinstance(limits, SuppliedFlowRange):
+            raise TypeError(f"{name} must be a SuppliedFlowRange or None")
     validate.non_negative("speed_m_s", speed_m_s)
     _positive("characteristic_length_m", characteristic_length_m)
     missing = []
@@ -112,17 +162,40 @@ def flow_numbers(
     ):
         if value is not None and not math.isfinite(value):
             raise ValueError(f"{name} exceeds finite arithmetic range")
+
+    def _range_status(number: float | None, limits: SuppliedFlowRange | None) -> str:
+        if number is None or limits is None:
+            return "NOT_EVALUATED"
+        return limits.coverage(number)
+
+    limitation = (
+        "No geometry-specific Reynolds or oscillatory-flow limits supplied"
+        if reynolds_range is None and kc_range is None
+        else "Caller-supplied flow ranges are unverified by this function"
+    )
     return {
         "reynolds_number": reynolds,
         "keulegan_carpenter_number": kc,
+        "reynolds_range_status": _range_status(reynolds, reynolds_range),
+        "kc_range_status": _range_status(kc, kc_range),
+        "range_sources": {
+            "reynolds": None if reynolds_range is None else reynolds_range.source,
+            "kc": None if kc_range is None else kc_range.source,
+        },
         "status": "NOT_EVALUATED",
-        "limitation": "No geometry-specific Reynolds or oscillatory-flow limits supplied",
+        "limitation": limitation,
         "missing_inputs": missing,
         "sources": [REYNOLDS_SOURCE, KC_SOURCE],
     }
 
 
+# lambda = sqrt(ab)/(c + sqrt(ab)) lies in (0, 1) for positive sides, so
+# 1 + sqrt((1 - lambda^2)/(2(1 + lambda^2))) lies in (1, 1 + sqrt(1/2)).
+HEAVE_CORRECTION_BOUNDS = (1.0, 1 + math.sqrt(0.5))
+
+
 def _axis_diagnostics(
+    axis: str,
     a: float,
     b: float,
     c: float,
@@ -142,6 +215,26 @@ def _axis_diagnostics(
     # aspect_ratio < 1 selects plate; equality selects prism. This is a legacy
     # branch boundary, not a source-backed engineering applicability limit.
     branch = "plate" if streamwise_ratio < 1 else "prism"
+    # Bound the sqrt(ab) reference: a <= sqrt(ab) <= b, so the streamwise
+    # ratio over any face width between the shortest and longest side lies
+    # in [c/b, c/a]. A ratio on unity (rel_tol=1e-9) counts as prism, as
+    # equality does in the legacy branch.
+    ratio_bounds = (c / b, c / a)
+    for value in ratio_bounds:
+        _positive("derived geometry", value)
+
+    def _is_prism(ratio: float) -> bool:
+        return ratio >= 1 or math.isclose(ratio, 1, rel_tol=1e-9)
+
+    sensitivity = (
+        "BRANCH_STABLE"
+        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1])
+        else "BRANCH_SENSITIVE"
+    )
+    # Existing get_translational_ca finite-height factor, applied on every
+    # axis. It was written for heave (z); x and y reuse it by permutation.
+    heave_lambda = equivalent_width / (c + equivalent_width)
+    heave_factor = 1 + math.sqrt((1 - heave_lambda**2) / (2 * (1 + heave_lambda**2)))
     domain = plate if branch == "plate" else prism
     geometry = "PLATE_APPROXIMATION"
     if branch == "prism":
@@ -154,6 +247,8 @@ def _axis_diagnostics(
         "projected_aspect_ratio": projected_ratio,
         "streamwise_aspect_ratio": streamwise_ratio,
         "drag_branch": branch,
+        "streamwise_ratio_bounds": ratio_bounds,
+        "drag_branch_sensitivity": sensitivity,
         "drag_geometry": geometry,
         "drag_lookup_status": (
             "NOT_EVALUATED"
@@ -168,6 +263,16 @@ def _axis_diagnostics(
             else added_mass.coverage(projected_ratio)
         ),
         "added_mass_applicability": "NOT_EVALUATED",
+        "heave_lambda": heave_lambda,
+        "heave_correction_factor": heave_factor,
+        "heave_correction_increase": heave_factor - 1,
+        "heave_correction_bounds": HEAVE_CORRECTION_BOUNDS,
+        "heave_correction_axis_role": (
+            "HEAVE_SOURCE_AXIS" if axis == "z" else "HORIZONTAL_PERMUTATION"
+        ),
+        "heave_correction_applicability": (
+            "NOT_EVALUATED" if axis == "z" else "UNQUALIFIED"
+        ),
     }
 
 
@@ -188,6 +293,27 @@ def qualify_rectangular_h103(
     original finite table nodes, never the infinity replacement. Beyond them
     the API reports OUTSIDE_SUPPLIED_DOMAIN and performs no interpolation.
 
+    ``streamwise_ratio_bounds`` is (c/b, c/a): the streamwise ratio with the
+    longest and the shortest face side in place of the legacy sqrt(ab)
+    reference, which lies between them. ``drag_branch_sensitivity`` is
+    BRANCH_SENSITIVE when the two ends fall on different sides of the legacy
+    plate/prism boundary (a ratio on unity, rel_tol=1e-9, is prism). These
+    bound the reference-width choice only; they are not drag coefficients.
+
+    ``heave_correction_factor`` is the legacy finite-height factor
+    1 + sqrt((1 - L^2)/(2(1 + L^2))), L = ``heave_lambda`` = sqrt(ab)/(c +
+    sqrt(ab)), that multiplies the plate added mass on every axis; the
+    ``heave_correction_increase`` (factor - 1) is the share it adds over the
+    uncorrected plate value. For positive sides L lies in (0, 1), so the
+    factor lies in ``heave_correction_bounds`` = (1, 1 + sqrt(1/2)). z is the
+    HEAVE_SOURCE_AXIS (applicability NOT_EVALUATED); x and y are a
+    HORIZONTAL_PERMUTATION with applicability UNQUALIFIED, since no basis for
+    horizontal use is established.
+
+    Accepted domain: each dimension is a finite positive real scalar (Python
+    or NumPy; booleans, None, NaN, complex, text, dates and masked values are
+    refused by digitalmodel.common.validate.positive).
+
     Example: qualify_rectangular_h103(length_m=8, width_m=2, height_m=1).
     These synthetic dimensions define geometry only; no engineering properties
     or applicability limits are assumed. Inspect status and each axis record.
@@ -206,6 +332,7 @@ def qualify_rectangular_h103(
     axes = {}
     for axis, (first, second, depth) in faces.items():
         axes[axis] = _axis_diagnostics(
+            axis,
             min(first, second),
             max(first, second),
             depth,
@@ -255,14 +382,17 @@ def beyond_table_sensitivity(
     Accepted domain: every ratio and coefficient is a finite positive real
     scalar (Python or NumPy; booleans, None, NaN, complex, text, dates and
     masked values are refused); last_ratio < ratio; last_ratio <
-    sentinel_ratio; source is non-empty text naming the table. Above the
-    sentinel the legacy call raises, so legacy_linear_value is None.
+    sentinel_ratio; source is non-empty text naming the table. Scalars are
+    checked by digitalmodel.common.validate.positive. For every finite input
+    in this domain the legacy value is finite and lies between last_value and
+    limit_value. Above the sentinel the legacy call raises, so
+    legacy_linear_value is None.
     """
-    r = _positive("ratio", ratio)
-    r_last = _positive("last_ratio", last_ratio)
-    c_last = _positive("last_value", last_value)
-    c_inf = _positive("limit_value", limit_value)
-    r_sentinel = _positive("sentinel_ratio", sentinel_ratio)
+    r = validate.positive("ratio", ratio)
+    r_last = validate.positive("last_ratio", last_ratio)
+    c_last = validate.positive("last_value", last_value)
+    c_inf = validate.positive("limit_value", limit_value)
+    r_sentinel = validate.positive("sentinel_ratio", sentinel_ratio)
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source must identify the table and edition")
     if r <= r_last:
@@ -274,7 +404,10 @@ def beyond_table_sensitivity(
     deviation = None
     if within:
         # Linear interpolation between the last node and the sentinel node.
-        legacy = c_last + (c_inf - c_last) * (r - r_last) / (r_sentinel - r_last)
+        # Divide first: the fraction lies in (0, 1], so the product cannot
+        # overflow or underflow for finite inputs (the difference product can).
+        fraction = (r - r_last) / (r_sentinel - r_last)
+        legacy = c_last + (c_inf - c_last) * fraction
         deviation = abs(c_inf - legacy)
     low, high = min(c_last, c_inf), max(c_last, c_inf)
     return {
