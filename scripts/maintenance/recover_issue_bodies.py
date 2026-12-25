@@ -16,7 +16,7 @@ Usage:
         --out docs/issue-body-recovery
 
 A transferred issue is recovered from its new repo, for example
-``--repo vamseeachanta/assethold --issues 81`` for the old digitalmodel#18.
+``--repo vamseeachanta/example-target --issues 2`` for the old digitalmodel#1.
 """
 from __future__ import annotations
 
