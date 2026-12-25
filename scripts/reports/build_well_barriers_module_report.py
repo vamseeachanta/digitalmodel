@@ -3,9 +3,9 @@
 
 """Build the well barriers module report (#7864).
 
-Scope: the two record-acceptance checks, pressure test and cement bond. The
-permanent-barrier screen, plug placement, barrier-envelope count and leak-path
-ranking are inventoried here and left to follow-up reports.
+Scope: the two record-acceptance checks, pressure test and cement bond, and
+(revision B) plug placement. The permanent-barrier screen, barrier-envelope
+count and leak-path ranking are inventoried here and left to follow-up reports.
 """
 
 import argparse
@@ -27,15 +27,26 @@ CHANGES = [{
         "are recorded. The other four sub-modules are inventoried and left to "
         "follow-up reports."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "Adds plug_placement: required P&A plug intervals for a reservoir and a liner-top "
+        "rule worked by hand, three proposed plugs (one passes, one is short on all three "
+        "rules, one meets every limit exactly), the FlowZone handed to the permanent "
+        "screen and the refusal of a rule that cannot be met below MD 0. The review found "
+        "no defect needing a code change. Three sub-modules remain for follow-up reports."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py",
+    "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py", "plug_placement.py",
+    "permanent.py",
     "docs/well-barrier-screening.html",
 )] + [
     "scripts/reports/build_well_barriers_module_report.py",
     "tests/reporting/test_well_barriers_module_report.py",
     "tests/well/barriers/test_pressure_test.py",
     "tests/well/barriers/test_cement_bond.py",
+    "tests/well/barriers/test_plug_placement.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -52,9 +63,20 @@ INVENTORY = {
     "assess_cement_bond": ("Measured depths, strictly increasing; bond index in [0, 1]; CementBondCriteria.",
                            "CementBondResult; defect bond_length."),
 }
+INVENTORY.update({
+    "PlugRule": ("Required barriers (positive integer); minimum plug length (> 0), extent above (> 0) and below (>= 0) the reference, m MD; basis text.",
+                 "Frozen caller rule for one zone kind; no standard value embedded."),
+    "PlugZone": ("Zone id; kind reservoir, liner_top or shallow; reference depth (>= 0) m MD.",
+                 "Frozen zone record."),
+    "PlugPlacementResult": ("-", "passes; defects plug_length, above_reference, below_reference; required top and base; rule."),
+    "required_plug_interval": ("PlugZone; mapping of kind to PlugRule.",
+                               "(top, base) m MD of the shortest interval that meets the rule; ValueError above MD 0."),
+    "check_plug_placement": ("PlugZone; rule mapping; proposed top (>= 0) and base (> top) m MD.",
+                             "PlugPlacementResult."),
+    "flow_zone": ("PlugZone; rule mapping.", "FlowZone for screen_permanent_barriers (count, length, cover; no below-reference rule)."),
+})
 for _name in ("BarrierCriteria", "FlowZone", "PermanentBarrier", "PermanentScreen", "ZoneScreen",
-              "screen_permanent_barriers", "PlugPlacementResult", "PlugRule", "PlugZone",
-              "check_plug_placement", "flow_zone", "required_plug_interval", "BarrierElement",
+              "screen_permanent_barriers", "BarrierElement",
               "BarrierEnvelope", "TwoBarrierCriteria", "TwoBarrierResult", "WellState",
               "WellStateResult", "assess_well_states", "ConsequencePolicy", "FailureEvent",
               "LeakConnection", "LeakPath", "Node", "ProbabilityBand", "RankedLeakRisk",
@@ -78,6 +100,21 @@ INPUTS = {
         "sweep_min_bonded_length_m": [4.0, 10.0, 12.0, 12.5],
     },
 }
+# Revision B [H]: synthetic rules and depths, not a standard value or a well.
+INPUTS["plug_placement"] = {
+    "rules": {
+        "reservoir": {"required_barriers": 2, "min_plug_length_md_m": 30.0,
+                      "min_above_reference_md_m": 15.0, "min_below_reference_md_m": 0.0},
+        "liner_top": {"required_barriers": 1, "min_plug_length_md_m": 30.0,
+                      "min_above_reference_md_m": 15.0, "min_below_reference_md_m": 15.0},
+    },
+    "zones": [{"zone_id": "res-1", "kind": "reservoir", "reference_md_m": 3000.0},
+              {"zone_id": "lt-1", "kind": "liner_top", "reference_md_m": 2000.0}],
+    "proposed": [{"zone_id": "res-1", "top_md_m": 2960.0, "base_md_m": 3000.0},
+                 {"zone_id": "lt-1", "top_md_m": 1990.0, "base_md_m": 2010.0},
+                 {"zone_id": "lt-1", "top_md_m": 1985.0, "base_md_m": 2015.0}],
+    "shallow_reference_md_m": 10.0,
+}
 BASIS = "Synthetic report criterion; not a standard value"
 
 
@@ -98,7 +135,37 @@ def calculate():
         CementBondCriteria, PressureTestCriteria, assess_cement_bond, assess_pressure_test,
     )
 
+    from digitalmodel.well.barriers import (
+        PlugRule, PlugZone, check_plug_placement, flow_zone, required_plug_interval,
+    )
+
     pt, cb = INPUTS["pressure_test"], INPUTS["cement_bond"]
+    pp = INPUTS["plug_placement"]
+    table = {k: PlugRule(r["required_barriers"], r["min_plug_length_md_m"], r["min_above_reference_md_m"],
+                         r["min_below_reference_md_m"], BASIS) for k, r in pp["rules"].items()}
+    zones = {z["zone_id"]: PlugZone(z["zone_id"], z["kind"], z["reference_md_m"]) for z in pp["zones"]}
+
+    def plug(c):
+        r = check_plug_placement(zones[c["zone_id"]], table, c["top_md_m"], c["base_md_m"])
+        return dict(c, passes=r.passes, defects=list(r.defects),
+                    required_top_md_m=r.required_top_md_m, required_base_md_m=r.required_base_md_m)
+
+    try:
+        required_plug_interval(PlugZone("res-shallow", "reservoir", pp["shallow_reference_md_m"]), table)
+        refusal = "accepted"
+    except ValueError as exc:
+        refusal = f"ValueError: {exc}"
+    fz = flow_zone(zones["res-1"], table)
+    plugs = {
+        "inputs": pp,
+        "required": {k: list(required_plug_interval(z, table)) for k, z in zones.items()},
+        "checks": [plug(c) for c in pp["proposed"]],
+        "flow_zone": {"zone_id": fz.zone_id, "reference_md_m": fz.top_md_m,
+                      "required_barriers": fz.criteria.required_barriers,
+                      "min_plug_length_md_m": fz.criteria.min_plug_length_md_m,
+                      "min_above_zone_md_m": fz.criteria.min_above_zone_md_m},
+        "refusal": refusal,
+    }
 
     def pressure(hold=pt["hold_minutes"], allowed=pt["allowed_decline"]):
         r = assess_pressure_test(pt["times_min"], pt["pressures_psi"],
@@ -124,6 +191,7 @@ def calculate():
         "bond_worked": bond(),
         "bond_index_sweep": [bond(index=k) for k in cb["sweep_min_bond_index"]],
         "bond_length_sweep": [bond(length=L) for L in cb["sweep_min_bonded_length_m"]],
+        "plug_placement": plugs,
     }
 
 
@@ -182,6 +250,11 @@ def render(data):
     length_rows = "".join(
         f"<tr><td>{r['min_bonded_length']:.1f}</td><td>{r['longest_bonded_length']:.1f}</td><td>{esc(outcome(r))}</td></tr>"
         for r in data["bond_length_sweep"])
+    ppl = data["plug_placement"]
+    plug_rows = "".join(
+        f"<tr><td>{esc(c['zone_id'])}</td><td>{c['top_md_m']:.1f} to {c['base_md_m']:.1f}</td>"
+        f"<td>{c['required_top_md_m']:.1f} to {c['required_base_md_m']:.1f}</td><td>{esc(outcome(c))}</td></tr>"
+        for c in ppl["checks"])
     # Figure: the pressure record, the hold end and the test pressure.
     def xy(t, p):
         return 70 + 560 * t / 40.0, 170 - 140 * (p - 4890.0) / (5010.0 - 4890.0)
@@ -216,7 +289,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds six sub-modules [S]. This report covers <code>pressure_test</code> and <code>cement_bond</code>, which accept a recorded barrier test or a bond log against numbers the caller supplies. The permanent-barrier screen (<code>permanent</code>), plug placement (<code>plug_placement</code>), the barrier-envelope count per well state (<code>two_barrier</code>) and the leak-path ranking (<code>leak_path</code>) are inventoried in Table 3 and left to follow-up reports. The package's own <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">screening page</a> describes all six [W].</p>
+<p>The package <code>{PACKAGE}</code> holds six sub-modules [S]. This report covers <code>pressure_test</code> and <code>cement_bond</code>, which accept a recorded barrier test or a bond log against numbers the caller supplies, and, from revision B, <code>plug_placement</code>, which sets a P&amp;A plug interval per zone kind from caller rules. The permanent-barrier screen (<code>permanent</code>), the barrier-envelope count per well state (<code>two_barrier</code>) and the leak-path ranking (<code>leak_path</code>) are inventoried in Table 3 and left to follow-up reports. The package's own <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">screening page</a> describes all six [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All records and criteria are synthetic and chosen for clean hand arithmetic [H]. They are not a well, a log, a test procedure or a standard value. The criteria basis text is "{esc(BASIS)}".</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -240,8 +313,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Depth [m MD]</th><th>Bond index [-]</th><th>Bonded at 0.80</th></tr></thead><tbody>{log_rows}</tbody></table>
 <p class="caption">Table 5. Synthetic bond log [H].</p>
 <p>Cement bond at 0.80: the bonded samples are 2002 to 2006, 2010 to 2022 and 2026 to 2028 m. The runs are 2006 − 2002 = 4.0 m, 2022 − 2010 = 12.0 m and 2028 − 2026 = 2.0 m; the total is 18.0 m of a 30.0 m log. The longest run, 12.0 m, is at least 10.0 m; the log passes the synthetic criteria [H].</p>
+<p><b>Plug placement (revision B).</b> For each zone the required interval is base = reference + min_below and top = min(reference − min_above, base − min_length) [S]. Reservoir rule (2 barriers, 30.0 m length, 15.0 m above, 0.0 m below) at a reference of 3000.0 m: base = 3000.0 m, top = min(2985.0, 2970.0) = 2970.0 m, so the length rule governs. Liner-top rule (1 barrier, 30.0 m length, 15.0 m above, 15.0 m below) at 2000.0 m: base = 2015.0 m, top = min(1985.0, 1985.0) = 1985.0 m. A proposed reservoir plug 2960.0 to 3000.0 m is 40.0 m long with 40.0 m above and 0.0 m below the reference and passes. A liner-top plug 1990.0 to 2010.0 m is 20.0 m long with 10.0 m above and 10.0 m below and is short on all three rules. A liner-top plug 1985.0 to 2015.0 m meets every limit exactly and passes: the limits are inclusive. For the reservoir rule at a reference of 10.0 m the top would be min(−5.0, −20.0) = −20.0 m, above MD 0, and the module refuses it: <code>{esc(ppl['refusal'])}</code>. <code>flow_zone</code> hands the permanent screen the zone at {ppl['flow_zone']['reference_md_m']:.1f} m with {ppl['flow_zone']['required_barriers']} barriers, {ppl['flow_zone']['min_plug_length_md_m']:.1f} m length and {ppl['flow_zone']['min_above_zone_md_m']:.1f} m cover; the screen has no below-reference rule [S, H].</p>
+<table><thead><tr><th>Zone</th><th>Proposed [m MD]</th><th>Required [m MD]</th><th>Outcome</th></tr></thead><tbody>{plug_rows}</tbody></table>
+<p class="caption">Table 10. Proposed plugs against the synthetic rules (revision B) [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
+<p><code>tests/reporting/test_well_barriers_module_report.py</code> re-evaluates every sweep row with its own interpolation and run search, which do not call the module, asserts the worked values above, checks that a perturbed value fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/well/barriers/test_pressure_test.py</code> and <code>tests/well/barriers/test_cement_bond.py</code> cover hand cases, refusal of bad inputs and the round-off rule [T]. Revision B: the report test repeats every required interval and every plug defect from the interval equations without calling the module, and has a negative control; written before the builder change, it failed on the revision A builder (6 failed, 4 passed). <code>tests/well/barriers/test_plug_placement.py</code> holds the module's own cases [T]. The comparator class is hand calculation; no field record or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <figure>{figure}<figcaption>Figure 1. Synthetic pressure record with the test pressure and the hold end dashed [H].</figcaption></figure>
 <table><thead><tr><th>Hold [min]</th><th>End [psi]</th><th>Decline [psi]</th><th>Minimum [psi]</th><th>Outcome</th></tr></thead><tbody>{hold_rows}</tbody></table>
@@ -259,18 +335,19 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F2, open.</b> The hold starts at the first reading. A record that includes the pressure-up ramp is evaluated from the ramp's first reading, so the caller must trim the record to the start of the hold [S].</li>
 <li><b>F3, open.</b> A bonded sample between two unbonded samples contributes no length, and the bonded length depends on the sample spacing. How the bond index is derived from amplitude, impedance or attenuation, and its calibration, are not assessed [S].</li>
 <li><b>F4, open.</b> The cement-bond check does not locate the run against a zone, a casing shoe or a required interval; the plug-placement module covers interval position and is left to a follow-up report [S].</li>
+<li>Revision B: no defect needing a code change was found in <code>plug_placement</code>. A zone or a rule table of the wrong type raises TypeError, as documented; a Boolean or an out-of-range depth or length, a missing rule and an interval above MD 0 raise ValueError [S, T]. Bonding, placement quality and the choice of the reference depth are not assessed by the module [S].</li>
 <li>No defect needing a code change was found in the two checks. Probes of non-finite, negative, Boolean, text and two-dimensional inputs and of Boolean criteria all raise ValueError [S, T].</li>
-<li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; and the four sub-modules outside this report's scope.</li>
+<li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; and the three sub-modules outside this report's scope.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Follow-up reports are recommended for <code>permanent</code>, <code>plug_placement</code>, <code>two_barrier</code> and <code>leak_path</code>, each with its own worked example. F1 and F2 would need a decision on intended behaviour before results change: a stabilisation-trend check and a hold-start argument. Criteria values from a named standard edition, with clause locators, could be supplied as optional presets; until then the caller's basis text is the only record of where the numbers come from.</p>
+<p>Follow-up reports are recommended for <code>permanent</code>, <code>two_barrier</code> and <code>leak_path</code> (revision B covers <code>plug_placement</code>), each with its own worked example. F1 and F2 would need a decision on intended behaviour before results change: a stabilisation-trend check and a hold-start argument. Criteria values from a named standard edition, with clause locators, could be supplied as optional presets; until then the caller's basis text is the only record of where the numbers come from.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the hand arithmetic in section 5.</li>
 <li>[S] Module source; digests below.</li>
 <li>[W] <a href="../../../../src/digitalmodel/well/barriers/docs/well-barrier-screening.html">Permanent well barriers and leak-path screening</a>, the package page.</li>
-<li>[T] The three test files named in section 6.</li>
+<li>[T] The four test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
@@ -284,8 +361,9 @@ README = """# Well barriers module report
 The [module report](index.html) reviews the pressure-test and cement-bond
 acceptance checks of `src/digitalmodel/well/barriers`, works one synthetic
 pressure record and one synthetic bond log by hand, and sweeps hold duration,
-allowed decline, bond-index threshold and minimum bonded length. It records
-no defect needing a code change and four open findings. The other four
+allowed decline, bond-index threshold and minimum bonded length. Revision B
+works the plug-placement intervals of two synthetic rules by hand. It records
+no defect needing a code change and four open findings. The other three
 sub-modules are left to follow-up reports.
 
 Rebuild from the repository root:
