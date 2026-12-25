@@ -362,3 +362,13 @@ def test_router_engine_arm_routes_basename():
     from digitalmodel import vessel_stability_screening as package
 
     assert package.router is router
+
+
+def test_router_lifting_missing_heel_limit_raises(tmp_path):
+    """A criteria block with no max_equilibrium_heel_deg key is refused."""
+    cfg = _cfg(tmp_path)
+    del cfg["vessel_stability_screening"]["lifting"]["criteria"][
+        "max_equilibrium_heel_deg"
+    ]
+    with pytest.raises(ValueError, match="max_equilibrium_heel_deg"):
+        router(cfg)

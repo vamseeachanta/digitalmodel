@@ -273,7 +273,25 @@ def mapdl_version() -> str | None:
                  and part[1:].isdigit()), "unknown")
 
 
+def _mapdl_cores(cores) -> int:
+    from digitalmodel.common.validate import positive
+
+    value = positive("cores", cores)
+    if not value.is_integer():
+        raise ValueError(f"cores must be a whole number, got {cores!r}")
+    return int(value)
+
+
 def run_mapdl(work_dir: Path, cores: int) -> dict:
+    """Run the MAPDL block case on ``cores`` SMP cores (a positive whole number).
+
+    A licence denial on bench.out, stdout or stderr is classed ahead of the
+    exit code as ``failure_kind`` = ``license``, even with exit code 0 (#7050);
+    any other failed launch is ``solver_error``.
+    """
+    from digitalmodel.ansys.runner import license_failure_excerpt
+
+    cores = _mapdl_cores(cores)
     exe = mapdl_executable()
     if exe is None:
         return {"ok": False, "error": "MAPDL executable not found"}
@@ -287,10 +305,16 @@ def run_mapdl(work_dir: Path, cores: int) -> dict:
     wall = _now() - start
     out_file = work_dir / "bench.out"
     text = out_file.read_text(errors="replace") if out_file.exists() else ""
+    for where, stream in (("bench.out", text), ("stdout", proc.stdout),
+                          ("stderr", proc.stderr)):
+        excerpt = license_failure_excerpt(stream or "")
+        if excerpt is not None:
+            return {"ok": False, "failure_kind": "license",
+                    "error": f"MAPDL {where} reported a licence failure: {excerpt!r}"}
     fp_file = work_dir / "fingerprint.txt"
     if proc.returncode not in (0, 8) or not fp_file.exists():
-        tail = " | ".join(text.strip().splitlines()[-3:]) or proc.stderr[-300:]
-        return {"ok": False,
+        tail = " | ".join(text.strip().splitlines()[-3:]) or (proc.stderr or "")[-300:]
+        return {"ok": False, "failure_kind": "solver_error",
                 "error": f"MAPDL rc={proc.returncode}, fingerprint missing: {tail}"}
     elapsed = cases.parse_mapdl_elapsed(text)
     if "solution_s" not in elapsed:

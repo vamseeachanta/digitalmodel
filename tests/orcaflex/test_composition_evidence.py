@@ -1,0 +1,128 @@
+"""OrcaFlex extraction for verification composition (#5281). The A01 and
+catenary decks are native; the small decks are synthetic. Nothing here sets
+readiness."""
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from digitalmodel.orcaflex.composition_evidence import orcaflex_line_domain
+
+DOCS = Path(__file__).resolve().parents[2] / 'docs'
+A01 = DOCS / 'domains/orcaflex/examples/modular/A01'
+PARTS = ('01_general.yml', '05_line_types.yml', '07_lines.yml')
+C1 = DOCS / 'benchmarks/catenary_closed_form/inputs/catenary_c1_plain.yml'
+
+
+def _deck(model):
+    return [(A01 / model / 'includes' / p).read_text(encoding='utf-8') for p in PARTS]
+
+
+def _yml(sections='[[pipe, 10, 1]]', rep='Finite element', units='SI', types='[{Name: pipe}]',
+         key='LineType, Length, TargetSegmentLength'):
+    return (f'General: {{UnitsSystem: {units}}}\nLineTypes: {types}\n'
+            f'Lines:\n- Name: L1\n  Representation: {rep}\n  {key}: {sections}\n')
+
+
+def test_native_catenary_riser_rounds_each_section_to_nearest():
+    out = orcaflex_line_domain(_deck('A01 Catenary riser'), 'Catenary Hose')
+    # 90/3 = 30, 20/0.5 = 40, 20/3 = 6.67 -> 7 segments.
+    assert [s['segments'] for s in out['sections']] == [30, 40, 7]
+    assert len(out['nodes']) == 78 and out['nodes'][70] == 110.0 and out['nodes'][-1] == 130.0
+    assert out['readiness'] == 'NOT_EVALUATED' and out['unit'] == 'm'
+    assert np.isclose(out['nodes'][71] - out['nodes'][70], 20 / 7, rtol=1e-12)
+
+
+def test_native_benchmark_single_file_deck():
+    out = orcaflex_line_domain([C1.read_text(encoding='utf-8')], 'catenary_c1')
+    assert out['sections'][0]['segments'] == 600 and out['nodes'][-1] == 600.0
+
+
+def test_native_half_ratio_is_not_settled_by_the_deck():
+    deck = _deck('A01 Lazy wave riser')
+    with pytest.raises(ValueError, match='section 1'):         # 50 / 4 = 12.5
+        orcaflex_line_domain(deck, '10" Lazy Wave Distributed')
+    out = orcaflex_line_domain(deck, '10" Lazy Wave Distributed', half_counts={1: 13})
+    assert [s['segments'] for s in out['sections']] == [13, 30, 50, 40, 5]
+    assert len(out['nodes']) == 139 and out['nodes'][-1] == 190.0
+    assert out['sections'][0]['count_source'] == 'half_counts'
+    low = orcaflex_line_domain(deck, '10" Lazy Wave Distributed',
+                               half_counts={np.int32(1): np.int64(12)})
+    assert low['sections'][0]['segments'] == 12 and len(low['nodes']) == 138
+
+
+@pytest.mark.parametrize('length, target, count', [
+    ('1.1', '0.1', 11),     # 11.000000000000002 must not become 12
+    ('0.3', '0.1', 3),      # 2.9999999999999996
+    ('0.7', '0.1', 7),
+    ('10', '4', 2),         # 2.5 - half, resolved below
+    ('10', '3', 3),         # 3.33
+    ('11', '3', 4),         # 3.67
+    ('1', '1', 1),
+    ('0.6', '1', 1),
+])
+def test_edges_built_from_decimal_inputs(length, target, count):
+    half = {1: count} if length == '10' and target == '4' else None
+    out = orcaflex_line_domain([_yml(f'[[pipe, {length}, {target}]]')], 'L1', half_counts=half)
+    assert out['sections'][0]['segments'] == count
+    assert out['nodes'][0] == 0.0 and out['nodes'][-1] == float(length)
+
+
+def test_half_ratio_from_decimal_steps_counts_as_half():
+    deck = [_yml('[[pipe, 0.35, 0.1]]')]                  # 3.4999999999999996
+    with pytest.raises(ValueError, match='half'):
+        orcaflex_line_domain(deck, 'L1')
+    assert orcaflex_line_domain(deck, 'L1', half_counts={1: 3})['sections'][0]['segments'] == 3
+
+
+@pytest.mark.parametrize('texts, name, half', [
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: 4}),         # not floor or ceil of 2.5
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: True}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: 2.0}),
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {1: np.int32(2), 2: 1}),   # no section 2
+    ([_yml('[[pipe, 10, 4]]')], 'L1', {'1': 2}),                  # text key
+    ([_yml()], 'L1', {1: 10}),                         # not a half section
+    ([_yml()], 'L1', [10]),
+    ([_yml('[[pipe, 1, 4]]')], 'L1', None),             # 0.25 rounds to no segment
+    ([_yml('[[pipe, 2, 4]]')], 'L1', {1: 0}),           # 0.5: only 1 can resolve
+    ([_yml('[[other, 10, 1]]')], 'L1', None),            # line type not defined
+    ([_yml(types='[{Name: pipe}, {Name: pipe}]')], 'L1', None),
+    ([_yml(rep='Analytic catenary')], 'L1', None),
+    ([_yml(units='Inch')], 'L1', None),
+    ([_yml().replace('General: {UnitsSystem: SI}\n', '')], 'L1', None),
+    ([_yml(), 'General: {UnitsSystem: SI}\n'], 'L1', None),   # General twice
+    ([_yml(), _yml()], 'L1', None),                          # line listed twice
+    ([_yml()], 'L2', None),
+    ([_yml(key='LineType, Length, NumberOfSegments')], 'L1', None),
+    ([_yml('[[pipe, 10, ~]]')], 'L1', None),
+    ([_yml('[[pipe, .nan, 1]]')], 'L1', None),
+    ([_yml('[[pipe, 10, .inf]]')], 'L1', None),
+    ([_yml('[[pipe, -10, 1]]')], 'L1', None),
+    ([_yml('[[pipe, 0, 1]]')], 'L1', None),
+    ([_yml('[[pipe, Yes, 1]]')], 'L1', None),
+    ([_yml('[[pipe, "10", 1]]')], 'L1', None),
+    ([_yml('[[pipe, 2001-12-14, 1]]')], 'L1', None),          # YAML date
+    ([_yml('[[pipe, 10]]')], 'L1', None),
+    ([_yml('[]')], 'L1', None),
+    (['Lines: ['], 'L1', None),
+    ([None], 'L1', None),
+    (_yml(), 'L1', None),                                  # a bare str, not a list
+    ([b'bytes'], 'L1', None),
+    ([_yml()], np.int32(1), None),
+    ([_yml()], True, None),
+])
+def test_refuses_unbound_or_malformed_input(texts, name, half):
+    with pytest.raises(ValueError):
+        orcaflex_line_domain(texts, name, half_counts=half)
+
+
+def test_half_step_at_one_half_resolves_only_to_one_segment():
+    out = orcaflex_line_domain([_yml('[[pipe, 2, 4]]')], 'L1', half_counts={1: 1})
+    assert out['nodes'] == [0.0, 2.0]
+
+
+def test_first_last_and_shared_boundary_nodes():
+    out = orcaflex_line_domain([_yml('[[pipe, 2, 1], [pipe, 3, 1.5]]')], 'L1')
+    assert out['nodes'] == [0.0, 1.0, 2.0, 3.5, 5.0]
+    assert out['sections'][1] == {'line_type': 'pipe', 'length': 3.0, 'target': 1.5,
+                                  'segments': 2, 'count_source': 'rounded'}

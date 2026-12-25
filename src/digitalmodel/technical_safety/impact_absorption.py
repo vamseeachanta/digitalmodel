@@ -24,6 +24,12 @@ neglected. The inverse :func:`dent_depth_for_energy` assumes the whole energy
 goes into denting, so it gives an upper bound on the dent, not an energy share
 between the vessel and the installation.
 
+:func:`residual_axial_after_impact` passes the dent depth into the Cho (1987)
+residual axial screen, :mod:`digitalmodel.structural.jacket_topside.dented_axial_screen`.
+Cho normalises by the mid-wall diameter D - t; Eq. (3.6) is taken here with D
+as the outer diameter (assumed: Section 3.6 names D only as the tube
+diameter). The hand-off converts w_d/D to w_d/(D - t) and D/t to (D - t)/t.
+
 The curve constants are keyed by edition in :data:`DENT_CURVES`; an edition not
 held there is refused. This is a screening calculation; no structural
 acceptance is implied.
@@ -35,6 +41,12 @@ import math
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping, Sequence
+
+from digitalmodel.structural.jacket_topside.dented_axial_screen import (
+    DentedAxialInput,
+    DentedAxialResult,
+    screen_dented_axial,
+)
 
 
 @dataclass(frozen=True)
@@ -186,7 +198,7 @@ def dent_energy_j(inp: TubularDentInput, dent_depth_m: float) -> float:
 @dataclass(frozen=True)
 class DentForEnergyResult:
     dent_depth_m: float
-    dent_depth_ratio: float  # w_d / D, the input to dented_axial_screen
+    dent_depth_ratio: float  # w_d / D (outer); Cho uses w_d / (D - t)
     resistance_n: float
     energy_j: float
     citation: str
@@ -227,6 +239,59 @@ def dent_depth_for_energy(
         resistance_n=dent_resistance_n(inp, w),
         energy_j=e,
         citation=inp.curve.citation,
+    )
+
+
+@dataclass(frozen=True)
+class ImpactResidualAxialResult:
+    """Dent from impact energy and the Cho (1987) residual axial screen."""
+
+    dent: DentForEnergyResult
+    axial_input: DentedAxialInput
+    axial: DentedAxialResult
+
+
+def residual_axial_after_impact(
+    inp: TubularDentInput,
+    energy_j: float,
+    *,
+    reduced_slenderness: float,
+    neutral_axis_bow_ratio: float,
+    elastic_to_yield_ratio: float,
+    axial_demand_ratio: float,
+    simply_supported: bool,
+    sharp_midspan_dent: bool,
+    bow_at_plastic_neutral_axis: bool,
+    has_applied_bending: bool,
+    has_hydrostatic_pressure: bool,
+) -> ImpactResidualAxialResult:
+    """Impact energy [J] -> dent depth -> Cho (1987) residual axial capacity.
+
+    The dent is the upper bound of :func:`dent_depth_for_energy` (all energy
+    into denting). The remaining arguments are those of
+    :class:`DentedAxialInput`; axial_demand_ratio is axial stress over yield
+    stress, not the N_Sd/N_Rd of ``inp.axial_utilisation``. A dent outside
+    the Cho study envelope returns ``outside_applicability`` with no capacity.
+    """
+    if not isinstance(inp, TubularDentInput):
+        raise TypeError("inp must be TubularDentInput")
+    dent = dent_depth_for_energy(inp, energy_j)
+    midwall = inp.diameter_m - inp.wall_thickness_m
+    axial_input = DentedAxialInput(
+        midwall_diameter_to_thickness=midwall / inp.wall_thickness_m,
+        reduced_slenderness=reduced_slenderness,
+        dent_depth_ratio=dent.dent_depth_m / midwall,
+        neutral_axis_bow_ratio=neutral_axis_bow_ratio,
+        elastic_to_yield_ratio=elastic_to_yield_ratio,
+        axial_demand_ratio=axial_demand_ratio,
+        simply_supported=simply_supported,
+        sharp_midspan_dent=sharp_midspan_dent,
+        bow_at_plastic_neutral_axis=bow_at_plastic_neutral_axis,
+        has_applied_bending=has_applied_bending,
+        has_hydrostatic_pressure=has_hydrostatic_pressure,
+    )
+    return ImpactResidualAxialResult(
+        dent=dent, axial_input=axial_input, axial=screen_dented_axial(axial_input),
     )
 
 

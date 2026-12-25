@@ -41,6 +41,7 @@ FAMILY_IDS = (
     "dnv-rp-e305-on-bottom-stability", "linear-wave-kinematics",
     "second-order-slow-drift-response", "extreme-statistics", "design-waves",
     "sloshing", "geotechnics", "scour", "pipelay-screening",
+    "riser-database-tables-and-lookups",
 )
 REQUIRED_KEYS = {
     "schema_version", "repository", "revision", "searched", "families",

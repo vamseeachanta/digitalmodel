@@ -245,6 +245,35 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
 
 
+def test_history_is_not_fetched_for_a_reader_named_only_in_text(tmp_path):
+    # #5509: a comment, docstring, string or test name that mentions a reader
+    # reads no history; matching the text fetched it for every CI harness change.
+    (tmp_path / "test_text.py").write_text(
+        '"""legacy_evidence reads blobs."""\n'
+        "# historical_provenance is not imported here\n"
+        "def test_legacy_evidence_defaults():\n"
+        "    assert 'check_reviewed_revision'\n")
+    assert fast_gate.needs_history(["test_text.py"], tmp_path) is False
+    for real in ("tests/workflows/test_ci_triggers.py", "tests/workflows/test_ci_image.py",
+                 "tests/workflows/test_pr_checkout_overlap.py",
+                 "tests/scripts/test_detect_touched_domains.py",
+                 "tests/cathodic_protection/test_evidence_application.py"):
+        assert fast_gate.needs_history([real], ROOT) is False, real
+
+
+@pytest.mark.parametrize("source", [
+    "import digitalmodel.legacy_evidence\n",
+    "from digitalmodel import legacy_evidence as e\n",
+    "def test_x():\n    from digitalmodel.parametric import historical_provenance\n",
+    "def test_x(history):\n    history.legacy_evidence.publication_digest(1)\n",
+    "def test_x(module):\n    module.kit.check_reviewed_revision(1, 2)\n",
+    "this is not python: legacy_evidence (\n",
+])
+def test_history_is_fetched_for_every_code_use_of_a_reader(tmp_path, source):
+    (tmp_path / "test_use.py").write_text(source)
+    assert fast_gate.needs_history(["test_use.py"], tmp_path) is True
+
+
 def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
     # #5682: test_historical_provenance_retention.py reads retained blobs through
     # historical_provenance and does not name legacy_evidence.
@@ -421,6 +450,8 @@ def test_group_commands_install_the_extras_and_keep_files_together():
     assert command[:10] == ["uv", "run", "--no-sources", "--extra", "cfd", "--extra", "test",
                             "--with", "pkg @ git+url", "python"]
     assert command[-4:] == ["-n", "logical", "--dist", "loadfile"]
+    # No .pytest_cache writes from agents sharing a checkout.
+    assert command[command.index("no:cacheprovider") - 1] == "-p"
     alone = fast_gate.pytest_command({**group, "serial": True}, Path("junit.xml"), "logical", "")
     assert alone[0] == sys.executable and "-n" not in alone
     # A small group runs in one process: worker start-up costs more than it saves.

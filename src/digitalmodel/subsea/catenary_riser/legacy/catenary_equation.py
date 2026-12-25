@@ -5,6 +5,8 @@
 
 import math
 
+from digitalmodel.common import validate as _v
+
 
 class CatenaryCalculator:
     """Class for calculating catenary curve properties."""
@@ -15,6 +17,14 @@ class CatenaryCalculator:
     def calculate(self, data):
         """
         Calculate catenary properties based on the input data.
+
+        Routes (metres, newtons, N/m, degrees; vertex at touchdown):
+        - force: ``F`` total top tension > 0, ``w`` effective weight > 0 and
+          ``d`` hang-off height above touchdown > 0, with ``F > w*d``.
+        - angle: ``q`` top angle from vertical in the open interval (0, 90)
+          and ``d`` > 0. Used when ``F`` or ``w`` is missing.
+        Every value must be a finite real scalar; booleans, NaN, masked,
+        complex, date and text values raise ``TypeError`` or ``ValueError``.
 
         Returns:
             dict: Updated data dictionary with computed values
@@ -42,8 +52,12 @@ class CatenaryCalculator:
 
         # Governing vertex-catenary equations: engineering-basis.md E1-E2.
         # F is total top tension (N); w is effective weight (N/m).
-        if not all(math.isfinite(v) and v > 0 for v in (force, weight, distance)):
-            raise ValueError("F, w and d must be finite and positive")
+        try:
+            force, weight, distance = (
+                _v.positive(name, value)
+                for name, value in (("F", force), ("w", weight), ("d", distance)))
+        except ValueError as exc:
+            raise ValueError(f"F, w and d must be finite and positive: {exc}") from exc
         t_horizontal = force - weight * distance
         if t_horizontal <= 0:
             raise ValueError("F must exceed w*d for a suspended catenary")
@@ -64,10 +78,9 @@ class CatenaryCalculator:
         angle = data["q"]
         distance = data["d"]
 
-        if not math.isfinite(angle) or not 0 < angle < 90:
-            raise ValueError("q must be finite and between 0 and 90 degrees from vertical")
-        if not math.isfinite(distance) or distance <= 0:
-            raise ValueError("d must be finite and positive")
+        # q is measured from vertical; 0 and 90 degrees have no finite catenary.
+        angle = _v.in_range("q", angle, 0, 90, low_inclusive=False, high_inclusive=False)
+        distance = _v.positive("d", distance)
         # E1-E3: sin(q)=a/(a+d). The half-angle identity avoids cancellation
         # in 1-sin(q) near a horizontal hang-off. No physical cutoff is inferred.
         q = math.radians(angle)

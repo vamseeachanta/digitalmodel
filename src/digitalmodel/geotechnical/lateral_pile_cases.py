@@ -1,0 +1,267 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Lateral pile (p-y) case specs: method catalogue, matrix expander and runner.
+
+Units: m, kN, kPa, kN/m³, EI in kN m². The method catalogue is
+``data/lateral_pile/`` (data.json, schema.json, sources.yml). A case spec is a
+solver-neutral mapping with ``geometry``, ``soil``, ``load_case`` and
+``numerics`` blocks; ``run_lateral_pile_case`` solves it with the in-repository
+beam-on-springs solver (``py_curves.solve_lateral_pile``) and returns plain
+values suitable for a later MCP tool.
+
+Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
+``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
+inputs per layer, with no figure fits built in; layered profiles use the
+integrated vertical effective stress) and ``linear_winkler`` (verification springs). Catalogue rows with status
+``not_established`` are refused with their recorded gap. Numerical controls are
+recorded in every spec; they are solver settings, not engineering limits.
+Free-head, free-toe loading only; group effects, scour and design acceptance
+are NOT_EVALUATED.
+"""
+
+from __future__ import annotations
+
+import copy
+import itertools
+import json
+import math
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import yaml
+from jsonschema import Draft202012Validator
+
+from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
+from digitalmodel.geotechnical.py_curves import (
+    ClayLayer,
+    Curve,
+    SoftClay,
+    assemble_py_family,
+    solve_lateral_pile,
+)
+
+CASE_SCHEMA = "lateral-pile-case/1"
+_DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
+
+# Solver controls, recorded in each generated spec (not geotechnical values).
+DEFAULT_NUMERICS: dict[str, Any] = {
+    "nodes": 121,
+    "displacement_tolerance_m": 1e-8,
+    "force_tolerance_kn": 1e-5,
+    "max_iterations": 1000,
+    "relaxation": 0.5,
+    "grid_first_m": 1e-5,
+    "grid_ratio": 1.15,
+    "grid_points": 100,
+}
+
+
+def load_py_methods(directory: Path | str | None = None) -> dict[str, dict[str, Any]]:
+    """Load and validate the p-y method catalogue; key rows by method id."""
+    folder = Path(directory) if directory is not None else _DATA
+    document = json.loads((folder / "data.json").read_text(encoding="utf-8"))
+    schema = json.loads((folder / "schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator(schema).validate(document)
+    sources = yaml.safe_load((folder / "sources.yml").read_text(encoding="utf-8"))["sources"]
+    methods: dict[str, dict[str, Any]] = {}
+    for row in document["methods"]:
+        if row["id"] in methods:
+            raise ValueError(f"duplicate method id {row['id']}")
+        missing = [s for s in row["source_ids"] if s not in sources]
+        if missing:
+            raise ValueError(f"{row['id']}: unknown sources {missing}")
+        implemented = row["status"] == "implemented"
+        if implemented != isinstance(row["function"], str):
+            raise ValueError(f"{row['id']}: implemented rows name a function, others none")
+        if not implemented and (row["constants"] or "not established" not in row["gap"]):
+            raise ValueError(f"{row['id']}: a not_established row carries no constants")
+        methods[row["id"]] = row
+    return methods
+
+
+def _set_path(spec: dict[str, Any], path: str, value: Any) -> None:
+    keys = path.split(".")
+    node: Any = spec
+    for key in keys[:-1]:
+        node = node[int(key)] if isinstance(node, list) else node[key]
+    last = keys[-1]
+    if isinstance(node, list):
+        node[int(last)] = value
+    elif last in node:
+        node[last] = value
+    else:
+        raise KeyError(f"unknown case path {path}")
+
+
+def _case_id(values: Sequence[tuple[str, Any]]) -> str:
+    parts = [f"{path.split('.')[-1]}={value:g}" if isinstance(value, (int, float))
+             else f"{path.split('.')[-1]}={value}" for path, value in values]
+    return "lp-" + "-".join(parts) if parts else "lp-base"
+
+
+def expand_case_matrix(base: Mapping[str, Any],
+                       axes: Mapping[str, Sequence[Any]]) -> list[dict[str, Any]]:
+    """Expand a base spec over a full-factorial matrix of dotted-path axes.
+
+    Paths address existing keys, e.g. ``geometry.diameter_m`` or
+    ``soil.layers.0.su_kpa``. The base mapping is not modified.
+    """
+    for path, values in axes.items():
+        if not list(values):
+            raise ValueError(f"axis {path} has no values")
+    template = copy.deepcopy(dict(base))
+    template["numerics"] = DEFAULT_NUMERICS | dict(template.get("numerics", {}))
+    paths = list(axes)
+    cases = []
+    for combination in itertools.product(*(list(axes[p]) for p in paths)):
+        spec = copy.deepcopy(template)
+        for path, value in zip(paths, combination):
+            _set_path(spec, path, value)
+        pairs = list(zip(paths, combination))
+        cases.append({"schema": CASE_SCHEMA, "case_id": _case_id(pairs),
+                      "matrix": {p: v for p, v in pairs}} | spec)
+    return cases
+
+
+def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: Path | str) -> list[Path]:
+    """Write one YAML file per case; return the paths in case order."""
+    folder = Path(directory)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for case in cases:
+        path = folder / f"{case['case_id']}.yml"
+        path.write_text(yaml.safe_dump(dict(case), sort_keys=False), encoding="utf-8")
+        paths.append(path)
+    return paths
+
+
+def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
+            numerics: Mapping[str, Any]) -> tuple[Curve, ...]:
+    soil, geometry = spec["soil"], spec["geometry"]
+    method = soil["method"]
+    row = load_py_methods().get(method)
+    if row is None:
+        raise ValueError(f"unknown p-y method {method}")
+    if row["status"] != "implemented":
+        raise ValueError(f"{method}: {row['gap']}")
+    if method == "linear_winkler":
+        k = float(soil["modulus_kn_m2"])
+        if not math.isfinite(k) or k <= 0:
+            raise ValueError("modulus_kn_m2 must be positive and finite")
+        # Ten metres of linear branch: no plateau inside the loading range.
+        return (Curve((0, 10.0), (0, 10.0 * k), "kN/m", True),) * len(depths)
+    if method == "matlock_1970_soft_clay":
+        layers = [ClayLayer(float(layer["top_m"]), float(layer["bottom_m"]),
+                            SoftClay(float(layer["su_kpa"]),
+                                     float(layer["effective_unit_weight_kn_m3"]),
+                                     float(layer["eps50"]), float(layer["j"])))
+                  for layer in soil["layers"]]
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        family = assemble_py_family(layers=layers, depths_m=depths,
+                                    diameter_m=float(geometry["diameter_m"]),
+                                    displacements_m=grid,
+                                    cyclic=bool(spec["load_case"].get("cyclic", False)))
+        return family.curves
+    if method == "api_sand":
+        return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                            numerics, bool(spec["load_case"].get("cyclic", False)))
+    raise ValueError(f"{method}: no spring builder in this generator yet")
+
+
+_SAND_INPUTS = ("effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3")
+
+
+def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                 diameter_m: float, numerics: Mapping[str, Any],
+                 cyclic: bool) -> tuple[Curve, ...]:
+    """API sand springs (OpenPile api_sand notes) sampled on the solver grid.
+
+    The ultimate resistance uses the vertical effective stress sigma'_v, as in
+    OpenPile 1.0.3 ``py_curves.api_sand`` (Pmax = min(C3 s D, C1 s X + C2 s D)).
+    sigma'_v is integrated layer by layer (sum of gamma' dz); for one layer it
+    equals gamma' z. Layers must be contiguous from the mudline.
+    """
+    if not layers:
+        raise ValueError("api_sand needs at least one layer")
+    for layer in layers:
+        missing = [name for name in _SAND_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"api_sand layer is missing {', '.join(missing)}; no defaults")
+    for layer in layers:
+        weight = float(layer["effective_unit_weight_kn_m3"])
+        if not math.isfinite(weight) or weight <= 0:
+            raise ValueError("api_sand effective_unit_weight_kn_m3 must be positive and finite")
+    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
+    if float(ordered[0]["top_m"]) != 0.0:
+        raise ValueError("api_sand layers must be contiguous from the mudline (top_m = 0)")
+    for upper, lower in zip(ordered, ordered[1:]):
+        if float(lower["top_m"]) != float(upper["bottom_m"]):
+            raise ValueError("api_sand layers must be contiguous: top_m of each layer "
+                             "equals bottom_m of the layer above (no gaps or overlaps)")
+
+    def stress_kpa(depth: float) -> float:
+        total = 0.0
+        for item in ordered:
+            top, bottom = float(item["top_m"]), float(item["bottom_m"])
+            if depth > top:
+                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+        return total
+
+    grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                          for i in range(int(numerics["grid_points"])))
+    curves = []
+    for depth in depths:
+        layer = next((item for item in ordered
+                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+        if layer is None:
+            raise ValueError(f"api_sand layers do not cover depth {depth:g} m")
+        # SandPoint forms gamma' z; an equivalent unit weight sigma'_v / z
+        # reproduces sigma'_v exactly (at the mudline both are zero).
+        gamma = (stress_kpa(depth) / depth if depth > 0
+                 else float(layer["effective_unit_weight_kn_m3"]))
+        point = SandPoint(depth, diameter_m, gamma * 1e3,
+                          float(layer["c1"]), float(layer["c2"]), float(layer["c3"]),
+                          float(layer["subgrade_modulus_kn_m3"]) * 1e3)
+        resistances = tuple(sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1e3
+                            for y in grid)
+        curves.append(Curve(grid, resistances, "kN/m", True))
+    return tuple(curves)
+
+
+def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
+    """Solve one case spec; return head response, peak moment and equilibrium."""
+    numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
+    geometry, load = spec["geometry"], spec["load_case"]
+    length = float(geometry["embedded_length_m"])
+    nodes = int(numerics["nodes"])
+    if not math.isfinite(length) or length <= 0:
+        raise ValueError("embedded_length_m must be positive and finite")
+    depths = tuple(length * i / (nodes - 1) for i in range(nodes))
+    curves = _curves(spec, depths, numerics)
+    ei = float(geometry["ei_kn_m2"])
+    result = solve_lateral_pile(
+        depths_m=depths, ei_kn_m2=ei, curves=curves,
+        head_shear_kn=float(load["head_shear_kn"]),
+        head_moment_kn_m=float(load.get("head_moment_kn_m", 0.0)),
+        displacement_tolerance_m=float(numerics["displacement_tolerance_m"]),
+        force_tolerance_kn=float(numerics["force_tolerance_kn"]),
+        max_iterations=int(numerics["max_iterations"]),
+        relaxation=float(numerics["relaxation"]),
+    )
+    y, h = result.displacements_m, depths[1]
+    moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
+                       for i in range(1, nodes - 1)] + [0.0]
+    peak = max(range(nodes), key=lambda i: abs(moments[i]))
+    return {
+        "case_id": spec.get("case_id", "lp-base"),
+        "method": spec["soil"]["method"],
+        "head_displacement_m": y[0],
+        "max_moment_kn_m": abs(moments[peak]),
+        "max_moment_depth_m": depths[peak],
+        "iterations": result.iterations,
+        "residual_kn": result.residual_kn,
+        "force_balance_kn": result.force_balance_kn,
+        "moment_balance_kn_m": result.moment_balance_kn_m,
+        "numerics": numerics,
+    }
