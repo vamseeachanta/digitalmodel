@@ -30,6 +30,29 @@
         10.0
       ]
     },
+    "network": {
+      "ambient_c": 25.0,
+      "duct_h": 0.025,
+      "duct_length": 0.2,
+      "duct_w": 0.005,
+      "exposed_base_area": 0.011,
+      "fin_count": 10,
+      "fin_height": 0.025,
+      "fin_thickness": 0.001,
+      "fin_width": 0.2,
+      "heat_w": 100.0,
+      "junction_r": 0.2,
+      "k_air": 0.026,
+      "k_fin": 200.0,
+      "prandtl": 0.7,
+      "reynolds": 20000.0,
+      "sweep_reynolds": [
+        10000.0,
+        20000.0,
+        50000.0,
+        100000.0
+      ]
+    },
     "row": {
       "liquid_fraction": 0.0,
       "n_racks": 10,
@@ -483,6 +506,51 @@
       "t_hot_aisle_c": 24.81938457110755,
       "ua_hull_w_k": 327.66990020441847
     }
+  },
+  "network": {
+    "base_c": 31.7550938069323,
+    "correlation_sweep": [
+      {
+        "base_c_dittus_boelter": 35.690329828381714,
+        "base_c_gnielinski": 36.24098326046128,
+        "nu_dittus_boelter": 31.60581924471418,
+        "nu_gnielinski": 29.8174118459253,
+        "reynolds": 10000.0
+      },
+      {
+        "base_c_dittus_boelter": 31.7550938069323,
+        "base_c_gnielinski": 32.13667199246109,
+        "nu_dittus_boelter": 55.02892749384282,
+        "nu_gnielinski": 51.37064893047604,
+        "reynolds": 20000.0
+      },
+      {
+        "base_c_dittus_boelter": 28.90309407022539,
+        "base_c_gnielinski": 29.174193823215724,
+        "nu_dittus_boelter": 114.53627521220992,
+        "nu_gnielinski": 104.1883129516937,
+        "reynolds": 50000.0
+      },
+      {
+        "base_c_dittus_boelter": 27.682130727033588,
+        "base_c_gnielinski": 27.88355027466871,
+        "nu_dittus_boelter": 199.41923780765848,
+        "nu_gnielinski": 178.6229517792912,
+        "reynolds": 100000.0
+      }
+    ],
+    "f9_boolean_thickness": "ValueError: thickness must be a real number, got True",
+    "fin_efficiency": 0.7484872533058909,
+    "h_w_m2k": 171.69025378078962,
+    "hydraulic_diameter_m": 0.008333333333333333,
+    "junction_c": 51.7550938069323,
+    "nusselt": 55.02892749384282,
+    "sink_r_k_w": 0.067550938069323,
+    "validity": [
+      "Re=20000 (Re >= 10000)",
+      "Pr=0.7 (0.6 <= Pr <= 160)",
+      "L/Dh=24 (L/Dh >= 10)"
+    ]
   },
   "worked": {
     "classes": [
