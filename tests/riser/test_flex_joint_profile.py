@@ -155,3 +155,37 @@ def test_short_far_end_warns():
     with pytest.warns(UserWarning, match="semi-infinite"):
         stress_joint_profile(**GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG,
                              theta=6 * DEG, steps=(0.010, 0.020, 0.020))
+
+
+# Pre-run joint stiffness (kNm/deg) that reproduces the golden K row: found by
+# inverting the 10 deg pre-run for each case (24.0016 and 76.9922), then
+# rounded. The workbook cell that holds it is not established (#7829).
+PRE_RUN_KFJ = {4: 24.0, 5: 77.0}
+
+
+@pytest.mark.parametrize("row", NONLINEAR, ids=["case4", "case5"])
+def test_nonlinear_golden_with_pre_run_joint_stiffness(row):
+    """A 10 deg pre-run with the inverted joint stiffness gives the golden K and chain."""
+    case, gc, k0, th_s, th_d, k_ref, alpha, x = row
+    rot, stiff = _table(k_ref, alpha)
+    kd = KNM_PER_DEG
+    r = static_dynamic_joint_rotation(**GEOM[gc], E=E, T=TENSION[gc], k_0=k0 * kd,
+                                      theta_s=th_s * DEG, theta_d=th_d * DEG,
+                                      rotations=rot, stiffnesses=stiff, steps=STEPS,
+                                      pre_run_joint_stiffness=PRE_RUN_KFJ[case] * kd)
+    assert r.riser_stiffness / kd == pytest.approx(x["K"], rel=1e-6)
+    assert r.static_rotation / DEG == pytest.approx(x["theta_s"], rel=1e-6)
+    assert r.dynamic_rotation / DEG == pytest.approx(x["theta_d"], rel=1e-6)
+    assert r.joint_moment / 1e3 == pytest.approx(x["M_fj"], rel=1e-6)
+    assert r.total_rotation / DEG == pytest.approx(x["theta"], rel=1e-6)
+    assert r.profile.stress_joint_stiffness / kd == pytest.approx(x["prof_K"], rel=1e-6)
+    assert r.profile.top_moment / 1e3 == pytest.approx(x["prof_M0"], rel=1e-6)
+
+
+def test_pre_run_joint_stiffness_must_be_positive():
+    rot, stiff = _table(100, 0.3)
+    with pytest.raises(ValueError):
+        static_dynamic_joint_rotation(**GEOM[1], E=E, T=TENSION[1], k_0=40 * KNM_PER_DEG,
+                                      theta_s=5 * DEG, theta_d=3 * DEG, rotations=rot,
+                                      stiffnesses=stiff, steps=STEPS,
+                                      pre_run_joint_stiffness=0.0)
