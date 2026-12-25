@@ -1,0 +1,1 @@
+- NDE module report (`docs/reports/modules/nde/index.html`) with a synthetic pulse travel time worked by hand and a sampling-interval sweep; `pulse_peak_time` now raises ValueError for an integer beyond the float range and TypeError for booleans and non-real samples.
