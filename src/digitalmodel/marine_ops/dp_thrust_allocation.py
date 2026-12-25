@@ -35,7 +35,12 @@ method does not need the active limits to be independent of the balance rows
 balance rows. The result is checked for optimality (KKT complementarity) and
 against the balance and the limits in the caller's units. A demand the linear
 program accepts within its tolerance but that is just outside a limit is
-solved with the limits widened in steps up to half of ``_LIMIT_RTOL``.
+solved with the limits widened in steps up to half of ``_LIMIT_RTOL``. When
+NNLS or the KKT check stops short at one widening (a thruster held by
+``max_change_kN`` = 0 puts every polygon row on one point), the next widening
+is tried; the failure is raised only when every widening stops. Weights are
+accepted up to a ratio of 1e12, largest to smallest: past a ratio of about
+1e24 the rank test drops an independent balance row.
 """
 
 from __future__ import annotations
@@ -68,6 +73,15 @@ _RANK_RTOL = 1e-10
 _KKT_TOL = 1e-8
 # Limit widenings tried in turn, relative to the largest thrust limit.
 _WIDEN = (0.0, 1e-12, 1e-10, 1e-8, 0.5 * _LIMIT_RTOL)
+# Largest ratio of the largest to the smallest weight accepted. The scaled
+# balance rows lose about sqrt(ratio) times the rounding unit: on the two-thruster
+# check (weights 1 and 1/ratio, surge 120 kN) the thrust error is 2e-9 kN at
+# 1e12, 1.2e-6 kN at 1e16, and the rank test drops a row from 1e24 on (#7090 read).
+_MAX_WEIGHT_RATIO = 1e12
+
+
+class _NotConverged(RuntimeError):
+    """NNLS or its KKT check stopped short; the next limit widening is tried."""
 
 
 def _nnls(e: np.ndarray, f: np.ndarray) -> np.ndarray:
@@ -114,7 +128,7 @@ def _nnls(e: np.ndarray, f: np.ndarray) -> np.ndarray:
                 s = np.zeros(m)
                 break
         u = s
-    raise RuntimeError("thrust allocation did not converge: NNLS iteration limit")
+    raise _NotConverged("thrust allocation did not converge: NNLS iteration limit")
 
 
 def _least_distance(g: np.ndarray, h: np.ndarray,
@@ -175,7 +189,7 @@ def _quadratic(cost_w: np.ndarray, a_eq: np.ndarray, b_eq: np.ndarray, a_ub: np.
     # KKT: y = g^T lam holds by construction and lam >= 0; check complementarity,
     # so a stopped NNLS is never returned as the minimum.
     if float(lam @ np.abs(slack)) > _KKT_TOL * (1.0 + float(y @ y)):
-        raise RuntimeError("thrust allocation did not converge: KKT conditions not met")
+        raise _NotConverged("thrust allocation did not converge: KKT conditions not met")
     return (v0 + null @ y) / root
 
 
@@ -246,7 +260,8 @@ def allocate_thrust(
 
     ``demand`` is the load the thrusters must give (the negative of the
     environment load): three finite reals. ``weights`` holds one finite
-    positive cost weight per thruster, in thruster order (default 1 each).
+    positive cost weight per thruster, in thruster order (default 1 each),
+    the largest at most 1e12 times the smallest.
     ``n_sides`` is an integer, a multiple of 4 and at least 8.
     ``previous_kN`` and ``max_change_kN`` are given together or not at all:
     ``previous_kN`` maps every thruster name, and no other, to two finite
@@ -270,6 +285,9 @@ def allocate_thrust(
             raise ValueError(f"weights must hold one value per thruster, got shape {w.shape}")
         if np.any(w == 0.0):
             raise ValueError("weights must be positive")
+        if np.max(w) / _MAX_WEIGHT_RATIO > np.min(w):  # no overflow at 1e300
+            raise ValueError(f"weights must lie within a ratio of {_MAX_WEIGHT_RATIO:g} "
+                             f"(largest to smallest)")
     if isinstance(n_sides, (bool, np.bool_)) or not isinstance(n_sides, (int, np.integer)):
         raise TypeError(f"n_sides must be an integer, got {n_sides!r}")
     if n_sides < 8 or n_sides % 4:
@@ -302,12 +320,21 @@ def allocate_thrust(
         if lp.status != 0:
             continue
         # A demand the LP accepts within its tolerance can lie just outside a
-        # limit: the limits are then widened in steps up to half _LIMIT_RTOL.
+        # limit: the limits are then widened in steps up to half _LIMIT_RTOL. A
+        # degenerate point (a thruster held by max_change_kN = 0 has every polygon
+        # row active) can stop NNLS; the next widening is then tried, and only when
+        # every widening stops is the failure raised (#7090 read).
+        stopped: _NotConverged | None = None
         for widen in _WIDEN:
-            z = _quadratic(unit_w, a_eq, b_eq / scale, a_ub, b_ub / scale + widen)
+            try:
+                z = _quadratic(unit_w, a_eq, b_eq / scale, a_ub, b_ub / scale + widen)
+            except _NotConverged as err:
+                stopped, z = err, None
             if z is not None:
                 break
         else:
+            if stopped is not None:
+                raise RuntimeError(str(stopped)) from stopped
             continue
         x = z * scale
         # Limits, and the perpendicular-zero row of each fixed thruster (balance

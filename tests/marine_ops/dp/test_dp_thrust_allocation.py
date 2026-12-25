@@ -301,3 +301,58 @@ def test_fully_missing_demand_refused(demand):
 def test_fully_missing_weights_refused():
     with pytest.raises((TypeError, ValueError)):
         allocate_thrust(_pair(), (10.0, 0.0, 0.0), weights=np.full(2, np.nan))
+
+
+# Second read of #7090: max_change_kN = 0 puts every polygon row of a held thruster on
+# one point, which stopped NNLS and raised before any limit widening was tried.
+_HELD = [
+    # Pair held at (70, 0) and (50, 0): surge 70 + 50 = 120.
+    (_pair, (120.0, 0.0, 0.0), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}, 0),
+    # Pair held at (60, 0) and (40, 0): surge 100.
+    (_pair, (100.0, 0.0, 0.0), {"T1": (60.0, 0.0), "T2": (40.0, 0.0)}, 0),
+    # Off-axis hold: Fx 30 + 20 = 50, Fy 5 - 5 = 0, Mz = 10 x 5 + (-10) x (-5) = 100.
+    (_pair, (50.0, 0.0, 100.0), {"T1": (30.0, 5.0), "T2": (20.0, -5.0)}, 0),
+    # Four azimuths held at (25, 0): surge 100; d added to Fx, Fy or Mz (x 100).
+    (_four_azimuths, (100.0, 0.0, 0.0), {n: (25.0, 0.0) for n, _, _ in _LAYOUT}, 0),
+    (_four_azimuths, (100.0, 0.0, 0.0), {n: (25.0, 0.0) for n, _, _ in _LAYOUT}, 1),
+    (_four_azimuths, (100.0, 0.0, 0.0), {n: (25.0, 0.0) for n, _, _ in _LAYOUT}, 2),
+]
+
+
+@pytest.mark.parametrize("layout, demand, held, axis", _HELD)
+@pytest.mark.parametrize("d", [0.0, 1e-9, 1e-8, 1e-7])
+def test_held_thruster_with_demand_within_rounding(layout, demand, held, axis, d):
+    # Never an exception: the held thrust (within _LIMIT_RTOL) or no allocation.
+    tau = list(demand)
+    tau[axis] += d * (100.0 if axis == 2 else 1.0)
+    a = allocate_thrust(layout(), tau, previous_kN=held, max_change_kN=[0.0] * len(held))
+    if d == 0.0:
+        assert a.feasible
+    if a.feasible:
+        for name, f in held.items():
+            assert a.thrust_kN[name] == pytest.approx(f, abs=1e-4)
+    else:
+        assert a.thrust_kN == {} and a.cost == math.inf
+
+
+@pytest.mark.parametrize("weights", [(1.0, 1e-24), (1.0, 1e-300), (1e-40, 1.0),
+                                     (1e200, 1e-200), (1.0, 1e-12 / (1.0 + 1e-9))])
+def test_weight_ratio_above_1e12_refused(weights):
+    # Past a ratio of 1e24 the rank test dropped a balance row and a feasible demand
+    # came back infeasible; the bound 1e12 keeps the thrust error near 2e-9 kN.
+    with pytest.raises(ValueError, match="ratio"):
+        allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=weights)
+
+
+@pytest.mark.parametrize("weights, thrust", [
+    # T2 cheap: T2 at its 50 kN limit, T1 = 120 - 50 = 70.
+    ((1.0, 1e-12), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
+    ((1e12, 1.0), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
+    # T1 cheap: T1 at its 100 kN limit, T2 = 20.
+    ((1e-12, 1.0), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
+    (np.array([1, 10**12], dtype=np.int64), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
+])
+def test_weight_ratio_of_1e12_solved(weights, thrust):
+    a = allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=weights)
+    for name, f in thrust.items():
+        assert a.thrust_kN[name] == pytest.approx(f, abs=1e-6)

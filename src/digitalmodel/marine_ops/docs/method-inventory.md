@@ -23,6 +23,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 13 | 2026-12-24 | Add `dp_thrust_allocation.py` (quadratic thrust allocation, #6954) and the `dp_capability.py` helper `_program` with its moved line numbers, which #6954 merged without inventory rows; correct the stated total to 23 files and 152 definitions. |
 | 14 | 2026-12-24 | Add the `dp_thrust_allocation.py` helper `_rate_rows` (rate limits on the thrust change, #3929) and the moved `allocate_thrust` line; correct the stated total to 153 definitions. |
 | 15 | 2026-12-24 | Update the line numbers of the two `dp_capability_plot.py` definitions and three `operation_envelope.py` helpers after both plot functions began to check the output extension with the shared `common/figure_path.py` (after-merge read of #6919). The definitions and their relations are unchanged. |
+| 16 | 2026-12-25 | Add the `dp_thrust_allocation.py` helpers `_nnls`, `_least_distance` and `_quadratic` (exact quadratic solve, follow-up to #6954) and the moved `_rate_rows` and `allocate_thrust` lines; add `floating_hosts.py` (#7433), which merged without inventory rows; correct the stated total to 24 files and 161 definitions. |
 
 ## Evidence and search scope
 
@@ -84,9 +85,10 @@ source comparison. Formal registration of missing families remains open.
 | `dp_capability_plot.py` | 2 |
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
-| `dp_thrust_allocation.py` | 2 |
+| `dp_thrust_allocation.py` | 5 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
+| `floating_hosts.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
 | `jackup_inputs.py` | 8 |
 | `jackup_screening.py` | 6 |
@@ -97,7 +99,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 23 direct files and 153 explicit definitions.
+Total: 24 direct files and 161 explicit definitions.
 
 ## Direct definitions
 
@@ -160,8 +162,11 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
-| `dp_thrust_allocation.py` | `_rate_rows` | 65 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 110 | DP thrust allocation | independent | not mapped |
+| `dp_thrust_allocation.py` | `_nnls` | 87 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_least_distance` | 134 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_quadratic` | 156 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 205 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 250 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
@@ -175,6 +180,11 @@ is checked against the source AST, including nested local functions and classes.
 | `failure_sequence.py` | `FailureSequence.governing` | 65 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `_number` | 78 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `rank_failures` | 84 | failure threshold ranking | independent | not mapped |
+| `floating_hosts.py` | `load_hosts` | 43 | floating host catalogue and cases | helper | not mapped |
+| `floating_hosts.py` | `_positive` | 93 | floating host catalogue and cases | helper | not mapped |
+| `floating_hosts.py` | `_sea_states` | 106 | floating host catalogue and cases | helper | not mapped |
+| `floating_hosts.py` | `_tag` | 120 | floating host catalogue and cases | helper | not mapped |
+| `floating_hosts.py` | `expand_cases` | 124 | floating host catalogue and cases | independent | not mapped |
 | `jackup_failure_sequence.py` | `_assumed` | 29 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `JackupInputs.__post_init__` | 80 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `JackupInputs.assumptions` | 97 | jack-up failure screening | helper | not mapped |
