@@ -5,12 +5,15 @@ measured data or published material properties. Approximate comparisons use
 pytest's default floating-point roundoff allowance, not engineering acceptance.
 """
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.rectangular_h103_qualification import (
     FiniteLookupDomain,
+    beyond_table_sensitivity,
     flow_numbers,
     qualify_rectangular_h103,
 )
@@ -233,3 +236,219 @@ def test_invalid_flow_is_rejected(field, invalid):
     inputs[field] = invalid
     with pytest.raises(ValueError, match=field):
         flow_numbers(**inputs)
+
+
+# --- Lookups above the last finite table node (issue 2136) -------------------
+# All ratios and coefficients below are synthetic arithmetic inputs, not
+# values from DNV-RP-H103 or any other licensed table.
+
+SYNTHETIC = "Synthetic arithmetic table, this test"
+
+
+def _beyond(**overrides):
+    inputs = dict(
+        ratio=109,
+        last_ratio=10,
+        last_value=1.0,
+        limit_value=2.0,
+        sentinel_ratio=1000,
+        source=SYNTHETIC,
+    )
+    inputs.update(overrides)
+    return beyond_table_sensitivity(**inputs)
+
+
+def test_beyond_table_hand_calculation():
+    """Legacy linear interpolation from node (10, 1.0) to sentinel (1000, 2.0).
+
+    At r=109: 1.0 + (2.0-1.0)*(109-10)/(1000-10) = 1.0 + 99/990 = 1.1.
+    The infinite-ratio value is 2.0, so the legacy value is 0.9 below it.
+    Under an assumed monotone approach the coefficient lies in [1.0, 2.0].
+    """
+    result = _beyond()
+    assert result["legacy_linear_value"] == pytest.approx(1.1)
+    assert result["legacy_linear_value"] == pytest.approx(
+        float(np.interp(109, [10, 1000], [1.0, 2.0]))
+    )
+    assert result["legacy_deviation_from_limit"] == pytest.approx(0.9)
+    assert result["monotone_bounds"] == (1.0, 2.0)
+    assert result["bound_width"] == pytest.approx(1.0)
+    assert result["bound_basis"] == "ASSUMED_MONOTONE"
+    assert result["status"] == "NOT_EVALUATED"
+    assert result["source"] == SYNTHETIC
+
+
+def test_beyond_table_sentinel_choice_moves_legacy_value():
+    """Sentinel 100 instead of 1000: at r=55, 1.0 + 45/90 = 1.5.
+
+    The same ratio 55 with sentinel 1000 gives 1.0 + 45/990, about 1.04545.
+    The legacy value depends on the sentinel; the bounds do not.
+    """
+    near = _beyond(ratio=55, sentinel_ratio=100)
+    far = _beyond(ratio=55, sentinel_ratio=1000)
+    assert near["legacy_linear_value"] == pytest.approx(1.5)
+    assert far["legacy_linear_value"] == pytest.approx(1.0 + 45 / 990)
+    assert near["monotone_bounds"] == far["monotone_bounds"]
+
+
+def test_beyond_table_decreasing_limit_and_above_sentinel():
+    """Limit below the last node: bounds sort to (0.5, 1.0).
+
+    Above the sentinel the legacy interp1d call raises, so no legacy value.
+    """
+    result = _beyond(limit_value=0.5, ratio=2000)
+    assert result["monotone_bounds"] == (0.5, 1.0)
+    assert result["legacy_linear_value"] is None
+    assert result["legacy_deviation_from_limit"] is None
+    assert result["sentinel_coverage"] == "ABOVE_SENTINEL"
+    assert _beyond()["sentinel_coverage"] == "WITHIN_SENTINEL"
+
+
+def test_beyond_table_accepts_numpy_integers():
+    result = _beyond(ratio=np.int32(109), last_ratio=np.int64(10))
+    assert result["legacy_linear_value"] == pytest.approx(1.1)
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["ratio", "last_ratio", "last_value", "limit_value", "sentinel_ratio"],
+)
+@pytest.mark.parametrize(
+    "invalid,error",
+    [
+        (math.nan, ValueError),
+        (math.inf, ValueError),
+        (0, ValueError),
+        (-1, ValueError),
+        (True, TypeError),
+        (np.bool_(True), TypeError),
+        (None, TypeError),
+        (1j, TypeError),
+        ("2", TypeError),
+        (np.ma.masked, TypeError),
+        (datetime.timedelta(seconds=1), TypeError),
+        (datetime.datetime(2026, 1, 1), TypeError),
+    ],
+)
+def test_beyond_table_refuses_invalid_scalars(field, invalid, error):
+    with pytest.raises(error, match=field):
+        _beyond(**{field: invalid})
+
+
+@pytest.mark.parametrize(
+    "overrides,match",
+    [
+        (dict(ratio=10), "ratio must exceed last_ratio"),
+        (dict(ratio=5), "ratio must exceed last_ratio"),
+        (dict(sentinel_ratio=10), "sentinel_ratio must exceed last_ratio"),
+        (dict(source=" "), "source"),
+        (dict(source=None), "source"),
+    ],
+)
+def test_beyond_table_refuses_inconsistent_inputs(overrides, match):
+    with pytest.raises(ValueError, match=match):
+        _beyond(**overrides)
+
+
+@pytest.mark.parametrize("invalid", [True, np.bool_(True), None, "1", 1j])
+def test_existing_diagnostics_refuse_non_real_scalars(invalid):
+    """The shared validator refuses booleans and non-real values everywhere."""
+    with pytest.raises(TypeError, match="length_m"):
+        qualify_rectangular_h103(length_m=invalid, width_m=1, height_m=1)
+    with pytest.raises(TypeError, match="speed_m_s"):
+        flow_numbers(speed_m_s=invalid, characteristic_length_m=1)
+    with pytest.raises(TypeError, match="lower"):
+        FiniteLookupDomain(invalid, 2, SYNTHETIC)
+
+
+def test_streamwise_ratio_bounds_hand_calculation():
+    """For L=8, W=2, H=1 m the sorted faces are (a,b,c) = (1,2,8), (1,8,2), (2,8,1).
+
+    Since a <= sqrt(ab) <= b, c/b <= c/sqrt(ab) <= c/a. Bounds by hand:
+    x: 8/2=4 to 8/1=8; y: 2/8=0.25 to 2/1=2; z: 1/8=0.125 to 1/2=0.5.
+    Only y straddles the legacy plate/prism boundary of unity.
+    """
+    axes = qualify_rectangular_h103(length_m=8, width_m=2, height_m=1)["axes"]
+    for axis, low, high, sensitivity in (
+        ("x", 4, 8, "BRANCH_STABLE"),
+        ("y", 0.25, 2, "BRANCH_SENSITIVE"),
+        ("z", 0.125, 0.5, "BRANCH_STABLE"),
+    ):
+        row = axes[axis]
+        assert row["streamwise_ratio_bounds"] == pytest.approx((low, high))
+        bound_low, bound_high = row["streamwise_ratio_bounds"]
+        assert bound_low <= row["streamwise_aspect_ratio"] <= bound_high
+        assert row["drag_branch_sensitivity"] == sensitivity
+
+
+def test_square_face_bounds_collapse_to_the_legacy_ratio():
+    """A square face has a = b = sqrt(ab), so both bounds equal c/a."""
+    axes = qualify_rectangular_h103(length_m=3, width_m=1, height_m=1)["axes"]
+    assert axes["x"]["streamwise_ratio_bounds"] == (3.0, 3.0)
+    assert axes["x"]["drag_branch_sensitivity"] == "BRANCH_STABLE"
+
+
+@pytest.mark.parametrize(
+    "length, width, height",
+    [
+        # y face (a,b,c) = (0.1, 0.3, 0.3): c/b = 0.3/0.3 exactly unity.
+        (0.3, 0.3, 0.1),
+        # y face (a,b,c) = (0.3, 0.1 * 3, 0.1 + 0.2): decimal-built b and c.
+        (0.1 * 3, 0.1 + 0.2, 0.3),
+        # y face (a,b,c) = (0.2, 0.8, 0.7 + 0.1): c/b just below unity.
+        (0.8, 0.7 + 0.1, 0.2),
+    ],
+)
+def test_lower_bound_on_unity_counts_as_prism(length, width, height):
+    """c/b on unity (within rel_tol=1e-9) is the legacy prism side, so stable."""
+    row = qualify_rectangular_h103(length_m=length, width_m=width, height_m=height)[
+        "axes"
+    ]["y"]
+    assert math.isclose(row["streamwise_ratio_bounds"][0], 1, rel_tol=1e-9)
+    assert row["drag_branch_sensitivity"] == "BRANCH_STABLE"
+
+
+def test_upper_bound_on_unity_is_prism_side():
+    """z face (a,b,c) = (1,4,1): bounds 0.25 to 1; c/a on unity is prism side.
+
+    The legacy ratio 1/sqrt(4) = 0.5 selects plate, but the shortest-side
+    reference c/a = 1 selects prism, so the branch depends on the reference.
+    """
+    row = qualify_rectangular_h103(length_m=4, width_m=1, height_m=1)["axes"]["z"]
+    assert row["streamwise_ratio_bounds"] == (0.25, 1.0)
+    assert row["drag_branch_sensitivity"] == "BRANCH_SENSITIVE"
+
+
+def test_ratio_bounds_accept_numpy_integers():
+    """np.int32 and np.int64 dimensions give the same bounds as Python ints."""
+    plain = qualify_rectangular_h103(length_m=8, width_m=2, height_m=1)["axes"]
+    numpy_axes = qualify_rectangular_h103(
+        length_m=np.int32(8), width_m=np.int64(2), height_m=np.int32(1)
+    )["axes"]
+    for axis in plain:
+        assert (
+            numpy_axes[axis]["streamwise_ratio_bounds"]
+            == plain[axis]["streamwise_ratio_bounds"]
+        )
+
+
+@pytest.mark.parametrize("field", ["length_m", "width_m", "height_m"])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        None,
+        "2",
+        2j,
+        np.ma.masked,
+        datetime.timedelta(seconds=1),
+        datetime.datetime(2026, 1, 1),
+    ],
+)
+def test_every_dimension_refuses_non_real_scalars(field, invalid):
+    """Every dimension, not only length, is refused before any ratio is formed."""
+    inputs = dict(length_m=1, width_m=1, height_m=1)
+    inputs[field] = invalid
+    with pytest.raises((TypeError, ValueError), match=field):
+        qualify_rectangular_h103(**inputs)

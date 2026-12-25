@@ -1,0 +1,1 @@
+- `element_size` refuses the meshes `elbow_mesh` refuses (shared `elbow_inputs` check); `peak_moment_study` reads opening-mode runs (negative `end_rotation`) by its sign, refuses element-size ratios below 1.1 before ccx runs, and writes all three decks before the first run (#6936 follow-up).

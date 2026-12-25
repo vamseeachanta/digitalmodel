@@ -1,0 +1,1 @@
+- `AQWARunner` adopts the launch packet: `launch_packet()` records the staged .dat and mesh files, executable and argv after `prepare()`, and `AQWARunConfig.approved_launch_packet` makes `execute()` refuse a differing launch with `failure_kind="launch_packet"` (part of #7049).
