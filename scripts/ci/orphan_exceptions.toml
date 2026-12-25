@@ -339,6 +339,7 @@ paths = [
     "tests/verification/test_verify_orcaflex_campaign.py",
     "tests/weather_window/test_forecast_window.py",
     "tests/weather_window/test_workability.py",
+    "tests/well_access/test_demand_by_pressure_class.py",
     "tests/well_access/test_demand_projection.py",
     "tests/well_access/test_wed_calibration.py",
     "tests/well_access/test_well_access.py",

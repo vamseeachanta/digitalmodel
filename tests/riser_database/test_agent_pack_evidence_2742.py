@@ -305,3 +305,39 @@ def test_6898_loader_citations_hold_their_code_at_the_cited_revision():
         if source is None or n > len(source) or anchor not in source[n - 1]:
             wrong.append(f"{site} label loader.py:{n} at {(rev or pin)[:9]} lacks {anchor!r}")
     assert wrong == []
+
+
+#: Pack citations #6837 added for the private-read recorder, and the code each
+#: cited range must hold at its cited revision (the files are absent at the pin).
+_6837_ANCHORS = {
+    ("tests/riser_database/conftest.py", 1, 15): ['"""Record every private reference file'],
+    ("tests/riser_database/conftest.py", 53, 168): [
+        "class PrivateReadRecord", "def pytest_sessionfinish", "def pytest_terminal_summary",
+    ],
+    ("tests/riser_database/test_private_read_record.py", 1, 5): [
+        '"""#6726: in-context runs record a digest',
+    ],
+}
+
+
+def test_6837_recorder_citations_hold_their_code_at_the_cited_revision():
+    text = PACK.read_text(encoding="utf-8")
+    pin = _PIN.search(text).group(1)
+    cites = [
+        c for line in text.splitlines() for c in cited_ranges(line, pin)
+        if c[0] in {path for path, _a, _b in _6837_ANCHORS}
+    ]
+    assert sorted(c[:3] for c in cites) == sorted(_6837_ANCHORS)
+    wrong = []
+    for path, start, end, rev in cites:
+        source = _git_lines(rev, path)
+        if source is None or not 1 <= start <= end <= len(source):
+            n = "absent" if source is None else f"{len(source)} lines"
+            wrong.append(f"{path}:L{start}-L{end} at {rev[:9]}: file {n}")
+            continue
+        cited = "\n".join(source[start - 1 : end])
+        wrong += [
+            f"{path}:L{start}-L{end} at {rev[:9]} lacks {a!r}"
+            for a in _6837_ANCHORS[(path, start, end)] if a not in cited
+        ]
+    assert wrong == []
