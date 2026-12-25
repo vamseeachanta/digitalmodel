@@ -13,6 +13,10 @@ the extraction script. The WAMIT panel model gives the waterline about 0.18 %
 smaller than the 6.5 m circle, so the hydrostatic checks hold to a relative
 2.5e-3; that bound is a panel-discretisation tolerance, not an engineering
 allowable.
+
+The strip-theory member tests read the joints, property sets, simple
+coefficients and members from the generator data and rebuild the displaced
+volume from those members alone; it must equal PtfmVol0 to 1e-6 relative.
 """
 from __future__ import annotations
 
