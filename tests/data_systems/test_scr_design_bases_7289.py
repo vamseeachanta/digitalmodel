@@ -192,3 +192,11 @@ def test_ranges_do_not_mutate_rows() -> None:
     cited_design_basis_ranges(rows)
     assert rows == before
     assert math.isclose(rows[0]["od_m"], 10.75 * INCH)
+
+
+def test_ranges_refuse_rows_without_an_od() -> None:
+    # The paper row gives a nominal size only, so it cannot give an OD range alone.
+    rows = [row for row in load_scr_design_bases(DATA) if row["id"] == PAPER_ROW_ID]
+    assert len(rows) == 1
+    with pytest.raises(ValueError, match="with an OD"):
+        cited_design_basis_ranges(rows)
