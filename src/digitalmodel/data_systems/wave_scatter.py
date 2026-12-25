@@ -45,6 +45,15 @@ Waverider off North West Cape (54 m water depth, 2006-10-03 to 2009-08-17,
 four delayed-mode files, same extract rules and Tp edges);
 ``build_dotwa_exmouth_record`` rebuilds it.
 
+A ten-year DoT row, ``dotwa-cape-naturaliste-02-2011-2020``, comes from the
+Cape Naturaliste 02 Directional Waverider MK III off south-west Western
+Australia (50 m water depth, UTC calendar years 2011 to 2020, eleven
+delayed-mode files). Its hourly extract is held gzip-compressed. The extract
+skips samples with a zero peak period (32 in the ten years: WPPE 0.0 carries
+flag 1 in the source files). Its Tp edges run from 1 to 30 s because the record
+holds two hours at WPPE 1.96 s and two at 25.0 and 28.57 s; the table records
+them as counted. ``build_dotwa_cape_naturaliste_record`` rebuilds it.
+
 Not established here (#7313): a long-term scatter from the NDBC archive
 (NDBC was not reachable from the cloud runs),
 wave direction distributions (the held hourly file keeps no ``MWD`` column),
@@ -88,12 +97,16 @@ DOTWA_ROTTNEST_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
 )
 DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_hourly.csv"
+DOTWA_CAPE_NATURALISTE_02 = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv.gz"
+)
 
 # Bin widths of the catalogue rows. They are a counting choice of this
 # catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
 HS_EDGES_M = tuple(0.5 * i for i in range(0, 25))  # 0.0 to 12.0 m
 TP_EDGES_S = tuple(float(i) for i in range(2, 19))  # 2 to 18 s
 TP_EDGES_SWELL_S = tuple(float(i) for i in range(2, 24))  # 2 to 23 s, for long-period swell
+TP_EDGES_WIDE_S = tuple(float(i) for i in range(1, 31))  # 1 to 30 s, Cape Naturaliste 02
 _HOUR = timedelta(hours=1)
 
 
@@ -227,7 +240,8 @@ def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
 
 
 def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
-                  not_established: list[str]) -> dict[str, Any]:
+                  not_established: list[str],
+                  tp_edges_s: Sequence[float] = TP_EDGES_SWELL_S) -> dict[str, Any]:
     """Catalogue row of a WA DoT buoy from its held hourly extract (WPPE period basis)."""
     rows = read_hourly(path)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
@@ -239,9 +253,9 @@ def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
         "period_basis": "peak_spectral_period_wppe",
         "record": record_summary(rows),
         "hs_edges_m": list(HS_EDGES_M),
-        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "tp_edges_s": list(tp_edges_s),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
-                                tp_edges_s=TP_EDGES_SWELL_S),
+                                tp_edges_s=tp_edges_s),
         "wave_direction": None,
         "not_established": not_established,
     }
@@ -289,7 +303,36 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH) -> dict[str, An
     )
 
 
-RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record)
+def build_dotwa_cape_naturaliste_record(
+    path: str | Path = DOTWA_CAPE_NATURALISTE_02,
+) -> dict[str, Any]:
+    """Catalogue row of the WA DoT Cape Naturaliste 02 buoy, 2011-2020, from the held file.
+
+    Station position and depth are the global attributes of the source files
+    (``geospatial_lat_min`` -33.534709, ``geospatial_lon_min`` 114.764455,
+    ``water_depth`` 50.0).
+    """
+    return _dotwa_record(
+        path, "dotwa-cape-naturaliste-02-2011-2020",
+        {"publisher_id": "CAPE-NATURALISTE-02", "latitude_deg": -33.5347,
+         "longitude_deg": 114.7645, "water_depth_m": 50.0},
+        [
+            "years before 2011 and after 2020 are not counted: the 2004-2010 files name"
+            " another instrument (Datawell Waverider FL), and 2021 lies outside the"
+            " ten-year window",
+            "wave direction distribution: the source files hold no direction variable",
+            "zero-period samples: 32 samples with WPPE 0.0 (flag 1 in the source) are"
+            " skipped by the extract; whether they mark calm seas or a processing"
+            " fault is not stated in the source files",
+            "deep-water conditions: the buoy lies in 50 m water depth off Cape"
+            " Naturaliste, south-west Western Australia",
+        ],
+        tp_edges_s=TP_EDGES_WIDE_S,
+    )
+
+
+RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
+                   build_dotwa_cape_naturaliste_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
