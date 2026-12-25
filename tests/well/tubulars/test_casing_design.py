@@ -297,8 +297,163 @@ class TestSourService:
         res = sour_service_screen(10_000.0, 60.0, "gas")
         assert not res.is_sour
 
+    def test_gas_at_exactly_65_psia_is_sour_6050(self):
+        # MR0175-97 cl. 1.3.1.1: gas at 65 psia total *or greater* is in
+        # scope.  10,000 ppm at 65 psia -> pH2S 0.65 psia > 0.05 psia.
+        res = sour_service_screen(10_000.0, 65.0, "gas")
+        assert res.h2s_partial_psia == pytest.approx(0.65)
+        assert res.is_sour
+
+    def test_gas_boundary_accepts_numpy_types_6050(self):
+        np = pytest.importorskip("numpy")
+        assert sour_service_screen(np.int32(10_000), np.int32(65), "gas").is_sour
+        assert sour_service_screen(np.float64(10_000.0), np.float64(65.0),
+                                   "gas").is_sour
+
+    def test_gas_just_below_65_psia_not_sour_6050(self):
+        assert not sour_service_screen(10_000.0, 64.999, "gas").is_sour
+
+    def test_oil_at_exactly_265_psia_exempt_only_when_qualified_6050(self):
+        # MR0175-97 cl. 1.3.1.2 sour-crude exemption: total <= 265 psia,
+        # pH2S <= 10 psia, H2S <= 15 mol %, GOR <= 5,000 scf/bbl, all at once.
+        # 10,000 ppm at 265 psia -> pH2S 2.65 psia; GOR 1,000 -> exempt.
+        res = sour_service_screen(10_000.0, 265.0, "oil",
+                                  gas_oil_ratio_scf_bbl=1_000.0,
+                                  sour_crude_service_confirmed=True)
+        assert res.h2s_partial_psia == pytest.approx(2.65)
+        assert not res.is_sour
+        assert not res.review_required
+        assert not res.exemption_provisional
+        assert "P110" in res.acceptable_grades
+        # 265.001 psia exceeds the 265 psia cap: 2.65001 psia > 0.05 -> sour.
+        assert sour_service_screen(10_000.0, 265.001, "oil",
+                                   gas_oil_ratio_scf_bbl=1_000.0).is_sour
+
+    def test_oil_265_psia_with_13p25_psia_h2s_is_sour_review2(self):
+        # Second reader's counterexample: 5 mol % H2S at 265 psia ->
+        # 0.05 * 265 = 13.25 psia > 10 psia cap, so no exemption.
+        r = sour_service_screen(50_000.0, 265.0, "oil", service_temp_f=100.0)
+        assert r.h2s_partial_psia == pytest.approx(13.25)
+        assert r.is_sour
+        assert "P110" not in r.acceptable_grades   # P110 needs >= 175 degF
+        assert "L80" in r.acceptable_grades
+        # Same answer whatever the GOR.
+        for gor in (100.0, 5_000.0, 6_000.0):
+            assert sour_service_screen(50_000.0, 265.0, "oil",
+                                       gas_oil_ratio_scf_bbl=gor).is_sour
+
+    def test_oil_ph2s_cap_is_inclusive_at_10_psia_review2(self):
+        # 40,000 ppm at 250 psia -> 40,000 * 250 / 1e6 = 10.0 psia exactly.
+        ok = sour_service_screen(40_000.0, 250.0, "oil",
+                                 gas_oil_ratio_scf_bbl=1_000.0)
+        assert ok.h2s_partial_psia == 10.0
+        assert not ok.is_sour
+        # 40,001 ppm -> 10.00025 psia > 10 -> sour.
+        assert sour_service_screen(40_001.0, 250.0, "oil",
+                                   gas_oil_ratio_scf_bbl=1_000.0).is_sour
+
+    def test_oil_h2s_fraction_cap_15_mol_pct_review2(self):
+        # 150,000 ppm (15 mol %) at 50 psia -> 7.5 psia: exempt.
+        assert not sour_service_screen(150_000.0, 50.0, "oil",
+                                       gas_oil_ratio_scf_bbl=1_000.0).is_sour
+        # 200,000 ppm (20 mol %) at 40 psia -> 8.0 psia <= 10, but 20 % > 15 %.
+        assert sour_service_screen(200_000.0, 40.0, "oil",
+                                   gas_oil_ratio_scf_bbl=1_000.0).is_sour
+
+    def test_oil_high_gor_uses_gas_criteria_review2(self):
+        # GOR 5,000 exempt; above it the system is screened as sour gas:
+        # 10,000 ppm at 200 psia -> 2.0 psia > 0.05 and 200 >= 65 -> sour.
+        assert not sour_service_screen(10_000.0, 200.0, "oil",
+                                       gas_oil_ratio_scf_bbl=5_000.0).is_sour
+        assert sour_service_screen(10_000.0, 200.0, "oil",
+                                   gas_oil_ratio_scf_bbl=5_000.001).is_sour
+        # Below 65 psia the gas criteria do not apply: 60 psia -> not sour.
+        assert not sour_service_screen(10_000.0, 60.0, "oil",
+                                       gas_oil_ratio_scf_bbl=6_000.0).is_sour
+
+    def test_oil_without_gor_is_restricted_and_flagged_review2(self):
+        # Exemption not established without the GOR: apply the stricter of
+        # the two figures and flag the case for review.
+        r = sour_service_screen(10_000.0, 265.0, "oil", service_temp_f=100.0)
+        assert r.is_sour
+        assert r.review_required
+        assert "P110" not in r.acceptable_grades
+        assert any("gas_oil_ratio" in n for n in r.notes)
+        # Below the 0.05 psia threshold no GOR is needed: 1 ppm at 200 psia.
+        low = sour_service_screen(1.0, 200.0, "oil")
+        assert not low.is_sour and not low.review_required
+
+    def test_oil_numerical_exemption_is_provisional_review3(self):
+        # Second reader, round 3: a new wet crude system, no service history.
+        # 10,000 * 265 / 1e6 = 2.65 psia; all four numbers within limits.
+        r = sour_service_screen(10_000, 265, "oil", 100, 1_000)
+        assert r.h2s_partial_psia == pytest.approx(2.65)
+        assert not r.is_sour
+        assert r.exemption_provisional
+        assert r.review_required
+        assert any("ordinary equipment" in n for n in r.notes)
+        # Unrestricted grades withheld: at 100 degF P110/N80 (175) drop out.
+        assert "P110" not in r.acceptable_grades
+        assert "N80" not in r.acceptable_grades
+        assert "L80" in r.acceptable_grades
+        # Without a temperature only the all-temperature grades remain.
+        r0 = sour_service_screen(10_000, 265, "oil", None, 1_000)
+        assert "P110" not in r0.acceptable_grades and "L80" in r0.acceptable_grades
+
+    def test_provisional_not_raised_when_no_exemption_needed_review3(self):
+        # pH2S <= 0.05: 1 ppm * 200 / 1e6 = 0.0002 psia.  No restriction.
+        r = sour_service_screen(1.0, 200.0, "oil", gas_oil_ratio_scf_bbl=1_000.0)
+        assert not r.exemption_provisional and "P110" in r.acceptable_grades
+        # GOR 6,000 > 5,000 at 60 psia: gas criteria, 60 < 65, not sour and
+        # no exemption relied on.
+        r = sour_service_screen(10_000.0, 60.0, "oil",
+                                gas_oil_ratio_scf_bbl=6_000.0)
+        assert not r.is_sour and not r.exemption_provisional
+        # Gas wells never use the crude exemption.
+        assert not sour_service_screen(10_000.0, 60.0, "gas").exemption_provisional
+        # NumPy int32 inputs reach the same provisional result.
+        np = pytest.importorskip("numpy")
+        r = sour_service_screen(np.int32(10_000), np.int32(265), "oil",
+                                np.int32(100), np.int32(1_000))
+        assert r.exemption_provisional and "P110" not in r.acceptable_grades
+
+    def test_reference_is_legacy_not_iso_review3(self):
+        ref = sour_service_screen(100.0, 10_000.0, "gas").reference
+        assert ref.startswith("NACE MR0175-97") and "legacy" in ref
+        assert "not an ISO 15156" in ref
+
+    @pytest.mark.parametrize("gor", [math.nan, math.inf, -1.0])
+    def test_oil_bad_gor_refused_review2(self, gor):
+        with pytest.raises(ValueError):
+            sour_service_screen(10_000.0, 200.0, "oil",
+                                gas_oil_ratio_scf_bbl=gor)
+
+    def test_oil_numpy_gor_accepted_review2(self):
+        np = pytest.importorskip("numpy")
+        assert not sour_service_screen(
+            np.int32(10_000), np.int32(265), "oil",
+            gas_oil_ratio_scf_bbl=np.int32(1_000)).is_sour
+
+    def test_partial_pressure_no_int32_overflow_review2(self):
+        np = pytest.importorskip("numpy")
+        # 100,000 * 30,000 = 3e9 overflows int32 (max 2,147,483,647);
+        # the answer must be 3e9 / 1e6 = 3,000 psia.
+        assert h2s_partial_pressure_psia(np.int32(100_000),
+                                         np.int32(30_000)) == 3_000.0
+
+    def test_partial_pressure_at_exactly_0p05_not_sour_6050(self):
+        # "greater than 0.05 psia": 500 ppm at 100 psia -> exactly 0.05 psia.
+        assert not sour_service_screen(500.0, 100.0, "gas").is_sour
+
+    @pytest.mark.parametrize("args", [(math.nan, 65.0), (10_000.0, math.nan)])
+    def test_nan_inputs_refused_6050(self, args):
+        with pytest.raises(ValueError):
+            sour_service_screen(*args, "gas")
+
     def test_oil_total_pressure_threshold_is_265(self):
-        res_oil = sour_service_screen(10_000.0, 200.0, "oil")
+        # Qualified oil (GOR given): 2.0 psia pH2S <= 10, 1 mol % <= 15.
+        res_oil = sour_service_screen(10_000.0, 200.0, "oil",
+                                      gas_oil_ratio_scf_bbl=1_000.0)
         res_gas = sour_service_screen(10_000.0, 200.0, "gas")
         assert not res_oil.is_sour
         assert res_gas.is_sour
@@ -315,9 +470,11 @@ class TestSourService:
         assert not grade_sour_ok("P110", 174.0)
         assert grade_sour_ok("P110", 175.0)
         assert not grade_sour_ok("N80", 150.0)
-        # 225F window.
+        # Q125: the 225F entry covers only Q&T Cr-Mo types 1 and 2 (max
+        # yield 150 ksi).  The catalog has no type, so it is never admitted.
         assert not grade_sour_ok("Q125", 200.0)
-        assert grade_sour_ok("Q125", 225.0)
+        assert not grade_sour_ok("Q125", 225.0)
+        assert not grade_sour_ok("Q125", 400.0)
 
     def test_sour_screen_filters_grades_by_temperature(self):
         res = sour_service_screen(100.0, 10_000.0, "gas", service_temp_f=80.0)
@@ -325,11 +482,85 @@ class TestSourService:
         assert "P110" not in res.acceptable_grades
         assert "L80" in res.acceptable_grades
         hot = sour_service_screen(100.0, 10_000.0, "gas", service_temp_f=250.0)
-        assert "Q125" in hot.acceptable_grades
+        assert "P110" in hot.acceptable_grades
+        assert "Q125" not in hot.acceptable_grades
 
     def test_unknown_grade_raises(self):
         with pytest.raises(KeyError):
             grade_sour_ok("X999", 100.0)
+
+
+class TestSourScreenReview4:
+    """Second reader, round 4: confirmation type, Q125 type, 0 sentinel."""
+
+    @pytest.mark.parametrize("bad", ["false", "true", "False", 1, 0, 1.0,
+                                     "yes", [True]])
+    def test_non_boolean_confirmation_is_rejected(self, bad):
+        # bool("false") is True: a quoted value must not confirm service.
+        with pytest.raises(TypeError):
+            sour_service_screen(10_000.0, 265.0, "oil", 100.0, 1_000.0,
+                                sour_crude_service_confirmed=bad)
+
+    def test_only_boolean_true_confirms_service(self):
+        np = pytest.importorskip("numpy")
+        for yes in (True, np.bool_(True)):
+            r = sour_service_screen(10_000.0, 265.0, "oil", 100.0, 1_000.0,
+                                    sour_crude_service_confirmed=yes)
+            assert not r.exemption_provisional and not r.review_required
+            assert "N80" in r.acceptable_grades
+        for no in (False, np.bool_(False), None):
+            r = sour_service_screen(10_000.0, 265.0, "oil", 100.0, 1_000.0,
+                                    sour_crude_service_confirmed=no)
+            assert r.exemption_provisional and r.review_required
+            assert "N80" not in r.acceptable_grades
+
+    @pytest.mark.parametrize("temp", [225.0, 250.0, 400.0])
+    def test_q125_withheld_pending_type_qualification(self, temp):
+        # 100 ppm * 8,500 / 1e6 = 0.85 psia > 0.05 at >= 65 psia: sour gas.
+        r = sour_service_screen(100.0, 8_500.0, "gas", service_temp_f=temp)
+        assert r.is_sour
+        assert "Q125" not in r.acceptable_grades
+        assert "P110" in r.acceptable_grades       # 175 F window met
+        assert r.review_required
+        assert any("Q125" in n for n in r.notes)
+
+    def test_q125_note_only_when_temperature_window_met(self):
+        r = sour_service_screen(100.0, 8_500.0, "gas", service_temp_f=180.0)
+        assert not r.review_required
+        assert not any("Q125" in n for n in r.notes)
+
+    def test_q125_unrestricted_when_not_sour(self):
+        # 1 ppm * 200 / 1e6 = 0.0002 psia <= 0.05: no SSC restriction.
+        r = sour_service_screen(1.0, 200.0, "gas", service_temp_f=250.0)
+        assert "Q125" in r.acceptable_grades and not r.review_required
+
+    @pytest.mark.parametrize("temp", [0.0, -1.0, -40.0, -459.0])
+    def test_all_temperature_grades_below_0f(self, temp):
+        # 10,000 ppm * 65 / 1e6 = 0.65 psia > 0.05 at 65 psia: sour gas.
+        r = sour_service_screen(10_000.0, 65.0, "gas", service_temp_f=temp)
+        assert r.is_sour
+        for g in ("H40", "J55", "K55", "M65", "L80", "C90", "T95"):
+            assert g in r.acceptable_grades
+            assert grade_sour_ok(g, temp)
+        for g in ("N80Q", "C95", "N80", "P110", "Q125"):
+            assert g not in r.acceptable_grades
+            assert not grade_sour_ok(g, temp)
+
+    def test_numpy_integer_temperature(self):
+        np = pytest.importorskip("numpy")
+        r = sour_service_screen(np.int32(10_000), np.int32(65), "gas",
+                                service_temp_f=np.int32(-1))
+        assert "L80" in r.acceptable_grades
+        assert grade_sour_ok("L80", np.int32(-1))
+        assert grade_sour_ok("P110", np.int32(175))
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"),
+                                     float("-inf")])
+    def test_non_finite_temperature_rejected(self, bad):
+        with pytest.raises(ValueError):
+            sour_service_screen(10_000.0, 65.0, "gas", service_temp_f=bad)
+        with pytest.raises(ValueError):
+            grade_sour_ok("L80", bad)
 
 
 # ---------------------------------------------------------------------------

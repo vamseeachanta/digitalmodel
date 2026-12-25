@@ -193,6 +193,134 @@ def test_casing_adapter_geometry_and_rounded_axial_hand_value(tmp_path):
     assert float(csv_rows[0]["body_yield_lbf"]) == 1_086_000.0
 
 
+def _oil_sour_cfg(tmp_path, sour):
+    return {"casing_design": {
+        "well": {
+            "td_ft": 2_000.0, "mud_ppg": 12.0, "toc_ft": 500.0,
+            "outer_shoe_ft": 1_000.0, "reservoir_pressure_psi": 1_000.0,
+            "packer_fluid_ppg": 10.0, "frac_fluid_ppg": 10.0,
+            "mix_water_ppg": 10.0, "gas_gradient_psi_ft": 0.0,
+        },
+        "products": [{"grade": "N80", "od_in": 9.625, "weight_ppf": 47.0}],
+        "sour_service": sour,
+        "outputs": {"directory": str(tmp_path)},
+    }}
+
+
+@pytest.mark.parametrize("extra, is_sour, review, n80_ok", [
+    # Numbers alone (GOR 1,000, 2.65 psia <= 10): provisional, restricted.
+    ({"gas_oil_ratio_scf_bbl": 1_000.0}, False, True, False),
+    # Service history confirmed: exemption established, all grades.
+    ({"gas_oil_ratio_scf_bbl": 1_000.0,
+      "sour_crude_service_confirmed": True}, False, False, True),
+    # GOR missing: gas criteria, sour, flagged.
+    ({}, True, True, False),
+])
+def test_casing_adapter_oil_sour_screen_passes_gor(tmp_path, extra, is_sour,
+                                                   review, n80_ok):
+    """10,000 ppm at 265 psia oil -> 10,000 * 265 / 1e6 = 2.65 psia.
+
+    The 9.625 in 47# N80 passes all four mechanical checks (burst
+    6,870/1,000 = 6.870, collapse 4,750/1,248 = 3.806, tension
+    1,086,000/76,752.29 = 14.149, triaxial 80,000/9,191.78 = 8.703).  At
+    100 degF N80 (needs >= 175 degF) is off a restricted grade list, so the
+    product must leave ``passes_all`` and ``passing_products`` in JSON and CSV.
+    """
+    sour = {"h2s_ppm": 10_000.0, "total_pressure_psia": 265.0,
+            "well_type": "oil", "service_temp_f": 100.0, **extra}
+    out = run_casing_design(_oil_sour_cfg(tmp_path, sour))
+    saved = _saved_summary(out, tmp_path, "casing_design")
+    s = saved["sour_service"]
+    assert s["h2s_partial_psia"] == pytest.approx(2.65)
+    assert s["is_sour"] is is_sour
+    assert s["review_required"] is review
+    assert "legacy" in s["reference"] and "ISO 15156" in s["reference"]
+    assert ("N80" in s["acceptable_grades"]) is n80_ok
+    assert ("P110" in s["acceptable_grades"]) is n80_ok
+    row = saved["products"][0]
+    assert row["mechanical_passes"] is True
+    assert row["sour_service_ok"] is n80_ok
+    assert row["passes_all"] is n80_ok
+    assert (row["label"] in saved["passing_products"]) is n80_ok
+    with Path(out["outputs"]["products_csv"]).open(newline="", encoding="utf-8") as stream:
+        csv_row = next(csv.DictReader(stream))
+    assert csv_row["passes_all"] == str(n80_ok)
+    assert csv_row["mechanical_passes"] == "True"
+    assert csv_row["sour_service_ok"] == str(n80_ok)
+
+
+@pytest.mark.parametrize("value", ["false", "true", "no", 1, 0])
+def test_casing_adapter_quoted_confirmation_rejected_review4(tmp_path, value):
+    """A quoted "false" must not grant the oil exemption (bool("false"))."""
+    sour = {"well_type": "oil", "h2s_ppm": 10_000, "total_pressure_psia": 265,
+            "service_temp_f": 100, "gas_oil_ratio_scf_bbl": 1_000,
+            "sour_crude_service_confirmed": value}
+    with pytest.raises(TypeError):
+        run_casing_design(_oil_sour_cfg(tmp_path, sour))
+    assert not (tmp_path / "casing_design_summary.json").exists()
+
+
+@pytest.mark.parametrize("value", [False, None])
+def test_casing_adapter_false_or_null_confirmation_keeps_restriction(
+        tmp_path, value):
+    sour = {"well_type": "oil", "h2s_ppm": 10_000, "total_pressure_psia": 265,
+            "service_temp_f": 100, "gas_oil_ratio_scf_bbl": 1_000,
+            "sour_crude_service_confirmed": value}
+    out = run_casing_design(_oil_sour_cfg(tmp_path, sour))
+    saved = _saved_summary(out, tmp_path, "casing_design")
+    assert saved["sour_service"]["review_required"] is True
+    assert saved["products"][0]["passes_all"] is False
+
+
+@pytest.mark.parametrize("temp, passes", [(0, True), (-1, True),
+                                          (-40.0, True)])
+def test_casing_adapter_l80_below_0f_review4(tmp_path, temp, passes):
+    """L80 type 1 is an all-temperature SSC grade: 0 is not a 0 degF limit.
+
+    10,000 ppm * 65 / 1e6 = 0.65 psia > 0.05 at 65 psia: sour gas.  L80 has
+    the N80 yield (80 ksi), so the mechanical factors are the N80 ones.
+    """
+    sour = {"well_type": "gas", "h2s_ppm": 10_000, "total_pressure_psia": 65,
+            "service_temp_f": temp}
+    cfg = _oil_sour_cfg(tmp_path, sour)
+    cfg["casing_design"]["products"][0]["grade"] = "L80"
+    saved = _saved_summary(run_casing_design(cfg), tmp_path, "casing_design")
+    assert saved["sour_service"]["is_sour"] is True
+    assert "L80" in saved["sour_service"]["acceptable_grades"]
+    row = saved["products"][0]
+    assert row["burst_df"] == pytest.approx(6.870)
+    assert row["triaxial_df"] == pytest.approx(8.703)
+    assert row["mechanical_passes"] is True
+    assert row["sour_service_ok"] is passes
+    assert row["passes_all"] is passes
+
+
+def test_casing_adapter_q125_at_225f_withheld_review4(tmp_path):
+    """Q125 at 225 degF: the catalog row cannot show Cr-Mo type 1 or 2."""
+    sour = {"well_type": "gas", "h2s_ppm": 100, "total_pressure_psia": 8_500,
+            "service_temp_f": 225}
+    cfg = _oil_sour_cfg(tmp_path, sour)
+    cfg["casing_design"]["products"] = [
+        {"grade": "Q125", "od_in": 5.5, "weight_ppf": 23.0}]
+    saved = _saved_summary(run_casing_design(cfg), tmp_path, "casing_design")
+    s = saved["sour_service"]
+    assert s["h2s_partial_psia"] == pytest.approx(0.85)
+    assert s["review_required"] is True
+    assert "Q125" not in s["acceptable_grades"]
+    row = saved["products"][0]
+    assert row["sour_service_ok"] is False and row["passes_all"] is False
+    assert saved["passing_products"] == []
+
+
+def test_casing_adapter_without_sour_screen_keeps_mechanical_pass(tmp_path):
+    cfg = _oil_sour_cfg(tmp_path, None)
+    del cfg["casing_design"]["sour_service"]
+    saved = _saved_summary(run_casing_design(cfg), tmp_path, "casing_design")
+    row = saved["products"][0]
+    assert row["passes_all"] is True and row["sour_service_ok"] is None
+    assert saved["passing_products"] == [row["label"]]
+
+
 @pytest.mark.parametrize(
     "adapter, section, missing",
     [(run_well_bore_design, "well_bore_design", "hole_type"),

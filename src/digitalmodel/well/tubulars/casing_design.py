@@ -19,9 +19,13 @@ take (burst / collapse / body-yield ratings).  This module computes what the
 * **Stimulation checks** — maximum allowable frac surface pressure for a given
   burst design factor, plus the ballooning and cooling tension adders that a
   frac applies to the string.
-* **Sour-service screen** per NACE MR0175 / ISO 15156 — H2S partial-pressure
-  threshold (0.05 psia) with the 65 psia (gas) / 265 psia (oil) total-pressure
-  qualifiers, and the per-grade minimum service temperatures.
+* **Sour-service screen** — a legacy NACE MR0175-97 cl. 1.3.1 screen, not
+  ISO 15156: H2S partial-pressure threshold (> 0.05 psia) with the >= 65 psia
+  (gas) qualifier and the oil sour-crude exemption (<= 265 psia total,
+  <= 10 psia pH2S, <= 15 mol % H2S, <= 5,000 scf/bbl GOR, all at once).  The
+  numbers alone give a provisional exemption only; unrestricted grades also
+  need confirmed satisfactory service with ordinary equipment.  Per-grade
+  minimum service temperatures are included.
 * **Connection classes** — STC / LTC / BTC / MTC / IJ / FJ with tension
   efficiencies relative to the pipe body and the ultimate-vs-yield basis note.
 
@@ -526,11 +530,13 @@ def max_frac_surface_pressure(
 
 
 # ---------------------------------------------------------------------------
-# Sour service (NACE MR0175 / ISO 15156)
+# Sour service (legacy NACE MR0175-97 screen; not ISO 15156)
 # ---------------------------------------------------------------------------
 #: Minimum service temperature (deg F) for SSC resistance per NACE MR0175
-#: Table A.3.  ``0`` = acceptable at all temperatures.  N80 quenched &
-#: tempered (type Q) differs from N80 type 1 — both entries are provided.
+#: Table A.3.  ``0`` = acceptable at all temperatures (a sentinel, not a
+#: 0 degF limit; low-temperature toughness is a separate check).  N80
+#: quenched & tempered (type Q) differs from N80 type 1 — both entries are
+#: provided.  L80, C90 and T95 entries are for type 1.
 NACE_MIN_SERVICE_TEMP_F: dict[str, float] = {
     "H40": 0.0, "J55": 0.0, "K55": 0.0, "M65": 0.0,
     "L80": 0.0,     # type 1
@@ -541,18 +547,53 @@ NACE_MIN_SERVICE_TEMP_F: dict[str, float] = {
     "Q125": 225.0,
 }
 
+#: Grades whose table entry covers only some types of the grade.  The catalog
+#: gives a strength range but no type or chemistry, so the screen never
+#: admits them: qualification has to be shown outside this screen.
+NACE_TYPE_QUALIFICATION_REQUIRED: dict[str, str] = {
+    "Q125": ("Q125 entry covers only quenched and tempered Cr-Mo types 1 "
+             "and 2 with maximum yield 150 ksi (Table A.3 note b); the "
+             "catalog gives no type or chemistry, so Q125 is withheld "
+             "pending material qualification"),
+}
+
+
+def _grade_temp_ok(min_temp_f: float, service_temp_f: float) -> bool:
+    """Table A.3 window: ``0`` means all temperatures."""
+    return min_temp_f == 0.0 or within_limit(min_temp_f, service_temp_f)
+
+
+def _confirmation_flag(value: object) -> bool:
+    """Only a real boolean confirms service; ``None`` means not confirmed."""
+    if value is None:
+        return False
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    raise TypeError("sour_crude_service_confirmed must be a boolean "
+                    f"(True or False), got {value!r}")
+
 #: NACE MR0175 sour-service definition thresholds.
 H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA = 0.05
 SOUR_TOTAL_PRESSURE_GAS_PSIA = 65.0
 SOUR_TOTAL_PRESSURE_OIL_PSIA = 265.0
+#: Further limits of the MR0175-97 cl. 1.3.1.2 sour-crude exemption, all of
+#: which must hold together with the 265 psia total-pressure cap.
+SOUR_CRUDE_MAX_H2S_PARTIAL_PSIA = 10.0
+SOUR_CRUDE_MAX_H2S_PPM = 150_000.0          # 15 mole percent in the gas
+SOUR_CRUDE_MAX_GOR_SCF_BBL = 5_000.0
+#: Reference string returned with every screen result.
+SOUR_SCREEN_REFERENCE = ("NACE MR0175-97 cl. 1.3.1 legacy sour-service "
+                         "screen (pre-ISO 15156); not an ISO 15156 assessment")
 
 
 def h2s_partial_pressure_psia(h2s_ppm: float,
                               total_pressure_psia: float) -> float:
     """H2S partial pressure: ``ppm * total pressure / 1,000,000`` (psia)."""
-    _v.non_negative("h2s_ppm", h2s_ppm)
-    _v.non_negative("total_pressure_psia", total_pressure_psia)
-    return h2s_ppm * total_pressure_psia / 1.0e6
+    # Multiply the validated floats: NumPy int32 inputs would otherwise
+    # overflow silently (100,000 * 30,000 > 2**31 - 1).
+    ppm = _v.non_negative("h2s_ppm", h2s_ppm)
+    p_total = _v.non_negative("total_pressure_psia", total_pressure_psia)
+    return ppm * p_total / 1.0e6
 
 
 @dataclass(frozen=True)
@@ -564,47 +605,133 @@ class SourServiceAssessment:
     total_pressure_psia: float
     well_type: str
     acceptable_grades: tuple[str, ...] = ()
-    reference: str = "NACE MR0175 / ISO 15156"
+    reference: str = SOUR_SCREEN_REFERENCE
+    review_required: bool = False
+    notes: tuple[str, ...] = ()
+    #: True when the oil sour-crude exemption rests on the numerical limits
+    #: alone (no confirmed service history): ``is_sour`` is False but the
+    #: grade list is restricted as for sour service.
+    exemption_provisional: bool = False
 
 
 def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
                         well_type: str = "gas",
-                        service_temp_f: Optional[float] = None
+                        service_temp_f: Optional[float] = None,
+                        gas_oil_ratio_scf_bbl: Optional[float] = None,
+                        sour_crude_service_confirmed: Optional[bool] = False,
                         ) -> SourServiceAssessment:
     """Screen an environment for sour service and list acceptable grades.
 
-    Sour service requires the H2S partial pressure to exceed 0.05 psia *and*
-    the total pressure to exceed 65 psia for a gas well or 265 psia for an
-    oil well.  When ``service_temp_f`` is given, the acceptable-grade list is
-    filtered by the NACE minimum service temperatures.
+    Gas (MR0175-97 cl. 1.3.1.1): sour when the H2S partial pressure exceeds
+    0.05 psia *and* the total pressure is 65 psia or greater.
+
+    Oil / multiphase (cl. 1.3.1.2): the sour-crude exemption applies only
+    when *all* of these hold: total pressure <= 265 psia, H2S partial
+    pressure <= 10 psia, H2S <= 15 mole percent (150,000 ppm) and gas/oil
+    ratio <= 5,000 scf/bbl.  A system with pH2S > 0.05 psia that breaks the
+    265 psia, 10 psia or 15 % limit is sour; one above 5,000 scf/bbl is
+    screened with the gas criteria.  When ``gas_oil_ratio_scf_bbl`` is not
+    given the exemption is not established: the stricter of the two results
+    is returned; ``review_required`` is set when the gas figure alone makes
+    the system sour.
+
+    The published descriptions of the legacy exemption also require that the
+    system has operated satisfactorily with ordinary equipment.  The numbers
+    alone cannot show that, so a numerically exempt oil system is returned
+    with ``is_sour`` False but ``exemption_provisional`` and
+    ``review_required`` True, and the grade list restricted as for sour
+    service, unless the caller sets ``sour_crude_service_confirmed`` to a
+    boolean True.  Any non-boolean value (for example the string "false")
+    raises ``TypeError``; ``None`` counts as not confirmed.  When
+    ``service_temp_f`` is given, the restricted grade list is filtered by the
+    NACE minimum service temperatures; all-temperature grades stay listed at
+    any temperature.  A restricted list never contains Q125, whose entry
+    covers only some Q125 types; ``review_required`` is set and a note added
+    when its temperature window alone would have admitted it.
     """
     wt = well_type.strip().lower()
     if wt not in ("gas", "oil"):
         raise ValueError("well_type must be 'gas' or 'oil'")
+    confirmed = _confirmation_flag(sour_crude_service_confirmed)
+    temp_f = (None if service_temp_f is None
+              else _v.finite("service_temp_f", service_temp_f))
     pp = h2s_partial_pressure_psia(h2s_ppm, total_pressure_psia)
-    p_min = (SOUR_TOTAL_PRESSURE_GAS_PSIA if wt == "gas"
-             else SOUR_TOTAL_PRESSURE_OIL_PSIA)
-    is_sour = (pp > H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA
-               and total_pressure_psia > p_min)
-    if not is_sour:
+    ppm = float(h2s_ppm)
+    p_total = float(total_pressure_psia)
+    above_h2s = pp > H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA
+    # Gas: in scope at 65 psia total or greater (cl. 1.3.1.1).  Issue #6050.
+    gas_sour = above_h2s and p_total >= SOUR_TOTAL_PRESSURE_GAS_PSIA
+    review_required = False
+    provisional = False
+    notes: list[str] = []
+    if wt == "gas":
+        is_sour = gas_sour
+    else:
+        gor = (None if gas_oil_ratio_scf_bbl is None else
+               _v.non_negative("gas_oil_ratio_scf_bbl", gas_oil_ratio_scf_bbl))
+        # Sour-crude exemption: every limit must hold at once (cl. 1.3.1.2).
+        crude_sour = above_h2s and (
+            p_total > SOUR_TOTAL_PRESSURE_OIL_PSIA
+            or pp > SOUR_CRUDE_MAX_H2S_PARTIAL_PSIA
+            or ppm > SOUR_CRUDE_MAX_H2S_PPM)
+        if gor is None:
+            is_sour = crude_sour or gas_sour
+            if is_sour and not crude_sour:
+                review_required = True
+                notes.append("gas_oil_ratio_scf_bbl not given: sour-crude "
+                             "exemption not established, gas criteria applied")
+        elif gor > SOUR_CRUDE_MAX_GOR_SCF_BBL:
+            is_sour = gas_sour
+            notes.append("gas/oil ratio above 5,000 scf/bbl: gas criteria "
+                         "applied")
+        else:
+            is_sour = crude_sour
+        if (not is_sour and above_h2s and not confirmed
+                and (gor is None or gor <= SOUR_CRUDE_MAX_GOR_SCF_BBL)):
+            provisional = True
+            review_required = True
+            notes.append("sour-crude exemption rests on the numerical limits "
+                         "only: satisfactory service with ordinary equipment "
+                         "is not confirmed, so grades are restricted as for "
+                         "sour service")
+    restrict = is_sour or provisional
+    if not restrict:
         grades = tuple(sorted(NACE_MIN_SERVICE_TEMP_F))
-    elif service_temp_f is None:
+    elif temp_f is None:
         grades = tuple(g for g, t in sorted(NACE_MIN_SERVICE_TEMP_F.items())
                        if t == 0.0)
     else:
         grades = tuple(g for g, t in sorted(NACE_MIN_SERVICE_TEMP_F.items())
-                       if service_temp_f >= t)
+                       if _grade_temp_ok(t, temp_f))
+    if restrict:
+        for g, why in NACE_TYPE_QUALIFICATION_REQUIRED.items():
+            if g in grades:
+                review_required = True
+                notes.append(why)
+        grades = tuple(g for g in grades
+                       if g not in NACE_TYPE_QUALIFICATION_REQUIRED)
     return SourServiceAssessment(is_sour=is_sour, h2s_partial_psia=pp,
                                  total_pressure_psia=total_pressure_psia,
-                                 well_type=wt, acceptable_grades=grades)
+                                 well_type=wt, acceptable_grades=grades,
+                                 review_required=review_required,
+                                 notes=tuple(notes),
+                                 exemption_provisional=provisional)
 
 
 def grade_sour_ok(grade_name: str, service_temp_f: float) -> bool:
-    """Is a grade SSC-acceptable at the given service temperature (deg F)?"""
+    """Is a grade SSC-acceptable at the given service temperature (deg F)?
+
+    All-temperature grades (table value ``0``) pass at any temperature.
+    Grades in ``NACE_TYPE_QUALIFICATION_REQUIRED`` (Q125) return False:
+    the catalog cannot show the qualifying type.
+    """
     key = grade_name.strip().upper()
     if key not in NACE_MIN_SERVICE_TEMP_F:
         raise KeyError(f"No NACE MR0175 entry for grade {grade_name!r}")
-    return within_limit(NACE_MIN_SERVICE_TEMP_F[key], service_temp_f)
+    temp_f = _v.finite("service_temp_f", service_temp_f)
+    if key in NACE_TYPE_QUALIFICATION_REQUIRED:
+        return False
+    return _grade_temp_ok(NACE_MIN_SERVICE_TEMP_F[key], temp_f)
 
 
 # ---------------------------------------------------------------------------

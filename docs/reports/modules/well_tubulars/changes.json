@@ -13,5 +13,10 @@
     "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. Section 2 and the source list now name revision 141aa9f as the historical baseline of revisions A and B; the revision C calculation source is identified by the SHA-256 digests in section 10, because 141aa9f does not contain the revision C code. Table 5 labels zero axial force (points 2 and 7) none instead of tension. No casing rating, load profile, design factor or pass result of this example changed.",
     "date": "2026-12-23",
     "revision": "C"
+  },
+  {
+    "change": "sour_service_screen in casing_design.py, now labelled a legacy NACE MR0175-97 screen, places gas at exactly 65 psia in scope and grants the oil sour-crude exemption only when the 265 psia, 10 psia pH2S, 15 mol % H2S and 5,000 scf/bbl gas/oil ratio limits all hold; without confirmed service history that exemption is provisional and the grade list stays restricted (#6050). Only a boolean True confirms that history; a non-boolean value is rejected. All-temperature grades stay acceptable below 0 degF, and a restricted list never admits Q125, whose table entry covers only some Q125 types. The casing_design.py digest in section 10 changes. The example does not run the sour screen, so no casing rating, load profile, design factor, Table 5 point or pass result of this example changed.",
+    "date": "2026-12-24",
+    "revision": "D"
   }
 ]

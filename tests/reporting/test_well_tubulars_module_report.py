@@ -282,6 +282,19 @@ def test_source_statement_does_not_claim_baseline_plus_revision_c_only():
     assert "later main changes, including the revision C change (#6275)" in page
 
 
+def test_revision_d_follows_main_revision_c():
+    """#6161 r6 point 1: main's revision C (F2 closed) stays; the sour screen is D."""
+    changes = json.loads((REPORT / "changes.json").read_text())
+    assert [c["revision"] for c in changes] == ["A", "B", "C", "D"]
+    assert "Finding F2 is closed (#6275)" in changes[2]["change"]
+    assert "#6050" not in changes[2]["change"]
+    assert "#6050" in changes[3]["change"]
+    assert "api_5c3_collapse" not in changes[3]["change"]
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    assert "revision D (#6050)" in manifest["calculation_source"]
+    assert "review_baseline_revision" not in manifest
+
+
 def test_table5_zero_axial_force_is_not_labelled_tension():
     """Table 5 points 2 and 7 carry F = 0; they are neither tension nor compression."""
     page = (REPORT / "index.html").read_text(encoding="utf-8")
