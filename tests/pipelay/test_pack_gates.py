@@ -86,11 +86,37 @@ def _current_pack():
     return PACK.read_text(encoding='utf-8').split(HISTORICAL)[0]
 
 
+LINE_ANCHOR = r'[^\s\[(]+\.(?:py|ya?ml|md)[:#]L\d+'
+
+
+@pytest.mark.parametrize('text', [
+    '`validation.JLAY_DEFAULTS` [src/digitalmodel/pipelay/validation.py:L10]',
+    '[validation.py](../validation.py#L12)',
+    '[config.yaml:L12]',
+    '[defaults.yml#L3]',
+    '[notes.md:L40]',
+])
+def test_line_anchor_pattern_catches_every_locator_form(text):
+    import re
+    assert re.findall(LINE_ANCHOR, text)
+
+
+@pytest.mark.parametrize('text', [
+    '[reeling-cycle-scope.md](reeling-cycle-scope.md), #5870',
+    '`validation.JLAY_DEFAULTS`; `PipelayPipeProperties.smys`',
+    '[workflow.py](../workflow.py)',
+])
+def test_line_anchor_pattern_passes_symbol_and_file_links(text):
+    import re
+    assert re.findall(LINE_ANCHOR, text) == []
+
+
 def test_current_pack_cites_symbols_not_line_numbers():
     # #6891 added two import lines to validation.py and left L9/L10 anchors stale;
     # a symbol citation cannot drift when lines move.
     import re
-    stale = re.findall(r'\[[^\]\s]+\.py:L\d+[^\]]*\]', _current_pack())
+    # Bracket locators, markdown #L links and yaml/md anchors all drift alike.
+    stale = re.findall(LINE_ANCHOR, _current_pack())
     assert stale == [], f'line anchors in current pack text: {stale}'
 
 
