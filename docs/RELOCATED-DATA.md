@@ -37,9 +37,9 @@ share-root `INDEX.md`.
 | AQWA / OrcaFlex / OrcaWave data trees | `digitalmodel/docs/{aqwa,orcaflex,orcawave}/...` | per-domain `data/` |
 | Reference snapshots | `digitalmodel/tests/{baseline_results,optimized_results}` | **NOT regenerable** |
 
-> The AQWA multibody **QTF set remains tracked IN this repo** at
-> `docs/domains/orcaflex/aqwa/to_orcaflex/multibody_test1/input/` — it was *not*
-> relocated.
+> The AQWA multibody QTF set at `docs/domains/orcaflex/aqwa/to_orcaflex/multibody_test1/input/`
+> stayed in the repo after the March slim. It now lives in the content store and is listed in
+> `data/MANIFEST.tsv`; see "Store-held payloads" below.
 
 ## History & Provenance
 
@@ -56,3 +56,21 @@ share-root `INDEX.md`.
   files, judged expendable (current sets live on the share).
 - **Guard-rail rule:** never re-commit relocated binaries to this repo.
   `.gitattributes` guard-rails are in place to prevent this.
+
+## Store-held payloads
+
+Since October 2026 some large files that used to be tracked here sit in the content
+store. Each one has a row in `data/MANIFEST.tsv` giving its path, size, SHA-256 and store
+identifier. The files are ignored by Git. Restore one with
+`python scripts/data/fetch.py <path or glob>`. It is copied from `ACE_DATA_ROOT` or
+`ACE_DATA_REMOTE`, and a file is kept only when its size and digest match its row.
+
+The legacy rangegraph CSVs in
+`docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/rangegraphs/`
+and
+`docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/postproc/rangegraphs_env_case/`
+are retained by digest in `data/MANIFEST.tsv`. Current exporters do not regenerate them. These are earlier run
+outputs, saved one file per case directly in the folder. Today `generate_html_report.py` and
+`generate_env_case_report.py` write a subfolder for each simulation, with one
+`<line>_rangegraph.csv` per line. Rerunning them adds new files and leaves the
+manifest-listed files unchanged.
