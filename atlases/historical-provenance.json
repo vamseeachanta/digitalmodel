@@ -12529,12 +12529,12 @@
       }
     },
     {
-      "manifest": "atlases/pile_capacity/a1ba9e8a0421/manifest.yaml",
+      "manifest": "atlases/pile_capacity/68027e6bac0a/manifest.yaml",
       "workflow_id": "pile-capacity",
-      "recorded_code_version": "269bdc0a9",
+      "recorded_code_version": "2cb5f68e9",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "a1ba9e8a04215510223217fcfa80c9ec5fb8789d94651dfe0a5ff13430fe0cc0",
+      "content_fingerprint": "68027e6bac0a8a19976217470215d0eba7be5a6c22b45b1bd8ab358022796e35",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -12606,16 +12606,16 @@
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/pile-capacity.yaml": "dcd8ffe7e856aeb427a934e61a59077bb9cd35869e0814d60c8a579ce4cdf8a6",
         "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
-        "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
-        "src/digitalmodel/geotechnical/pile_capacity.py": "ee1783c6e3e9a904bbf3d26fe06ae6c48e71e920e14fa4fe1261ca4f8bf8f0e4",
+        "src/digitalmodel/geotechnical/pile_capacity.py": "ae8aaa082f05ced2bd20751c87d42aecd1ed7ec84a4e90615d592ae8ac2fc856",
         "src/digitalmodel/geotechnical/piles.py": "79bedcdf044cde31b6f4ff2baccb5778b463ebea92ab747e6025c53028ff25b3"
       },
       "artifacts": {
-        "atlases/pile_capacity/a1ba9e8a0421/manifest.yaml": "3fc380e71b8c9a0e54dda753b62db2dc7df093dd2d72d1f1c301dfdf81b5c169",
-        "atlases/pile_capacity/a1ba9e8a0421/grid.parquet": "e910dddda67d4e79b3a0cda11fc5ab788d74b1b48db4ec3fc33ef7ff622ba3b7",
-        "atlases/pile_capacity/a1ba9e8a0421/surrogate.json": "6291c0a90eddca1811d557972515c95e67a49a96d68ca3a25ffce61282d27839",
-        "atlases/pile_capacity/a1ba9e8a0421/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
+        "atlases/pile_capacity/68027e6bac0a/manifest.yaml": "4b6696c632b011314e92f29b7cbb6180297ac0445be63a1d9c44a1d3773ca2aa",
+        "atlases/pile_capacity/68027e6bac0a/grid.parquet": "e910dddda67d4e79b3a0cda11fc5ab788d74b1b48db4ec3fc33ef7ff622ba3b7",
+        "atlases/pile_capacity/68027e6bac0a/surrogate.json": "e81f8eda6bf37205dc4c47b114207f6b9f2a170e13d89db2693d27d91b0a0616",
+        "atlases/pile_capacity/68027e6bac0a/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
       }
     }
   ]
