@@ -320,6 +320,13 @@ class TestScatterOccurrenceValidation:
         with pytest.raises(ValueError, match="real numbers"):
             sd.get_occurrences()
 
+    @pytest.mark.parametrize("bad", [b"1", np.timedelta64(1)])
+    def test_cells_main_accepted_now_refused(self, bad):
+        # Main read a bytes cell b"1" and a generic np.timedelta64(1) as 1
+        # (second-reader round-3 NOTE 3); neither is a count.
+        with pytest.raises(ValueError):
+            self._sd([[bad, 1.0], [2.0, 3.0]])
+
     @pytest.mark.parametrize("bad", ["0.5", None, True, float("nan"), -1.0])
     def test_bad_cell_by_assignment_refused_at_use(self, bad):
         sd = self._sd([[0.5, 0.0], [0.5, 0.0]])

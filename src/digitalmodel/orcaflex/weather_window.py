@@ -21,6 +21,7 @@ import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative_values
 
 
 # ---------------------------------------------------------------------------
@@ -76,12 +77,7 @@ def _checked_occurrences(occurrences, n_hs: int, n_tp: int) -> np.ndarray:
         arr = np.array([[float(c) for c in row] for row in rows], dtype=float)
     except OverflowError:  # an int beyond the float range (about 1.8e308)
         raise ValueError("occurrences must be finite (no NaN or inf)") from None
-    arr = arr.reshape(n_hs, n_tp)
-    if not np.all(np.isfinite(arr)):
-        raise ValueError("occurrences must be finite (no NaN or inf)")
-    if np.any(arr < 0):
-        raise ValueError("occurrences must be non-negative counts or probabilities")
-    return arr
+    return non_negative_values("occurrences", arr.reshape(n_hs, n_tp))
 
 
 class ScatterDiagram(BaseModel):
