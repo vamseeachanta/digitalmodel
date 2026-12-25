@@ -123,6 +123,7 @@ paths = [
     "tests/floating_wind/test_sweep.py",
     "tests/floating_wind/test_tlp_inputs_7105.py",
     "tests/floating_wind/test_barge_inputs_7105.py",
+    "tests/floating_wind/test_sweep_inputs_7105.py",
     "tests/floating_wind/test_tradespace.py",
     "tests/floating_wind/test_tradespace_economics.py",
     "tests/floating_wind/test_worked_example.py",

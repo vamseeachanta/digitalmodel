@@ -43,6 +43,89 @@
       "upward_heave_m": -12.0
     }
   ],
+  "drift": {
+    "config": {
+      "m_eff_low_kg": 150000000.0,
+      "t_eds_s": 60.0,
+      "thrust_efficiency": 0.0
+    },
+    "inputs": {
+      "current_mps": 0.3,
+      "flexjoint_max_deg": 4.0,
+      "flexjoint_mean_deg": 2.0,
+      "heading_deg": 0.0,
+      "hs_m": 3.0,
+      "length_m": 1500.0,
+      "od_m": 0.5334,
+      "t_now_s": [
+        0.0,
+        50.0,
+        100.0
+      ],
+      "tension_n": 5000000.0,
+      "tp_s": 10.0,
+      "v0_mps": 0.0,
+      "von_mises_factor": 0.67,
+      "wall_m": 0.0254,
+      "water_depth_m": 1500.0,
+      "wind_mps": 15.0,
+      "x0_m": 5.0
+    },
+    "rows": [
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": 55.163479251836094,
+        "point_of_disconnect_m": 14.177697461784918,
+        "r_watch_m": 45.0,
+        "status": "drift_off",
+        "t_now_s": 0.0,
+        "time_to_limit_s": 115.1634792518361
+      },
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": 5.163479251836094,
+        "point_of_disconnect_m": 14.177697461784918,
+        "r_watch_m": 45.0,
+        "status": "drift_off",
+        "t_now_s": 50.0,
+        "time_to_limit_s": 115.1634792518361
+      },
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": -44.836520748163906,
+        "point_of_disconnect_m": 5.0,
+        "r_watch_m": 45.0,
+        "status": "escalate",
+        "t_now_s": 100.0,
+        "time_to_limit_s": 115.1634792518361
+      }
+    ],
+    "vessel": {
+      "beam_m": 40.0,
+      "displacement_t": 100000.0,
+      "draft_m": 12.0,
+      "length_m": 230.0,
+      "windage_area_m2": 4000.0
+    }
+  },
   "heave": {
     "budget": {
       "downstroke_m": 7.15,
