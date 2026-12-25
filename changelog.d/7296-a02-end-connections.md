@@ -1,1 +1,1 @@
-- umbilicals: writer for the A02 steep-S umbilical rows (part of #7296).
+- Umbilicals: the A02 rows hold their host vessel position and both line-end connections (position, orientation, end stiffness), read back from the example files (part of #7296).
