@@ -12,6 +12,8 @@ from typing import Union, Tuple, Optional, Dict, Any
 import logging
 import warnings
 
+from digitalmodel.common import validate as _validate
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,7 +51,12 @@ class SpectralAnalyzer:
         signal : array-like
             Input signal
         sampling_rate : float, optional
-            Sampling rate (uses self.sampling_rate if not provided)
+            Sampling rate in Hz (uses self.sampling_rate if not provided,
+            or if it is 0). The FFT method accepts a finite positive real
+            scalar: a Python or NumPy int or float, Fraction or Decimal. It
+            raises ValueError for NaN, inf or <= 0, and TypeError for bool,
+            NumPy bool, masked, complex, text, datetime and timedelta values
+            (np.timedelta64 included), as digitalmodel.common.validate does.
         **kwargs
             Additional parameters for specific methods
             
@@ -58,6 +65,11 @@ class SpectralAnalyzer:
         pd.DataFrame
             DataFrame with columns: frequency, magnitude, power, phase
         """
+        if self.method == 'fft' and sampling_rate is not None and not sampling_rate:
+            # A falsy rate other than 0 (False, np.False_, np.ma.masked, "")
+            # would otherwise fall back to self.sampling_rate unnoticed.
+            _validate.non_negative("sampling_rate", sampling_rate)
+
         # Get sampling rate
         fs = sampling_rate or self.sampling_rate
         if fs is None:
@@ -97,13 +109,25 @@ class SpectralAnalyzer:
         -------
         pd.DataFrame
             Spectrum DataFrame
+
+        Raises
+        ------
+        ValueError
+            For a NaN, infinite, zero or negative ``fs``, or a ``detrend``
+            other than 'none', 'mean' or 'linear'. A NaN or infinite sample
+            is not refused: it propagates to the spectrum, as main's tests
+            for #5994 and #6000 require.
+        TypeError
+            For an ``fs`` that is not a real scalar (bool, NumPy bool,
+            masked, complex, text, datetime, timedelta).
         """
-        # A NaN, infinite, zero or negative rate (or a timedelta64, which
-        # float() would read as its raw count) has no meaningful frequency
-        # axis; NaN would give NaN frequencies with finite magnitudes.
-        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
+        # A NaN, infinite, zero or negative rate has no meaningful frequency
+        # axis; NaN would give NaN frequencies with finite magnitudes. A
+        # bool or np.timedelta64 (a NumPy integer) is not a rate at all.
+        fs = _validate.positive("sampling_rate", fs)
+        if not isinstance(detrend, str) or detrend not in ('none', 'mean', 'linear'):
             raise ValueError(
-                f"Sampling rate must be positive and finite, got {fs!r}"
+                f"detrend must be 'none', 'mean' or 'linear', got {detrend!r}"
             )
 
         # Detrend signal
@@ -526,11 +550,11 @@ class SpectralAnalyzer:
         # Set method for PSD
         self.method = method
         
-        # Compute spectrum
-        psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
-        
-        # Restore original method
-        self.method = original_method
+        # Compute spectrum; restore the method even when the input is refused
+        try:
+            psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
+        finally:
+            self.method = original_method
         
         # Ensure it's labeled as PSD
         if 'power' in psd.columns:
