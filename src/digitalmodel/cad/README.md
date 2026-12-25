@@ -296,8 +296,12 @@ wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
 `digitalmodel.cad.step_volume.mesh_step_tetra` passes those outward
 triangles to gmsh (the `cfd` extra, GPL, free for commercial use) as one
 discrete surface, merges coincident nodes and fills the enclosed volume with
-linear tetrahedra, without the gmsh OpenCASCADE kernel. The tetrahedra must
-all have positive volume and sum to the facet volume within 1e-9 (relative).
+linear tetrahedra, without the gmsh OpenCASCADE kernel. Zero-area triangles
+that the tessellation leaves at a pole or apex (sphere, cone, domed head) are
+dropped first. The tetrahedra must all have positive volume and sum to the
+facet volume within 1e-9 (relative). All solids share one surface loop, so a
+closed internal cavity or a nested solid fails that check and is refused, and
+separate solids touching on an edge share its merged nodes.
 `write_c3d4_inp` writes the nodes and `*ELEMENT, TYPE=C3D4` cards only;
 material, section, boundary and step cards belong to the analysis deck. A
 synthetic box fills to 10 x 20 x 30 mm3 = 6.0e-6 m3, and, where `ccx` is

@@ -160,12 +160,14 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/fatigue/`](../data/fatigue/) | Stores stress-life curves for fatigue calculations. | — | — |
 | [`data/fender_design/`](../data/fender_design/) | Indexes fender catalog sizes, design methods, governing bodies and illustrative response curves. | — | — |
 | [`data/flexible_pipe/`](../data/flexible_pipe/) | Catalogs flexible pipe properties with a schema and source records. | — | — |
+| [`data/floating_wind_platforms/`](../data/floating_wind_platforms/) | Catalogs public floating wind reference platforms with their units, schema and sources. | — | Keep each value equal to its sourced basis file; mark unpublished values as not established. |
 | [`data/geotechnical/`](../data/geotechnical/) | Stores the geotechnical reference database. | — | — |
 | [`data/hull_library/`](../data/hull_library/) | Registers hull geometries and pairs panel meshes with profile definitions. | — | — |
 | [`data/hull_library/panels/`](../data/hull_library/panels/) | Supplies panel meshes for generic hulls and hydrodynamic test bodies. | — | — |
 | [`data/hull_library/profiles/`](../data/hull_library/profiles/) | Describes the hull profiles corresponding to the panel meshes. | — | — |
 | [`data/line_pipe/`](../data/line_pipe/) | Catalogs line pipe records with their schema and sources. | — | — |
 | [`data/pile_axial_capacity/`](../data/pile_axial_capacity/) | Catalogs pile axial capacity method parameters with their schema and sources. | — | — |
+| [`data/mooring_chain/`](../data/mooring_chain/) | Catalogs mooring chain property coefficients with their schema and sources. | — | — |
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
