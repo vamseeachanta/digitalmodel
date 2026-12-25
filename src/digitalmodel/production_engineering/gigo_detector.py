@@ -25,6 +25,11 @@ Diagnostic logic:
   ``pi_diagnostics.skin_from_pi`` (issue #6280).
 - Default → UNKNOWN (investigate field conditions)
 
+``compare`` refuses a record that fails ``validate_test_record`` and a
+non-finite model rate (review findings F22 and F24, #7109). A test without
+oil has no GOR; the traverse then takes a placeholder of 500 scf/bbl, which
+has no cited source (F25, open).
+
 All thresholds are screening heuristics without a published source.
 
 Before a falling PI is read as formation damage, use
@@ -51,6 +56,7 @@ from digitalmodel.production_engineering.pi_diagnostics import (
 )
 from digitalmodel.production_engineering.test_quality_scorer import (
     ProductionTestRecord,
+    validate_test_record,
 )
 from digitalmodel.production_engineering.vlp_correlations import (
     FlowConditions,
@@ -143,7 +149,13 @@ class GigoDetector:
 
         Returns:
             GigoResult with divergence fraction and physics-based diagnosis.
+
+        Raises:
+            ValueError: the record fails ``validate_test_record`` (F22), an
+                optional input is invalid, or the IPR gives a non-finite
+                model rate (F24).
         """
+        validate_test_record(test)
         if model_gor_scf_per_bbl is not None and not (
             math.isfinite(model_gor_scf_per_bbl) and model_gor_scf_per_bbl >= 0.0
         ):
@@ -152,13 +164,21 @@ class GigoDetector:
             raise ValueError("skin must be finite")
 
         # Model rate: use IPR at the measured flowing wellhead pressure
+        # A test GOR of 0 is a measurement and is used as 0 (F23). Without oil
+        # the GOR is undefined and 500 scf/bbl is an uncited placeholder (F25).
+        test_gor = test.gor_scf_per_bbl
         flow = FlowConditions(
             q_l_bopd=max(1.0, test.liquid_rate_blpd),
             watercut=test.watercut,
-            gor_scf_per_bbl=test.gor_scf_per_bbl or 500.0,
+            gor_scf_per_bbl=500.0 if test_gor is None else test_gor,
         )
         pwf_vlp = simplified_homogeneous_pwf(flow, tubing, fluid, whp_psi)
         model_rate = ipr.flow_rate(pwf_vlp)
+        if isinstance(model_rate, bool) or not math.isfinite(model_rate):
+            # A NaN divergence compares False with the threshold (F24).
+            raise ValueError(
+                f"the IPR gave a non-finite model rate, {model_rate!r} bopd, "
+                f"at Pwf {pwf_vlp!r} psi")
 
         test_rate = test.oil_rate_bopd
         if model_rate <= 0:

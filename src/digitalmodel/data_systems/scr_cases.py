@@ -23,9 +23,10 @@ set to ``None`` and the solver's static solution must supply it.
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
 site soil, cited parametric ranges, and a writer to the OrcaFlex modular
-generator (the source models use a Reynolds-number drag table and a
-stress-joint profile that are not catalogued; the flex-joint rows carry their
-End A moment-angle table as ``flex_joint_stiffness``). A bare-pipe
+generator (the source models use a stress-joint profile that is not
+catalogued; the flex-joint rows carry their End A moment-angle table as
+``flex_joint_stiffness`` and every row its Reynolds-number drag table as
+``normal_drag``). A bare-pipe
 simplification of row ``a05-semisub-flexjoint`` that the OrcaFlex bridge takes
 is example ``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples``.
 """
