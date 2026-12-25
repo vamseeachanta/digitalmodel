@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
+from fractions import Fraction
 from typing import Mapping
 
 import numpy as np
@@ -52,14 +53,24 @@ def _source(value: str) -> None:
         raise ValueError("source must describe the input basis")
 
 
-def _increasing(values, name: str) -> None:
-    _finite(values, name)
-    if (
-        len(values) < 2
-        or values[0] < 0
-        or any(b <= a for a, b in zip(values, values[1:]))
-    ):
+def _increasing(values, name: str) -> tuple[float, ...]:
+    """Return ``values`` as floats: one-dimensional, nonnegative, finite, increasing.
+
+    Accepted input: a list, tuple or 1-d array of at least two Python or NumPy
+    real numbers (Decimal and Fraction too). Booleans, NumPy booleans, masked
+    entries, NaN, infinity, None, complex, time values (``np.timedelta64`` and
+    ``np.datetime64`` included) and text are refused, through
+    ``validate.non_negative_values``.
+    """
+    if isinstance(values, (str, bytes)) or np.ndim(values) != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    try:
+        numbers = tuple(map(float, validate.non_negative_values(name, values)))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must contain finite numbers ({exc})") from exc
+    if len(numbers) < 2 or any(b <= a for a, b in zip(numbers, numbers[1:])):
         raise ValueError(f"{name} must be nonnegative and strictly increasing")
+    return numbers
 
 
 def _per_module(values, name, mean, mean_name, size, label, positive, what):
@@ -146,14 +157,24 @@ class BuoyancyLayout:
         for name, value in values.items():
             object.__setattr__(self, name, value)
 
+    def _exact_starts(self) -> list[Fraction]:
+        """Exact module starts: the start plus every earlier length and gap.
+
+        Each float is exact as a Fraction, so the sum carries no rounding until
+        it is read back; ``float()`` then rounds once, as ``math.fsum`` would.
+        A running float sum drifts by ulps and could put an exactly fitting
+        layout past the last sampled station (#7041 after-merge read).
+        """
+        gaps = self.module_gaps_m or (self.module_spacing_m,) * (self.module_count - 1)
+        starts = [Fraction(self.buoyancy_start_m)]
+        for length, gap in zip(self.lengths_m, gaps):
+            starts.append(starts[-1] + Fraction(length) + Fraction(gap))
+        return starts
+
     @property
     def module_starts_m(self) -> tuple[float, ...]:
         """Arc position of each module's start [m], from the riser top."""
-        gaps = self.module_gaps_m or (self.module_spacing_m,) * (self.module_count - 1)
-        starts = [self.buoyancy_start_m]
-        for length, gap in zip(self.lengths_m, gaps):
-            starts.append(starts[-1] + length + gap)
-        return tuple(starts)
+        return tuple(map(float, self._exact_starts()))
 
     @property
     def lengths_m(self) -> tuple[float, ...]:
@@ -170,7 +191,7 @@ class BuoyancyLayout:
     @property
     def end_m(self) -> float:
         """Arc position where the last module ends [m]."""
-        return self.module_starts_m[-1] + self.lengths_m[-1]
+        return float(self._exact_starts()[-1] + Fraction(self.lengths_m[-1]))
 
     def to_dict(self) -> dict:
         """Return the exact parameter fields stored in each atlas row."""
@@ -288,8 +309,34 @@ class CandidateResponse:
     spectra: tuple[StressSpectrum, ...] = ()
 
     def __post_init__(self):
-        _increasing(self.arc_length_m, "arc length")
-        _increasing(self.touchdown_interval_m, "touchdown interval")
+        """Check the supplied evidence; store the stations and interval as floats.
+
+        Accepted input: ``layout`` a BuoyancyLayout; ``arc_length_m`` at least
+        two nonnegative, finite, strictly increasing stations [m];
+        ``touchdown_interval_m`` two such values inside the stations, with a
+        station inside it; ``excursions`` ExcursionResponse objects with
+        unique names, aligned with the stations; ``spectra`` StressSpectrum
+        objects at unique sampled stations; ``source`` a nonblank string.
+        The stations and the interval refuse what ``_increasing`` refuses.
+        The layout may end exactly at the last station: equality is judged
+        with ``within_limit`` (rel 1e-9), not a raw float comparison.
+        """
+        if not isinstance(self.layout, BuoyancyLayout):
+            raise ValueError("layout must be a BuoyancyLayout")
+        if isinstance(self.excursions, (str, bytes)) or not all(
+            isinstance(e, ExcursionResponse) for e in self.excursions
+        ):
+            raise ValueError("excursions must be ExcursionResponse objects")
+        if isinstance(self.spectra, (str, bytes)) or not all(
+            isinstance(p, StressSpectrum) for p in self.spectra
+        ):
+            raise ValueError("spectra must be StressSpectrum objects")
+        arc = _increasing(self.arc_length_m, "arc length")
+        interval = _increasing(self.touchdown_interval_m, "touchdown interval")
+        if len(interval) != 2:
+            raise ValueError("touchdown interval must be two arc positions")
+        object.__setattr__(self, "arc_length_m", arc)
+        object.__setattr__(self, "touchdown_interval_m", interval)
         lo, hi = self.touchdown_interval_m
         if lo < self.arc_length_m[0] or hi > self.arc_length_m[-1]:
             raise ValueError("touchdown interval must lie inside the sampled profile")
@@ -305,7 +352,7 @@ class CandidateResponse:
             s not in self.arc_length_m for s in stations
         ):
             raise ValueError("spectra must have unique, sampled arc stations")
-        if self.layout.end_m > self.arc_length_m[-1]:
+        if not within_limit(self.layout.end_m, self.arc_length_m[-1]):
             raise ValueError("module layout extends beyond the sampled riser")
         _source(self.source)
 

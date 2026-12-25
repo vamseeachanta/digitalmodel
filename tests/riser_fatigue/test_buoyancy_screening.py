@@ -645,6 +645,117 @@ def test_irregular_layout_end_is_checked_against_the_riser():
     ).layout.end_m == 91.0
 
 
+def _three_excursions(n):
+    return tuple(
+        ExcursionResponse(name, (0.0,) * n, 1.0, 1.0, 1.0, 1.0, 1.0)
+        for name in ("near", "far", "cross")
+    )
+
+
+def test_layout_ending_exactly_at_the_last_station_is_accepted():
+    """Two 0.8 m modules, no gap, from 7.4 m: end 7.4 + 2 * 0.8 + 0 = 9.0 m.
+
+    A running float sum gives 7.4 + 0.8 + 0.0 + 0.8 = 9.000000000000002, one ulp
+    past a 9.0 m last station; #7041 refused this exact fit (after-merge read).
+    """
+    layout = BuoyancyLayout(2, 0.8, 0.0, 100.0, 7.4)
+    response = CandidateResponse(
+        layout, (0.0, 4.5, 9.0), (4.5, 9.0), _three_excursions(3), "s"
+    )
+    assert response.layout.end_m == 9.0
+
+
+def test_module_positions_are_correctly_rounded_sums():
+    """Start 0.1 m, 0.1 m modules, gaps 0.2, 0.6 and 0.1 m (mean 0.9 / 3 = 0.3 m).
+
+    By hand: 0.1; 0.1 + 0.1 + 0.2 = 0.4; 0.4 + 0.1 + 0.6 = 1.1; 1.1 + 0.1 + 0.1
+    = 1.3 m; end 1.3 + 0.1 = 1.4 m. A running float sum gives 1.3000000000000003
+    and 1.4000000000000004; each value here is the exact sum rounded once.
+    """
+    layout = BuoyancyLayout(4, 0.1, 0.3, 100.0, 0.1, module_gaps_m=(0.2, 0.6, 0.1))
+    assert layout.module_starts_m == (0.1, 0.4, 1.1, 1.3)
+    assert layout.end_m == 1.4
+
+
+def test_layout_end_one_ulp_past_a_rounded_station_is_accepted():
+    """A station grid that sums to 9.0 m one ulp low (8.999999999999998) still fits.
+
+    The gap is 1.8e-15 m, 2e-16 relative, inside within_limit's 1e-9.
+    """
+    import math
+
+    last = math.nextafter(9.0, 0.0)
+    layout = BuoyancyLayout(2, 0.8, 0.0, 100.0, 7.4)
+    response = CandidateResponse(
+        layout, (0.0, 4.5, last), (4.5, last), _three_excursions(3), "s"
+    )
+    assert response.arc_length_m[-1] == 8.999999999999998
+
+
+def test_layout_past_the_last_station_is_still_refused():
+    """End 9.0 m against a last station of 8.99999 m: 1.1e-6 relative, refused."""
+    layout = BuoyancyLayout(2, 0.8, 0.0, 100.0, 7.4)
+    with pytest.raises(ValueError, match="beyond"):
+        CandidateResponse(
+            layout, (0.0, 4.5, 8.99999), (4.5, 8.99999), _three_excursions(3), "s"
+        )
+
+
+@pytest.mark.parametrize("bad", [
+    np.bool_(False), True, None, float("nan"), float("inf"), 1 + 0j, "0",
+    np.timedelta64(0, "s"), np.datetime64("2026-01-01"), np.ma.masked,
+])
+@pytest.mark.parametrize("where", ["arc", "interval"])
+def test_station_inputs_refuse_non_real_values(bad, where):
+    """Every refused type, in the first place, where a valid 0.0 would be."""
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    arc, interval = [0.0, 4.5, 9.0], [0.0, 9.0]
+    (arc if where == "arc" else interval)[0] = bad
+    with pytest.raises(ValueError):
+        CandidateResponse(layout, tuple(arc), tuple(interval), _three_excursions(3), "s")
+
+
+@pytest.mark.parametrize("arc", [
+    np.ma.masked_array([0.0, 4.5, 9.0], mask=[False, True, False]),
+    np.array([0, 4, 9], dtype="timedelta64[s]"),
+    np.array([[0.0, 4.5, 9.0]]),
+    "0,4.5,9",
+])
+def test_station_arrays_refuse_masked_time_and_2d_input(arc):
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    with pytest.raises(ValueError):
+        CandidateResponse(layout, arc, (0.0, 9.0), _three_excursions(3), "s")
+
+
+def test_station_inputs_accept_numpy_integers_and_store_floats():
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    response = CandidateResponse(
+        layout, np.array([0, 4, 9], dtype=np.int64), (np.int32(0), np.uint8(9)),
+        _three_excursions(3), "s",
+    )
+    assert response.arc_length_m == (0.0, 4.0, 9.0)
+    assert response.touchdown_interval_m == (0.0, 9.0)
+    assert all(type(v) is float for v in response.arc_length_m)
+
+
+@pytest.mark.parametrize("interval", [(0.0,), (0.0, 4.5, 9.0)])
+def test_touchdown_interval_needs_two_positions(interval):
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    with pytest.raises(ValueError):
+        CandidateResponse(layout, (0.0, 4.5, 9.0), interval, _three_excursions(3), "s")
+
+
+def test_candidate_refuses_a_non_layout_and_non_response_evidence():
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    with pytest.raises(ValueError, match="layout"):
+        CandidateResponse(layout.to_dict(), (0.0, 9.0), (0.0, 9.0), _three_excursions(2), "s")
+    with pytest.raises(ValueError, match="excursions"):
+        CandidateResponse(layout, (0.0, 9.0), (0.0, 9.0), ("near",), "s")
+    with pytest.raises(ValueError, match="spectra"):
+        CandidateResponse(layout, (0.0, 9.0), (0.0, 9.0), _three_excursions(2), "s",
+                          spectra=(None,))
+
+
 def test_irregular_and_uniform_nodes_rank_side_by_side(limits):
     """Same count and mean gap, different distribution: two distinct candidates.
 
