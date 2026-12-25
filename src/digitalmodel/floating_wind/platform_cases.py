@@ -2,14 +2,17 @@
 
 The catalogue in ``data/floating_wind_platforms/`` holds public reference
 designs (IEA 15 MW on VolturnUS-S, Allen et al. 2020, NREL/TP-5000-76773;
-NREL 5 MW on OC4-DeepCwind, Robertson et al. 2014, NREL/TP-5000-60601) with
-one citation per row. Every value equals the sourced entry of the row's
+NREL 5 MW on OC4-DeepCwind, Robertson et al. 2014, NREL/TP-5000-60601;
+NREL 5 MW on the OC3-Hywind spar, read from the OpenFAST r-test model inputs)
+with one citation per row. Every value equals the sourced entry of the row's
 ``basis_file`` (``BASIS_FIELDS``); a test keeps the two from drifting.
 
 ``expand_cases`` turns rows x sea states x headings into solver-neutral case
 specs. ``to_modular_spec`` writes one into a ``ProjectInputSpec`` dictionary
 through the existing rigid FOWT builders (``iea15_orcaflex_spec``,
-``oc4_orcaflex_spec``). Nothing is run in a licensed solver.
+``oc4_orcaflex_spec``); a row with ``builder`` null (OC3-Hywind) expands to
+neutral cases only and ``to_modular_spec`` refuses it. Nothing is run in a
+licensed solver.
 
 Limits: the default sea states are the two Allen et al. (2020) Table 12 rows
 (DLC 1.1 operating, DLC 6.1 parked extreme) of the VolturnUS-S site; applied
@@ -134,6 +137,9 @@ def _tag(value: float) -> str:
 
 
 def _basis(row: dict[str, Any]) -> tuple[dict, dict]:
+    if row["builder"] is None:
+        path = ROOT / row["basis_file"]
+        return yaml.safe_load(path.read_text(encoding="utf-8")), {}
     if row["builder"] == "iea15":
         from digitalmodel.floating_wind.iea15_orcaflex_spec import load_sources
     else:
@@ -157,6 +163,8 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                     thrust: Any = "parked: no rotor thrust"
                 elif has_thrust_table:
                     thrust = "steady thrust interpolated from the rotor performance table"
+                elif row["builder"] is None:
+                    thrust = "not established: no rotor performance table for this row"
                 else:
                     folder = Path(row["basis_file"]).parent.name
                     thrust = (f"not established: no rotor performance table in "
@@ -197,6 +205,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     from digitalmodel.floating_wind.oc4_orcaflex_spec import build_oc4_spec
 
     builder = case["method"]["builder"]
+    if builder is None:
+        raise ValueError(f"{case['sources']['row_id']}: no OrcaFlex builder for this platform yet")
     basis, data = _basis({"builder": builder, "basis_file": case["sources"]["basis_file"]})
     waves, wind = case["environment"]["waves"], case["environment"]["wind"]
     kwargs: dict[str, Any] = {"name": case["case_id"], "stages": [100, 3600]}

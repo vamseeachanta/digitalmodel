@@ -20,6 +20,7 @@ from digitalmodel.infrastructure.input_provenance import (
     load_bounded_json,
     load_bounded_yaml,
     verify_payload_inventory,
+    verify_retained_package,
 )
 
 
@@ -546,3 +547,88 @@ def test_reused_pid_with_new_parent_refuses():
 def test_stability_needs_a_list_of_two_or_more_samples(samples):
     with pytest.raises(ValueError, match="samples"):
         check_stable_closure(samples, seeds={10})
+
+
+# Retained replay package: two committed sources, a derived case and the
+# check receipt the replay generates. The derived case emits references to
+# both source IDs and to the receipt ID; all four must resolve in the package.
+SOURCES = {"src-a": b"alpha\n", "src-b": b"beta\n"}
+PACKAGE = SOURCES | {"case": b"derived", "receipt-1": b"{}"}
+SOURCE_PINS = {key: hashlib.sha256(raw).hexdigest()
+               for key, raw in SOURCES.items()}
+EMITTED = ["src-a", "src-b", "receipt-1"]
+
+
+def test_retained_package_with_resolving_references_verifies():
+    """Two pinned sources retained, three distinct emitted references."""
+    assert verify_retained_package(dict(PACKAGE), dict(SOURCE_PINS),
+                                   list(EMITTED)) == {
+        "integrity": "VERIFIED", "retention": "VERIFIED",
+        "references": "VERIFIED", "source_count": 2, "reference_count": 3,
+        "reproducibility": "NOT_EVALUATED", "source_rights": "NOT_EVALUATED",
+        "engineering_qualification": "NOT_EVALUATED"}
+
+
+def test_pin_without_retained_bytes_refuses_as_not_retained():
+    """A pin alone prevents substitution but keeps no evidence (first or last)."""
+    for missing in ("src-a", "src-b"):
+        package = {k: v for k, v in PACKAGE.items() if k != missing}
+        with pytest.raises(ValueError, match="not retained"):
+            verify_retained_package(package, SOURCE_PINS, ["case"])
+
+
+def test_retained_byte_drift_refuses_as_digest_mismatch():
+    with pytest.raises(ValueError, match="digest mismatch"):
+        verify_retained_package(PACKAGE | {"src-b": b"beta"}, SOURCE_PINS,
+                                EMITTED)
+
+
+@pytest.mark.parametrize("emitted", [["receipt-2"], ["src-a", "src-c"],
+                                     ("case", "receipt-1", "")])
+def test_unresolved_emitted_reference_refuses(emitted):
+    """An unresolved receipt ID, source ID or empty ID (last element)."""
+    with pytest.raises(ValueError, match="Unresolved"):
+        verify_retained_package(PACKAGE, SOURCE_PINS, emitted)
+
+
+def test_repeated_reference_counts_once_and_empty_list_is_admitted():
+    receipt = verify_retained_package(PACKAGE, SOURCE_PINS,
+                                      ["src-a", "src-a"])
+    assert receipt["reference_count"] == 1
+    assert verify_retained_package(PACKAGE, SOURCE_PINS, [])[
+        "reference_count"] == 0
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), None, float("nan"), np.int32(1), complex(1, 0),
+    bytearray(b"alpha\n"), memoryview(b"alpha\n"), "alpha\n"])
+def test_non_bytes_retained_payload_refuses(bad):
+    with pytest.raises(ValueError, match="bytes"):
+        verify_retained_package(PACKAGE | {"src-a": bad}, SOURCE_PINS, [])
+
+
+@pytest.mark.parametrize("pin", [
+    None, True, "A" * 64, SOURCE_PINS["src-a"].upper(),
+    SOURCE_PINS["src-a"][:-1], SOURCE_PINS["src-a"] + "0", np.str_("0" * 64)])
+def test_malformed_pin_refuses(pin):
+    with pytest.raises(ValueError, match="pin"):
+        verify_retained_package(PACKAGE, SOURCE_PINS | {"src-a": pin}, [])
+
+
+@pytest.mark.parametrize("key", [np.str_("src-z"), 1, None, True, "", "  "])
+def test_invalid_ids_refuse_in_package_pins_and_references(key):
+    with pytest.raises(ValueError, match="ID"):
+        verify_retained_package(PACKAGE | {key: b"x"}, SOURCE_PINS, [])
+    with pytest.raises(ValueError, match="ID"):
+        verify_retained_package(PACKAGE, SOURCE_PINS | {key: "0" * 64}, [])
+    with pytest.raises(ValueError, match="ID|Unresolved"):
+        verify_retained_package(PACKAGE, SOURCE_PINS, ["src-a", key])
+
+
+@pytest.mark.parametrize("args", [
+    ({}, SOURCE_PINS, []), (PACKAGE, {}, []), (list(PACKAGE), SOURCE_PINS, []),
+    (PACKAGE, None, []), (PACKAGE, SOURCE_PINS, "src-a"),
+    (PACKAGE, SOURCE_PINS, None), (PACKAGE, SOURCE_PINS, {"src-a"})])
+def test_container_types_and_empty_inventories_refuse(args):
+    with pytest.raises(ValueError):
+        verify_retained_package(*args)

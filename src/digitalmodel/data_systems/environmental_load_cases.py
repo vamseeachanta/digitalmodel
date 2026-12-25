@@ -22,10 +22,18 @@ Conventions: directions in degrees, wrapped to [0, 360); the heading is the
 wave direction for every event type, and the wind and current directions are
 the heading plus their alignment offsets. The direction convention (coming
 from or going to) is the caller's and is carried unchanged.
+
+:func:`to_case_specs` puts each load case into a solver-neutral case spec of
+``digitalmodel.parametrics.case_spec`` (#7287), whose OrcaFlex bridge then
+builds a modular-generator spec. The wave goes in as ``hs_m``, ``tp_s`` and
+``heading_deg``; the wind as ``speed_m_s`` and ``heading_deg``; the current
+speed as ``surface_speed_m_s`` (the load case gives one current speed, taken
+as the surface value of the caller's profile) and ``heading_deg``.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 from hashlib import sha256
@@ -35,6 +43,8 @@ from typing import Any, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+
+from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 DEFAULT_DIRECTORY = (
     Path(__file__).resolve().parents[3] / "data" / "environmental_load_cases"
@@ -232,3 +242,68 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
                         encoding="utf-8")
         paths.append(path)
     return paths
+
+
+# Neutral case-spec keys each component fills, from the load case's keys.
+_SPEC_KEYS = {
+    "wave": {"hs_m": "hs_m", "tp_s": "tp_s", "heading_deg": "direction_deg"},
+    "wind": {"speed_m_s": "speed_m_s", "heading_deg": "direction_deg"},
+    "current": {"surface_speed_m_s": "speed_m_s", "heading_deg": "direction_deg"},
+}
+# Keys of a base wave that would give a second height or period.
+_WAVE_CLASH = ("height_m", "period_s", "tz_s")
+
+
+def to_case_specs(
+    load_cases: Sequence[Mapping[str, Any]], base: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Put each load case into a copy of a solver-neutral base case spec.
+
+    The base gives the structure, line types, soil, analysis and the parts of
+    the environment the load case does not: water depth, seabed, the wave
+    ``theory`` (required; Hs and Tp suit a spectral theory) and its other
+    parameters, and the current ``profile``. A base value the load case would
+    set (the keys of ``_SPEC_KEYS``, a second wave height or period, or a
+    ``load_case`` key) is refused, not overwritten.
+
+    Each spec gets ``case_id`` = base id + load-case id, ``parameters`` naming
+    the load case, and the load case's keys and provenance under
+    ``load_case``.
+
+    Raises:
+        CaseSpecError: invalid base or a base value the load case would set.
+        ValueError: no load cases.
+    """
+    validate_case_spec(base)
+    if isinstance(load_cases, (str, bytes)) or not load_cases:
+        raise ValueError("load_cases: expected a nonempty sequence")
+    environment = base["environment"]
+    wave = environment.get("wave", {})
+    if not isinstance(wave, Mapping) or not str(wave.get("theory", "")).strip():
+        raise CaseSpecError("environment.wave.theory: the base must name the wave theory")
+    for name, keys in _SPEC_KEYS.items():
+        section = environment.get(name, {})
+        if not isinstance(section, Mapping):
+            raise CaseSpecError(f"environment.{name}: expected a mapping")
+        clash = [k for k in (*keys, *(_WAVE_CLASH if name == "wave" else ())) if k in section]
+        if clash:
+            raise CaseSpecError(f"environment.{name}.{clash[0]}: set by the load case; "
+                                "remove it from the base")
+    specs = []
+    for case in load_cases:
+        clash = sorted(set(case["load_case"]) & set(base["load_case"]))
+        if clash or "provenance" in base["load_case"]:
+            key = clash[0] if clash else "provenance"
+            raise CaseSpecError(f"load_case.{key}: set by the load case; remove it from the base")
+        spec = copy.deepcopy(dict(base))
+        for name, keys in _SPEC_KEYS.items():
+            values = case["environment"][name]
+            section = spec["environment"].setdefault(name, {})
+            section.update({key: values[source] for key, source in keys.items()})
+        spec["load_case"].update(copy.deepcopy(dict(case["load_case"])))
+        spec["load_case"]["provenance"] = copy.deepcopy(case["provenance"])
+        spec["case_id"] = f"{base['case_id']}-{case['case_id']}"
+        spec["parameters"] = {"environmental_load_case": case["case_id"]}
+        validate_case_spec(spec)
+        specs.append(spec)
+    return specs
