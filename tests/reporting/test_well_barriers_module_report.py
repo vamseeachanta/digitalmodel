@@ -127,3 +127,52 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "reports/modules/well_barriers/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+
+
+def assert_plug_oracle(data):
+    # Revision B, synthetic rules (not a standard value): the required interval is
+    # base = reference + min_below, top = min(reference - min_above, base - min_length).
+    pp = data["plug_placement"]
+    rules = pp["inputs"]["rules"]
+    for zone in pp["inputs"]["zones"]:
+        r = rules[zone["kind"]]
+        base = zone["reference_md_m"] + r["min_below_reference_md_m"]
+        top = min(zone["reference_md_m"] - r["min_above_reference_md_m"],
+                  base - r["min_plug_length_md_m"])
+        assert pp["required"][zone["zone_id"]] == [top, base]
+    assert pp["required"] == {"res-1": [2970.0, 3000.0], "lt-1": [1985.0, 2015.0]}
+    for check in pp["checks"]:
+        zone = next(z for z in pp["inputs"]["zones"] if z["zone_id"] == check["zone_id"])
+        r, ref = rules[zone["kind"]], zone["reference_md_m"]
+        top, base = check["top_md_m"], check["base_md_m"]
+        defects = [name for name, short in (
+            ("plug_length", base - top < r["min_plug_length_md_m"]),
+            ("above_reference", ref - top < r["min_above_reference_md_m"]),
+            ("below_reference", base - ref < r["min_below_reference_md_m"])) if short]
+        assert check["defects"] == defects
+        assert check["passes"] is (not defects)
+    assert [c["passes"] for c in pp["checks"]] == [True, False, True]
+    assert pp["flow_zone"] == {"zone_id": "res-1", "reference_md_m": 3000.0, "required_barriers": 2,
+                               "min_plug_length_md_m": 30.0, "min_cover_md_m": 15.0}
+    assert pp["refusal"].startswith("ValueError: rule for kind 'reservoir' cannot be met below MD 0")
+
+
+def test_committed_plug_placement_matches_hand_calculation():
+    assert_plug_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_plug_placement_matches_hand_calculation():
+    assert_plug_oracle(builder().calculate())
+
+
+def test_wrong_plug_value_fails_oracle():
+    data = builder().calculate()
+    data["plug_placement"]["required"]["lt-1"][0] += 1.0
+    with pytest.raises(AssertionError):
+        assert_plug_oracle(data)
+
+
+def test_report_records_revision_b_plug_placement():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>B</td>", "Table 10.", "required_plug_interval", "cannot be met below MD 0"):
+        assert marker in page
