@@ -143,10 +143,9 @@ def apparent_wind(
     ship_speed_mps: float, tws_mps: float, twa_deg: float
 ) -> ApparentWind:
     """Apparent wind speed and angle (deg off the bow, [0, 180])."""
-    if ship_speed_mps < 0.0:
-        raise ValueError("ship_speed_mps must be non-negative")
-    if tws_mps < 0.0:
-        raise ValueError("tws_mps must be non-negative")
+    _check_non_negative("ship_speed_mps", ship_speed_mps)
+    _check_non_negative("tws_mps", tws_mps)
+    _check_finite("twa_deg", twa_deg)
     twa = math.radians(fold_twa_deg(twa_deg))
     u = ship_speed_mps + tws_mps * math.cos(twa)
     v = tws_mps * math.sin(twa)
@@ -166,10 +165,9 @@ def sail_forces_apparent(
     """Sail forces from apparent wind speed and angle."""
     _check_positive("sail_area_m2", sail_area_m2)
     _check_positive("air_density_kg_m3", air_density_kg_m3)
-    if aws_mps < 0.0:
-        raise ValueError("aws_mps must be non-negative")
-    if centre_of_effort_height_m < 0.0:
-        raise ValueError("centre_of_effort_height_m must be non-negative")
+    _check_non_negative("aws_mps", aws_mps)
+    _check_non_negative("centre_of_effort_height_m", centre_of_effort_height_m)
+    _check_finite("awa_deg", awa_deg)
     awa = fold_twa_deg(awa_deg)
     cl, cd = coefficients.at(awa)
     q_area = 0.5 * air_density_kg_m3 * aws_mps**2 * sail_area_m2
@@ -263,6 +261,18 @@ def thrust_matrix_from_sail(
             row.append(forces.thrust_n / 1000.0)
         rows.append(row)
     return ThrustMatrix.from_lists(tws_mps, twa_deg, rows)
+
+
+def _check_finite(name: str, value: float) -> None:
+    """NaN or infinity gave NaN or infinite forces (#7115)."""
+    if isinstance(value, bool) or not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+
+
+def _check_non_negative(name: str, value: float) -> None:
+    _check_finite(name, value)
+    if value < 0.0:
+        raise ValueError(f"{name} must be non-negative")
 
 
 def _check_positive(name: str, value: float) -> None:
