@@ -103,6 +103,11 @@ def test_catalogue_population_and_missing_provenance(builder, inputs):
     data = json.loads(target.read_text())
     data["records"] = [{"status": "synthetic", "citation_id": "fixture"}]
     target.write_text(json.dumps(data))
+    # A records row's citation_id must resolve in sources.yml (#7305).
+    sources_path = inputs / "data/line_pipe/sources.yml"
+    sources = yaml.safe_load(sources_path.read_text(encoding="utf-8"))
+    sources["citations"] = {"fixture": {"title": "test fixture"}}
+    sources_path.write_text(yaml.safe_dump(sources), encoding="utf-8")
     assert next(r for r in builder.build_register(inputs)["rows"] if r["path"] == path)["status"] == "seeded"
     data["records"].append({"status": "cited", "citation_id": "fixture"})
     target.write_text(json.dumps(data))
@@ -706,8 +711,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "regions"
-    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02 and Exmouth.
-    assert row["count"] == len(regions) == 7
+    # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
+    assert row["count"] == len(regions) == 8
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -756,6 +761,34 @@ def test_umbilical_unresolved_citation_id_stops_generation(builder, inputs, sele
     path = inputs / "data/umbilicals/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data[selector][0]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)
+
+
+# #7305: the subsea lift-structure catalogue is a register row; each citation_id resolves in sources.yml.
+def test_subsea_lift_structures_are_registered_with_resolved_citations(builder):
+    path = "data/subsea_lift_structures/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/subsea_lift_structures/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Subsea structures for lifting and installation"
+    assert row["selector"] == "records"
+    # Orcina F01 lowered cone, F01 trapped-water pile and F07 suction anchor.
+    assert row["count"] == len(records) == 3
+    assert row["unit"] == "structure records"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_subsea_lift_structure_unresolved_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/subsea_lift_structures/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["citation_id"] = "missing-citation"
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-citation"):
         builder.build_register(inputs)

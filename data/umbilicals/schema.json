@@ -278,7 +278,7 @@
           "arch_buoy": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Mid-water arch buoy (OrcaFlex 6D lumped buoy) at one end of the line, as the example gives it; the buoy's own tethers and bridles are not held.",
+            "description": "Mid-water arch buoy (OrcaFlex 6D lumped buoy) at one end of the line, as the example gives it, with its hydrodynamic data, its two seabed tethers and the bridles from the buoy to the tethers (#7296).",
             "required": [
               "buoy",
               "buoy_type",
@@ -287,7 +287,11 @@
               "volume_m3",
               "initial_position_m",
               "line_end",
-              "position_on_buoy_m"
+              "position_on_buoy_m",
+              "hydrodynamics",
+              "tether_line_type",
+              "tethers",
+              "bridles"
             ],
             "properties": {
               "buoy": {
@@ -333,6 +337,259 @@
                 "maxItems": 3,
                 "items": {
                   "type": "number"
+                }
+              },
+              "hydrodynamics": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "height_m",
+                  "centre_of_mass_m",
+                  "centre_of_volume_m",
+                  "moments_of_inertia_kg_m2",
+                  "drag_area_m2",
+                  "drag_force_coefficient",
+                  "drag_area_moment_m5",
+                  "drag_moment_coefficient",
+                  "added_mass_coefficient",
+                  "hydrodynamic_inertia_kg_m2",
+                  "added_inertia_coefficient"
+                ],
+                "properties": {
+                  "height_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "centre_of_mass_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "centre_of_volume_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "moments_of_inertia_kg_m2": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_area_m2": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_force_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_area_moment_m5": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_moment_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "added_mass_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "hydrodynamic_inertia_kg_m2": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "added_inertia_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5."
+              },
+              "tether_line_type": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_line_type",
+                  "outer_diameter_m",
+                  "mass_per_length_kg_m",
+                  "axial_stiffness_n",
+                  "normal_drag_coefficient",
+                  "axial_drag_coefficient",
+                  "normal_added_mass_coefficient",
+                  "axial_added_mass_coefficient",
+                  "normal_drag_diameter_m",
+                  "axial_drag_diameter_m"
+                ],
+                "properties": {
+                  "source_line_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "outer_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "mass_per_length_kg_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "axial_stiffness_n": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "normal_drag_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "axial_drag_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "normal_added_mass_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "axial_added_mass_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "normal_drag_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "axial_drag_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "description": "Line type of the tethers and bridles (mass in air, kg/m; EA in N)."
+              },
+              "tethers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line",
+                    "length_m",
+                    "end_a_position_m",
+                    "anchor_position_m"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "end_a_position_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "anchor_position_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "description": "Tether from a free end A (where the bridles meet) to an anchored end B; positions as the model gives them."
+                }
+              },
+              "bridles": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line",
+                    "length_m",
+                    "position_on_buoy_m",
+                    "tether"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "position_on_buoy_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "tether": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    }
+                  },
+                  "description": "Bridle from the arch (end A, buoy frame) to end A of the named tether."
                 }
               }
             }
