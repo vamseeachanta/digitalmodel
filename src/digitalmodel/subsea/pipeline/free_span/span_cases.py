@@ -33,8 +33,10 @@ Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
 thickness, density, from the steel outwards) enter the submerged weight,
 the effective mass (their mass) and, through the outer coated diameter, the
 added mass, the gap ratio e/D and the onset reduced velocities. Bending
-stiffness is the steel pipe's: concrete stiffening (F105 Sec. 6.2) is not
-established in this slice and is named in every evaluated coated case.
+stiffness is the steel pipe's unless the case carries the opt-in key
+``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
+:func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
+F105 Sec. 6.7.2 does. A coated case without the key names the stiffening gap.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -378,8 +380,23 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
         coating_mass_kgm=coating_mass_kg_per_m(case),
         hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
+        concrete_stiffness_factor=case_concrete_stiffness_factor(case),
         **crit,
     )
+
+
+def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
+    """The case's opt-in ``geometry.concrete_stiffness_factor`` (CSF), 0 when absent.
+
+    A caller input, for example the ``csf`` of :func:`concrete_stiffness_for_case`;
+    it must be a finite number of at least 0 (F105 Sec. 6.2.5 gives CSF >= 0).
+    """
+    value = case["geometry"].get("concrete_stiffness_factor", 0.0)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0):
+        raise ValueError(f"case {case['case_id']!r}: geometry.concrete_stiffness_factor "
+                         f"must be a finite number >= 0, got {value!r}")
+    return float(value)
 
 
 def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
@@ -422,7 +439,8 @@ def concrete_stiffness_for_case(
 
     The concrete sits on the diameter below it (steel OD plus inner layers).
     Reported only: :func:`evaluate_case` keeps the steel bending stiffness, as
-    F105 Sec. 6.2.3 normally disregards the coating's stiffening.
+    F105 Sec. 6.2.3 normally disregards the coating's stiffening, unless the
+    caller sets ``case["geometry"]["concrete_stiffness_factor"]`` to its ``csf``.
     """
     g, m = case["geometry"], case["material"]
     diameter = g["od_m"]
@@ -447,6 +465,11 @@ _COATING_GAP = (
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
     "diameter enter the effective mass, added mass and onset screens"
 )
+_CSF_GAP = (
+    f"{NOT_ESTABLISHED}: field-joint bending stress check that {STANDARD} Sec. 6.2.5 "
+    "requires when the concrete stiffness factor (CSF, applied here as in Sec. 6.7.2) "
+    "is used"
+)
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -457,6 +480,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -467,12 +491,14 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "fn_CF_hz": freq.fn_CF_hz,
         "submerged_weight_n_per_m": weight,
         "wave_velocity_ms": case["environment"]["wave_velocity_ms"],
+        "concrete_stiffness_factor": inp.concrete_stiffness_factor,
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
         "gaps": [case["soil"]["dynamic_stiffness"],
                  f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([_COATING_GAP] if case["geometry"].get("coatings") else []),
+        + ([csf_gap] if case["geometry"].get("coatings")
+           or inp.concrete_stiffness_factor > 0 else []),
         "method": case["method"],
     }
 
