@@ -30,6 +30,8 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
 
 __all__ = ["GIRDER_ASSUMPTION", "LoadoutGirder", "loadout_girder"]
 
+TIE_RTOL = 1e-12  # stages within this relative margin of the peak tie
+
 GIRDER_ASSUMPTION = (
     "Box barge level at constant displacement with uniform buoyancy; lightship, "
     "ballast groups and cargo are uniform blocks; quay reactions not modelled."
@@ -54,13 +56,18 @@ class LoadoutGirder:
 
     @property
     def governing_stage(self) -> int:
-        """Index of the stage with the largest absolute bending moment."""
-        return int(np.argmax(np.maximum(self.max_hogging_t_m, -self.max_sagging_t_m)))
+        """Index of the stage with the largest absolute bending moment.
+
+        Stages tied to within rounding (relative 1e-12) go to the first, so
+        an exact tie does not move with the last bits of the arithmetic.
+        """
+        peaks = np.maximum(self.max_hogging_t_m, -self.max_sagging_t_m)
+        return int(np.argmax(peaks >= peaks.max() - TIE_RTOL * abs(peaks.max())))
 
     @property
     def peak_t_m(self) -> float:
-        i = self.governing_stage
-        return float(max(self.max_hogging_t_m[i], -self.max_sagging_t_m[i]))
+        """Largest absolute bending moment over all stages (t m)."""
+        return float(np.maximum(self.max_hogging_t_m, -self.max_sagging_t_m).max())
 
     @property
     def conditions(self) -> dict[str, tuple[LoadStrip, ...]]:
