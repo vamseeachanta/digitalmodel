@@ -386,6 +386,7 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
         lowest[direction] = min(found)
     velocity = inp.current_velocity_ms + (inp.wave_velocity_ms or 0.0)
     # Sec. 2.3.3: Uc / alpha with alpha floored at 0.6 is min(Uc + Uw, Uc / 0.6).
+    # _in_line_demand takes this velocity in place of the Uc + Uw its docstring names.
     velocity_il = min(velocity, inp.current_velocity_ms / _ALPHA_MIN)
     length_factor = max(0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * inp.od_m))
     required_il = inp.gamma_IL * _in_line_demand(inp, velocity_il) * length_factor
