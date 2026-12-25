@@ -13,5 +13,10 @@
     "change": "Adds section: hand-calculated area, second and polar moments, shear modulus and the EA, EI and GJ stiffnesses of a tubular section, and the imperial input layer. Finite diameters or moduli whose powers or products exceed the float range raised OverflowError or returned an infinite stiffness; section now refuses them with ValueError.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds riser_properties: joint section properties, totals and mass per metre, the equivalent buoyancy diameter, the static tension balance (with net uplift), the soil pressure normalization and the imperial joint layer, each worked by hand. Finite inputs whose products or quotients exceed the float range returned inf from four functions; they now refuse them with ValueError (F9).",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]

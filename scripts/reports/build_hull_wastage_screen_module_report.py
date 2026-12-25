@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the hull_wastage_screen module report: thickness, pitting, plate buckling and CSV intake (#7120)."""
+"""Build the hull_wastage_screen module report: thickness, pitting, plate buckling, CSV intake and the global check (#7120)."""
 
 import argparse
 import ast
@@ -55,9 +55,22 @@ CHANGES = [{
         "whitespace was accepted, so 'plate' and ' plate' were screened as two elements; "
         "the reader and assess() now refuse it. No status of a valid input changes."
     ),
+}, {
+    "revision": "E", "date": "2026-12-25",
+    "change": (
+        "Adds the worked global check of screen.global_screen: a three-member section "
+        "(bottom and deck strakes, one neutral-axis web) worked by hand at gross offered "
+        "11.000 mm and at two measured lower bounds. At 8.800 mm every member passes the "
+        "local thickness screen, but both moduli fall to 0.800 of gross and the web area "
+        "to 0.0088 of the required 0.0095 m2, so the global check is RENEW; at 10.300 mm "
+        "it is ACCEPT. The percentage-family and incomplete-section refusals are shown. "
+        "The review found no status-changing defect; finding F7 records that the 0.9D "
+        "deck-zone test rejects a vertical member reaching the deck unless it is zoned deck."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", CORE, PITTING, "buckling.py", TM_CSV)] + [
     "src/digitalmodel/common/limits.py",
+    "src/digitalmodel/naval_architecture/hull_girder_screening.py",
     "src/digitalmodel/structural/structural_analysis/buckling.py",
     "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py",
     "src/digitalmodel/asset_integrity/assessment/pitting.py",
@@ -123,6 +136,14 @@ INPUTS = {
                  "material": {"yield_strength": 355.0, "ultimate_strength": 490.0,
                               "youngs_modulus": 206000.0, "density": 7850.0,
                               "poissons_ratio": 0.3}},
+    # Revision E: three members of the CSR element above (gross offered 12 - 1 = 11 mm),
+    # depth 2.0 m; [element ID, zone, orientation, span m, centroid z m].
+    "global": {"depth_m": 2.0, "modulus_fraction": 0.9, "na_corrosion_fraction": 0.5,
+               "age_years": 15.0, "special_survey": True,
+               "members": [["bottom", "bottom", "horizontal", 2.0, 0.0],
+                           ["deck", "deck", "horizontal", 1.0, 2.0],
+                           ["web", "neutral_axis", "vertical", 1.0, 1.0]],
+               "renew_measured_mm": 9.0, "accept_measured_mm": 10.5},
 }
 
 
@@ -234,6 +255,63 @@ def calculate_buckling():
     return out
 
 
+def global_case(measured, family="csr", complete=True):
+    """The revision E section: each member is one CSR element at the same reading."""
+    c, q = INPUTS["csr"], INPUTS["global"]
+    case = csr_case(measured)
+    plate = case["elements"][0]
+    case["elements"] = [{**plate, "id": m[0]} for m in q["members"]]
+    case["global"] = {
+        "complete_section": complete, "depth_m": q["depth_m"],
+        "modulus_fraction": q["modulus_fraction"], "na_corrosion_fraction": q["na_corrosion_fraction"],
+        "age_years": q["age_years"], "special_survey": q["special_survey"],
+        "source": "[H] synthetic section; fractions as the module states CSR Ch13 Sec2 [2.2.2]",
+        "members": [{"element_id": key, "zone": zone, "orientation": orientation, "span_m": span,
+                     "z_m": z, "gross_offered_mm": c["as_built_mm"] - c["voluntary_mm"]}
+                    for key, zone, orientation, span, z in q["members"]]}
+    if family != "csr":
+        z = INPUTS["z7"]
+        case["rule_family"] = "percentage"
+        case["limits"] = {"substantial_fraction": z["substantial_fraction"], "source": "[H] synthetic"}
+        for element in case["elements"]:
+            element.pop("corrosion_mm")
+            element.pop("voluntary_mm")
+            element["renewal_mm"] = c["as_built_mm"] - c["corrosion_mm"] - c["voluntary_mm"]
+    return case
+
+
+def calculate_global():
+    """Call assess() with the revision E section at two readings and two refusals."""
+    from digitalmodel.hull_wastage_screen.screen import assess
+
+    q = INPUTS["global"]
+    renew = assess(global_case(q["renew_measured_mm"]))
+    accept = assess(global_case(q["accept_measured_mm"]))
+    full_depth = global_case(q["renew_measured_mm"])
+    web = full_depth["global"]["members"][2]
+    web["span_m"], web["z_m"] = q["depth_m"], q["depth_m"] / 2
+    try:
+        assess(full_depth)
+    except ValueError as error:
+        full_depth_refusal = str(error)
+    else:
+        raise RuntimeError("a full-depth neutral-axis web was not refused")
+    return {"renew": renew["checks"]["global"], "accept": accept["checks"]["global"],
+            "full_depth_web_refusal": full_depth_refusal,
+            "renew_local_status": governing_local(renew["elements"]),
+            "accept_local_status": governing_local(accept["elements"]),
+            "percentage_family": assess(global_case(q["renew_measured_mm"], "percentage"))["checks"]["global"],
+            "incomplete_section": assess(global_case(q["renew_measured_mm"], complete=False))["checks"]["global"]}
+
+
+def governing_local(elements):
+    """Worst element status; every member is the same plate, so they agree."""
+    statuses = {e["status"] for e in elements}
+    if len(statuses) != 1:
+        raise RuntimeError(f"section members disagree: {sorted(statuses)}")
+    return statuses.pop()
+
+
 def calculate_csv():
     """Read the revision A CSR plate from a one-row CSV and record four refusals."""
     from digitalmodel.hull_wastage_screen.screen import assess
@@ -288,6 +366,7 @@ def calculate():
         "pitting": calculate_pitting(),
         "buckling": calculate_buckling(),
         "csv": calculate_csv(),
+        "global": calculate_global(),
     }
 
 
@@ -371,6 +450,26 @@ def render(data):
     refusal_rows = "".join(
         f"<tr><td>{esc(label)}</td><td><code>{esc(cv['refusals'][key])}</code></td></tr>"
         for key, label in refusal_labels)
+    gq, gl = i["global"], data["global"]
+    gr, ga = gl["renew"], gl["accept"]
+    gg = gr["gross"]
+    member_rows = "".join(
+        f"<tr><td>{esc(key)}</td><td>{esc(zone)}</td><td>{esc(orientation)}</td><td>{span:.3f}</td><td>{z:.3f}</td></tr>"
+        for key, zone, orientation, span, z in gq["members"])
+
+    def global_row(label, lower, r):
+        m = r["measured"]
+        return (f"<tr><td>{esc(label)}</td><td>{lower:.3f}</td><td>{m['area_m2']:.4f}</td>"
+                f"<td>{m['neutral_axis_m']:.3f}</td><td>{m['inertia_m4']:.6f}</td>"
+                f"<td>{m['sm_deck_m3']:.6f}</td><td>{m['sm_keel_m3']:.6f}</td>"
+                f"<td>{r['modulus_ratios']['sm_deck_m3']:.3f}</td><td>{r['na_area_m2']:.4f}</td>"
+                f"<td>{esc(r['status'])}</td></tr>")
+    global_rows = (
+        f"<tr><td>Gross offered</td><td>11.000</td><td>{gg['area_m2']:.4f}</td><td>{gg['neutral_axis_m']:.3f}</td>"
+        f"<td>{gg['inertia_m4']:.6f}</td><td>{gg['sm_deck_m3']:.6f}</td><td>{gg['sm_keel_m3']:.6f}</td>"
+        f"<td>1.000</td><td>{gr['na_required_m2']:.4f} required</td><td>-</td></tr>"
+        + global_row(f"Reading {gq['renew_measured_mm']:.3f} mm", 8.8, gr)
+        + global_row(f"Reading {gq['accept_measured_mm']:.3f} mm", 10.3, ga))
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -379,7 +478,7 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Hull wastage screen module report</h1>
-<p>Plate thickness screen against IACS CSR BC&amp;OT renewal criteria and the IACS UR Z7 percentage alternative, the governing decision, the pitting-intensity screen, the unstiffened plate buckling screen and the CSV reader; draft for technical review.</p></header>
+<p>Plate thickness screen against IACS CSR BC&amp;OT renewal criteria and the IACS UR Z7 percentage alternative, the governing decision, the pitting-intensity screen, the unstiffened plate buckling screen, the CSV reader and the hull-girder global check; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -387,11 +486,12 @@ nav a {{ margin-right: 1em; }}
 <p>Revision C adds the unstiffened plate path of <code>buckling.py</code>. The same CSR plate, 2400 &times; 800 mm, simply supported, under uniform longitudinal compression with &gamma;<sub>M</sub> = {bq['gamma_m']:.2f}, has an elastic buckling stress of 90.113 MPa at its 8.800 mm lower bound. At 50 MPa the utilization is {ba['utilization']:.3f}, status {esc(ba['status'])}; at 90 MPa it is {br['utilization']:.3f}, status {esc(br['status'])}; the limit is {bk['limit_stress_mpa']:.3f} MPa. The plate keeps {ba['capacity_retained_fraction']:.3f} of its as-built capacity [H, S]. Transverse load, shear and a nominal plate past half yield return NOT_EVALUATED. With the 50 MPa case accepted, the overall status stays {esc(bk['overall_with_accept'])}, because the global and pitting checks are missing.</p>
 <p>Revision B adds the pitting-intensity screen of <code>pitting.py</code>. On a 20-cell grid with a 10.000 mm representative reading and a selected pit threshold of 0.9, a cell is a pit below {pf['scattered']['threshold_mm']:.3f} mm. One pit cell gives {pf['scattered']['intensity_percent']:.1f} % intensity, class {esc(pf['scattered']['intensity_class'])}, status {esc(pf['scattered']['status'])}. Two pit cells reach the selected 10 % limit, and the status becomes {esc(pf['adjacent_at_limit']['status'])} whether the cells form one pit or two. A 7.900 mm pit gives a lower bound of {pf['deep_pit']['lower_bound_mm']:.3f} mm, below the 8.000 mm renewal thickness, so {esc(pf['deep_pit']['status'])} [H, S]. Each value equals the hand count of section 5.</p>
 <p>Revision D adds the CSV reader <code>tm_csv.py</code>. The CSR plate above, written as one CSV row, reads back as the same six millimetre values with record count {cv['provenance']['record_count']} and the SHA-256 of the exact file bytes. The imported element screens as the inline one: lower bound {cv['imported_element']['lower_bound_mm']:.3f} mm, status {esc(cv['imported_element']['status'])} [H, S]. Finding F6 is fixed in this revision: an ID with surrounding whitespace was accepted, so <code>plate</code> and <code> plate</code> were screened as two elements. The reader and <code>assess</code> now refuse such an ID.</p>
-<p>No status of a valid input changes. Five open findings and one fixed finding are in section 8; revision B corrects the statement in F1 about the pitting check, revision C adds F5 and revision D adds F6, fixed. The CSR and UR Z7 clause references are as the module states them; the 0.5 mm reserve and the 75 % fraction are inputs the caller selects, or opt-in defaults, and are not verified here against the publisher copies.</p>
+<p>Revision E works the global check of <code>global_screen</code> by hand. Three members of the CSR plate above (a 2.000 m bottom strake, a 1.000 m deck strake and a 1.000 m neutral-axis web, depth 2.000 m) have gross offered thickness 11.000 mm. At the 8.800 mm lower bound each member passes the local thickness screen ({esc(gl['renew_local_status'])}), but the deck and bottom moduli are {gr['modulus_ratios']['sm_deck_m3']:.3f} of gross against the selected 0.9, and the web area is {gr['na_area_m2']:.4f} m<sup>2</sup> against the required {gr['na_required_m2']:.4f} m<sup>2</sup>, so the global check is {esc(gr['status'])}. At a 10.300 mm lower bound the ratio is {ga['modulus_ratios']['sm_keel_m3']:.3f} and the web area {ga['na_area_m2']:.4f} m<sup>2</sup>, so it is {esc(ga['status'])} [H, S]. A thickness pass on every member does not clear the hull girder.</p>
+<p>No status of a valid input changes. Six open findings and one fixed finding are in section 8; revision B corrects the statement in F1 about the pitting check, revision C adds F5, revision D adds F6, fixed, and revision E adds F7. The CSR and UR Z7 clause references are as the module states them; the 0.5 mm reserve and the 75 % fraction are inputs the caller selects, or opt-in defaults, and are not verified here against the publisher copies.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> screens hull-structure wastage from representative thickness readings: a local thickness screen, a hull-girder modulus and neutral-axis area check, plate and stiffened-panel buckling, a pitting-intensity screen, a CSV reader and an offline HTML workflow [S]. This report covers the core, <code>screen.py</code>: the local thickness screen, the opt-in defaults and the governing decision. Revision B adds <code>pitting.py</code>. Revision C adds the unstiffened plate path of <code>buckling.py</code> (<code>plate_screen</code> without a stiffener, and <code>buckling_screen</code>). Revision D adds <code>tm_csv.py</code>. The global check is shown on its NOT_EVALUATED path only. The stiffened-panel path of <code>buckling.py</code>, <code>workflow.py</code> and the worked global check are listed on issue #7120 as follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> screens hull-structure wastage from representative thickness readings: a local thickness screen, a hull-girder modulus and neutral-axis area check, plate and stiffened-panel buckling, a pitting-intensity screen, a CSV reader and an offline HTML workflow [S]. This report covers the core, <code>screen.py</code>: the local thickness screen, the opt-in defaults and the governing decision. Revision B adds <code>pitting.py</code>. Revision C adds the unstiffened plate path of <code>buckling.py</code> (<code>plate_screen</code> without a stiffener, and <code>buckling_screen</code>). Revision D adds <code>tm_csv.py</code>. Revision E works the global check (<code>global_screen</code>) on a three-member section. The stiffened-panel path of <code>buckling.py</code> and <code>workflow.py</code> are listed on issue #7120 as follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. No value is added by this report.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -407,6 +507,10 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Buckling plate: length a; width b (stiffener spacing)</td><td>{bq['length_mm']:.1f}; {bq['width_mm']:.1f}</td><td>mm</td><td>[H]; plate thickness from the CSR element above</td></tr>
 <tr><td>Steel: yield; ultimate; Young's modulus; Poisson's ratio</td><td>{bm['yield_strength']:.1f}; {bm['ultimate_strength']:.1f}; {bm['youngs_modulus']:.1f}; {bm['poissons_ratio']:.2f}</td><td>MPa; MPa; MPa; -</td><td>[H] synthetic values; the module asks the caller for each</td></tr>
 <tr><td>Longitudinal compression: accepted case; renewal case; transverse; shear</td><td>{bq['sigma_x_accept_mpa']:.1f}; {bq['sigma_x_renew_mpa']:.1f}; {bq['sigma_y_mpa']:.1f}; {bq['tau_mpa']:.1f}</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Global section: depth D; members as Table 8</td><td>{gq['depth_m']:.3f}</td><td>m</td><td>[H]; every member is the CSR plate above, gross offered 12.000 - 1.000 = 11.000 mm</td></tr>
+<tr><td>Global readings: RENEW case; ACCEPT case (u = 0.200 mm)</td><td>{gq['renew_measured_mm']:.3f}; {gq['accept_measured_mm']:.3f}</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Modulus fraction; neutral-axis corrosion fraction</td><td>{gq['modulus_fraction']:.2f}; {gq['na_corrosion_fraction']:.2f}</td><td>-</td><td>[S] CSR BC&amp;OT Pt 1 Ch 13 Sec 2 [2.2.2 a, b], as the module states; selected inputs, not checked here against the publisher copy</td></tr>
+<tr><td>Ship age; special survey</td><td>{gq['age_years']:.1f}; {gq['special_survey']}</td><td>yr; -</td><td>[H]</td></tr>
 <tr><td>Material factor &gamma;<sub>M</sub>; low-yield case</td><td>{bq['gamma_m']:.2f}; {bq['low_yield_mpa']:.1f}</td><td>-; MPa</td><td>[H] selected input; the module holds no default</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
@@ -415,6 +519,7 @@ nav a {{ margin-right: 1em; }}
 <p><b>Pitting (revision B).</b> For each grid the cutoff is t<sub>rep</sub> &times; f<sub>pit</sub> in decimal arithmetic, where t<sub>rep</sub> is the element's representative reading, not its as-built thickness, so uniform general corrosion does not turn every cell into a pit. A cell is a pit candidate below the cutoff; a reading equal to the cutoff is not a pit. Pit candidates that share a side form one pit (4-connectivity); cells that touch only at a corner are two pits. Intensity is pitted cells over valid cells, so it assumes equal-area cells. The class is NONE at 0 %, SCATTERED below the limit and AT_OR_ABOVE_LIMIT at or above it. The grid minimum less the element's uncertainty is screened against the general renewal thickness and boundary, without local pit credit. At or above the limit, any status other than RENEW becomes NOT_EVALUATED, for survey review. An element without a grid makes the pitting check NOT_EVALUATED [S].</p>
 <p><b>Plate buckling (revision C).</b> &sigma;<sub>e</sub> = k &pi;<sup>2</sup> E / (12 (1 - &nu;<sup>2</sup>)) (t/b)<sup>2</sup>, with k = 4 for a/b &ge; 1 and k = (a/b + b/a)<sup>2</sup> below, simply supported under uniform compression parallel to a (NACA TN 3781, as the module states). The screen first evaluates &sigma;<sub>e</sub> at the as-built thickness; above 0.5 f<sub>y</sub> it returns NOT_EVALUATED, so only the elastic branch of the Johnson-Ostenfeld correction is used, and &sigma;<sub>cr</sub> = &sigma;<sub>e</sub>. The check is then re-run at the element's lower bound t<sub>lb</sub>: u = &sigma;<sub>x</sub> &gamma;<sub>M</sub> / &sigma;<sub>cr</sub>(t<sub>lb</sub>), ACCEPT when u &le; 1 (equality to 1e-9 relative), otherwise RENEW. The retained fraction is &sigma;<sub>cr</sub>(t<sub>lb</sub>) / &sigma;<sub>cr</sub>(t<sub>as-built</sub>) = (t<sub>lb</sub> / t<sub>as-built</sub>)<sup>2</sup> on this branch. Nonzero &sigma;<sub>y</sub> or &tau;, or a reading above as-built, gives NOT_EVALUATED; a lower bound of zero gives RENEW. A list of cases takes the governing status [S].</p>
 <p><b>CSV reader (revision D).</b> The file is read as exact bytes and decoded as UTF-8, with an optional byte-order mark. The header must hold exactly the common columns (id, as_built_mm, measured_mm, uncertainty_mm) and the family columns (CSR: corrosion_mm, voluntary_mm; percentage: renewal_mm), in any order. Each row is one representative element, and every row must be as wide as the header. An ID must be non-empty, unique and free of surrounding whitespace. Each number must be a finite decimal with a dot separator, and it is then checked as the inline input is. No unit conversion, averaging, zone assignment or limit inference is performed. The provenance holds the SHA-256 of the bytes, not the path [S].</p>
+<p><b>Global check (revision E).</b> CSR family only, and only for a section block marked complete; otherwise NOT_EVALUATED. Each member names one element, its zone (deck, bottom, neutral_axis or other), orientation, span s [m] and centroid height z [m]. The supplied gross offered thickness must equal as-built less voluntary addition (CSR Pt 1 Ch 3 Sec 2 [1.2.2], as the module states). A horizontal member is a strake of area s t and own inertia s t<sup>3</sup>/12; a vertical member of area s t and own inertia t s<sup>3</sup>/12. The deck zone must match the geometry: a member whose top (z + s/2 vertical, z + t/2 horizontal) is at or above 0.9D is deck, and only such a member (CSR Ch 13 Sec 2 [1.2.1]). Section properties about the keel: A = &Sigma; a, z<sub>NA</sub> = &Sigma; a z / A, I = &Sigma; (i + a (z - z<sub>NA</sub>)<sup>2</sup>), Z<sub>deck</sub> = I / (D - z<sub>NA</sub>), Z<sub>keel</sub> = I / z<sub>NA</sub>, at gross offered and at the lower bounds. Both moduli at the lower bounds must be at least the selected fraction of gross ([2.2.2 a]). The neutral-axis zone members must be vertical, and their area at the lower bounds must be at least their area at t<sub>offered</sub> - f<sub>NA</sub> t<sub>c</sub> ([2.2.2 b]). Equality passes. A fully consumed member gives RENEW. The age record is applicable only above 10 years at a special survey ([2.2.1]) [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}{inventory_rows(PITTING, PITTING_INVENTORY)}{inventory_rows(BUCKLING, BUCKLING_INVENTORY)}{inventory_rows(TM_CSV, TM_CSV_INVENTORY)}</tbody></table>
 <p class="caption">Table 3. Public names of <code>screen.py</code>, then <code>pitting.py</code>, then <code>buckling.py</code>, then <code>tm_csv.py</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -432,12 +537,18 @@ nav a {{ margin-right: 1em; }}
 <p><b>CSV reader.</b> The file <code>{esc(CSV_HEADER)}</code> plus one row <code>plate,12.000,9.000,0.200,3.000,1.000</code> reads as id plate, 12.000, 9.000, 0.200, 3.000 and 1.000 mm. Its SHA-256 is <code>{cv['provenance']['sha256']}</code>, and the record count is 1. Screened by <code>assess</code>, the imported element gives the lower bound 9.000 - 0.200 = {cv['imported_element']['lower_bound_mm']:.3f} mm and status {esc(cv['imported_element']['status'])}, the same row as Table 4 [H, S].</p>
 <table><thead><tr><th>Defect in the one-row file</th><th>Refusal from the public API</th></tr></thead><tbody>{refusal_rows}</tbody></table>
 <p class="caption">Table 7. CSV refusals, each naming its row and field.</p>
+<p><b>Global check.</b> Gross offered 12.000 - 1.000 = 11.000 mm on every member (t = 0.011 m). Areas: bottom 2.000 &times; 0.011 = 0.0220, deck 1.000 &times; 0.011 = 0.0110, web 1.000 &times; 0.011 = 0.0110 m<sup>2</sup>; A = 0.0440 m<sup>2</sup>. z<sub>NA</sub> = (0.0220 &times; 0 + 0.0110 &times; 2.000 + 0.0110 &times; 1.000) / 0.0440 = 0.750 m. Transfer terms 0.0220 &times; 0.750<sup>2</sup> + 0.0110 &times; 1.250<sup>2</sup> + 0.0110 &times; 0.250<sup>2</sup> = 0.012375 + 0.017188 + 0.000688 = 0.030250 m<sup>4</sup>; web own inertia 0.011 &times; 1.000<sup>3</sup> / 12 = 0.000917 m<sup>4</sup>; strake own inertia 3.000 &times; 0.011<sup>3</sup> / 12 = 3.3e-7 m<sup>4</sup>; I = 0.031167 m<sup>4</sup>. Z<sub>deck</sub> = 0.031167 / 1.250 = 0.024934 m<sup>3</sup>; Z<sub>keel</sub> = 0.031167 / 0.750 = 0.041556 m<sup>3</sup>. At the 8.800 mm lower bound every area scales by 0.8 and z<sub>NA</sub> stays 0.750 m; I = 0.8 &times; 0.030250 + 0.0088 / 12 + 3.000 &times; 0.0088<sup>3</sup> / 12 = 0.024934 m<sup>4</sup>, so both ratios are 0.800, below 0.9. Required web area 1.000 &times; (11.000 - 0.5 &times; 3.000) / 1000 = 0.0095 m<sup>2</sup>; present 0.0088 m<sup>2</sup>, short. Status RENEW, failing {esc(", ".join(gr['failed_checks']))}. At 10.300 mm: I = (10.300 / 11.000) &times; 0.030250 + 0.0103 / 12 + 3.000 &times; 0.0103<sup>3</sup> / 12 = 0.029184 m<sup>4</sup>, ratio 0.936 &ge; 0.9 and web 0.0103 &ge; 0.0095 m<sup>2</sup>, so ACCEPT [H].</p>
+<table><thead><tr><th>Element ID</th><th>Zone</th><th>Orientation</th><th>Span [m]</th><th>Centroid z [m]</th></tr></thead><tbody>{member_rows}</tbody></table>
+<p class="caption">Table 8. Revision E section members, depth {gq['depth_m']:.3f} m.</p>
+<table><thead><tr><th>State</th><th>Thickness [mm]</th><th>A [m<sup>2</sup>]</th><th>z<sub>NA</sub> [m]</th><th>I [m<sup>4</sup>]</th><th>Z<sub>deck</sub> [m<sup>3</sup>]</th><th>Z<sub>keel</sub> [m<sup>3</sup>]</th><th>Modulus ratio</th><th>Web area [m<sup>2</sup>]</th><th>Status</th></tr></thead><tbody>{global_rows}</tbody></table>
+<p class="caption">Table 9. Global check from the public API; measured thickness is the lower bound, reading less 0.200 mm.</p>
+<p>The same section in the percentage family gives {esc(gl['percentage_family']['status'])} ({esc(gl['percentage_family']['reason'])}); with <code>complete_section</code> false it gives {esc(gl['incomplete_section']['status'])} ({esc(gl['incomplete_section']['reason'])}). Age 15 years at a special survey records {esc(ga['age_applicability']['status'])}, applicable {ga['age_applicability']['applicable']} [S].</p>
 <p>With a second measured element and no grid for it, the pitting check is {esc(pc['missing_grid']['status'])} and lists the element as missing [S].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/asset_integrity/hull_wastage_screen/</code> holds the module tests; <code>test_screen.py</code> asserts the CSR boundaries at 9.000, 8.500, 8.490, 8.000 and 7.990 mm by hand. <code>tests/reporting/test_hull_wastage_screen_module_report.py</code> repeats the hand oracle of section 5 (thickness, pitting, plate buckling and the CSV reader) and the sweep on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on selected limits; no survey record or class-society calculation is compared.</p>
+<p><code>tests/asset_integrity/hull_wastage_screen/</code> holds the module tests; <code>test_screen.py</code> asserts the CSR boundaries at 9.000, 8.500, 8.490, 8.000 and 7.990 mm by hand. <code>tests/reporting/test_hull_wastage_screen_module_report.py</code> repeats the hand oracle of section 5 (thickness, pitting, plate buckling, the CSV reader and the global check) and the sweep on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on selected limits; no survey record or class-society calculation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Measured [mm]</th><th>CSR status (renewal 8.000 mm, boundary 8.500 mm, u = 0.200 mm)</th><th>UR Z7 status (renewal 7.000 mm, boundary 7.750 mm, u = 0.100 mm)</th></tr></thead><tbody>{sweep_rows}</tbody></table>
-<p class="caption">Table 8. Element status against the measured reading. The CSR status changes at readings of 8.200 mm (lower bound 8.000 mm) and 8.700 mm (8.500 mm); the UR Z7 status at 7.100 mm and 7.850 mm.</p>
+<p class="caption">Table 10. Element status against the measured reading. The CSR status changes at readings of 8.200 mm (lower bound 8.000 mm) and 8.700 mm (8.500 mm); the UR Z7 status at 7.100 mm and 7.850 mm.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -447,18 +558,20 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, open.</b> The CSR and UR Z7 clause references, the 0.5 mm reserve and the 75 % fraction are as the module states them; they are not checked here against the publisher copies [S].</li>
 <li><b>F5, open (revision C).</b> The plate record gives the utilization and retained fraction but not the elastic or critical stress, the buckling coefficient k or the half-yield bound it was screened against. The 90.113 MPa of section 5 cannot be read from the result, only derived from it. Adding these fields is recommended; no status changes [S].</li>
 <li><b>F6, fixed (revision D).</b> <code>read_elements_csv</code> and <code>assess</code> accepted an element ID with leading or trailing whitespace. A file with rows <code>plate</code> and <code> plate</code> therefore screened two elements where a reviewer reads one, and a section member naming <code>plate</code> bound to only one of them. Both paths now refuse such an ID; <code>test_tm_csv.py</code> holds the regression tests [S, T].</li>
+<li><b>F7, open (revision E).</b> The deck-zone test makes a vertical member whose top reaches 0.9D a deck member, and a neutral-axis member must be vertical. A side shell or longitudinal bulkhead modelled as one member from keel to deck is therefore refused: the 2.000 m web centred at 1.000 m gives <code>{esc(gl['full_depth_web_refusal'])}</code>. The caller must split it into a deck segment and a neutral-axis segment. Recording the split rule in the docstring is recommended; no status changes [S].</li>
+<li><b>Global check limits.</b> Lumped thin-walled members about a horizontal keel axis, one thickness per member, no shear lag, no openings and no effective-width reduction. The modulus and area fractions are caller inputs; 0.9 and 0.5 are the values the module states for CSR [2.2.2 a, b] and are not checked here against the publisher copy. Which members contribute, and whether the section is complete, stay with the reviewer [S].</li>
 <li><b>CSV reader limits.</b> Local files only; no URL or network share. One row is one representative element; selecting the readings and assigning zones stay with the reviewer. The SHA-256 binds the bytes read, not the survey record they came from [S].</li>
 <li><b>Plate buckling limits.</b> Unstiffened plate field only, simply supported, uniform longitudinal compression, no lateral pressure and no initial imperfection beyond the classical solution; k = 4 is the lower bound for a/b &ge; 1. The inelastic branch is refused rather than evaluated. The basis is as the module states it; DNV-RP-C201 and the NACA report are not re-opened here. RENEW on this check means the plate fails the buckling screen at the measured thickness, not a rule renewal thickness [S].</li>
 <li><b>Pitting limits.</b> The pit threshold and the scattered-pitting limit are caller inputs. The module cites IACS Rec. 84 Rev.1 and UR Z10.4 Rev.18 1.2.16, Fig. 1 and 8.2.1 as the reference; the fractions used here are synthetic and are not checked against the publisher copies. Intensity by cell count is valid only for equal-area cells; grid pitch and pit depth do not enter the class [S].</li>
 <li>NOT_EVALUATED: class acceptance, survey applicability, selection of representative readings, zone membership, local pitting and grooving relaxations, and any strength check beyond the supplied section and load cases.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F1 and F2 are recommended to become warnings in the element row. F4 needs the publisher copies. F5 is recommended as a small issue. The follow-up reports listed on #7120 should cover the global check, the stiffened-panel path of <code>buckling.py</code> and the workflow, each with its own worked example.</p>
+<p>F1 and F2 are recommended to become warnings in the element row. F4 needs the publisher copies. F5 and F7 are recommended as small issues. The follow-up reports listed on #7120 should cover the stiffened-panel path of <code>buckling.py</code> and the workflow, each with its own worked example.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module source and its stated bases: IACS CSR BC&amp;OT, 01 July 2025, Pt 1 Ch 13 Sec 2 [2.1, 2.2]; IACS UR Z7 Rev.21 (2014) 1.2.8; IACS Rec. 84 Rev.1 and UR Z10.4 Rev.18 1.2.16, Fig. 1 and 8.2.1 (pitting); NACA TN 3781 equations (1) and (20) (plate buckling); digests below.</li>
+<li>[S] Module source and its stated bases: IACS CSR BC&amp;OT, 01 July 2025, Pt 1 Ch 13 Sec 2 [2.1, 2.2]; IACS UR Z7 Rev.21 (2014) 1.2.8; IACS Rec. 84 Rev.1 and UR Z10.4 Rev.18 1.2.16, Fig. 1 and 8.2.1 (pitting); NACA TN 3781 equations (1) and (20) (plate buckling); CSR BC&amp;OT Pt 1 Ch 13 Sec 2 [1.2.1, 2.2.1, 2.2.2] and Pt 1 Ch 3 Sec 2 [1.2.2] (global check); digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -476,7 +589,9 @@ hand, the governing decision and a measured-thickness sweep. Revision B adds the
 pitting-intensity screen (`pitting.py`) worked by hand on four 20-cell grids.
 Revision C adds the unstiffened plate buckling path of `buckling.py` worked by
 hand. Revision D adds the CSV reader (`tm_csv.py`) and fixes finding F6 (IDs
-with surrounding whitespace). It records five open findings and one fixed.
+with surrounding whitespace). Revision E works the hull-girder global check
+(`global_screen`) by hand on a three-member section. It records six open
+findings and one fixed.
 
 Rebuild from the repository root:
 
