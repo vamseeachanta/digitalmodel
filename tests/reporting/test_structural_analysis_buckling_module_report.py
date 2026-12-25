@@ -211,3 +211,39 @@ def test_f3_panel_without_girder_flag_refuses_sigma_y():
     res = analyzer.check_panel(panel, sigma_x=100.0, sigma_y=50.0, tau=30.0,
                                sigma_y_carried_by_girder=True)
     assert "sigma_y" in tuple(res.not_evaluated)
+
+
+def test_f3_grillage_passes_depends_on_sigma_y():
+    """F3: sigma_y enters the grillage transverse-frame mode, so passes can flip."""
+    from digitalmodel.structural.structural_analysis.grillage_buckling import (
+        GrillageBucklingAnalyzer,
+        GrillageGeometry,
+    )
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355
+    from digitalmodel.structural.structural_analysis.panel_buckling import StiffenerGeometry
+
+    longitudinal = StiffenerGeometry(web_height=250.0, web_thickness=12.0,
+                                     flange_width=100.0, flange_thickness=15.0,
+                                     spacing=800.0, section_type="tee")
+    transverse = StiffenerGeometry(web_height=150.0, web_thickness=8.0,
+                                   flange_width=0.0, flange_thickness=0.0,
+                                   spacing=2400.0, section_type="flatbar")
+    grillage = GrillageGeometry(7200.0, 4800.0, 12.0, longitudinal, transverse)
+    analyzer = GrillageBucklingAnalyzer(STEEL_S355)
+    base = analyzer.check_grillage(grillage, 60.0, sigma_y=0.0, tau=10.0)
+    assert base.passes is True and tuple(base.not_evaluated) == ()
+    for sigma_y in (50.0, np.int32(50)):
+        res = analyzer.check_grillage(grillage, 60.0, sigma_y=sigma_y, tau=10.0)
+        assert res.passes is False
+        assert tuple(res.not_evaluated) == ("sigma_y",)
+        # The plate-field mode still ignores sigma_y.
+        assert res.plate_utilization == base.plate_utilization
+    with pytest.raises(ValueError):
+        analyzer.check_grillage(grillage, 60.0, sigma_y=float("nan"), tau=10.0)
+    paragraph = _f3_paragraph()
+    assert "transverse-frame mode" in paragraph and "stiffener-tripping mode" in paragraph
+    assert "assess_panel_uniform_loss" in paragraph
+    # The grillage and panel passes are not described as sigma_x and tau alone.
+    for sentence in paragraph.split("; "):
+        if "from σ_x and τ alone" in sentence:
+            assert "grillage" not in sentence and "panel" not in sentence, sentence
