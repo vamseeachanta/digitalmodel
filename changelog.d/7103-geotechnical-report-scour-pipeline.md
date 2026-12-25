@@ -1,0 +1,1 @@
+- Geotechnical module report revision L: `scour.pipeline_scour_depth` and `critical_sediment_motion` worked by hand (#7103).
