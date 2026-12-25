@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "database": "rigid_jumpers",
+  "units": {
+    "coordinates": "m",
+    "parameters": "m"
+  },
+  "description": "Centreline vertex templates of rigid jumper and spool families in a local frame: x from the first hub towards the second, z up, origin at the first hub. Each coordinate is a linear combination of the named parameters. Sharp corners; bend radii, end connections, insulation and contents are not part of a family.",
+  "records": [
+    {
+      "id": "family-inverted-u",
+      "status": "cited",
+      "citation_id": "digitalmodel-jumper-families",
+      "family": "inverted_u",
+      "plane": "vertical",
+      "description": "Vertical legs up from both hubs joined by one horizontal run",
+      "parameters": [
+        "span_m",
+        "leg_height_m"
+      ],
+      "vertices": [
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {
+            "leg_height_m": 1
+          }
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {},
+          {
+            "leg_height_m": 1
+          }
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {},
+          {}
+        ]
+      ]
+    },
+    {
+      "id": "family-m",
+      "status": "cited",
+      "citation_id": "digitalmodel-jumper-families",
+      "family": "m",
+      "plane": "vertical",
+      "description": "Vertical legs up from both hubs; two horizontal runs joined by a central dip of depth dip_m",
+      "parameters": [
+        "span_m",
+        "leg_height_m",
+        "horizontal_m",
+        "dip_m"
+      ],
+      "vertices": [
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {
+            "leg_height_m": 1
+          }
+        ],
+        [
+          {
+            "horizontal_m": 1
+          },
+          {},
+          {
+            "leg_height_m": 1
+          }
+        ],
+        [
+          {
+            "horizontal_m": 1
+          },
+          {},
+          {
+            "leg_height_m": 1,
+            "dip_m": -1
+          }
+        ],
+        [
+          {
+            "span_m": 1,
+            "horizontal_m": -1
+          },
+          {},
+          {
+            "leg_height_m": 1,
+            "dip_m": -1
+          }
+        ],
+        [
+          {
+            "span_m": 1,
+            "horizontal_m": -1
+          },
+          {},
+          {
+            "leg_height_m": 1
+          }
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {},
+          {
+            "leg_height_m": 1
+          }
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {},
+          {}
+        ]
+      ]
+    },
+    {
+      "id": "family-u",
+      "status": "cited",
+      "citation_id": "digitalmodel-jumper-families",
+      "family": "u",
+      "plane": "horizontal",
+      "description": "Seabed U in plan: two legs offset sideways by offset_m joined by a run parallel to the hub line",
+      "parameters": [
+        "span_m",
+        "offset_m"
+      ],
+      "vertices": [
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {
+            "offset_m": 1
+          },
+          {}
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {
+            "offset_m": 1
+          },
+          {}
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {},
+          {}
+        ]
+      ]
+    },
+    {
+      "id": "family-z-spool",
+      "status": "cited",
+      "citation_id": "digitalmodel-jumper-families",
+      "family": "z_spool",
+      "plane": "horizontal",
+      "description": "Seabed Z spool in plan: run of horizontal_m, sideways dogleg of offset_m, run to the second hub",
+      "parameters": [
+        "span_m",
+        "horizontal_m",
+        "offset_m"
+      ],
+      "vertices": [
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {
+            "horizontal_m": 1
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "horizontal_m": 1
+          },
+          {
+            "offset_m": 1
+          },
+          {}
+        ],
+        [
+          {
+            "span_m": 1
+          },
+          {
+            "offset_m": 1
+          },
+          {}
+        ]
+      ]
+    }
+  ]
+}
