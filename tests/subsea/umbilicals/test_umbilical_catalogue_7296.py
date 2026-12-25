@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Umbilical line-type catalogue, loader and case generator (#7296).
 
-Comparator: every catalogue value is re-read here from the public Orcina A03,
+Comparator: every catalogue value is re-read here from the public Orcina A02, A03,
 A04 and C03 model files held in this repository. They use the OrcaFlex SI
 unit system (m, te, kN), and the catalogue converts with exact factors
 (1 te = 1000 kg, 1 kN = 1000 N). The submerged mass is checked against a hand
@@ -31,12 +31,15 @@ LINE_TYPES = {
     "a04-umbilical-buoyancy": ("A04/A04 Disconnecting turret system", "Umb+Buoys"),
     "c03-umbilical": ("C03/C03 Turret moored FPSO", "Umbilical"),
     "c03-umbilical-buoyancy": ("C03/C03 Turret moored FPSO", "Umb+Buoys"),
+    "a02-umbilical": ("A02/A02 Steep S", "Umb"),
 }
 # configuration id -> (model folder, line name)
 CONFIGURATIONS = {
     "a03-control-n": ("A03/A03 Jumper to high tower", "Control N"),
     "a04-umb": ("A04/A04 Disconnecting turret system", "Umb"),
     "c03-umb-1": ("C03/C03 Turret moored FPSO", "Umb 1"),
+    "a02-umb-upper": ("A02/A02 Steep S", "Umb upper"),
+    "a02-umb-lower": ("A02/A02 Steep S", "Umb lower"),
 }
 
 
@@ -151,6 +154,38 @@ def test_spot_values(catalogue):
         95, 65, 100]
     assert catalogue["configurations"]["a03-control-n"]["water_depth_m"] == 1350
     assert catalogue["configurations"]["c03-umb-1"]["water_depth_m"] == 80
+
+
+def test_a02_steep_s_umbilical_pair(catalogue):
+    # A02 Steep S 05_line_types.yml "Umb": OD 0.254 m, 0.1161288 te/m, EI 49.161192 kN m^2,
+    # EA 365.76e3 kN, GJ 0, MinRadius blank, Cd "Generic drag" (a table), axial Cd 0.008.
+    umb = catalogue["line_types"]["a02-umbilical"]
+    assert umb["outer_diameter_m"] == 0.254
+    assert umb["mass_per_length_kg_m"] == pytest.approx(116.1288, rel=1e-12)
+    assert umb["bending_stiffness_n_m2"] == pytest.approx(49_161.192, rel=1e-12)
+    assert umb["axial_stiffness_n"] == pytest.approx(365.76e6, rel=1e-12)
+    assert umb["torsional_stiffness_n_m2"] is None
+    assert umb["minimum_bend_radius_m"] is None
+    assert umb["normal_drag_coefficient"] is None
+    assert umb["axial_drag_coefficient"] == 0.008
+    # 07_lines.yml: "Umb upper" FPSO to 6D buoy Arch, 5 + 120 + 12 m;
+    # "Umb lower" Arch to the anchor, 8 + 32 + 5 m; 100 m of water.
+    upper = catalogue["configurations"]["a02-umb-upper"]
+    lower = catalogue["configurations"]["a02-umb-lower"]
+    assert (upper["configuration"], upper["end_a"], upper["end_b"]) == (
+        "steep_s_upper", "FPSO", "Arch")
+    assert (lower["configuration"], lower["end_a"], lower["end_b"]) == (
+        "steep_s_lower", "Arch", "Anchored")
+    assert [s["length_m"] for s in upper["sections"]] == [5, 120, 12]
+    assert [s["length_m"] for s in lower["sections"]] == [8, 32, 5]
+    assert upper["water_depth_m"] == lower["water_depth_m"] == 100
+    spec = uc.base_case_spec("a02-umb-upper", DIRECTORY)
+    validate_case_spec(spec)
+    assert spec["structure"]["total_length_m"] == 137
+    assert uc.base_case_spec("a02-umb-lower", DIRECTORY)["structure"]["total_length_m"] == 45
+    # Submerged mass: 116.1288 - 1025 pi/4 0.254^2 = 64.191 kg/m.
+    props = uc.line_type(umb, 1025.0)
+    assert props["submerged_mass_kg_per_m"] == pytest.approx(64.191, abs=1e-3)
 
 
 def test_derived_masses_match_hand_values(catalogue):

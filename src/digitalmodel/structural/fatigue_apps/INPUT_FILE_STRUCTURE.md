@@ -142,8 +142,25 @@ tension_kn,stress_mpa
 2000,500.0
 ```
 
+Headers may carry units, such as `Tension (kN)` or `Stress Range (MPa)`. A unit
+other than kN for tension, or other than MPa (or N/mm2 or N/mm^2) for stress, is refused,
+whether it is written before or after the word tension or stress. Besides the
+unit, a header may hold only the words range, ranges, effective, hot and spot, so
+`Effective Tension (kN)` and `Hot-spot stress (MPa)` load and `Pretension (kN)`
+is refused.
+Tensions outside the table are extrapolated linearly; the output file records
+how many were (`# Extrapolated ranges:`).
+
 #### 2. `input/stress_concentration_factors.csv` (Optional)
-SCF values for different locations.
+SCF values for different locations. The `location` and `scf` headers are matched
+without regard to case; two `location` or two `scf` columns are refused. Each
+SCF must be finite and positive. Locations are matched as text after one
+normalisation: surrounding spaces are dropped, and numeric ids written as 3 or
+3.0 (pandas writes 1, 2, NaN as 1.0, 2.0 and a blank) both name location `3`, so
+a location argument of 3, `np.int64(3)`, 3.0 or `"3"` finds it. A row with a
+blank location is skipped with a warning; a location listed twice is refused. A named SCF file
+that is missing, or a location not listed in it, is refused. With no SCF file,
+the SCF is 1.0. The output file records the SCF applied (`# SCF:`).
 
 ```csv
 location,scf,description
@@ -151,8 +168,6 @@ Strut1_top,1.15,Top connection of Strut 1
 Strut1_bottom,1.20,Bottom connection of Strut 1
 Strut2_top,1.10,Top connection of Strut 2
 ```
-
-The column names must be exactly `location` and `scf` (lower case). `TensionStressConverter` ignores a file with other headers, such as `Location,SCF`, and then applies SCF 1.0 everywhere without an error. The command-line run then logs the warning `<file> matches no SCF location; SCF 1.0 is used` for every cycle file, because it takes its locations from the SCF file. `process_batch` (when given `locations`) logs the same warning for a cycle file that matches none of the `locations` patterns; a file whose pattern maps to a location that is not in the SCF file gets SCF 1.0 with no message. The command-line run, batch or `--single-file`, takes its patterns from the SCF file, so there every unmatched cycle file gets SCF 1.0 and the warning. A direct call `convert_tension_to_stress(tension, location)` with a location missing from the SCF file gives the unscaled stress and no message. Both are tracked in #6750.
 
 #### 3. Rainflow Results
 From Module 2 output:

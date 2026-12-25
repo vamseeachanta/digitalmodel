@@ -87,7 +87,8 @@
           },
           "period_basis": {
             "enum": [
-              "dominant_wave_period_dpd"
+              "dominant_wave_period_dpd",
+              "peak_spectral_period_wppe"
             ]
           },
           "record": {

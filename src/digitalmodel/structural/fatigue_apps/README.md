@@ -4,7 +4,7 @@
 
 The Fatigue Analysis Module provides comprehensive fatigue assessment capabilities for offshore structures, with a focus on strut foundations using reference seastate scaling methodology. It implements industry-standard algorithms including ASTM E1049 rainflow counting and S-N curve-based damage calculations using Miner's rule.
 
-The module report [`docs/reports/modules/fatigue_apps/index.html`](../../../../docs/reports/modules/fatigue_apps/index.html) inventories the public load-scaling, conversion, rainflow and damage API, works one synthetic chain from reference tensions to Miner damage against hand calculations, and lists the open findings: #6749 (default 0-2000 kN to 0-500 MPa line in the batch converters) and #6750 (SCF default, unflagged extrapolation, header units). Physical validation is `NOT_EVALUATED` there.
+The module report [`docs/reports/modules/fatigue_apps/index.html`](../../../../docs/reports/modules/fatigue_apps/index.html) inventories the public load-scaling, conversion, rainflow and damage API, works one synthetic chain from reference tensions to Miner damage against hand calculations, and lists the open finding #6749 (default 0-2000 kN to 0-500 MPa line in the batch converters); F3 (#6750) was corrected by #6854. Physical validation is `NOT_EVALUATED` there.
 
 ## Key Features
 

@@ -16,7 +16,11 @@ dimensions (``span_m``, ``leg_height_m``, ``horizontal_m``, ``dip_m``,
 
 These templates are the repository's geometric convention, not published
 dimensions. Every dimension, pipe section and material value is a caller input.
-Corners are sharp (``mesh_polyline``); bend radii are not modelled.
+The mesh keeps sharp corners (``mesh_polyline``). :func:`bend_geometry` fits
+tangent arcs of one caller-given bend radius at the interior vertices: a bend
+through deflection angle theta trims ``R tan(theta / 2)`` from each adjacent
+leg and adds an arc of ``R theta``. It reports the bent centreline length and
+the straight length left on each leg, and refuses bends that overlap.
 
 One public example spool (Orcina F06: leg lengths, 3D bends, pipe section) is
 read by :mod:`.f06_example_spool`; its ``f06_section`` gives a ``section``
@@ -24,7 +28,8 @@ mapping for :func:`expand_cases`.
 
 Not established in this slice (see #7301): published jumper dimensions beyond
 the F06 example, end connections (hub and connector types and loads), insulation and
-contents data, bend radii, a modular-generator or solver writer, and a row in
+contents data, bend radii from a published source (the radius is a caller
+input) and bends in the mesh, a modular-generator or solver writer, and a row in
 the input-database register (#3954).
 """
 
@@ -92,6 +97,55 @@ def family_vertices(
     ]
 
 
+def bend_geometry(
+    vertices: Sequence[Sequence[float]], bend_radius_m: float
+) -> dict[str, Any]:
+    """Tangent-arc bends of radius ``bend_radius_m`` at every interior vertex.
+
+    Returns ``bends`` (vertex index, deflection angle, tangent length, arc
+    length), ``straight_lengths_m`` per leg after the tangents are trimmed,
+    ``minimum_straight_m`` and the bent centreline ``length_m``. Raises when
+    the tangents of two bends overlap on a leg or a vertex reverses the line.
+    """
+    radius = _number("bend_radius_m", bend_radius_m, positive=True)
+    points = [tuple(float(c) for c in v) for v in vertices]
+    if len(points) < 2:
+        raise ValueError("a centreline needs at least two vertices")
+    legs = [math.dist(p, q) for p, q in zip(points, points[1:])]
+    if min(legs) <= 0:
+        raise ValueError("consecutive vertices must not coincide")
+    bends = []
+    for i in range(1, len(points) - 1):
+        a = [q - p for p, q in zip(points[i - 1], points[i])]
+        b = [q - p for p, q in zip(points[i], points[i + 1])]
+        cos_theta = sum(x * y for x, y in zip(a, b)) / (legs[i - 1] * legs[i])
+        theta = math.acos(max(-1.0, min(1.0, cos_theta)))
+        if math.isclose(theta, math.pi, abs_tol=1e-9):
+            raise ValueError(f"vertex {i} reverses the line; no bend fits")
+        bends.append({
+            "vertex_index": i,
+            "deflection_deg": math.degrees(theta),
+            "tangent_length_m": radius * math.tan(theta / 2.0),
+            "arc_length_m": radius * theta,
+        })
+    tangent = [0.0] + [b["tangent_length_m"] for b in bends] + [0.0]
+    straights = []
+    for j, leg in enumerate(legs):
+        left = leg - tangent[j] - tangent[j + 1]
+        if left < -1e-9 * leg:
+            raise ValueError(
+                f"bends of radius {radius} m overlap on leg {j} ({leg:.6g} m long, "
+                f"{tangent[j] + tangent[j + 1]:.6g} m of tangent)")
+        straights.append(max(left, 0.0))
+    return {
+        "bend_radius_m": radius,
+        "bends": bends,
+        "straight_lengths_m": straights,
+        "minimum_straight_m": min(straights),
+        "length_m": sum(straights) + sum(b["arc_length_m"] for b in bends),
+    }
+
+
 def _positive_list(name: str, values: Any) -> list[float]:
     values = list(values)
     if not values:
@@ -133,13 +187,17 @@ def expand_cases(
     water_depth_m: float | None = None,
     elements_per_segment: int = 1,
     catalogue: str | Path = DEFAULT_CATALOGUE,
+    bend_radius_m: float | None = None,
 ) -> list[dict[str, Any]]:
     """Expand families x pipes x spans x leg heights into neutral case specs.
 
     ``fixed`` gives the other dimensions a family needs (``horizontal_m``,
     ``dip_m``, ``offset_m``). A family without ``leg_height_m`` (the seabed
     families) is not repeated over leg heights. Returns one dict per
-    combination, in the order family, pipe, span, leg height.
+    combination, in the order family, pipe, span, leg height. With
+    ``bend_radius_m`` each case also records :func:`bend_geometry` (bend list,
+    ``bent_length_m``, ``minimum_straight_m``); ``length_m`` stays the
+    sharp-corner length of the mesh.
     """
     catalogue_rows = load_families(catalogue)
     for name in families:
@@ -176,6 +234,13 @@ def expand_cases(
         vertices = family_vertices(family, dims)
         mesh = mesh_polyline(vertices, [elements_per_segment] * (len(vertices) - 1))
         segments = [math.dist(p, q) for p, q in zip(vertices, vertices[1:])]
+        method = "data/rigid_jumpers family template; mesh_polyline (sharp corners)"
+        bent = {}
+        if bend_radius_m is not None:
+            bends = bend_geometry(vertices, bend_radius_m)
+            bent = {"bend_radius_m": bends["bend_radius_m"], "bent_length_m": bends["length_m"],
+                    "minimum_straight_m": bends["minimum_straight_m"], "bends": bends["bends"]}
+            method += "; bends: tangent arcs of bend_radius_m (geometry only)"
         cases.append({
             "case_id": f"{name}-{pipe['name']}-s{span:g}"
                        + ("" if height is None else f"-h{height:g}"),
@@ -190,11 +255,12 @@ def expand_cases(
                 "mesh_node_count": len(mesh.nodes_m),
                 "pipe": {"name": pipe["name"], "od_m": float(pipe["od_m"]),
                          "wt_m": float(pipe["wt_m"])},
+                **bent,
             },
             "material": {"section": _section(pipe, section)},
             "environment": {"water_depth_m": water_depth_m},
             "end_connections": _GAPS["end_connections"],
             "load_case": {"type": "jumper_geometry"},
-            "method": "data/rigid_jumpers family template; mesh_polyline (sharp corners)",
+            "method": method,
         })
     return cases

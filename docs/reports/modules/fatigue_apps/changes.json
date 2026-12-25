@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
-    "change": "Open findings F2 and F3 linked to issues #6749 and #6750; the ASTM E1049 clause number marked assumed (not confirmed against the standard text).",
+    "change": "Review fix F3 (#6750): the converter refuses a location missing from the SCF file and a lookup header whose unit is not kN or MPa, matches numeric locations such as 0 and 3.0 to their SCF, and records the SCF applied and the extrapolated ranges in each output. Open finding F2.",
     "date": "2026-12-24",
     "revision": "B"
+  },
+  {
+    "change": "Open finding F2 linked to issue #6749; the ASTM E1049 reference names the 2017 edition with its historical status, and its clause number is marked assumed (not confirmed against the standard text).",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]

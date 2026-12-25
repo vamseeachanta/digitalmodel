@@ -1,1 +1,1 @@
-- The fatigue_apps module report links open findings F2 and F3 to #6749 and #6750, notes that SCF file headers are matched case-sensitively, and marks the ASTM E1049 clause number as assumed; the module README points to the report (#3322).
+- The fatigue_apps module report links open finding F2 to #6749, names the ASTM E1049 edition with its status and marks the clause number as assumed; the module README points to the report (#3322).

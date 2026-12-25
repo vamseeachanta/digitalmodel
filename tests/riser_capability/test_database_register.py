@@ -524,3 +524,29 @@ def test_record_fields_follow_a_local_schema_reference(builder, tmp_path):
     (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
     with pytest.raises(ValueError, match="local"):
         builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+# #7307: the floating wind platform catalogue is a register row with recounted, cited records.
+def test_floating_wind_platform_catalogue_is_registered_and_recounted(builder):
+    path = "data/floating_wind_platforms/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Floating wind platforms"
+    # VolturnUS-S, OC4 DeepCwind, OC3-Hywind, ITI barge and MIT/NREL TLP since #7448.
+    assert row["count"] == len(records) == 5
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7321: the spudcan penetration catalogue is a Soil register row with recounted, cited records.
+def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
+    path = "data/spudcan_penetration/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Soil"
+    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
+    assert row["count"] == len(records) == 2
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"

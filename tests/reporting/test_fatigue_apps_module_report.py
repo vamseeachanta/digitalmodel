@@ -102,3 +102,12 @@ def test_rainflow_reference_names_the_edition_once():
     item = html.split("<li>[R] ", 1)[1].split("</li>", 1)[0]
     assert item.count("rainflow counting") == 1
     assert "historical" in item and "E1049-85(2023) as active" in item
+
+
+def test_f3_is_corrected_and_f2_links_its_issue():
+    # #6753 r3 point 1: after #6854 the report shall not call F3 open or #6750 unresolved.
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F3 (corrected, #6750)" in html and "F3 (open" not in html
+    assert "F2 (open, issue #6749)" in html
+    revisions = [c["revision"] for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))]
+    assert revisions == ["A", "B", "C"]

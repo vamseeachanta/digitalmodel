@@ -31,8 +31,10 @@ WAVES = [{"name": "source", "height_m": 7.0, "period_s": 8.0},
 
 @pytest.fixture(scope="module")
 def steep_s():
+    # The East pair; the West pair on the same arch is tested in
+    # test_flexible_riser_steep_s_west_7291.py.
     rows = [row for row in load_flexible_rows(DATABASE_DIR)
-            if row["configuration"] == "steep_s"]
+            if row["id"] == "orcina-a02-steep-s"]
     assert len(rows) == 1
     return rows[0]
 
@@ -134,7 +136,7 @@ def test_lower_line_type_must_be_defined(tmp_path):
     shutil.copytree(DATABASE_DIR, tmp_path / "db")
     path = tmp_path / "db" / "data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    row = next(r for r in data["records"] if r["configuration"] == "steep_s")
+    row = next(r for r in data["records"] if r["id"] == "orcina-a02-steep-s")
     row["lower_line"]["sections"][0]["line_type"] = "missing"
     path.write_text(json.dumps(data), encoding="utf-8")
     from digitalmodel.data_systems.engineering_databases import CatalogueValidationError

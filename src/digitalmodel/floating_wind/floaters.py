@@ -47,7 +47,9 @@ from __future__ import annotations
 import math
 from enum import Enum
 
-from pydantic import BaseModel, Field, model_validator
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "RHO_SEAWATER",
@@ -323,7 +325,12 @@ class SemiSubmersible(BaseModel):
     pontoons of total volume ``pontoon_volume``. Only the columns pierce the
     waterline, so the waterplane area is the sum of the column sections and the
     metacentric radius is dominated by their wide spacing (parallel-axis term).
+
+    Inputs must be finite numbers, not booleans, and adjacent columns must not
+    overlap on their ring (spacing ``2 R sin(pi / n)`` above the diameter).
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     n_columns: int = Field(3, ge=3, le=6)
     column_diameter: float = Field(..., gt=0.0, description="Column diameter (m)")
@@ -343,10 +350,22 @@ class SemiSubmersible(BaseModel):
     )
     ca_heave: float = Field(1.0, ge=0.0, description="Heave added-mass ratio a33/m")
     ca_pitch: float = Field(0.4, ge=0.0, description="Pitch added-inertia ratio")
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
+
     @model_validator(mode="after")
     def _check_geometry(self) -> "SemiSubmersible":
         if self.pontoon_height >= self.draft:
             raise ValueError("pontoon_height must be less than draft")
+        spacing = 2.0 * self.column_radius * math.sin(math.pi / self.n_columns)
+        if spacing <= self.column_diameter:
+            raise ValueError(
+                "columns overlap: adjacent spacing 2 R sin(pi/n) must exceed column_diameter"
+            )
         return self
 
     def properties(self, topside: TurbineTopside) -> FloaterProperties:

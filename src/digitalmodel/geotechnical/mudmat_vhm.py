@@ -52,9 +52,25 @@ active side cannot be relied on; 1 to 6 accepted). Drained: Delta H =
 base then carries H - Delta H (bearing and base sliding). The default, no
 key, is unchanged.
 
+Resistance factors (optional): ``resistance_factors`` (in ``vh_envelope``
+and as a case key for ``evaluate_case``) is a dict with ``bearing`` and
+``sliding`` factors (each >= 1) and a non-empty ``source``. No code value is
+built in: the factors of API RP 2GEO, ISO 19901-4 or DNV-RP-C212 are not
+established in this module and come from the caller with their source. The
+factored envelope divides V by the bearing factor and H by the sliding
+factor (the convention of groundhog 0.15.0 ``envelope_undrained_api``); a
+case's factored utilisations are the unfactored ones times the factors.
+
+Benchmark: for M = 0 and for a fixed M, the linear-su envelope agrees with
+groundhog 0.15.0 ``verticalcapacity_undrained_api`` to 1e-6
+(``tests/geotechnical/test_mudmat_groundhog_benchmark_7319.py``), a
+second-implementation check, not a validation. Under a moment the sliding
+limit here is A' su_base on the effective area; groundhog's sliding uses the
+full base area. Which one the API RP 2GEO clause takes is not established.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), torsion and benchmark
-comparisons.
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion, code factor values and
+comparisons with load tests.
 """
 
 from __future__ import annotations
@@ -186,6 +202,24 @@ def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
     return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
 
 
+def _resistance_factors(factors: Any) -> tuple[float, float, str] | None:
+    if factors is None:
+        return None
+    if not isinstance(factors, dict):
+        raise ValueError("resistance_factors must be a dict with bearing, sliding and source")
+    values = []
+    for name in ("bearing", "sliding"):
+        value = factors.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 1.0:
+            raise ValueError(f"resistance_factors['{name}'] must be a finite number >= 1")
+        values.append(float(value))
+    source = factors.get("source")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("resistance_factors['source'] must name where the factors come from")
+    return values[0], values[1], source
+
+
 def _bisect(predicate, good: float, bad: float, iterations: int = 80) -> float:
     for _ in range(iterations):
         middle = 0.5 * (good + bad)
@@ -220,7 +254,8 @@ def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: i
 def vh_envelope(
     base: dict[str, Any], soil: dict[str, Any], *, moment_knm: float = 0.0,
     n_points: int = 11, grid: int = 400, moment_other_axis_knm: float = 0.0,
-) -> list[dict[str, float]]:
+    resistance_factors: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     """Upper branch V_max(H) of the failure envelope at one moment.
 
     Args:
@@ -232,10 +267,14 @@ def vh_envelope(
         moment_other_axis_knm: Moment about the other axis (kNm), eccentricity
             on L (two-way eccentricity). Default 0.
         n_points: Points from H = 0 to the largest H carried.
+        resistance_factors: Optional {"bearing", "sliding", "source"} given by
+            the caller; adds vertical_factored_kn = V / bearing,
+            horizontal_factored_kn = H / sliding and resistance_factor_source.
 
     Returns:
         [{"horizontal_kn": H, "vertical_kn": V_max}, ...] in increasing H.
     """
+    factors = _resistance_factors(resistance_factors)
     if isinstance(n_points, bool) or not isinstance(n_points, int) or n_points < 2:
         raise ValueError("n_points must be an integer >= 2")
     if not math.isfinite(moment_knm):
@@ -259,7 +298,12 @@ def vh_envelope(
     for index in range(n_points):
         horizontal = h_max * index / (n_points - 1)
         vertical = v_max(horizontal)
-        points.append({"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0})
+        point = {"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0}
+        if factors is not None:
+            point.update(vertical_factored_kn=point["vertical_kn"] / factors[0],
+                         horizontal_factored_kn=horizontal / factors[1],
+                         resistance_factor_source=factors[2])
+        points.append(point)
     return points
 
 
@@ -314,7 +358,26 @@ def expand_cases(
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
-    """Unfactored bearing and sliding utilisations, e/B and e_L/L of one case."""
+    """Unfactored bearing and sliding utilisations, e/B and e_L/L of one case.
+
+    A case with ``resistance_factors`` (see the module docstring) also gets
+    bearing_utilisation_factored, sliding_utilisation_factored,
+    status_factored and resistance_factor_source.
+    """
+    factors = _resistance_factors(case.get("resistance_factors"))
+    result = _evaluate_unfactored(case)
+    if factors is None:
+        return result
+    bearing = result["bearing_utilisation"] * factors[0]
+    sliding = result["sliding_utilisation"] * factors[1]
+    worst = max(bearing, sliding) if not math.isnan(sliding) else bearing
+    return {**result, "bearing_utilisation_factored": bearing,
+            "sliding_utilisation_factored": sliding,
+            "status_factored": "pass" if worst <= 1.0 else "fail",
+            "resistance_factor_source": factors[2]}
+
+
+def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
     base, soil, load = case["geometry"], case["soil"], case["load_case"]
     vertical, horizontal, moment = load["vertical_kn"], load["horizontal_kn"], load["moment_knm"]
     other = load.get("moment_other_axis_knm", 0.0)

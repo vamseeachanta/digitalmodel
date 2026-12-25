@@ -28,6 +28,7 @@ A row's ``contents_method`` is ``uniform`` (a stated contents density) or
 ``free_flooding`` (E04: sea water below the surface, no density stated).
 
 Not covered (see #7300): tensioner capacity, ramp angle, stinger radius of
+the explicit-geometry stinger (E01 variant, 13 explicit supports), of
 the frame-built stinger (E03, supports on frame lines) and of the articulated
 stinger (E04, roller boxes with explicit supports), steel grade, J-lay and reel-lay rows, and a
 writer to the OrcaFlex modular generator's S-lay schema
@@ -178,6 +179,8 @@ def base_case_spec(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
             "installation_method": row["lay_method"],
             "stinger_type": row["stinger_type"],
             "stinger": dict(row["stinger"]),
+            **({"explicit_support_count": row["explicit_support_count"]}
+               if "explicit_support_count" in row else {}),
             "vessel_end": dict(row["vessel_end"]),
             "vessel_end_axes": "vessel axes; OrcaFlex End A declination, 90 deg = horizontal",
             "line_length_m": row["line_length_m"],

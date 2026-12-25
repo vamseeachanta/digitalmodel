@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "database": "case_spec_examples",
+  "description": "Solver-neutral case specs (digitalmodel.parametrics.case_spec) ready to expand and write. Every numeric value is either cited in value_sources (dotted path to a source and locator) or listed in example_inputs as an illustrative choice that is not a design value.",
+  "examples": [
+    {
+      "id": "moordyn_chain76_single_line",
+      "description": "One 76 mm R4 studless chain line, anchor on the seabed to a fairlead at the surface, for the MoorDyn writer",
+      "value_sources": {
+        "structure.lines.0.segments.0.hydrodynamic_diameter_m": {"source_id": "M01", "locator": "lineProps.chain.dvol_dnom (1.80) x 0.076 m"},
+        "structure.lines.0.segments.0.mass_per_length_kg_m": {"source_id": "M01", "locator": "lineProps.chain.mass_d2 (20.0e3 kg/m/m2) x 0.076^2"},
+        "structure.lines.0.segments.0.axial_stiffness_kn": {"source_id": "M01", "locator": "lineProps.chain.EA_d2 (85.6e9 N/m2) x 0.076^2 + EA_d3 (-3.93e7 N/m3) x 0.076^3"},
+        "structure.lines.0.segments.0.drag_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Cd"},
+        "structure.lines.0.segments.0.added_mass_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Ca"},
+        "structure.lines.0.segments.0.axial_drag_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Cd_ax"},
+        "structure.lines.0.segments.0.axial_added_mass_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Ca_ax"},
+        "environment.water_density_kg_m3": {"source_id": "M02", "locator": "getLineProps default rho"}
+      },
+      "example_inputs": [
+        "structure.lines.0.anchor.position_m.0",
+        "structure.lines.0.anchor.position_m.1",
+        "structure.lines.0.anchor.position_m.2",
+        "structure.lines.0.fairlead.position_m.0",
+        "structure.lines.0.fairlead.position_m.1",
+        "structure.lines.0.fairlead.position_m.2",
+        "structure.lines.0.segments.0.length_m",
+        "structure.lines.0.segments.0.number_of_segments",
+        "structure.lines.0.segments.0.axial_damping_ratio",
+        "environment.water_depth_m",
+        "soil.seabed_stiffness_pa_m",
+        "soil.seabed_damping_pa_s_m",
+        "soil.seabed_friction_coefficient",
+        "analysis.time_step_s",
+        "analysis.ic_time_step_s",
+        "analysis.ic_max_time_s",
+        "analysis.ic_threshold",
+        "analysis.ic_drag_scale"
+      ],
+      "case": {
+        "case_id": "moordyn-chain76",
+        "basis": {"status": "synthetic", "statement": "generic 76 mm chain from the MoorPy 1.3.0 library curves; geometry and solver settings are example inputs, not a design"},
+        "structure": {"type": "mooring", "lines": [{
+          "name": "L1",
+          "anchor": {"position_m": [0.0, 0.0, -150.0]},
+          "fairlead": {"position_m": [760.0, 0.0, 0.0]},
+          "segments": [{
+            "length_m": 800.0, "number_of_segments": 80,
+            "hydrodynamic_diameter_m": 0.1368, "mass_per_length_kg_m": 115.52,
+            "axial_stiffness_kn": 494408.3482432, "drag_coefficient": 1.333,
+            "added_mass_coefficient": 1.0, "axial_drag_coefficient": 0.639,
+            "axial_added_mass_coefficient": 0.5, "axial_damping_ratio": 1.0,
+            "property_basis": "MoorPy 1.3.0 library/MoorProps_default.yaml, chain, 76 mm (generic library curve)"
+          }]
+        }]},
+        "line_types": [],
+        "environment": {"water_depth_m": 150.0, "water_density_kg_m3": 1025.0},
+        "soil": {"seabed_stiffness_pa_m": 3.0e6, "seabed_damping_pa_s_m": 3.0e5, "seabed_friction_coefficient": 0.0},
+        "load_case": {"name": "static"},
+        "analysis": {"solver": "moordyn", "time_step_s": 2.0e-4, "ic_time_step_s": 1.0, "ic_max_time_s": 300.0, "ic_threshold": 1.0e-6, "ic_drag_scale": 4.0}
+      }
+    }
+  ]
+}
