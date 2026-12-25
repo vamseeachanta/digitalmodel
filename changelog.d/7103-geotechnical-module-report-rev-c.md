@@ -1,0 +1,1 @@
+- `geotechnical`: module report revision C adds `pile_resistance` (#7103). (draft entry)
