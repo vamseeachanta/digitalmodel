@@ -49,6 +49,13 @@ def test_doc_no_longer_says_an_unmatched_location_is_silent():
     assert "convert_tension_to_stress" in paragraph
 
 
+def test_doc_says_a_pattern_mapped_to_a_missing_location_is_silent():
+    """r3 point 1: process_batch checks the patterns, not the SCF file."""
+    paragraph = _paragraph()
+    assert "none of the `locations` patterns" in paragraph
+    assert "not in the SCF file gets SCF 1.0 with no message" in paragraph
+
+
 def test_direct_call_with_unknown_location_is_silent(tmp_path, caplog):
     lookup, scf, _, out = _inputs(tmp_path, "location,scf\nA,2.0\n", [])
     conv = TensionStressConverter(str(lookup), str(scf), str(out))
@@ -65,6 +72,20 @@ def test_batch_warns_for_unmatched_file(tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
         conv.process_batch(cycles, "*_cycles.csv", {"A": "A"})
     assert f"FC001_B_cycles.csv {WARNING}" in caplog.text
+
+
+def test_batch_is_silent_when_pattern_maps_to_location_missing_from_scf(tmp_path, caplog):
+    names = ["FC001_B_cycles.csv", "FC002_A_cycles.csv"]
+    lookup, scf, cycles, out = _inputs(tmp_path, "location,scf\nA,2.0\n", names)
+    conv = TensionStressConverter(str(lookup), str(scf), str(out))
+    with caplog.at_level(logging.WARNING):
+        conv.process_batch(cycles, "*_cycles.csv", {"B": "B", "A": "A"})
+    assert WARNING not in caplog.text
+    # B matches its pattern but has no SCF row: 100 kN x 0.4 MPa/kN x 1.0 = 40 MPa;
+    # A has SCF 2.0: 100 x 0.4 x 2.0 = 80 MPa
+    for name, expected in (("FC001_B_cycles", 40.0), ("FC002_A_cycles", 80.0)):
+        stress = pd.read_csv(out / f"{name}_stress.csv", comment="#")
+        assert stress.iloc[:, 0].max() == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("single", [None, "FC001_A_cycles.csv"])
