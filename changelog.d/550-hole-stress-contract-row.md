@@ -1,1 +1,1 @@
-- `tests/contracts/mcp_ported_functions.yaml` pins `hole_stress_concentration`, the engine of the Deckhand tool of the same name: parameter names and the Inglis golden case, peak 500 MPa for a/b = 2 at 100 MPa (aceengineer-website#550).
+- `tests/contracts/mcp_ported_functions.yaml` pins `hole_stress_concentration`, the engine of the Deckhand tool of the same name: parameter names and the Inglis golden case, peak 500 MPa for a/b = 2 at 100 MPa (aceengineer-website#550). The pinned value is the closed form Kt = 1 + 2a/b, not a value read from a standard.
