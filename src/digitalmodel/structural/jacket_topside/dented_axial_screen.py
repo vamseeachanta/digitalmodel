@@ -139,9 +139,13 @@ def _validate_inputs(data: DentedAxialInput) -> None:
 
 def _applicability_flags(data: DentedAxialInput) -> tuple[str, ...]:
     """Apply Cho (1987) section 6.3.1 envelope and section 6.4.2.1 scope."""
+    # Grid extrema are inside. A ratio built from decimal sizes, such as
+    # (0.21 - 0.01) / 0.01 = 19.999999999999996, lands next to a wall by
+    # round-off, so each end is compared with within_limit (1e-9 relative).
     flags = [
         name for name, (low, high) in STUDY_ENVELOPE.items()
-        if not low <= getattr(data, name) <= high
+        if not (within_limit(low, getattr(data, name))
+                and within_limit(getattr(data, name), high))
     ]
     if not math.isclose(
         data.elastic_to_yield_ratio, STUDY_ELASTIC_TO_YIELD_RATIO,

@@ -19,6 +19,8 @@
 
 The wave excitation table holds the heading 0 surge, heave and pitch amplitudes and phases of `Spar.3` at its 100 periods. At the longest period, 125.664 s (ka = 0.004), the WAMIT heave amplitude 31.436 agrees with the Froude-Krylov heave force of the member geometry in 320 m water depth, 31.540 (both per ρgA), to 3.3e-3 relative. The test bound is 5e-3; it is a representation tolerance, not an engineering allowable. Diffraction is not represented by the comparator, so the agreement holds only in the long-wave limit; at 41.888 s the two differ by 2.1 %.
 
+The per-heading table holds all six modes of `Spar.3` at headings 0, 30, 60, 90, 120, 150 and 180 deg and its 100 periods. The test checks axisymmetry against the heading 0 amplitudes: surge and pitch scale with |cos b|, sway and roll with |sin b|, heave does not change, and yaw is nil. WAMIT meets this within 4.1e-5 of the heading 0 amplitude (test bound 1e-4, a panel-mesh representation tolerance, not an engineering allowable); the largest yaw amplitude is 5.7e-7.
+
 `system.yml` is written by `scripts/fowt/extract_oc3_system_data.py` from the ElastoDyn, tower, blade, HydroDyn and MAP inputs under the same digest pins. It holds the rigid whole-system mass, centre of gravity and inertia (platform, tower, nacelle and rotor, aggregated as for the OC4 folder), the centre of buoyancy of the member frusta, the three fairleads and anchors of the MAP line and its `repeat 240 120` copies, and the nominal hull length (9.4 m, the largest member diameter). `digitalmodel.floating_wind.oc3_orcaflex_spec.build_oc3_spec` joins `basis.yml`, `system.yml` and `generator_data.yml` into an OrcaFlex generator spec. `tests/floating_wind/test_oc3_orcaflex_spec_7307.py` checks:
 
 | Quantity | Value | Comparator | Agreement |
@@ -38,6 +40,6 @@ Comparators of the OC3 spec checks; the 2.5e-3 bound is a panel-discretisation t
 - Report values, because the definition report (Jonkman 2010, NREL/TP-500-47535) was not read for this file.
 - Yaw stiffness in the OrcaFlex spec: the HydroDyn AddCLin yaw spring (98.34 MN m/rad) has no field in the hull spec and is not modelled, so the yaw period is not represented.
 - Strip-theory drag of the members: not extracted.
-- Wave excitation at headings other than 0 deg: not extracted (the spar is axisymmetric; `Spar.3` holds 37 headings from -180 to 180 deg).
+- Wave excitation at the negative headings and the 10 deg steps between the seven extracted headings: not extracted (`Spar.3` holds 37 headings from -180 to 180 deg; the axisymmetry check below gives them from heading 0).
 - Mooring normal drag: the MAP input gives Cdn -1.0 for a quasi-static line; the spec writes 0.
 - Natural periods of the spec: no OC3 comparator is held in the repository (no linearisation file for this case).
