@@ -94,3 +94,79 @@ def test_expand_rejects_bad_ranges(bad):
         expand_cases(widths_m=bad, lengths_m=[6.0], embedments_m=[0.0], soil_profiles=[CLAY],
                      load_cases=[{"name": "v", "vertical_kn": 1.0, "horizontal_kn": 0.0,
                                   "moment_knm": 0.0}])
+
+
+# Two-way eccentricity (#7319, slice: envelope and case matrix).
+
+def _two_way_square_v_max(moment_each_knm):
+    # Square 5 m clay base, H = 0, M on both axes: B' = L' = 5 - 2 M / V, sc = 1.2,
+    # V = B'^2 su Nc sc. Solved here by bisection on V, independent of the module.
+    def residual(v):
+        side = 5.0 - 2.0 * moment_each_knm / v
+        return side * side * 20.0 * (2.0 + math.pi) * 1.2 - v if side > 0 else -v
+    low, high = 1.0, 25.0 * 20.0 * (2.0 + math.pi) * 1.2
+    for _ in range(200):
+        middle = 0.5 * (low + high)
+        low, high = (middle, high) if residual(middle) > 0 else (low, middle)
+    return low
+
+
+def test_two_way_envelope_matches_closed_form_at_zero_h():
+    points = vh_envelope(BASE, CLAY, moment_knm=300.0, moment_other_axis_knm=300.0, n_points=3)
+    assert points[0]["vertical_kn"] == pytest.approx(_two_way_square_v_max(300.0), rel=1e-6)
+
+
+def test_two_way_envelope_is_symmetric_and_smaller_than_one_way():
+    one_way = vh_envelope(BASE, CLAY, moment_knm=300.0, n_points=4)
+    swapped = vh_envelope(BASE, CLAY, moment_knm=0.0, moment_other_axis_knm=300.0, n_points=4)
+    two_way = vh_envelope(BASE, CLAY, moment_knm=300.0, moment_other_axis_knm=300.0, n_points=4)
+    for a, b in zip(one_way, swapped):
+        assert b["vertical_kn"] == pytest.approx(a["vertical_kn"], rel=1e-9)
+    assert two_way[0]["vertical_kn"] < one_way[0]["vertical_kn"]
+
+
+def test_two_way_envelope_points_are_on_the_failure_surface():
+    for point in vh_envelope(BASE, SAND, moment_knm=200.0, moment_other_axis_knm=100.0,
+                             n_points=4)[:-1]:
+        result = mudmat_bearing_capacity(
+            **BASE, condition="drained", submerged_unit_weight_kn_m3=9.0,
+            vertical_load_kn=point["vertical_kn"], moment_knm=200.0,
+            moment_other_axis_knm=100.0, horizontal_load_kn=point["horizontal_kn"],
+            friction_angle_deg=30.0)
+        assert result.vertical_capacity_kn == pytest.approx(point["vertical_kn"], rel=1e-6)
+
+
+def test_two_way_case_hand_check():
+    # B' = 5 - 2(500/1000) = 4.0 m, L' = 5 - 2(250/1000) = 4.5 m, A' = 18 m2,
+    # sc = 1 + 0.2 (4.0 / 4.5); V_ult = A' su Nc sc.
+    case = expand_cases(widths_m=[5.0], lengths_m=[5.0], embedments_m=[0.0], soil_profiles=[CLAY],
+                        load_cases=[{"name": "biaxial", "vertical_kn": 1000.0,
+                                     "horizontal_kn": 0.0, "moment_knm": 500.0,
+                                     "moment_other_axis_knm": 250.0}])[0]
+    result = evaluate_case(case)
+    capacity = 18.0 * 20.0 * (2.0 + math.pi) * (1.0 + 0.2 * 4.0 / 4.5)
+    assert result["bearing_utilisation"] == pytest.approx(1000.0 / capacity, rel=1e-12)
+    assert result["eccentricity_ratio"] == pytest.approx(0.1, rel=1e-12)
+    assert result["eccentricity_ratio_l"] == pytest.approx(0.05, rel=1e-12)
+
+
+def test_overturning_about_the_other_axis_names_l():
+    case = expand_cases(widths_m=[4.0], lengths_m=[6.0], embedments_m=[0.0], soil_profiles=[CLAY],
+                        load_cases=[{"name": "ot-l", "vertical_kn": 100.0, "horizontal_kn": 0.0,
+                                     "moment_knm": 0.0, "moment_other_axis_knm": 350.0}])[0]
+    result = evaluate_case(case)
+    assert result["status"] == "fail" and result["governing"] == "overturning: L - 2e <= 0"
+
+
+def test_one_way_cases_keep_zero_other_axis_ratio():
+    case = expand_cases(widths_m=[5.0], lengths_m=[5.0], embedments_m=[0.0], soil_profiles=[CLAY],
+                        load_cases=[{"name": "v", "vertical_kn": 1000.0, "horizontal_kn": 0.0,
+                                     "moment_knm": 0.0}])[0]
+    assert evaluate_case(case)["eccentricity_ratio_l"] == 0.0
+
+
+def test_expand_rejects_non_finite_other_axis_moment():
+    with pytest.raises(ValueError, match="moment_other_axis_knm"):
+        expand_cases(widths_m=[5.0], lengths_m=[5.0], embedments_m=[0.0], soil_profiles=[CLAY],
+                     load_cases=[{"name": "v", "vertical_kn": 1.0, "horizontal_kn": 0.0,
+                                  "moment_knm": 0.0, "moment_other_axis_knm": float("nan")}])

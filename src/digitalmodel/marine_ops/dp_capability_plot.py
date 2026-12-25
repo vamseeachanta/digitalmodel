@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.figure_path import figure_path
 from digitalmodel.common.validate import finite, real
 from digitalmodel.marine_ops.dp_capability import CapabilityPoint
 
@@ -76,7 +77,10 @@ def plot_capability_polar(polars: Mapping[str, Iterable[CapabilityPoint]],
     """Draw ``polar_curves(polars)`` on one polar plot, save it and return the path.
 
     Inputs as in ``polar_curves``; ``title`` and ``radial_label`` are strings.
-    The figure is closed even when saving fails.
+    ``out_path`` must end in a format extension matplotlib writes (``.png``,
+    ``.pdf``, ``.svg`` ...); a path without one raises ``ValueError`` before
+    drawing, so the returned path is the file written. The figure is closed
+    even when saving fails.
     """
     curves = polar_curves(polars)
     for label, text in (("title", title), ("radial_label", radial_label)):
@@ -87,7 +91,7 @@ def plot_capability_polar(polars: Mapping[str, Iterable[CapabilityPoint]],
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    out_path = Path(out_path)
+    out_path = figure_path(out_path)
     fig, ax = plt.subplots(figsize=(6.0, 6.0), subplot_kw={"projection": "polar"})
     try:
         ax.set_theta_zero_location("N")

@@ -9,8 +9,18 @@ solver-neutral mapping with ``geometry``, ``soil``, ``load_case`` and
 beam-on-springs solver (``py_curves.solve_lateral_pile``) and returns plain
 values suitable for a later MCP tool.
 
-Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay) and
-``linear_winkler`` (verification springs). Catalogue rows with status
+Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
+``api_rp2a_soft_clay_table`` (the API RP 2A-WSD point table of the same
+curve, static and cyclic; layered, with no defaults),
+``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
+inputs per layer, with no figure fits built in; layered profiles use the
+integrated vertical effective stress), ``pisa_cowden_clay_py``,
+``pisa_bothkennar_clay_py`` and
+``pisa_dunkirk_sand_py`` (PISA springs; su, G0 and relative density per
+layer, no defaults; ``soil.pisa_components`` is ``all`` (default: distributed
+lateral load, distributed moment, base shear and base moment) or
+``distributed_load``) and ``linear_winkler``
+(verification springs). Catalogue rows with status
 ``not_established`` are refused with their recorded gap. Numerical controls are
 recorded in every spec; they are solver settings, not engineering limits.
 Free-head, free-toe loading only; group effects, scour and design acceptance
@@ -29,6 +39,24 @@ from typing import Any, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 
+from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
+from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
+from digitalmodel.geotechnical.pisa_py import (
+    DEFAULT_NORMALIZED_DISPLACEMENTS,
+    PisaSpring,
+    pisa_bothkennar_clay_hb,
+    pisa_bothkennar_clay_mb,
+    pisa_bothkennar_clay_mt,
+    pisa_bothkennar_clay_py,
+    pisa_cowden_clay_hb,
+    pisa_cowden_clay_mb,
+    pisa_cowden_clay_mt,
+    pisa_cowden_clay_py,
+    pisa_dunkirk_sand_hb,
+    pisa_dunkirk_sand_mb,
+    pisa_dunkirk_sand_mt,
+    pisa_dunkirk_sand_py,
+)
 from digitalmodel.geotechnical.py_curves import (
     ClayLayer,
     Curve,
@@ -36,6 +64,9 @@ from digitalmodel.geotechnical.py_curves import (
     assemble_py_family,
     solve_lateral_pile,
 )
+
+from digitalmodel.geotechnical.stiff_clay_py import modified_matlock_stiff_clay_py
+from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
 _DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
@@ -50,6 +81,9 @@ DEFAULT_NUMERICS: dict[str, Any] = {
     "grid_first_m": 1e-5,
     "grid_ratio": 1.15,
     "grid_points": 100,
+    # Fractions of the PISA ultimate normalised displacement at which the
+    # conic is sampled (PISA methods only).
+    "pisa_normalized_displacements": list(DEFAULT_NORMALIZED_DISPLACEMENTS),
 }
 
 
@@ -160,11 +194,329 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
                                     displacements_m=grid,
                                     cyclic=bool(spec["load_case"].get("cyclic", False)))
         return family.curves
+    if method == "api_rp2a_soft_clay_table":
+        return _api_clay_table_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                      bool(spec["load_case"].get("cyclic", False)))
+    if method == "api_sand":
+        return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                            numerics, bool(spec["load_case"].get("cyclic", False)))
+    if method == "reese_1997_weak_rock":
+        return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
+    if method == "bhattacharya_2006_stiff_clay_cyclic":
+        if not bool(spec["load_case"].get("cyclic", False)):
+            raise ValueError(f"{method} is a cyclic curve; for static loading use "
+                             "matlock_1970_soft_clay (the method keeps the Matlock static curve)")
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        return _stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]), grid)
+    if method in _PISA_INPUTS:
+        return _pisa_curves(method, soil["layers"], depths, geometry,
+                            tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
     raise ValueError(f"{method}: no spring builder in this generator yet")
 
 
+_PISA_INPUTS = {
+    "pisa_cowden_clay_py": ("su_kpa", "g0_kpa"),
+    "pisa_bothkennar_clay_py": ("su_kpa", "g0_kpa"),
+    "pisa_dunkirk_sand_py": ("effective_unit_weight_kn_m3", "relative_density", "g0_kpa"),
+}
+PISA_COMPONENTS = ("all", "distributed_load")
+# Clay methods: p-y, distributed moment, base shear and base moment builders.
+_PISA_CLAY = {
+    "pisa_cowden_clay_py": (pisa_cowden_clay_py, pisa_cowden_clay_mt,
+                            pisa_cowden_clay_hb, pisa_cowden_clay_mb),
+    "pisa_bothkennar_clay_py": (pisa_bothkennar_clay_py, pisa_bothkennar_clay_mt,
+                                pisa_bothkennar_clay_hb, pisa_bothkennar_clay_mb),
+}
+PISA_NOT_ESTABLISHED = (
+    "distributed moment, base shear and base moment springs are not carried by "
+    "the beam solver (they exist as springs in pisa_py); these results use the "
+    "PISA distributed lateral load springs only and do not reproduce a PISA "
+    "monopile analysis"
+)
+PISA_ALL_NOT_ESTABLISHED = (
+    "the four PISA components are solved together, but the calibrations are read "
+    "through OpenPile 1.0.3 and not from Byrne et al. (2020) or Burd et al. (2020); "
+    "no comparison with a published field test or 3D finite element benchmark is "
+    "made, and the relative-density calibration range is not established"
+)
+
+
+def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
+    layer = next((item for item in ordered
+                  if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+    if layer is None:
+        raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+    return layer
+
+
+def _effective_stress_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
+    total = 0.0
+    for item in ordered:
+        top, bottom = float(item["top_m"]), float(item["bottom_m"])
+        if depth > top:
+            total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+    return total
+
+
+def _pisa_rotational_springs(method: str, layers: Sequence[Mapping[str, Any]],
+                             depths: tuple[float, ...], geometry: Mapping[str, Any],
+                             fractions: tuple[float, ...],
+                             ) -> tuple[tuple[PisaSpring, ...], PisaSpring, PisaSpring]:
+    """PISA distributed moment springs per element, base shear and base moment.
+
+    Each element takes the moment spring at its midpoint depth, in the layer
+    that holds the midpoint. The base springs take su (clay) or sigma'_v and
+    relative density (sand) and G0 of the bottom layer at the pile toe. The
+    General Dunkirk Sand Model moment spring is built for |p| = 1 kN/m; the
+    solver scales it by the element's lateral reaction in each iteration.
+    """
+    ordered = _ordered_layers(layers, method)
+    diameter = float(geometry["diameter_m"])
+    length = float(geometry["embedded_length_m"])
+    mids = tuple(0.5 * (a + b) for a, b in zip(depths, depths[1:]))
+    toe = _layer_at(ordered, length, method)
+    if method in _PISA_CLAY:
+        _, clay_mt, clay_hb, clay_mb = _PISA_CLAY[method]
+        moments = tuple(
+            clay_mt(depth_m=z, su_kpa=float(layer["su_kpa"]),
+                                g0_kpa=float(layer["g0_kpa"]), diameter_m=diameter,
+                                normalized_displacements=fractions)
+            for z, layer in ((z, _layer_at(ordered, z, method)) for z in mids))
+        base = {"su_kpa": float(toe["su_kpa"]), "g0_kpa": float(toe["g0_kpa"]),
+                "diameter_m": diameter, "embedded_length_m": length,
+                "normalized_displacements": fractions}
+        return moments, clay_hb(**base), clay_mb(**base)
+    moments = tuple(
+        pisa_dunkirk_sand_mt(depth_m=z, sigma_v_kpa=_effective_stress_kpa(ordered, z),
+                             relative_density=float(layer["relative_density"]),
+                             g0_kpa=float(layer["g0_kpa"]), p_kn_per_m=1.0,
+                             diameter_m=diameter, embedded_length_m=length,
+                             normalized_displacements=fractions)
+        for z, layer in ((z, _layer_at(ordered, z, method)) for z in mids))
+    base = {"sigma_v_kpa": _effective_stress_kpa(ordered, length),
+            "relative_density": float(toe["relative_density"]),
+            "g0_kpa": float(toe["g0_kpa"]), "diameter_m": diameter,
+            "embedded_length_m": length, "normalized_displacements": fractions}
+    return moments, pisa_dunkirk_sand_hb(**base), pisa_dunkirk_sand_mb(**base)
+
+
+def _ordered_layers(layers: Sequence[Mapping[str, Any]], method: str) -> list[Mapping[str, Any]]:
+    """Sort layers and require them contiguous from the mudline."""
+    if not layers:
+        raise ValueError(f"{method} needs at least one layer")
+    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
+    if float(ordered[0]["top_m"]) != 0.0:
+        raise ValueError(f"{method} layers must be contiguous from the mudline (top_m = 0)")
+    for upper, lower in zip(ordered, ordered[1:]):
+        if float(lower["top_m"]) != float(upper["bottom_m"]):
+            raise ValueError(f"{method} layers must be contiguous: top_m of each layer "
+                             "equals bottom_m of the layer above (no gaps or overlaps)")
+    return ordered
+
+
+def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                 geometry: Mapping[str, Any],
+                 fractions: tuple[float, ...]) -> tuple[Curve, ...]:
+    """PISA distributed lateral load springs (``pisa_py``) at each solver node.
+
+    Each layer carries its own su (clay) or effective unit weight and relative
+    density (sand) and its own G0; none has a default. For sand, sigma'_v is
+    integrated layer by layer. At the mudline sigma'_v = 0, so the sand
+    ultimate resistance and its displacement are zero: the spring there is a
+    zero curve. A node on a layer interface takes the upper layer, as in the
+    api_sand builder.
+    """
+    for layer in layers:
+        missing = [name for name in _PISA_INPUTS[method] if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    ordered = _ordered_layers(layers, method)
+    diameter = float(geometry["diameter_m"])
+    length = float(geometry["embedded_length_m"])
+
+    def stress_kpa(depth: float) -> float:
+        total = 0.0
+        for item in ordered:
+            top, bottom = float(item["top_m"]), float(item["bottom_m"])
+            if depth > top:
+                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+        return total
+
+    curves = []
+    for depth in depths:
+        layer = next((item for item in ordered
+                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+        if layer is None:
+            raise ValueError(f"{method} layers do not cover depth {depth:g} m")
+        if method in _PISA_CLAY:
+            curves.append(_PISA_CLAY[method][0](depth_m=depth, su_kpa=float(layer["su_kpa"]),
+                                              g0_kpa=float(layer["g0_kpa"]),
+                                              diameter_m=diameter,
+                                              normalized_displacements=fractions))
+            continue
+        weight = float(layer["effective_unit_weight_kn_m3"])
+        if not math.isfinite(weight) or weight <= 0:
+            raise ValueError(f"{method} effective_unit_weight_kn_m3 must be positive and finite")
+        dr = layer["relative_density"]
+        if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not 0.0 <= dr <= 1.0:
+            raise ValueError(f"{method} relative_density must be a fraction in [0, 1]")
+        sigma = stress_kpa(depth)
+        if sigma == 0.0:
+            curves.append(Curve((0.0, 1.0), (0.0, 0.0), "kN/m", True))
+            continue
+        curves.append(pisa_dunkirk_sand_py(depth_m=depth, sigma_v_kpa=sigma,
+                                           relative_density=float(dr),
+                                           g0_kpa=float(layer["g0_kpa"]),
+                                           diameter_m=diameter, embedded_length_m=length,
+                                           normalized_displacements=fractions))
+    return tuple(curves)
+
+
+_SAND_INPUTS = ("effective_unit_weight_kn_m3", "c1", "c2", "c3", "subgrade_modulus_kn_m3")
+
+
+def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                 diameter_m: float, numerics: Mapping[str, Any],
+                 cyclic: bool) -> tuple[Curve, ...]:
+    """API sand springs (OpenPile api_sand notes) sampled on the solver grid.
+
+    The ultimate resistance uses the vertical effective stress sigma'_v, as in
+    OpenPile 1.0.3 ``py_curves.api_sand`` (Pmax = min(C3 s D, C1 s X + C2 s D)).
+    sigma'_v is integrated layer by layer (sum of gamma' dz); for one layer it
+    equals gamma' z. Layers must be contiguous from the mudline.
+    """
+    if not layers:
+        raise ValueError("api_sand needs at least one layer")
+    for layer in layers:
+        missing = [name for name in _SAND_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"api_sand layer is missing {', '.join(missing)}; no defaults")
+    for layer in layers:
+        weight = float(layer["effective_unit_weight_kn_m3"])
+        if not math.isfinite(weight) or weight <= 0:
+            raise ValueError("api_sand effective_unit_weight_kn_m3 must be positive and finite")
+    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
+    if float(ordered[0]["top_m"]) != 0.0:
+        raise ValueError("api_sand layers must be contiguous from the mudline (top_m = 0)")
+    for upper, lower in zip(ordered, ordered[1:]):
+        if float(lower["top_m"]) != float(upper["bottom_m"]):
+            raise ValueError("api_sand layers must be contiguous: top_m of each layer "
+                             "equals bottom_m of the layer above (no gaps or overlaps)")
+
+    def stress_kpa(depth: float) -> float:
+        total = 0.0
+        for item in ordered:
+            top, bottom = float(item["top_m"]), float(item["bottom_m"])
+            if depth > top:
+                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
+        return total
+
+    grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                          for i in range(int(numerics["grid_points"])))
+    curves = []
+    for depth in depths:
+        layer = next((item for item in ordered
+                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
+        if layer is None:
+            raise ValueError(f"api_sand layers do not cover depth {depth:g} m")
+        # SandPoint forms gamma' z; an equivalent unit weight sigma'_v / z
+        # reproduces sigma'_v exactly (at the mudline both are zero).
+        gamma = (stress_kpa(depth) / depth if depth > 0
+                 else float(layer["effective_unit_weight_kn_m3"]))
+        point = SandPoint(depth, diameter_m, gamma * 1e3,
+                          float(layer["c1"]), float(layer["c2"]), float(layer["c3"]),
+                          float(layer["subgrade_modulus_kn_m3"]) * 1e3)
+        resistances = tuple(sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1e3
+                            for y in grid)
+        curves.append(Curve(grid, resistances, "kN/m", True))
+    return tuple(curves)
+
+
+_WEAK_ROCK_INPUTS = ("initial_modulus_kpa", "ucs_kpa", "rqd_percent", "k_rm")
+
+
+def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                      diameter_m: float) -> tuple[Curve, ...]:
+    """Reese (1997) weak-rock springs; the rock surface is at the mudline.
+
+    x_r is the depth below the mudline: every layer of this method is rock,
+    so a soil overburden above the rock is not represented.
+    """
+    method = "reese_1997_weak_rock"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _WEAK_ROCK_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        curves.append(reese_1997_weak_rock_py(
+            depth_below_rock_m=depth, diameter_m=diameter_m,
+            **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
+    return tuple(curves)
+
+
+_STIFF_CLAY_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50", "j")
+
+
+def _stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                       diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
+    """Modified Matlock cyclic stiff-clay springs with integrated sigma'_v.
+
+    su, gamma', eps50 and J have no defaults; each layer supplies them.
+    """
+    method = "bhattacharya_2006_stiff_clay_cyclic"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _STIFF_CLAY_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = SoftClay(*(float(layer[name]) for name in _STIFF_CLAY_INPUTS))
+        curves.append(modified_matlock_stiff_clay_py(
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+# The SoftClay fields, in order; the same inputs as the Matlock and stiff-clay methods.
+_API_CLAY_TABLE_INPUTS = _STIFF_CLAY_INPUTS
+
+
+def _api_clay_table_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                           diameter_m: float, cyclic: bool) -> tuple[Curve, ...]:
+    """API RP 2A-WSD point-table soft-clay springs with integrated sigma'_v.
+
+    su, gamma', eps50 and J have no defaults; each layer supplies them.
+    """
+    method = "api_rp2a_soft_clay_table"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _API_CLAY_TABLE_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = SoftClay(*(float(layer[name]) for name in _API_CLAY_TABLE_INPUTS))
+        curves.append(api_soft_clay_table_py(
+            soil, depth_m=depth, diameter_m=diameter_m, cyclic=cyclic,
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
-    """Solve one case spec; return head response, peak moment and equilibrium."""
+    """Solve one case spec; return head response, peak moment and equilibrium.
+
+    For every method the result carries the head rotation (second-order
+    one-sided difference, rad) and the displacement and bending-moment
+    profiles at the solver nodes (``depths_m``, ``displacement_profile_m``,
+    ``moment_profile_kn_m``; the moment is zero at the free head and toe).
+    """
     numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
     geometry, load = spec["geometry"], spec["load_case"]
     length = float(geometry["embedded_length_m"])
@@ -174,6 +526,20 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     depths = tuple(length * i / (nodes - 1) for i in range(nodes))
     curves = _curves(spec, depths, numerics)
     ei = float(geometry["ei_kn_m2"])
+    method = spec["soil"]["method"]
+    pisa = method in _PISA_INPUTS
+    components = spec["soil"].get("pisa_components", "all") if pisa else None
+    extra: dict[str, Any] = {}
+    if pisa:
+        if components not in PISA_COMPONENTS:
+            raise ValueError(f"pisa_components must be one of {', '.join(PISA_COMPONENTS)}")
+        if components == "all":
+            moments, base_shear, base_moment = _pisa_rotational_springs(
+                method, spec["soil"]["layers"], depths, geometry,
+                tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
+            extra = {"moment_springs": moments,
+                     "moment_scales_with_reaction": method == "pisa_dunkirk_sand_py",
+                     "base_shear_spring": base_shear, "base_moment_spring": base_moment}
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
         head_shear_kn=float(load["head_shear_kn"]),
@@ -182,20 +548,43 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
         force_tolerance_kn=float(numerics["force_tolerance_kn"]),
         max_iterations=int(numerics["max_iterations"]),
         relaxation=float(numerics["relaxation"]),
+        **extra,
     )
     y, h = result.displacements_m, depths[1]
     moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
                        for i in range(1, nodes - 1)] + [0.0]
     peak = max(range(nodes), key=lambda i: abs(moments[i]))
-    return {
+    # Second-order one-sided difference at the head (positive y in the load
+    # direction, z downward): rotation dy/dz in rad.
+    head_rotation = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * h)
+    output: dict[str, Any] = {
         "case_id": spec.get("case_id", "lp-base"),
         "method": spec["soil"]["method"],
         "head_displacement_m": y[0],
+        "head_rotation_rad": head_rotation,
         "max_moment_kn_m": abs(moments[peak]),
         "max_moment_depth_m": depths[peak],
         "iterations": result.iterations,
         "residual_kn": result.residual_kn,
         "force_balance_kn": result.force_balance_kn,
         "moment_balance_kn_m": result.moment_balance_kn_m,
+        "depths_m": list(depths),
+        "displacement_profile_m": list(y),
+        "moment_profile_kn_m": moments,
         "numerics": numerics,
     }
+    if pisa:
+        rotations = [(b - a) / h for a, b in zip(y, y[1:])]
+        output |= {
+            "pisa_components": components,
+            "toe_displacement_m": y[-1],
+            "toe_rotation_rad": rotations[-1],
+            "base_shear_kn": result.base_shear_kn,
+            "base_moment_kn_m": result.base_moment_kn_m,
+            "soil_reaction_kn_m": list(result.soil_reaction_kn_m),
+            "element_rotation_rad": rotations,
+            "distributed_moment_kn_m_per_m": list(result.distributed_moment_kn_m_per_m),
+            "not_established": (PISA_ALL_NOT_ESTABLISHED if components == "all"
+                                else PISA_NOT_ESTABLISHED),
+        }
+    return output

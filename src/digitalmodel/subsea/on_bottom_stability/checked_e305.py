@@ -9,10 +9,13 @@ pipeline pattern (digitalmodel#689, after the diffraction pilot #622):
    three ``Case`` fields that have defaults. Each default a case leaves out
    is recorded per segment and case.
 2. Calculation input: the YAML segment table, run by ``router``.
-3. Sanity-checked output: ``sanity_check_e305`` recomputes, for every case,
-   the demand at the reported phase from the case inputs, the factored
-   demand, the available weight from the weight build-up, the utilisation
-   and the demand verdict, and compares each with the reported value.
+3. Sanity-checked output: ``sanity_check_e305`` rebuilds each segment's
+   weight from its pipe, checks that each segment holds one case per role
+   and that the reported phase is the fixed input phase or the maximum over
+   phase, then recomputes, for every case, the demand and its terms at that
+   phase, the factored demand, the available weight, the utilisation, the
+   safety factor, the demand verdict and K and M, and compares each with
+   the reported value (#7326 after-merge read).
 """
 
 from __future__ import annotations
@@ -28,7 +31,9 @@ import yaml
 from digitalmodel.common import validate
 from digitalmodel.common.assumption_ledger import AssumptionLedger, AssumptionSource, Confidence
 from digitalmodel.common.limits import within_limit
-from digitalmodel.subsea.on_bottom_stability.e305_simplified import Case, _phase_demand
+from digitalmodel.subsea.on_bottom_stability.e305_simplified import (
+    Case, Pipe, _max_phase_demand, _phase_demand, dimensionless_ratios, weight_build_up,
+)
 from digitalmodel.subsea.on_bottom_stability.e305_workflow import BASENAME, router
 
 # Relative tolerance for a reported value against its recomputation; both use
@@ -63,6 +68,16 @@ def e305_assumptions(params: Mapping) -> AssumptionLedger:
     return ledger
 
 
+_ROLES = {"extreme_wave", "extreme_current"}
+# Case inputs that are real numbers; the text, bool and integer fields are
+# checked by ``Case`` itself.
+_CASE_REALS = ("wave_velocity_m_s", "current_m_s", "period_s", "R", "Fw", "cd", "cm", "cl",
+               "mu", "target_safety_factor", "gamma_st")
+_PIPE_FIELDS = tuple(f.name for f in dataclasses.fields(Pipe))
+_WEIGHT_FIELDS = ("mass_kg_m", "weight_n_m", "buoyancy_n_m", "submerged_weight_n_m",
+                  "hydrodynamic_diameter_m", "g_m_s2")
+
+
 def _field(mapping: object, key: str, where: str) -> object:
     if not isinstance(mapping, Mapping):
         raise TypeError(f"{where} must be a mapping, got {type(mapping).__name__}")
@@ -71,78 +86,159 @@ def _field(mapping: object, key: str, where: str) -> object:
     return mapping[key]
 
 
+def _optional_finite(name: str, value: object) -> float | None:
+    return None if value is None else validate.finite(name, value)
+
+
 def _check(name: str, reported: object, expected: object) -> dict:
-    if expected is None or reported is None or isinstance(expected, bool):
-        passed = reported is expected
+    if expected is None or reported is None or isinstance(expected, (bool, str)):
+        passed = reported is expected if not isinstance(expected, str) else reported == expected
     else:
         passed = math.isclose(reported, expected, rel_tol=REL_TOL)
     return {"check": name, "reported": reported, "expected": expected, "passed": passed}
 
 
+def _rebuilt_pipe(segment: Mapping, sid: str) -> Pipe:
+    raw = _field(segment, "pipe", sid)
+    values = {name: validate.finite(name, _field(raw, name, f"{sid} pipe")) for name in _PIPE_FIELDS}
+    extra = sorted(set(raw) - set(_PIPE_FIELDS))
+    if extra:
+        raise ValueError(f"{sid} pipe has unknown fields {extra}")
+    return Pipe(**values)
+
+
+def _rebuilt_case(case: object, sid: str) -> Case:
+    raw = _field(case, "inputs", f"{sid} case")
+    if not isinstance(raw, Mapping):
+        raise TypeError(f"{sid} case inputs must be a mapping, got {type(raw).__name__}")
+    values = dict(raw)
+    for name in _CASE_REALS:
+        values[name] = validate.finite(name, _field(raw, name, f"{sid} case inputs"))
+    if "phase_rad" in values:
+        values["phase_rad"] = _optional_finite("phase_rad", values["phase_rad"])
+    return Case(**values)
+
+
 def sanity_check_e305(result: Mapping) -> list[dict]:
     """Recompute every case of a ``router`` result and compare each output.
 
-    Accepted domain: ``segments`` is a nonempty list of mappings, each with a
-    nonblank text ``id``, a ``weight`` with finite ``g_m_s2`` (positive),
-    ``mass_kg_m``, ``buoyancy_n_m``, ``submerged_weight_n_m`` and
-    ``hydrodynamic_diameter_m`` (positive), a ``pipe`` with a positive
-    ``water_density_kg_m3`` and ``cases`` whose ``inputs`` build a ``Case``.
-    Reported weights and ``phase_rad`` are finite real scalars (Python or
-    NumPy); ``utilization`` is finite or None; ``demand_pass`` is a bool.
-    Booleans, NaN, None, masked, complex, date or time values and text are
-    refused where a number is expected.
+    Accepted domain: ``result`` has a positive finite ``g`` and ``segments``,
+    a nonempty list of mappings with unique nonblank text ``id`` values. Each
+    segment has a ``pipe`` that builds a ``Pipe`` (every field present, finite
+    and real, no unknown field), a ``weight`` with the six reported weight
+    fields and ``cases``, a list of exactly two case mappings whose ``role``
+    values are ``extreme_wave`` and ``extreme_current``, each equal to its
+    ``inputs.role``. Each case's ``inputs`` build a ``Case``. Reported numbers
+    are finite real scalars (Python, NumPy, Decimal or Fraction);
+    ``utilization``, ``safety_factor`` and ``M`` may be None;
+    ``demand_pass`` and ``duplicate_current`` are bool. Booleans, NumPy
+    booleans, NaN, None, masked, complex, timedelta, date or time values and
+    text are refused where a number is expected.
+
+    The weight block is rebuilt from ``pipe`` and ``g``. The governing phase
+    is checked: a fixed ``inputs.phase_rad`` must be the reported phase, and
+    with no fixed phase the reported demand must be the maximum over phase.
+    The demand and its drag, inertia and lift terms are recomputed at the
+    reported phase, then the factored demand, available weight,
+    utilisation, safety factor, verdict, K, M and the copied case factors.
 
     Returns:
-        One mapping per check with ``check`` (prefixed ``<id>/<role>:``),
-        ``reported``, ``expected`` and ``passed`` (relative ``REL_TOL``).
+        One mapping per check with ``check`` (prefixed ``<id>`` or
+        ``<id>/<role>:``), ``reported``, ``expected`` and ``passed``
+        (relative ``REL_TOL``).
 
     Raises:
         TypeError: A value has the wrong type or a container is not a mapping.
-        ValueError: A field is missing, blank, not finite or out of its domain.
+        ValueError: A field is missing, blank, not finite or out of its
+            domain, a segment id repeats, or a segment does not hold exactly
+            one case per role.
     """
     segments = _field(result, "segments", "result")
     if not isinstance(segments, list) or not segments:
         raise ValueError("segments must be a nonempty list")
+    g = validate.positive("g", _field(result, "g", "result"))
     checks = []
+    seen = set()
     for segment in segments:
         sid = _field(segment, "id", "segment")
-        if not isinstance(sid, str) or not sid.strip():
+        if not isinstance(sid, str):
+            raise TypeError(f"segment id must be text, got {type(sid).__name__}")
+        if not sid.strip():
             raise ValueError("segment id must be nonblank text")
+        if sid in seen:
+            raise ValueError(f"segment id {sid!r} is repeated")
+        seen.add(sid)
         weight = _field(segment, "weight", sid)
-        w = {k: validate.finite(k, _field(weight, k, f"{sid} weight"))
-             for k in ("mass_kg_m", "buoyancy_n_m", "submerged_weight_n_m")}
-        g = validate.positive("g_m_s2", _field(weight, "g_m_s2", f"{sid} weight"))
-        diameter = validate.positive(
-            "hydrodynamic_diameter_m", _field(weight, "hydrodynamic_diameter_m", f"{sid} weight"))
-        rho = validate.positive("water_density_kg_m3", _field(
-            _field(segment, "pipe", sid), "water_density_kg_m3", f"{sid} pipe"))
-        submerged = w["mass_kg_m"] * g - w["buoyancy_n_m"]
+        w = {k: validate.finite(k, _field(weight, k, f"{sid} weight")) for k in _WEIGHT_FIELDS}
+        pipe = _rebuilt_pipe(segment, sid)
+        built = weight_build_up(pipe, g=g)
+        diameter, rho = built.hydrodynamic_diameter_m, pipe.water_density_kg_m3
         checks.append(_check(f"{sid}: submerged weight = mass x g - buoyancy",
-                             w["submerged_weight_n_m"], submerged))
-        for case in _field(segment, "cases", sid):
-            inputs = Case(**_field(case, "inputs", "case"))
+                             w["submerged_weight_n_m"], w["mass_kg_m"] * w["g_m_s2"] - w["buoyancy_n_m"]))
+        checks += [_check(f"{sid}: {k} = weight build-up of pipe", w[k], getattr(built, k))
+                   for k in _WEIGHT_FIELDS]
+        cases = _field(segment, "cases", sid)
+        if not isinstance(cases, list) or len(cases) != 2:
+            raise ValueError(f"{sid} cases must be a list of exactly two cases")
+        if any(not isinstance(case, Mapping) for case in cases):
+            raise TypeError(f"{sid} cases must be mappings")
+        if {case.get("role") for case in cases} != _ROLES:
+            raise ValueError(f"{sid} cases must hold one extreme_wave and one extreme_current case")
+        for case in cases:
+            inputs = _rebuilt_case(case, sid)
+            if case["role"] != inputs.role:
+                raise ValueError(f"{sid} case role {case['role']!r} differs from its inputs")
             where = f"{sid}/{inputs.role}"
             phase = validate.finite("phase_rad", _field(case, "phase_rad", where))
             got = {k: validate.finite(k, _field(case, k, where)) for k in (
-                "unfactored_weight_n_m", "required_weight_n_m", "available_weight_n_m")}
-            utilization = _field(case, "utilization", where)
-            if utilization is not None:
-                utilization = validate.finite("utilization", utilization)
-            verdict = _field(case, "demand_pass", where)
-            if type(verdict) is not bool:
-                raise TypeError(f"demand_pass must be a bool, got {type(verdict).__name__}")
-            demand = _phase_demand(inputs, phase, diameter, rho)[0]
-            required = got["unfactored_weight_n_m"] * inputs.target_safety_factor
+                "unfactored_weight_n_m", "required_weight_n_m", "available_weight_n_m",
+                "drag_n_m", "inertia_n_m", "lift_n_m", "K", "R", "Fw", "period_s",
+                "gamma_st_requested")}
+            optional = {k: _optional_finite(k, _field(case, k, where))
+                        for k in ("utilization", "safety_factor", "M")}
+            flags = {k: _field(case, k, where) for k in ("demand_pass", "duplicate_current")}
+            for k, flag in flags.items():
+                if type(flag) is not bool:
+                    raise TypeError(f"{k} must be a bool, got {type(flag).__name__}")
+            application = _field(case, "reduction_application", where)
+            if inputs.phase_rad is not None:
+                checks.append(_check(f"{where}: phase = fixed input phase", phase, inputs.phase_rad))
+            else:
+                checks.append(_check(f"{where}: demand = maximum over phase",
+                                     got["unfactored_weight_n_m"],
+                                     _max_phase_demand(inputs, diameter, rho)[0]))
+            demand, _, drag, inertia, lift = _phase_demand(inputs, phase, diameter, rho)
+            unfactored = got["unfactored_weight_n_m"]
+            required = unfactored * inputs.target_safety_factor
             available = got["available_weight_n_m"]
+            K, M = dimensionless_ratios(inputs.wave_velocity_m_s, inputs.period_s,
+                                        inputs.current_m_s, diameter)
             checks += [
-                _check(f"{where}: demand at reported phase", got["unfactored_weight_n_m"], demand),
+                _check(f"{where}: demand at reported phase", unfactored, demand),
+                _check(f"{where}: drag at reported phase", got["drag_n_m"], drag),
+                _check(f"{where}: inertia at reported phase", got["inertia_n_m"], inertia),
+                _check(f"{where}: lift at reported phase", got["lift_n_m"], lift),
                 _check(f"{where}: required = demand x target safety factor",
                        got["required_weight_n_m"], required),
-                _check(f"{where}: available = segment submerged weight", available, submerged),
-                _check(f"{where}: utilization = required / available", utilization,
+                _check(f"{where}: available = segment submerged weight", available,
+                       built.submerged_weight_n_m),
+                _check(f"{where}: utilization = required / available", optional["utilization"],
                        got["required_weight_n_m"] / available if available > 0 else None),
-                _check(f"{where}: demand_pass = required within available", verdict,
+                _check(f"{where}: safety factor = available / demand", optional["safety_factor"],
+                       available / unfactored if unfactored > 0 else None),
+                _check(f"{where}: demand_pass = required within available", flags["demand_pass"],
                        available > 0 and within_limit(got["required_weight_n_m"], available)),
+                _check(f"{where}: K = wave velocity x period / diameter", got["K"], K),
+                _check(f"{where}: M = current / wave velocity", optional["M"], M),
+                _check(f"{where}: R = input R", got["R"], inputs.R),
+                _check(f"{where}: Fw = input Fw", got["Fw"], inputs.Fw),
+                _check(f"{where}: period = input period", got["period_s"], inputs.period_s),
+                _check(f"{where}: gamma_st recorded = input gamma_st",
+                       got["gamma_st_requested"], inputs.gamma_st),
+                _check(f"{where}: duplicate_current = input", flags["duplicate_current"],
+                       inputs.duplicate_current),
+                _check(f"{where}: reduction_application = input", application,
+                       inputs.reduction_application),
             ]
     return checks
 
@@ -159,11 +255,16 @@ def checked_e305_from_yaml(path: str | Path) -> dict:
 
     Raises:
         OSError, yaml.YAMLError: The file cannot be read or parsed.
-        TypeError, ValueError: As ``router`` and ``sanity_check_e305``, or a
-            check fails.
+        TypeError: The file or its ``on_bottom_stability_e305`` block is not
+            a mapping, or as ``router`` and ``sanity_check_e305``.
+        ValueError: The block is missing, as ``router`` and
+            ``sanity_check_e305``, or a check fails.
     """
     cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    params = copy.deepcopy(_field(cfg, BASENAME, str(path)))
+    block = _field(cfg, BASENAME, str(path))
+    if not isinstance(block, Mapping):
+        raise TypeError(f"{BASENAME} must be a mapping, got {type(block).__name__}")
+    params = copy.deepcopy(block)
     params.pop("outputs", None)
     ledger = e305_assumptions(params)
     result = router({BASENAME: params})[BASENAME + "_result"]

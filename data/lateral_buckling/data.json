@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "database": "lateral_buckling",
+  "units": {
+    "value": "1"
+  },
+  "records": [
+    {
+      "id": "hobbs-1984-t1-mode1-k1",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "1",
+      "coefficient": "k1",
+      "expression": null,
+      "value": 80.76
+    },
+    {
+      "id": "hobbs-1984-t1-mode1-k2",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "1",
+      "coefficient": "k2",
+      "expression": null,
+      "value": 6.391e-05
+    },
+    {
+      "id": "hobbs-1984-t1-mode1-k3",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "1",
+      "coefficient": "k3",
+      "expression": null,
+      "value": 0.5
+    },
+    {
+      "id": "hobbs-1984-t1-mode1-k4",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "1",
+      "coefficient": "k4",
+      "expression": null,
+      "value": 0.002407
+    },
+    {
+      "id": "hobbs-1984-t1-mode1-k5",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "1",
+      "coefficient": "k5",
+      "expression": null,
+      "value": 0.06938
+    },
+    {
+      "id": "hobbs-1984-t1-mode2-k1",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "2",
+      "coefficient": "k1",
+      "expression": "4 pi^2",
+      "value": 39.47842
+    },
+    {
+      "id": "hobbs-1984-t1-mode2-k2",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "2",
+      "coefficient": "k2",
+      "expression": null,
+      "value": 0.0001743
+    },
+    {
+      "id": "hobbs-1984-t1-mode2-k3",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "2",
+      "coefficient": "k3",
+      "expression": null,
+      "value": 1.0
+    },
+    {
+      "id": "hobbs-1984-t1-mode2-k4",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "2",
+      "coefficient": "k4",
+      "expression": null,
+      "value": 0.005532
+    },
+    {
+      "id": "hobbs-1984-t1-mode2-k5",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "2",
+      "coefficient": "k5",
+      "expression": null,
+      "value": 0.1088
+    },
+    {
+      "id": "hobbs-1984-t1-mode3-k1",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "3",
+      "coefficient": "k1",
+      "expression": null,
+      "value": 34.06
+    },
+    {
+      "id": "hobbs-1984-t1-mode3-k2",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "3",
+      "coefficient": "k2",
+      "expression": null,
+      "value": 0.0001668
+    },
+    {
+      "id": "hobbs-1984-t1-mode3-k3",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "3",
+      "coefficient": "k3",
+      "expression": null,
+      "value": 1.294
+    },
+    {
+      "id": "hobbs-1984-t1-mode3-k4",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "3",
+      "coefficient": "k4",
+      "expression": null,
+      "value": 0.01032
+    },
+    {
+      "id": "hobbs-1984-t1-mode3-k5",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "3",
+      "coefficient": "k5",
+      "expression": null,
+      "value": 0.1434
+    },
+    {
+      "id": "hobbs-1984-t1-mode4-k1",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "4",
+      "coefficient": "k1",
+      "expression": null,
+      "value": 28.2
+    },
+    {
+      "id": "hobbs-1984-t1-mode4-k2",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "4",
+      "coefficient": "k2",
+      "expression": null,
+      "value": 0.0002144
+    },
+    {
+      "id": "hobbs-1984-t1-mode4-k3",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "4",
+      "coefficient": "k3",
+      "expression": null,
+      "value": 1.608
+    },
+    {
+      "id": "hobbs-1984-t1-mode4-k4",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "4",
+      "coefficient": "k4",
+      "expression": null,
+      "value": 0.01047
+    },
+    {
+      "id": "hobbs-1984-t1-mode4-k5",
+      "status": "cited",
+      "citation_id": "hobbs-1984-table-1",
+      "mode": "4",
+      "coefficient": "k5",
+      "expression": null,
+      "value": 0.1483
+    }
+  ]
+}

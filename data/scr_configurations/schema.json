@@ -1,0 +1,709 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Steel catenary riser configurations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "scr_configurations"
+    },
+    "units": {
+      "const": {
+        "water_depth_m": "m",
+        "hang_off_declination_deg": "deg (OrcaFlex End A declination, vessel axes)",
+        "hang_off_angle_from_vertical_deg": "deg (180 minus declination, vessel axes)",
+        "line_length_m": "m",
+        "od_m": "m",
+        "riser_pipe_id_m": "m",
+        "flowline_id_m": "m",
+        "coating_thickness_m": "m",
+        "coating_density_kg_per_m3": "kg/m^3",
+        "steel_density_kg_per_m3": "kg/m^3",
+        "youngs_modulus_pa": "Pa",
+        "poisson_ratio": "-",
+        "smys_pa": "Pa",
+        "contents_density_kg_per_m3": "kg/m^3",
+        "contents_pressure_pa": "Pa",
+        "seawater_density_kg_per_m3": "kg/m^3",
+        "seabed_normal_stiffness_pa_per_m": "N/m/m^2",
+        "seabed_shear_stiffness_pa_per_m": "N/m/m^2",
+        "seabed_lateral_friction": "-",
+        "seabed_axial_friction": "-",
+        "wave_height_m": "m",
+        "wave_period_s": "s",
+        "current_reference_speed_m_per_s": "m/s",
+        "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
+        "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
+        "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
+        "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
+        "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
+        "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "host_type",
+          "top_termination",
+          "water_depth_m",
+          "hang_off_declination_deg",
+          "hang_off_angle_from_vertical_deg",
+          "line_length_m",
+          "od_m",
+          "riser_pipe_id_m",
+          "flowline_id_m",
+          "coating_thickness_m",
+          "coating_density_kg_per_m3",
+          "steel_density_kg_per_m3",
+          "youngs_modulus_pa",
+          "poisson_ratio",
+          "smys_pa",
+          "contents_density_kg_per_m3",
+          "contents_pressure_pa",
+          "seawater_density_kg_per_m3",
+          "seabed_normal_stiffness_pa_per_m",
+          "seabed_shear_stiffness_pa_per_m",
+          "seabed_lateral_friction",
+          "seabed_axial_friction",
+          "wave_type",
+          "wave_height_m",
+          "wave_period_s",
+          "current_reference_speed_m_per_s",
+          "current_profile",
+          "straked_section",
+          "flowline_section"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "host_type": {
+            "enum": [
+              "semisubmersible",
+              "spar",
+              "tlp",
+              "fpso"
+            ]
+          },
+          "top_termination": {
+            "enum": [
+              "flex_joint",
+              "tapered_stress_joint"
+            ]
+          },
+          "water_depth_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "hang_off_declination_deg": {
+            "type": "number",
+            "exclusiveMinimum": 90,
+            "maximum": 180
+          },
+          "hang_off_angle_from_vertical_deg": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 90
+          },
+          "line_length_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "od_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "riser_pipe_id_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "flowline_id_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "coating_thickness_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "coating_density_kg_per_m3": {
+            "$ref": "#/$defs/positive"
+          },
+          "steel_density_kg_per_m3": {
+            "$ref": "#/$defs/positive"
+          },
+          "youngs_modulus_pa": {
+            "$ref": "#/$defs/positive"
+          },
+          "poisson_ratio": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 0.5
+          },
+          "smys_pa": {
+            "$ref": "#/$defs/positive"
+          },
+          "contents_density_kg_per_m3": {
+            "$ref": "#/$defs/positive"
+          },
+          "contents_pressure_pa": {
+            "$ref": "#/$defs/positive"
+          },
+          "seawater_density_kg_per_m3": {
+            "$ref": "#/$defs/positive"
+          },
+          "seabed_normal_stiffness_pa_per_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "seabed_shear_stiffness_pa_per_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "seabed_lateral_friction": {
+            "type": "number",
+            "minimum": 0
+          },
+          "seabed_axial_friction": {
+            "type": "number",
+            "minimum": 0
+          },
+          "wave_type": {
+            "enum": [
+              "dean_stream",
+              "airy",
+              "stokes_5th"
+            ]
+          },
+          "wave_height_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "wave_period_s": {
+            "$ref": "#/$defs/positive"
+          },
+          "current_reference_speed_m_per_s": {
+            "$ref": "#/$defs/positive"
+          },
+          "current_profile": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "flex_joint_stiffness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "source_name",
+              "angle_deg",
+              "moment_n_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "source_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "angle_deg": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "moment_n_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "normal_drag": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reynolds_number_calculation",
+              "kinematic_viscosity_m2_per_s",
+              "line_type_cdn",
+              "reynolds_table"
+            ],
+            "properties": {
+              "reynolds_number_calculation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kinematic_viscosity_m2_per_s": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "line_type_cdn": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line_type",
+                    "cdn"
+                  ],
+                  "properties": {
+                    "line_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cdn": {
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "reynolds_table": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_name",
+                  "reynolds_number",
+                  "cdn"
+                ],
+                "properties": {
+                  "source_name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reynolds_number": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "cdn": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "flex_joint_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "target_segment_length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "target_segment_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "stress_joint": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "target_segment_length_m",
+              "source_name",
+              "arc_length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "target_segment_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "source_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "arc_length_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "od_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "$ref": "#/$defs/positive"
+                }
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "straked_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_type",
+              "start_arc_length_m",
+              "length_m",
+              "od_m",
+              "id_m",
+              "coating_name",
+              "coating_layers",
+              "cdn",
+              "cdz"
+            ],
+            "properties": {
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "start_arc_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "coating_layers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "thickness_m",
+                    "density_kg_per_m3"
+                  ],
+                  "properties": {
+                    "thickness_m": {
+                      "$ref": "#/$defs/positive"
+                    },
+                    "density_kg_per_m3": {
+                      "$ref": "#/$defs/positive"
+                    }
+                  }
+                }
+              },
+              "cdn": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cdz": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "flowline_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m",
+              "coating_density_kg_per_m3"
+            ],
+            "properties": {
+              "end": {
+                "const": "B"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "coating_density_kg_per_m3": {
+                "$ref": "#/$defs/positive"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "standard_values",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}
