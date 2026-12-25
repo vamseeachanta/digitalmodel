@@ -39,6 +39,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |
 | 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |
 | 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |
+| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -64,6 +65,7 @@ Table 1. Register revision history.
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/lateral_pile/data.json` | json | 18 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
