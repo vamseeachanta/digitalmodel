@@ -23,8 +23,11 @@ set to ``None`` and the solver's static solution must supply it.
 
 ``modular_case`` writes a flex-joint row as a bare-pipe case spec that
 ``digitalmodel.parametrics.case_spec_orcaflex.to_modular_spec`` takes (OrcaFlex
-units: m, te, kN, kPa): one section of the riser pipe over the cited line
-length, steel section plus coating mass, the row's seabed and regular wave,
+units: m, te, kN, kPa): the row's End A flex-joint section
+(``flex_joint_section``: length, target segment length, OD and bore; bare
+steel, as the source ``Flexjoint`` line type has no coating), then one section
+of the riser pipe, steel section plus coating mass, over the rest of the cited
+line length, the row's seabed and regular wave,
 and the row's flex-joint moment-angle table at End A
 (``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
 ``bending_stiffness_table``, as the source line's End A names its
@@ -33,11 +36,13 @@ The layout (vessel and end positions, azimuths, End B declination, segment
 length, added-mass coefficient, wave heading, time step) is caller input,
 because the catalogue holds none of it. With the layout of example
 ``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples`` the
-writer gives that example's line type, line and environment.
+writer gives that example's riser pipe line type, End B and environment; the
+example has no flex-joint section.
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the
-Reynolds-number drag table (``normal_drag``),
+site soil, cited parametric ranges, and in the modular writer the source
+line's straked and flowline sections, the Reynolds-number drag table
+(``normal_drag``),
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -60,7 +65,8 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
                "wave_heading_deg", "time_step_s")
 
 MODULAR_CASE_NOT_ESTABLISHED = (
-    "the source line's other sections and line types (strakes, flex-joint section) are not carried",
+    "the source line's other sections and line types (strakes, flowline) are not carried; "
+    "the riser pipe line type runs from the flex joint to End B",
     "the Reynolds-number normal drag table, strakes and current are not carried",
     "vessel motions and the source's vessel trim are not carried",
     "static equilibrium and dynamics are not run (no OrcaFlex licence)",
@@ -210,6 +216,12 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     _positive("time_step_s", layout["time_step_s"])
     lt = line_type(row)
     name = "riser_pipe"
+    section = row["flex_joint_section"]
+    if section["coating_thickness_m"] != 0:
+        raise ValueError(f"row {row_id!r} has a coated flex-joint section: its coating density is not held")
+    flex_od, flex_bore = section["od_m"], section["id_m"]
+    flex_area = math.pi / 4.0 * (flex_od**2 - flex_bore**2)
+    e = row["youngs_modulus_pa"]
     flex = row["flex_joint_stiffness"]
     if flex["end"] != "A":
         raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
@@ -220,8 +232,9 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         "basis": {
             "status": "synthetic",
             "statement": (f"bare-pipe simplification of data/scr_configurations row {row['id']} "
-                          f"({_source(row)}): one section of the riser pipe over the cited line "
-                          "length with the row's End A flex-joint table, without the drag table, "
+                          f"({_source(row)}): the row's End A flex-joint section and flex-joint table, then "
+                          "one section of the riser pipe over the rest of the cited line length, "
+                          "without strakes, the drag table, "
                           "current or vessel motions; "
                           "the layout is caller input, not a design"),
         },
@@ -243,14 +256,30 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                 "end_b": {"type": "anchor", "position_m": list(layout["end_b_position_m"]),
                           "azimuth_deg": layout["end_b_azimuth_deg"],
                           "declination_deg": layout["end_b_declination_deg"]},
-                "sections": [{"line_type": name, "length_m": row["line_length_m"],
-                              "segment_length_m": segment}],
+                "sections": [
+                    {"line_type": "flex_joint", "length_m": section["length_m"],
+                     "segment_length_m": section["target_segment_length_m"]},
+                    {"line_type": name, "length_m": row["line_length_m"] - section["length_m"],
+                     "segment_length_m": segment},
+                ],
                 "contents": {"density_te_m3": row["contents_density_kg_per_m3"] / 1000.0,
                              "pressure_kpa": row["contents_pressure_pa"] / 1000.0},
                 "statics_method": "Catenary",
             }],
         },
         "line_types": [{
+            "name": "flex_joint",
+            "description": (f"{row['id']} flex-joint section ({section['line_type']}), bare steel"),
+            "outer_diameter_m": flex_od,
+            "inner_diameter_m": flex_bore,
+            "mass_per_length_te_m": row["steel_density_kg_per_m3"] * flex_area / 1000.0,
+            "bending_stiffness_kn_m2": e * math.pi / 64.0 * (flex_od**4 - flex_bore**4) / 1000.0,
+            "axial_stiffness_kn": e * flex_area / 1000.0,
+            "poisson_ratio": row["poisson_ratio"],
+            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "seabed_lateral_friction": row["seabed_lateral_friction"],
+            "seabed_axial_friction": row["seabed_axial_friction"],
+        }, {
             "name": name,
             "description": f"{row['id']} riser pipe, steel section plus coating mass",
             "outer_diameter_m": lt["outer_diameter_m"],

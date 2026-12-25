@@ -159,6 +159,13 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             )
         if has_joint:
             _check_stress_joint(row["stress_joint"], row)
+        has_flex_section = "flex_joint_section" in row
+        if (row["top_termination"] == "flex_joint") != has_flex_section:
+            raise CatalogueValidationError(
+                "a flex-joint row, and only such a row, carries flex_joint_section"
+            )
+        if has_flex_section:
+            _check_flex_joint_section(row["flex_joint_section"], row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -193,6 +200,20 @@ def _check_stress_joint(joint: dict[str, Any], row: dict[str, Any]) -> None:
         raise CatalogueValidationError("stress joint: OD must exceed the bore along the profile")
     if not math.isclose(ods[-1], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
         raise CatalogueValidationError("stress joint: profile must end at the riser pipe OD")
+
+
+def _check_flex_joint_section(section: dict[str, Any], row: dict[str, Any]) -> None:
+    """End A flex-joint section: finite, bore under OD, OD the riser pipe OD, shorter than the line."""
+    values = [section[k] for k in ("length_m", "target_segment_length_m", "od_m", "id_m",
+                                   "coating_thickness_m")]
+    if not all(math.isfinite(v) for v in values):
+        raise CatalogueValidationError("flex-joint section: values must be finite")
+    if section["id_m"] >= section["od_m"]:
+        raise CatalogueValidationError("flex-joint section: ID must be less than OD")
+    if not math.isclose(section["od_m"], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("flex-joint section: OD must equal the riser pipe OD")
+    if section["length_m"] >= row["line_length_m"]:
+        raise CatalogueValidationError("flex-joint section: must be shorter than the line")
 
 
 def _check_normal_drag(drag: dict[str, Any]) -> None:
@@ -508,6 +529,8 @@ def load_scr_configurations(
     """Load steel catenary riser configuration rows from a catalogue directory (#7289).
 
     A ``tapered_stress_joint`` row carries ``stress_joint``, its End A section
-    and OD profile; ``_check_stress_joint`` gives the checks applied.
+    and OD profile; ``_check_stress_joint`` gives the checks applied. A
+    ``flex_joint`` row carries ``flex_joint_section``, its first section at
+    End A; ``_check_flex_joint_section`` gives the checks applied.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)
