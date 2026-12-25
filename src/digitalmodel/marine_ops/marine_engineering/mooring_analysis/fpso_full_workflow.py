@@ -171,11 +171,18 @@ class FPSOMooringFullWorkflow:
         }
 
     EMPIRICAL_SCREENING = "empirical screening, certification not specified"
-    PLACEHOLDER_PROPERTY = "placeholder, not a certified property"
-    PLACEHOLDER_VERDICT = (
-        "screening placeholder: chain MBL, EA and weight come from the empirical "
-        "formula and are not certified properties, so min_safety_factor is not "
-        "a pass or fail result"
+    # Published source of each formula property (#4363); the chain itself has
+    # no certificate, so the safety factor is a screening result.
+    PROPERTY_SOURCES = {
+        "mbl": "DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1 break load, c d^2 (44 - 0.08 d) kN",
+        "ea": 'Orcina OrcaFlex help "Chain": 101.0 d^2 kN stud link, 85.4 d^2 kN studless',
+        "weight": 'Orcina OrcaFlex help "Chain" (Ramnas data): 0.0219 d^2 kg/m stud link, '
+                  "0.0199 d^2 kg/m studless",
+    }
+    SCREENING_VERDICT = (
+        "screening result: chain MBL, EA and weight come from published generic "
+        "formulas (chain_property_status) for a chain of unspecified "
+        "certification, so min_safety_factor is not a pass or fail result"
     )
 
     def _chain_properties(self, mooring: dict) -> ChainProperties:
@@ -433,11 +440,8 @@ class FPSOMooringFullWorkflow:
             },
         }
         if cfg["mooring"].get("chain_source") == "empirical_screening":
-            # The formula chain's MBL, EA and weight are not certified values
-            # (#4354 review: about 321 kN MBL for R4 120 mm), so the safety
-            # factor is reported as a screening placeholder.
-            result["chain_property_status"] = {
-                key: self.PLACEHOLDER_PROPERTY for key in ("mbl", "ea", "weight")
-            }
-            result["summary"]["verdict"] = self.PLACEHOLDER_VERDICT
+            # The formula chain's MBL, EA and weight are generic published
+            # formulas, not certified values for a named chain (#4363).
+            result["chain_property_status"] = dict(self.PROPERTY_SOURCES)
+            result["summary"]["verdict"] = self.SCREENING_VERDICT
         return json_safe(result)
