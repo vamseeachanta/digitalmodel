@@ -54,9 +54,15 @@ flag 1 in the source files). Its Tp edges run from 1 to 30 s because the record
 holds two hours at WPPE 1.96 s and two at 25.0 and 28.57 s; the table records
 them as counted. ``build_dotwa_cape_naturaliste_record`` rebuilds it.
 
-Not established here (#7313): a long-term scatter from the NDBC archive
-(NDBC was not reachable from the cloud runs),
-wave direction distributions (the held hourly file keeps no ``MWD`` column),
+A five-year NDBC row, ``ndbc-44008-2019-2023``, comes from the historical
+stdmet files of buoy 44008, 2019 to 2023. Its hourly extract is held in
+``data/wave_scatter/series`` and was built by
+``scripts/data/ndbc_stdmet_wave_hourly.py`` (the record with WVHT and DPD
+nearest each top of hour within 30 minutes; this rule reproduces the held 2023
+extract hour by hour). ``build_ndbc_44008_multiyear_record`` rebuilds it.
+
+Not established here (#7313): NDBC 44008 years before 2019,
+wave direction distributions (the held hourly files keep no ``MWD`` column),
 tropical cyclone extremes off North West Cape (the 2.9-year Exmouth record
 does not establish return-period values),
 and the regional metocean schema of #7308-#7312.
