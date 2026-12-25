@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umbilicals module analysis: cross-section build-up and pressure screen</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Umbilicals module analysis: cross-section build-up and pressure screen</h1><p>Mass, signed weight and outer diameter of a straight umbilical section, and burst and collapse differentials against supplied limits; draft for technical review</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic section of four steel tubes and two thermoplastic hoses in a 100.000 mm core, one armour layer and a sheath, <code>size_umbilical</code> gives an outer diameter of 120.000 mm, a mass of 21.3242 kg/m and a weight in water of 95.435 N/m with g = 9.80665 m/s² and water of 1025 kg/m³ [H, S]. At 1000 m the external pressure is 10.0518 MPa; the steel tubes at 30 MPa internal give a burst differential of 19.9482 MPa, a utilisation of 0.3990 of the supplied 50 MPa limit [H, S]. Every value matches the hand calculation of section 5 to a relative tolerance of 1e-12 [T].</p><p>The overall pressure status is NOT_EVALUATED: the hoses have no supplied collapse limit, and API 17E clause mapping is not implemented, so no case can reach PASS. The code review fixed one defect (F1: a bool was accepted as a quantity) and records four open findings in section 8. This report covers <code>umbilical_sizing</code>; <code>chemical_flow</code>, <code>lay_analysis</code>, <code>cable_cases</code> and <code>umbilical_catalogue</code> are listed for follow-up reports.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7870: public API inventory, a synthetic six-element section and a pressure screen at 1000 m checked by hand, depth and sheath sweeps, fix F1 (a bool or a non-number is refused as a quantity; True had passed as 1 Pa, 1 m or a unit fraction) and open findings F2 to F5.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <a href="../../../../src/digitalmodel/subsea/umbilicals/__init__.py">src/digitalmodel/subsea/umbilicals</a> models subsea umbilicals: cross-section build-up and pressure screening (<a href="../../../../src/digitalmodel/subsea/umbilicals/umbilical_sizing.py">umbilical_sizing</a>), chemical injection hydraulics (<a href="../../../../src/digitalmodel/subsea/umbilicals/chemical_flow.py">chemical_flow</a>) and static lay catenaries (<a href="../../../../src/digitalmodel/subsea/umbilicals/lay_analysis.py">lay_analysis</a>) [S]. The catalogue and power-cable case generators of #7296 are outside <code>__all__</code>. The scope here is the straight-element cross-section and the burst and collapse differential screen.</p>
+<h2 id="s3">3. Input basis</h2>
+<table><thead><tr><th>Element</th><th>Kind</th><th>Count</th><th>OD [mm]</th><th>ID [mm]</th><th>Wall ρ [kg/m³]</th><th>Contents ρ [kg/m³]</th><th>Burst limit [MPa]</th><th>Collapse limit [MPa]</th></tr></thead><tbody><tr><td>hp</td><td>steel_tube</td><td>4</td><td>20.000</td><td>16.000</td><td>8000</td><td>1000</td><td>50.0</td><td>20.0</td></tr><tr><td>lp</td><td>thermoplastic_hose</td><td>2</td><td>30.000</td><td>20.000</td><td>1200</td><td>1000</td><td>20.0</td><td>none</td></tr></tbody></table><p class="caption">Table 2. Functional elements; all values synthetic [H].</p><table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Core envelope diameter</td><td>100.000</td><td>mm</td><td>[H]</td></tr><tr><td>Filler density</td><td>950.000</td><td>kg/m³</td><td>[H]</td></tr><tr><td>Armour thickness</td><td>4.000</td><td>mm</td><td>[H]</td></tr><tr><td>Armour density; occupied fraction</td><td>8000; 0.8</td><td>kg/m³; -</td><td>[H]</td></tr><tr><td>Sheath thickness</td><td>6.000</td><td>mm</td><td>[H]</td></tr><tr><td>Sheath density</td><td>950.000</td><td>kg/m³</td><td>[H]</td></tr><tr><td>Water density</td><td>1025.000</td><td>kg/m³</td><td>[H]</td></tr><tr><td>Gravity</td><td>9.80665</td><td>m/s²</td><td>[G]</td></tr><tr><td>Water depth</td><td>1000.000</td><td>m</td><td>[H]</td></tr><tr><td>Internal gauge pressure hp; lp</td><td>30.0; 5.0</td><td>MPa</td><td>[H]</td></tr></tbody></table><p class="caption">Table 3. Section, environment and pressure inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>Circle geometry: A = πD²/4 and a wall annulus π(D<sub>o</sub>² − D<sub>i</sub>²)/4. Filler area = core area − Σ n πD<sub>o</sub>²/4. Mass per length m = Σ ρA over filler, element walls and contents, and each layer at its occupied fraction; a layer of thickness t takes the diameter from D to D + 2t. Weight in air m g; weight in water (m − ρ<sub>w</sub> π OD²/4) g with a sealed sheath (Archimedes). External gauge pressure ρ<sub>w</sub> g h. Burst demand max(p<sub>i</sub> − p<sub>e</sub>, 0), collapse demand max(p<sub>e</sub> − p<sub>i</sub>, 0), each divided by its supplied limit; a missing limit gives NOT_EVALUATED [S, O].</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/umbilicals/umbilical_sizing.py">umbilical_sizing</a></td><td><code>QualifiedLimit [line 58]<br>CheckResult [line 74]<br>FunctionalElement [line 112]<br>RadialBuildLayer [line 145]<br>UmbilicalSection [line 169]<br>SizingResult [line 189]<br>size_umbilical(section, water_density, gravity) [line 202]<br>ElementPressureResult [line 254]<br>PressureResult [line 263]<br>PressureResult.status() [line 271]<br>check_pressure(elements, internal_pressures, water_depth, water_density, gravity) [line 280]</code></td><td>m, kg/m³, Pa, m/s² → m, m², kg/m, N/m, Pa; status per check</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/umbilicals/chemical_flow.py">chemical_flow</a></td><td><code>ChemicalFluid [line 80]<br>UmbilicalTube [line 102]<br>UmbilicalTube.bore_area() [line 124]<br>mean_velocity(flow_rate, tube) [line 129]<br>reynolds_number(flow_rate, tube, fluid) [line 136]<br>friction_factor(reynolds) [line 142]<br>friction_pressure_drop(flow_rate, tube, fluid) [line 156]<br>static_pressure(fluid, vertical_drop) [line 166]<br>DeliveryResult [line 176]<br>DeliveryResult.is_feasible() [line 191]<br>check_delivery(flow_rate, tube, fluid, available_pressure, injection_pressure, vertical_drop) [line 204]</code></td><td>m, m³/s, kg/m³, Pa·s, Pa → m/s, -, Pa (inventory only)</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/umbilicals/lay_analysis.py">lay_analysis</a></td><td><code>LayCase [line 52]<br>LayResult [line 68]<br>analyze_lay(case) [line 113]</code></td><td>m, N/m, N → m, N (inventory only)</td></tr></tbody></table><p class="caption">Table 4. Public functions and classes, read from source.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>Areas (π factored out). Core 0.1²/4 = 0.0025π m². Elements 4 × 0.02²/4 + 2 × 0.03²/4 = 0.00085π m². Filler 0.00165π = 5.183628e-03 m² [H].</p><p>Mass (π factored out). Filler 0.00165 × 950 = 1.5675π. Steel tubes 4 × (0.000144 × 8000 + 0.000256 × 1000)/4 = 1.408π. Hoses 2 × (0.0005 × 1200 + 0.0004 × 1000)/4 = 0.5π. Armour, 100.000 to 108.000 mm: 0.001664/4 × 8000 × 0.8 = 2.6624π. Sheath, 108.000 to 120.000 mm: 0.002736/4 × 950 = 0.6498π. Total 6.7877π = 21.3242 kg/m [H].</p><p>Displaced water 0.12²/4 × 1025 = 3.69π kg/m; net 3.0977π kg/m; weight in water 3.0977π × 9.80665 = 95.435 N/m; weight in air 209.119 N/m [H].</p><p>Pressure at 1000 m: 1025 × 9.80665 × 1000 = 10051816.25 Pa. Steel tubes: burst 30 000 000 − 10051816.25 = 19948183.75 Pa, / 50 MPa = 0.398964; collapse demand 0. Hoses: burst 0; collapse 5051816.25 Pa with no supplied limit, so NOT_EVALUATED [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><a href="../../../../tests/reporting/test_umbilicals_module_report.py">tests/reporting/test_umbilicals_module_report.py</a> asserts the section 5 values from closed forms written with numbers, checks the depth sweep against ρ<sub>w</sub> g h, and rebuilds the report byte for byte with a manifest check [T]. <a href="../../../../tests/subsea/umbilicals/test_umbilical_sizing.py">tests/subsea/umbilicals/test_umbilical_sizing.py</a> holds the module's own hand checks, and <a href="../../../../tests/subsea/umbilicals/test_umbilical_sizing_review_7870.py">tests/subsea/umbilicals/test_umbilical_sizing_review_7870.py</a> holds fix F1. The comparator class is closed-form hand calculation; no measured or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Depth [m]</th><th>p_e [MPa]</th><th>hp burst demand [MPa]</th><th>hp burst utilisation</th><th>hp collapse demand [MPa]</th><th>lp collapse demand [MPa]</th><th>lp collapse</th><th>Overall</th></tr></thead><tbody><tr><td>0</td><td>0.0000</td><td>30.0000</td><td>0.6000</td><td>0.0000</td><td>0.0000</td><td>NOT_EVALUATED</td><td>NOT_EVALUATED</td></tr><tr><td>500</td><td>5.0259</td><td>24.9741</td><td>0.4995</td><td>0.0000</td><td>0.0259</td><td>NOT_EVALUATED</td><td>NOT_EVALUATED</td></tr><tr><td>1000</td><td>10.0518</td><td>19.9482</td><td>0.3990</td><td>0.0000</td><td>5.0518</td><td>NOT_EVALUATED</td><td>NOT_EVALUATED</td></tr><tr><td>2000</td><td>20.1036</td><td>9.8964</td><td>0.1979</td><td>0.0000</td><td>15.1036</td><td>NOT_EVALUATED</td><td>NOT_EVALUATED</td></tr><tr><td>3000</td><td>30.1554</td><td>0.0000</td><td>0.0000</td><td>0.1554</td><td>25.1554</td><td>NOT_EVALUATED</td><td>NOT_EVALUATED</td></tr></tbody></table><p class="caption">Table 5. Depth sweep at the worked internal pressures.</p><table><thead><tr><th>Sheath [mm]</th><th>OD [mm]</th><th>Mass [kg/m]</th><th>Weight in air [N/m]</th><th>Weight in water [N/m]</th></tr></thead><tbody><tr><td>4.000</td><td>116.000</td><td>20.6198</td><td>202.212</td><td>95.981</td></tr><tr><td>6.000</td><td>120.000</td><td>21.3242</td><td>209.119</td><td>95.435</td></tr><tr><td>8.000</td><td>124.000</td><td>22.0524</td><td>216.260</td><td>94.872</td></tr><tr><td>10.000</td><td>128.000</td><td>22.8045</td><td>223.636</td><td>94.289</td></tr></tbody></table><p class="caption">Table 6. Sheath thickness sweep, other inputs as the worked example.</p><p>Displayed values are rounded; results.json keeps 13 significant digits.</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<ul><li><b>F1, fixed.</b> The shared input guard used <code>math.isfinite</code> only, so a bool passed as a number: <code>QualifiedLimit(True, ...)</code> was a 1 Pa allowable, <code>water_depth=True</code> was 1 m and an occupied fraction of True was unity. A string raised TypeError instead of ValueError. Bools and non-numbers now raise ValueError; refused in this run: True, &#x27;5&#x27; [S, T].</li><li><b>F2, open.</b> Internal pressures must be nonnegative gauge values, so a line below atmospheric pressure (drained or under vacuum) cannot be screened for collapse. Whether to admit gauge values down to −1 atm is a decision on intended use.</li><li><b>F3, open.</b> Packing returns NOT_EVALUATED always: only the area balance is checked, so a set of elements that fits by area may not fit as circles in the core.</li><li><b>F4, open.</b> The armour void is sealed and massless and the sheath is sealed, so the weight in water applies to an intact section only. A flooded armour annulus is NOT_EVALUATED.</li><li><b>F5, open.</b> <code>standard_qualification</code> is NOT_EVALUATED in every result: no API 17E / ISO 13628-5 clause is implemented, and every limit is a caller input [S].</li><li>NOT_EVALUATED: helical lay length and lay angle, ovality, tolerances, temperature and ageing allowances, axial and bending loads, crush, fatigue and any code acceptance check.</li></ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 needs a decision on the pressure datum. F3 could be closed with a circle-packing check against the core envelope. Follow-up reports are recommended for <code>chemical_flow</code> (Darcy-Weisbach delivery), <code>lay_analysis</code> (static catenary lay) and the #7296 catalogue and cable-case generators.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[H] Synthetic inputs and the arithmetic of section 5.</li><li>[G] <a href="https://physics.nist.gov/cgi-bin/cuu/Value?gn">NIST, standard acceleration of gravity</a>, 9.80665 m/s² (exact).</li><li>[O] <a href="https://openstax.org/books/university-physics-volume-1/pages/14-4-archimedes-principle-and-buoyancy">OpenStax, University Physics Volume 1 (2016), sections 14.1 and 14.4</a>, the basis cited by the module.</li><li>[S] Module source; digests below.</li><li>[T] The test files named in section 6.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/umbilicals/__init__.py">src/digitalmodel/subsea/umbilicals/__init__.py</a>; SHA-256: <code>d0aa2ba7c8acb13467a1f63dc88dee5c81036c1953d36930ff9da9cd6cc6344c</code></li><li><a href="../../../../src/digitalmodel/subsea/umbilicals/umbilical_sizing.py">src/digitalmodel/subsea/umbilicals/umbilical_sizing.py</a>; SHA-256: <code>7cf501b918cfc5f6146213f24ab7cf59523909ba9d6bdfffddff04e88ad6af1f</code></li><li><a href="../../../../src/digitalmodel/subsea/umbilicals/chemical_flow.py">src/digitalmodel/subsea/umbilicals/chemical_flow.py</a>; SHA-256: <code>f98ff6d0101379dad49687516f0ad8160636adbbb21f7060ed0df914b1059c66</code></li><li><a href="../../../../src/digitalmodel/subsea/umbilicals/lay_analysis.py">src/digitalmodel/subsea/umbilicals/lay_analysis.py</a>; SHA-256: <code>71ecacd0b32b36759c0b132bd24ce941c7b57ebdcd601dbd0aa4d4da9f0699e9</code></li><li><a href="../../../../tests/subsea/umbilicals/test_umbilical_sizing.py">tests/subsea/umbilicals/test_umbilical_sizing.py</a>; SHA-256: <code>70ff264ed9c0cd1c7e81f2b7a45ed1b6a9bf6b96fb18b0bcecd6cd9407fd1fae</code></li><li><a href="../../../../tests/subsea/umbilicals/test_umbilical_sizing_review_7870.py">tests/subsea/umbilicals/test_umbilical_sizing_review_7870.py</a>; SHA-256: <code>d2cba38405c20d9d4b22233e387a69c77a65aa1c86f24733ae2e50d306be9afd</code></li><li><a href="../../../../tests/reporting/test_umbilicals_module_report.py">tests/reporting/test_umbilicals_module_report.py</a>; SHA-256: <code>5705a253d1111653880e7767e20f032c114be746006aef6c791b6db548ac3fcb</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;depth_sweep&quot;: [
+    {
+      &quot;elements&quot;: {
+        &quot;hp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 50000000.0,
+            &quot;demand_Pa&quot;: 30000000.0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.6
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          }
+        },
+        &quot;lp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 5000000.0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.25
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: null,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;NOT_EVALUATED&quot;,
+            &quot;utilisation&quot;: null
+          }
+        }
+      },
+      &quot;external_pressure_Pa&quot;: 0.0,
+      &quot;status&quot;: &quot;NOT_EVALUATED&quot;
+    },
+    {
+      &quot;elements&quot;: {
+        &quot;hp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 50000000.0,
+            &quot;demand_Pa&quot;: 24974091.875,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.4994818375
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          }
+        },
+        &quot;lp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: null,
+            &quot;demand_Pa&quot;: 25908.125,
+            &quot;status&quot;: &quot;NOT_EVALUATED&quot;,
+            &quot;utilisation&quot;: null
+          }
+        }
+      },
+      &quot;external_pressure_Pa&quot;: 5025908.125,
+      &quot;status&quot;: &quot;NOT_EVALUATED&quot;
+    },
+    {
+      &quot;elements&quot;: {
+        &quot;hp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 50000000.0,
+            &quot;demand_Pa&quot;: 19948183.75,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.398963675
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          }
+        },
+        &quot;lp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: null,
+            &quot;demand_Pa&quot;: 5051816.25,
+            &quot;status&quot;: &quot;NOT_EVALUATED&quot;,
+            &quot;utilisation&quot;: null
+          }
+        }
+      },
+      &quot;external_pressure_Pa&quot;: 10051816.25,
+      &quot;status&quot;: &quot;NOT_EVALUATED&quot;
+    },
+    {
+      &quot;elements&quot;: {
+        &quot;hp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 50000000.0,
+            &quot;demand_Pa&quot;: 9896367.5,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.19792735
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          }
+        },
+        &quot;lp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: null,
+            &quot;demand_Pa&quot;: 15103632.5,
+            &quot;status&quot;: &quot;NOT_EVALUATED&quot;,
+            &quot;utilisation&quot;: null
+          }
+        }
+      },
+      &quot;external_pressure_Pa&quot;: 20103632.5,
+      &quot;status&quot;: &quot;NOT_EVALUATED&quot;
+    },
+    {
+      &quot;elements&quot;: {
+        &quot;hp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 50000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 155448.75,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0077724375
+          }
+        },
+        &quot;lp&quot;: {
+          &quot;burst&quot;: {
+            &quot;allowable_Pa&quot;: 20000000.0,
+            &quot;demand_Pa&quot;: 0,
+            &quot;status&quot;: &quot;PASS&quot;,
+            &quot;utilisation&quot;: 0.0
+          },
+          &quot;collapse&quot;: {
+            &quot;allowable_Pa&quot;: null,
+            &quot;demand_Pa&quot;: 25155448.75,
+            &quot;status&quot;: &quot;NOT_EVALUATED&quot;,
+            &quot;utilisation&quot;: null
+          }
+        }
+      },
+      &quot;external_pressure_Pa&quot;: 30155448.75,
+      &quot;status&quot;: &quot;NOT_EVALUATED&quot;
+    }
+  ],
+  &quot;f1_refused_limit_values&quot;: [
+    &quot;True&quot;,
+    &quot;&#x27;5&#x27;&quot;
+  ],
+  &quot;inputs&quot;: {
+    &quot;armour&quot;: {
+      &quot;density&quot;: 8000.0,
+      &quot;material_fraction&quot;: 0.8,
+      &quot;thickness&quot;: 0.004
+    },
+    &quot;core_diameter&quot;: 0.1,
+    &quot;elements&quot;: [
+      {
+        &quot;burst_limit_Pa&quot;: 50000000.0,
+        &quot;collapse_limit_Pa&quot;: 20000000.0,
+        &quot;contents_density&quot;: 1000.0,
+        &quot;count&quot;: 4,
+        &quot;inner_diameter&quot;: 0.016,
+        &quot;kind&quot;: &quot;steel_tube&quot;,
+        &quot;name&quot;: &quot;hp&quot;,
+        &quot;outer_diameter&quot;: 0.02,
+        &quot;wall_density&quot;: 8000.0
+      },
+      {
+        &quot;burst_limit_Pa&quot;: 20000000.0,
+        &quot;collapse_limit_Pa&quot;: null,
+        &quot;contents_density&quot;: 1000.0,
+        &quot;count&quot;: 2,
+        &quot;inner_diameter&quot;: 0.02,
+        &quot;kind&quot;: &quot;thermoplastic_hose&quot;,
+        &quot;name&quot;: &quot;lp&quot;,
+        &quot;outer_diameter&quot;: 0.03,
+        &quot;wall_density&quot;: 1200.0
+      }
+    ],
+    &quot;filler_density&quot;: 950.0,
+    &quot;gravity&quot;: 9.80665,
+    &quot;internal_pressures_Pa&quot;: {
+      &quot;hp&quot;: 30000000.0,
+      &quot;lp&quot;: 5000000.0
+    },
+    &quot;sheath&quot;: {
+      &quot;density&quot;: 950.0,
+      &quot;material_fraction&quot;: 1.0,
+      &quot;thickness&quot;: 0.006
+    },
+    &quot;sweep_depth_m&quot;: [
+      0.0,
+      500.0,
+      1000.0,
+      2000.0,
+      3000.0
+    ],
+    &quot;sweep_sheath_m&quot;: [
+      0.004,
+      0.006,
+      0.008,
+      0.01
+    ],
+    &quot;water_density&quot;: 1025.0,
+    &quot;water_depth&quot;: 1000.0
+  },
+  &quot;pressure&quot;: {
+    &quot;elements&quot;: {
+      &quot;hp&quot;: {
+        &quot;burst&quot;: {
+          &quot;allowable_Pa&quot;: 50000000.0,
+          &quot;demand_Pa&quot;: 19948183.75,
+          &quot;status&quot;: &quot;PASS&quot;,
+          &quot;utilisation&quot;: 0.398963675
+        },
+        &quot;collapse&quot;: {
+          &quot;allowable_Pa&quot;: 20000000.0,
+          &quot;demand_Pa&quot;: 0,
+          &quot;status&quot;: &quot;PASS&quot;,
+          &quot;utilisation&quot;: 0.0
+        }
+      },
+      &quot;lp&quot;: {
+        &quot;burst&quot;: {
+          &quot;allowable_Pa&quot;: 20000000.0,
+          &quot;demand_Pa&quot;: 0,
+          &quot;status&quot;: &quot;PASS&quot;,
+          &quot;utilisation&quot;: 0.0
+        },
+        &quot;collapse&quot;: {
+          &quot;allowable_Pa&quot;: null,
+          &quot;demand_Pa&quot;: 5051816.25,
+          &quot;status&quot;: &quot;NOT_EVALUATED&quot;,
+          &quot;utilisation&quot;: null
+        }
+      }
+    },
+    &quot;external_pressure_Pa&quot;: 10051816.25,
+    &quot;status&quot;: &quot;NOT_EVALUATED&quot;
+  },
+  &quot;sheath_sweep&quot;: [
+    {
+      &quot;element_count&quot;: 6,
+      &quot;filler_area_m2&quot;: 0.005183627878423,
+      &quot;mass_kg_m&quot;: 20.61984338184,
+      &quot;outer_diameter_m&quot;: 0.116,
+      &quot;packing_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;standard_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;weight_in_air_N_m&quot;: 202.2115871005,
+      &quot;weight_in_water_N_m&quot;: 95.9807996424
+    },
+    {
+      &quot;element_count&quot;: 6,
+      &quot;filler_area_m2&quot;: 0.005183627878423,
+      &quot;mass_kg_m&quot;: 21.32418845477,
+      &quot;outer_diameter_m&quot;: 0.12,
+      &quot;packing_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;standard_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;weight_in_air_N_m&quot;: 209.11885271,
+      &quot;weight_in_water_N_m&quot;: 95.43548919954
+    },
+    {
+      &quot;element_count&quot;: 6,
+      &quot;filler_area_m2&quot;: 0.005183627878423,
+      &quot;mass_kg_m&quot;: 22.05240963187,
+      &quot;outer_diameter_m&quot;: 0.124,
+      &quot;packing_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;standard_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;weight_in_air_N_m&quot;: 216.2602629164,
+      &quot;weight_in_water_N_m&quot;: 94.87169365693
+    },
+    {
+      &quot;element_count&quot;: 6,
+      &quot;filler_area_m2&quot;: 0.005183627878423,
+      &quot;mass_kg_m&quot;: 22.80450691314,
+      &quot;outer_diameter_m&quot;: 0.128,
+      &quot;packing_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;standard_status&quot;: &quot;NOT_EVALUATED&quot;,
+      &quot;weight_in_air_N_m&quot;: 223.6358177198,
+      &quot;weight_in_water_N_m&quot;: 94.28941301456
+    }
+  ],
+  &quot;sizing&quot;: {
+    &quot;element_count&quot;: 6,
+    &quot;filler_area_m2&quot;: 0.005183627878423,
+    &quot;mass_kg_m&quot;: 21.32418845477,
+    &quot;outer_diameter_m&quot;: 0.12,
+    &quot;packing_status&quot;: &quot;NOT_EVALUATED&quot;,
+    &quot;standard_status&quot;: &quot;NOT_EVALUATED&quot;,
+    &quot;weight_in_air_N_m&quot;: 209.11885271,
+    &quot;weight_in_water_N_m&quot;: 95.43548919954
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7870: public API inventory, a synthetic six-element section and a pressure screen at 1000 m checked by hand, depth and sheath sweeps, fix F1 (a bool or a non-number is refused as a quantity; True had passed as 1 Pa, 1 m or a unit fraction) and open findings F2 to F5.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "depth_sweep": [
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 30000000.0,
+            "status": "PASS",
+            "utilisation": 0.6
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 5000000.0,
+            "status": "PASS",
+            "utilisation": 0.25
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 0,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 0.0,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 24974091.875,
+            "status": "PASS",
+            "utilisation": 0.4994818375
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 25908.125,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 5025908.125,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 19948183.75,
+            "status": "PASS",
+            "utilisation": 0.398963675
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 5051816.25,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 10051816.25,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 9896367.5,
+            "status": "PASS",
+            "utilisation": 0.19792735
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 15103632.5,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 20103632.5,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 155448.75,
+            "status": "PASS",
+            "utilisation": 0.0077724375
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 25155448.75,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 30155448.75,
+      "status": "NOT_EVALUATED"
+    }
+  ],
+  "f1_refused_limit_values": [
+    "True",
+    "'5'"
+  ],
+  "inputs": {
+    "armour": {
+      "density": 8000.0,
+      "material_fraction": 0.8,
+      "thickness": 0.004
+    },
+    "core_diameter": 0.1,
+    "elements": [
+      {
+        "burst_limit_Pa": 50000000.0,
+        "collapse_limit_Pa": 20000000.0,
+        "contents_density": 1000.0,
+        "count": 4,
+        "inner_diameter": 0.016,
+        "kind": "steel_tube",
+        "name": "hp",
+        "outer_diameter": 0.02,
+        "wall_density": 8000.0
+      },
+      {
+        "burst_limit_Pa": 20000000.0,
+        "collapse_limit_Pa": null,
+        "contents_density": 1000.0,
+        "count": 2,
+        "inner_diameter": 0.02,
+        "kind": "thermoplastic_hose",
+        "name": "lp",
+        "outer_diameter": 0.03,
+        "wall_density": 1200.0
+      }
+    ],
+    "filler_density": 950.0,
+    "gravity": 9.80665,
+    "internal_pressures_Pa": {
+      "hp": 30000000.0,
+      "lp": 5000000.0
+    },
+    "sheath": {
+      "density": 950.0,
+      "material_fraction": 1.0,
+      "thickness": 0.006
+    },
+    "sweep_depth_m": [
+      0.0,
+      500.0,
+      1000.0,
+      2000.0,
+      3000.0
+    ],
+    "sweep_sheath_m": [
+      0.004,
+      0.006,
+      0.008,
+      0.01
+    ],
+    "water_density": 1025.0,
+    "water_depth": 1000.0
+  },
+  "pressure": {
+    "elements": {
+      "hp": {
+        "burst": {
+          "allowable_Pa": 50000000.0,
+          "demand_Pa": 19948183.75,
+          "status": "PASS",
+          "utilisation": 0.398963675
+        },
+        "collapse": {
+          "allowable_Pa": 20000000.0,
+          "demand_Pa": 0,
+          "status": "PASS",
+          "utilisation": 0.0
+        }
+      },
+      "lp": {
+        "burst": {
+          "allowable_Pa": 20000000.0,
+          "demand_Pa": 0,
+          "status": "PASS",
+          "utilisation": 0.0
+        },
+        "collapse": {
+          "allowable_Pa": null,
+          "demand_Pa": 5051816.25,
+          "status": "NOT_EVALUATED",
+          "utilisation": null
+        }
+      }
+    },
+    "external_pressure_Pa": 10051816.25,
+    "status": "NOT_EVALUATED"
+  },
+  "sheath_sweep": [
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 20.61984338184,
+      "outer_diameter_m": 0.116,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 202.2115871005,
+      "weight_in_water_N_m": 95.9807996424
+    },
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 21.32418845477,
+      "outer_diameter_m": 0.12,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 209.11885271,
+      "weight_in_water_N_m": 95.43548919954
+    },
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 22.05240963187,
+      "outer_diameter_m": 0.124,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 216.2602629164,
+      "weight_in_water_N_m": 94.87169365693
+    },
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 22.80450691314,
+      "outer_diameter_m": 0.128,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 223.6358177198,
+      "weight_in_water_N_m": 94.28941301456
+    }
+  ],
+  "sizing": {
+    "element_count": 6,
+    "filler_area_m2": 0.005183627878423,
+    "mass_kg_m": 21.32418845477,
+    "outer_diameter_m": 0.12,
+    "packing_status": "NOT_EVALUATED",
+    "standard_status": "NOT_EVALUATED",
+    "weight_in_air_N_m": 209.11885271,
+    "weight_in_water_N_m": 95.43548919954
+  }
+}
+</script>
+</main></body></html>

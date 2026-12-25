@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from numbers import Real
 from dataclasses import dataclass
 from typing import Literal
 
@@ -45,6 +46,9 @@ Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 
 
 def _number(name: str, value: float, *, positive: bool = False) -> None:
+    # A bool is an int subclass: True would pass as 1 Pa, 1 m or unity (#7870 F1).
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be finite and a real number")
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
         raise ValueError(f"{name} must be finite and {bound}")

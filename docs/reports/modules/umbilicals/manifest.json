@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "d003c74f89db0d9cf8cbf9c9ad8fc142b4d47ddf1f047336289d979dd9004b08",
+    "changes.json": "9202f463b5c40431641bdd20c5bc72c8882374de72e2732f36f94b22e10952cd",
+    "index.html": "8f7b0a7e70cd12a98e02cec77ac2dc8a3d4ba03b9d8ccf7a420c5e84a76e959b",
+    "results.json": "8918102234c76ce693bdd3d0d477d0fa73501bad29dab5a8617468f3975b6d5a"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_umbilicals_module_report.py",
+  "generator_sha256": "b9756f57477114bc502ac9a44ea947a8a10e18181632c63edd4ce0938a991b4d",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "448fe47ba203c4b3e537975cae1a7bad2574a06f",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/subsea/umbilicals/__init__.py": "d0aa2ba7c8acb13467a1f63dc88dee5c81036c1953d36930ff9da9cd6cc6344c",
+    "src/digitalmodel/subsea/umbilicals/chemical_flow.py": "f98ff6d0101379dad49687516f0ad8160636adbbb21f7060ed0df914b1059c66",
+    "src/digitalmodel/subsea/umbilicals/lay_analysis.py": "71ecacd0b32b36759c0b132bd24ce941c7b57ebdcd601dbd0aa4d4da9f0699e9",
+    "src/digitalmodel/subsea/umbilicals/umbilical_sizing.py": "7cf501b918cfc5f6146213f24ab7cf59523909ba9d6bdfffddff04e88ad6af1f",
+    "tests/reporting/test_umbilicals_module_report.py": "5705a253d1111653880e7767e20f032c114be746006aef6c791b6db548ac3fcb",
+    "tests/subsea/umbilicals/test_umbilical_sizing.py": "70ff264ed9c0cd1c7e81f2b7a45ed1b6a9bf6b96fb18b0bcecd6cd9407fd1fae",
+    "tests/subsea/umbilicals/test_umbilical_sizing_review_7870.py": "d2cba38405c20d9d4b22233e387a69c77a65aa1c86f24733ae2e50d306be9afd"
+  }
+}
