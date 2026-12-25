@@ -105,10 +105,15 @@ def bend_geometry(
     Returns ``bends`` (vertex index, deflection angle, tangent length, arc
     length), ``straight_lengths_m`` per leg after the tangents are trimmed,
     ``minimum_straight_m`` and the bent centreline ``length_m``. Raises when
-    the tangents of two bends overlap on a leg or a vertex reverses the line.
+    the tangents of two bends overlap on a leg or a vertex reverses the line,
+    and when a vertex has other than three finite coordinates.
     """
     radius = _number("bend_radius_m", bend_radius_m, positive=True)
     points = [tuple(float(c) for c in v) for v in vertices]
+    if any(len(p) != 3 for p in points):
+        raise ValueError("vertices must have three coordinates")
+    if not all(math.isfinite(c) for p in points for c in p):
+        raise ValueError("vertex coordinates must be finite")
     if len(points) < 2:
         raise ValueError("a centreline needs at least two vertices")
     legs = [math.dist(p, q) for p, q in zip(points, points[1:])]
