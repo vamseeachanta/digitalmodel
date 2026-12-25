@@ -312,6 +312,15 @@
       "draft": 120.0,
       "steel_mass_t": 3000.0
     },
+    "standardization": {
+      "cumulative_units": 400.0,
+      "discount_components": [
+        "substructure",
+        "installation",
+        "development"
+      ],
+      "discount_fraction": 0.1
+    },
     "sweep": [
       {
         "changes": [
@@ -637,6 +646,44 @@
       "topside_mass_t": 2280.0,
       "total_mass_t": 16202.213612385382,
       "waterplane_area_m2": 446.69520543229874
+    }
+  },
+  "standardization": {
+    "capex_both": {
+      "array_cable": 200.0,
+      "development": 180.0,
+      "export_cable": 300.0,
+      "installation": 364.5,
+      "mooring": 300.0,
+      "substructure": 729.0,
+      "turbine": 1500.0
+    },
+    "capex_both_total_per_kw": 3573.5,
+    "capex_learning": {
+      "array_cable": 200.0,
+      "development": 200.0,
+      "export_cable": 300.0,
+      "installation": 405.0,
+      "mooring": 300.0,
+      "substructure": 810.0,
+      "turbine": 1500.0
+    },
+    "f31_boolean_units": "ValueError: cumulative_units must be a number, not a boolean: True",
+    "f31_infinite_units": "ValueError: cumulative_units must be finite, got inf",
+    "f31_nan_units": "ValueError: cumulative_units must be finite, got nan",
+    "f32_boolean_rate": "ValidationError: Value error, learning_rate must be a number, not a boolean: True",
+    "f32_infinite_reference": "ValidationError: Input should be a finite number",
+    "f33_repeated_component": "ValidationError: Value error, CAPEX component(s) named more than once: ['substructure']",
+    "factor": 0.81,
+    "lcoe_both": 117.14451516006217,
+    "lcoe_learning": 120.38490502521138,
+    "learning_curve": {
+      "components": [
+        "substructure",
+        "installation"
+      ],
+      "learning_rate": 0.9,
+      "reference_units": 100.0
     }
   },
   "sweep": {
