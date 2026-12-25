@@ -967,6 +967,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
@@ -997,6 +998,14 @@ docs/reports/abstracted-hulls/*
 # make fast-check output
 .fast-gate/
 
+# materials module report (#7119)
+!/docs/reports/modules/materials/
+/docs/reports/modules/materials/*
+!/docs/reports/modules/materials/README.md
+!/docs/reports/modules/materials/index.html
+!/docs/reports/modules/materials/changes.json
+!/docs/reports/modules/materials/results.json
+!/docs/reports/modules/materials/manifest.json
 # production_engineering module report (#7109)
 !/docs/reports/modules/production_engineering/
 /docs/reports/modules/production_engineering/*
