@@ -312,3 +312,65 @@ def test_wrong_pi_value_fails_oracle():
 def test_report_records_revision_e_and_f15():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F15, fixed (revision E).</b>" in page and "<code>pi_diagnostics</code>" in page
+
+
+# Revision F: test quality credits written from the criteria of section 4,
+# independent of the module's constants.
+MIN_HOURS = {"flowing": 4.0, "gas_lift": 8.0, "esp": 6.0, "rod_pump": 12.0}
+
+
+def quality_hand(f):
+    points = 25.0 if f["duration_hours"] >= MIN_HOURS[f["well_type"]] else 0.0
+    start, end = f.get("rate_start_bopd"), f.get("rate_end_bopd")
+    if start is None or end is None:
+        points += 15.0
+    else:
+        variation = abs(end - start) / ((start + end) / 2)
+        points += 30.0 if variation <= 0.05 else 15.0 if variation <= 0.10 else 0.0
+    static = f.get("static_wellhead_pressure_psi")
+    if static is not None:
+        drawdown = (static - f["flowing_wellhead_pressure_psi"]) / static
+        points += 20.0 if drawdown >= 0.05 else 0.0
+    points += 15.0 if f["separator_pressure_psi"] < 0.8 * f["flowing_wellhead_pressure_psi"] else 0.0
+    if f["well_type"] != "gas_lift":
+        points += 10.0
+    else:
+        a, b = f["gas_lift_rate_start_mscfd"], f["gas_lift_rate_end_mscfd"]
+        points += 10.0 if abs(b - a) / ((a + b) / 2) <= 0.10 else 0.0
+    return points
+
+
+def assert_quality_oracle(quality):
+    expected = [(100.0, "Green"), (65.0, "Amber"), (25.0, "Red")]
+    assert [(c["score"], c["confidence"]) for c in quality["cases"]] == expected
+    for case in quality["cases"]:
+        assert case["score"] == quality_hand(case["fields"])
+    assert quality["cases"][0]["flags"] == []
+    assert quality["cases"][1]["flags"] == ["pressure_drawdown_low"]
+    assert set(quality["cases"][2]["flags"]) == {
+        "test_duration_short", "rate_unstable", "no_static_pressure",
+        "separator_back_pressure_high"}
+    assert len(quality["refusals"]) == 4
+    assert "static_wellhead_pressure_psi must be positive" in quality["refusals"]["static WHP 0 psi (F16)"]
+
+
+def test_committed_quality_scores_match_hand_credits(results):
+    assert_quality_oracle(results["quality"])
+
+
+def test_api_replay_quality_scores_match_hand_credits():
+    assert_quality_oracle(builder().calculate()["quality"])
+
+
+def test_wrong_quality_value_fails_oracle():
+    data = builder().calculate()["quality"]
+    data["cases"][1]["score"] = 70.0
+    with pytest.raises(AssertionError):
+        assert_quality_oracle(data)
+
+
+def test_report_records_revision_f_and_f16_f17():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F16, fixed (revision F).</b>", "<b>F17, fixed (revision F).</b>",
+                   "<b>F18, open (revision F).</b>", "Table 3d.", "Table 4e.", "Table 4f."):
+        assert marker in page
