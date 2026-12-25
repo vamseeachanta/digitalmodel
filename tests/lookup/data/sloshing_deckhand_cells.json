@@ -1,0 +1,208 @@
+{
+ "note": "Outputs of the Deckhand MCP tool tank_sloshing_period (a port of digitalmodel.hydrodynamics.sloshing.api650_convective_period), called at upright-cylinder table nodes with H = h.",
+ "endpoint": "https://www.aceengineer.com/api/mcp",
+ "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "retrieved_utc": "2026-12-23T21:15Z",
+ "cells": [
+  {
+   "inputs": {
+    "D": 1.0,
+    "h": 0.1
+   },
+   "tool_args": {
+    "tank_diameter_m": 1.0,
+    "liquid_height_m": 0.1
+   },
+   "convective_period_s": 1.7529936053062303,
+   "sloshing_period_coefficient_ks": 0.9738853362812391,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 1 m, is below the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048.",
+    "Check the unit of liquid_height_m. It is read in m, and the value, read as 0.1 m, is below the ordinary range of 0.3 to 35 m (storage tank shells are seldom higher than 25 m). A height in feet must be multiplied by 0.3048."
+   ]
+  },
+  {
+   "inputs": {
+    "D": 1.0,
+    "h": 1.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 1.0,
+    "liquid_height_m": 1.0
+   },
+   "convective_period_s": 1.0410621115614787,
+   "sloshing_period_coefficient_ks": 0.5783678397563771,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 1 m, is below the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048."
+   ]
+  },
+  {
+   "inputs": {
+    "D": 1.0,
+    "h": 100.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 1.0,
+    "liquid_height_m": 100.0
+   },
+   "convective_period_s": 1.0404,
+   "sloshing_period_coefficient_ks": 0.578,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 1 m, is below the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048.",
+    "Check the unit of liquid_height_m. It is read in m, and the value, read as 100 m, is above the ordinary range of 0.3 to 35 m (storage tank shells are seldom higher than 25 m). A height in feet must be multiplied by 0.3048."
+   ]
+  },
+  {
+   "inputs": {
+    "D": 3.0,
+    "h": 0.5
+   },
+   "tool_args": {
+    "tank_diameter_m": 3.0,
+    "liquid_height_m": 0.5
+   },
+   "convective_period_s": 2.4376879018380846,
+   "sloshing_period_coefficient_ks": 0.7818887590702845,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 10.0,
+    "h": 5.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 10.0,
+    "liquid_height_m": 5.0
+   },
+   "convective_period_s": 3.374091580992038,
+   "sloshing_period_coefficient_ks": 0.5927674683296293,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 20.0,
+    "h": 10.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 20.0,
+    "liquid_height_m": 10.0
+   },
+   "convective_period_s": 4.7716860745278185,
+   "sloshing_period_coefficient_ks": 0.5927674683296293,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 30.0,
+    "h": 15.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 30.0,
+    "liquid_height_m": 15.0
+   },
+   "convective_period_s": 5.844098047668608,
+   "sloshing_period_coefficient_ks": 0.5927674683296293,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 50.0,
+    "h": 20.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 50.0,
+    "liquid_height_m": 20.0
+   },
+   "convective_period_s": 7.754863450898213,
+   "sloshing_period_coefficient_ks": 0.6092796148117597,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 75.0,
+    "h": 7.5
+   },
+   "tool_args": {
+    "tank_diameter_m": 75.0,
+    "liquid_height_m": 7.5
+   },
+   "convective_period_s": 15.18136994866867,
+   "sloshing_period_coefficient_ks": 0.9738853362812391,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 100.0,
+    "h": 30.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 100.0,
+    "liquid_height_m": 30.0
+   },
+   "convective_period_s": 11.618010889853682,
+   "sloshing_period_coefficient_ks": 0.6454450494363156,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "D": 150.0,
+    "h": 2.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 150.0,
+    "liquid_height_m": 2.0
+   },
+   "convective_period_s": 57.54755292185297,
+   "sloshing_period_coefficient_ks": 2.6104100111916844,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 150 m, is above the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048."
+   ]
+  },
+  {
+   "inputs": {
+    "D": 200.0,
+    "h": 0.1
+   },
+   "tool_args": {
+    "tank_diameter_m": 200.0,
+    "liquid_height_m": 0.1
+   },
+   "convective_period_s": 343.0099158093427,
+   "sloshing_period_coefficient_ks": 13.47470208238961,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 200 m, is above the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048.",
+    "Check the unit of liquid_height_m. It is read in m, and the value, read as 0.1 m, is below the ordinary range of 0.3 to 35 m (storage tank shells are seldom higher than 25 m). A height in feet must be multiplied by 0.3048."
+   ]
+  },
+  {
+   "inputs": {
+    "D": 200.0,
+    "h": 20.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 200.0,
+    "liquid_height_m": 20.0
+   },
+   "convective_period_s": 24.791073313773794,
+   "sloshing_period_coefficient_ks": 0.9738853362812391,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 200 m, is above the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048."
+   ]
+  },
+  {
+   "inputs": {
+    "D": 200.0,
+    "h": 100.0
+   },
+   "tool_args": {
+    "tank_diameter_m": 200.0,
+    "liquid_height_m": 100.0
+   },
+   "convective_period_s": 15.089396274815867,
+   "sloshing_period_coefficient_ks": 0.5927674683296293,
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 200 m, is above the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048.",
+    "Check the unit of liquid_height_m. It is read in m, and the value, read as 100 m, is above the ordinary range of 0.3 to 35 m (storage tank shells are seldom higher than 25 m). A height in feet must be multiplied by 0.3048."
+   ]
+  }
+ ]
+}

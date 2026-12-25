@@ -284,8 +284,11 @@ the values against closed-form volumes and extents.
 `digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
 STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a
 `CadGeometry` in metres, which `write_stl` and `write_gltf` export. The caller
-sets the chord deflection in metres and the angular deflection in radians,
-(0, pi]; triangles on reversed faces are flipped so every normal points out of
+sets the chord deflection in metres, at least 1e-7, and the angular deflection
+in radians, [1e-12, pi]; smaller values are refused because the kernel
+rejects them (Precision::Confusion and Precision::Angular). Only faces that
+bound a solid are meshed, so a free face or open shell in the same file is left
+out. Triangles on reversed faces are flipped so every normal points out of
 the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
 volume lies within 1% below the closed form, and a drilled box checks the hole
 wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
@@ -293,8 +296,12 @@ wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
 `digitalmodel.cad.step_volume.mesh_step_tetra` passes those outward
 triangles to gmsh (the `cfd` extra, GPL, free for commercial use) as one
 discrete surface, merges coincident nodes and fills the enclosed volume with
-linear tetrahedra, without the gmsh OpenCASCADE kernel. The tetrahedra must
-all have positive volume and sum to the facet volume within 1e-9 (relative).
+linear tetrahedra, without the gmsh OpenCASCADE kernel. Zero-area triangles
+that the tessellation leaves at a pole or apex (sphere, cone, domed head) are
+dropped first. The tetrahedra must all have positive volume and sum to the
+facet volume within 1e-9 (relative). All solids share one surface loop, so a
+closed internal cavity or a nested solid fails that check and is refused, and
+separate solids touching on an edge share its merged nodes.
 `write_c3d4_inp` writes the nodes and `*ELEMENT, TYPE=C3D4` cards only;
 material, section, boundary and step cards belong to the analysis deck. A
 synthetic box fills to 10 x 20 x 30 mm3 = 6.0e-6 m3, and, where `ccx` is

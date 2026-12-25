@@ -1,0 +1,22 @@
+# Drilling riser module report: tension chain, heave and riser travel
+
+The [module report](index.html) reviews `stackup`, `assembly`,
+`heave_response` and `motion_clearance` in `src/digitalmodel/drilling_riser`. It works the minimum
+slip-ring tension, the minimum top tension with one tensioner lost and the rig
+capacity check by hand and sweeps the mud weight (revision A). It works the
+heave period with risers, the stroke budget, riser travel at the tensioner and
+the deck clearance against downward heave by hand (revision B). It records
+three fixed defects (a negative failure count read PASS; a fractional failure
+count was truncated; a huge integer heave raised OverflowError) and four open
+findings. The other drilling_riser modules are not covered yet.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_drilling_riser_module_report.py --output-dir docs/reports/modules/drilling_riser
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_drilling_riser_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.

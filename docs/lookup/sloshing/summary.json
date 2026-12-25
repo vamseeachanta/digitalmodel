@@ -1,0 +1,479 @@
+{
+ "g_m_s2": 9.80665,
+ "modes": 4,
+ "cells_refined_total": 57143,
+ "cells_base_total": 1590,
+ "violations_total": 7276,
+ "build_seconds": {
+  "base": 0.010265799995977432,
+  "refined": 1.3500918000354432
+ },
+ "tables": {
+  "rectangular": {
+   "function": "digitalmodel.hydrodynamics.sloshing.rectangular_tank_periods",
+   "base": {
+    "axes": {
+     "L": 15,
+     "h": 19
+    },
+    "cells": 285,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "L": 125,
+     "h": 160
+    },
+    "axis_ranges": {
+     "L": [
+      1.0,
+      200.0
+     ],
+     "h": [
+      0.1,
+      100.0
+     ]
+    },
+    "cells": 20000,
+    "refine_passes": 4,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 20000,
+     "T1_s non-increasing in h": 19875,
+     "T2_s non-increasing in h": 19875,
+     "T3_s non-increasing in h": 19875,
+     "T4_s non-increasing in h": 19875,
+     "T1_s non-decreasing in L": 19840,
+     "T2_s non-decreasing in L": 19840,
+     "T3_s non-decreasing in L": 19840,
+     "T4_s non-decreasing in L": 19840,
+     "T1 > T2 > T3 > T4": 20000,
+     "T_n >= deep-water limit": 20000,
+     "T_n >= shallow-water limit": 20000,
+     "naval-architecture T1 = T1": 20000
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "file_bytes": {
+     "csv": 6271347,
+     "meta": 6992,
+     "parquet": 1469209
+    }
+   },
+   "timing": {
+    "points": 2000,
+    "lookup_us": 16.475149983307347,
+    "direct_call_us": 15.403950004838409,
+    "rel_error_T1_median": 7.702303646747362e-05,
+    "rel_error_T1_p99": 0.00033663574737158774,
+    "rel_error_T1_max": 0.00038427621240395376
+   }
+  },
+  "upright_cylinder": {
+   "function": "digitalmodel.hydrodynamics.sloshing.cylindrical_tank_periods",
+   "base": {
+    "axes": {
+     "D": 15,
+     "h": 19
+    },
+    "cells": 285,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "D": 127,
+     "h": 157
+    },
+    "axis_ranges": {
+     "D": [
+      1.0,
+      200.0
+     ],
+     "h": [
+      0.1,
+      100.0
+     ]
+    },
+    "cells": 19939,
+    "refine_passes": 4,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 19939,
+     "T1_s non-increasing in h": 19812,
+     "T2_s non-increasing in h": 19812,
+     "T3_s non-increasing in h": 19812,
+     "T4_s non-increasing in h": 19812,
+     "T1_s non-decreasing in D": 19782,
+     "T2_s non-decreasing in D": 19782,
+     "T3_s non-decreasing in D": 19782,
+     "T4_s non-decreasing in D": 19782,
+     "T1 > T2 > T3 > T4": 19939,
+     "T_n >= deep-water limit": 19939,
+     "T_n >= shallow-water limit": 19939,
+     "API 650 Tc / T1 in [0.99, 1.0]": 19939
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "file_bytes": {
+     "csv": 6629476,
+     "meta": 6999,
+     "parquet": 1557434
+    }
+   },
+   "timing": {
+    "points": 2000,
+    "lookup_us": 16.646500007482246,
+    "direct_call_us": 14.681750006275252,
+    "rel_error_T1_median": 7.379463125764012e-05,
+    "rel_error_T1_p99": 0.00026527004296151023,
+    "rel_error_T1_max": 0.00038569113601063577
+   }
+  },
+  "horizontal_cylinder": {
+   "function": "digitalmodel.hydrodynamics.sloshing.horizontal_cylinder_periods",
+   "base": {
+    "axes": {
+     "D": 68,
+     "fill": 15
+    },
+    "cells": 1020,
+    "violations": {
+     "T2_s non-increasing in fill": 476,
+     "T3_s non-increasing in fill": 476,
+     "T4_s non-increasing in fill": 476
+    }
+   },
+   "refined": {
+    "axes": {
+     "D": 68,
+     "fill": 253
+    },
+    "axis_ranges": {
+     "D": [
+      1.0,
+      200.0
+     ],
+     "fill": [
+      0.02,
+      0.98
+     ]
+    },
+    "cells": 17204,
+    "refine_passes": 6,
+    "refine_capped": false,
+    "checked": {
+     "no NaN": 17204,
+     "T1_s non-increasing in fill": 17136,
+     "T2_s non-increasing in fill": 17136,
+     "T3_s non-increasing in fill": 17136,
+     "T4_s non-increasing in fill": 17136,
+     "T1_s non-decreasing in D": 16951,
+     "T2_s non-decreasing in D": 16951,
+     "T3_s non-decreasing in D": 16951,
+     "T4_s non-decreasing in D": 16951,
+     "T1 > T2 > T3 > T4": 17204
+    },
+    "violations": {
+     "T2_s non-increasing in fill": 2380,
+     "T3_s non-increasing in fill": 2448,
+     "T4_s non-increasing in fill": 2448
+    },
+    "violating_cells": 2516,
+    "break_extent": {
+     "T2_s non-increasing in fill": {
+      "breaks": 2380,
+      "ranges": {
+       "D": [
+        1.0,
+        200.0
+       ],
+       "fill": [
+        0.02,
+        0.4875
+       ]
+      }
+     },
+     "T3_s non-increasing in fill": {
+      "breaks": 2448,
+      "ranges": {
+       "D": [
+        1.0,
+        200.0
+       ],
+       "fill": [
+        0.02,
+        0.5
+       ]
+      }
+     },
+     "T4_s non-increasing in fill": {
+      "breaks": 2448,
+      "ranges": {
+       "D": [
+        1.0,
+        200.0
+       ],
+       "fill": [
+        0.02,
+        0.5
+       ]
+      }
+     }
+    },
+    "file_bytes": {
+     "csv": 2229764,
+     "meta": 5756,
+     "parquet": 872854
+    }
+   },
+   "timing": {
+    "points": 2000,
+    "lookup_us": 15.858400001889095,
+    "direct_call_us": 3.126149997115135,
+    "rel_error_T1_median": 0.0001832916443528438,
+    "rel_error_T1_p99": 0.00029162628746415536,
+    "rel_error_T1_max": 0.0003003495522694607
+   }
+  }
+ },
+ "api650_over_T1_range": [
+  0.9950488014705936,
+  0.9953688359311074
+ ],
+ "deckhand": {
+  "source": "Outputs of the Deckhand MCP tool tank_sloshing_period (a port of digitalmodel.hydrodynamics.sloshing.api650_convective_period), called at upright-cylinder table nodes with H = h.",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T21:15Z",
+  "cells": [
+   {
+    "inputs": {
+     "D": 1.0,
+     "h": 0.1
+    },
+    "tool_Tc_s": 1.7529936053062303,
+    "table_Tc_s": 1.7529936053062303,
+    "table_T1_s": 1.7611978818119165,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 1.0,
+     "h": 1.0
+    },
+    "tool_Tc_s": 1.0410621115614787,
+    "table_Tc_s": 1.0410621115614787,
+    "table_T1_s": 1.04623912039794,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 1.0,
+     "h": 100.0
+    },
+    "tool_Tc_s": 1.0404,
+    "table_Tc_s": 1.0404,
+    "table_T1_s": 1.0455768586047047,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 3.0,
+     "h": 0.5
+    },
+    "tool_Tc_s": 2.4376879018380846,
+    "table_Tc_s": 2.4376879018380846,
+    "table_T1_s": 2.449197454995219,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 10.0,
+     "h": 5.0
+    },
+    "tool_Tc_s": 3.374091580992038,
+    "table_Tc_s": 3.374091580992038,
+    "table_T1_s": 3.390678127767899,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 20.0,
+     "h": 10.0
+    },
+    "tool_Tc_s": 4.7716860745278185,
+    "table_Tc_s": 4.7716860745278185,
+    "table_T1_s": 4.795142993931177,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 30.0,
+     "h": 15.0
+    },
+    "tool_Tc_s": 5.844098047668608,
+    "table_Tc_s": 5.844098047668608,
+    "table_T1_s": 5.872826789406518,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 50.0,
+     "h": 20.0
+    },
+    "tool_Tc_s": 7.754863450898213,
+    "table_Tc_s": 7.754863450898213,
+    "table_T1_s": 7.792671745885088,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 75.0,
+     "h": 7.5
+    },
+    "tool_Tc_s": 15.18136994866867,
+    "table_Tc_s": 15.18136994866867,
+    "table_T1_s": 15.25242106740463,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 100.0,
+     "h": 30.0
+    },
+    "tool_Tc_s": 11.618010889853682,
+    "table_Tc_s": 11.618010889853682,
+    "table_T1_s": 11.67397625495749,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 150.0,
+     "h": 2.0
+    },
+    "tool_Tc_s": 57.54755292185297,
+    "table_Tc_s": 57.54755292185297,
+    "table_T1_s": 57.81533486972224,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 200.0,
+     "h": 0.1
+    },
+    "tool_Tc_s": 343.0099158093427,
+    "table_Tc_s": 343.0099158093427,
+    "table_T1_s": 344.6058420027564,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 200.0,
+     "h": 20.0
+    },
+    "tool_Tc_s": 24.791073313773794,
+    "table_Tc_s": 24.791073313773794,
+    "table_T1_s": 24.907099304811798,
+    "rel_diff": 0.0
+   },
+   {
+    "inputs": {
+     "D": 200.0,
+     "h": 100.0
+    },
+    "tool_Tc_s": 15.089396274815867,
+    "table_Tc_s": 15.089396274815867,
+    "table_T1_s": 15.163573567021478,
+    "rel_diff": 0.0
+   }
+  ],
+  "max_rel_diff": 0.0
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 rectangle, mode 1",
+   "table": "rectangular",
+   "inputs": {
+    "L": 10.0,
+    "h": 5.0
+   },
+   "output": "T1_s",
+   "hand": 3.737867,
+   "table_value": 3.7378671005464237,
+   "rel_diff": 2.6899411785235376e-08
+  },
+  {
+   "cell": "H2 rectangle, mode 3 (n = 5)",
+   "table": "rectangular",
+   "inputs": {
+    "L": 10.0,
+    "h": 5.0
+   },
+   "output": "T3_s",
+   "hand": 1.600883,
+   "table_value": 1.6008832384640457,
+   "rel_diff": 1.4895782241488025e-07
+  },
+  {
+   "cell": "H3 rectangle, shallow",
+   "table": "rectangular",
+   "inputs": {
+    "L": 200.0,
+    "h": 0.1
+   },
+   "output": "T1_s",
+   "hand": 403.9242,
+   "table_value": 403.924161527534,
+   "rel_diff": 9.524674672595059e-08
+  },
+  {
+   "cell": "H4 upright cylinder, mode 1",
+   "table": "upright_cylinder",
+   "inputs": {
+    "D": 30.0,
+    "h": 15.0
+   },
+   "output": "T1_s",
+   "hand": 5.872827,
+   "table_value": 5.872826789406518,
+   "rel_diff": 3.5858962337611846e-08
+  },
+  {
+   "cell": "H5 upright cylinder, mode 4",
+   "table": "upright_cylinder",
+   "inputs": {
+    "D": 30.0,
+    "h": 15.0
+   },
+   "output": "T4_s",
+   "hand": 2.271228,
+   "table_value": 2.271228396157902,
+   "rel_diff": 1.7442454127828495e-07
+  },
+  {
+   "cell": "H6 API 650 Tc",
+   "table": "upright_cylinder",
+   "inputs": {
+    "D": 20.0,
+    "h": 10.0
+   },
+   "output": "Tc_api650_s",
+   "hand": 4.771686,
+   "table_value": 4.7716860745278185,
+   "rel_diff": 1.561876003223853e-08
+  },
+  {
+   "cell": "H7 horizontal cylinder, half fill",
+   "table": "horizontal_cylinder",
+   "inputs": {
+    "D": 2.0,
+    "fill": 0.5
+   },
+   "output": "T1_s",
+   "hand": 1.742925,
+   "table_value": 1.7429246003340737,
+   "rel_diff": 2.2930758716174016e-07
+  }
+ ]
+}
