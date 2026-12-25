@@ -1,0 +1,1 @@
+- Fatigue histogram re-binning and damage-preserving representative factor, `fatigue.histogram_rebin` (#7830).
