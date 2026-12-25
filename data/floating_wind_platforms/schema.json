@@ -84,7 +84,8 @@
           "builder": {
             "enum": [
               "iea15",
-              "oc4"
+              "oc4",
+              null
             ]
           },
           "water_depth_m": {
@@ -278,6 +279,7 @@
             "public_paper",
             "public_thesis",
             "public_agency_report",
+            "public_dataset",
             "own_design_basis",
             "synthetic_fixture"
           ]
