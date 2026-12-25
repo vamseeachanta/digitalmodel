@@ -167,6 +167,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_wind_energy_module_report.py": (
+        "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "
+        "not docs/api; tests/reporting/test_wind_energy_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_weather_window_module_report.py": (
         "renders the weather_window analysis under docs/reports/modules/weather_window, "
         "not docs/api; tests/reporting/test_weather_window_module_report.py verifies "

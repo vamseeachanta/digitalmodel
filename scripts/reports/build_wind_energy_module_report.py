@@ -86,8 +86,23 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
+def rounded(value):
+    """Round floats to 12 significant digits, so the last-bit platform spread does not reach the bytes."""
+    if isinstance(value, float):
+        return float(f"{value:.12g}")
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [rounded(v) for v in value]
+    return value
+
+
 def calculate():
-    """Call the public API on the synthetic inputs."""
+    """Call the public API on the synthetic inputs (floats to 12 significant digits)."""
+    return rounded(_calculate())
+
+
+def _calculate():
     from digitalmodel.wind_energy import atmosphere, resource
     from digitalmodel.wind_energy.power_curve import PowerCurve
 
@@ -187,7 +202,7 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic five-point turbine table (2000 kW, 80 m rotor) and a 10 m Weibull of k = 2, A = 8 m/s, the public API gives {c['aep_weibull_hub_mwh']:.1f} MWh per year with the Weibull applied unchanged at hub height; carried to the 80 m hub with a power-law exponent of 0.14 it gives {sweep[2]['aep_mwh']:.1f} MWh, and the exponent range 0.08 to 0.20 moves that from {100.0 * (sweep[0]['aep_mwh'] / sweep[2]['aep_mwh'] - 1.0):+.1f} % to {100.0 * (sweep[-1]['aep_mwh'] / sweep[2]['aep_mwh'] - 1.0):+.1f} % [H, S]. The shear exponent is a site input; the module does not supply one. Density, profiles, Weibull moments, sector counts, power, thrust and the series energy agree with the hand arithmetic of section 5 to a relative 1e-9 or better; the Weibull energy integral agrees with an adaptive quadrature to a relative 1e-5 [T].</p>
+<p>For a synthetic five-point turbine table (2000 kW, 80 m rotor) and a 10 m Weibull of k = 2, A = 8 m/s, the public API gives {c['aep_weibull_hub_mwh']:.1f} MWh per year with the Weibull applied unchanged at hub height; carried to the 80 m hub with a power-law exponent of 0.14 it gives {sweep[2]['aep_mwh']:.1f} MWh, and the exponent range 0.08 to 0.20 moves that from {100.0 * (sweep[0]['aep_mwh'] / sweep[2]['aep_mwh'] - 1.0):+.1f} % to {100.0 * (sweep[-1]['aep_mwh'] / sweep[2]['aep_mwh'] - 1.0):+.1f} % [H, S]. The shear exponent is a site input; the module does not supply one. Density, profiles, Weibull moments, sector counts, power, thrust and the series energy agree with the hand arithmetic of section 5 to a relative 1e-9 or better (results are stored to 12 significant digits); the Weibull energy integral agrees with an adaptive quadrature to a relative 1e-5 [T].</p>
 <p>The code review found two defects, now fixed: <code>air_density</code> returned NaN for a NaN temperature or pressure (and read True as 1 &deg;C), and <code>sector_index</code> put a NaN direction of an array into sector 4 of 12. Four further findings are recorded in section 8. The package's other nine modules are outside this report and are listed in section 9.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
@@ -295,6 +310,7 @@ def build(output_dir):
     data = calculate()
     data["aep_quadrature_mwh"] = quadrature_energy_mwh(data)
     data["aep_quadrature_relative_error"] = data["curve"]["aep_weibull_hub_mwh"] / data["aep_quadrature_mwh"] - 1.0
+    data = rounded({**data, "aep_quadrature_relative_error": float(f"{data['aep_quadrature_relative_error']:.2g}")})
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
