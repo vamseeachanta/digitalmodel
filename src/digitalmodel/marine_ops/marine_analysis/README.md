@@ -222,9 +222,12 @@ the current folder.
 Failures exit 1: hydro when the workbook cannot be read or its damping sheet
 has no frequency rows (no sample data is substituted); mooring when any of the
 three sheets cannot be read or gives no components. A wire or line row counts
-as a component only when one of its first three cells is a number, so units
-rows (in any units), footnotes and blank rows are skipped; a row whose first
-three cells are all text (for example "160 mm") is skipped too.
+as a component only when one of its first three cells is a number (a numeric
+cell or numeric text such as " 76 " or "1e3"). A date, a time, a TRUE/FALSE
+flag and NaN are not numbers, so units rows (in any units), text-only notes,
+date stamps, flags and blank rows are skipped; a row whose first three cells
+are all text (for example "160 mm") is skipped too. A note that starts with an
+integer ([1, "From catalogue"]) and text "inf" do count.
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx

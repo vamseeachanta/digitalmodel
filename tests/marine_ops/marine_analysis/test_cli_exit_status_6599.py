@@ -10,6 +10,7 @@ gives a nonzero exit status and, for hydro, writes no coefficients.
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 import subprocess
 import sys
@@ -346,6 +347,61 @@ def test_wire_rows_keep_numpy_and_nan_cells(tmp_path):
     assert df["Description"].tolist() == ["a", "b"]
     assert df["Empty"].isna().all()
 
+
+
+# Round-4 review: a date stamp or a TRUE/FALSE flag is not a number, even
+# when its column is all dates (datetime64) or all booleans.
+
+def test_wire_header_and_date_stamp_only_gives_0(tmp_path):
+    src = _sheet_book(tmp_path / "w.xlsx", WIRE_SHEET, [
+        WIRE_HEADER[:3], ["Revised:", dt.date(2026, 1, 5)]])
+    csv = tmp_path / "w.csv"
+    assert extract_mooring.extract_wire_database(src, str(csv), strict=True) == 0
+
+
+def test_line_header_and_date_alone_gives_0(tmp_path):
+    src = _sheet_book(tmp_path / "l.xlsx", LINE_SHEET, [
+        LINE_HEADER, [dt.datetime(2026, 1, 5, 9, 30)], [dt.date(2026, 2, 1)]])
+    csv = tmp_path / "l.csv"
+    assert extract_mooring.extract_line_database(src, str(csv), strict=True) == 0
+
+
+def test_wire_header_and_bool_flag_only_gives_0(tmp_path):
+    src = _sheet_book(tmp_path / "w.xlsx", WIRE_SHEET, [
+        WIRE_HEADER[:3], ["Checked", True], ["Approved", False]])
+    csv = tmp_path / "w.csv"
+    assert extract_mooring.extract_wire_database(src, str(csv), strict=True) == 0
+
+
+def test_mooring_wire_date_stamp_only_exits_1(tmp_path, capsys):
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW])
+    wb = openpyxl.load_workbook(src)
+    del wb[WIRE_SHEET]
+    w = wb.create_sheet(WIRE_SHEET)
+    w.append(WIRE_HEADER[:3])
+    w.append(["Revised:", dt.date(2026, 1, 5)])
+    wb.save(src)
+    assert _extract_mooring(src, tmp_path / "out") == 1
+    assert "[OK] Extraction complete!" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value, expected", [
+    (76, True), (np.int32(76), True), (25.3, True), (np.float32(2.5), True),
+    (" 76 ", True), ("1e3", True),
+    (float("nan"), False), (None, False), (pd.NA, False), (pd.NaT, False),
+    (True, False), (np.bool_(False), False),
+    (pd.Timestamp("2026-01-05"), False), (dt.date(2026, 1, 5), False),
+    (dt.time(9, 30), False), (pd.Timedelta(0), False),
+    ("", False), ("  ", False), ("mm", False), ("nan", False), (1 + 2j, False),
+])
+def test_holds_number_cells(value, expected):
+    assert extract_mooring._holds_number(value) is expected
+
+
+def test_component_rows_on_zero_rows_and_one_column():
+    assert len(extract_mooring._component_rows(pd.DataFrame({"a": []}))) == 0
+    one = pd.DataFrame({"a": [np.int32(1), np.nan, "x"]})
+    assert extract_mooring._component_rows(one)["a"].tolist() == [1]
 
 # --- validate ------------------------------------------------------------
 

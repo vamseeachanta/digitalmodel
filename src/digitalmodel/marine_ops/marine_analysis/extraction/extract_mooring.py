@@ -15,8 +15,28 @@ Output:
     data/marine_engineering/mooring_components/*.csv
 """
 
-import pandas as pd
+import numbers
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+
+def _holds_number(value) -> bool:
+    """A real number or numeric text; a boolean, date or time is not a number."""
+    if isinstance(value, (bool, np.bool_)):
+        return False
+    if isinstance(value, numbers.Real):
+        return not pd.isna(value)
+    if isinstance(value, str):
+        return pd.notna(pd.to_numeric(value.strip() or None, errors='coerce'))
+    return False
+
+
+def _component_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows with a number in one of their first 3 cells."""
+    keep = df.iloc[:, 0:3].astype(object).apply(lambda col: col.map(_holds_number))
+    return df[keep.any(axis=1)].reset_index(drop=True)
 
 
 def extract_chain_database(excel_path: str, output_csv: str) -> int:
@@ -147,10 +167,10 @@ def extract_wire_database(excel_path: str, output_csv: str,
         )
 
         # A component row holds a number in one of its first 3 columns; a
-        # units row (in any units), a footnote or a blank row does not.
+        # units row (in any units), a footnote, a date stamp, a TRUE/FALSE
+        # flag or a blank row does not.
         # Unit text elsewhere in a data row ("76 mm") does not drop the row.
-        first3 = df.iloc[:, 0:3].apply(pd.to_numeric, errors='coerce')
-        df = df[first3.notna().any(axis=1)].reset_index(drop=True)
+        df = _component_rows(df)
 
         # Save to CSV with all columns
         df.to_csv(output_csv, index=False)
@@ -222,10 +242,10 @@ def extract_line_database(excel_path: str, output_csv: str,
         )
 
         # A component row holds a number in one of its first 3 columns; a
-        # units row (in any units), a footnote or a blank row does not.
+        # units row (in any units), a footnote, a date stamp, a TRUE/FALSE
+        # flag or a blank row does not.
         # Unit text elsewhere in a data row ("76 mm") does not drop the row.
-        first3 = df.iloc[:, 0:3].apply(pd.to_numeric, errors='coerce')
-        df = df[first3.notna().any(axis=1)].reset_index(drop=True)
+        df = _component_rows(df)
 
         # Save to CSV
         df.to_csv(output_csv, index=False)
