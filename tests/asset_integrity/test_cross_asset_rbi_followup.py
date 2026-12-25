@@ -2,7 +2,7 @@
 classes, strict consequence class and checked condition edges."""
 
 import math
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 
 import numpy as np
 import pandas as pd
@@ -54,10 +54,35 @@ def test_overrun_by_one_unit_is_refused():
 
 @pytest.mark.parametrize("budget, n_funded", [(170.0, 4), (169.999, 3), (np.int64(170), 4)])
 def test_full_example_budget_edges(budget, n_funded):
-    # 30 + 50 + 80 + 10 = 170; at 169.999 WT-1 (80) is skipped: 30 + 50 + 10 = 90.
+    # Rank order PL 30, BR 50, WT 80, VS 10: cumulative 30, 80, 160, 170.
+    # At 169.999 VS-1 (10) is skipped: 30 + 50 + 80 = 160.
     out = prioritize_backlog(_register(), budget=budget)
     assert out["funded"].sum() == n_funded
 
+
+
+@pytest.mark.parametrize(
+    "costs, budget, prec",
+    [([4, 12340], 12341, 4), ([0.04, 12345.6], 12345.61, 6), ([4, 12340], 12341, None)],
+)
+def test_budget_sum_ignores_caller_decimal_context(costs, budget, prec):
+    # PL-1 first. 12340 + 4 = 12344 > 12341 and 12345.6 + 0.04 = 12345.64
+    # > 12345.61, so BR-1 is refused; at prec 4 or 6 the sum rounds to fit.
+    with localcontext() as ctx:
+        if prec:
+            ctx.prec = prec
+        out = prioritize_backlog(_register().iloc[:2].assign(est_cost=costs), budget=budget)
+    assert list(out["funded"]) == [True, False]
+    assert out["cumulative_funded_cost"].tolist() == [costs[1], costs[1]]
+
+
+def test_budget_sum_wide_spread_exact_with_inexact_trapped():
+    # 1e20 + 1e-9 > 1e20: BR-1 refused, no rounding even at 28 digits.
+    with localcontext() as ctx:
+        ctx.traps[Inexact] = True
+        out = prioritize_backlog(_register().iloc[:2].assign(est_cost=[1e-9, 1e20]), budget=1e20)
+    assert list(out["funded"]) == [True, False]
+    assert out["cumulative_funded_cost"].tolist() == [1e20, 1e20]
 
 def test_random_two_decimal_pairs_fit_exactly():
     rng = np.random.default_rng(5948)

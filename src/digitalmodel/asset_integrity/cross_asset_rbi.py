@@ -28,7 +28,15 @@ import math
 import os
 import re
 import warnings
-from decimal import Decimal
+from decimal import (
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    ROUND_HALF_EVEN,
+    localcontext,
+)
 from typing import IO, Optional, Sequence, Union
 
 import numpy as np
@@ -59,8 +67,9 @@ DEFAULT_CONDITION_EDGES: tuple[float, float, float, float] = (7.0, 6.0, 5.0, 4.0
 def _checked_condition_edges(edges: Sequence[float]) -> tuple[float, ...]:
     """Four finite edges in [0, 9], strictly descending, or ValueError.
 
-    Empty, short or ascending edges would map every rating, even 0 (failed),
-    to PoF 1, so a bad value would hide high risk.
+    Empty edges mapped every rating, even 0 (failed), to PoF 1; short or
+    ascending edges gave some ratings too low a PoF category, so a bad value
+    would hide high risk.
     """
     if isinstance(edges, (str, bytes)):
         raise TypeError(f"condition_edges must be a sequence of numbers, got {edges!r}")
@@ -249,6 +258,19 @@ def _missing_text(value: object) -> bool:
         return False
 
 
+# Every float's shortest repr has at most 17 digits between 10**308 and
+# 10**-324, so a sum of floats spans fewer than 700 digits: 800 digits keep the
+# budget sums exact whatever decimal context the caller has set.
+_SUM_CONTEXT = Context(
+    prec=800,
+    rounding=ROUND_HALF_EVEN,
+    Emin=-999999,
+    Emax=999999,
+    traps=[InvalidOperation, DivisionByZero, Overflow],
+    flags=[],
+)
+
+
 def _exact(value: float) -> Decimal:
     """Decimal value of a float's shortest repr: 1.1 -> Decimal('1.1')."""
     return Decimal(repr(float(value)))
@@ -274,7 +296,8 @@ def prioritize_backlog(
     descending edges in [0, 9]. ``budget=None`` funds every row; costs and
     budget share one (caller-chosen) currency unit. The budget test sums the
     decimal values of the costs (shortest float repr), so costs 1.1 and 2.2
-    exactly fit a budget of 3.3.
+    exactly fit a budget of 3.3; the sums are exact (an 800-digit local
+    decimal context) whatever decimal context the caller has set.
 
     Non-empty ``age_edges`` / ``inspection_edges`` also need column
     ``age_yr`` / ``effective_inspections`` and step ``pof_category`` as in
@@ -341,13 +364,15 @@ def prioritize_backlog(
         .reset_index(drop=True)
     )
     # Exact decimal sums: in floats 1.1 + 2.2 is 3.3000000000000003 > 3.3.
+    # A local 800-digit context keeps them exact under any caller context.
     spent, funded, cumulative = Decimal(0), [], []
-    for cost in out["est_cost"]:
-        exact = _exact(cost)
-        fits = cap is None or spent + exact <= cap
-        spent += exact if fits else Decimal(0)
-        funded.append(fits)
-        cumulative.append(float(spent))
+    with localcontext(_SUM_CONTEXT):
+        for cost in out["est_cost"]:
+            exact = _exact(cost)
+            fits = cap is None or spent + exact <= cap
+            spent += exact if fits else Decimal(0)
+            funded.append(fits)
+            cumulative.append(float(spent))
     out["funded"] = funded
     out["cumulative_funded_cost"] = cumulative
     out.insert(0, "rank", range(1, len(out) + 1))
