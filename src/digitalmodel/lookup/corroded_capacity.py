@@ -111,12 +111,18 @@ def _real(name: str, x) -> float:
 
     The same types the module functions accept (``_is_finite_number`` in
     ``corroded_pipe`` and ``dnv_rp_f101``). Booleans (Python or NumPy), text,
-    ``Decimal``, arrays and complex numbers are refused rather than converted.
+    ``Decimal``, arrays, complex numbers and NumPy ``timedelta64`` or
+    ``datetime64`` (``timedelta64`` subclasses ``np.signedinteger``) are refused
+    rather than converted. An int too large for a float also raises ValueError.
     """
-    if (isinstance(x, (bool, np.bool_)) or isinstance(x, np.complexfloating)
+    if (isinstance(x, (bool, np.bool_, np.timedelta64, np.datetime64))
+            or isinstance(x, np.complexfloating)
             or not isinstance(x, (int, float, np.integer, np.floating))):
         raise ValueError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
-    return float(x)
+    try:
+        return float(x)
+    except OverflowError as e:
+        raise ValueError(f"{name} is too large for a float, got {x!r}") from e
 
 
 def _finite_positive(name: str, x) -> float:

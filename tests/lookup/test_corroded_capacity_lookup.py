@@ -191,7 +191,9 @@ def test_numpy_inputs_match_floats():
 
 
 _NOT_REAL = [np.True_, np.False_, np.array(True), np.array(0.5), np.array([0.5]), "0.5",
-             Decimal("0.5"), 0.5 + 0j, np.complex128(0.5), None]
+             Decimal("0.5"), 0.5 + 0j, np.complex128(0.5), None,
+             np.timedelta64(30), np.timedelta64(30, "ns"), np.timedelta64(30, "s"),
+             np.timedelta64(30, "D"), np.datetime64("2026-01-01"), 10**400]
 
 
 @pytest.mark.parametrize("pos", range(5))
