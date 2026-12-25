@@ -1,0 +1,1 @@
+- geotechnical module report revision I: `pile_drivability` worked by hand (uniform-rod discretisation, time-step and settling bounds, free-rod translation, impact momentum and energy ledger); fix F23 (a boolean was read as 1: a 1 m pile, a 1 kg ram, 1 m/s initial velocity) and F24 (OverflowError and TypeError instead of ValueError for a huge integer or text) (#7103).

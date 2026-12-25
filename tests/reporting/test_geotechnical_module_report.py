@@ -377,3 +377,66 @@ def test_report_records_revision_h():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("Drainage screen and database export (revision H)", "Table 4i.", "Table 4j."):
         assert marker in text
+
+
+def assert_drivability_oracle(data):
+    """Revision I: pile_drivability discretisation, free rod and impact ledger by hand."""
+    dv = data["drivability"]
+    p = dv["inputs"]["pile"]
+    dx = p["length_m"] / p["segments"]
+    mass = p["density_kg_m3"] * p["area_m2"] * dx
+    k = p["youngs_modulus_pa"] * p["area_m2"] / dx
+    close(dx, 2.5)
+    close(mass, 196.25)
+    close(k, 8.0e8)
+    lp = dv["pile"]
+    for got, want in zip(lp["masses_kg"], [mass / 2, mass, mass, mass, mass / 2]):
+        close(got, want)
+    assert len(lp["masses_kg"]) == p["segments"] + 1
+    for got in lp["stiffnesses_n_m"]:
+        close(got, k)
+    close(lp["recommended_time_step_s"], 0.1 * math.sqrt((mass / 2) / k))
+    close(lp["settling_window_s"],
+          2 * (2 * math.sqrt(1.5 * mass / k) + (p["segments"] - 2) * math.sqrt(2 * mass / k)))
+    # Free rod at a uniform 1 m/s: rigid translation, no stress, kinetic energy of the total mass.
+    fr = dv["free_rod"]
+    v0, t = dv["inputs"]["free_rod"]["velocity_m_s"], dv["inputs"]["free_rod"]["duration_s"]
+    for got in fr["final_displacement_m"]:
+        assert got == pytest.approx(v0 * t, rel=1e-9)
+    assert fr["max_abs_stress_pa"] == 0.0
+    close(fr["kinetic_j"], 0.5 * p["density_kg_m3"] * p["area_m2"] * p["length_m"] * v0**2)
+    # Impact on the free pile: ram speed from the delivered energy, momentum conserved.
+    im, h = dv["impact"], dv["inputs"]["hammer"]
+    close(im["ram_velocity_m_s"], math.sqrt(2 * h["energy_j"] / h["mass_kg"]))
+    close(im["initial_energy_j"], h["energy_j"])
+    assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), rel=1e-9)
+    assert abs(im["max_abs_residual_j"]) <= 1e-9 * h["energy_j"]
+    assert im["peak_cushion_force_n"] > 0 and im["settled"] is False and im["permanent_set_m"] is None
+    rf = dv["refusals"]
+    assert rf["pile length True (F23)"].startswith("ValueError: length must be a finite real number")
+    assert rf["hammer mass True (F23)"].startswith("ValueError: hammer mass must be a finite real number")
+    assert rf["pile length 10**400 (F24)"].startswith("ValueError: length must be a finite real number")
+    assert rf["pile length '10' (F24)"].startswith("ValueError: length must be a finite real number")
+
+
+def test_committed_drivability_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_drivability_oracle(data)
+
+
+def test_api_replay_drivability_matches_hand_values():
+    assert_drivability_oracle(builder().calculate())
+
+
+def test_wrong_drivability_value_fails_oracle():
+    data = builder().calculate()
+    data["drivability"]["pile"]["stiffnesses_n_m"][0] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+
+
+def test_report_records_revision_i_and_f23_f24():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F23, fixed (revision I).</b>", "<b>F24, fixed (revision I).</b>",
+                   "Table 4k.", "Table 4l.", "<td>I</td>", "pile_drivability"):
+        assert marker in page
