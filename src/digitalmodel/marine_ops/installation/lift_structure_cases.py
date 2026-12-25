@@ -29,7 +29,8 @@ Hand checks (closed form, no solver):
   immersed h along a vertical axis from the end the caller names (#7305).
 - ``added_mass_kg``: Ca rho V on each local axis, as for an OrcaFlex lumped
   buoy with diagonal added-mass coefficients.
-- ``drag_force_n``: 0.5 rho Cd A v|v| on each local axis.
+- ``drag_force_n``: 0.5 rho Cd A v_i |v| on each local axis of a lumped row,
+  and the cross-flow form (|v_n| on x and y, |v_z| on z) for a spar row.
 - ``assembly_totals``: mass, displaced volume, submerged weight and centre
   of mass over a parent buoy and its attached buoys (F01 Manifold block).
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
@@ -688,13 +689,35 @@ def added_mass_kg(row: dict[str, Any]) -> list[float] | None:
 
 
 def drag_force_n(row: dict[str, Any], velocity_m_s: Iterable[float]) -> list[float]:
-    """Drag 0.5 rho Cd A v|v| on each local axis for a relative velocity, N."""
+    """Drag on each local axis for one relative velocity, fully submerged, N (#7305).
+
+    ``velocity_m_s`` is the fluid velocity relative to the structure in its
+    local axes; the force is along the flow. The forms are those of the public
+    OrcaFlex theory pages:
+
+    - lumped row: ``0.5 rho Cd_i A_i v_i |v|``, with ``|v|`` the whole speed
+      ("6D buoy theory: Lumped buoy added mass, damping and drag", Drag);
+    - spar row (with ``cylinders``), cross-flow: ``0.5 rho Cdn An v_i |v_n|``
+      on x and y, ``v_n`` the component normal to the stack axis, and
+      ``0.5 rho Cda Aa v_z |v_z|`` on z ("6D buoy theory: Spar buoy and towed
+      fish drag", Drag forces).
+
+    For flow along one axis both reduce to ``0.5 rho Cd A v|v|``.
+    """
     velocity = list(velocity_m_s)
-    if len(velocity) != 3 or not all(math.isfinite(v) for v in velocity):
+    if len(velocity) != 3 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in velocity):
         raise ValueError("velocity_m_s must be three finite values")
     rho = _rho(row)
-    return [0.5 * rho * cd * area * v * abs(v)
-            for cd, area, v in zip(row["drag_coefficient"], row["drag_area_m2"], velocity)]
+    if "cylinders" in row:
+        normal = math.hypot(velocity[0], velocity[1])
+        speeds = [normal, normal, abs(velocity[2])]
+    else:
+        speeds = [math.sqrt(sum(v * v for v in velocity))] * 3
+    return [0.5 * rho * cd * area * v * speed
+            for cd, area, v, speed in zip(row["drag_coefficient"], row["drag_area_m2"],
+                                          velocity, speeds)]
 
 
 def _depths(values: Iterable[float]) -> list[float]:
@@ -756,7 +779,9 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
         checks = {"submerged_weight_n": submerged_weight_n(row),
                   "weight_in_air_n": row["mass_kg"] * STANDARD_GRAVITY,
                   "added_mass_kg": added if added is not None else not_lumped,
-                  "drag_per_velocity_squared_n_s2_m2": drag_force_n(row, [1.0, 1.0, 1.0]),
+                  "drag_per_velocity_squared_n_s2_m2": [
+                      drag_force_n(row, [1.0 if k == axis else 0.0 for k in range(3)])[axis]
+                      for axis in range(3)],
                   "basis": "fully submerged, local axes, no dynamics"}
         for sea_state in sea_states:
             sea, sea_source = _sea(sea_state, row)
