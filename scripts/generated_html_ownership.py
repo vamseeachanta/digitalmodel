@@ -113,6 +113,26 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_hull_wastage_screen_module_report.py": (
+        "renders the hull_wastage_screen analysis under docs/reports/modules/hull_wastage_screen, "
+        "not docs/api; tests/reporting/test_hull_wastage_screen_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_reservoir_module_report.py": (
+        "renders the reservoir analysis under docs/reports/modules/reservoir, "
+        "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_thermal_module_report.py": (
+        "renders the thermal analysis under docs/reports/modules/thermal, "
+        "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_weather_window_module_report.py": (
+        "renders the weather_window analysis under docs/reports/modules/weather_window, "
+        "not docs/api; tests/reporting/test_weather_window_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/module_report_kit.py": (
         "shared renderer of the deterministic module reports under "
         "docs/reports/modules, not docs/api; each report test verifies byte "

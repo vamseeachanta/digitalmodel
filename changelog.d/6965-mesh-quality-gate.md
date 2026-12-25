@@ -1,0 +1,1 @@
+- Mesh quality gate: YAML thresholds, PASS/FAIL verdict for tetrahedral meshes (#6965).

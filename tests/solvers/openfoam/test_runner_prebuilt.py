@@ -425,3 +425,93 @@ def test_prebuilt_mode_rejects_arbitrary_solver(
     assert result.status is OpenFOAMRunStatus.FAILED
     assert "interfoam" in result.error_message.lower()
     assert calls == []
+
+
+# Issue 2128: a recording failure after the stages ran must not erase the result.
+def _fail_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken_release(self) -> None:
+        raise OSError("synthetic lock release failure")
+
+    monkeypatch.setattr(
+        "digitalmodel.solvers.openfoam.prebuilt_mesh.PrebuiltExecution.release",
+        broken_release,
+    )
+
+
+def _fail_manifest_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    write_text = Path.write_text
+
+    def broken_write(self, *args, **kwargs):
+        if self.name == "run_manifest.json":
+            raise PermissionError("synthetic run manifest failure")
+        return write_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", broken_write)
+
+
+def test_release_failure_after_completed_run_returns_failed_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    calls = _patch_execution(monkeypatch)
+    _fail_release(monkeypatch)
+
+    result = _run(case, manifest)
+
+    assert [argv[0] for argv, _ in calls] == ["checkMesh", "interFoam"]
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert result.error_message == "execution completed, lock release failed (OSError)"
+    assert [stage.name for stage in result.stages] == ["interFoam"]
+    record = json.loads((result.case_dir / "run_manifest.json").read_text())
+    assert record["status"] == "failed"
+
+
+def test_release_failure_keeps_original_attestation_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    _patch_execution(monkeypatch, mutate_path="constant/polyMesh/points")
+    _fail_release(monkeypatch)
+
+    result = _run(case, manifest)
+
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert result.error_message == (
+        "prebuilt polyMesh was mutated during execution "
+        "(execution failed, lock release failed (OSError))"
+    )
+
+
+def test_run_manifest_failure_returns_failed_result_and_releases_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    _patch_execution(monkeypatch)
+    _fail_manifest_write(monkeypatch)
+
+    result = _run(case, manifest)
+
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert result.error_message == (
+        "execution completed, run manifest failed (PermissionError)"
+    )
+    assert result.metadata["runtime_s"] >= 0
+    assert not (result.case_dir / "run_manifest.json").exists()
+    assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))
+
+
+def test_release_and_run_manifest_failures_are_both_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    _patch_execution(monkeypatch)
+    _fail_release(monkeypatch)
+    _fail_manifest_write(monkeypatch)
+
+    result = _run(case, manifest)
+
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert result.error_message == (
+        "execution completed, lock release failed (OSError) "
+        "(execution failed, run manifest failed (PermissionError))"
+    )

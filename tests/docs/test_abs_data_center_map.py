@@ -75,7 +75,7 @@ def _row_problems(row, root=ROOT):
                 problems.append(str(exc))
         if not row.get("unit"):
             problems.append("numeric row without unit")
-    elif row.get("kind") in ("not_set", "requirement"):
+    elif row.get("kind") in KINDS - {"numeric"}:
         if row.get("values") != []:
             problems.append(f"{row.get('kind')} row needs values: [], got {row.get('values')!r}")
     else:
@@ -84,7 +84,8 @@ def _row_problems(row, root=ROOT):
     if module is None and gap is None:
         problems.append("neither module nor gap issue")
     if module is not None and (not isinstance(module, str) or Path(module).is_absolute()
-                               or not module.startswith(MODULE_PREFIX)):
+                               or not module.startswith(MODULE_PREFIX)
+                               or ".." in Path(module).parts):
         problems.append(f"module not a repo path under {MODULE_PREFIX}: {module!r}")
     elif module is not None and not (root / module).is_file():
         problems.append(f"module not found: {module}")
@@ -279,3 +280,47 @@ def test_row_problems_catch_unmapped_and_missing_fields(tmp_path):
     assert any("values: []" in p for p in _row_problems({**unset, "values": 0}, tmp_path))
     assert any("values: []" in p for p in _row_problems({**unset, "kind": "requirement"}, tmp_path))
     assert any("repo path" in p for p in _row_problems({**base, "module": "/etc/passwd"}, tmp_path))
+    outside = {**base, "module": "src/digitalmodel/../../outside.py"}
+    (tmp_path / "src/digitalmodel").mkdir(parents=True)
+    (tmp_path / "outside.py").write_text("")  # exists, but outside src/digitalmodel/
+    assert any("repo path" in p for p in _row_problems(outside, tmp_path))
+
+
+def test_records_module_matches_note_table(mapping):
+    # Follow-up to #6686: the note table and the records file must name the
+    # same module for each row (the records still said null for R01 to R16).
+    rec, note = mapping
+    table = {}
+    for m in re.finditer(r"^\| (R\d\d|N\d\d) \|(.*)$", note, flags=re.M):
+        cells = [c.strip() for c in m.group(2).split("|")]
+        paths = re.findall(r"`([^`]+\.py)`", cells[4])
+        table[m.group(1)] = paths[0] if paths else None
+    records = {r["id"]: r["module"] for r in rec["rows"]}
+    expected = {k: (f"src/digitalmodel/{v}" if v else None) for k, v in table.items()}
+    assert records == expected
+
+
+def test_r08_takeover_row_excludes_jetty_moored_barge(mapping):
+    rec, note = mapping
+    row = next(r for r in rec["rows"] if r["id"] == "R08")
+    assert "2/17" in row["clause"].split(", ")
+    assert "not under 2/21" in row["topic"]
+    line = next(ln for ln in note.splitlines() if ln.startswith("| R08 |"))
+    assert "not under 2/21" in line
+
+
+def test_r20_barge_battery_row_excludes_jetty_moored_barge(mapping):
+    # 2/21 may replace 2/12 to 2/19 (2/13 included) for a jetty-moored barge.
+    rec, note = mapping
+    row = next(r for r in rec["rows"] if r["id"] == "R20")
+    assert "(not under 2/21)" in row["topic"]
+    line = next(ln for ln in note.splitlines() if ln.startswith("| R20 |"))
+    assert "(not under 2/21)" in line
+    answer = next(ln for ln in note.splitlines() if ln.startswith("**Answer.**"))
+    assert "at any energy (not under 2/21)" in answer
+
+
+def test_r17_module_cell_keeps_in_part():
+    # MODULE_CELL treats "(in part)" as optional; R17 covers 2/22 only in part.
+    note = (DOC_DIR / f"{STEM}.md").read_text("utf-8")
+    assert _table_rows(note)["R17"][5] == "`geotechnical/mudmat.py` (in part)"

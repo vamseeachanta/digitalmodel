@@ -114,3 +114,33 @@ def test_criteria_ignore_ambient_decimal_rounding_precision_and_traps():
     with localcontext(Context(prec=6,rounding=ROUND_DOWN)) as ctx:
         ctx.traps[Inexact]=True
         assert evaluate_canary(rows,ref)==expected
+
+
+def test_every_producer_verdict_comes_from_the_shared_absolute_residual_operator(monkeypatch):
+    """#6993: each check is decided by analysis_criteria absolute_residual, not a local abs()."""
+    from digitalmodel.ansys import cylinder_criterion_operators as ops
+    seen = []
+    original = ops.evaluate_cylinder_check
+
+    def spy(check):
+        result = original(check)
+        seen.append(result)
+        return result
+
+    monkeypatch.setattr(ops, 'evaluate_cylinder_check', spy)
+    result = evaluate_canary(attempts(), reference())
+    assert result['status'] == 'PASS'
+    assert len(seen) == len(result['checks']) > 0
+    assert {r.criterion.operator for r in seen} == {'absolute_residual'}
+    assert {r.criterion.comparator for r in seen} == {'<='}
+    assert [r.status == 'PASS' for r in seen] == [c['passed'] for c in result['checks']]
+
+
+def test_shared_operator_keeps_the_limit_inclusive():
+    """Residual equal to the 1e-6 N zero-load RFY limit passes; one step above fails."""
+    base = attempts()[0]
+    at = evaluate_attempt(**dict(base, rfy_sum=Decimal('-1e-6')), reference=reference())
+    over = evaluate_attempt(**dict(base, rfy_sum=Decimal('1.000001e-6')), reference=reference())
+    rfy = lambda r: [c for c in r['checks'] if c['criterion'] == 'axial_equilibrium'][0]
+    assert rfy(at)['passed'] is True and at['status'] == 'PASS'
+    assert rfy(over)['passed'] is False and over['status'] == 'FAIL'

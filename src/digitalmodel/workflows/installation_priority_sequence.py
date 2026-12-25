@@ -9,6 +9,7 @@ from pathlib import Path
 
 import psutil
 
+from digitalmodel.common.source_digest import text_sha256
 from digitalmodel.workflows import installation_priority_requests as runner
 
 INPUT_KEYS = ('manifest_path', 'manifest_sha256', 'artifact_manifest', 'artifact_manifest_sha256')
@@ -119,7 +120,7 @@ def _ownership(root, owner):
 
 def _module_hashes():
     paths = [Path(__file__), Path(runner.__file__), Path(runner.parallel.__file__)]
-    return {path.name: sha256(path.read_bytes()).hexdigest() for path in paths}
+    return {path.name: text_sha256(path.read_bytes()) for path in paths}
 
 
 def _disk_check(config, index, summary):

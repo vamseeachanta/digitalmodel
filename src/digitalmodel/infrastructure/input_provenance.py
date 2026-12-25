@@ -17,6 +17,8 @@ import re
 from collections.abc import Iterator
 from typing import Any, NoReturn
 
+import yaml
+
 FieldPath = tuple[str | int, ...]
 
 
@@ -123,7 +125,7 @@ def load_bounded_json(raw: bytes, *, max_bytes: int, max_nodes: int,
     non-finite numbers refuse, and limits remain explicit implementation policy.
     Node limits apply after decoding; byte/depth limits bound decoder exposure.
     The standard decoder's numeric and recursion limits can refuse earlier.
-    This is JSON-only: YAML constructors and alias parsing are not provided.
+    YAML input uses load_bounded_yaml.
     """
     _limit(max_bytes, "byte")
     _limit(max_nodes, "node")
@@ -139,6 +141,122 @@ def load_bounded_json(raw: bytes, *, max_bytes: int, max_nodes: int,
         raise ValueError("Invalid or excessive JSON input") from error
     bounded_leaves(value, max_nodes=max_nodes, max_depth=max_depth)
     return value
+
+
+class _StrictSafeLoader(yaml.SafeLoader):
+    """SafeLoader that refuses duplicate keys and merge keys."""
+
+    def construct_mapping(self, node, deep=False):
+        if not isinstance(node, yaml.MappingNode):
+            raise ValueError("YAML mapping expected")
+        seen = set()
+        for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                raise ValueError("YAML merge keys are not admitted")
+            key = self.construct_object(key_node, deep=deep)
+            if type(key) is not str:
+                raise ValueError("Object keys must be strings")
+            if key in seen:
+                raise ValueError("Duplicate YAML key")
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+_YAML_NODE_EVENTS = (yaml.ScalarEvent, yaml.AliasEvent,
+                     yaml.SequenceStartEvent, yaml.MappingStartEvent)
+
+
+def _check_yaml_events(text: str, max_depth: int, max_aliases: int) -> None:
+    # The PyYAML parser emits events iteratively, so depth and alias counts are
+    # checked before the recursive composer and constructor run.
+    level = documents = aliases = 0
+    for event in yaml.parse(text, Loader=_StrictSafeLoader):
+        if isinstance(event, yaml.DocumentStartEvent):
+            documents += 1
+        if isinstance(event, _YAML_NODE_EVENTS):
+            if level > max_depth:
+                raise ValueError("YAML nesting depth limit exceeded")
+            if getattr(event, "tag", None) is not None:
+                raise ValueError("Explicit YAML tags are not admitted")
+        if isinstance(event, yaml.AliasEvent):
+            aliases += 1
+            if aliases > max_aliases:
+                raise ValueError("YAML alias limit exceeded")
+        if isinstance(event, (yaml.SequenceStartEvent, yaml.MappingStartEvent)):
+            level += 1
+        elif isinstance(event, (yaml.SequenceEndEvent, yaml.MappingEndEvent)):
+            level -= 1
+    if documents != 1:
+        raise ValueError("Exactly one YAML document required")
+
+
+def load_bounded_yaml(raw: bytes, *, max_bytes: int, max_nodes: int,
+                      max_depth: int, max_aliases: int) -> Any:
+    """Load one strict UTF-8 YAML document under explicit caller budgets.
+
+    Accepted domain: ``raw`` is ``bytes``; every limit is a plain ``int``
+    (bool and NumPy integers refuse), ``max_bytes`` and ``max_nodes`` positive,
+    ``max_depth`` and ``max_aliases`` non-negative. Byte size, nesting depth,
+    alias events, explicit tags and document count are checked on the parser
+    event stream before composition. Duplicate keys, merge keys and non-string
+    keys refuse during construction. The result then passes bounded_leaves, so
+    aliases are charged on every use and only JSON types with finite floats
+    are returned (implicit timestamps, NaN and infinity refuse). YAML 1.1
+    implicit resolution (for example unquoted ``yes`` as true) is unchanged.
+    Limits are implementation policy, not engineering criteria.
+    """
+    _limit(max_bytes, "byte")
+    _limit(max_nodes, "node")
+    _limit(max_depth, "depth", allow_zero=True)
+    _limit(max_aliases, "alias", allow_zero=True)
+    if type(raw) is not bytes or len(raw) > max_bytes:
+        raise ValueError("YAML requires bounded bytes")
+    try:
+        text = raw.decode("utf-8")
+        _check_yaml_events(text, max_depth, max_aliases)
+        loader = _StrictSafeLoader(text)
+        try:
+            value = loader.get_single_data()
+        finally:
+            loader.dispose()
+    except (UnicodeError, yaml.YAMLError, RecursionError) as error:
+        raise ValueError("Invalid or excessive YAML input") from error
+    bounded_leaves(value, max_nodes=max_nodes, max_depth=max_depth)
+    return value
+
+
+def _field_names(names: Any) -> frozenset:
+    if type(names) not in (set, frozenset) or any(
+            type(name) is not str or not name for name in names):
+        raise ValueError("Field declaration must be a set of nonempty strings")
+    return frozenset(names)
+
+
+def check_closed_fields(record: dict, *, required: set | frozenset,
+                        optional: set | frozenset) -> dict:
+    """Refuse a record whose field names differ from a closed declaration.
+
+    Accepted domain: ``record`` is a plain ``dict`` with plain ``str`` keys;
+    ``required`` and ``optional`` are ``set`` or ``frozenset`` of nonempty plain
+    ``str``, disjoint, with at least one name in total. Missing required and
+    undeclared fields both refuse, so a limiting term (for example ``revoked``)
+    cannot be silently ignored. Field values are not inspected: the receipt
+    marks ``terms`` as NOT_EVALUATED, and no field grants permission.
+    """
+    required = _field_names(required)
+    optional = _field_names(optional)
+    if required & optional or not required | optional:
+        raise ValueError("Field declaration sets must be disjoint and nonempty")
+    if type(record) is not dict or any(type(key) is not str for key in record):
+        raise ValueError("Record must be an object with string keys")
+    missing = sorted(required - record.keys())
+    if missing:
+        raise ValueError(f"Missing required fields: {', '.join(missing)}")
+    undeclared = sorted(record.keys() - required - optional)
+    if undeclared:
+        raise ValueError(f"Undeclared fields: {', '.join(undeclared)}")
+    return {"field_set": "CLOSED", "field_count": len(record),
+            "terms": "NOT_EVALUATED"}
 
 
 def verify_payload_inventory(payloads: dict, expected_sha256: dict,

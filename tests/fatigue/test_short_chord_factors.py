@@ -7,6 +7,7 @@ not validation of a complete general-fixity or OPB brace model.
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.fatigue import scf_library as scf
@@ -190,3 +191,66 @@ def test_fixity_refused_outside_general(chord_ends):
     geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
     with pytest.raises(ValueError, match="fixity"):
         scf.efthymiou_ty_axial(geom, chord_ends=chord_ends, fixity=0.7)
+
+
+# OPB brace saddle, DNV-RP-C203 (October 2011) App. B Table B-1 Eqn 11 (#4068):
+# tau^-0.54 gamma^-0.05 (0.99 - 0.47 beta + 0.08 beta^4) x Eqn 10 (with F3).
+# Goldens: independent 40-digit mpmath evaluation. Hand check at alpha = 12:
+# 4.70625 x 2^0.54 x 12^-0.05 x 0.76 = 4.70625 x 0.975912 = 4.593.
+@pytest.mark.parametrize("dims, length, brace", [
+    ((1200, 50, 600, 25), 0, 4.185),     # 4.18463267970
+    ((1200, 50, 600, 25), 7200, 4.593),  # 4.59288658431, F3 = 1
+    ((1000, 50, 800, 40), 0, 4.017),     # 4.01745897990, brace < chord
+])
+def test_opb_brace_saddle_independent_golden(dims, length, brace):
+    D, T, d, t = dims
+    geom = scf.TubularJointGeometry(D=D, T=T, d=d, t=t, L=length)
+    assert scf.efthymiou_ty_opb(geom).scf_brace == brace
+
+
+@pytest.mark.parametrize("update", [
+    {"t": float("nan")}, {"L": float("nan")}, {"theta": float("inf")},
+    {"D": 0.0}, {"L": -1.0}, {"d": True}, {"d": 1500.0}, {"theta": 10.0},
+])
+def test_opb_refuses_inputs_outside_its_validity(update):
+    base = dict(D=1000, T=50, d=500, t=25)
+    geom = scf.TubularJointGeometry(**{**base, **update})
+    with pytest.raises(ValueError):
+        scf.efthymiou_ty_opb(geom)
+
+
+_FACTORS = ["short_chord_factor_f1", "short_chord_factor_f2",
+            "short_chord_factor_f3"]
+
+
+@pytest.mark.parametrize("factor_name", _FACTORS)
+@pytest.mark.parametrize("args", [
+    (float("nan"), 12, 5), (0.5, float("nan"), 5), (0.5, 12, float("nan")),
+    (None, 12, 5), (0.5, None, 5), (True, 12, 5), (0.5, 12, np.True_),
+    ("0.5", 12, 5), (0.5, 0.0, 5), (0.5, 12, -1.0), (1.2, 12, 5),
+])
+def test_factors_refuse_unusual_inputs(factor_name, args):
+    with pytest.raises(ValueError):
+        getattr(scf, factor_name)(*args)
+
+
+@pytest.mark.parametrize("factor_name", _FACTORS)
+def test_factors_accept_numpy_scalars(factor_name):
+    factor = getattr(scf, factor_name)
+    assert factor(np.float64(0.5), np.int64(12), np.float32(5)) == factor(
+        0.5, 12, 5.0)
+
+
+@pytest.mark.parametrize("fixity", ["0.7", np.True_, [0.7]])
+def test_general_fixity_refuses_non_numbers(fixity):
+    geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
+    with pytest.raises(ValueError, match="fixity"):
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
+
+
+def test_general_fixity_accepts_numpy_scalar():
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
+    plain = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7)
+    numpy_c = scf.efthymiou_ty_axial(
+        geom, chord_ends="general", fixity=np.float64(0.7))
+    assert numpy_c == plain
