@@ -1,0 +1,234 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Environmental load-case matrix: cited return-period and combination rules.
+
+Rules come from ``data/environmental_load_cases`` (``data.json``, ``schema.json``
+and ``sources.yml``); every row names a citation with its clause locator. The
+first source is ISO/DIS 19901-7 (ISO TC 67/SC 7, draft dated 2004-02-13):
+
+* return periods for the ULS design event: permanent mooring 100 years
+  (6.4.2.2.1); mobile mooring at least 5 years away from other installations
+  (6.4.2.3.1) and at least 10 years within their mooring footprint (6.4.2.3.2);
+* three event types for a return period (A.6.4.2.2): governing waves with
+  associated wind and current, governing wind with associated waves and
+  current, governing current with associated waves and wind.
+
+The generator expands caller-supplied metocean magnitudes over headings and
+relative-direction alignments into solver-neutral case specs (plain mappings,
+written as YAML). It does not derive metocean values, associated conditions or
+direction offsets: those are caller inputs and are reported as such.
+
+Conventions: directions in degrees, wrapped to [0, 360); the heading is the
+wave direction for every event type, and the wind and current directions are
+the heading plus their alignment offsets. The direction convention (coming
+from or going to) is the caller's and is carried unchanged.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from hashlib import sha256
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
+
+DEFAULT_DIRECTORY = (
+    Path(__file__).resolve().parents[3] / "data" / "environmental_load_cases"
+)
+COMPONENTS = ("wave", "wind", "current")
+MAGNITUDES = {"wave": ("hs_m", "tp_s"), "wind": ("speed_m_s",),
+              "current": ("speed_m_s",)}
+
+
+class RuleValidationError(ValueError):
+    """Indicate invalid rule data, schema or citation references."""
+
+
+def load_rules(directory: str | Path | None = None) -> dict[str, Any]:
+    """Load and validate the rule dataset; return rows plus their citations.
+
+    Raises:
+        RuleValidationError: schema violation, unknown citation, duplicate id
+            or a direction-count row with minimum above maximum.
+    """
+    root = Path(directory) if directory is not None else DEFAULT_DIRECTORY
+    document = json.loads((root / "data.json").read_text(encoding="utf-8"))
+    schema = json.loads((root / "schema.json").read_text(encoding="utf-8"))
+    sources = yaml.safe_load((root / "sources.yml").read_text(encoding="utf-8"))
+    try:
+        Draft202012Validator(schema).validate(document)
+        citation_schema = {"$defs": schema["$defs"], "$ref": "#/$defs/citation"}
+        citations = sources["citations"]
+        for key, citation in citations.items():
+            Draft202012Validator(citation_schema).validate(citation)
+    except (ValidationError, KeyError, TypeError) as exc:
+        raise RuleValidationError(f"rule data invalid: {exc}") from exc
+    ids: set[str] = set()
+    for table in ("return_period_rules", "combination_rules", "direction_count_rules"):
+        for row in document[table]:
+            if row["id"] in ids:
+                raise RuleValidationError(f"duplicate rule id {row['id']}")
+            ids.add(row["id"])
+            if row["citation_id"] not in citations:
+                raise RuleValidationError(
+                    f"{row['id']}: unknown citation {row['citation_id']}")
+    for row in document["direction_count_rules"]:
+        if row["minimum"] > row["maximum"]:
+            raise RuleValidationError(f"{row['id']}: minimum above maximum")
+    for row in document["combination_rules"]:
+        if row["governing"] in row["associated"]:
+            raise RuleValidationError(f"{row['id']}: governing is also associated")
+    return {**document, "citations": citations}
+
+
+def check_return_period(rule_id: str, years: int, rules: Mapping[str, Any]) -> dict:
+    """Compare a design-event return period with one cited rule.
+
+    Status is ``meets`` or, by comparator, ``below_limit`` (at_least),
+    ``differs`` (equal) or ``not_above`` (above).
+    """
+    rows = {row["id"]: row for row in rules["return_period_rules"]}
+    if rule_id not in rows:
+        raise ValueError(f"unknown return-period rule {rule_id}")
+    if isinstance(years, bool) or not isinstance(years, int) or years < 1:
+        raise ValueError("return_period_years: expected a positive integer")
+    row = rows[rule_id]
+    limit, comparator = row["return_period_years"], row["comparator"]
+    if comparator == "at_least":
+        status = "meets" if years >= limit else "below_limit"
+    elif comparator == "equal":
+        status = "meets" if years == limit else "differs"
+    else:
+        status = "meets" if years > limit else "not_above"
+    return {"rule": rule_id, "status": status, "return_period_years": years,
+            "limit_years": limit, "comparator": comparator,
+            "clause": rules["citations"][row["citation_id"]]["clause"]}
+
+
+def _magnitude(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name}: expected a number")
+    value = float(value)
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"{name}: expected a finite non-negative number")
+    return value
+
+
+def _direction(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name}: expected a number")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name}: expected a finite number")
+    wrapped = math.fmod(value, 360.0)
+    wrapped = wrapped + 360.0 if wrapped < 0.0 else wrapped
+    return 0.0 if wrapped == 0.0 else wrapped
+
+
+def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, float]:
+    if name not in events or level not in events[name]:
+        raise ValueError(f"events: missing {name} {level} values")
+    data = events[name][level]
+    return {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
+            for key in MAGNITUDES[name]}
+
+
+def generate_cases(
+    *,
+    rules: Mapping[str, Any],
+    rule_id: str,
+    return_period_years: int,
+    events: Mapping[str, Any],
+    headings: Sequence[float],
+    alignments: Mapping[str, Mapping[str, float]],
+    basis_id: str,
+) -> list[dict[str, Any]]:
+    """Expand cited combination rules into solver-neutral case specs.
+
+    Order: combination rule (data order), then heading, then alignment.
+
+    Args:
+        rules: Output of :func:`load_rules`.
+        rule_id: Return-period rule the design event is checked against; a
+            period that does not meet it is refused, naming the clause.
+        return_period_years: Return period of the governing component.
+        events: ``{component: {"extreme": {...}, "associated": {...}}}`` for
+            wave (``hs_m``, ``tp_s``), wind and current (``speed_m_s``).
+        headings: Wave directions in degrees; duplicates after wrapping refused.
+        alignments: ``{label: {"wind_deg": offset, "current_deg": offset}}``
+            relative to the heading; caller inputs, not cited values.
+        basis_id: Caller's basis label carried into every case.
+    """
+    check = check_return_period(rule_id, return_period_years, rules)
+    if check["status"] != "meets":
+        raise ValueError(
+            f"return period {return_period_years} years does not meet rule "
+            f"{rule_id} ({check['comparator']} {check['limit_years']} years, "
+            f"clause {check['clause']})")
+    if not isinstance(basis_id, str) or not basis_id.strip():
+        raise ValueError("basis_id: expected a nonempty label")
+    extreme = {name: _component(events, name, "extreme") for name in COMPONENTS}
+    associated = {name: _component(events, name, "associated") for name in COMPONENTS}
+    if isinstance(headings, (str, bytes)) or not headings:
+        raise ValueError("headings: expected a nonempty sequence")
+    directions = [_direction(h, "headings") for h in headings]
+    if len(set(directions)) != len(directions):
+        raise ValueError("headings: duplicate values after wrapping")
+    if not isinstance(alignments, Mapping) or not alignments:
+        raise ValueError("alignments: expected a nonempty mapping")
+    offsets = {}
+    for label, offset in alignments.items():
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("alignments: labels must be nonempty strings")
+        if not isinstance(offset, Mapping) or set(offset) != {"wind_deg", "current_deg"}:
+            raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
+        offsets[label] = {key: _direction(value, f"alignments.{label}.{key}")
+                          for key, value in offset.items()}
+
+    cases = []
+    for rule in rules["combination_rules"]:
+        citation = rules["citations"][rule["citation_id"]]
+        for heading in directions:
+            for label, offset in offsets.items():
+                environment = {}
+                for name in COMPONENTS:
+                    values = extreme[name] if name == rule["governing"] else associated[name]
+                    shift = 0.0 if name == "wave" else offset[f"{name}_deg"]
+                    environment[name] = {**values,
+                                         "direction_deg": _direction(heading + shift, name)}
+                load_case = {"return_period_years": return_period_years,
+                             "governing": rule["governing"], "heading_deg": heading,
+                             "alignment": label, "combination_rule": rule["id"]}
+                payload = json.dumps([basis_id, load_case, environment],
+                                     sort_keys=True, separators=(",", ":"))
+                cases.append({
+                    "case_id": "elc-" + sha256(payload.encode("utf-8")).hexdigest()[:16],
+                    "basis_id": basis_id,
+                    "load_case": load_case,
+                    "environment": environment,
+                    "provenance": {
+                        "combination_basis": (f"{citation['designation']} "
+                                              f"({citation['date']}) {citation['clause']}"),
+                        "return_period_check": check,
+                        "metocean_status": "caller-supplied",
+                        "alignment_status": "caller-supplied",
+                    },
+                })
+    return cases
+
+
+def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
+    """Write one YAML case spec per case, named by case id; return the paths."""
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for case in cases:
+        path = root / f"{case['case_id']}.yml"
+        path.write_text(yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False),
+                        encoding="utf-8")
+        paths.append(path)
+    return paths
