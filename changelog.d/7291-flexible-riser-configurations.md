@@ -1,0 +1,1 @@
+- Add a cited flexible riser configuration catalogue (`data/flexible_riser_configurations/`, public OrcaFlex examples A01: free-hanging catenary, lazy wave and steep wave), a solver-neutral case generator with bend-radius and tension criteria inputs and an OrcaFlex modular-generator bridge with a 27-case worked matrix (`riser_database/flexible_riser_cases.py`, part of #7291).
