@@ -4,8 +4,9 @@ The [module report](index.html) reviews the pressure-test and cement-bond
 acceptance checks of `src/digitalmodel/well/barriers`, works one synthetic
 pressure record and one synthetic bond log by hand, and sweeps hold duration,
 allowed decline, bond-index threshold and minimum bonded length. Revision B
-works the plug-placement intervals of two synthetic rules by hand. It records
-no defect needing a code change and four open findings. The other three
+works the plug-placement intervals of two synthetic rules by hand. Revision C
+works the barrier-envelope count of six synthetic well states by hand. It
+records no defect needing a code change and six open findings. The other two
 sub-modules are left to follow-up reports.
 
 Rebuild from the repository root:

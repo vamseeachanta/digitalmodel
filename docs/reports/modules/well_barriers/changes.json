@@ -8,5 +8,10 @@
     "change": "Adds plug_placement: required P&A plug intervals for a reservoir and a liner-top rule worked by hand, three proposed plugs (one passes, one is short on all three rules, one meets every limit exactly), the FlowZone handed to the permanent screen and the refusal of a rule that cannot be met below MD 0. The review found no defect needing a code change. Three sub-modules remain for follow-up reports.",
     "date": "2026-12-25",
     "revision": "B"
+  },
+  {
+    "change": "Adds two_barrier: six synthetic well states assessed at one, two and three required envelopes and worked by hand, covering an unverified element, an element unverified in one of two envelopes, a shared element and an element-disjoint set that is not first in input order. The review found no defect needing a code change; two open findings (F5, F6) are recorded. Two sub-modules remain for follow-up reports.",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]

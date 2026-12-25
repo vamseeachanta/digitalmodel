@@ -1,0 +1,1 @@
+- The well barriers module report revision C works `well.barriers.two_barrier` by hand: six synthetic well states at one, two and three required envelopes, with two open findings (F5, F6) (#7864). The revision A and B values are unchanged.
