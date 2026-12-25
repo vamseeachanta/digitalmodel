@@ -30,6 +30,8 @@ import numpy as np
 
 from digitalmodel.drilling_riser.riser_response import RiserResponse, solve_static_response
 from digitalmodel.common.limits import within_limit
+from digitalmodel.subsea.riser.ttr_tensioner import NOT_ESTABLISHED as _TENSIONER_GAPS
+from digitalmodel.subsea.riser.ttr_tensioner import tensioner_stiffness_n_per_m, tensioner_tension_n
 
 #: Standard acceleration of gravity [m/s^2], 3rd CGPM (1901).
 STANDARD_GRAVITY = 9.80665
@@ -158,4 +160,121 @@ def screen_ttr(
         response=response,
         geometric_stroke_m=x * x / (math.hypot(length_m, x) + length_m),
         stroke_capacity_m=float(stroke_capacity_m),
+    )
+
+
+#: Rod motion of a direct-acting tensioner when the riser top travels down
+#: relative to the host. Push-up cylinders sit below the tension ring, so the
+#: rods retract; pull-up cylinders hang above it, so the rods extend.
+ROD_MOTION_ON_RISER_DOWN = {"push_up": "retract", "pull_up": "extend"}
+
+TENSIONER_NOT_ESTABLISHED = (
+    "Elastic stretch is not included in the tensioner stroke; only the geometric component and host set-down are.",
+    "Clamped stress joint at the wellhead is not established; both ends are pinned.",
+    "Pressure end-cap and hoop stress and von Mises utilisation are not established.",
+    "Dynamic tensioner response is not established; the tensioner is a static gas spring.",
+    "Keel-joint contact is not established.",
+    "VIV and fatigue are not established.",
+) + _TENSIONER_GAPS
+
+
+@dataclass(frozen=True)
+class TTRTensionerScreenResult:
+    """Static screen with the top tension taken from a hydropneumatic tensioner (SI units).
+
+    ``tensioner_stroke_m`` is the riser-top travel down relative to the host,
+    the stroke that compresses the tensioner gas: the geometric stroke
+    component less the host set-down. ``screen`` is the static screen at the
+    tensioner tension for that stroke.
+    """
+
+    screen: TTRScreenResult
+    arrangement: str
+    rod_motion: str
+    nominal_tension_factor: float
+    nominal_top_tension_n: float
+    host_set_down_m: float
+    tensioner_stroke_m: float
+    tensioner_stiffness_n_per_m: float
+    not_established: tuple[str, ...] = TENSIONER_NOT_ESTABLISHED
+
+    @property
+    def tensioner_stroke_ratio(self) -> float:
+        """Stroke magnitude over the stroke capacity (travel available from nominal)."""
+        return abs(self.tensioner_stroke_m) / self.screen.stroke_capacity_m
+
+    @property
+    def tensioner_stroke_within_capacity(self) -> bool:
+        return within_limit(abs(self.tensioner_stroke_m), self.screen.stroke_capacity_m)
+
+
+def screen_ttr_with_tensioner(
+    *,
+    length_m: float,
+    outer_diameter_m: float,
+    wall_thickness_m: float,
+    inner_strings: Sequence[tuple[float, float]],
+    steel_density_kg_m3: float,
+    youngs_modulus_pa: float,
+    contents_density_kg_m3: float,
+    seawater_density_kg_m3: float,
+    top_offset_m: float,
+    current_load_n_per_m: float,
+    minimum_tension_factor: float,
+    stroke_capacity_m: float,
+    nominal_tension_factor: float,
+    host_set_down_m: float,
+    arrangement: str,
+    nominal_gas_pressure_pa: float,
+    gas_volume_m3: float,
+    polytropic_exponent: float,
+    n_nodes: int = 201,
+) -> TTRTensionerScreenResult:
+    """Screen one TTR with the top tension from a direct-acting hydropneumatic tensioner.
+
+    The tensioner holds ``nominal_tension_factor * w_s * L`` at nominal stroke
+    (no offset, no set-down). Under a top offset ``X`` and host set-down
+    ``s_d`` the riser top travels down relative to the host by
+    ``(sqrt(L^2 + X^2) - L) - s_d``; downward travel compresses the gas in
+    either arrangement, so tension rises and the tensioner restores the riser.
+    ``arrangement`` (``push_up`` or ``pull_up``) sets only whether the rods
+    retract or extend. Every gas input is the caller's.
+    """
+    if arrangement not in ROD_MOTION_ON_RISER_DOWN:
+        raise ValueError(f"arrangement must be one of {tuple(ROD_MOTION_ON_RISER_DOWN)}, got {arrangement!r}")
+    for name, value in (("nominal_tension_factor", nominal_tension_factor),
+                        ("host_set_down_m", host_set_down_m), ("top_offset_m", top_offset_m)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number")
+    if nominal_tension_factor <= 0 or length_m <= 0:
+        raise ValueError("nominal_tension_factor and length_m must be positive")
+    w_s = submerged_weight_n_per_m(
+        outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
+        inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
+        contents_density_kg_m3=contents_density_kg_m3,
+        seawater_density_kg_m3=seawater_density_kg_m3)
+    if w_s <= 0:
+        raise ValueError(f"submerged weight {w_s:.3f} N/m is not positive; tension factor undefined")
+    t0 = float(nominal_tension_factor) * w_s * length_m
+    x = float(top_offset_m)
+    stroke = x * x / (math.hypot(length_m, x) + length_m) - float(host_set_down_m)
+    gas = {"nominal_tension_n": t0, "nominal_gas_pressure_pa": nominal_gas_pressure_pa,
+           "gas_volume_m3": gas_volume_m3, "polytropic_exponent": polytropic_exponent}
+    screen = screen_ttr(
+        length_m=length_m, outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
+        inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
+        youngs_modulus_pa=youngs_modulus_pa, contents_density_kg_m3=contents_density_kg_m3,
+        seawater_density_kg_m3=seawater_density_kg_m3, top_offset_m=top_offset_m,
+        current_load_n_per_m=current_load_n_per_m, minimum_tension_factor=minimum_tension_factor,
+        stroke_capacity_m=stroke_capacity_m, top_tension_n=tensioner_tension_n(stroke, **gas),
+        n_nodes=n_nodes)
+    return TTRTensionerScreenResult(
+        screen=screen,
+        arrangement=arrangement,
+        rod_motion=ROD_MOTION_ON_RISER_DOWN[arrangement],
+        nominal_tension_factor=float(nominal_tension_factor),
+        nominal_top_tension_n=t0,
+        host_set_down_m=float(host_set_down_m),
+        tensioner_stroke_m=stroke,
+        tensioner_stiffness_n_per_m=tensioner_stiffness_n_per_m(stroke, **gas),
     )
