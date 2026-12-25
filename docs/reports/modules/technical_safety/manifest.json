@@ -7,7 +7,7 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_technical_safety_module_report.py",
-  "generator_sha256": "d1c7e303047e3add8342eab08b0822472b4e38d056ab221208b477fda1720ed7",
+  "generator_sha256": "c8f159669e9af565c649df784d5aa089843e0ce1d71d716bb614d842022315e2",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "43cfc47c6193cf3e39c86eb610853b93b6d722e3",

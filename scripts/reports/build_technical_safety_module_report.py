@@ -7,7 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run on synthetic inputs and a synthetic
 ``project`` criteria set; no bundled standard value is used as a result.
 """
-import math
+import html
 from pathlib import Path
 import sys
 
@@ -228,8 +228,6 @@ def sections(data):
 
 def html_code(text):
     """Inline code cell."""
-    import html
-
     return f"<code>{html.escape(text)}</code>"
 
 
