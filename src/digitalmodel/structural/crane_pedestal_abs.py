@@ -13,7 +13,9 @@ Appliances, May 2025 edition (checked against the eagle.org PDF on 24 Dec 2026):
   1.5 for every crane type and at least 1.2 for offshore and 1.0 for heavy lift
   cranes (:func:`pedestal_factor`). The live-load reactions on the pedestal,
   foundation and supporting structure are multiplied by ``PF``, and the 33 %
-  increase for extreme conditions does not apply to them.
+  increase for extreme conditions does not apply to them. ``PF`` is not
+  applied to the hold-down bolts: 2-2/5.13.3 takes their ``M`` and ``V`` from
+  the loads of 2-2/5.1 with 3.75 times the vertical design load.
 
 Shipboard cranes are refused by :func:`pedestal_factor`: 2-2/5.15 states no
 lower bound for them, so their factor is not established here.
@@ -26,11 +28,13 @@ and non-negative; ``crane_type`` is ``"offshore"`` or ``"heavy_lift"``.
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from digitalmodel.common.validate import non_negative, positive
 
 __all__ = ["STRESS_COEFFICIENTS", "allowable_stress", "design_yield", "pedestal_factor"]
 
-STRESS_COEFFICIENTS = {
+STRESS_COEFFICIENTS = MappingProxyType({
     "tension": 0.60,             # non-pin connected members, gross area
     "tension_pin": 0.45,         # pin connected members, net area
     "shear": 0.40,               # area effective in resisting shear
@@ -40,12 +44,12 @@ STRESS_COEFFICIENTS = {
     "bearing": 0.90,
     "von_mises": 0.75,
     "von_mises_fem_fine": 0.85,  # FEM fine mesh analysis with all loads
-}
+})
 YIELD_LIMIT = 355.0e6        # Pa, 2-2/5.5
 ULTIMATE_RATIO = 0.80        # 2-2/5.5
 PF_C = 4.0e6                 # N (4000 kN), 2-2/5.15
 PF_MAX = 1.5
-PF_MIN = {"offshore": 1.2, "heavy_lift": 1.0}
+PF_MIN = MappingProxyType({"offshore": 1.2, "heavy_lift": 1.0})
 
 
 def design_yield(yield_strength: float, ultimate_strength: float, *, boom: bool = False) -> float:

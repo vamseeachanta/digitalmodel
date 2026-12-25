@@ -1,0 +1,1 @@
+- PISA conic p-y springs for monopiles: Cowden clay and the General Dunkirk Sand Model, distributed lateral load only (slice of #7317).

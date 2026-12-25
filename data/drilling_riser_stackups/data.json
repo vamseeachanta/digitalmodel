@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "database": "drilling_riser_stackups",
+  "units": {
+    "length": "m",
+    "density": "kg/m3",
+    "modulus": "Pa",
+    "mass_per_length": "kg/m",
+    "bending_stiffness": "N.m2",
+    "tension": "kN",
+    "damping": "kN.s/m",
+    "angle": "deg"
+  },
+  "records": [
+    {
+      "id": "orcina-b01-drilling-riser",
+      "status": "cited",
+      "citation_id": "orcina-b01-drilling-riser",
+      "source_dir": "docs/domains/orcaflex/examples/modular/B01/B01 Drilling riser",
+      "host_type": "semi-submersible",
+      "host_draught_m": 24.38,
+      "water_depth_m": 1020.0,
+      "seawater_density_kg_m3": 1025.0,
+      "riser_pipe": {
+        "outer_diameter_m": 0.65,
+        "inner_diameter_m": 0.6,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212.0e9,
+        "poisson_ratio": 0.3,
+        "drag_coefficient_normal": 1.2,
+        "added_mass_coefficient_normal": 1.0,
+        "joint_length": "not established: the example models the riser as one 1020 m homogeneous pipe"
+      },
+      "riser_length_m": 1020.0,
+      "slip_joint": {
+        "length_m": 10.0,
+        "outer_diameter_m": 0.65,
+        "inner_diameter_m": 0.6,
+        "mass_per_length_kg_m": 385.0,
+        "bending_stiffness_nm2": 508.9441458046986e6,
+        "axial_stiffness": "not established: the example sets EA = 1 kN so the slip joint carries no axial load"
+      },
+      "choke_and_kill": {
+        "count": 2,
+        "outer_diameter_m": 0.1651,
+        "inner_diameter_m": 0.1143,
+        "offset_from_riser_axis_m": 0.7997588543679546,
+        "length_m": 1020.0
+      },
+      "drill_pipe": {"outer_diameter_m": 0.1397, "inner_diameter_m": 0.120396},
+      "mud_density_kg_m3": 2200.0,
+      "tensioners": {
+        "count": 4,
+        "connection_height_on_host_m": 25.0,
+        "stroke_tension_m_kn": [[0.0, 2300.0], [4.0, 2800.0], [8.0, 3000.0], [12.0, 3200.0], [16.0, 3600.0]],
+        "damping_kn_s_m": 5.0
+      },
+      "source_environment": {
+        "wave_theory": "dean_stream",
+        "wave_height_m": 1.5,
+        "wave_period_s": 8.0,
+        "wave_direction_deg": 180.0,
+        "current_reference_speed_m_s": 0.0
+      },
+      "gaps": {
+        "buoyancy": "not established: the example riser is bare; no buoyancy modules are modelled",
+        "lmrp_bop": "not established: the example carries the flex joint and connections as buoys of 0.001 te; LMRP and BOP masses are not given",
+        "flex_joint_stiffness": "not established: the example riser ends have infinite connection bending stiffness",
+        "riser_joint_rating": "not established: no coupling tension rating or joint length is given"
+      }
+    }
+  ]
+}

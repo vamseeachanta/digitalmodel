@@ -1,0 +1,1 @@
+- Anchor method register (drag embedment from NAVFAC SP-2209-OCN Eq 7-2 and Table 7.5-1; plate and torpedo anchors not established) and a solver-neutral drag-anchor case matrix (#7320).
