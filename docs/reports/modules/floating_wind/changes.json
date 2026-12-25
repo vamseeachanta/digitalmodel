@@ -48,5 +48,10 @@
     "change": "Adds economics_report: the LCOE/TOTEX data sheet of the synthetic project, every CAPEX and TOTEX cell recomputed from closed forms (H17). The sheet printed any LCOEResult under any project: the packaged base-case result rendered under the synthetic project's inputs with a headline of $184.0/MWh against the project's own 126.9 $/MWh (F24). A result that compute_lcoe(econ) does not reproduce is now refused.",
     "date": "2026-12-25",
     "revision": "J"
+  },
+  {
+    "change": "Adds economics_workflow: the router summary of the synthetic project equals the closed-form annuities of H1 to the printed precision (H18). A key under floating_wind_economics that no part of the workflow reads was ignored, so a misspelt reliablity block ran the case without the scenario (F25); an empty reliability block or a sensitivities block that is not a list was skipped or failed on its keys (F26). Both are now refused with a ValueError.",
+    "date": "2026-12-25",
+    "revision": "K"
   }
 ]
