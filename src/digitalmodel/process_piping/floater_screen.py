@@ -40,7 +40,11 @@ correlation:
   ``KG1 = (D KG + sum w_i z_i) / D1``; free-surface correction
   ``sum rho_i i_i / D1`` for part-filled tanks with a given free-surface
   inertia; ``tan(list) = TCG1 / GM1`` (the same relation as
-  ``naval_architecture.stability.list_angle_deg``). KM_T, LCF and MCT stay at
+  ``naval_architecture.stability.list_angle_deg``). With a longitudinal
+  free-surface inertia i_L, MCT 1 m = D GM_L / L falls to
+  ``MCT - sum rho_i i_L,i / L`` for part-filled tanks (the virtual rise
+  ``sum rho_i i_L,i / D`` of G applied to GM_L) and the trim uses that value;
+  trim is not established when it is <= 0. KM_T, LCF and MCT stay at
   the reference draft and the tank centroid does not move with level, so the
   result is an estimate; the wall-sided box comparator in the tests gives the
   spread. ``ballast_time`` reports these steps, with the elapsed time at each
@@ -239,6 +243,7 @@ LIST_TRIM_REFERENCES = (
     "(naval_architecture.stability.list_angle_deg; EN400 3.4, 4.8.5)",
     "Free-surface correction rho i / displacement (naval_architecture.stability"
     ".free_surface_correction)",
+    "Longitudinal free surface: MCT 1 m = D GM_L / L reduced by sum rho i_L / L",
 )
 
 
@@ -253,7 +258,9 @@ def ballast_list_trim(
     perpendicular, + forward), mct_t_m_per_m [t m per m of trim],
     tonnes_per_m_immersion [t/m] and lbp_m. Each tank gives capacity_m3,
     density_t_m3 and centroid x_m, y_m, z_m on the same axes, and optionally
-    free_surface_inertia_m4 (transverse second moment of its free surface).
+    free_surface_inertia_m4 (transverse second moment of its free surface) and
+    free_surface_inertia_long_m4 (longitudinal second moment, about the
+    surface's own transverse axis, which reduces MCT for part-filled tanks).
     Trim is positive by the stern; list is positive to starboard.
     """
     if not isinstance(hydrostatics, dict):
@@ -288,6 +295,9 @@ def ballast_list_trim(
         inertia = tank.get("free_surface_inertia_m4")
         entry["inertia"] = None if inertia is None else _number(
             f"tanks[{i}].free_surface_inertia_m4", inertia, allow_zero=True)
+        inertia_long = tank.get("free_surface_inertia_long_m4")
+        entry["inertia_long"] = None if inertia_long is None else _number(
+            f"tanks[{i}].free_surface_inertia_long_m4", inertia_long, allow_zero=True)
         parsed.append(entry)
     if not isinstance(fill_fractions, list) or not fill_fractions:
         raise ValueError("fill_fractions must be a non-empty list")
@@ -310,16 +320,28 @@ def ballast_list_trim(
         fsc = sum(t["density"] * t["inertia"] for t in parsed
                   if part and t["inertia"] is not None) / disp1
         gm1 = h["km_t_m"] - kg1 - fsc
-        trim = -sum(m * (t["x"] - lcf) for m, t in zip(masses, parsed)) / h["mct_t_m_per_m"]
+        fs_moment_long = sum(t["density"] * t["inertia_long"] for t in parsed
+                             if part and t["inertia_long"] is not None)
+        mct = h["mct_t_m_per_m"] - fs_moment_long / length
         sinkage = w / h["tonnes_per_m_immersion"]
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
             "kg_m": kg1, "tcg_m": tcg1, "free_surface_correction_m": fsc, "gm_t_m": gm1,
-            "sinkage_m": sinkage, "trim_change_m": trim,
-            "draft_change_aft_m": sinkage + trim * lcf / length,
-            "draft_change_fwd_m": sinkage - trim * (length - lcf) / length,
+            "free_surface_correction_long_m": fs_moment_long / disp1,
+            "mct_effective_t_m_per_m": mct, "sinkage_m": sinkage,
             "mass_ratio": w / disp0,
         }
+        if mct > 0:
+            trim = -sum(m * (t["x"] - lcf) for m, t in zip(masses, parsed)) / mct
+            step["trim_change_m"] = trim
+            step["trim_status"] = "estimate"
+            step["draft_change_aft_m"] = sinkage + trim * lcf / length
+            step["draft_change_fwd_m"] = sinkage - trim * (length - lcf) / length
+        else:
+            step.update(trim_change_m=None, draft_change_aft_m=None, draft_change_fwd_m=None)
+            step["trim_status"] = "not established"
+            step["trim_gap"] = ("MCT <= 0 after the longitudinal free-surface reduction: "
+                                "the small-angle trim relation does not apply")
         if gm1 > 0:
             step["list_deg"] = math.degrees(math.atan2(tcg1, gm1))
             step["list_status"] = "estimate"
@@ -335,6 +357,12 @@ def ballast_list_trim(
     if any(t["inertia"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
         warnings.append("free-surface inertia not given for a part-filled tank: "
                         "its free-surface correction is not included")
+    if any(s["mct_effective_t_m_per_m"] <= 0 for s in steps):
+        warnings.append("MCT <= 0 at one or more fill steps after the longitudinal "
+                        "free-surface reduction")
+    if any(t["inertia_long"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+        warnings.append("longitudinal free-surface inertia not given for a part-filled "
+                        "tank: its reduction of MCT is not included")
     result = {
         "tool": "ballast_list_trim", "steps": steps,
         "tanks": [t["name"] for t in parsed],
@@ -342,7 +370,8 @@ def ballast_list_trim(
             "hydrostatics are for the condition with the tank set empty",
             "KM_T, LCF, MCT and TPM held at the reference draft (small-weight method)",
             "tank centroids fixed at the given points; no shift with fill level",
-            "longitudinal free-surface effect on trim not included",
+            "longitudinal free surface reduces MCT only for tanks given "
+            "free_surface_inertia_long_m4",
             "trim + by the stern, list + to starboard, x from the aft perpendicular",
         ],
         "warnings": warnings, "references": list(LIST_TRIM_REFERENCES),
