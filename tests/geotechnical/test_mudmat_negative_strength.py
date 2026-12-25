@@ -63,7 +63,7 @@ def test_interface_friction_angle_outside_range_is_refused(delta):
         _drained(interface_friction_angle_deg=delta)
 
 
-@pytest.mark.parametrize("phi", [89.9, 90.0, 120.0])
+@pytest.mark.parametrize("phi", [90.0, 120.0, np.float64(90.0), np.int32(90)])
 def test_friction_angle_at_or_above_90_deg_is_refused(phi):
     with pytest.raises(ValueError, match="friction_angle_deg"):
         _drained(friction_angle_deg=phi)
@@ -90,7 +90,8 @@ def test_valid_boundary_values_still_accepted():
 # 89.738 deg: all factors finite; q_ult ~ 1.582e307 kPa times A' = 16 m2 is not.
 # Before the fix the workflow gave inf and "pass" at 89.74 and 89.738 deg, and at
 # 89.745 deg 0 * inf = NaN in c' * Nc gave NaN and "fail".
-@pytest.mark.parametrize("phi", [89.745, np.float64(89.745)])
+# 89.9 deg (issue #5990): pi * tan(phi) = 1799.998 > ln(max float) = 709.783.
+@pytest.mark.parametrize("phi", [89.9, 89.745, np.float64(89.745)])
 def test_bearing_factor_product_overflow_is_refused(phi):
     from digitalmodel.geotechnical.mudmat import bearing_capacity_factors
 
