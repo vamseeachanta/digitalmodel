@@ -200,7 +200,10 @@ def cell(
     included); a steel OD of at least :data:`MIN_STEEL_OD_M`; a positive wall
     below OD/2; positive coating, concrete and water densities; non-negative
     thicknesses and contents density; a buoyancy of at least
-    ``sys.float_info.min``. Anything else raises ``ValueError``.
+    ``sys.float_info.min``; a finite specific gravity (at OD 0.508 m, wall
+    0.02 m, bare and empty,
+    water density of about 6.6e-306 kg/m3 or more). Anything else raises
+    ``ValueError``.
     """
     kw = dict(FIXED)
     kw.update(fixed)
@@ -223,6 +226,10 @@ def cell(
     if res.buoyancy_n_m < sys.float_info.min:
         # A tiny water density: a subnormal buoyancy would make SG inexact.
         raise ValueError("buoyancy_n_m is below the smallest normal float")
+    sg = res.weight_n_m / res.buoyancy_n_m
+    if not math.isfinite(sg):
+        # A normal but tiny buoyancy can still make W/B exceed the float max.
+        raise ValueError("specific_gravity overflows for the supplied pipe")
     masses = dict(res.component_mass_kg_m)
     # One coating with the same outer diameter and the same coating mass.
     coat_t = pipe.corrosion_coating_m + pipe.concrete_m
@@ -235,7 +242,7 @@ def cell(
         pipe.contents_density_kg_m3, pipe.water_density_kg_m3)
     return {
         "submerged_weight_n_m": res.submerged_weight_n_m,
-        "specific_gravity": res.weight_n_m / res.buoyancy_n_m,
+        "specific_gravity": sg,
         "mass_kg_m": res.mass_kg_m,
         "buoyancy_n_m": res.buoyancy_n_m,
         "outer_diameter_m": res.hydrodynamic_diameter_m,

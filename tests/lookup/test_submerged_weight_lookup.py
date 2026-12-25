@@ -423,3 +423,22 @@ def test_cell_accepts_an_od_at_or_above_the_bound(od):
 def test_cell_refuses_a_subnormal_buoyancy_from_a_tiny_water_density():
     with pytest.raises(ValueError, match="buoyancy"):
         swl.cell(0.0, 0.508, 0.0254, 0.0, 900, 2250, 0, 1e-310)
+
+
+@pytest.mark.parametrize("rw", [1.119072228267322e-308, 1e-307, 1e-306,
+                                6.60596823824275e-306])
+def test_cell_refuses_a_specific_gravity_that_overflows(rw):
+    # The buoyancy is normal here, but W/B exceeds the float maximum: the old
+    # code returned SG inf. At OD 0.508 m bare, SG = 2361.23 / (1.98832 * rw).
+    with pytest.raises(ValueError, match="specific_gravity overflows"):
+        swl.cell(0.0, 0.508, 0.02, 0.0, 900, 2250, 0, rw)
+
+
+@pytest.mark.parametrize("rw", [6.605968238242752e-306, 1e-305])
+def test_cell_accepts_a_finite_specific_gravity_just_above_overflow(rw):
+    row = swl.cell(0.0, 0.508, 0.02, 0.0, 900, 2250, 0, rw)
+    # Bare, empty pipe: SG = (OD**2 - ID**2) * 7850 / (OD**2 * rw).
+    exact = (0.508**2 - 0.468**2) * 7850 / (0.508**2 * rw)
+    assert math.isfinite(row["specific_gravity"])
+    assert row["specific_gravity"] == pytest.approx(exact, rel=1e-12)
+    assert row["sinks"] is True
