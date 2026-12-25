@@ -68,5 +68,10 @@
     "change": "Fix F13: evaluate_line returned an infinite or NaN pressure drop for finite inputs that overflow (L = 1e308 m, K = 1e308, dz = 1e308 m, Q = 1e-308 m3/s), a NaN gas outlet velocity for a density of 1e-308 kg/m3 and an infinite erosional velocity for C = 1e308, and size_line could select such a candidate. Each is now refused with ValueError. No reported value changes.",
     "date": "2026-12-25",
     "revision": "N"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit d88b06c4 (the merge of #8026), which holds the bound bytes. Revision N named branch commit 5dbc986f, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "O"
   }
 ]
