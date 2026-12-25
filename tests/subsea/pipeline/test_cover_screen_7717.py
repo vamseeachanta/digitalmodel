@@ -109,10 +109,78 @@ def test_download_margin_against_required_value():
     assert screen(required_download_n_per_m=9000.0)["download"]["status"] == "fail"
 
 
-def test_uplift_shear_term_is_named_not_established():
+def test_uplift_shear_term_not_established_for_mixed_cover():
+    # Sand then rock above the springline: one uplift factor cannot represent both.
     gap = screen()["uplift_shear_resistance"]
     assert gap["status"] == "not established"
-    assert "F110" in gap["reason"]
+    assert "F110" in gap["basis"]
+
+
+SAND_ONLY = [{"name": "sand backfill", "material": "sand", "thickness_m": 1.8,
+              "submerged_unit_weight_n_per_m3": 9000.0}]
+
+
+def test_uplift_shear_term_matches_vertical_slip_closed_form():
+    # Vertical slip model as reported from DNV-RP-F110 by Thusyanthan et al. (2010),
+    # Eq. (2), and Wang et al. (2010), Equation 2, with the exact wedge term:
+    # R = gamma' H D [1 + (1/2 - pi/8) D/H + f (D/H) (H/D + 1/2)^2].
+    # D = 0.5 m, crown at 0.7 m, cover top at 2.0 m: H = 1.3 m, H/D = 2.6.
+    # By hand: 5850 + 241.427 + 0.4 * 9000 * 1.55^2 = 14740.427 N/m.
+    gam, h, d = 9000.0, 1.3, 0.5
+    up = screen(layers=SAND_ONLY)["uplift_shear_resistance"]
+    assert up["status"] == "screened"
+    assert up["cover_ratio_h_over_d"] == pytest.approx(2.6, rel=1e-12)
+    assert up["shear_integral_n_per_m"] == pytest.approx(gam * 1.55**2, rel=1e-12)
+    cases = {c["backfill"]: c for c in up["cases"]}
+    assert set(cases) == {"loose sand", "medium or dense sand"}
+    loose, dense = cases["loose sand"], cases["medium or dense sand"]
+    assert (loose["uplift_factor_min"], loose["uplift_factor_max"]) == (0.1, 0.3)
+    assert loose["h_over_d_range"] == (3.5, 7.5) and loose["within_h_over_d_range"] is False
+    assert (dense["uplift_factor_min"], dense["uplift_factor_max"]) == (0.4, 0.6)
+    assert dense["within_h_over_d_range"] is True
+
+    def r(f):
+        return gam * h * d * (1 + (0.5 - math.pi / 8) * d / h + f * (d / h) * (h / d + 0.5) ** 2)
+
+    assert r(0.4) == pytest.approx(14740.427, abs=1e-3)
+    assert dense["resistance_min_n_per_m"] == pytest.approx(r(0.4), rel=1e-12)
+    assert dense["resistance_max_n_per_m"] == pytest.approx(r(0.6), rel=1e-12)
+    assert loose["resistance_min_n_per_m"] == pytest.approx(r(0.1), rel=1e-12)
+    assert up["spread_max_over_min"] == pytest.approx(r(0.6) / r(0.1), rel=1e-12)
+
+
+def test_uplift_shear_integral_through_two_sand_layers():
+    # Lower sand 9000 N/m^3 to 1.0 m over the crown (0.75 m above the springline),
+    # upper sand 10000 N/m^3, 0.8 m thick. Vertical effective stress is linear in
+    # each layer: 2 * integral of sigma_v' from the cover top to the springline.
+    layers = [
+        {"name": "lower sand", "material": "sand", "thickness_m": 1.0,
+         "submerged_unit_weight_n_per_m3": 9000.0},
+        {"name": "upper sand", "material": "sand", "thickness_m": 0.8,
+         "submerged_unit_weight_n_per_m3": 10000.0},
+    ]
+    s_int = 10000.0 * 0.8 * 0.8 / 2 + (10000.0 * 0.8 + 9000.0 * 0.75 / 2) * 0.75
+    up = screen(layers=layers)["uplift_shear_resistance"]
+    assert up["shear_integral_n_per_m"] == pytest.approx(2 * s_int, rel=1e-12)
+
+
+def test_uplift_shear_term_for_rock_cover():
+    rock = [{"name": "rock", "material": "rock", "thickness_m": 1.8,
+             "submerged_unit_weight_n_per_m3": 11000.0}]
+    up = screen(layers=rock)["uplift_shear_resistance"]
+    (case,) = up["cases"]
+    assert case["backfill"] == "rock"
+    assert (case["uplift_factor_min"], case["uplift_factor_max"]) == (0.5, 0.8)
+    assert case["resistance_max_n_per_m"] == pytest.approx(
+        up["overburden_block_n_per_m"] + 0.8 * 11000.0 * 1.55**2, rel=1e-12)
+
+
+@pytest.mark.parametrize("material", ["clay", "silt", "gravel"])
+def test_uplift_shear_term_not_established_without_two_public_sources(material):
+    layers = [{**SAND_ONLY[0], "material": material}]
+    up = screen(layers=layers)["uplift_shear_resistance"]
+    assert up["status"] == "not established"
+    assert material in up["reason"]
 
 
 def test_warnings_for_thin_cover_and_fine_backfill():

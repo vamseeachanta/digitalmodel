@@ -10,9 +10,20 @@ from the top of the bedding upward. The screen reports:
 - the submerged weight of soil in the vertical block of pipe width D above the
   springline. It is the zero-shear term of the vertical slip model. For one
   layer it is gamma' H D + gamma' D^2 (1/2 - pi/8), H being the cover over the
-  crown. The shear term that adds to it (uplift factor of DNV-RP-F110, 2007,
-  Sec. 8.3) is NOT established here; its factors have not been checked
-  against public sources;
+  crown;
+- the shear term of the vertical slip model, f * 2 * integral of sigma_v' from
+  the cover top down to the springline, which is f gamma' (H + D/2)^2 for one
+  layer. The equation and the uplift factors f are those two public papers
+  report from DNV-RP-F110 (October 2007), Appendix B (TO CONFIRM against the
+  standard): Thusyanthan, Mesmar, Wang and Haigh (2010), OPT 2010, Eq. (2) and
+  Table 1; Wang, Ahmed, Haigh, Thusyanthan and Mesmar (2010), OTC 20912,
+  Equation 2 and Table 1. Both give f = 0.1 to 0.3 for loose sand
+  (3.5 <= H/D <= 7.5), 0.4 to 0.6 for medium or dense sand and 0.5 to 0.8 for
+  rock (2 <= H/D <= 8). The papers write the wedge term as 0.1 D/H; this screen
+  keeps the exact (1/2 - pi/8). Sand density is not an input, so a sand cover
+  is screened with both sand classes and the spread is reported. Clay, silt,
+  gravel and a mixed cover above the springline are not established: one paper
+  only (ploughed clay) or no factor;
 - flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1):
   gamma_W / s_g <= 1.00 with gamma_W = 1.1, the factor F109 gives when a low
   probability of negative buoyancy is not documented;
@@ -58,6 +69,20 @@ G = 9.80665
 F109 = "DNV-RP-F109 (October 2010)"
 F109_GAMMA_W = 1.1
 
+#: Uplift factor f ranges and H/D ranges by backfill, as reported from
+#: DNV-RP-F110 (October 2007) Appendix B by Thusyanthan et al. (2010, OPT 2010,
+#: Table 1) and Wang et al. (2010, OTC 20912, Table 1). TO CONFIRM against F110.
+F110_UPLIFT_FACTORS = {
+    "sand": (("loose sand", 0.1, 0.3, (3.5, 7.5)),
+             ("medium or dense sand", 0.4, 0.6, (2.0, 8.0))),
+    "rock": (("rock", 0.5, 0.8, (2.0, 8.0)),),
+}
+F110_UPLIFT_BASIS = (
+    "DNV-RP-F110 (October 2007) Appendix B, vertical slip model (TO CONFIRM), as "
+    "reported by Thusyanthan et al. (2010) OPT 2010 Eq. (2) and Table 1, and "
+    "Wang et al. (2010) OTC 20912 Equation 2 and Table 1"
+)
+
 #: Materials recognised for a layer; silt and clay draw a warning.
 MATERIALS = ("sand", "gravel", "rock", "silt", "clay")
 _FINE = ("silt", "clay")
@@ -90,6 +115,41 @@ def _circle_area(radius: float, z1: float, z2: float) -> float:
         return z * math.sqrt(radius * radius - z * z) + radius * radius * math.asin(z / radius)
 
     return max(0.0, prim(z2) - prim(z1))
+
+
+def _uplift_shear(materials: set[str], h_over_d: float, overburden: float,
+                  shear_integral: float) -> dict:
+    """Vertical slip shear term for each backfill class of F110_UPLIFT_FACTORS."""
+    out = {"basis": F110_UPLIFT_BASIS, "cover_ratio_h_over_d": h_over_d,
+           "overburden_block_n_per_m": overburden}
+    if not materials:
+        return {**out, "status": "not established",
+                "reason": "the springline lies in the bedding, whose unit weight is not an input"}
+    if len(materials) > 1:
+        return {**out, "status": "not established",
+                "reason": f"cover above the springline mixes {sorted(materials)}: one "
+                          "uplift factor cannot represent it"}
+    (material,) = materials
+    if material not in F110_UPLIFT_FACTORS:
+        return {**out, "status": "not established",
+                "reason": f"no uplift factor for {material} checked against two public "
+                          "sources; the overburden is the zero-shear term only"}
+    cases = []
+    for label, f_min, f_max, (lo, hi) in F110_UPLIFT_FACTORS[material]:
+        cases.append({
+            "backfill": label, "uplift_factor_min": f_min, "uplift_factor_max": f_max,
+            "h_over_d_range": (lo, hi), "within_h_over_d_range": lo <= h_over_d <= hi,
+            "resistance_min_n_per_m": overburden + f_min * shear_integral,
+            "resistance_max_n_per_m": overburden + f_max * shear_integral,
+        })
+    r_min = min(c["resistance_min_n_per_m"] for c in cases)
+    r_max = max(c["resistance_max_n_per_m"] for c in cases)
+    return {**out, "status": "screened", "material": material,
+            "shear_integral_n_per_m": shear_integral, "cases": cases,
+            "spread_max_over_min": r_max / r_min,
+            "note": "soil resistance only (overburden block plus shear), without pipe "
+                    "weight; the download check keeps the zero-shear overburden; "
+                    "outside the H/D range the factors are not established"}
 
 
 def buried_pipe_cover_screen(
@@ -193,6 +253,8 @@ def buried_pipe_cover_screen(
         "pipe": pipe_area * length,
     }
     overburden = 0.0
+    shear_integral = 0.0
+    above_springline: set[str] = set()
     springline_layer = None
     warnings: list[str] = []
     for name, material, a, b, gamma in parsed:
@@ -212,6 +274,17 @@ def buried_pipe_cover_screen(
                 f"layer {name!r} is {material}: its uplift and liquefaction behaviour "
                 "differ from sand and are not established in this screen"
             )
+    # 2 * integral of sigma_v' over depth from the cover top to the springline;
+    # sigma_v' is linear within each layer.
+    sigma_top = 0.0
+    for name, material, a, b, gamma in reversed(parsed):
+        lo = max(a, z_centre)
+        if b <= lo:
+            continue
+        above_springline.add(material)
+        t = b - lo
+        shear_integral += 2.0 * (sigma_top * t + 0.5 * gamma * t * t)
+        sigma_top += gamma * (b - a)
     quantities["open trench"] = _trench_area(width, slope, min(z_top, depth), depth) * length
     if berm_height > 0.0:
         berm = {"status": "present", "height_m": berm_height, "crest_width_m": crest,
@@ -280,11 +353,8 @@ def buried_pipe_cover_screen(
         "liquefied_backfill": liquefied,
         "vertical_stability_in_water": in_water,
         "sinking": sinking,
-        "uplift_shear_resistance": {
-            "status": "not established",
-            "reason": "the shear term of the vertical slip model (uplift factor, "
-                      "DNV-RP-F110 2007 Sec. 8.3, TO CONFIRM) has not been checked "
-                      "against public sources; the overburden is the zero-shear term only"},
+        "uplift_shear_resistance": _uplift_shear(
+            above_springline, cover / d, overburden, shear_integral),
         "download": download,
         "warnings": warnings,
         "assumptions": [

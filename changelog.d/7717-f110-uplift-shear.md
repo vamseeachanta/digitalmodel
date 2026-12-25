@@ -1,0 +1,1 @@
+- The buried pipe cover screen reports the vertical slip shear term with the DNV-RP-F110 (October 2007) Appendix B uplift factors as reported by two public papers: loose sand 0.1 to 0.3, medium or dense sand 0.4 to 0.6, rock 0.5 to 0.8, with the H/D range and the spread (#7717).
