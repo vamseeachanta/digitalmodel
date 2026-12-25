@@ -480,6 +480,98 @@
       "static WHP 0 psi (F16)": "static_wellhead_pressure_psi must be positive, got 0.0"
     }
   },
+  "reconciliation": {
+    "cases": [
+      {
+        "case": "no flag",
+        "confidence": "Green",
+        "divergence": 0.06046532594720505,
+        "fields": {
+          "duration_hours": 12.0,
+          "flowing_wellhead_pressure_psi": 200.0,
+          "gas_rate_mscfd": 0.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 100.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "test_date": "2026-12-25",
+          "water_rate_bwpd": 0.0,
+          "well_id": "SYNTHETIC-1",
+          "well_type": "flowing"
+        },
+        "gigo_flagged": false,
+        "model_rate_bopd": 942.9822697001455,
+        "nonlinearity_flags": [],
+        "qc_confidence": "Green",
+        "qc_flags": [],
+        "qc_score": 85.0,
+        "recommendations": [
+          "No QC, nonlinearity or model-to-test divergence flag was raised. Proceed with nodal analysis calibration."
+        ],
+        "separator_ratio": 0.5
+      },
+      {
+        "case": "choke ratio 0.600 only (F27)",
+        "confidence": "Green",
+        "divergence": 0.06046532594720505,
+        "fields": {
+          "duration_hours": 12.0,
+          "flowing_wellhead_pressure_psi": 200.0,
+          "gas_rate_mscfd": 0.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 120.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "test_date": "2026-12-25",
+          "water_rate_bwpd": 0.0,
+          "well_id": "SYNTHETIC-1",
+          "well_type": "flowing"
+        },
+        "gigo_flagged": false,
+        "model_rate_bopd": 942.9822697001455,
+        "nonlinearity_flags": [
+          "choke_near_critical"
+        ],
+        "qc_confidence": "Green",
+        "qc_flags": [],
+        "qc_score": 85.0,
+        "recommendations": [
+          "Separator-to-wellhead pressure ratio is above 0.528 (choke criticality screen of nonlinearity_flags). The choke flow regime is not established; confirm it before using the test rates for calibration."
+        ],
+        "separator_ratio": 0.6
+      },
+      {
+        "case": "divergence flagged",
+        "confidence": "Amber",
+        "divergence": 0.42614329425890246,
+        "fields": {
+          "duration_hours": 12.0,
+          "flowing_wellhead_pressure_psi": 200.0,
+          "gas_rate_mscfd": 500.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 100.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "test_date": "2026-12-25",
+          "water_rate_bwpd": 0.0,
+          "well_id": "SYNTHETIC-1",
+          "well_type": "flowing"
+        },
+        "gigo_flagged": true,
+        "model_rate_bopd": 1742.5953029660373,
+        "nonlinearity_flags": [],
+        "qc_confidence": "Green",
+        "qc_flags": [],
+        "qc_score": 85.0,
+        "recommendations": [
+          "Model/test divergence 43%. Diagnosis: Model over-predicts test by 43%. Model: 1743 bopd, Test: 1000 bopd. Likely causes: unknown."
+        ],
+        "separator_ratio": 0.5
+      }
+    ],
+    "ipr": {
+      "pb_psi": 2000.0,
+      "pi_bopd_psi": 1.0,
+      "pr_psi": 3000.0
+    }
+  },
   "selector": {
     "ipr": [
       {
