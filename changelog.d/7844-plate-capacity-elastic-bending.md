@@ -1,0 +1,1 @@
+- structural.plate_capacity (#7844): module report revision C adds `elastic_bending`: an 800 mm square plate under 0.02 MPa, simply supported and clamped, worked by hand, with the simply supported coefficients checked against a Navier double series. No code change; no earlier reported value changes.
