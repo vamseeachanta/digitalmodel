@@ -45,6 +45,12 @@ PYTHONPATH=src uv run python -m digitalmodel.cathodic_protection.cli design --co
 The command accepts a single-zone or a multi-zone file and prints the full result as
 JSON. It writes no files and returns exit code 1 for an invalid input.
 
+With `--checked`, the result also carries the assumption ledger and recomputed output
+checks. For a multi-zone file, the current, charge and mass of every zone are
+recomputed from its input basis, and each total is compared with the sum of the zone
+values. `--ledger-out ledger.json` (only with `--checked`) writes the ledger after
+all checks pass.
+
 ## Worked examples
 
 Each script runs on its own and prints its results. All structures are invented.
