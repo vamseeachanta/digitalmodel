@@ -43,6 +43,7 @@ from .cylinder_mesh import (
     render_cylinder_block_mesh,
     render_cylinder_fields,
     render_force_functions,
+    render_wake_perturbation,
 )
 
 # Validation tolerance for the Re=100 cylinder known-answer gate (~5%).
@@ -183,7 +184,9 @@ def build_cylinder_case(
     box mesh and fields are then replaced (#4274 item 44) by the coarse VS-01
     O-grid round a ``cylinder`` wall patch, one cell deep with ``empty``
     ends, and the controlDict gains ``forces`` and ``forceCoeffs`` function
-    objects on that patch (water, rho = 1000 kg/m^3, Aref = D x D).
+    objects on that patch (water, rho = 1000 kg/m^3, Aref = D x D). A
+    ``system/setFieldsDict`` gives part of the near wake a transverse
+    velocity so that shedding starts early; run ``setFields`` to apply it.
 
     Args:
         config: Cylinder configuration; defaults to ``CylinderConfig()``.
@@ -248,6 +251,11 @@ def build_cylinder_case(
     )
     for field, (cls, body) in render_cylinder_fields(velocity).items():
         (case_dir / "0" / field).write_text(_foam_header(cls, field) + body + _FOOTER)
+    # Run with OpenFOAMRunConfig(run_set_fields=True) to apply it.
+    (case_dir / "system" / "setFieldsDict").write_text(
+        _foam_header("dictionary", "setFieldsDict")
+        + render_wake_perturbation(config.diameter, velocity) + _FOOTER
+    )
     control = case_dir / "system" / "controlDict"
     text = control.read_text()
     if "functions" in text:

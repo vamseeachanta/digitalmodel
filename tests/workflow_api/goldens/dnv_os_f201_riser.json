@@ -1,0 +1,14 @@
+{
+  "result": {
+    "kind": "files",
+    "outputs": [
+      {
+        "basename": "code_check_code_check.csv",
+        "sha256": "df9d1e55c3910621744c1a73c27ddf945faf170fff90dcc8f04b19ed5285cd67",
+        "size": 195
+      }
+    ]
+  },
+  "result_hash": "5f3b9b4a4fff0141e0b8e6822aa338accb7cad630c59540685365032a7b3c7a6",
+  "standard_revisions": []
+}

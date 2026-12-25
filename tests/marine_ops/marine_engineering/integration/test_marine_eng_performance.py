@@ -35,8 +35,10 @@ class TestPerformanceBenchmarks:
 
     @pytest.fixture
     def output_dir(self, tmp_path):
-        """Keep machine-specific timings out of the checked-in examples."""
-        return tmp_path
+        """Create output directory."""
+        output_path = tmp_path / "charts" / "performance"
+        output_path.mkdir(parents=True, exist_ok=True)
+        return output_path
 
     def test_wave_spectrum_performance(self, output_dir):
         """Benchmark wave spectrum calculation performance."""
