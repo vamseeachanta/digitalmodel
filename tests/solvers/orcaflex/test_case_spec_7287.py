@@ -1,4 +1,7 @@
-"""Solver-neutral case spec, full-factorial and Latin hypercube expanders (#7287, slice 1)."""
+"""Solver-neutral case spec, full-factorial and Latin hypercube expanders (#7287, slice 1).
+
+Kept with the OrcaFlex tests: the next slice bridges these specs to modular_generator.
+"""
 import copy
 
 import pytest
