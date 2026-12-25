@@ -115,12 +115,13 @@ def test_modular_case_starts_with_the_source_flex_joint_section(row_id):
     out = modular_case(row_id, layout=_layout_from_example())
     source, lt = _source(row_id)
     (line,) = out["structure"]["lines"]
-    first, rest = line["sections"]
+    first, rest, flowline = line["sections"]
     assert first["line_type"] == "flex_joint"
     assert first["length_m"] == pytest.approx(source["length_m"], rel=1e-12)
     assert first["segment_length_m"] == pytest.approx(source["target_segment_length_m"], rel=1e-12)
     assert rest["line_type"] == "riser_pipe"
-    assert first["length_m"] + rest["length_m"] == pytest.approx(row["line_length_m"], rel=1e-12)
+    assert first["length_m"] + rest["length_m"] + flowline["length_m"] == pytest.approx(
+        row["line_length_m"], rel=1e-12)
     types = {t["name"]: t for t in out["line_types"]}
     flex = types["flex_joint"]
     od, bore = lt["OD"] * FT, lt["ID"] * FT
@@ -137,13 +138,13 @@ def test_modular_case_starts_with_the_source_flex_joint_section(row_id):
     assert not any("flex-joint section" in gap for gap in out["not_established"])
 
 
-def test_generated_model_writes_both_sections(tmp_path):
+def test_generated_model_starts_with_the_flex_joint_section(tmp_path):
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
     ModularModelGenerator.from_spec(to_modular_spec(out)).generate(tmp_path)
     (line,) = yaml.safe_load(
         (tmp_path / "includes" / "07_riser_lines.yml").read_text(encoding="utf-8"))["Lines"]
     key = next(k for k in line if k.startswith("LineType, Length"))
     sections = line[key]
-    assert [s[0] for s in sections] == ["flex_joint", "riser_pipe"]
+    assert [s[0] for s in sections] == ["flex_joint", "riser_pipe", "flowline"]
     assert sections[0][1] == pytest.approx(9 * FT, rel=1e-12)
     assert sum(s[1] for s in sections) == pytest.approx(10610 * FT, rel=1e-12)

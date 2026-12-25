@@ -49,8 +49,9 @@ def test_row_reproduces_the_cited_a05_example():
     ref = example_case(EXAMPLE)
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
     # The cited example has no flex-joint section; the writer adds the row's
-    # (test_scr_flex_joint_section_7289.py). The riser pipe matches the example.
-    (flex, lt), (ref_lt,) = out["line_types"], ref["line_types"]
+    # (test_scr_flex_joint_section_7289.py), and the row's End B flowline
+    # (test_scr_flowline_section_7289.py). The riser pipe matches the example.
+    (flex, lt, _), (ref_lt,) = out["line_types"], ref["line_types"]
     assert flex["name"] == "flex_joint"
     for key in ("outer_diameter_m", "inner_diameter_m", "mass_per_length_te_m",
                 "bending_stiffness_kn_m2", "axial_stiffness_kn"):
@@ -65,12 +66,13 @@ def test_row_reproduces_the_cited_a05_example():
     assert end_a.pop("bending_stiffness_table") == "Flexjoint Stiffness"
     assert end_a == ref_line["end_a"]
     assert line["end_b"] == ref_line["end_b"]
-    first, rest = line["sections"]
+    first, rest, flowline = line["sections"]
     assert first["line_type"] == flex["name"]
     ref_section = ref_line["sections"][0]
     assert rest["line_type"] == lt["name"]
     assert rest["segment_length_m"] == ref_section["segment_length_m"]
-    assert first["length_m"] + rest["length_m"] == pytest.approx(ref_section["length_m"], rel=1e-12)
+    assert first["length_m"] + rest["length_m"] + flowline["length_m"] == pytest.approx(
+        ref_section["length_m"], rel=1e-12)
     assert line["contents"]["density_te_m3"] == pytest.approx(0.272313877, rel=1e-12)
     assert line["contents"]["pressure_kpa"] == pytest.approx(41368.5438, rel=1e-12)
     assert out["structure"]["vessel"] == ref["structure"]["vessel"]
@@ -81,12 +83,14 @@ def test_row_reproduces_the_cited_a05_example():
 def test_spot_values_in_orcaflex_units():
     # 9.125 in OD, 7.125 in ID, 6560 ft, 10610 ft (A05, catalogue in SI)
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
-    _, lt = out["line_types"]
+    _, lt, _ = out["line_types"]
     assert lt["outer_diameter_m"] == pytest.approx(9.125 * 0.0254, rel=1e-12)
     assert out["environment"]["water_depth_m"] == pytest.approx(6560 * 0.3048, rel=1e-12)
-    first, rest = out["structure"]["lines"][0]["sections"]
+    first, rest, flowline = out["structure"]["lines"][0]["sections"]
     assert first["length_m"] == pytest.approx(9 * 0.3048, rel=1e-12)
-    assert first["length_m"] + rest["length_m"] == pytest.approx(10610 * 0.3048, rel=1e-12)
+    assert flowline["length_m"] == pytest.approx(1400 * 0.3048, rel=1e-12)
+    assert first["length_m"] + rest["length_m"] + flowline["length_m"] == pytest.approx(
+        10610 * 0.3048, rel=1e-12)
     assert out["environment"]["seabed"]["normal_stiffness_kn_m_m2"] == pytest.approx(5000.0)
 
 
@@ -95,7 +99,7 @@ def test_spar_row_bridges_to_a_modular_spec():
     out = modular_case("a05-spar-flexjoint", layout=layout)
     assert out["structure"]["lines"][0]["end_a"]["declination_deg"] == 172.0
     assert out["environment"]["water_depth_m"] == pytest.approx(1798.32)
-    assert [t["poisson_ratio"] for t in out["line_types"]] == [0.293, 0.293]
+    assert [t["poisson_ratio"] for t in out["line_types"]] == [0.293, 0.293, 0.293]
     spec = to_modular_spec(out)
     assert sum(s.length for s in spec.riser.lines[0].sections) == pytest.approx(2990.088)
 

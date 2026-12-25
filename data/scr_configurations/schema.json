@@ -44,7 +44,8 @@
         "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
         "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
         "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
-        "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)"
+        "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
+        "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)"
       }
     },
     "records": {
@@ -83,7 +84,8 @@
           "wave_height_m",
           "wave_period_s",
           "current_reference_speed_m_per_s",
-          "current_profile"
+          "current_profile",
+          "flowline_section"
         ],
         "properties": {
           "id": {
@@ -410,6 +412,44 @@
               "coating_thickness_m": {
                 "type": "number",
                 "minimum": 0
+              }
+            }
+          },
+          "flowline_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m",
+              "coating_density_kg_per_m3"
+            ],
+            "properties": {
+              "end": {
+                "const": "B"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "coating_density_kg_per_m3": {
+                "$ref": "#/$defs/positive"
               }
             }
           }

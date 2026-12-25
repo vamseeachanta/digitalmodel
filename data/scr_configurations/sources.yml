@@ -8,8 +8,9 @@
 # 1 kip = 4448.2216152605 N). tests/data_systems/test_scr_configurations_7289.py
 # test_scr_flex_joint_7289.py (End A flex-joint tables, kip.ft to N.m),
 # test_scr_normal_drag_7289.py (Reynolds-number Cdn table, viscosity ft^2/s to m^2/s),
-# test_scr_stress_joint_7289.py (TSJ section and OD profile, ft to m) and
-# test_scr_flex_joint_section_7289.py (End A Flexjoint section, ft to m)
+# test_scr_stress_joint_7289.py (TSJ section and OD profile, ft to m),
+# test_scr_flex_joint_section_7289.py (End A Flexjoint section, ft to m) and
+# test_scr_flowline_section_7289.py (End B Flowline section, ft and lb/ft^3 to SI)
 # re-read each model file and check every converted value.
 # Not established in this catalogue (#7289): published field SCR configurations
 # (OTC and other papers are paid; open-access papers were not reachable from the

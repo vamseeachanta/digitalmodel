@@ -166,6 +166,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             )
         if has_flex_section:
             _check_flex_joint_section(row["flex_joint_section"], row)
+        _check_flowline_section(row["flowline_section"], row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -214,6 +215,23 @@ def _check_flex_joint_section(section: dict[str, Any], row: dict[str, Any]) -> N
         raise CatalogueValidationError("flex-joint section: OD must equal the riser pipe OD")
     if section["length_m"] >= row["line_length_m"]:
         raise CatalogueValidationError("flex-joint section: must be shorter than the line")
+
+
+def _check_flowline_section(section: dict[str, Any], row: dict[str, Any]) -> None:
+    """End B flowline section: finite, OD the riser pipe OD, bore the flowline ID, room for the rest."""
+    values = [section[k] for k in ("length_m", "od_m", "id_m", "coating_thickness_m",
+                                   "coating_density_kg_per_m3")]
+    if not all(math.isfinite(v) for v in values):
+        raise CatalogueValidationError("flowline section: values must be finite")
+    if not math.isclose(section["od_m"], row["od_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("flowline section: OD must equal the riser pipe OD")
+    if not math.isclose(section["id_m"], row["flowline_id_m"], rel_tol=1e-12, abs_tol=1e-12):
+        raise CatalogueValidationError("flowline section: ID must equal flowline_id_m")
+    if section["id_m"] >= section["od_m"]:
+        raise CatalogueValidationError("flowline section: ID must be less than OD")
+    top = row.get("flex_joint_section") or row.get("stress_joint") or {"length_m": 0.0}
+    if section["length_m"] + top["length_m"] >= row["line_length_m"]:
+        raise CatalogueValidationError("flowline section: End A section and flowline must leave riser pipe")
 
 
 def _check_normal_drag(drag: dict[str, Any]) -> None:
@@ -531,6 +549,8 @@ def load_scr_configurations(
     A ``tapered_stress_joint`` row carries ``stress_joint``, its End A section
     and OD profile; ``_check_stress_joint`` gives the checks applied. A
     ``flex_joint`` row carries ``flex_joint_section``, its first section at
-    End A; ``_check_flex_joint_section`` gives the checks applied.
+    End A; ``_check_flex_joint_section`` gives the checks applied. Every row
+    carries ``flowline_section``, its last run of sections at End B;
+    ``_check_flowline_section`` gives the checks applied.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)
