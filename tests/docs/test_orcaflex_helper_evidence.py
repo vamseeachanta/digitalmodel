@@ -8,9 +8,11 @@ probes and executors are never evaluated. This is not native runtime evidence.
 """
 
 import ast
+import functools
 import importlib.util
 import inspect
 import logging
+import posixpath
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -472,33 +474,303 @@ def test_helper_package_reach_matches_source():
 
 NETWORK = ("requests", "httpx", "aiohttp", "socket", "http.client", "urllib.request")
 TESTS = ROOT / "tests/solvers/orcaflex"
+LOADERS = {"importorskip": 0, "import_module": 0, "run_module": 0, "__import__": 0}
+PATH_LOADERS = {"spec_from_file_location": 1, "run_path": 0, "SourceFileLoader": 1}
+NAME_KEYWORDS = {"modname", "name", "mod_name", "location", "path_name", "path"}
+MAX_CHOICES = 64
 
 
-def _test_status(modules, start):
-    """Statuses of a test module from its whole static import chain, followed
-    through every digitalmodel module and parent package: 'interface-dependent'
+def _bindings(tree):
+    """Map id of each Name node to its chain of scopes, innermost first. A
+    scope maps a name to its bindings: ('value', node) for a single-target
+    assignment, ('for', node) for a loop over a literal list or tuple,
+    ('param', function) for a parameter, else ('other', None)."""
+    owner = {}
+
+    def bind(scope, name, kind, node=None):
+        scope.setdefault(name, []).append((kind, node))
+
+    def visit(node, chain):
+        visit_all(ast.iter_child_nodes(node), chain)
+
+    def visit_all(children, chain):
+        for child in children:
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                inner = {}
+                args = child.args
+                for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]:
+                    if arg is not None:
+                        bind(inner, arg.arg, "param", child)
+                if not isinstance(child, ast.Lambda):
+                    bind(chain[0], child.name, "other")
+                visit(child, [inner, *chain])
+                continue
+            if isinstance(child, ast.Assign) and len(child.targets) == 1 and isinstance(child.targets[0], ast.Name):
+                bind(chain[0], child.targets[0].id, "value", child.value)
+                owner[id(child.targets[0])] = chain
+                visit_all([child.value], chain)
+                continue
+            if isinstance(child, ast.For) and isinstance(child.target, ast.Name):
+                literal = isinstance(child.iter, (ast.List, ast.Tuple))
+                bind(chain[0], child.target.id, "for" if literal else "other", child.iter)
+                owner[id(child.target)] = chain
+                visit_all([child.iter, *child.body, *child.orelse], chain)
+                continue
+            elif isinstance(child, ast.Name):
+                owner[id(child)] = chain
+                if not isinstance(child.ctx, ast.Load):
+                    bind(chain[0], child.id, "other")
+            elif isinstance(child, ast.ClassDef):
+                bind(chain[0], child.name, "other")
+            elif isinstance(child, ast.alias):
+                bind(chain[0], (child.asname or child.name).split(".")[0], "other")
+            visit(child, chain)
+
+    visit(tree, [{}])
+    return owner
+
+
+def _parametrized(function, name, scope, depth):
+    """String values a single-name parametrize decorator lists for name, or None."""
+    for deco in getattr(function, "decorator_list", ()):
+        if (isinstance(deco, ast.Call) and getattr(deco.func, "attr", None) == "parametrize"
+                and len(deco.args) >= 2 and isinstance(deco.args[1], (ast.List, ast.Tuple))):
+            argname = _values(deco.args[0], scope, depth)
+            if argname and len(argname) == 1 and argname[0].strip() == name:
+                return _union(deco.args[1].elts, scope, depth)
+    return None
+
+
+def _union(nodes, scope, depth):
+    found = []
+    for node in nodes:
+        values = _values(node, scope, depth)
+        if values is None:
+            return None
+        found.extend(values)
+    return found or None
+
+
+def _parent(path, levels=1):
+    for _ in range(levels):
+        path = posixpath.normpath(path)
+        if path in (".", "") or path.startswith(".."):
+            return None
+        path = posixpath.dirname(path) or "."
+    return path
+
+
+def _values(node, scope, depth=0):
+    """Every string a node can spell, or None. Resolves literals, f-strings
+    (including !r fields), + and / operands, names bound once in their scope,
+    loops over literal lists, parametrized parameters, Path()/str(), .resolve(),
+    .parent, .parents[n], .with_name, .joinpath, __file__ (the repository path
+    of the file) and sys.argv[k] of a -c script. Paths are repository-relative."""
+    here, owner, argv = scope
+    if depth > 20:
+        return None
+    depth += 1
+    result = None
+    if isinstance(node, ast.Constant):
+        result = [node.value] if isinstance(node.value, str) else None
+    elif isinstance(node, ast.Name):
+        if node.id == "__file__":
+            return [here] if here else None
+        for frame in owner.get(id(node), ()):
+            if node.id in frame:
+                binds = frame[node.id]
+                if len(binds) != 1:
+                    return None
+                kind, value = binds[0]
+                if kind == "value":
+                    result = _values(value, scope, depth)
+                elif kind == "for":
+                    result = _union(value.elts, scope, depth)
+                elif kind == "param":
+                    result = _parametrized(value, node.id, scope, depth)
+                break
+    elif isinstance(node, ast.JoinedStr):
+        result = [""]
+        for part in node.values:
+            if isinstance(part, ast.FormattedValue):
+                if part.format_spec is not None or part.conversion not in (-1, ord("r"), ord("s")):
+                    return None
+                values = _values(part.value, scope, depth)
+                if values is not None and part.conversion == ord("r"):
+                    values = [repr(v) for v in values]
+            else:
+                values = _values(part, scope, depth)
+            if values is None:
+                return None
+            result = [a + b for a in result for b in values]
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Div)):
+        left, right = _values(node.left, scope, depth), _values(node.right, scope, depth)
+        if left is None or right is None:
+            return None
+        if isinstance(node.op, ast.Add):
+            result = [a + b for a in left for b in right]
+        elif any(b.startswith("/") for b in right):
+            return None
+        else:
+            result = [posixpath.join(a, b) for a in left for b in right]
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        if node.func.id in ("Path", "PurePath", "str", "fspath") and len(node.args) == 1 and not node.keywords:
+            result = _values(node.args[0], scope, depth)
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        base = _values(node.func.value, scope, depth)
+        texts = [_values(a, scope, depth) for a in node.args]
+        if base is None or None in texts or node.keywords:
+            return None
+        attr = node.func.attr
+        if attr in ("resolve", "absolute") and not texts:
+            result = base
+        elif attr == "with_name" and len(texts) == 1:
+            parents = [_parent(b) for b in base]
+            result = None if None in parents else [posixpath.join(p, t) for p in parents for t in texts[0]]
+        elif attr == "joinpath":
+            result = base
+            for options in texts:
+                result = [posixpath.join(b, t) for b in result for t in options]
+    elif isinstance(node, ast.Attribute) and node.attr == "parent":
+        base = _values(node.value, scope, depth)
+        parents = [_parent(b) for b in base] if base is not None else [None]
+        result = None if None in parents else parents
+    elif isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
+        index, value = node.slice.value, node.value
+        if type(index) is not int or index < 0:
+            return None
+        if isinstance(value, ast.Attribute) and value.attr == "parents":
+            base = _values(value.value, scope, depth)
+            parents = [_parent(b, index + 1) for b in base] if base is not None else [None]
+            result = None if None in parents else parents
+        elif (isinstance(value, ast.Attribute) and value.attr == "argv"
+              and isinstance(value.value, ast.Name) and value.value.id == "sys"):
+            result = argv[index] if index < len(argv) else None
+    if result is not None and len(result) > MAX_CHOICES:
+        return None
+    return result
+
+
+def _named_modules(source, package=PACKAGE, here=None, argv=()):
+    """Modules a source loads by name or path, and the count of such loads that
+    cannot be resolved. By name: the first argument of importorskip,
+    import_module, run_module or __import__, and the item after "-m" in a list
+    or tuple. By path ('path:<repository path>'): spec_from_file_location,
+    run_path and SourceFileLoader. A "-c" code string in a list or tuple is
+    traced the same way, with the items after it as sys.argv. Names resolve as
+    _values describes. find_spec is a probe, not a load."""
+    tree = ast.parse(source)
+    scope = (here, _bindings(tree), list(argv))
+    for statement in tree.body:  # A -c script may rebind sys.argv at top level.
+        target = statement.targets[0] if isinstance(statement, ast.Assign) else None
+        if not (isinstance(target, ast.Attribute) and target.attr == "argv"):
+            continue
+        value = statement.value
+        if (isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Slice)
+                and value.slice.upper is None and value.slice.step is None
+                and isinstance(value.slice.lower, ast.Constant) and type(value.slice.lower.value) is int):
+            scope = (here, scope[1], scope[2][value.slice.lower.value:])
+        elif isinstance(value, (ast.List, ast.Tuple)):
+            scope = (here, scope[1], [_values(e, scope) for e in value.elts])
+        else:
+            scope = (here, scope[1], [])
+    names, unresolved = set(), 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            called = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            index = LOADERS.get(called, PATH_LOADERS.get(called))
+            if index is None:
+                continue
+            args = node.args[index:index + 1] or [k.value for k in node.keywords if k.arg in NAME_KEYWORDS]
+            found = _values(args[0], scope) if args else None
+            if found is None or any(not f or (called in LOADERS and f.startswith(".")) for f in found):
+                unresolved += 1
+            elif called in PATH_LOADERS:
+                paths = [posixpath.normpath(f) for f in found]
+                if any(p.startswith(("/", "..")) for p in paths):
+                    unresolved += 1
+                else:
+                    names.update(f"path:{p}" for p in paths)
+            else:
+                names.update(found)
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            items = [_values(e, scope) for e in node.elts]
+            for position, flag in enumerate(items):
+                if flag not in (["-m"], ["-c"]):
+                    continue
+                value = items[position + 1] if position + 1 < len(items) else None
+                if not value or len(value) != 1:
+                    unresolved += 1
+                elif flag == ["-m"]:
+                    names.add(value[0])
+                else:
+                    rest = [["-c"]] + items[position + 2:]
+                    try:
+                        inner, missed = _named_modules(value[0], package, None, rest)
+                    except SyntaxError:
+                        unresolved += 1
+                        continue
+                    names |= _imported_modules(value[0], package) | inner
+                    unresolved += missed
+    return names, unresolved
+
+
+@functools.lru_cache(maxsize=None)
+def _module_names(source, package, here):
+    """Static imports plus by-name and by-path loads of one source, cached
+    because every test file's chain re-reads the same package modules."""
+    named, missed = _named_modules(source, package, here)
+    return _imported_modules(source, package) | named, missed
+
+
+def _test_status(modules, start, read=None):
+    """Statuses of a test module from its whole import chain: static imports
+    and by-name or by-path loads with a resolvable name, followed through every
+    digitalmodel module, parent package and loaded file. 'interface-dependent'
     when the chain reaches the licensed interface or the gate,
-    'external-service-dependent' when it reaches a network client, else 'offline'."""
-    found, seen, stack = set(), set(), [start]
+    'external-service-dependent' when it reaches a network client. With
+    neither: 'untraced' when a test or script file (outside src/digitalmodel)
+    in the chain holds a load whose name or path cannot be resolved, or loads a
+    path that cannot be read; else 'offline'. Unresolvable loads inside package
+    modules (lazy __getattr__ registries) are not traced. A 'path:<p>' module
+    missing from modules is read with read(p); any other name missing from
+    modules raises KeyError."""
+    found, seen, stack, untraced = set(), set(), [start], False
     while stack:
         current = stack.pop()
         if current in seen:
             continue
         seen.add(current)
-        source, is_package = modules[current]
-        package = current if is_package else current.rpartition(".")[0]
-        names = _imported_modules(source, package)
+        by_path = isinstance(current, str) and current.startswith("path:")
+        if by_path and current not in modules:
+            source = read(current[5:]) if read else None
+            if source is None:
+                untraced = True
+                continue
+            source, is_package = source, False
+        else:
+            source, is_package = modules[current]
+        if by_path:
+            here = current[5:]
+            parts = posixpath.splitext(here)[0].split("/")
+            package = ".".join(parts[1:-1]) if parts[:2] == ["src", "digitalmodel"] else ""
+        else:
+            here, package = None, current if is_package else current.rpartition(".")[0]
+        names, missed = _module_names(source, package, here)
+        untraced |= bool(missed) and not str(current).startswith(("digitalmodel", "path:src/"))
         if any(n.split(".")[0] == "OrcFxAPI" for n in names) or GATE_MODULE in names:
             found.add("interface-dependent")
         if any(n == m or n.startswith(m + ".") for n in names for m in NETWORK):
             found.add("external-service-dependent")
         for name in names | {current}:
             parts = name.split(".")
-            if parts[0] == "digitalmodel":
+            if name.startswith("path:"):
+                stack.append(name)
+            elif parts[0] == "digitalmodel":
                 prefixes = (".".join(parts[:k]) for k in range(1, len(parts) + 1))
                 stack.extend(p for p in prefixes if p in modules)
     order = ("interface-dependent", "external-service-dependent")
-    return " ".join(s for s in order if s in found) or "offline"
+    return " ".join(s for s in order if s in found) or ("untraced" if untraced else "offline")
 
 
 @pytest.mark.parametrize(
@@ -523,24 +795,107 @@ def test_test_file_status_cases(modules, expected):
     assert _test_status(modules, "t") == expected
 
 
+BY_NAME_PACKAGE = {
+    "digitalmodel": ("", True),
+    "digitalmodel.a": ("", False),
+    "digitalmodel.g": (f"from {GATE_MODULE} import x\n", False),
+    "digitalmodel.lazy": ("import importlib\ndef __getattr__(n):\n    return importlib.import_module(n)\n", False),
+}
+RUN_ARGV0 = "import runpy, sys\\nsys.argv = sys.argv[1:]\\nrunpy.run_path(sys.argv[0])\\n"
+
+
+@pytest.mark.parametrize(
+    ("source", "files", "expected"),
+    [
+        ('OrcFxAPI = pytest.importorskip("OrcFxAPI", reason="r")\n', {}, "interface-dependent"),
+        ('def test():\n    pytest.importorskip(modname="OrcFxAPI.sub")\n', {}, "interface-dependent"),
+        ('MODULE = "digitalmodel.g"\ndef test():\n    importlib.import_module(MODULE)\n', {}, "interface-dependent"),
+        ('P = "digitalmodel"\nimport_module(f"{P}.g")\n', {}, "interface-dependent"),
+        ('subprocess.run([sys.executable, "-m", "digitalmodel.g", "--help"])\n', {}, "interface-dependent"),
+        ('M = "digitalmodel.g"\nsubprocess.run((sys.executable, "-c", f"import {M}"))\n', {}, "interface-dependent"),
+        ('runpy.run_module("digitalmodel.g")\n', {}, "interface-dependent"),
+        ('@pytest.mark.parametrize("module", ["digitalmodel.a", "digitalmodel.g"])\n'
+         'def test(module):\n    importlib.import_module(module)\n', {}, "interface-dependent"),
+        ('@pytest.mark.parametrize("module", ["digitalmodel.a"])\n'
+         'def test(module):\n    importlib.import_module(module)\n', {}, "offline"),
+        ('importlib.util.find_spec("OrcFxAPI")\n', {}, "offline"),
+        ('pytest.importorskip("numpy")\n', {}, "offline"),
+        ('"""pytest.importorskip("OrcFxAPI")"""\n# importlib.import_module("OrcFxAPI")\n', {}, "offline"),
+        ('import digitalmodel.lazy\n', {}, "offline"),
+        ('def test(name):\n    importlib.import_module(name)\n', {}, "untraced"),
+        ('X = "digitalmodel.a"\nX = "digitalmodel.g"\nimportlib.import_module(X)\n', {}, "untraced"),
+        ('importlib.import_module(1)\n', {}, "untraced"),
+        ('importlib.import_module(None)\n', {}, "untraced"),
+        ('importlib.import_module(float("nan"))\n', {}, "untraced"),
+        ('importlib.import_module()\n', {}, "untraced"),
+        ('importlib.import_module("")\n', {}, "untraced"),
+        ('importlib.import_module(".a", "digitalmodel")\n', {}, "untraced"),
+        ('subprocess.run([sys.executable, "-m"])\n', {}, "untraced"),
+        ('subprocess.run([sys.executable, "-c", "import (\\n"])\n', {}, "untraced"),
+        ('@pytest.mark.parametrize("module", ["digitalmodel.a"] * 2)\n'
+         'def test(module):\n    importlib.import_module(module)\n', {}, "untraced"),
+        pytest.param(f'@pytest.mark.parametrize("module", {["digitalmodel.a"] * 65!r})\n'
+                     'def test(module):\n    importlib.import_module(module)\n', {}, "untraced",
+                     id="parametrize-65-values"),
+        ('HERE = Path(__file__).resolve().parent\n'
+         'importlib.util.spec_from_file_location("h", HERE / "helper.py")\n',
+         {"tests/helper.py": "import OrcFxAPI\n"}, "interface-dependent"),
+        ('ROOT = Path(__file__).resolve().parents[1]\nrunpy.run_path(str(ROOT / "scripts/s.py"))\n',
+         {"scripts/s.py": "import requests\n"}, "external-service-dependent"),
+        ('ROOT = Path(__file__).resolve().parents[1]\nrunpy.run_path(str(ROOT / "scripts/s.py"))\n',
+         {}, "untraced"),
+        ('runpy.run_path(Path(__file__).parents[5] / "s.py")\n', {"s.py": "import OrcFxAPI\n"}, "untraced"),
+        ('runpy.run_path(Path(__file__).parents[np.int64(1)] / "s.py")\n', {"s.py": ""}, "untraced"),
+        ('runpy.run_path(Path(__file__).parents[True] / "s.py")\n', {"s.py": ""}, "untraced"),
+        ('runpy.run_path("/opt/s.py")\n', {"/opt/s.py": ""}, "untraced"),
+        ('runpy.run_path(Path(__file__).parents[1] / "src/digitalmodel/y.py")\n',
+         {"src/digitalmodel/y.py": f"import importlib\nimportlib.import_module(n)\nfrom {GATE_MODULE} import a\n"},
+         "interface-dependent"),
+        ('runpy.run_path(Path(__file__).parents[1] / "src/digitalmodel/y.py")\n',
+         {"src/digitalmodel/y.py": "import importlib\nimportlib.import_module(n)\n"}, "offline"),
+        (f'S = Path(__file__).parent / "s.py"\nCODE = "{RUN_ARGV0}"\n'
+         'subprocess.run([sys.executable, "-c", CODE, str(S)])\n',
+         {"tests/s.py": f"from {GATE_MODULE} import x\n"}, "interface-dependent"),
+        ('for name in ("a.py", "b.py"):\n    runpy.run_path(Path(__file__).with_name(name))\n',
+         {"tests/a.py": "", "tests/b.py": "import OrcFxAPI\n"}, "interface-dependent"),
+        ('runpy.run_path(__file__)\n', {}, "offline"),
+    ],
+)
+def test_test_file_by_name_and_path_cases(source, files, expected):
+    """Hand-traced synthetic test files: literal names given to importorskip,
+    import_module, run_module, "-m" and "-c", and literal paths given to
+    run_path and spec_from_file_location, are traced like imports; a probe
+    (find_spec), text and package lazy loaders are not loads; any load whose
+    name or path is not a resolvable literal, or whose file is missing, makes
+    the file 'untraced' rather than 'offline'."""
+    modules = {**BY_NAME_PACKAGE, "path:tests/t.py": (source, False)}
+    assert _test_status(modules, "path:tests/t.py", files.get) == expected
+
+
 def test_test_file_status_matches_source():
     """Each top-level OrcaFlex test file is listed once with its recomputed status."""
     page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
     rows = re.findall(r'data-test-file="([^"]+)" data-test-status="([^"]+)"', page)
     assert len(rows) == len({name for name, _ in rows})
     modules = _package_modules(ROOT / "src")
+
+    def read(relative):
+        path = ROOT / relative
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
     actual = {}
     for path in sorted(TESTS.glob("test_*.py")):
-        modules["_t"] = (path.read_text(encoding="utf-8"), False)
-        actual[path.name] = _test_status(modules, "_t")
+        key = f"path:{path.relative_to(ROOT).as_posix()}"
+        actual[path.name] = _test_status({**modules, key: (path.read_text(encoding="utf-8"), False)}, key, read)
     assert actual and dict(rows) == actual
     for conftest in ("tests/conftest.py", "tests/solvers/orcaflex/conftest.py"):
-        modules["_t"] = ((ROOT / conftest).read_text(encoding="utf-8"), False)
-        assert _test_status(modules, "_t") == "offline", conftest
+        key = f"path:{conftest}"
+        status = _test_status({**modules, key: ((ROOT / conftest).read_text(encoding="utf-8"), False)}, key, read)
+        assert status == "offline", conftest
     words = " ".join(actual.values()).split()
-    counts = [words.count(s) for s in ("offline", "interface-dependent", "external-service-dependent")]
-    summary = re.search(r"Test file counts: (\d+) files; (\d+) offline,\s+(\d+) interface-dependent, "
-                        r"(\d+) external-service-dependent", page)
+    counts = [words.count(s) for s in ("offline", "untraced", "interface-dependent", "external-service-dependent")]
+    summary = re.search(r"Test file counts: (\d+) files; (\d+) offline, (\d+) untraced,\s+(\d+) "
+                        r"interface-dependent, (\d+) external-service-dependent", page)
     assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
 
 

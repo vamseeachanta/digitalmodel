@@ -33,6 +33,7 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>5</td><td>2026-12-24</td><td>The twelve helpers whose chains leave this folder are traced through every <code>digitalmodel</code> module; none reaches a licensed-interface or gate import by static import (issue #2522).</td></tr>
   <tr><td>6</td><td>2026-12-24</td><td>Every top-level OrcaFlex test file receives a dependency status from its static import chain, so test entries outside this slice are classified (issue #2522).</td></tr>
   <tr><td>7</td><td>2026-12-24</td><td>The 42 implementation-map rows of the agent pack whose line ranges did not match their symbol at the code pin are corrected, and a test checks every row against the spans recorded from Git at the pin; two test files added after revision 6 are classified (issue #2522).</td></tr>
+  <tr><td>8</td><td>2026-12-24</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline; <code>test_slay_millimetre_coordinates.py</code>, added after revision 7, is classified (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -88,7 +89,8 @@ Conditional skips: none. Parameter variants are included in the listed entry.</p
   <tr data-test="test_helper_package_reach_cases" data-status="offline"><td><code>test_helper_package_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic packages: direct and deferred gate reach through a subpackage, an interface import in a parent package, a cycle, a commented import, a missing module and an empty file.</td></tr>
   <tr data-test="test_helper_package_reach_matches_source" data-status="offline"><td><code>test_helper_package_reach_matches_source</code></td><td>offline</td><td>The package-wide table lists each outside-reach helper once, with its reach and counts recomputed from parsed source.</td></tr>
   <tr data-test="test_test_file_status_cases" data-status="offline"><td><code>test_test_file_status_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: a direct interface import, a deferred network import two modules away, both together, and offline cases for <code>urllib.parse</code>, bare <code>http</code>, mocks, a comment, a cycle and an empty file.</td></tr>
-  <tr data-test="test_test_file_status_matches_source" data-status="offline"><td><code>test_test_file_status_matches_source</code></td><td>offline</td><td>The test-file table lists each top-level test file once, with its status and counts recomputed from parsed source; both applicable conftest files stay offline.</td></tr>
+  <tr data-test="test_test_file_by_name_and_path_cases" data-status="offline"><td><code>test_test_file_by_name_and_path_cases</code></td><td>offline</td><td>Hand-traced synthetic test files: literal names given to <code>importorskip</code>, <code>import_module</code>, <code>run_module</code>, <code>-m</code> and <code>-c</code>, and literal paths given to <code>run_path</code> and <code>spec_from_file_location</code>, are traced; <code>find_spec</code>, text and package lazy loaders are not loads; non-literal, missing, absolute, out-of-tree and over-long loads give untraced.</td></tr>
+  <tr data-test="test_test_file_status_matches_source" data-status="offline"><td><code>test_test_file_status_matches_source</code></td><td>offline</td><td>The test-file table lists each top-level test file once, with its status and counts recomputed from parsed source, including the files it loads by name or path; both applicable conftest files stay offline.</td></tr>
   <tr data-test="test_definition_span_cases" data-status="offline"><td><code>test_definition_span_cases</code></td><td>offline</td><td>Hand-counted synthetic source: a decorated method spans from its def line, a function nested in a loop is found under its parent, and an empty file has no definitions.</td></tr>
   <tr data-test="test_map_row_citations_match_pinned_definitions" data-status="offline"><td><code>test_map_row_citations_match_pinned_definitions</code></td><td>offline</td><td>Each implementation-map row in the agent pack cites its symbol's definition span at the code pin; rows marked absent at the pin are excluded. The pin predates the history reset and is not on main, so the spans come from <code>tests/docs/orcaflex_pin_definition_spans.json</code>, which <code>scripts/docs/build_orcaflex_pin_spans.py</code> builds from Git at the pin and rechecks with <code>--check</code>.</td></tr>
   <tr data-test="test_evidence_table_captions_are_first_children" data-status="offline"><td><code>test_evidence_table_captions_are_first_children</code></td><td>offline</td><td>Parsed table children contain exactly one caption, before any rows or row groups. CSS retains caption placement below the table.</td></tr>
@@ -305,24 +307,35 @@ Package reach counts: 0 interface, 14 closed.</p>
 
 <h2>Top-level test file status</h2>
 <p>Each <code>test_*.py</code> file directly in <code>tests/solvers/orcaflex</code> is
-classified by its static import chain, followed through every <code>digitalmodel</code>
-module and the parent packages that import runs. <strong>interface-dependent</strong>:
+classified by its import chain, followed through every <code>digitalmodel</code>
+module and the parent packages that import runs. The chain holds static imports and the
+modules loaded by a literal name or path: the name given to
+<code>pytest.importorskip</code>, <code>importlib.import_module</code>,
+<code>runpy.run_module</code> or <code>__import__</code>, the module after <code>-m</code>
+and the imports of a <code>-c</code> script in a subprocess argument list, and the file
+given to <code>runpy.run_path</code> or <code>spec_from_file_location</code>. A name
+resolves from a string literal, a variable bound once in its scope, a loop over a literal
+list or a single-name <code>parametrize</code> list; <code>find_spec</code> is a probe,
+not a load. <strong>interface-dependent</strong>:
 the chain reaches <code>OrcFxAPI</code> or the availability gate; a gate import loads
 without the licence, so this status does not establish that a case calls the interface or
 fails without it. <strong>external-service-dependent</strong>: the chain reaches a network
 client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>socket</code>,
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
-distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
-offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 106 files; 62 offline,
-44 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+distinguished. <strong>untraced</strong>: neither, but a test or script file in the chain
+loads a module by a name or path that is not a resolvable literal, or a file that cannot be
+read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
+and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
+packages and computed names inside <code>digitalmodel</code> modules (for example lazy
+<code>__getattr__</code> registries) are not traced. Test file counts: 107 files; 57 offline, 0 untraced,
+50 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
   <tr data-test-file="test_analysis_and_objects_4966.py" data-test-status="interface-dependent"><td><code>test_analysis_and_objects_4966.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_browser_data_server_4957.py" data-test-status="offline"><td><code>test_browser_data_server_4957.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_c13_removed_dat_references.py" data-test-status="offline"><td><code>test_c13_removed_dat_references.py</code></td><td>offline</td></tr>
-  <tr data-test-file="test_calculated_positions_failure.py" data-test-status="offline"><td><code>test_calculated_positions_failure.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_calculated_positions_failure.py" data-test-status="interface-dependent"><td><code>test_calculated_positions_failure.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_calm_workflow.py" data-test-status="offline"><td><code>test_calm_workflow.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_converters_lose_nothing_4962.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_converters_lose_nothing_4962.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
@@ -330,7 +343,7 @@ third-party packages are not traced. Test file counts: 106 files; 62 offline,
   <tr data-test-file="test_duplicate_inventory.py" data-test-status="offline"><td><code>test_duplicate_inventory.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_dynamics_evidence_2520.py" data-test-status="interface-dependent"><td><code>test_dynamics_evidence_2520.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_dynamics_progress.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_dynamics_progress.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
-  <tr data-test-file="test_environment_defaults_vs_orcfxapi.py" data-test-status="offline"><td><code>test_environment_defaults_vs_orcfxapi.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_environment_defaults_vs_orcfxapi.py" data-test-status="interface-dependent"><td><code>test_environment_defaults_vs_orcfxapi.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_examples_downloader.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_examples_downloader.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_failed_files_and_settings_4951.py" data-test-status="interface-dependent"><td><code>test_failed_files_and_settings_4951.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_fea_model_axial_bar_cantilever_2674.py" data-test-status="offline"><td><code>test_fea_model_axial_bar_cantilever_2674.py</code></td><td>offline</td></tr>
@@ -352,8 +365,8 @@ third-party packages are not traced. Test file counts: 106 files; 62 offline,
   <tr data-test-file="test_library_generator.py" data-test-status="offline"><td><code>test_library_generator.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_line_sections_5434.py" data-test-status="offline"><td><code>test_line_sections_5434.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_load_offset.py" data-test-status="interface-dependent"><td><code>test_load_offset.py</code></td><td>interface-dependent</td></tr>
-  <tr data-test-file="test_load_orcaflex_files.py" data-test-status="offline"><td><code>test_load_orcaflex_files.py</code></td><td>offline</td></tr>
-  <tr data-test-file="test_load_orcaflex_files_contract.py" data-test-status="offline"><td><code>test_load_orcaflex_files_contract.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_load_orcaflex_files.py" data-test-status="interface-dependent"><td><code>test_load_orcaflex_files.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_load_orcaflex_files_contract.py" data-test-status="interface-dependent"><td><code>test_load_orcaflex_files_contract.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_mock_is_explicit.py" data-test-status="interface-dependent"><td><code>test_mock_is_explicit.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_modal_benchmark.py" data-test-status="offline"><td><code>test_modal_benchmark.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_model_catalogue.py" data-test-status="offline"><td><code>test_model_catalogue.py</code></td><td>offline</td></tr>
@@ -371,11 +384,11 @@ third-party packages are not traced. Test file counts: 106 files; 62 offline,
   <tr data-test-file="test_opp_summary_fix.py" data-test-status="interface-dependent"><td><code>test_opp_summary_fix.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_optimized_parallel_contract.py" data-test-status="interface-dependent"><td><code>test_optimized_parallel_contract.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_oq1_oq2_classifications.py" data-test-status="offline"><td><code>test_oq1_oq2_classifications.py</code></td><td>offline</td></tr>
-  <tr data-test-file="test_orcaflex_cli.py" data-test-status="offline"><td><code>test_orcaflex_cli.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_orcaflex_cli.py" data-test-status="interface-dependent"><td><code>test_orcaflex_cli.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_orcaflex_converter_enhanced.py" data-test-status="interface-dependent"><td><code>test_orcaflex_converter_enhanced.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_orcaflex_converter_enhanced_integrity.py" data-test-status="interface-dependent"><td><code>test_orcaflex_converter_enhanced_integrity.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_orcaflex_unit.py" data-test-status="interface-dependent"><td><code>test_orcaflex_unit.py</code></td><td>interface-dependent</td></tr>
-  <tr data-test-file="test_orcaflex_yml_converter_import.py" data-test-status="offline"><td><code>test_orcaflex_yml_converter_import.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_orcaflex_yml_converter_import.py" data-test-status="interface-dependent"><td><code>test_orcaflex_yml_converter_import.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_parameterised_model.py" data-test-status="interface-dependent"><td><code>test_parameterised_model.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_pipeline_schematic.py" data-test-status="interface-dependent"><td><code>test_pipeline_schematic.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_post_process_inventory_4964.py" data-test-status="offline"><td><code>test_post_process_inventory_4964.py</code></td><td>offline</td></tr>
@@ -402,6 +415,7 @@ third-party packages are not traced. Test file counts: 106 files; 62 offline,
   <tr data-test-file="test_slay_layout_report.py" data-test-status="offline"><td><code>test_slay_layout_report.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_svg.py" data-test-status="interface-dependent"><td><code>test_slay_layout_svg.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_slay_load_form.py" data-test-status="interface-dependent"><td><code>test_slay_load_form.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_slay_millimetre_coordinates.py" data-test-status="offline"><td><code>test_slay_millimetre_coordinates.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_native_readback.py" data-test-status="offline"><td><code>test_slay_native_readback.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_qa_followup.py" data-test-status="offline"><td><code>test_slay_qa_followup.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_reader_followup.py" data-test-status="offline"><td><code>test_slay_reader_followup.py</code></td><td>offline</td></tr>
