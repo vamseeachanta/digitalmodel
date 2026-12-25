@@ -1,5 +1,6 @@
 """Solver control register: every launcher module has a row with C2 assessed (#6961, part of #2096);
-licensed-solver rows also have C1 and C3 assessed (slice 2 of #2096).
+licensed-solver rows also have C1 and C3 assessed (slice 2 of #2096); every row has
+C4 assessed (slice 3 of #2096).
 
 The scan finds modules under ``src/digitalmodel/ansys``, ``src/digitalmodel/solvers``
 and ``src/digitalmodel/hydrodynamics`` that call ``subprocess.run``, ``Popen``,
@@ -29,6 +30,7 @@ LICENSED = (
     "src/digitalmodel/hydrodynamics/diffraction/",
 )
 SLICE2 = ("C1", "C3")
+SLICE3 = ("C4",)
 
 
 def _launch_lines(path: Path) -> list[int]:
@@ -126,19 +128,27 @@ def test_licensed_rows_assess_c1_and_c3(rows):
             assert rows[module][control] in ASSESSED, (module, control)
 
 
-def test_c1_c3_assessments_cite_evidence(register, rows):
+def test_every_row_assesses_c4(register, rows):
+    for control in SLICE3:
+        assert str(register.get(f"{control.lower()}_present_means", "")).strip(), control
     for module, row in rows.items():
-        for control in SLICE2:
-            value = row[control]
-            if value == "not-assessed":
-                continue
-            assert str(row.get(f"{control}_note", "")).strip(), f"{module}: {control} needs a note"
-            if value == "not-applicable":
-                continue
-            evidence = row.get(f"{control}_evidence") or []
-            assert evidence, f"{module}: {control} {value} needs file and line evidence"
-            for item in evidence:
-                assert _line_exists(item["file"], item["line"]), (module, control, item)
-            if value == "absent":
-                route = register.get("routes", {}).get(control, "")
-                assert str(route).startswith("#"), f"{control} absent rows need a follow-up issue"
+        for control in SLICE3:
+            assert row[control] in ASSESSED, (module, control)
+
+
+@pytest.mark.parametrize("control", SLICE2 + SLICE3)
+def test_assessments_cite_evidence(register, rows, control):
+    for module, row in rows.items():
+        value = row[control]
+        if value == "not-assessed":
+            continue
+        assert str(row.get(f"{control}_note", "")).strip(), f"{module}: {control} needs a note"
+        if value == "not-applicable":
+            continue
+        evidence = row.get(f"{control}_evidence") or []
+        assert evidence, f"{module}: {control} {value} needs file and line evidence"
+        for item in evidence:
+            assert _line_exists(item["file"], item["line"]), (module, control, item)
+        if value == "absent":
+            route = register.get("routes", {}).get(control, "")
+            assert str(route).startswith("#"), f"{control} absent rows need a follow-up issue"

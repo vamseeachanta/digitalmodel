@@ -225,6 +225,40 @@ def load_bounded_yaml(raw: bytes, *, max_bytes: int, max_nodes: int,
     return value
 
 
+def _field_names(names: Any) -> frozenset:
+    if type(names) not in (set, frozenset) or any(
+            type(name) is not str or not name for name in names):
+        raise ValueError("Field declaration must be a set of nonempty strings")
+    return frozenset(names)
+
+
+def check_closed_fields(record: dict, *, required: set | frozenset,
+                        optional: set | frozenset) -> dict:
+    """Refuse a record whose field names differ from a closed declaration.
+
+    Accepted domain: ``record`` is a plain ``dict`` with plain ``str`` keys;
+    ``required`` and ``optional`` are ``set`` or ``frozenset`` of nonempty plain
+    ``str``, disjoint, with at least one name in total. Missing required and
+    undeclared fields both refuse, so a limiting term (for example ``revoked``)
+    cannot be silently ignored. Field values are not inspected: the receipt
+    marks ``terms`` as NOT_EVALUATED, and no field grants permission.
+    """
+    required = _field_names(required)
+    optional = _field_names(optional)
+    if required & optional or not required | optional:
+        raise ValueError("Field declaration sets must be disjoint and nonempty")
+    if type(record) is not dict or any(type(key) is not str for key in record):
+        raise ValueError("Record must be an object with string keys")
+    missing = sorted(required - record.keys())
+    if missing:
+        raise ValueError(f"Missing required fields: {', '.join(missing)}")
+    undeclared = sorted(record.keys() - required - optional)
+    if undeclared:
+        raise ValueError(f"Undeclared fields: {', '.join(undeclared)}")
+    return {"field_set": "CLOSED", "field_count": len(record),
+            "terms": "NOT_EVALUATED"}
+
+
 def verify_payload_inventory(payloads: dict, expected_sha256: dict,
                              references: dict) -> dict:
     """Verify an exact nonempty inventory and its declared reference endpoints.
