@@ -83,7 +83,7 @@ class SweepConfig(BaseModel):
 
 # Fewest samples over the 4 LOA (-2 to +2 LOA) passing window: the step is
 # then at most 4 LOA / 100 = LOA/25, and the sampled peaks stay within 0.4 %
-# of a 20000-sample reference for the test case (#6744 round 3).
+# of a 4000-sample reference for the test case (#6744 round 3).
 MIN_STAGGER_N_POINTS = 100
 
 
