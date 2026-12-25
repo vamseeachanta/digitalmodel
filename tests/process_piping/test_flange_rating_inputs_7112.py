@@ -47,3 +47,9 @@ def test_class_row_that_is_not_a_mapping_is_refused(row):
     # Before the fix: AttributeError: 'list' object has no attribute 'get'.
     with pytest.raises(ValueError, match="Class 150 row must be a mapping"):
         rating_table_from_mapping({**BASE, "classes": {150: row}})
+
+
+def test_class_given_twice_is_refused():
+    # 150 and "150" are two mapping keys for one class; the second would replace the first.
+    with pytest.raises(ValueError, match="Class 150 is given twice"):
+        rating_table_from_mapping({**BASE, "classes": {150: ROW, "150": ROW}})
