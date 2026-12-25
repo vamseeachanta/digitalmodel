@@ -253,6 +253,9 @@ def anode_count(
 ) -> int:
     """Anodes needed by mass: ``ceil(M / m_a)`` (optionally rounded to even).
 
+    A quotient within ``COUNT_RELATIVE_TOLERANCE`` of an integer counts as
+    that integer, so an exact multiple adds no anode (#7101).
+
     Raises
     ------
     ValueError
@@ -269,6 +272,9 @@ def anode_count(
 
 def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
     """Anodes needed by current: ``ceil(I_c / I_a)``.
+
+    A quotient within ``COUNT_RELATIVE_TOLERANCE`` of an integer counts as
+    that integer, so an exact multiple adds no anode (#7101).
 
     Raises
     ------
