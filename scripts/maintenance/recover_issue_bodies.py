@@ -12,8 +12,11 @@ human-gated action (see the generated `RESTORE_COMMANDS.sh`).
 Usage:
     python scripts/maintenance/recover_issue_bodies.py \
         --repo vamseeachanta/digitalmodel \
-        --issues 13,17,18,19,20,23,28,29 \
+        --issues 13,14,19,20,22,23,24,25,28,29,33 \
         --out docs/issue-body-recovery
+
+A transferred issue is recovered from its new repo, for example
+``--repo vamseeachanta/assethold --issues 81`` for the old digitalmodel#18.
 """
 from __future__ import annotations
 
@@ -36,7 +39,7 @@ def gh_graphql(owner: str, name: str, number: int) -> dict:
           body
           userContentEdits(first: 50) {
             totalCount
-            nodes { editedAt diff editor { login } }
+            nodes { editedAt deletedAt diff editor { login } }
           }
         }
       }
@@ -64,9 +67,12 @@ def looks_like_wrk_template(text: str | None) -> bool:
 def pick_original(issue: dict) -> tuple[str | None, str]:
     """Return (original_body, note).
 
+    original_body is None when nothing can be recovered, and "" when the full
+    history shows the issue was created with a blank body.
+
     The `diff` field of each userContentEdit is a full snapshot of the body at
-    that edit. Newest first. We skip any snapshot that is itself a WRK template
-    (the clobber and any later re-stamps) and return the newest human snapshot.
+    that edit. Newest first. We skip blank snapshots and any snapshot that is itself a WRK
+    template (the clobber and any later re-stamps) and return the newest human snapshot.
     """
     nodes = issue.get("userContentEdits", {}).get("nodes", []) or []
     if not nodes:
@@ -74,12 +80,27 @@ def pick_original(issue: dict) -> tuple[str | None, str]:
     # nodes are newest-first; the current live body is implicit (latest stamp).
     for node in nodes:
         snap = node.get("diff")
-        if snap is None:
-            # null diff = issue creation with empty body, or redacted
+        if snap is None or not snap.strip():
+            # null diff = creation with empty body, or redacted; a blank
+            # snapshot holds nothing to restore, so keep looking further back
             continue
         if looks_like_wrk_template(snap):
             continue  # this revision is a machine WRK stamp, keep looking back
         return snap, f"recovered from revision edited {node.get('editedAt')}"
+    # No human snapshot. If the full history was fetched and the creation
+    # snapshot (oldest) is null or blank and was not redacted (GitHub sets
+    # deletedAt on a redacted revision), the issue was created blank: the
+    # true original is "".
+    total = issue.get("userContentEdits", {}).get("totalCount")
+    if total is not None and total > len(nodes):
+        return None, (f"history truncated: {len(nodes)} of {total} "
+                      "revisions fetched; no pre-WRK human revision in them")
+    creation = nodes[-1]
+    if total is not None and "deletedAt" in creation \
+            and creation["deletedAt"] is None \
+            and not (creation.get("diff") or "").strip():
+        return "", ("original body was blank "
+                    f"(created {creation.get('editedAt')})")
     # All snapshots were WRK templates (or null) -> no human body to recover.
     return None, "no pre-WRK human revision found in history"
 
@@ -124,6 +145,16 @@ def main(argv=None) -> int:
                 f'gh issue edit {n} --repo {args.repo} '
                 f'--body-file {fpath}  # {title}')
             print(f"#{n}: recovered -> {fpath} ({note})")
+        elif original == "":
+            summary.append({"issue": n, "title": title, "recovered": False,
+                            "original_blank": True, "note": note,
+                            "live_clobbered": live_clobbered})
+            # Clearing a body deletes the stamped text, so the command is
+            # left commented out for the human to uncomment deliberately.
+            restore_cmds.append(
+                f'# gh issue edit {n} --repo {args.repo} --body ""  '
+                f'# {title}: {note}; uncomment to clear the WRK stamp')
+            print(f"#{n}: {note}; restore command left commented out")
         else:
             summary.append({"issue": n, "title": title, "recovered": False,
                             "note": note, "live_clobbered": live_clobbered})

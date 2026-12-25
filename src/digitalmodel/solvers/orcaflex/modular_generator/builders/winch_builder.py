@@ -11,6 +11,7 @@ from typing import Any
 
 from .base import BaseBuilder
 from .general_builder import GeneralBuilder
+from .lines_builder import emitted_mm
 from .registry import BuilderRegistry
 
 
@@ -58,6 +59,12 @@ class WinchBuilder(BaseBuilder):
             origin[0] += stinger.firing_line_length
         # Reuse the previous 10 m initial wire length as the forward lead.
         position = tensioner.position_on_vessel or [origin[0] + 10, origin[1], origin[2]]
+        # The lead is emitted in whole millimetres (#2625); refuse leads within
+        # half a millimetre of the pipe upper end.
+        position = [emitted_mm(f"Tensioner lead {axis}", value)
+                    for axis, value in zip("xyz", position, strict=True)]
+        origin = [emitted_mm(f"Stinger firing-line end {axis}", value)
+                  for axis, value in zip("xyz", origin, strict=True)]
         if position == origin:
             raise ValueError("Tensioner lead must be separated from the pipe upper end")
 
