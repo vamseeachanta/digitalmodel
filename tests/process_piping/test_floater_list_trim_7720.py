@@ -167,3 +167,63 @@ def test_longitudinal_free_surface_exceeding_mct_makes_trim_not_established():
         ballast_list_trim(hydrostatics=HYDRO,
                           tanks=[dict(TANK, free_surface_inertia_long_m4=-1.0)],
                           fill_fractions=[0.5])
+
+
+def _box_row(draft):
+    disp = L * B * draft * RHO
+    return dict(displacement_t=disp, draft_m=draft, km_t_m=draft / 2 + B**2 / (12 * draft),
+                lcf_m=50.0, mct_t_m_per_m=disp * (draft / 2 + L**2 / (12 * draft) - KG) / L)
+
+
+BOX_TABLE = [_box_row(t) for t in (4.0, 4.5, 5.0, 5.5, 6.0)]
+
+
+def test_hydrostatic_table_gives_km_mct_and_sinkage_at_the_new_draft():
+    big = dict(TANK, capacity_m3=1500.0)  # 1537.5 t, 15 % of the displacement
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[big], fill_fractions=[1.0],
+                          hydrostatic_table=BOX_TABLE)
+    step = r["steps"][0]
+    w = 1500.0 * RHO
+    disp1 = DISP + w
+    disps = [row["displacement_t"] for row in BOX_TABLE]
+
+    def interp(key):
+        import numpy as np
+        return float(np.interp(disp1, disps, [row[key] for row in BOX_TABLE]))
+
+    kg1 = (DISP * KG + w * 2.0) / disp1
+    gm1 = interp("km_t_m") - kg1
+    assert step["hydrostatics_basis"] == "table at the final displacement"
+    assert step["km_t_m"] == pytest.approx(interp("km_t_m"), rel=1e-12)
+    assert step["gm_t_m"] == pytest.approx(gm1, rel=1e-12)
+    assert step["sinkage_m"] == pytest.approx(interp("draft_m") - T, rel=1e-12)
+    assert step["mct_effective_t_m_per_m"] == pytest.approx(interp("mct_t_m_per_m"), rel=1e-12)
+    assert step["trim_change_m"] == pytest.approx(-w * 30.0 / interp("mct_t_m_per_m"),
+                                                  rel=1e-12)
+    # Box closed forms at T1 = 5.75 m: sinkage is exact (draft is linear in
+    # displacement); the KM interpolated between rows 0.5 m apart is 0.13 %
+    # above the exact value, while KM held at the 5 m reference is 5.7 % above.
+    t1 = disp1 / (RHO * L * B)
+    assert step["sinkage_m"] == pytest.approx(t1 - T, rel=1e-12)
+    km_exact = t1 / 2 + B**2 / (12 * t1)
+    assert step["km_t_m"] / km_exact - 1 == pytest.approx(0.00127, abs=5e-5)
+    assert KM_T / km_exact - 1 == pytest.approx(0.0570, abs=5e-4)
+    json.dumps(r, allow_nan=False)
+
+
+def test_hydrostatic_table_refuses_bad_rows_and_out_of_range():
+    with pytest.raises(ValueError, match="hydrostatic_table"):
+        ballast_list_trim(hydrostatics=HYDRO, tanks=[TANK], fill_fractions=[1.0],
+                          hydrostatic_table=BOX_TABLE[:1])
+    with pytest.raises(ValueError, match="hydrostatic_table"):
+        ballast_list_trim(hydrostatics=HYDRO, tanks=[TANK], fill_fractions=[1.0],
+                          hydrostatic_table=list(reversed(BOX_TABLE)))
+    with pytest.raises(ValueError, match=r"hydrostatic_table\[1\].km_t_m"):
+        bad = [dict(row) for row in BOX_TABLE]
+        bad[1]["km_t_m"] = float("nan")
+        ballast_list_trim(hydrostatics=HYDRO, tanks=[TANK], fill_fractions=[1.0],
+                          hydrostatic_table=bad)
+    huge = dict(TANK, capacity_m3=5000.0)  # final draft 7.5 m, above the table
+    with pytest.raises(ValueError, match="outside the hydrostatic_table"):
+        ballast_list_trim(hydrostatics=HYDRO, tanks=[huge], fill_fractions=[1.0],
+                          hydrostatic_table=BOX_TABLE)
