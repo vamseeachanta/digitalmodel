@@ -57,8 +57,9 @@ def test_catalogue_rows_against_the_typical_range() -> None:
     }
     bases = load_scr_design_bases(ROOT / "data" / "scr_design_bases")
     cited = [b["hang_off_angle_from_vertical_deg"] for b in bases
-             if b["hang_off_angle_from_vertical_deg"] is not None]
-    assert cited == [20.0]
+             if b.get("hang_off_angle_from_vertical_deg") is not None]
+    # 20 deg: GOM production (494aa Figure 4.1); 12 deg: Ogbeifun et al. 2021, Table 2.
+    assert cited == [20.0, 12.0]
     assert typical_hang_off_angle_screen(cited)["outside"] == []
 
 
