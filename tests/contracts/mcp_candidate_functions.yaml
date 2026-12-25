@@ -129,6 +129,39 @@ functions:
     output: [peak_load_kn, interface_load_kn, preload_equilibrium_depth_m, punch_through_flag]
     expected: [46460.502562083355, 41651.82432727273, 0.4505504427557218, false]
     source: Hossain et al. (2019) Site 3 inputs and preload (data/spudcan_penetration, row hossain-2019-site-3); independent 60-digit evaluation in tests/geotechnical/test_spudcan.py gives 46460.50289356 kN, 41651.82432727 kN and 0.45055044 m (agreement within the 1e-8 root tolerance, 3e-8 relative); Hossain 2019 section 4.1(c) reports a Hu prediction of 46.6 MN
+  - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
+    issue: 7713
+    tool: spudcan_clay_crust_punch_through
+    standard: no design code; cylindrical punching of the open weak-layer paper (2015) equation 6 with 4 alpha = 3, https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-19.pdf; ISO 19905-1:2016 and SNAME T&RB 5-5A methods not established
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m]
+    units:
+      diameter_m: m
+      crust_thickness_m: m
+      su_crust_kpa: kPa, measured crust undrained strength
+      su_soft_kpa: kPa, soft clay undrained strength
+      soft_bottom_m: m, bottom of the investigated soft clay
+      crust_weight_kn_m3: kN/m3
+      soft_weight_kn_m3: kN/m3
+      preload_kn: kN
+      crust_cone_factor: dimensionless multiplier on crust strength, default off
+      depths_m: m, bearing-plane depths below mudline
+      output: peak_load_kn kN; interface_load_kn kN; preload_to_peak_ratio; punch_through_flag bool
+    limits:
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); crust not stronger than the soft clay; soft_bottom_m above the crust base; depths_m below soft_bottom_m
+      server_only: none proposed
+    known_limits: static, vertical, full-area screen; constant strength per layer; no safety factor; a False flag is not an installation acceptance criterion
+    inputs:
+      diameter_m: 12.0
+      crust_thickness_m: 3.0
+      su_crust_kpa: 80.0
+      su_soft_kpa: 15.0
+      soft_bottom_m: 24.0
+      crust_weight_kn_m3: 7.0
+      soft_weight_kn_m3: 6.0
+      preload_kn: 30000.0
+    output: [peak_load_kn, interface_load_kn, preload_to_peak_ratio, punch_through_flag]
+    expected: [17049.42333103181, 12638.627245391737, 1.759590305051358, true]
+    source: hand, governing 6.05 factor; peak (6.05 x 15 + 3 x 80 x 3 / 12) kPa x pi / 4 x 12^2 m2; interface (6.05 x 15 + 7 x 3) kPa x the same area; inputs assumed, not a published case
   - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
     issue: 7322
     tool: pipe_static_embedment

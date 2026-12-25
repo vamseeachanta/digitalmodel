@@ -62,6 +62,12 @@ def _spudcan_punch_through(result):
             result["preload_equilibrium_depth_m"], result["punch_through_flag"]]
 
 
+def _stiff_over_soft_clay_screen(result):
+    return [result["peak_load_kn"],
+            result["methods"][result["governing_method"]]["interface_load_kn"],
+            result["preload_to_peak_ratio"], result["punch_through_flag"]]
+
+
 def _static_embedment(result):
     return [result.penetration_m, result.z_over_d]
 
@@ -81,6 +87,7 @@ REDUCE = {
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
     "spudcan_punch_through": _spudcan_punch_through,
+    "stiff_over_soft_clay_screen": _stiff_over_soft_clay_screen,
     "static_embedment": _static_embedment,
     "touchdown_embedment": _touchdown_embedment,
 }
