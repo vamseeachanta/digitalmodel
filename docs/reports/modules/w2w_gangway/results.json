@@ -6,24 +6,24 @@
   },
   "cutoff_study_tp_6s": [
     {
-      "acceleration_hs_limit_m": 4.280466561358458,
+      "acceleration_hs_limit_m": 4.28046656136,
       "cut_over_wp": 8,
-      "velocity_hs_limit_m": 1.3766417551233467
+      "velocity_hs_limit_m": 1.37664175512
     },
     {
-      "acceleration_hs_limit_m": 3.542934067861511,
+      "acceleration_hs_limit_m": 3.54293406786,
       "cut_over_wp": 20,
-      "velocity_hs_limit_m": 1.3676401039601798
+      "velocity_hs_limit_m": 1.36764010396
     },
     {
-      "acceleration_hs_limit_m": 3.0185660996144197,
+      "acceleration_hs_limit_m": 3.01856609961,
       "cut_over_wp": 60,
-      "velocity_hs_limit_m": 1.366133272870724
+      "velocity_hs_limit_m": 1.36613327287
     },
     {
-      "acceleration_hs_limit_m": 2.6470606080228425,
+      "acceleration_hs_limit_m": 2.64706060802,
       "cut_over_wp": 200,
-      "velocity_hs_limit_m": 1.365962186869951
+      "velocity_hs_limit_m": 1.36596218687
     }
   ],
   "inputs": {
@@ -104,7 +104,7 @@
     },
     "sov_rao": {
       "heave_m_per_m": 1.1,
-      "pitch_deg_per_m": 0.5729577951308232
+      "pitch_deg_per_m": 0.572957795131
     },
     "sweep_tp_s": [
       5.0,
@@ -124,17 +124,17 @@
     {
       "criterion": "velocity",
       "heading_deg": 0.0,
-      "hs_limit_m": 1.3765037522461312,
+      "hs_limit_m": 1.37650375225,
       "tp_s": 6.0
     },
     {
       "criterion": "heave",
       "heading_deg": 0.0,
-      "hs_limit_m": 2.1999999999999997,
+      "hs_limit_m": 2.2,
       "tp_s": 12.0
     }
   ],
-  "operability_pct": 55.00000000000001,
+  "operability_pct": 55.0,
   "operable": [
     [
       true,
@@ -159,49 +159,49 @@
     "sov_pitch_rad_per_m": 0.01,
     "x_m_per_m": 0.0,
     "y_m_per_m": 0.0,
-    "z_m_per_m": 0.5000000000000001
+    "z_m_per_m": 0.5
   },
   "sweep": [
     {
       "criterion": "velocity",
       "heading_deg": 0.0,
-      "hs_limit_m": 1.1470864602051094,
+      "hs_limit_m": 1.14708646021,
       "tp_s": 5.0
     },
     {
       "criterion": "velocity",
       "heading_deg": 0.0,
-      "hs_limit_m": 1.3765037522461312,
+      "hs_limit_m": 1.37650375225,
       "tp_s": 6.0
     },
     {
       "criterion": "velocity",
       "heading_deg": 0.0,
-      "hs_limit_m": 1.6059210442871525,
+      "hs_limit_m": 1.60592104429,
       "tp_s": 7.0
     },
     {
       "criterion": "velocity",
       "heading_deg": 0.0,
-      "hs_limit_m": 1.8353383363281748,
+      "hs_limit_m": 1.83533833633,
       "tp_s": 8.0
     },
     {
       "criterion": "heave",
       "heading_deg": 0.0,
-      "hs_limit_m": 2.1999999999999997,
+      "hs_limit_m": 2.2,
       "tp_s": 10.0
     },
     {
       "criterion": "heave",
       "heading_deg": 0.0,
-      "hs_limit_m": 2.1999999999999997,
+      "hs_limit_m": 2.2,
       "tp_s": 12.0
     },
     {
       "criterion": "heave",
       "heading_deg": 0.0,
-      "hs_limit_m": 2.1999999999999997,
+      "hs_limit_m": 2.2,
       "tp_s": 14.0
     }
   ]

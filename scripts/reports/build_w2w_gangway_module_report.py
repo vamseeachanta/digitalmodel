@@ -133,6 +133,21 @@ def cutoff_study():
     return rows
 
 
+def stable(value):
+    """Round floats to 12 significant digits.
+
+    The last binary digits of the spectral quadrature differ between numpy
+    builds; rounding keeps the rebuild byte-identical across platforms.
+    """
+    if isinstance(value, float):
+        return float(f"{value:.12g}")
+    if isinstance(value, dict):
+        return {k: stable(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [stable(v) for v in value]
+    return value
+
+
 def limit_row(p):
     return {"tp_s": float(p.tp_s), "hs_limit_m": float(p.hs_limit_m),
             "criterion": p.criterion, "heading_deg": p.heading_deg}
@@ -159,7 +174,7 @@ def calculate():
         gangway, relative, gamma=i["gamma"])
     xyz = relative.xyz[1, 0]
     stats = table.persistence
-    return {
+    return stable({
         "inputs": i,
         "relative_rao_heading_0": {
             "x_m_per_m": float(xyz[0].real), "y_m_per_m": float(xyz[1].real),
@@ -175,7 +190,7 @@ def calculate():
         "cutoff_study_tp_6s": cutoff_study(),
         "citation": {"code_id": table.citation.code_id, "revision": table.citation.revision,
                      "section": table.citation.section},
-    }
+    })
 
 
 def inventory_rows():
@@ -285,7 +300,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Tp [s]</th><th>Hs limit [m]</th><th>Governing criterion</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Peak-period sweep, same vessel pair and envelope.</p>
 <figure>{figure}<figcaption>Figure 1. Limiting Hs against peak period from the public API, clipped at 3 m [S].</figcaption></figure>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps API outputs to 12 significant digits.</p>
 <table><thead><tr><th>Cut-off [× ωp]</th><th>Velocity Hs limit [m]</th><th>Acceleration Hs limit [m]</th></tr></thead><tbody>{cut_rows}</tbody></table>
 <p class="caption">Table 7. Independent quadrature at Tp = 6 s against the upper integration limit; the module uses 8 ωp (finding F7) [H].</p>
 <h2 id="s8">8. Code review findings and limits</h2>
