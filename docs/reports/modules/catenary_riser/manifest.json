@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "0025b3d50b2ce64829b5be34a0de36f0161ec0879592c437c74f0e922a48fb58",
     "changes.json": "f9fe5ba62e523d67cf1975deb408cfe426caa62cdf37e90671c9a92a74eb65d1",
-    "index.html": "c7cf244cf1875aa9511f2a07e925f024fed5cbd8f7b6feaa502e260e966c7643",
+    "index.html": "a5226ea35eba28021ed22bc567bfa21b532242022b873ce4a25df9fe0d62e1b8",
     "results.json": "4a16a87ac179b448720a44ebf118a39d0b523b05fcf1371e8f5000cbda17e05f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_catenary_riser_module_report.py": "2f01ef4e7b72568e957c213b511cb6af6a35bff7301357f52b04e4790e0c47de",
+    "scripts/reports/build_catenary_riser_module_report.py": "c0c1fc974e590fa4b74e44fa1b499afcf42d02f1910869314456d1ed1bd011ee",
     "src/digitalmodel/subsea/catenary_riser/__init__.py": "34ca653e5145489b5c681c881619412192299ad32c8c38761c4a99e25d9c3424",
     "src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md": "139d87461baa8dda019eed375454781bffbfb1485e94a93e1aa8102161ad3fac",
     "src/digitalmodel/subsea/catenary_riser/effective_weight.py": "0d3171e978c15085ccd99a889874ce6de42206a4f20ca3bd38f8dd609d52e33b",
