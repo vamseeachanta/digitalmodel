@@ -132,3 +132,45 @@ def test_large_but_representable_values_stay_finite():
     r_o = np.nextafter(1.0, 2.0)
     assert coaxial_current_per_length(1.0, r_o, 1, 0, 4) == pytest.approx(
         2 * math.pi * 4 / math.log1p(2.0**-52), rel=1e-12)
+
+
+# r * ln(r_o / r_i) overflowing (or going subnormal) gave a silent wrong J.
+def test_current_density_survives_extreme_radius_products():
+    ln_big = math.log(1e308)  # ln(1e308 / 1) = 709.196...
+    assert coaxial_current_density(1e308, 1.0, 1e308, 1e300, 0.0, 1e8) == pytest.approx(
+        1.0 / ln_big, rel=1e-12)  # 1e308 / (1e308 * 709.196) = 1.41004702e-3 A/m^2
+    j = coaxial_current_density([1.0, 1e308], 1.0, 1e308, 1e300, 0.0, 1e8)
+    assert j == pytest.approx([1e308 / ln_big, 1.0 / ln_big], rel=1e-12)
+    assert coaxial_current_density(1e308, 1.0, 1e308, 1.0, 0.0, 4.0) == pytest.approx(
+        4.0 / ln_big / 1e308, rel=1e-10)  # 5.64e-311, subnormal
+    # r_i = 2**-1074, r_o = 3 r_i: J = 1e-300 / (2**-1074 ln 3) = 1.8423e23 A/m^2.
+    assert coaxial_current_density(5e-324, 5e-324, 1.5e-323, 1e-300, 0.0, 1.0) == pytest.approx(
+        math.ldexp(1e-300, 1074) / math.log(3.0), rel=1e-12)
+
+
+# 2 pi sigma (V_i - V_o) overflowed before the division although I' fits.
+@pytest.mark.parametrize("args, ln_ratio", [
+    ((1e-3, 1.0, 1e308, 0.0, 1.0), math.log(1e3)),    # 9.09584236e307 A/m
+    ((1e-3, 1.0, 1.0, 0.0, 1e308), math.log(1e3)),    # 9.09584236e307 A/m
+    ((1e-10, 1.0, 1e308, 0.0, 1.0), math.log(1e10)),  # 2.72875271e307 A/m
+])
+def test_current_per_length_in_range_is_returned(args, ln_ratio):
+    assert coaxial_current_per_length(*args) == pytest.approx(
+        1e308 * (2 * math.pi / ln_ratio), rel=1e-12)
+
+
+# r_o = nextafter(r_i): r_o / r_i rounds to 1 + 2**-52 for every r_i, but the
+# true ratio is 1 + ulp(r_i) / r_i; the old I' was off by up to a factor of 2.
+@pytest.mark.parametrize("r_i", [0.1, 1.5, 1.9999999999999998, 0.02])
+def test_smallest_gap_uses_the_exact_ratio(r_i):
+    r_o = np.nextafter(r_i, np.inf)
+    gap = float(r_o - r_i)  # exact (Sterbenz)
+    assert coaxial_current_per_length(r_i, r_o, 1, 0, 4) == pytest.approx(
+        2 * math.pi * 4 / math.log1p(gap / r_i), rel=1e-12)
+    assert coaxial_current_density(r_i, r_i, r_o, 1, 0, 4) == pytest.approx(
+        4 / (r_i * math.log1p(gap / r_i)), rel=1e-12)
+    # Two-ulp gap: the midpoint carries half the span, not 0.
+    r_o2 = np.nextafter(r_o, np.inf)
+    v = coaxial_potential([r_i, r_o, r_o2], r_i, r_o2, 1.0, 0.0)
+    exact_mid = 1 - math.log1p(gap / r_i) / math.log1p(float(r_o2 - r_i) / r_i)
+    assert v == pytest.approx([1.0, exact_mid, 0.0], abs=1e-12)

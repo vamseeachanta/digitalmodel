@@ -85,6 +85,16 @@ def _fits(name, value):
     return value
 
 
+def _log_ratio(x, r_i):
+    """ln(x / r_i) as log1p((x - r_i) / r_i).
+
+    x - r_i is exact for r_i <= x <= 2 r_i (Sterbenz), so thin gaps keep their
+    true ratio; rounding x / r_i first would round every r_o = nextafter(r_i)
+    to 1 + 2**-52 whatever r_i is.
+    """
+    return np.log1p((x - r_i) / r_i)
+
+
 def _inputs(r_inner, r_outer, v_inner, v_outer):
     """Validate radii (m, 0 < r_inner < r_outer) and potentials (V, finite).
 
@@ -97,7 +107,7 @@ def _inputs(r_inner, r_outer, v_inner, v_outer):
         raise ValueError(f"r_outer must exceed r_inner, got {r_o!r} <= {r_i!r}")
     v_i = validate.finite("v_inner", v_inner)
     v_o = validate.finite("v_outer", v_outer)
-    _fits("r_outer / r_inner", r_o / r_i)
+    _fits("r_outer / r_inner", (r_o - r_i) / r_i)
     _fits("v_outer - v_inner", v_o - v_i)
     return r_i, r_o, v_i, v_o
 
@@ -114,7 +124,7 @@ def coaxial_potential(r, r_inner, r_outer, v_inner, v_outer):
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     radii = _radii(r, r_i, r_o)
     # The fraction lies in [0, 1], so the result stays between v_i and v_o.
-    return v_i + (v_o - v_i) * (np.log(radii / r_i) / np.log(r_o / r_i))
+    return v_i + (v_o - v_i) * (_log_ratio(radii, r_i) / _log_ratio(r_o, r_i))
 
 
 def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity):
@@ -123,8 +133,14 @@ def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity)
     sigma = validate.positive("conductivity", conductivity)
     radii = _radii(r, r_i, r_o)
     drive = _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
-    with np.errstate(over="ignore", divide="ignore"):
-        density = drive / (radii * np.log(r_o / r_i))
+    # J = drive / (r ln): split drive and r into mantissa and exponent so the
+    # product r * ln can neither overflow nor go subnormal. Mantissas lie in
+    # [0.5, 1) and ln in [1.1e-16, 709.8], so the quotient lies in
+    # [7.0e-4, 1.8e16]; ldexp then gives inf only when J itself does not fit.
+    m_d, e_d = np.frexp(drive)
+    m_r, e_r = np.frexp(radii)
+    with np.errstate(over="ignore"):
+        density = np.ldexp(m_d / (m_r * _log_ratio(r_o, r_i)), e_d - e_r)
     return _fits("current density", density)
 
 
@@ -133,8 +149,10 @@ def coaxial_current_per_length(r_inner, r_outer, v_inner, v_outer, conductivity)
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
     drive = _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
-    with np.errstate(over="ignore", divide="ignore"):
-        current = 2.0 * np.pi * drive / np.log(r_o / r_i)
+    # ln lies in [1.1e-16, 709.8], so 2 pi / ln lies in [8.8e-3, 5.7e16] and the product overflows only when
+    # the current itself does not fit in a float.
+    with np.errstate(over="ignore"):
+        current = drive * (2.0 * np.pi / _log_ratio(r_o, r_i))
     return _fits("current per length", current)
 
 
