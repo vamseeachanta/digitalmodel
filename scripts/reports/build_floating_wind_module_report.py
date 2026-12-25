@@ -124,6 +124,16 @@ CHANGES = [{
         "that no record holds returned every variant as the front (F23), the defect "
         "F20 fixed in tradespace. Both are now refused."
     ),
+}, {
+    "revision": "J", "date": "2026-12-25",
+    "change": (
+        "Adds economics_report: the LCOE/TOTEX data sheet of the synthetic project, "
+        "every CAPEX and TOTEX cell recomputed from closed forms (H17). The sheet "
+        "printed any LCOEResult under any project: the packaged base-case result "
+        "rendered under the synthetic project's inputs with a headline of "
+        "$184.0/MWh against the project's own 126.9 $/MWh (F24). A result that "
+        "compute_lcoe(econ) does not reproduce is now refused."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -148,6 +158,8 @@ SOURCES = [
     "tests/floating_wind/test_tradespace_report_7105.py",
     f"{PACKAGE}/tradespace_economics.py",
     "tests/floating_wind/test_tradespace_economics_report_7105.py",
+    f"{PACKAGE}/economics_report.py",
+    "tests/floating_wind/test_economics_report_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -259,6 +271,7 @@ def calculate():
         "sweep": calculate_sweep(),
         "tradespace": calculate_tradespace(),
         "tradespace_economics": calculate_tradespace_economics(),
+        "economics_report": calculate_economics_report(),
         "inputs": i,
         "worked": {"capex_per_kw": econ.capex.total_per_kw, "result": ec.compute_lcoe(econ).model_dump(),
                    "opex_year_20_usd": ec.opex_year_usd(econ, 20)},
@@ -500,6 +513,33 @@ def calculate_tradespace_economics():
     }
 
 
+def calculate_economics_report():
+    """Revision J: the data sheet cells of the synthetic project, and the F24 refusal."""
+    from digitalmodel.floating_wind import economics as ec
+    from digitalmodel.floating_wind import economics_report as er
+
+    econ = ec.ProjectEconomics.from_mapping(INPUTS["synthetic"])
+    sheet = er.render_lcoe_data_sheet_html(econ, ec.compute_lcoe(econ))
+
+    def cells(anchor):
+        section = sheet.split(f'id="{anchor}"')[1].split('<div class="section"')[0]
+        found = re.findall(r"<td>(?:<strong>)?([^<]*)", section)
+        return [found[k:k + 3] for k in range(0, len(found), 3)]
+
+    try:
+        er.lcoe_data_sheet(econ, ec.compute_lcoe(ec.base_case()))
+        f24 = "accepted"
+    except ValueError as exc:
+        f24 = f"ValueError: {exc}"
+    return {
+        "headline": re.search(r"LCOE <strong>([^<]+)</strong>", sheet).group(1),
+        "sections": re.findall(r'<div class="section" id="(\w+)"', sheet),
+        "capex_rows": cells("capex"),
+        "totex_rows": cells("totex"),
+        "f24_other_result": f24,
+    }
+
+
 def calculate_barge():
     """Revision F: the barge hydrostatics and periods, and the F14 refusals."""
     from pydantic import ValidationError
@@ -583,6 +623,9 @@ def render(data):
         f"<td>{r['lcoe_usd_per_mwh']:.4f}</td><td>{r['governing_margin']:.4f}</td>"
         f"<td>{'yes' if r['case_id'] in te['front'] else 'no'}</td></tr>" for r in te["records"])
     te_by_mass = {r["steel_mass_t"]: r["lcoe_usd_per_mwh"] for r in te["records"]}
+    er = data["economics_report"]
+    er_rows = "".join(
+        f"<tr><td>{esc(a)}</td><td>{esc(b)}</td><td>{esc(c)}</td></tr>" for a, b, c in er["totex_rows"])
     trade_rows = "".join(
         f"<tr><td>{esc(r['case_id'])}</td><td>{r['param_steel_mass_t']:,.0f}</td><td>{r['param_draft']:.0f}</td>"
         f"<td>{r['GM_m']:.3f}</td><td>{r['governing_margin']:.4f}</td>"
@@ -630,8 +673,9 @@ nav a {{ margin-right: 1em; }}
 <p>Revision G adds the cost-driver sweep. On the synthetic project, a 25 % cut in substructure CAPEX moves LCOE by {sw_sub['delta_vs_base']:.3f} $/MWh ({sw_sub['pct_vs_base']:.3f} %), and a capacity factor of 0.45 in place of 0.40 moves it by {sw_cf['delta_vs_base']:.3f} $/MWh ({sw_cf['pct_vs_base']:.3f} %) [H14]. Before this revision a lever change was applied without the model's checks: a capacity factor of 1.5 or a discount rate of 0 was computed, and an infinite scale gave an infinite LCOE (F17). A boolean lever was read as 1 (F18), and an integer field was rounded without a note (F19). All three are now refused.</p>
 <p>Revision H adds the trade space. The revision C spar swept over steel mass (2,500, 3,000 and 3,500 t) and draft (110 and 130 m) gives six feasible variants, all governed by the motion check. Over minimum steel mass and maximum governing margin, the Pareto front is the three 130 m variants, because at each steel mass the deeper draft has the larger margin [H15]. Across the six variants, draft correlates with GM at r = {tdc['param_draft']['GM_m']:.3f}, and steel mass with GM at r = {tdc['param_steel_mass_t']['GM_m']:.3f} [H15]. The review fixed two defects. F20: an objective key that no record holds (for example a misspelt <code>steel_mas</code>) returned every variant as the front. F21: an unknown correlation column was dropped without a note. Both are now refused.</p>
 <p>Revision I adds <code>tradespace_economics</code>. Each variant of the revision H spar sweep takes the synthetic project with its substructure CAPEX scaled by steel mass against the {te['reference_steel_mass_t']:,.0f} t mean, so the 2,500 t and 3,500 t variants have an LCOE of {te_by_mass[2500.0]:.4f} and {te_by_mass[3500.0]:.4f} $/MWh against {te['base_lcoe_usd_per_mwh']:.4f} $/MWh at 3,000 t, a step of {te_by_mass[3000.0] - te_by_mass[2500.0]:.4f} $/MWh per 500 t [H16]. Over minimum LCOE and maximum governing margin, the front is again the three 130 m variants [H16]. The review fixed two defects. F22: a NaN reference steel mass gave a NaN LCOE, and an infinite one dropped the substructure CAPEX without a note. F23: <code>pareto_front_with_lcoe</code> with an objective key that no record holds returned every variant as the front, the defect F20 fixed in <code>tradespace</code>. Both are now refused.</p>
+<p>Revision J adds <code>economics_report</code>, the one-page LCOE/TOTEX data sheet. For the synthetic project the sheet shows a headline of {esc(er['headline'])}, and each CAPEX and TOTEX cell equals its closed form at the printed precision [H17]. The review fixed one defect. F24: the sheet printed the inputs from the project and the costs from whatever result it was given, so a result of another project appeared under this project's inputs. It now refuses a result that <code>compute_lcoe</code> does not reproduce.</p>
 <p>Revision E adds the tension-leg platform. A synthetic TLP (four columns of 10 m diameter on a 30 m radius, draft 25 m, pontoons 6 m high with 8,000 m&sup3;, 3,000 t of steel, four tendons of EA 5.0 &times; 10<sup>9</sup> N over 175 m) carrying the same topside displaces {tlp['displacement_t']:,.1f} t and has a hydrostatic GM of {tlp['GM_m']:.3f} m; the tendons, not the waterplane, restrain pitch, so the module reports GM without judging it. Its tendon heave and pitch periods are {tlp['heave_natural_period_s']:.3f} s and {tlp['pitch_natural_period_s']:.3f} s [H12]. These periods rest on two module factors with no cited source (F15). <code>TLP</code> had the F12 defects, now fixed: an infinite tendon stiffness or a boolean dimension was accepted (F14, TLP part).</p>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -668,10 +712,13 @@ nav a {{ margin-right: 1em; }}
 <p>[H16] Trade-space LCOE. A variant keeps every cost of the synthetic project except the substructure, 1,000 $/kW &times; m / m<sub>ref</sub>, with m<sub>ref</sub> = (2 &times; 2,500 + 2 &times; 3,000 + 2 &times; 3,500) / 6 = {te['reference_steel_mass_t']:,.0f} t, the module default. CAPEX enters LCOE linearly (H14), so &delta;LCOE = 1,000 &times; (m / m<sub>ref</sub> - 1) &times; 100,000 / E<sub>disc</sub>. For 2,500 t: 1,000 &times; (-1/6) &times; 100,000 / {data['worked']['result']['energy_discounted_mwh']:,.3f} = {te_by_mass[2500.0] - te['base_lcoe_usd_per_mwh']:.4f} $/MWh; 3,500 t gives the same step upward [H]. LCOE therefore ranks the variants as steel mass does, and at each steel mass the 130 m draft has the larger margin, so the front over LCOE and governing margin is {esc(', '.join(te['front']))}, as in H15.</p>
 <table><thead><tr><th>Variant</th><th>Steel mass [t]</th><th>Draft [m]</th><th>LCOE [$/MWh]</th><th>Governing margin [-]</th><th>On the front</th></tr></thead><tbody>{te_rows}</tbody></table>
 <p class="caption">Table 5e. LCOE of the revision H spar variants from the public API, substructure CAPEX scaled by steel mass against the 3,000 t mean; the front is taken over minimum LCOE and maximum governing margin.</p>
+<p>[H17] Data sheet. CAPEX = 4,000 $/kW &times; 100,000 kW = 0.400 $ billion, and each component row is its $/kW &times; 100,000 kW. OPEX, 10 M$ in year 1 escalated at 2 % and discounted at 5 %, is 10 M$ / 1.05 &times; (1 - q<sup>20</sup>) / (1 - q) with q = 1.02 / 1.05; DECOMEX is 20 M$ / 1.05<sup>20</sup>. Each is divided by the discounted energy E<sub>disc</sub> = {data['worked']['result']['energy_discounted_mwh']:,.3f} MWh of H1. The test recomputes these closed forms, formats them as the sheet does, and compares them with the rendered cells (Table 5f) [H, T].</p>
+<table><thead><tr><th>Component</th><th>$ billion (disc.)</th><th>$/MWh</th></tr></thead><tbody>{er_rows}</tbody></table>
+<p class="caption">Table 5f. TOTEX cells of the rendered data sheet of the synthetic project, as printed by <code>render_lcoe_data_sheet_html</code>.</p>
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed).</p>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed).</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
@@ -709,15 +756,16 @@ nav a {{ margin-right: 1em; }}
 <li><b>F21, fixed (revision H).</b> <code>correlation_map</code> dropped a requested column that no record holds and returned the rest without a note. Now: <code>{esc(td['f21_unknown_column'][:120])}</code>&hellip;. A column with a missing value in any record is still dropped, and the docstring now says so [S, T].</li>
 <li><b>F22, fixed (revision I).</b> <code>variant_lcoe</code> refused only a reference steel mass at or below zero. A NaN reference gave a NaN LCOE, and an infinite one scaled the substructure CAPEX to zero, so every variant read {data['worked']['result']['lcoe_usd_per_mwh'] - 1000.0 * 100000.0 / data['worked']['result']['energy_discounted_mwh']:.3f} $/MWh with no note. Now: <code>{esc(te['f22_nan_reference'])}</code> [S, T].</li>
 <li><b>F23, fixed (revision I).</b> <code>pareto_front_with_lcoe</code> has its own dominance loop and did not take the F20 check of <code>tradespace.pareto_front</code>, so a misspelt objective key returned all six variants as the front. It now applies the same check. Now: <code>{esc(te['f23_unknown_objective'][:120])}</code>&hellip; [S, T].</li>
+<li><b>F24, fixed (revision J).</b> <code>lcoe_data_sheet</code> took the project and its result as two separate arguments and never checked that they belong together. The packaged base-case result rendered under the synthetic project's inputs with a headline of $184.0/MWh, against the project's own 126.9 $/MWh. Now: <code>{esc(er['f24_other_result'][:120])}</code>&hellip; [S, T].</li>
 <li>Trade-space LCOE limits as the module states: a variant differs from the base project only in substructure CAPEX, scaled linearly with hull steel mass; mooring, installation and OPEX do not change with the floater; the mean-mass reference makes the LCOE relative to the variant set, not to a known design [S].</li>
 <li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); and the sub-modules qualification, standardisation and the FOWT model builders.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the economics report and workflow modules, should be the next report revisions.</p>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, then the <code>economics_workflow</code> module, should be the next report revisions.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -748,6 +796,8 @@ fixed defects (F17 to F19). Revision H adds the `tradespace` Pareto front and
 correlations, checked against independent implementations, and two more
 fixed defects (F20, F21). The `tradespace_economics` LCOE per variant,
 worked by hand, and two more fixed defects (F22, F23) are in revision I.
+Revision J adds the `economics_report` data sheet, each cell checked
+against its closed form, and one more fixed defect (F24).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
