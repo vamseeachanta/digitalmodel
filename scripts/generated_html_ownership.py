@@ -118,6 +118,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_viv_screening_module_report.py": (
+        "renders the viv_screening analysis under docs/reports/modules/viv_screening, "
+        "not docs/api; tests/reporting/test_viv_screening_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_weather_window_module_report.py": (
         "renders the weather_window analysis under docs/reports/modules/weather_window, "
         "not docs/api; tests/reporting/test_weather_window_module_report.py verifies "

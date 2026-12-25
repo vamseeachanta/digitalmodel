@@ -514,6 +514,14 @@ docs/reports/*
 !/docs/reports/modules/thermal/changes.json
 !/docs/reports/modules/thermal/results.json
 !/docs/reports/modules/thermal/manifest.json
+# viv_screening module report (#7121)
+!/docs/reports/modules/viv_screening/
+/docs/reports/modules/viv_screening/*
+!/docs/reports/modules/viv_screening/README.md
+!/docs/reports/modules/viv_screening/index.html
+!/docs/reports/modules/viv_screening/changes.json
+!/docs/reports/modules/viv_screening/results.json
+!/docs/reports/modules/viv_screening/manifest.json
 # weather_window module report (#7123)
 !/docs/reports/modules/weather_window/
 /docs/reports/modules/weather_window/*
@@ -945,6 +953,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_thermal_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_viv_screening_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py

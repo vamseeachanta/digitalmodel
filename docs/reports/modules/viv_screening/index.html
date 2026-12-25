@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIV screening module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>VIV screening module report</h1>
+<p>Reduced-velocity lock-in screen of a riser or span with cross-flow and DNV-RP-F105 in-line damage, and the long-riser path; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The synthetic 60 m pinned-pinned pipe in a uniform 0.22 m/s current fails the screen: mode 1 (f<sub>1</sub> = 0.1743 Hz) locks in cross-flow at V<sub>R</sub> = 4.622, A/D = 0.5111, and the screening life is 11.98 yr against a required 60.0 yr (20 yr x DFF 3), a margin of 0.200 [H, S]. At 0.05 m/s with a declared DNV-RP-F105 in-line block (normal safety class, well-defined span) the screen passes: in-line damage 8.051e-08 per year, life 1.242e+07 yr [H, S]. Every value agrees with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T].</p>
+<p>The code review found two defects, now fixed: <code>InLineResponse.maximum_amplitude</code> gave the amplitude at the wrong end of a reversed V<sub>R</sub> range (0.0191 instead of the 0.1568 peak over V<sub>R</sub> 1 to 5), and <code>n_modes</code> refused a NumPy integer. The workflow always passes the range in order, so no workflow result changes. Five further findings are recorded in section 8. A screen result is not a design acceptance; an escalation names the detailed analysis.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, hand-calculated worked example (cross-flow envelope screen that fails, DNV-RP-F105 in-line screen that passes, long-riser unit modal stress) and a current-speed sweep. InLineResponse.maximum_amplitude gave the amplitude at the wrong end of a reversed V_R range, below the peak; reversed and non-finite bounds are now refused. n_modes refused a NumPy integer; it is now accepted.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/viv_screening</code> is the engine workflow <code>basename: viv_screening</code> [S]. It takes a uniform beam and a current envelope, finds the modes whose reduced velocity enters the DNV-RP-C205 (2010) lock-in bands, takes A/D from the screen's simplified cross-flow curve, and gives a narrow-band Miner damage rate on a DNV-RP-C203 S-N curve. A declared <code>in_line</code> block adds the DNV-RP-F105 (2006) Sec. 4.3 in-line response model; a <code>long_riser</code> block replaces the short-span rules for risers longer than 100 diameters. The beam and amplitude functions it calls live in <code>src/digitalmodel/orcaflex/viv_screening.py</code> and are outside this report except where the worked example uses them. A worked workflow input is in <code>examples/workflows/riser-viv-screening/</code>.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. Code factors come from the module constants with their clause [S]; this report adds no value.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Length; OD; ID</td><td>60.0; 0.2731; 0.2287</td><td>m</td><td>[H]</td></tr>
+<tr><td>E; mass per length; tension; ends</td><td>2.07e+11; 180.0; 0.0; pinned-pinned</td><td>Pa; kg/m; N; -</td><td>[H]</td></tr>
+<tr><td>Current; viscosity; m*; zeta_T; exposure</td><td>0.22; 1.19e-06; 1.8; 0.01; 0.05</td><td>m/s; m2/s; -; -; -</td><td>[H]</td></tr>
+<tr><td>Design life; DFF; unit modal stress; modes</td><td>20.0; 3.0; 45.0; 4</td><td>yr; -; MPa; -</td><td>[H]</td></tr>
+<tr><td>S-N curve F1, seawater with CP: m1; log a1; m2; log a2; knee</td><td>3; 11.299; 5; 14.832; 1e6</td><td>-; -; -; -; cycles</td><td>[S] <code>fatigue/c203_sn_tables.py</code>, DNV-RP-C203 (October 2011) Table 2-2</td></tr>
+<tr><td>Cross-flow lock-in band; in-line band; in-line K<sub>s</sub> limit</td><td>3 to 16; 1 to 4.5; 1.8</td><td>V<sub>R</sub>; V<sub>R</sub>; -</td><td>[S] <code>viv_lock_in_bands.py</code>, DNV-RP-C205 (October 2010) 9.1.7 and 9.6.3.2</td></tr>
+<tr><td>F105 eta; gamma_k; gamma_f; gamma_s; gamma_on,IL</td><td>0.5; 1.15; 1.1; 1.3; 1.1</td><td>-</td><td>[S] DNV-RP-F105 (February 2006) Tables 2-2 and 2-3, 4.3.3, 4.3.5</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Pinned beam: f<sub>n</sub> = (n<sup>2</sup> pi / (2 L<sup>2</sup>)) sqrt(EI / m) with zero tension; V<sub>R</sub> = U / (f<sub>n</sub> D). K<sub>s</sub> = pi<sup>2</sup> m* zeta<sub>T</sub>. Cross-flow A/D = exp(-0.15 K<sub>s</sub>) (1 - ((V<sub>R</sub> - 6) / 2)<sup>2</sup>) for 4 &le; V<sub>R</sub> &le; 8, else 0 (the screen's simplified curve after DNV-RP-C205 Figure 9-3). Stress range S = 2 &sigma;<sub>unit</sub> A/D; cycles per year f<sub>n</sub> x exposure x 31 557 600 s; damage n / N with N from the bilinear S-N curve. In-line (F105 4.3.3): S<sub>IL</sub> = 2 &sigma;<sub>unit</sub> (A<sub>Y</sub>/D) gamma<sub>s</sub>, A<sub>Y</sub>/D from Figure 4-2 at V<sub>Rd</sub> = V<sub>R</sub> gamma<sub>f</sub>. The life is the smaller of the cross-flow and in-line lives (2.4.8). Status: fail when a locked-in mode gives a life below life x DFF; escalate for any of the rules T1 to T10; else pass [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>inputs.parse_in_line</code></td><td>Settings; VIVScreeningInput.</td><td>InLineResponse for a declared in_line block, else None; refuses a DFF below 1/eta. [S]</td></tr><tr><td><code>inputs.parse_inputs</code></td><td>Workflow mapping: structure [m, Pa, kg/m, N], environment [m/s, m2/s, -], life [yr], DFF, S-N selection.</td><td>Checked settings, BeamProperties and VIVScreeningInput; ValueError for a missing, non-numeric or out-of-range input. [S]</td></tr><tr><td><code>in_line_f105.InLineResponse</code></td><td>Safety class, span type, K_s, eta, gamma_k, gamma_f, R_1, R_2.</td><td>DNV-RP-F105 (2006) 4.3 in-line response: onset and end V_Rd, A_Y/D, stress range, cross-flow range test. [S]</td></tr><tr><td><code>in_line_f105.stability_parameter</code></td><td>Mass ratio m* [-]; total damping ratio [-].</td><td>K_s = pi^2 m* zeta_T (4.1.8). [S]</td></tr><tr><td><code>in_line_f105.reduction_factors</code></td><td>Turbulence intensity [-]; flow angle [deg].</td><td>R_I,theta,1 and R_I,theta,2 (4.3.6), each held in [0, 1]. [S]</td></tr><tr><td><code>in_line_f105.build</code></td><td>Safety class; span type; m*; zeta_T; optional turbulence and angle.</td><td>InLineResponse with the Table 2-2 and 2-3 factors. [S]</td></tr><tr><td><code>long_riser.parse</code></td><td>Settings; beam; VIV input.</td><td>Checked long_riser block or None; refuses L/D of 100 or less and non-pinned ends. [S]</td></tr><tr><td><code>long_riser.current_profile</code></td><td>Environment mapping.</td><td>(depth [m], speed [m/s]) points sorted by depth. [S]</td></tr><tr><td><code>long_riser.unit_modal_stress_mpa</code></td><td>Mode n; beam; hydrodynamic diameter D [m].</td><td>E (OD/2) D (n pi / L)^2 [MPa], pinned beam at A/D = 1. [S]</td></tr><tr><td><code>long_riser.power_in</code></td><td>f_n [Hz]; D [m]; depth samples [m]; speeds [m/s].</td><td>Length fraction and integral of U^3 dz where 4 &lt;= V_R &lt;= 8. [S]</td></tr><tr><td><code>long_riser.assess</code></td><td>Mode rows; settings; beam; VIV input; block; damage function.</td><td>Counted modes, dominant mode, damage share and verdict, with sensitivity. [S]</td></tr><tr><td><code>workflow.router</code></td><td>Engine configuration with a viv_screening block.</td><td>Screening status (pass, fail, escalate), per-mode rows, damage and life; CSV outputs. [S]</td></tr><tr><td><code>workflow.save_echo</code></td><td>Configuration after router.</td><td>Writes the YAML echo without runtime paths. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public functions and classes of the package modules (the package declares no <code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p><b>Cross-flow, 0.22 m/s.</b> I = pi (0.2731<sup>4</sup> - 0.2287<sup>4</sup>) / 64; f<sub>1</sub> = (pi / (2 x 60<sup>2</sup>)) sqrt(2.07e11 I / 180) = 0.174308 Hz. V<sub>R</sub> = 0.22 / (0.174308 x 0.2731) = 4.621509, inside 3 to 16. K<sub>s</sub> = pi<sup>2</sup> x 1.8 x 0.01 = 0.177653. A/D = exp(-0.15 K<sub>s</sub>) (1 - ((V<sub>R</sub> - 6) / 2)<sup>2</sup>) = 0.511137. S = 2 x 45 x A/D = 46.0023 MPa. Cycles 275037 per year. The knee stress of F1 in seawater with CP is S<sub>D</sub> = 10<sup>(11.299 - 6) / 3</sup> = 58.389 MPa; S is below it, so N = 10<sup>6</sup> (S<sub>D</sub> / S)<sup>5</sup> and the damage is 0.083488 per year: life 11.978 yr, below 60 yr, so the screen fails [H]. Mode 2 (f<sub>2</sub> = 4 f<sub>1</sub>, V<sub>R</sub> = 1.1554) is in the in-line band only; with no in-line block it is not assessed, and the failure stands because unassessed damage can only add to it.</p>
+<p><b>In-line, 0.05 m/s, F105 normal class, well-defined span.</b> K<sub>sd</sub> = K<sub>s</sub> / 1.15 = 0.154481, below 0.4, so V<sub>Rd,onset</sub> = 1.0 / 1.1 = 0.909091. Mode 1: V<sub>R</sub> = 1.050343, V<sub>Rd</sub> = 1.1 V<sub>R</sub> = 1.155377; A<sub>Y</sub>/D = (V<sub>Rd</sub> - V<sub>Rd,onset</sub>) / 10 = 0.024629. S<sub>IL</sub> = 2 x 45 x A<sub>Y</sub>/D x 1.3 = 2.8816 MPa; damage 8.051e-08 per year. Design V<sub>Rd</sub> is below 2, so F105 Figure 4-5 gives no cross-flow response, and the screen passes [H].</p>
+<p><b>Long-riser unit modal stress.</b> E (OD/2) D (n pi / L)<sup>2</sup> with E 207 GPa, OD 0.5334 m, D 1.3 m, L 1000 m: 0.708331 MPa for mode 1, 70.83313 MPa for mode 10 and 283.3325 MPa for mode 20, growing with n<sup>2</sup> [H].</p>
+<table><thead><tr><th>Mode</th><th>f<sub>n</sub> [Hz]</th><th>V<sub>R</sub></th><th>CF lock-in</th><th>IL lock-in</th><th>A/D</th><th>S [MPa]</th><th>Damage [1/yr]</th></tr></thead><tbody><tr><td>1</td><td>0.1743</td><td>4.622</td><td>yes</td><td>no</td><td>0.5111</td><td>46</td><td>0.08349</td></tr><tr><td>2</td><td>0.6972</td><td>1.155</td><td>no</td><td>yes</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3</td><td>1.569</td><td>0.5135</td><td>no</td><td>no</td><td>0</td><td>0</td><td>0</td></tr><tr><td>4</td><td>2.789</td><td>0.2888</td><td>no</td><td>no</td><td>0</td><td>0</td><td>0</td></tr></tbody></table>
+<p class="caption">Table 4. Cross-flow case, 0.22 m/s, from the public workflow.</p>
+<table><thead><tr><th>Mode</th><th>f<sub>n</sub> [Hz]</th><th>V<sub>R</sub></th><th>CF lock-in</th><th>IL lock-in</th><th>A<sub>Y</sub>/D</th><th>S<sub>IL</sub> [MPa]</th><th>IL damage [1/yr]</th></tr></thead><tbody><tr><td>1</td><td>0.1743</td><td>1.05</td><td>no</td><td>yes</td><td>0.02463</td><td>2.882</td><td>8.051e-08</td></tr><tr><td>2</td><td>0.6972</td><td>0.2626</td><td>no</td><td>no</td><td>0</td><td>0</td><td>0</td></tr><tr><td>3</td><td>1.569</td><td>0.1167</td><td>no</td><td>no</td><td>0</td><td>0</td><td>0</td></tr><tr><td>4</td><td>2.789</td><td>0.06565</td><td>no</td><td>no</td><td>0</td><td>0</td><td>0</td></tr></tbody></table>
+<p class="caption">Table 5. In-line case, 0.05 m/s, DNV-RP-F105 normal safety class, well-defined span.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_viv_screening_module_report.py</code> repeats the hand arithmetic of section 5 on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/workflows/test_viv_screening_review_7121.py</code> pins the two fixes. The existing VIV suites (<code>tests/workflows/test_viv_*</code>, <code>tests/orcaflex/test_viv_*</code>, <code>tests/riser_capability/test_viv_long_riser_4868.py</code>) cover the escalation rules T1 to T10 [T]. The comparator class is hand arithmetic on the module's own equations and constants; no measured VIV response, model test or SHEAR7/VIVANA run is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>U [m/s]</th><th>Status</th><th>Lock-in modes</th><th>Damage [1/yr]</th><th>Life [yr]</th><th>Life / (life x DFF)</th><th>Escalation rule</th></tr></thead><tbody><tr><td>0.05</td><td>escalate</td><td>1</td><td>-</td><td>-</td><td>-</td><td>T6</td></tr><tr><td>0.10</td><td>escalate</td><td>1</td><td>-</td><td>-</td><td>-</td><td>T6</td></tr><tr><td>0.15</td><td>escalate</td><td>1</td><td>-</td><td>-</td><td>-</td><td>T7</td></tr><tr><td>0.20</td><td>escalate</td><td>1, 2</td><td>-</td><td>-</td><td>-</td><td>T6</td></tr><tr><td>0.22</td><td>fail</td><td>1, 2</td><td>0.08349</td><td>11.98</td><td>0.1996</td><td>-</td></tr><tr><td>0.25</td><td>escalate</td><td>1, 2</td><td>-</td><td>-</td><td>-</td><td>T2</td></tr><tr><td>0.30</td><td>escalate</td><td>1, 2</td><td>-</td><td>-</td><td>-</td><td>T2</td></tr><tr><td>0.35</td><td>fail</td><td>1, 2</td><td>0.09865</td><td>10.14</td><td>0.169</td><td>-</td></tr></tbody></table>
+<p class="caption">Table 6. Current-speed sweep of the cross-flow case (no in-line block). A dash is no value: an escalated screen gives no damage or life.</p>
+<p>The screen is not monotonic in current speed, by design. At 0.05 to 0.10 m/s and at 0.20 m/s an unassessed in-line lock-in escalates (T6). At 0.15 m/s mode 1 sits inside the 3 to 16 lock-in band but outside the 4 to 8 range of the amplitude curve, so A/D is zero and the response is indeterminate (T7). At 0.25 and 0.30 m/s A/D exceeds the 0.8 confidence limit (T2). At 0.22 and 0.35 m/s the cross-flow life is below 60 yr, and a fail stands over the unassessed in-line response [S].</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs (an infinite life is written as null).</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>InLineResponse.maximum_amplitude(5, 1)</code> returned 0.0191, the amplitude at V<sub>Rd</sub> = 1.1 (the lower bound taken as the upper), while the peak over V<sub>R</sub> 1 to 5 is A<sub>Y,1</sub>/D = 0.1568. Reversed and non-finite bounds now raise ValueError [S, T].</li>
+<li><b>F2, fixed.</b> <code>n_modes</code> given as a NumPy integer was refused as "must be a positive integer", unlike the beam functions (#6234). It is now accepted and stored as int [S, T].</li>
+<li><b>F3, open.</b> <code>stability_parameter(True, 0.1)</code> accepts a bool as the mass ratio; <code>reduction_factors(None, 10)</code> raises TypeError, not ValueError. The workflow parser checks both inputs first, so only direct callers are affected [S].</li>
+<li><b>F4, open.</b> The parser converts numeric strings (<code>dff: "3"</code>) but <code>long_riser.power_in_fraction</code> refuses them. Both refuse non-numeric text, so no wrong value results [S].</li>
+<li><b>F5, open.</b> The cross-flow A/D curve is the screen's own simplification after DNV-RP-C205 Figure 9-3; the 2019 edition that defines the current curve is not held and the simplification is not checked against it [S].</li>
+<li><b>F6, open.</b> The S-N table numbering follows one DNV-RP-C203 edition and the coefficients were verified in another; edition equivalence is unresolved, as the workflow states in its result [S].</li>
+<li><b>F7, open.</b> The default of ten modes is a workflow choice; rule T4 escalates when the last mode has not cleared the lock-in bands, so too few modes cannot pass [S].</li>
+<li>NOT_EVALUATED: sheared-current response (the screen uses the envelope), multi-mode interaction, wave-induced VIV, VIV suppression devices, wake interference, in-line response of a long riser, and any acceptance to DNV-RP-F204 or DNV-RP-F105 as a whole.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F4 should become a shared numeric check, as in <code>inputs._number</code>. F5 needs the DNV-RP-C205 (2019) copy; until then the cross-flow amplitude is a screening value. A fail or an escalation should go to a SHEAR7/VIVANA-class analysis with measured damping and the sheared profile.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, hand-calculated worked example (cross-flow envelope screen that fails, DNV-RP-F105 in-line screen that passes, long-riser unit modal stress) and a current-speed sweep. InLineResponse.maximum_amplitude gave the amplitude at the wrong end of a reversed V_R range, below the peak; reversed and non-finite bounds are now refused. n_modes refused a NumPy integer; it is now accepted.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and the constants it holds, with their clause references; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+<li>DNV-RP-C205 (October 2010) 9.1.7, 9.1.8, 9.6.3.2; DNV-RP-F105 (February 2006) 2.4.8, 4.1.8, 4.3.3 to 4.3.7, Tables 2-2 and 2-3, Figures 4-2 and 4-5; DNV-RP-C203 (October 2011) Table 2-2. Clause numbers only; no text is reproduced.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/viv_screening/__init__.py</code>; SHA-256: <code>1f3b6a512d7127e06641eeb0aea6a8849c350f4ef37b39d1cf7cdad3b140a38e</code></li><li><code>src/digitalmodel/viv_screening/inputs.py</code>; SHA-256: <code>ce2b19653e1841b66607c9023581d8c2697c2ee11d8824be2a5177f06bb8817b</code></li><li><code>src/digitalmodel/viv_screening/in_line_f105.py</code>; SHA-256: <code>875cf25a2127ae6f20d3fcbecbb55aedddee8a9556ca3de510fa5d94935fbbf6</code></li><li><code>src/digitalmodel/viv_screening/long_riser.py</code>; SHA-256: <code>1ab2c09eb5d4aea665527cf9e7fdb61e70bba0edad435d60476c96cc29cbd400</code></li><li><code>src/digitalmodel/viv_screening/workflow.py</code>; SHA-256: <code>249563be9b0d8c17acd0f046c22b2cadc9bb887372473940b347963fa4a13114</code></li><li><code>src/digitalmodel/viv_screening/docs/agent-pack.md</code>; SHA-256: <code>22720cfae8e1acec5366288117c829370b953411cf415740211d77bdb4ac7121</code></li><li><code>src/digitalmodel/orcaflex/viv_screening.py</code>; SHA-256: <code>8026bea81f31521b48e9d37b1f3b23ec124000d6f51864a335e6a42997634de1</code></li><li><code>src/digitalmodel/viv_lock_in_bands.py</code>; SHA-256: <code>14823bcb956d10cf185a7f2fbf1ef4792dc310a5eaa8d70c1170556ad4bb202c</code></li><li><code>src/digitalmodel/fatigue/sn_curves.py</code>; SHA-256: <code>9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b</code></li><li><code>src/digitalmodel/fatigue/c203_sn_tables.py</code>; SHA-256: <code>c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e</code></li><li><code>scripts/reports/build_viv_screening_module_report.py</code>; SHA-256: <code>98c6d10e775db478f770522725997a45a3b87daff1e53533a984324896ff848a</code></li><li><code>tests/reporting/test_viv_screening_module_report.py</code>; SHA-256: <code>636d986b9d25b909f8152271ebd53671cdb785df4421d864f6def83bf49744bf</code></li><li><code>tests/workflows/test_viv_screening_review_7121.py</code>; SHA-256: <code>c5be004d340205b871239694a2bf9deb6523efac02157496088434e48cc9427b</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"cross_flow": {"dff_margin": 0.1996295407406748, "escalation_reason": null, "lock_in_modes": [1, 2], "required_life_years": 60.0, "rows": [{"A_over_D": 0.5111370834038769, "Vr_lo": 4.621509426631515, "cf_lock_in": true, "cycles_per_year": 275036.99153822433, "damage_per_year": 0.08348797780543514, "f_n_Hz": 0.1743079267993918, "il_lock_in": false, "mode": 1, "stress_range_MPa": 46.002337506348915}, {"A_over_D": 0.0, "Vr_lo": 1.1553773566578787, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 0.6972317071975672, "il_lock_in": true, "mode": 2, "stress_range_MPa": 0.0}, {"A_over_D": 0.0, "Vr_lo": 0.5135010474035017, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 1.5687713411945263, "il_lock_in": false, "mode": 3, "stress_range_MPa": 0.0}, {"A_over_D": 0.0, "Vr_lo": 0.28884433916446967, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 2.788926828790269, "il_lock_in": false, "mode": 4, "stress_range_MPa": 0.0}], "screening_damage_rate_per_year": 0.08348797780543514, "screening_life_years": 11.977772444440488, "screening_status": "fail", "stability_parameter_Ks": 0.17765287921960846}, "in_line": {"dff_margin": 207010.5246524431, "escalation_reason": null, "lock_in_modes": [1], "model": {"A_Y1_over_D": 0.15682788531918151, "A_Y2_over_D": 0.11884305589442073, "K_s": 0.17765287921960846, "K_sd": 0.15448076453878998, "R_I_theta_1": 1.0, "R_I_theta_2": 1.0, "V_Rd_end": 4.376415388368968, "V_Rd_onset": 0.9090909090909091, "eta": 0.5, "gamma_f": 1.1, "gamma_k": 1.15, "gamma_on_IL": 1.1, "gamma_s": 1.3, "safety_class": "normal", "span_type": "well_defined", "standard": "DNV-RP-F105, February 2006, Sec. 4.3; Tables 2-2 and 2-3"}, "required_life_years": 60.0, "rows": [{"A_over_D": 0.0, "Vr_lo": 1.0503430515071626, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 0.1743079267993918, "il_A_over_D": 0.02462864475669698, "il_damage_per_year": 8.051120441653336e-08, "il_lock_in": true, "il_stress_range_MPa": 2.881551436533547, "mode": 1, "stress_range_MPa": 0.0}, {"A_over_D": 0.0, "Vr_lo": 0.26258576287679064, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 0.6972317071975672, "il_A_over_D": 0.0, "il_damage_per_year": 0.0, "il_lock_in": false, "il_stress_range_MPa": 0.0, "mode": 2, "stress_range_MPa": 0.0}, {"A_over_D": 0.0, "Vr_lo": 0.11670478350079584, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 1.5687713411945263, "il_A_over_D": 0.0, "il_damage_per_year": 0.0, "il_lock_in": false, "il_stress_range_MPa": 0.0, "mode": 3, "stress_range_MPa": 0.0}, {"A_over_D": 0.0, "Vr_lo": 0.06564644071919766, "cf_lock_in": false, "cycles_per_year": 0.0, "damage_per_year": 0.0, "f_n_Hz": 2.788926828790269, "il_A_over_D": 0.0, "il_damage_per_year": 0.0, "il_lock_in": false, "il_stress_range_MPa": 0.0, "mode": 4, "stress_range_MPa": 0.0}], "screening_damage_rate_per_year": 8.051120441653336e-08, "screening_life_years": 12420631.479146587, "screening_status": "pass", "stability_parameter_Ks": 0.17765287921960846}, "inputs": {"case": {"basename": "viv_screening", "viv_screening": {"design_life_years": 20.0, "dff": 3.0, "environment": {"current": {"speed_m_s": 0.22}, "damping_ratio": 0.01, "exposure_fraction": 0.05, "kinematic_viscosity_m2_s": 1.19e-06, "mass_ratio": 1.8}, "n_modes": 4, "sn_curve": {"curve": "F1", "environment": "seawater_cp"}, "structure": {"boundary": "pinned_pinned", "effective_tension_N": 0.0, "inner_diameter_m": 0.2287, "length_m": 60.0, "mass_per_length_kg_m": 180.0, "outer_diameter_m": 0.2731, "youngs_modulus_Pa": 207000000000.0}, "unit_modal_stress_MPa": 45.0}}, "in_line": {"safety_class": "normal", "span_type": "well_defined"}, "in_line_speed_m_s": 0.05, "long_riser": {"hydrodynamic_diameter_m": 1.3, "length_m": 1000.0, "modes": [1, 10, 20], "outer_diameter_m": 0.5334, "youngs_modulus_Pa": 207000000000.0}, "sweep_speeds_m_s": [0.05, 0.1, 0.15, 0.2, 0.22, 0.25, 0.3, 0.35]}, "long_riser_unit_modal_stress_MPa": {"1": 0.7083313421736501, "10": 70.83313421736501, "20": 283.33253686946006}, "sn_curve_F1_seawater_cp": {"knee_cycles": 1000000.0, "log_a1": 11.299, "log_a2_table": 14.832, "m1": 3.0, "m2": 5.0}, "speed_sweep": [{"dff_margin": null, "escalation_reason": "T6: in-line lock-in present; in-line fatigue is not assessed by this screening, so cross-flow damage alone cannot pass it. Declare in_line.safety_class and in_line.span_type to assess it by DNV-RP-F105 Sec. 4.3", "lock_in_modes": [1], "required_life_years": 60.0, "screening_damage_rate_per_year": null, "screening_life_years": null, "screening_status": "escalate", "speed_m_s": 0.05, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": null, "escalation_reason": "T6: in-line lock-in present; in-line fatigue is not assessed by this screening, so cross-flow damage alone cannot pass it. Declare in_line.safety_class and in_line.span_type to assess it by DNV-RP-F105 Sec. 4.3", "lock_in_modes": [1], "required_life_years": 60.0, "screening_damage_rate_per_year": null, "screening_life_years": null, "screening_status": "escalate", "speed_m_s": 0.1, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": null, "escalation_reason": "T7: cross-flow lock-in with zero modelled A/D (reduced velocity outside 4 to 8, which the response curve covers, or suppressed response); response is indeterminate", "lock_in_modes": [1], "required_life_years": 60.0, "screening_damage_rate_per_year": null, "screening_life_years": null, "screening_status": "escalate", "speed_m_s": 0.15, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": null, "escalation_reason": "T6: in-line lock-in present; in-line fatigue is not assessed by this screening, so cross-flow damage alone cannot pass it. Declare in_line.safety_class and in_line.span_type to assess it by DNV-RP-F105 Sec. 4.3", "lock_in_modes": [1, 2], "required_life_years": 60.0, "screening_damage_rate_per_year": null, "screening_life_years": null, "screening_status": "escalate", "speed_m_s": 0.2, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": 0.1996295407406748, "escalation_reason": null, "lock_in_modes": [1, 2], "required_life_years": 60.0, "screening_damage_rate_per_year": 0.08348797780543514, "screening_life_years": 11.977772444440488, "screening_status": "fail", "speed_m_s": 0.22, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": null, "escalation_reason": "T2: cross-flow A/D exceeds 0.8 screening confidence limit", "lock_in_modes": [1, 2], "required_life_years": 60.0, "screening_damage_rate_per_year": null, "screening_life_years": null, "screening_status": "escalate", "speed_m_s": 0.25, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": null, "escalation_reason": "T2: cross-flow A/D exceeds 0.8 screening confidence limit", "lock_in_modes": [1, 2], "required_life_years": 60.0, "screening_damage_rate_per_year": null, "screening_life_years": null, "screening_status": "escalate", "speed_m_s": 0.3, "stability_parameter_Ks": 0.17765287921960846}, {"dff_margin": 0.16895353626677273, "escalation_reason": null, "lock_in_modes": [1, 2], "required_life_years": 60.0, "screening_damage_rate_per_year": 0.09864645058597936, "screening_life_years": 10.137212176006363, "screening_status": "fail", "speed_m_s": 0.35, "stability_parameter_Ks": 0.17765287921960846}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, hand-calculated worked example (cross-flow envelope screen that fails, DNV-RP-F105 in-line screen that passes, long-riser unit modal stress) and a current-speed sweep. InLineResponse.maximum_amplitude gave the amplitude at the wrong end of a reversed V_R range, below the peak; reversed and non-finite bounds are now refused. n_modes refused a NumPy integer; it is now accepted.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
