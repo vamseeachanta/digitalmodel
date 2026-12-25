@@ -40,6 +40,8 @@ _CONTROL_SURFACE_PASSTHROUGH_EXTENSIONS = {".csf"}
 _CONVERTIBLE_EXTENSIONS = {".gdf", ".dat", ".stl"}
 
 PROVENANCE_FILENAME = "mesh_provenance.json"
+# Written into the conversion staging folder when packaging fails (#2124)
+FAILED_MARKER = "mesh_packaging_failed.json"
 
 
 class MeshReference(NamedTuple):
@@ -193,6 +195,20 @@ def _set_mesh_reference(owner: Any, packaged_name: str, target_format: str) -> N
         owner.mesh_format = type(current_format)(target_format)
 
 
+def _mark_failed(convert_dir: Path, exc: BaseException, packaged: list[Path]) -> None:
+    """Write :data:`FAILED_MARKER` into *convert_dir*; never mask *exc*."""
+    marker = {
+        "status": "failed",
+        "exception_type": type(exc).__name__,
+        "message": str(exc),
+        "packaged_before_failure": [p.name for p in packaged],
+    }
+    try:
+        (convert_dir / FAILED_MARKER).write_text(json.dumps(marker, indent=2))
+    except OSError:
+        pass
+
+
 def package_spec_meshes(
     spec: DiffractionSpec,
     output_dir: Path,
@@ -223,6 +239,12 @@ def package_spec_meshes(
     Conversions are recorded in ``mesh_provenance.json`` next to the
     packaged meshes (source path, formats, units/symmetry where the spec
     carries them).
+
+    If packaging raises, the conversion staging folder
+    ``_mesh_convert_tmp`` is kept with any partial output, a
+    ``mesh_packaging_failed.json`` marker (exception type, message, meshes
+    packaged before the failure) is written into it, and the original
+    exception is re-raised. On success the staging folder is removed.
 
     Returns
     -------
@@ -320,8 +342,13 @@ def package_spec_meshes(
                 gate_results.append(
                     run_mesh_quality_gate(dest, label=slot.label, checker=quality_checker)
                 )
-    finally:
-        shutil.rmtree(convert_dir, ignore_errors=True)
+    except BaseException as exc:
+        # Keep the staging folder as evidence of the failed conversion
+        # (#2124): mark it failed and re-raise the original exception.
+        if convert_dir.is_dir():
+            _mark_failed(convert_dir, exc, packaged)
+        raise
+    shutil.rmtree(convert_dir, ignore_errors=True)
 
     if provenance:
         (output_dir / PROVENANCE_FILENAME).write_text(
