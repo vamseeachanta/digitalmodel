@@ -39,6 +39,13 @@ Headings pass unchanged as the generator's `direction`. `analysis` takes `time_s
 The bridge refuses any other key, so a value in another unit (`mass_per_length_kg_m`) is not dropped or passed through unconverted. It also refuses `analysis.duration_s`: the generator's `Simulation` has no total-duration field, and pydantic would drop it without a message.
 The tests rebuild the catenary riser template (`docs/domains/orcaflex/library/templates/riser_catenary/spec.yml`) and the four-leg mooring example (`docs/domains/orcaflex/examples/modular/typed/load_offset_spread/spec.yml`) from neutral cases. Both give the same validated spec as the checked-in files. The buoyancy tests rebuild the clump types and module attachments of the lazy-wave template (`docs/domains/orcaflex/library/templates/riser_lazy_wave/spec.yml`) and the buoyancy zone of the typed zone example (`docs/domains/orcaflex/examples/modular/typed/riser_lazy_wave_zone/spec.yml`). That template's `simulation.duration: 42` is one such dropped key.
 
+## Environmental load cases
+
+`data_systems.environmental_load_cases.to_case_specs(load_cases, base)` puts each case of the #7288 load-case matrix into a copy of a neutral base spec (#7288).
+The load case fills `environment.wave` (`hs_m`, `tp_s`, `heading_deg`), `environment.wind` (`speed_m_s`, `heading_deg`) and `environment.current` (`surface_speed_m_s`, `heading_deg`), and adds its keys and provenance to `load_case`.
+The base gives the rest: water depth, seabed, the wave `theory` (required) and its parameters such as `gamma`, and the current `profile`. The one current speed of a load case is taken as the surface speed of that profile.
+A base value the load case would set, or a second wave height or period (`height_m`, `period_s`, `tz_s`), is refused rather than overwritten. The test takes an 18-case matrix (3 governing types x 3 headings x 2 alignments) through the OrcaFlex bridge.
+
 ## Not yet covered
 
 Structures other than riser and mooring, writers for other solvers, links, buoys and tensioners in the riser bridge, and the curated example dataset (#7287).
