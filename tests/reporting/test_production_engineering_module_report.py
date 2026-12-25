@@ -374,3 +374,134 @@ def test_report_records_revision_f_and_f16_f17():
     for marker in ("<b>F16, fixed (revision F).</b>", "<b>F17, fixed (revision F).</b>",
                    "<b>F18, open (revision F).</b>", "Table 3d.", "Table 4e.", "Table 4f."):
         assert marker in page
+
+
+# Revision G: nonlinearity flags written from the rules of section 4,
+# independent of the module's constants.
+def nonlinearity_hand(f):
+    flags = []
+    if f["duration_hours"] < 2.0 * MIN_HOURS[f["well_type"]]:
+        flags.append("transient_flow")
+    oil, gas, water = f["oil_rate_bopd"], f["gas_rate_mscfd"], f["water_rate_bwpd"]
+    watercut = water / (oil + water)
+    if oil > 0 and watercut > 0.30 and 1000.0 * gas / oil < 500.0:
+        flags.append("slug_flow_likely")
+    if f["well_type"] == "gas_lift":
+        a, b = f["gas_lift_rate_start_mscfd"], f["gas_lift_rate_end_mscfd"]
+        if abs(b - a) / ((a + b) / 2) > 0.15:
+            flags.append("gas_lift_instability")
+    if f["separator_pressure_psi"] / 800.0 > 0.528:
+        flags.append("choke_near_critical")
+    if watercut >= 0.80:
+        flags.append("high_watercut")
+    return flags
+
+
+def assert_nonlinearity_oracle(nl):
+    assert [c["flags"] for c in nl["cases"]] == [
+        [],
+        ["transient_flow", "slug_flow_likely", "gas_lift_instability",
+         "choke_near_critical", "high_watercut"],
+        ["high_watercut"],
+    ]
+    for case in nl["cases"]:
+        assert case["flags"] == nonlinearity_hand(case["fields"])
+    close(nl["cases"][1]["watercut"], 0.9)
+    close(nl["cases"][1]["gor_scf_bbl"], 100.0)
+    close(nl["cases"][2]["watercut"], 0.8)
+    close(nl["cases"][0]["separator_ratio"], 0.25)
+    # F20: the isentropic critical ratio for k = 1.4 is 0.5283 (hand value).
+    assert nl["ideal_gas_critical_ratio_k1_4"] == pytest.approx(0.52828, abs=5e-6)
+    assert len(nl["refusals"]) == 4
+    assert "duration_hours" in nl["refusals"]["duration NaN (F19)"]
+    assert "flowing_wellhead_pressure_psi must be positive" in nl["refusals"]["flowing WHP -800 psi (F19)"]
+
+
+def test_committed_nonlinearity_flags_match_hand_rules(results):
+    assert_nonlinearity_oracle(results["nonlinearity"])
+
+
+def test_api_replay_nonlinearity_flags_match_hand_rules():
+    assert_nonlinearity_oracle(builder().calculate()["nonlinearity"])
+
+
+def test_wrong_nonlinearity_value_fails_oracle():
+    data = builder().calculate()["nonlinearity"]
+    data["cases"][2]["flags"] = []
+    with pytest.raises(AssertionError):
+        assert_nonlinearity_oracle(data)
+
+
+def test_report_records_revision_g_and_f19_f21():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F19, fixed (revision G).</b>", "<b>F20, open (revision G).</b>",
+                   "<b>F21, open (revision G).</b>", "Table 3e.", "Table 4g.", "Table 4h."):
+        assert marker in page
+
+
+# Revision H: model-to-test check written from the rules of section 4,
+# independent of the module's constants. The traverse Pwf is the API value
+# (revision C works that traverse by hand); the rest is repeated here.
+def gigo_hand(case):
+    f, options = case["fields"], case["options"]
+    model = 1.0 * (3000.0 - case["pwf_psi"])
+    test = f["oil_rate_bopd"]
+    divergence = abs(model - test) / model if model > 0 else 1.0
+    causes = []
+    if divergence >= 0.20:
+        watercut = f["water_rate_bwpd"] / (f["oil_rate_bopd"] + f["water_rate_bwpd"])
+        if watercut >= 0.60:
+            causes.append("watercut_change")
+        if (1000.0 - 200.0) / 1000.0 < 0.03:
+            causes.append("reservoir_pressure_wrong")
+        gor = 1000.0 * f["gas_rate_mscfd"] / f["oil_rate_bopd"]
+        model_gor = options.get("model_gor_scf_per_bbl")
+        if model_gor is not None and abs(gor / model_gor - 1.0) > 0.25:
+            causes.append("gor_pvt_mismatch")
+        if options.get("skin", 0.0) > 0.0 and test < model:
+            causes.append("scale_or_formation_damage")
+        causes = causes or ["unknown"]
+    return model, divergence, causes
+
+
+def assert_gigo_oracle(gg):
+    assert [c["causes"] for c in gg["cases"]] == [
+        [], ["unknown"], ["watercut_change", "scale_or_formation_damage"]]
+    assert [c["flagged"] for c in gg["cases"]] == [False, True, True]
+    for case in gg["cases"]:
+        model, divergence, causes = gigo_hand(case)
+        close(case["model_rate_bopd"], model, rel=1e-9)
+        close(case["divergence"], divergence, rel=1e-9)
+        assert case["causes"] == causes
+    # The 500 scf/bbl case is the revision C oil traverse at 1000 bbl/d.
+    close(gg["cases"][1]["pwf_psi"], 1257.4046970339627, rel=1e-9)
+    # Dead oil: GOR 0 is used; the unfixed 500 scf/bbl gives the revision C model rate (F23).
+    assert gg["cases"][0]["gor_scf_bbl"] == 0.0
+    close(gg["f23_unfixed"]["model_rate_bopd"], 3000.0 - 1257.4046970339627, rel=1e-9)
+    assert gg["f23_unfixed"]["divergence"] >= 0.20 > gg["cases"][0]["divergence"]
+    assert gg["refusals"]["end rate infinite (F22)"] == "rate_end_bopd must be finite, got inf"
+    assert "static_wellhead_pressure_psi must be positive" in gg["refusals"]["static WHP 0 psi (F22)"]
+    assert "non-finite model rate" in gg["refusals"]["IPR returns NaN (F24)"]
+
+
+def test_committed_gigo_matches_hand_rules(results):
+    assert_gigo_oracle(results["gigo"])
+
+
+def test_api_replay_gigo_matches_hand_rules():
+    assert_gigo_oracle(builder().calculate()["gigo"])
+
+
+def test_wrong_gigo_value_fails_oracle():
+    data = builder().calculate()["gigo"]
+    data["cases"][1]["divergence"] = 0.1
+    with pytest.raises(AssertionError):
+        assert_gigo_oracle(data)
+
+
+def test_report_records_revision_h_and_f22_f26():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision H).</b>", "<b>F23, fixed (revision H).</b>",
+                   "<b>F24, fixed (revision H).</b>", "<b>F25, open (revision H).</b>",
+                   "<b>F26, open (revision H).</b>", "Table 3f.", "Table 4i.", "Table 4j."):
+        assert marker in page

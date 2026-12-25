@@ -270,3 +270,56 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_drift_oracle(data):
+    """Revision G, drift_off: force, kinematics and the F15 status by hand."""
+    dr = data["drift"]
+    rows = dr["rows"]
+    wave = 1025.0 * 9.81 * 3.0**2 * 40.0 * 1.0**2 / 16.0 / 1000.0
+    current = 0.5 * 1025.0 * 1.0 * 230.0 * 12.0 * 0.3**2 / 1000.0
+    wind = 0.5 * 1.225 * 1.0 * 4000.0 * 15.0**2 / 1000.0
+    c = rows[0]["components_kn"]
+    close(c["wave_drift_kn"], wave)
+    close(c["current_kn"], current)
+    close(c["wind_kn"], wind)
+    assert (wave, current, wind) == pytest.approx((226.243125, 127.305, 551.25), abs=1e-9)
+    force = (wave + current + wind) * 1000.0  # collinear headings
+    assert rows[0]["f_env_n"] == pytest.approx(force, rel=1e-12)
+    a = force / 1.5e8
+    r = rows[0]["r_watch_m"]
+    assert r == pytest.approx(0.03 * 1500.0, abs=1e-9)  # 3.00 % on the 0.25 % grid
+    t = math.sqrt(2.0 * (r - 5.0) / a)
+    for row, t_now in zip(rows, (0.0, 50.0, 100.0)):
+        assert row["t_now_s"] == t_now
+        assert row["time_to_limit_s"] == pytest.approx(t, rel=1e-12)
+        assert row["lead_time_margin_s"] == pytest.approx(t - 60.0 - t_now, rel=1e-12)
+    close(rows[0]["point_of_disconnect_m"], 5.0 + 0.5 * a * (t - 60.0) ** 2)
+    assert [row["status"] for row in rows] == ["drift_off", "drift_off", "escalate"]
+    # F15: 115.163 - 60 - 100 < 0 s must escalate, at the 5 m start offset.
+    assert rows[2]["lead_time_margin_s"] < 0.0
+    assert rows[2]["point_of_disconnect_m"] == 5.0
+
+
+def test_committed_drift_off_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_drift_oracle(data)
+
+
+def test_api_replay_drift_off_matches_hand_values():
+    assert_drift_oracle(builder().calculate())
+
+
+def test_wrong_drift_value_fails_oracle():
+    data = builder().calculate()
+    data["drift"]["rows"][2]["status"] = "drift_off"
+    with pytest.raises(AssertionError):
+        assert_drift_oracle(data)
+
+
+def test_report_records_revision_g_and_f15_f16():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F15, fixed (revision G).</b>", "<b>F16, fixed (revision H).</b>",
+                   "Table 8.", "Revision G: drift-off", "<td>H</td>"):
+        assert marker in text
+    assert "<b>F16, open" not in text

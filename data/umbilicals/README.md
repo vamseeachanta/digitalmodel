@@ -33,15 +33,23 @@ recorded as not established. The A02 line type states no minimum bend radius.
 Table 2. Configurations in `data.json`. The shape follows the source line's
 section order: a buoyancy section between two bare sections is a lazy wave.
 The two A02 rows are one steep-S umbilical: the upper line runs from the host
-to the mid-water arch buoy and the lower line from the arch to the seabed. The
-arch buoy, its tethers and the connection points on it are not held here; the
-flexible riser catalogue (`data/flexible_riser_configurations`) holds the arch
-buoy for the riser pairs of the same example. The two `a02-pliant-s` rows
+to the mid-water arch buoy and the lower line from the arch to the seabed.
+Each A02 row holds the buoy as `arch_buoy` (6D lumped buoy `Arch`, 99 te,
+147 m^3, free), the line end on it and that end's position in the buoy frame;
+case specs add the net buoyancy, 51,675 kg at 1025 kg/m^3. The buoy also holds
+its `hydrodynamics` (height 2.8 m, drag areas 26, 13 and 62 m^2 with drag
+coefficients 1.2, 1.1 and 0.9, added mass coefficients 0.7, 0.3 and 2.6,
+moments of inertia and hydrodynamic inertia, buoy frame), two 32 m seabed
+`tethers`, four 7.38 m `bridles` from (+-4, +-3, -5.4) m on the buoy to the
+tethers' free ends, and their `tether_line_type` (the model's 2" chain:
+OD 0.0945 m, 54.75 kg/m, EA 252.5e6 N; case specs add 47.561 kg/m submerged).
+Tether and bridle breaking load and the anchor type are not established. The two `a02-pliant-s` rows
 are the umbilical of the A02 Pliant S example, which uses the same `Umb` line
 type (`a02-umbilical`, field-by-field equal). Its lower line is held down near
 the anchor by the link `Umb tether` (2.2 m, 545e6 N, on the line 55.4166666666668 m
 from End B, anchored at (141.3592373, 18.75400319, 4) m), held as the row's
-`tether`. The tethers of the arch buoy itself are not held here.
+`tether`. Its arch buoy, tethers and bridles equal those of A02 Steep S
+(the tethers are named `Tether East` and `Tether West`).
 
 All rows come from the public Orcina A02, A03, A04 and C03 example models
 (`sources.yml`). They are equivalent line properties used in example models,

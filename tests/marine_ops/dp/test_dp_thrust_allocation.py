@@ -197,3 +197,166 @@ def test_previous_off_the_line_of_a_fixed_thruster_refused():
         allocate_thrust(_tunnel_pair(), (0.0, 10.0, 0.0),
                         previous_kN={"TT": (5.0, 10.0), "AZ": (0.0, 0.0)},
                         max_change_kN=(30.0, 80.0))
+
+
+# After-merge read of #7071: holding thrusters and limits that are just met.
+_NAMES = ("T1", "T2", "T3", "T4")
+
+
+@pytest.mark.parametrize("demand, previous, cost", [
+    # Fx 42.5 + 32.5 + 42.5 + 32.5 = 150, Fy 5 + 5 + 35 + 35 = 80,
+    # Mz = sum(x fy - y fx) = -275 + 475 - 1475 - 725 = -2000;
+    # cost 1831.25 + 1081.25 + 3031.25 + 2281.25 = 8225.
+    ((150.0, 80.0, -2000.0), ((42.5, 5.0), (32.5, 5.0), (42.5, 35.0), (32.5, 35.0)), 8225.0),
+    # Fx 55 + 70 + 55 + 70 = 250, Fy 47.5 + 47.5 + 2.5 + 2.5 = 100,
+    # Mz = 875 + 2125 - 625 + 625 = 3000; cost 5281.25 + 7156.25 + 3031.25 + 4906.25 = 20375.
+    ((250.0, 100.0, 3000.0), ((55.0, 47.5), (70.0, 47.5), (55.0, 2.5), (70.0, 2.5)), 20375.0),
+])
+def test_every_thruster_held_at_a_balanced_previous_thrust(demand, previous, cost):
+    # Largest |T| = hypot(70, 47.5) = 84.6 kN, inside the 99.9 kN apothem.
+    prev = dict(zip(_NAMES, previous))
+    a = allocate_thrust(_four_azimuths(), demand, previous_kN=prev, max_change_kN=(0, 0, 0, 0))
+    assert a.feasible
+    for name in _NAMES:
+        assert a.thrust_kN[name] == pytest.approx(prev[name], abs=1e-9)
+    assert a.cost == pytest.approx(cost, rel=1e-12)
+
+
+@pytest.mark.parametrize("demand, cost", [
+    ((150.0, 80.0, -2000.0), 8225.0), ((250.0, 100.0, 3000.0), 20375.0),
+    ((60.0, -30.0, 500.0), 1187.5), ((100.0, 0.0, 0.0), 2500.0),
+])
+@pytest.mark.parametrize("change", [(0, 0, 0, 0), (0, 0, 5, 5), (0, 0, 0, 5), (1e-9,) * 4])
+def test_feeding_back_a_steady_result_keeps_it(demand, cost, change):
+    # The loop a caller runs: the last result is the previous thrust. With the same demand
+    # it already meets the balance and every limit, so it is the answer again.
+    step1 = allocate_thrust(_four_azimuths(), demand)
+    assert step1.cost == pytest.approx(cost, rel=1e-9)
+    a = allocate_thrust(_four_azimuths(), demand, previous_kN=step1.thrust_kN,
+                        max_change_kN=change)
+    assert a.feasible
+    for name in _NAMES:
+        assert a.thrust_kN[name] == pytest.approx(step1.thrust_kN[name], abs=1e-6)
+    assert a.cost == pytest.approx(cost, rel=1e-9)
+
+
+def _within_limits(a, limits):
+    # _LIMIT_RTOL x largest limit: 1e-6 x 100 = 1e-4 kN.
+    return all(math.hypot(*a.thrust_kN[n]) <= lim + 1e-4 for n, lim in limits.items())
+
+
+def test_rate_limit_just_short_of_the_demand_returns_a_result():
+    # 60 kN surge needs 30 kN from each; 30 - 1e-9 each falls 2e-9 kN short, inside the
+    # 1e-4 kN tolerance: a result at (30, 30), cost 30^2 + 30^2 = 1800, not a RuntimeError.
+    d = 1e-9
+    a = allocate_thrust(_pair(), (60.0, 0.0, 0.0), previous_kN=_ZERO,
+                        max_change_kN=(30.0 - d, 30.0 - d))
+    assert a.feasible
+    assert a.thrust_kN["T1"] == pytest.approx((30.0, 0.0), abs=1e-4)
+    assert a.thrust_kN["T2"] == pytest.approx((30.0, 0.0), abs=1e-4)
+    assert a.cost == pytest.approx(1800.0, rel=1e-5)
+    # 1e-3 short each is 2e-3 kN in all, beyond the tolerance: infeasible, not a raise.
+    b = allocate_thrust(_pair(), (60.0, 0.0, 0.0), previous_kN=_ZERO,
+                        max_change_kN=(30.0 - 1e-3, 30.0 - 1e-3))
+    assert not b.feasible and b.cost == math.inf
+
+
+def test_tunnel_rate_limit_just_short_of_the_demand_returns_a_result():
+    # TT from 30 kN needs +20 to reach 50 (yaw balance, 50 kN each); 20 - 1e-9 is inside tolerance.
+    a = allocate_thrust(_tunnel_pair(), (0.0, 100.0, 0.0),
+                        previous_kN={"TT": (0.0, 30.0), "AZ": (0.0, 0.0)},
+                        max_change_kN=(20.0 - 1e-9, 80.0))
+    assert a.feasible
+    assert a.thrust_kN["TT"] == pytest.approx((0.0, 50.0), abs=1e-4)
+    assert a.thrust_kN["AZ"] == pytest.approx((0.0, 50.0), abs=1e-4)
+    assert a.cost == pytest.approx(5000.0, rel=1e-5)
+
+
+@pytest.mark.parametrize("d", [1e-12, 1e-9, 1e-7])
+def test_demand_just_past_the_thrust_limit_returns_a_result(d):
+    # Pre-existing (#6954): the pair holds 100 + 50 = 150 kN surge at most; 150 + d is
+    # within the 1e-4 kN tolerance, so a result at (100, 50), cost 100^2 + 50^2 = 12500.
+    a = allocate_thrust(_pair(), (150.0 + d, 0.0, 0.0))
+    assert a.feasible and _within_limits(a, {"T1": 100.0, "T2": 50.0})
+    assert a.cost == pytest.approx(12500.0, rel=1e-5)
+    # Tunnel pair: 80 + 80 = 160 kN sway at most.
+    b = allocate_thrust(_tunnel_pair(), (0.0, 160.0 + d, 0.0))
+    assert b.feasible and _within_limits(b, {"TT": 80.0, "AZ": 80.0})
+    assert b.cost == pytest.approx(12800.0, rel=1e-5)
+    # 1e-3 kN past the limit is beyond the tolerance: infeasible.
+    assert not allocate_thrust(_pair(), (150.0 + 1e-3, 0.0, 0.0)).feasible
+
+
+def test_thruster_held_outside_its_limits_is_infeasible():
+    # T2 held at 60 kN surge, beyond its 50 kN limit: no allocation holds it there.
+    a = allocate_thrust(_pair(), (120.0, 0.0, 0.0),
+                        previous_kN={"T1": (0.0, 0.0), "T2": (60.0, 0.0)},
+                        max_change_kN=(100.0, 0.0))
+    assert not a.feasible
+    # T1 held at 180 deg, inside its 150-210 deg forbidden zone.
+    b = allocate_thrust(_pair(forbidden_zones_deg=((150.0, 210.0),)), (-30.0, 0.0, 0.0),
+                        previous_kN={"T1": (-20.0, 0.0), "T2": (0.0, 0.0)},
+                        max_change_kN=(0.0, 100.0))
+    assert not b.feasible
+    # Every thruster held, but their sum misses the demand: infeasible, not a raise.
+    c = allocate_thrust(_pair(), (40.0, 0.0, 0.0), previous_kN=_ZERO, max_change_kN=(0, 0))
+    assert not c.feasible
+
+
+def test_held_thruster_at_an_edge_midpoint():
+    # Midpoint of the 0-5 deg polygon edge: |T| = 100 cos(2.5 deg), so cost = 100^2 cos^2(2.5 deg).
+    m = (50.0 * (1.0 + math.cos(math.radians(5.0))), 50.0 * math.sin(math.radians(5.0)))
+    a = allocate_thrust(_pair(), (m[0], m[1], 10.0 * m[1]),
+                        previous_kN={"T1": m, "T2": (0.0, 0.0)}, max_change_kN=(0.0, 100.0))
+    assert a.feasible
+    assert a.cost == pytest.approx((100.0 * math.cos(math.radians(2.5))) ** 2, rel=1e-12)
+
+
+def test_numpy_integer_rate_inputs_accepted():
+    # np.int64 previous thrust and change: T2 held at 5 kN, T1 gives 55; cost 55^2 + 5^2 = 3050.
+    a = allocate_thrust(_pair(), (60.0, 0.0, 0.0),
+                        previous_kN={"T1": np.array([0, 0], dtype=np.int64),
+                                     "T2": (np.int64(5), np.int64(0))},
+                        max_change_kN=np.array([100, 0], dtype=np.int64))
+    assert a.cost == pytest.approx(3050.0, rel=1e-9)
+
+
+@pytest.mark.parametrize("previous, change", [
+    (_GOOD_PREV, np.array([])), (_GOOD_PREV, np.empty((2, 0))),
+    ({"T1": np.array([]), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    (_GOOD_PREV, (10.0, np.timedelta64(1, "s"))), (_GOOD_PREV, np.array([1, 2], dtype="m8[s]")),
+    (_GOOD_PREV, np.ma.masked_array([1.0, 1.0], mask=[0, 1])),
+    (_GOOD_PREV, np.array([True, False])), (_GOOD_PREV, (np.bool_(1), 1.0)),
+    ({"T1": (np.datetime64("2026-01-01"), 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+    ({"T1": (np.bool_(0), 0.0), "T2": (0.0, 0.0)}, (10.0, 10.0)),
+])
+def test_more_bad_rate_limit_inputs_refused(previous, change):
+    with pytest.raises((TypeError, ValueError), match=r"^(previous_kN|max_change_kN)"):
+        allocate_thrust(_pair(), (10.0, 0.0, 0.0), previous_kN=previous, max_change_kN=change)
+
+
+@pytest.mark.parametrize("n_sides", [np.timedelta64(72), np.bool_(1), np.ma.masked, "72", 72j,
+                                     np.array(72), np.datetime64("2026-01-01")])
+def test_more_bad_n_sides_refused(n_sides):
+    with pytest.raises((TypeError, ValueError), match=r"^n_sides"):
+        allocate_thrust(_four_azimuths(), (10.0, 0.0, 0.0), n_sides=n_sides)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("x_m", np.bool_(1)), ("x_m", np.timedelta64(5, "s")), ("y_m", np.datetime64("2026-01-01")),
+    ("x_m", np.ma.masked), ("y_m", None), ("x_m", "1"), ("y_m", 1j), ("x_m", math.nan),
+    ("max_thrust_kN", np.bool_(1)), ("max_thrust_kN", 0.0), ("direction_deg", np.bool_(0)),
+    ("reverse_fraction", np.bool_(1)), ("reverse_fraction", 1.5), ("azimuth", 1),
+    ("forbidden_zones_deg", ((np.timedelta64(1, "s"), 30.0),)),
+    ("forbidden_zones_deg", ((np.bool_(0), 30.0),)),
+])
+def test_bad_thruster_fields_refused(field, value):
+    args = {"name": "T1", "x_m": 0.0, "y_m": 0.0, "max_thrust_kN": 100.0, field: value}
+    with pytest.raises((TypeError, ValueError), match=r"^T1: "):
+        Thruster(**args)
+
+
+@pytest.mark.parametrize("thrusters", ["T1", [("T1", 0.0, 0.0, 100.0)], 5])
+def test_thrusters_must_be_thruster_objects(thrusters):
+    with pytest.raises(TypeError, match=r"^thrusters"):
+        allocate_thrust(thrusters, (10.0, 0.0, 0.0))
