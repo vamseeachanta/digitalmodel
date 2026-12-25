@@ -78,5 +78,10 @@
     "change": "Adds py_curves.clay_tz, clay_qz and clay_tz_kraft (the 1981 load-transfer equation as held in the module) worked by hand on synthetic 0.8 m pile tables, with the degraded t-z curve. Fix F31: the axial curves ignored a falsy degradation argument (0, False) and raised AttributeError for any other non-CyclicDegradation; both are now ValueError. Fix F32: an integer too large for a float raised OverflowError in every py_curves input check; it is now ValueError. Fix F33: clay_tz_kraft raised TypeError when load_ratios was not a sequence; it is now ValueError.",
     "date": "2026-12-25",
     "revision": "P"
+  },
+  {
+    "change": "Adds py_curves.assemble_py_family worked by hand on a synthetic two-layer soft clay at 2, 5, 10 and 15 m (integrated effective stress, interface in the deeper layer, the 9 su D cap at 10 m). Fix F34: a layers, depths_m or displacements_m argument that is not a sequence raised TypeError, and a layer that is not a ClayLayer raised AttributeError; both are now ValueError.",
+    "date": "2026-12-25",
+    "revision": "Q"
   }
 ]

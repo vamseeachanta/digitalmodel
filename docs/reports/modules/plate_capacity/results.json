@@ -1,6 +1,6 @@
 {
   "aspect_ratio": 2.5,
-  "f1_boolean_aspect_k": 4.0,
+  "f1_boolean_aspect_refused": true,
   "governing_half_waves": 3,
   "inputs": {
     "material": {

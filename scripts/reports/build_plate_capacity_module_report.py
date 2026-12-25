@@ -18,22 +18,29 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling and Perry-Robertson first-yield strut strength",
     package=PACKAGE,
-    reviewed_revision="9d733524603db4cfe71c27e7a4486d865b0d1d59",
+    reviewed_revision="4be4ae63887051f82e8fa2cde5f42c384d0e52aa",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("__init__", "elastic_buckling", "classical_elastic_buckling", "perry_robertson")]
             + [f"tests/structural/plate_capacity/{name}.py" for name in
-               ("test_elastic_buckling", "test_classical_elastic_buckling", "test_perry_robertson")],
+               ("test_elastic_buckling", "test_classical_elastic_buckling", "test_perry_robertson",
+                "test_plate_capacity_bool_inputs")],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7844: API inventory of the closed-form core "
               "(elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel "
               "plate and strut worked by hand, open findings F1 (booleans accepted as numbers) and "
-              "F2 (legacy calculators outside the report)."}],
+              "F2 (legacy calculators outside the report)."},
+             {"revision": "B", "date": "2026-12-25", "change":
+              "F1 fixed: the scalar checks of elastic_buckling, classical_elastic_buckling and "
+              "perry_robertson refuse booleans, so plate_buckling_coefficient(True) raises ValueError "
+              "instead of returning 4.0. The tests in test_plate_capacity_bool_inputs.py fail on "
+              "revision A. No reported value changes."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"
-                  "and strut against hand calculations and records open findings F1 and F2. The\n"
+                  "and strut against hand calculations, records finding F1 as fixed in revision B\n"
+                  "and open finding F2. The\n"
                   "legacy calculators of the package are outside this revision. Clause conformance\n"
                   "is `NOT_EVALUATED`."),
 )
@@ -82,8 +89,17 @@ def calculate(scratch):
         "strut_stress_MPa": perry_robertson_stress(
             youngs_modulus=m["E_MPa"], yield_strength=m["fy_MPa"],
             slenderness_ratio=st["L_over_r"], imperfection_parameter=st["eta"]),
-        "f1_boolean_aspect_k": plate_buckling_coefficient(True),
+        "f1_boolean_aspect_refused": _refuses_bool(plate_buckling_coefficient),
     })
+
+
+def _refuses_bool(function):
+    """F1 check: True if a boolean aspect ratio raises ValueError."""
+    try:
+        function(True)
+    except ValueError:
+        return True
+    return False
 
 
 def sections(data):
@@ -109,7 +125,7 @@ def sections(data):
     s = 1 + 0.2 + lam**2
     root = (s**2 - 4 * lam**2) ** 0.5
     return [
-        f"<p>The closed-form core of <code>structural/plate_capacity</code> reproduces independent hand values for a synthetic steel plate and strut: square-plate elastic buckling stress {data['square_sigma_cr_MPa']:.3f} MPa with k = 4 [H1]; a 2000 × 800 mm plate governed by m = 3 half-waves with k = {data['k_min']:.6f} and σ_cr = {data['rect_sigma_cr_MPa']:.3f} MPa [H2]; and a pinned strut at L/r = 80 and η = 0.2 reaching first yield at {data['strut_stress_MPa']:.3f} MPa, {data['strut_strength_ratio']:.6f} of f_y [H3]. No defect changes a reported value. Open finding F1: booleans pass the numeric checks, so <code>plate_buckling_coefficient(True)</code> returns {data['f1_boolean_aspect_k']:.1f}. Open finding F2: the legacy calculators of the package are not covered. Clause conformance is NOT_EVALUATED.</p>",
+        f"<p>The closed-form core of <code>structural/plate_capacity</code> reproduces independent hand values for a synthetic steel plate and strut: square-plate elastic buckling stress {data['square_sigma_cr_MPa']:.3f} MPa with k = 4 [H1]; a 2000 × 800 mm plate governed by m = 3 half-waves with k = {data['k_min']:.6f} and σ_cr = {data['rect_sigma_cr_MPa']:.3f} MPa [H2]; and a pinned strut at L/r = 80 and η = 0.2 reaching first yield at {data['strut_stress_MPa']:.3f} MPa, {data['strut_strength_ratio']:.6f} of f_y [H3]. No defect changes a reported value. Finding F1 is fixed in revision B: booleans are refused, and <code>plate_buckling_coefficient(True)</code> raises ValueError (refused: {data['f1_boolean_aspect_refused']}). Open finding F2: the legacy calculators of the package are not covered. Clause conformance is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds three closed-form modules with their own tests, the small-deflection bending coefficients in <code>elastic_bending</code> (which take a mesh-machine <code>PlateCase</code>) and a set of legacy calculators (<code>plateBucklingCal_*</code>, <code>PlateBuckling_212</code>, <code>StiffnerBuckling_Cal</code>, <code>calculations</code>, <code>DataProvision</code>). This revision covers the three closed-form modules below. The rest are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. Steel properties are typical values, not a grade specification.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -125,14 +141,15 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H3 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong strut stress and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, mode transitions and limits.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (open). The input checks use <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> pass as 1 and 0: <code>plate_buckling_coefficient(True)</code> returns 4.0 and <code>perry_robertson_stress</code> accepts boolean modulus, yield strength and slenderness. <code>half_waves</code> already refuses booleans. Refusing them in the scalar checks is the intended fix in the next revision.</p>"
+        "<p>F1 (fixed in revision B). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Every scalar check of the three modules now refuses a boolean with ValueError, as <code>half_waves</code> already did; the tests [B] fail on revision A.</p>"
         "<p>F2 (open). The legacy calculators (<code>plateBucklingCal_G</code> to <code>_K</code>, <code>PlateBuckling_212</code>, <code>StiffnerBuckling_Cal</code>, <code>calculations</code>, <code>DataProvision</code>) and <code>elastic_bending</code> are not reviewed here. Their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: thin-plate applicability, plasticity, imperfections and residual stress of the plate routes; DNV-RP-C201 or other code conformance; the bow and its calibration in the strut (the caller supplies η); physical validation.</p>",
-        "<p>The next revision should fix F1 with tests that fail on this revision, then extend the report to <code>elastic_bending</code> against its cited NASA TM-100928 and ADINA coefficients, and then to the legacy calculators one at a time (F2).</p>",
+        "<p>The next revision should extend the report to <code>elastic_bending</code> against its cited NASA TM-100928 and ADINA coefficients, and then to the legacy calculators one at a time (F2).</p>",
         f"<ul><li>[E] {kit.source_link(PACKAGE + '/elastic_buckling.py')}: square plate; MIT OpenCourseWare 2.080J (Fall 2013), Lecture 11, Eqs. 11.15–11.16 and Lecture 4, Eq. 4.60, as cited in the module.</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/classical_elastic_buckling.py')}: rectangular plate; MIT 2.080J (Fall 2013), Lecture 11, Section 11.2, Eqs. 11.11–11.17, as cited in the module.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/perry_robertson.py')}: first-yield strut; <em>Aerospace Structures</em> (2022), section 11.4, Eqs. 11.77 and 11.83–11.85, as cited in the module (page not established).</li>"
         f"<li>[T] {kit.source_link('tests/structural/plate_capacity/test_elastic_buckling.py')}, {kit.source_link('tests/structural/plate_capacity/test_classical_elastic_buckling.py')}, {kit.source_link('tests/structural/plate_capacity/test_perry_robertson.py')}: module tests.</li>"
+        f"<li>[B] {kit.source_link('tests/structural/plate_capacity/test_plate_capacity_bool_inputs.py')}: F1 boolean refusals.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H3]: hand calculations in section 5.</li></ul>",
     ]
