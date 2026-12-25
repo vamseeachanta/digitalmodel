@@ -5,8 +5,8 @@ layer at the bottom of a trapezoidal trench. A stack of cover layers is placed
 from the top of the bedding upward. The screen reports:
 
 - quantities per km: trench, bedding, each cover layer and the pipe, from the
-  trench geometry (an estimate: as-built profiles, over-dig and berm shape are
-  not represented);
+  trench geometry, plus an optional berm above the seabed (an estimate:
+  as-built profiles and over-dig are not represented);
 - the submerged weight of soil in the vertical block of pipe width D above the
   springline. It is the zero-shear term of the vertical slip model. For one
   layer it is gamma' H D + gamma' D^2 (1/2 - pi/8), H being the cover over the
@@ -20,6 +20,13 @@ from the top of the bedding upward. The screen reports:
 - available download, pipe submerged weight plus the block overburden, against
   a required download the caller supplies (for example from
   ``upheaval_buckling.py``).
+
+A berm is a symmetric trapezoid of crest width c and side slope s (H:V),
+centred over the pipe, whose height Hb is the part of the cover stack above
+the seabed. Each layer above the seabed is a horizontal slice of it, of area
+c (h2 - h1) + s [2 Hb (h2 - h1) - (h2^2 - h1^2)] between heights h1 and h2
+above the seabed. The crest must be at least the pipe diameter, so that the
+vertical block over the pipe lies inside the berm.
 
 Units are SI. Heights are measured up from the trench bottom.
 """
@@ -51,6 +58,11 @@ def _trench_area(width: float, slope: float, a: float, b: float) -> float:
     return width * (b - a) + slope * (b * b - a * a)
 
 
+def _berm_area(crest: float, slope: float, height: float, a: float, b: float) -> float:
+    """Area of the berm between heights a and b above the seabed (a <= b)."""
+    return crest * (b - a) + slope * (2.0 * height * (b - a) - (b * b - a * a))
+
+
 def _circle_area(radius: float, z1: float, z2: float) -> float:
     """Area of a circle of the given radius between z1 and z2 from its centre."""
 
@@ -74,13 +86,17 @@ def buried_pipe_cover_screen(
     required_download_n_per_m: float | None = None,
     flotation_safety_factor: float | None = None,
     seawater_density_kg_per_m3: float = 1025.0,
+    berm_crest_width_m: float | None = None,
+    berm_side_slope_h_per_v: float | None = None,
 ) -> dict:
     """Screen a trench and cover stack over a buried pipe (see module docstring).
 
     ``layers`` is ordered bottom-up from the top of the bedding. Each layer is a
     mapping with ``name``, ``material`` (one of MATERIALS), ``thickness_m`` and
     ``submerged_unit_weight_n_per_m3``. The stack must cover the crown and stay
-    inside the trench: a berm above the seabed is not represented.
+    inside the trench unless ``berm_crest_width_m`` and
+    ``berm_side_slope_h_per_v`` are both given; then the part of the stack
+    above the seabed is a berm.
     """
     d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
@@ -97,6 +113,18 @@ def buried_pipe_cover_screen(
         raise ValueError("layers must contain at least one cover layer")
     if width < d:
         raise ValueError(f"trench bottom width {width} m is narrower than the pipe {d} m")
+    if (berm_crest_width_m is None) != (berm_side_slope_h_per_v is None):
+        raise ValueError("give both berm_crest_width_m and berm_side_slope_h_per_v, or neither")
+    has_berm = berm_crest_width_m is not None
+    if has_berm:
+        crest = _finite_positive("berm_crest_width_m", berm_crest_width_m)
+        berm_slope = _finite_positive("berm_side_slope_h_per_v", berm_side_slope_h_per_v,
+                                      allow_zero=True)
+        if crest < d:
+            raise ValueError(
+                f"berm crest width {crest} m is narrower than the pipe {d} m: the "
+                "vertical block over the pipe would leave the berm"
+            )
 
     radius = d / 2.0
     z_centre = bedding + radius
@@ -124,11 +152,12 @@ def buried_pipe_cover_screen(
         raise ValueError(
             f"cover stack top {z_top:.3f} m is below the pipe crown {z_crown:.3f} m: pipe not covered"
         )
-    if z_top > depth + 1e-12:
+    if z_top > depth + 1e-12 and not has_berm:
         raise ValueError(
             f"cover stack top {z_top:.3f} m is above the seabed at {depth:.3f} m: "
-            "a berm above the seabed is not represented"
+            "give berm_crest_width_m and berm_side_slope_h_per_v for a berm"
         )
+    berm_height = max(0.0, z_top - depth)
 
     pipe_area = math.pi * radius * radius
     quantities = {
@@ -141,7 +170,10 @@ def buried_pipe_cover_screen(
     warnings: list[str] = []
     for name, material, a, b, gamma in parsed:
         in_pipe = _circle_area(radius, a - z_centre, b - z_centre)
-        quantities[name] = (_trench_area(width, slope, a, b) - in_pipe) * length
+        area = _trench_area(width, slope, min(a, depth), min(b, depth)) - in_pipe
+        if b > depth:
+            area += _berm_area(crest, berm_slope, berm_height, max(a, depth) - depth, b - depth)
+        quantities[name] = area * length
         lo, hi = max(a, z_centre), b
         if hi > lo:
             block = d * (hi - lo) - _circle_area(radius, lo - z_centre, hi - z_centre)
@@ -153,7 +185,14 @@ def buried_pipe_cover_screen(
                 f"layer {name!r} is {material}: its uplift and liquefaction behaviour "
                 "differ from sand and are not established in this screen"
             )
-    quantities["open trench"] = _trench_area(width, slope, z_top, depth) * length
+    quantities["open trench"] = _trench_area(width, slope, min(z_top, depth), depth) * length
+    if berm_height > 0.0:
+        berm = {"status": "present", "height_m": berm_height, "crest_width_m": crest,
+                "base_width_m": crest + 2.0 * berm_slope * berm_height,
+                "area_per_km_m3": _berm_area(crest, berm_slope, berm_height, 0.0,
+                                             berm_height) * length}
+    else:
+        berm = {"status": "none", "height_m": 0.0}
 
     cover = z_top - z_crown
     if cover < d:
@@ -190,6 +229,7 @@ def buried_pipe_cover_screen(
         "cover_over_crown_m": cover,
         "overburden_block_n_per_m": overburden,
         "quantities_per_km_m3": quantities,
+        "berm": berm,
         "liquefied_backfill": liquefied,
         "sinking": {"status": "not established",
                     "reason": "sinking in liquefied backfill needs a bearing check of the "
@@ -205,5 +245,7 @@ def buried_pipe_cover_screen(
             f"seawater density {rho_w} kg/m^3, g = {G} m/s^2",
             "quantities are an estimate from the nominal trapezoidal trench",
             "overburden: vertical block of pipe width above the springline",
+            "berm: symmetric trapezoid centred over the pipe; each layer above the "
+            "seabed is a horizontal slice of it",
         ],
     }
