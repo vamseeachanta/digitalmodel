@@ -1,0 +1,1 @@
+- API sand springs in the lateral pile (p-y) case generator, checked against the linear-modulus closed form (second slice of #7317).
