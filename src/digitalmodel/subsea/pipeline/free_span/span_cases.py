@@ -22,8 +22,13 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
-region (``sea_states`` are caller inputs); safety classes low
-and high for gamma_on and gamma_k; coating and concrete weight; a solver writer.
+region beyond the one cited scatter; safety classes low and high for gamma_on
+and gamma_k; coating and concrete weight; a solver writer.
+
+:func:`scatter_sea_states` reads the sea states from a cited row of
+``data/wave_scatter`` (first row: NDBC station 44008, 2023), each with its
+bin occurrence (hours, probability) and basis, which ``expand_cases`` keeps
+under ``environment.sea_state``. A caller sea state may carry the same keys.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
 from .models import BoundaryConditionF105, PipeSpanInput
@@ -139,7 +145,9 @@ def expand_cases(
     ``water_depth_m``. Each case then gets ``environment.sea_state``, the
     wave-induced velocity ``wave_velocity_ms`` and its period
     ``wave_period_tu_s`` at the pipe centre. Without it, cases carry zero wave
-    velocity, as before.
+    velocity, as before. A sea state may also carry ``probability``,
+    ``hours``, ``basis`` and ``scatter_case`` (see :func:`scatter_sea_states`);
+    other keys are refused.
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -210,8 +218,70 @@ def _sea_states(sea_states: Any, water_depth_m: float | None) -> list[Any]:
             if key not in state:
                 raise ValueError(f"sea_states[{index}] needs {key!r}")
             _numbers(f"sea_states[{index}] {key}", [state[key]], positive=True)
-        states.append({"hs_m": float(state["hs_m"]), "tp_s": float(state["tp_s"])})
+        unknown = sorted(set(state) - {"hs_m", "tp_s", *_OCCURRENCE_KEYS})
+        if unknown:
+            raise ValueError(f"sea_states[{index}]: unknown key {unknown[0]!r}")
+        clean = {"hs_m": float(state["hs_m"]), "tp_s": float(state["tp_s"])}
+        clean.update(_occurrence(state, index))
+        states.append(clean)
     return states
+
+
+# Optional occurrence keys of a sea state read from a scatter (scatter_sea_states).
+_OCCURRENCE_KEYS = ("probability", "hours", "basis", "scatter_case")
+
+
+def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if "probability" in state:
+        value = state["probability"]
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
+        out["probability"] = float(value)
+    if "hours" in state:
+        value = state["hours"]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"sea_states[{index}] hours must be a non-negative integer")
+        out["hours"] = value
+    for key in ("basis", "scatter_case"):
+        if key in state:
+            if not isinstance(state[key], str) or not state[key].strip():
+                raise ValueError(f"sea_states[{index}] {key} must be a non-empty string")
+            out[key] = state[key]
+    return out
+
+
+def scatter_sea_states(row_id: str, *, min_probability: float = 0.0,
+                       directory: str | Path | None = None) -> dict[str, Any]:
+    """Sea states for ``expand_cases`` from a cited row of ``data/wave_scatter``.
+
+    One sea state per non-empty Hs-Tp bin with probability >= ``min_probability``
+    (bin centres, the convention of ``wave_scatter.sea_state_cases``), each with
+    its ``hours``, ``probability`` (over the valid hours of the record), the
+    scatter ``basis`` statement and ``scatter_case`` id. Bins below the floor
+    are left out and their probability is not redistributed.
+
+    Returns ``{"water_depth_m": station depth, "sea_states": [...]}``. The
+    station depth is the record's; a site at another depth is a caller choice
+    passed as ``water_depth_m`` to ``expand_cases``.
+    """
+    kwargs = {} if directory is None else {"directory": directory}
+    cases = wave_scatter.sea_state_cases(row_id, min_probability=min_probability, **kwargs)
+    states = []
+    depth = None
+    for case in cases:
+        environment = case["environment"]
+        depth = environment["water_depth_m"]
+        occurrence = environment["occurrence"]
+        states.append({
+            "hs_m": environment["wave"]["hs_m"], "tp_s": environment["wave"]["tp_s"],
+            "hours": occurrence["hours"], "probability": occurrence["probability"],
+            "basis": case["basis"]["statement"], "scatter_case": case["case_id"],
+        })
+    if not states:
+        raise ValueError(f"{row_id}: no scatter bin reaches min_probability {min_probability:g}")
+    return {"water_depth_m": float(depth), "sea_states": states}
 
 
 def _span_input(case: dict[str, Any]) -> PipeSpanInput:

@@ -70,7 +70,7 @@
       "locator": "springs: see rows pisa_cowden_clay_py, pisa_dunkirk_sand_py and the pisa_*_mt, pisa_*_hb, pisa_*_mb rows; the papers were not read in this run",
       "constants": {},
       "required_inputs": [],
-      "gap": "not established: the beam solver has no terms for the distributed moment, base shear and base moment springs; the four springs are rows pisa_cowden_clay_py, pisa_dunkirk_sand_py and the pisa_*_mt, pisa_*_hb, pisa_*_mb rows"
+      "gap": "not established as a separate method: the four PISA components are solved together through the pisa_cowden_clay_py and pisa_dunkirk_sand_py methods (soil.pisa_components 'all', the default); no comparison with a published field test or 3D finite element benchmark is made"
     },
     {
       "id": "pisa_cowden_clay_py",
@@ -90,7 +90,7 @@
         "p_u_decay": -0.3085
       },
       "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
-      "gap": "the beam solver does not carry the moment and base springs; calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_dunkirk_sand_py",
@@ -113,7 +113,7 @@
         "p_u2_dr": -8.9
       },
       "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m", "depth_m"],
-      "gap": "the beam solver does not carry the moment and base springs; relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_cowden_clay_mt",
@@ -131,7 +131,7 @@
         "m_u2": -0.04775
       },
       "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "depth_m"],
-      "gap": "the beam solver does not carry this spring; calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_cowden_clay_hb",
@@ -151,7 +151,7 @@
         "h_u2": 0.04812
       },
       "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
-      "gap": "the beam solver does not carry this spring; calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_cowden_clay_mb",
@@ -170,7 +170,7 @@
         "m_u2": -0.08588
       },
       "required_inputs": ["su_kpa", "g0_kpa", "diameter_m", "embedded_length_m"],
-      "gap": "the beam solver does not carry this spring; calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
+      "gap": "calibration valid only for soils like the Cowden till, applicability to other clays not established; paper not read in this run (cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_dunkirk_sand_mt",
@@ -188,7 +188,7 @@
         "m_u2_dr": 0.2019
       },
       "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "p_kn_per_m", "diameter_m", "embedded_length_m", "depth_m"],
-      "gap": "the beam solver does not carry this spring; relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_dunkirk_sand_hb",
@@ -216,7 +216,7 @@
         "h_u2_dr": -0.1606
       },
       "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m"],
-      "gap": "the beam solver does not carry this spring; relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
     },
     {
       "id": "pisa_dunkirk_sand_mb",
@@ -237,7 +237,7 @@
         "m_u2_dr": -0.09041
       },
       "required_inputs": ["sigma_v_kpa", "relative_density", "g0_kpa", "diameter_m", "embedded_length_m"],
-      "gap": "the beam solver does not carry this spring; relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
+      "gap": "relative-density calibration range not established (paper not read in this run; cited through OpenPile 1.0.3)"
     }
   ]
 }
