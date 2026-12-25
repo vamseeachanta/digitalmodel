@@ -60,6 +60,11 @@
         {"line_type": "buoyed", "length_m": 362.712},
         {"line_type": "bare", "length_m": 280.416}
       ],
+      "flex_joint_stiffness": {
+        "end": "A",
+        "angle_deg": [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15],
+        "moment_n_m": [0, 1323.885, 2376.829, 3306.538, 4158.767, 4563.193, 8172.184, 11225.11, 13975.74, 16523.64, 18921.57, 21201.91, 23386.36, 25490.39, 27525.51, 45480.77, 60842.94, 74683.97, 87505.71, 99572.93, 111047.9, 122040.3, 142894.8, 162522.1, 190239.7]
+      },
       "contents": {"density_kg_m3": 307.554, "pressure_pa": 34.4738e6},
       "seabed": {
         "model": "elastic",
@@ -76,7 +81,6 @@
         "current_direction_deg": 180.0
       },
       "gaps": [
-        "flex-joint rotational stiffness table is not carried; the neutral spec pins End A",
         "strake geometry (height, pitch, starts) is not established",
         "design life, fatigue and code-check inputs are not established"
       ]

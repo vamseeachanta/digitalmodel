@@ -367,7 +367,7 @@ def test_input_digest_covers_non_yaml_model_files(tmp_path):
     assert pr.input_digest(tmp_path / "master.yml", case) != d0
 
 
-def _run_failing_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False):
+def _run_failing_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False, error=None):
     class Model:
         def __init__(self, path, *, threadCount):
             self.state = "static"
@@ -388,7 +388,7 @@ def _run_failing_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False):
             return model_dir / "master.yml"
 
         def extract(self, model, case):
-            raise ValueError("extraction broke")
+            raise error if error is not None else ValueError("extraction broke")
 
     monkeypatch.setattr(pr, "_api", lambda pin, dll: (ofx, "11.6c"))
     monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
@@ -693,3 +693,41 @@ def test_reextract_ledger_failure_returns_the_record(monkeypatch, tmp_path):
     rec = pr.reextract({"case_id": "R1", "analysis": "statics"}, adapter="x:y", out_dir=tmp_path,
                        ledger_record={"sim_kept": "missing.sim", "threads": 1})
     assert rec["status"] == "extraction_failed" and "disk full" in rec["ledger_error"]
+
+
+def test_failed_evidence_check_error_still_returns_the_record(monkeypatch, tmp_path):
+    real_exists = Path.exists
+
+    def refuse_failed(self, *a, **k):
+        if "failed" in self.parts:
+            raise PermissionError("failed folder unreadable")
+        return real_exists(self, *a, **k)
+
+    monkeypatch.setattr(Path, "exists", refuse_failed)
+    rec = _run_failing_extract(monkeypatch, tmp_path)
+    monkeypatch.setattr(Path, "exists", real_exists)
+    assert rec["status"] == "extraction_failed" and rec["retry"] is False
+    assert rec["failed_evidence"] == "work/F1" and "unreadable" in rec["failed_evidence_error"]
+    assert (tmp_path / "work" / "F1" / "F1.sim").read_bytes() == b"sim"
+
+
+def test_failed_evidence_non_os_move_error_still_returns_the_record(monkeypatch, tmp_path):
+    def broken(src, dst):
+        raise RuntimeError("move helper broke")
+
+    monkeypatch.setattr(pr.shutil, "move", broken)
+    rec = _run_failing_extract(monkeypatch, tmp_path)
+    assert rec["status"] == "extraction_failed" and rec["failed_evidence"] == "work/F1"
+    assert rec["failed_evidence_error"] == "RuntimeError: move helper broke"
+    assert (tmp_path / "work" / "F1" / "F1.sim").is_file()
+
+
+def test_unprintable_adapter_error_still_returns_the_record(monkeypatch, tmp_path):
+    class Unprintable(ValueError):
+        def __str__(self):
+            raise RuntimeError("no text")
+
+    rec = _run_failing_extract(monkeypatch, tmp_path, error=Unprintable())
+    assert rec["status"] == "extraction_failed" and rec["retry"] is False
+    assert rec["message"].startswith("Unprintable: <unprintable")
+    assert rec["failed_evidence"] == "failed/F1/attempt-1"
