@@ -332,12 +332,15 @@ def fender_response(
         seg = 0.5 * (f[i - 1] + f[i]) * dx
         if cumulative + seg >= e:
             # Solve 0.5 * (2 f0 + s u) u = e_rem on this segment, s = slope.
-            e_rem = e - cumulative
+            # The root is u = 2 e_rem / (f0 + sqrt(f0^2 + 2 s e_rem)): this
+            # form has no cancellation on a near-flat segment (#7117 F1), and
+            # covers s = 0. The discriminant is f1^2 >= 0 at e_rem = seg, so a
+            # rounding residue below zero is clipped (#7117 F2).
+            e_rem = max(e - cumulative, 0.0)
             f0, s = f[i - 1], (f[i] - f[i - 1]) / dx
-            if s == 0.0:
-                u = e_rem / f0 if f0 > 0.0 else 0.0
-            else:
-                u = (-f0 + math.sqrt(f0 * f0 + 2.0 * s * e_rem)) / s
+            denominator = f0 + math.sqrt(max(f0 * f0 + 2.0 * s * e_rem, 0.0))
+            u = 2.0 * e_rem / denominator if e_rem > 0.0 else 0.0
+            u = min(u, dx)
             capacity = cumulative + sum(
                 0.5 * (f[j - 1] + f[j]) * (x[j] - x[j - 1])
                 for j in range(i, len(x))
