@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     subtitle="Pipe head loss, friction factor, minor loss, NPSH available and margin, "
              "and pump total dynamic head",
     package=PACKAGE,
-    reviewed_revision="ded6ebdd889a55dd914a09c735257f9a5f2548ed",
+    reviewed_revision="0a046a9a91211fa7de485b2a77cd7f7b604e28b0",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
