@@ -33,10 +33,11 @@ recorded as not established. The A02 line type states no minimum bend radius.
 Table 2. Configurations in `data.json`. The shape follows the source line's
 section order: a buoyancy section between two bare sections is a lazy wave.
 The two A02 rows are one steep-S umbilical: the upper line runs from the host
-to the mid-water arch buoy and the lower line from the arch to the seabed. The
-arch buoy, its tethers and the connection points on it are not held here; the
-flexible riser catalogue (`data/flexible_riser_configurations`) holds the arch
-buoy for the riser pairs of the same example. The two `a02-pliant-s` rows
+to the mid-water arch buoy and the lower line from the arch to the seabed.
+Each A02 row holds the buoy as `arch_buoy` (6D lumped buoy `Arch`, 99 te,
+147 m^3, free), the line end on it and that end's position in the buoy frame;
+case specs add the net buoyancy, 51,675 kg at 1025 kg/m^3. The arch's tethers
+and bridles, drag, added mass and inertia are not held here. The two `a02-pliant-s` rows
 are the umbilical of the A02 Pliant S example, which uses the same `Umb` line
 type (`a02-umbilical`, field-by-field equal). Its lower line is held down near
 the anchor by the link `Umb tether` (2.2 m, 545e6 N, on the line 55.4166666666668 m

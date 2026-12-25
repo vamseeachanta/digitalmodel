@@ -274,6 +274,68 @@
                 "exclusiveMinimum": 0
               }
             }
+          },
+          "arch_buoy": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Mid-water arch buoy (OrcaFlex 6D lumped buoy) at one end of the line, as the example gives it; the buoy's own tethers and bridles are not held.",
+            "required": [
+              "buoy",
+              "buoy_type",
+              "connection",
+              "mass_kg",
+              "volume_m3",
+              "initial_position_m",
+              "line_end",
+              "position_on_buoy_m"
+            ],
+            "properties": {
+              "buoy": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "buoy_type": {
+                "enum": [
+                  "lumped"
+                ]
+              },
+              "connection": {
+                "enum": [
+                  "free"
+                ]
+              },
+              "mass_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "volume_m3": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "initial_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "line_end": {
+                "enum": [
+                  "End A",
+                  "End B"
+                ]
+              },
+              "position_on_buoy_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
           }
         }
       }
