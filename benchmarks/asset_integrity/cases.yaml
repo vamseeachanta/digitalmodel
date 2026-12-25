@@ -1998,6 +1998,7 @@ cases:
     design_pressure_psi: 1200.0
     smys_psi: 52000.0
     outer_diameter_in: 20.0
+    design_factor: 0.72
   outputs:
     mawp: mawp_psi
   expected:
@@ -2011,6 +2012,7 @@ cases:
     design_pressure_psi: psi
     smys_psi: psi
     outer_diameter_in: in
+    design_factor: '-'
     mawp: psi
   source:
     type: standard
@@ -2018,12 +2020,12 @@ cases:
       and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines Based on Actual
       Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1 (P = 2 S t F T / D)
   hand_calculation: 'ASSUMED: no public source found that re-rates a corroded line this way with these inputs.
-    The module returns 2 S E t_measured/D = 2 x 52000 x 0.300/20 = 1560 psi, the pressure at which hoop stress
-    reaches SMYS. The expected 1123.2 psi = 1560 x 0.72 assumes the class 1 design factor applied to the measured
-    wall. 49 CFR 192.105(a) uses nominal wall for design: 2 x 52000 x 0.312/20 x 0.72 (192.111(a), class 1, E =
+    The module returns 2 S t_measured F E/D = 2 x 52000 x 0.300 x 0.72 x 1/20 = 1123.2 psi, with the caller-supplied
+    design_factor F = 0.72 (class 1) applied to the measured wall; without F it would be 1560 psi, the pressure at
+    which hoop stress reaches SMYS. 49 CFR 192.105(a) uses nominal wall for design: 2 x 52000 x 0.312/20 x 0.72 (192.111(a), class 1, E =
     T = 1) = 1168.128 psi; 1200 psi would need t = 1200 x 20/(2 x 52000 x 0.72) = 0.320513 in, and the case supplies
     t_required = 0.25 in. Neither design pressure is an API 579 re-rating, and transmission-line corrosion goes
-    to 192.485(c) and 192.712(b). The concern stands that yield-level pressure is used as allowable (#6032), but
+    to 192.485(c) and 192.712(b). Since #6032 the yield-level 1560 psi is no longer returned as allowable, but
     this comparison is not scored until a re-rating reference with consistent inputs is found.'
 - id: ffs-calculate-rsf-ratios
   function: digitalmodel.asset_integrity.rsf_calculations:calculate_rsf
