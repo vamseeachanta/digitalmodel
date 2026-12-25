@@ -76,3 +76,9 @@ def test_riser_travel_untensioned_hand_values():
     assert result.stretch_m == pytest.approx((3.0e6 * 1500.0 - 1000.0 * 1500.0**2 / 2) / 5.0e9, rel=1e-12)
     assert result.up_travel_m == pytest.approx(3.5 + 0.675, rel=1e-12)
     assert result.verdict.startswith("PASS")
+
+
+def test_f7_still_water_integer_too_large_is_refused_by_air_gap_check():
+    data = DeckClearanceInput(25.0, 10**400, 12.0, -3.0, 1.5, "LAT")
+    with pytest.raises(ValueError, match="elevation"):
+        deck_clearance_with_heave(data)
