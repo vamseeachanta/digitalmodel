@@ -1,9 +1,10 @@
 """NAFEMS LE1 elliptic membrane deck for CalculiX CPS8 elements (#6790).
 
 Public definition, as recorded in benchmarks/fe10_nafems_le1/expected.md
-(axia-fem gen_nafems.py and FEATool ex_planestress5.m, both MIT): a quarter
-elliptic membrane between the inner ellipse with semi-axes 2000 mm (x) and
-1000 mm (y) and the outer ellipse with semi-axes 3250 mm and 2750 mm;
+(axia-fem gen_nafems.py, MIT; FEATool ex_planestress5.m, Precise Simulation
+licence; only the published numbers are cited): a quarter elliptic membrane
+between the inner ellipse with semi-axes 2000 mm (x) and 1000 mm (y) and the
+outer ellipse with semi-axes 3250 mm and 2750 mm;
 thickness 100 mm; E = 210000 MPa, nu = 0.3; plane stress; outward normal
 pressure 10 MPa on the outer edge; u_x = 0 on x = 0 and u_y = 0 on y = 0.
 The published reference is sigma_yy = 92.7 MPa at point D (2000, 0) mm.

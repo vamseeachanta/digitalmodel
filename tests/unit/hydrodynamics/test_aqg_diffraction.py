@@ -548,7 +548,7 @@ def test_criteria_digest_sidecar_declares_section_scope():
     assert source["digest_scope"] == "section-5-bytes"
     assert (
         source["sha256"]
-        == "9520e25530f8f48bdd21e6467f2690221585cfab3d0e14034429427f46c23053"
+        == "5ab17a6a053fe5a2436dcb5c9fd7824b091632ed1e2cd384a45c6dc4bc649ef1"
     )
     assert assess([]).to_dict()["criteria_source"] == source
 
