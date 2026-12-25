@@ -124,3 +124,15 @@ def test_comparison_reports_ratios_without_forcing_agreement():
     assert all(r["comparison_class"] == "empirical fit vs centrifuge test (not a validation)"
                for r in rows)
     assert all(math.isfinite(r["q_ratio_predicted_to_measured"]) for r in rows)
+
+
+def test_new_citations_carry_provenance():
+    yaml = pytest.importorskip("yaml")
+    citations = yaml.safe_load(SOURCES_PATH.read_text())["citations"]
+    for cid, doi in (("lee-2022-mitigation-stiff-over-soft", "10.1016/j.oceaneng.2022.112657"),
+                     ("jmse-2025-13-1344", "10.3390/jmse13071344")):
+        entry = citations[cid]
+        assert entry["doi"] == doi
+        assert len(entry["sha256"]) == 64 and int(entry["sha256"], 16) >= 0
+        assert entry["retrieved"] == "2026-12-25"
+        assert entry["url"].startswith("https://")
