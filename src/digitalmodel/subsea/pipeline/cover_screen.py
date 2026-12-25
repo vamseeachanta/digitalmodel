@@ -18,8 +18,10 @@ from the top of the bedding upward. The screen reports:
   against a safety factor the caller supplies;
 - sinking: not established (it needs a bearing check of the liquefied layer);
 - available download, pipe submerged weight plus the block overburden, against
-  a required download the caller supplies (for example from
-  ``upheaval_buckling.py``).
+  a required download the caller supplies, either in N/m or as
+  ``{value, unit}`` (N/m or lbf/in), the form of ``pipeline.required_download``
+  in ``upheaval_buckling.py``. Both modules read it through
+  ``download_demand.required_download_n_per_m``, so one demand gives one number.
 
 A berm is a symmetric trapezoid of crest width c and side slope s (H:V),
 centred over the pipe, whose height Hb is the part of the cover stack above
@@ -35,6 +37,10 @@ from __future__ import annotations
 
 import math
 from typing import Mapping, Sequence
+
+from digitalmodel.subsea.pipeline.download_demand import (
+    required_download_n_per_m as _read_required_download,
+)
 
 #: Standard gravity, m/s^2 (CGPM 1901, exact).
 G = 9.80665
@@ -84,6 +90,7 @@ def buried_pipe_cover_screen(
     bedding_thickness_m: float,
     layers: Sequence[Mapping],
     required_download_n_per_m: float | None = None,
+    required_download: Mapping | None = None,
     flotation_safety_factor: float | None = None,
     seawater_density_kg_per_m3: float = 1025.0,
     berm_crest_width_m: float | None = None,
@@ -97,6 +104,10 @@ def buried_pipe_cover_screen(
     inside the trench unless ``berm_crest_width_m`` and
     ``berm_side_slope_h_per_v`` are both given; then the part of the stack
     above the seabed is a berm.
+
+    The required download is given as ``required_download_n_per_m`` or as
+    ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
+    not both.
     """
     d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
@@ -109,6 +120,9 @@ def buried_pipe_cover_screen(
     bedding = _finite_positive("bedding_thickness_m", bedding_thickness_m, allow_zero=True)
     rho_w = _finite_positive("seawater_density_kg_per_m3", seawater_density_kg_per_m3)
     length = 1000.0  # quantities are reported per km
+    if required_download is not None and required_download_n_per_m is not None:
+        raise ValueError("give required_download or required_download_n_per_m, not both")
+    req_from_input = _read_required_download(required_download)
     if not layers:
         raise ValueError("layers must contain at least one cover layer")
     if width < d:
@@ -214,16 +228,21 @@ def buried_pipe_cover_screen(
             sf = _finite_positive("flotation_safety_factor", flotation_safety_factor)
             liquefied.update(required_ratio=sf, status="pass" if ratio >= sf else "fail")
 
-    if required_download_n_per_m is None:
+    if required_download_n_per_m is None and req_from_input is None:
         download = {"available_n_per_m": w_sub + overburden, "status": "not established",
                     "reason": "no required download supplied"}
     else:
-        req = _finite_positive("required_download_n_per_m", required_download_n_per_m,
-                               allow_zero=True)
+        if req_from_input is not None:
+            req = req_from_input
+        else:
+            req = _finite_positive("required_download_n_per_m", required_download_n_per_m,
+                                   allow_zero=True)
         available = w_sub + overburden
         download = {"available_n_per_m": available, "required_n_per_m": req,
                     "margin_n_per_m": available - req,
                     "status": "pass" if available >= req else "fail"}
+        if req_from_input is not None:
+            download["required_input"] = dict(required_download)
 
     return {
         "cover_over_crown_m": cover,
