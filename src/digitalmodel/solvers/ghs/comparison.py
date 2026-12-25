@@ -1,5 +1,6 @@
 """Independent exact box oracle; normalized inputs are synthetic assertions only."""
 from fractions import Fraction
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 from ._canonical import decimal, digest, fail, integer, reference, sha, shape, text
 from .contracts import UNITS_FRAME, TOLERANCES, validate_prepared
 
@@ -21,6 +22,17 @@ def box_oracle(*,density_kg_m3='1000'):
 def oracle_material():
     return {'oracle_version':1,'box_m':['20','10','4'],'density_kg_m3':'1000',
             'rows':[{k:str(v) for k,v in row.items()} for row in box_oracle()]}
+
+
+UNITS={'volume_m3':'m3','mass_t':'tonne','waterplane_m2':'m2'}
+TOLERANCE_SOURCE=('GHS box-oracle tolerance, contracts.TOLERANCES: max(relative x |expected|, '
+    'per-quantity floor); fixed synthetic comparison bound, not an engineering acceptance limit')
+
+
+def criterion(key,tol):
+    unit=UNITS.get(key,'m')
+    return Criterion(operator='absolute_residual',comparator='<=',response_unit=unit,
+        limit=Quantity(tol,unit),source=TOLERANCE_SOURCE)
 
 
 def tolerance(key,expected):
@@ -80,10 +92,13 @@ def compare_normalized(packet,rows,evidence):
         for key in QUANTITIES:
             actual=Fraction(row['values'][key]);tol=tolerance(key,expected[key])
             if Fraction(row['references'][key]['resolution'])>tol:fail()
-            passed=abs(actual-expected[key])<=tol
+            check=criterion(key,tol)
+            result=check.evaluate(Quantity(actual,check.response_unit),Quantity(expected[key],check.response_unit))
+            passed=result.status=='PASS'
             comparisons.append({'depth_m':depth,'quantity':key,'actual':row['values'][key],
                 'expected_rational':str(expected[key]),'tolerance_rational':str(tol),
-                'passed':passed,'source_reference':dict(row['references'][key])})
+                'passed':passed,'criterion':check.to_record(),
+                'source_reference':dict(row['references'][key])})
             if not passed:failures.append(depth+':'+key)
     return {'schema_version':1,'state':'comparison_failed' if failures else 'comparison_passed_unreviewed',
         'packet_sha256':packet['packet_sha256'],'runtime_profile_sha256':packet['runtime_profile_sha256'],

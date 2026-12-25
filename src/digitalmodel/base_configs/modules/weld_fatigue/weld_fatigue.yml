@@ -1,0 +1,9 @@
+basename: weld_fatigue
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+weld_fatigue: {}

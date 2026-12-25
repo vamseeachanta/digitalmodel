@@ -1,0 +1,1 @@
+- The CAD pilot (`digitalmodel.cad.pilot`) now takes `.dwg` inputs through a caller-supplied DWG to DXF converter (`dwg_converter=` or `--dwg-command` with `--dwg-timeout`), logs a `dwg_to_dxf` check per file and exports the converted DXF like any other (#3297).
