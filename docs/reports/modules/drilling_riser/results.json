@@ -239,6 +239,23 @@
       "n_fail": 1,
       "n_units": 6
     },
+    "tool": {
+      "clearance_mm": 12.7,
+      "connector_length_m": 1.2,
+      "riser_id_mm": 480.0,
+      "tool_length_m": 9.0,
+      "tool_od_mm": 450.0
+    },
+    "tool_od_sweep_mm": [
+      400.0,
+      420.0,
+      440.0,
+      450.0,
+      460.0,
+      470.0,
+      480.0,
+      490.0
+    ],
     "travel": {
       "axial_stiffness_n": 5000000000.0,
       "down_travel_available_m": 8.0,
@@ -412,6 +429,48 @@
       "shear_modulus": 79615384615.38461,
       "torsional_stiffness": 167999923.90992537
     }
+  },
+  "tool": {
+    "clearance_mm": 15.0,
+    "f10_minimum_id": "ValueError: minimum riser ID is not finite: the inputs overflow the float range",
+    "f10_spacing": "ValueError: spacing requirement is not finite: the inputs overflow the float range",
+    "minimum_id_mm": 475.4,
+    "spacing_m": 11.7,
+    "spacing_zero_margin_m": 10.2,
+    "sweep": [
+      {
+        "clearance_mm": 40.0,
+        "tool_od_mm": 400.0
+      },
+      {
+        "clearance_mm": 30.0,
+        "tool_od_mm": 420.0
+      },
+      {
+        "clearance_mm": 20.0,
+        "tool_od_mm": 440.0
+      },
+      {
+        "clearance_mm": 15.0,
+        "tool_od_mm": 450.0
+      },
+      {
+        "clearance_mm": 10.0,
+        "tool_od_mm": 460.0
+      },
+      {
+        "clearance_mm": 5.0,
+        "tool_od_mm": 470.0
+      },
+      {
+        "clearance_mm": 0.0,
+        "tool_od_mm": 480.0
+      },
+      {
+        "clearance_mm": -5.0,
+        "tool_od_mm": 490.0
+      }
+    ]
   },
   "worked": {
     "barlow_wall_mm": 7.247282608695652,

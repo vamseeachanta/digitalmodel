@@ -33,6 +33,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |
 | 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |
 | 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |
+| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |
 
 Table 1. Register revision history.
 
@@ -63,6 +64,7 @@ Table 1. Register revision history.
 | Vessels | `data/vessels/processed/crane_summary.csv` | csv | 11 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
+| Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |

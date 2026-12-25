@@ -44,10 +44,11 @@ def _same(a, b):
     return a == b
 
 
-def test_two_cited_structures(rows):
+def test_cited_structures(rows):
     assert [row["id"] for row in rows] == ["orcina-f01-lowered-cone",
-                                           "orcina-f01-trapped-water-pile"]
-    assert {row["citation"]["catalogue_number"] for row in rows} == {"F01"}
+                                           "orcina-f01-trapped-water-pile",
+                                           "orcina-f07-suction-anchor"]
+    assert {row["citation"]["catalogue_number"] for row in rows} == {"F01", "F07"}
 
 
 @pytest.mark.parametrize("index", [0, 1])
@@ -103,7 +104,7 @@ def test_worked_matrix_has_18_cases(rows):
     sea_states = [{"name": "source"},
                   {"name": "hs1p5", "type": "jonswap", "hs_m": 1.5, "tp_s": 8.0},
                   {"name": "hs2p5", "type": "jonswap", "hs_m": 2.5, "tp_s": 10.0}]
-    cases = expand_cases(rows, sea_states=sea_states, lowering_depths_m=[0.0, 10.0, 50.0])
+    cases = expand_cases(rows[:2], sea_states=sea_states, lowering_depths_m=[0.0, 10.0, 50.0])
     assert len(cases) == 2 * 3 * 3
     assert len({case["case_id"] for case in cases}) == 18
     first = cases[0]
