@@ -143,7 +143,8 @@ def test_effective_utilisation_exactly_one_passes():
     r = crossing_stress_check(**kw)
     assert r.effective_utilisation == 1.0
     assert r.stress_checks_pass
-    over = crossing_stress_check(**{**kw, "smys": math.nextafter(3000.0, 0.0)})
+    # A real excess of 1e-6 relative fails (1e-9 is the rounding tolerance).
+    over = crossing_stress_check(**{**kw, "smys": 3000.0 * (1 - 1e-6)})
     assert not over.stress_checks_pass
 
 
@@ -175,7 +176,7 @@ def test_hoop_utilisation_exactly_one_passes():
     r = crossing_stress_check(**HOOP_ONLY, smys=25500.0)
     assert r.hoop_utilisation == 1.0
     assert r.stress_checks_pass
-    over = crossing_stress_check(**HOOP_ONLY, smys=math.nextafter(25500.0, 0.0))
+    over = crossing_stress_check(**HOOP_ONLY, smys=25500.0 * (1 - 1e-6))
     assert not over.stress_checks_pass
 
 
@@ -218,9 +219,9 @@ def test_temperature_factor_lowers_only_the_hoop_allowable():
     assert r.hoop_allowable_stress == pytest.approx(33696.0)
     assert r.hoop_utilisation == pytest.approx(0.75677, abs=1e-5)
     assert r.stress_checks_pass
-    # HOOP_ONLY at its boundary: any T below 1 fails the hoop check.
+    # HOOP_ONLY at its boundary: T 1e-6 below 1 fails the hoop check.
     edge = crossing_stress_check(**HOOP_ONLY, smys=25500.0,
-                                 temperature_factor=math.nextafter(1.0, 0.0))
+                                 temperature_factor=1 - 1e-6)
     assert not edge.stress_checks_pass
 
 
@@ -311,3 +312,34 @@ def test_numpy_integer_and_float32_inputs_match_floats():
 def test_refuses_one_element_arrays(field):
     with pytest.raises(TypeError):
         crossing_stress_check(**{**BASE, field: np.array([1.0])})
+
+
+# Second reader r3 point 1: at the exact 49 CFR 192.105(a) design pressure
+# P = (2 S t / D) F E T, p D / (2 t) equals F E T SMYS, but each side rounds,
+# so the raw utilisation can read 1.0000000000000002. The verdict compares
+# within 1e-9 relative (digitalmodel.common.limits.within_limit).
+#   10.75 x 0.344, X52, F 0.5:  2*52,000*0.344/10.75*0.5 = 1,664; 1,664*10.75/0.688 = 26,000.
+#   10.75 x 0.344, X65, F 0.8:  2*65,000*0.344/10.75*0.8 = 3,328; 3,328*10.75/0.688 = 52,000.
+#   4.5 x 0.219, X60, F 0.72:   2*60,000*0.219/4.5*0.72 = 4,204.8; 4,204.8*4.5/0.438 = 43,200.
+#   4.5 x 0.25, X42, F 0.72, E 0.8: 2*42,000*0.25/4.5*0.576 = 2,688; 2,688*4.5/0.5 = 24,192.
+@pytest.mark.parametrize("d, t, smys, f, e, p, hoop", [
+    (10.75, 0.344, 52000.0, 0.5, 1.0, 1664.0, 26000.0),
+    (10.75, 0.344, 65000.0, 0.8, 1.0, 3328.0, 52000.0),
+    (4.5, 0.219, 60000.0, 0.72, 1.0, 4204.8, 43200.0),
+    (4.5, 0.25, 42000.0, 0.72, 0.8, 2688.0, 24192.0),
+])
+def test_exact_decimal_design_pressure_passes_the_hoop_check(d, t, smys, f, e, p, hoop):
+    r = crossing_stress_check(outside_diameter=d, wall_thickness=t, pressure=p,
+                              earth_load_stress=0.0, cyclic_hoop_stress=0.0,
+                              cyclic_longitudinal_stress=0.0, smys=smys,
+                              design_factor=f, joint_factor=e)
+    assert r.barlow_hoop_stress == pytest.approx(hoop, rel=1e-12)
+    assert r.hoop_allowable_stress == pytest.approx(hoop, rel=1e-12)
+    assert r.effective_utilisation < 1.0
+    assert r.stress_checks_pass
+    # A real excess of 1e-6 still fails.
+    over = crossing_stress_check(outside_diameter=d, wall_thickness=t, pressure=p * (1 + 1e-6),
+                                 earth_load_stress=0.0, cyclic_hoop_stress=0.0,
+                                 cyclic_longitudinal_stress=0.0, smys=smys,
+                                 design_factor=f, joint_factor=e)
+    assert not over.stress_checks_pass

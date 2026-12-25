@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from math import isfinite, sqrt
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 
 
 def _finite_result(name: str, value: float) -> float:
@@ -115,9 +116,13 @@ class CrossingStressResult:
         """True when S_eff <= F * SMYS and p D / (2 t_w) <= F * E * T * SMYS.
 
         This is NOT an RP 1102 crossing pass: the girth-weld (dS_L) and
-        longitudinal-weld (dS_H) fatigue checks are not evaluated.
+        longitudinal-weld (dS_H) fatigue checks are not evaluated. Each stress
+        is compared with its allowable by ``within_limit``: equality is judged
+        to 1e-9 relative, so a pipe at exactly its design pressure passes
+        although rounding can make the utilisation read 1.0000000000000002.
         """
-        return self.effective_utilisation <= 1.0 and self.hoop_utilisation <= 1.0
+        return (within_limit(self.effective_stress, self.allowable_stress)
+                and within_limit(self.barlow_hoop_stress, self.hoop_allowable_stress))
 
 
 def crossing_stress_check(
