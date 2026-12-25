@@ -1,0 +1,1 @@
+- `floating_wind`: module report revision B in progress (#7105).
