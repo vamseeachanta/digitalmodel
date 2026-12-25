@@ -1,0 +1,438 @@
+# ABOUTME: MoorDyn v2 input writer for a solver-neutral mooring case spec, and its static solve (#7287).
+# ABOUTME: Every value comes from the case; unknown, missing or unsupported keys are refused.
+"""Solver-neutral case spec to a MoorDyn v2 input file.
+
+A second solver writer next to ``case_spec_orcaflex``, from the same neutral
+case spec (``case_spec.CASE_SPEC_SCHEMA``). MoorDyn 2.7.2 (BSD-3-Clause,
+https://github.com/FloatingArrayDesign/MoorDyn, PyPI ``moordyn``) is the
+optional lumped-mass line model already used by
+``subsea.mooring_analysis.moordyn_adapter``; it is imported only in
+:func:`static_fairlead_loads`.
+
+Covered: ``structure.type: mooring`` with ``analysis.solver: moordyn``. Each
+line runs from a fixed ``anchor`` to a ``fairlead`` that is a MoorDyn coupled
+point at a global position (m, z up, still water level at z = 0). Its
+``segments`` run from the anchor to the fairlead; consecutive segments are
+joined by a free point with no mass or volume, placed on the anchor-fairlead
+chord at the cumulative length fraction (MoorDyn moves it during the initial
+condition solve). Neutral keys name their unit, as in the OrcaFlex bridge.
+
+Segment keys (all required unless marked optional):
+
+- ``length_m``, ``number_of_segments`` (MoorDyn ``NumSegs``, integer >= 1);
+- ``hydrodynamic_diameter_m`` (volume-equivalent: buoyancy and drag use it);
+- ``mass_per_length_kg_m`` (mass in air per unit length);
+- ``axial_stiffness_kn`` (EA, written in N);
+- ``drag_coefficient``, ``added_mass_coefficient``, ``axial_drag_coefficient``,
+  ``axial_added_mass_coefficient``;
+- exactly one of ``axial_damping_ratio`` (fraction of critical, written as
+  the negative ``BA/-zeta`` value) and ``axial_damping_n_s`` (N s);
+- ``bending_stiffness_n_m2`` (optional; written as 0.0 when absent, MoorDyn's
+  no-bending line);
+- ``property_basis`` (where the values come from);
+- ``name`` (optional).
+
+Environment: ``water_depth_m`` and ``water_density_kg_m3`` are required.
+Waves, current and wind are refused: MoorDyn reads wave kinematics from
+separate inputs, which this writer does not produce yet, so a case carrying
+them would otherwise run in still water without saying so. Soil:
+``seabed_stiffness_pa_m`` (``kbot``) and ``seabed_damping_pa_s_m`` (``cbot``)
+are optional; when absent MoorDyn's own defaults apply.
+``seabed_friction_coefficient`` (``FrictionCoefficient``) is required (0 for
+a frictionless bed). Analysis:
+``time_step_s`` (``dtM``) is required; the initial-condition settings
+``ic_time_step_s`` (``dtIC``), ``ic_max_time_s`` (``TmaxIC``), ``ic_threshold``
+(``threshIC``) and ``ic_drag_scale`` (``CdScaleIC``) are optional, with
+MoorDyn's defaults when absent. Line pretension (a winch in OrcaFlex)
+has no MoorDyn input and is refused: the geometry sets the tension.
+
+Gravity is the standard value ``G`` (9.80665 m/s^2). No other value is
+defaulted here.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import math
+import os
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
+
+__all__ = ["G", "to_moordyn_input", "write_moordyn_input", "fairlead_positions",
+           "static_fairlead_loads"]
+
+G = 9.80665  # m/s^2, standard gravity
+
+_SEGMENT_REQUIRED = (
+    "length_m", "number_of_segments", "hydrodynamic_diameter_m", "mass_per_length_kg_m",
+    "axial_stiffness_kn", "drag_coefficient", "added_mass_coefficient",
+    "axial_drag_coefficient", "axial_added_mass_coefficient", "property_basis",
+)
+_SEGMENT_OPTIONAL = ("name", "bending_stiffness_n_m2", "axial_damping_ratio",
+                     "axial_damping_n_s")
+_LINE_KEYS = {"name", "anchor", "fairlead", "segments"}
+_END_KEYS = {"position_m"}
+_ENV_KEYS = {"water_depth_m", "water_density_kg_m3"}
+_SOIL_KEYS = {"seabed_stiffness_pa_m": "kbot", "seabed_damping_pa_s_m": "cbot",
+              "seabed_friction_coefficient": "FrictionCoefficient"}
+_ANALYSIS_KEYS = {"solver", "time_step_s"}
+# Optional initial-condition (static) solve settings -> MoorDyn option names.
+_IC_OPTIONS = {"ic_time_step_s": "dtIC", "ic_max_time_s": "TmaxIC", "ic_threshold": "threshIC",
+               "ic_drag_scale": "CdScaleIC"}
+
+
+def _number(value: Any, where: str, *, positive: bool = False, allow_zero: bool = True) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise CaseSpecError(f"{where}: needs a finite number, got {value!r}")
+    if value < 0 or (value == 0 and (positive or not allow_zero)):
+        raise CaseSpecError(f"{where}: must be {'> 0' if positive else '>= 0'}, got {value}")
+    return float(value)
+
+
+def _only(obj: Any, allowed: set[str], where: str) -> dict[str, Any]:
+    if not isinstance(obj, dict):
+        raise CaseSpecError(f"{where}: needs a mapping")
+    extra = sorted(set(obj) - allowed)
+    if extra:
+        raise CaseSpecError(f"{where}.{extra[0]}: not read by the MoorDyn writer")
+    return obj
+
+
+def _position(end: Any, where: str) -> list[float]:
+    end = _only(end, _END_KEYS, where)
+    pos = end.get("position_m")
+    if not isinstance(pos, list) or len(pos) != 3:
+        raise CaseSpecError(f"{where}.position_m: needs [x, y, z] in m")
+    return [_finite(p, f"{where}.position_m") for p in pos]
+
+
+def _finite(value: Any, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise CaseSpecError(f"{where}: needs finite numbers, got {value!r}")
+    return float(value)
+
+
+def _segment(seg: Any, where: str) -> dict[str, Any]:
+    seg = _only(seg, set(_SEGMENT_REQUIRED) | set(_SEGMENT_OPTIONAL), where)
+    missing = [k for k in _SEGMENT_REQUIRED if k not in seg]
+    if missing:
+        raise CaseSpecError(f"{where}.{missing[0]}: required by the MoorDyn writer")
+    damping = [k for k in ("axial_damping_ratio", "axial_damping_n_s") if k in seg]
+    if len(damping) != 1:
+        raise CaseSpecError(f"{where}: give exactly one of axial_damping_ratio and "
+                            "axial_damping_n_s")
+    n = seg["number_of_segments"]
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise CaseSpecError(f"{where}.number_of_segments: needs an integer >= 1, got {n!r}")
+    basis = seg["property_basis"]
+    if not isinstance(basis, str) or not basis.strip():
+        raise CaseSpecError(f"{where}.property_basis: state where the values come from")
+    out = {"number_of_segments": n, "property_basis": basis.strip()}
+    for key in ("length_m", "hydrodynamic_diameter_m", "mass_per_length_kg_m",
+                "axial_stiffness_kn"):
+        out[key] = _number(seg[key], f"{where}.{key}", positive=True)
+    for key in ("drag_coefficient", "added_mass_coefficient", "axial_drag_coefficient",
+                "axial_added_mass_coefficient"):
+        out[key] = _number(seg[key], f"{where}.{key}")
+    out["bending_stiffness_n_m2"] = _number(seg.get("bending_stiffness_n_m2", 0.0),
+                                            f"{where}.bending_stiffness_n_m2")
+    key = damping[0]
+    value = _number(seg[key], f"{where}.{key}", positive=True)
+    out["ba"] = -value if key == "axial_damping_ratio" else value
+    return out
+
+
+def _parse(case: dict[str, Any]) -> dict[str, Any]:
+    validate_case_spec(case)
+    solver = case["analysis"].get("solver")
+    if solver != "moordyn":
+        raise CaseSpecError(f"analysis.solver must be 'moordyn' for this writer, got {solver!r}")
+    if case["structure"].get("type") != "mooring":
+        raise CaseSpecError(f"structure.type {case['structure'].get('type')!r} has no MoorDyn "
+                            "writer yet; covered: mooring")
+    if case["line_types"]:
+        raise CaseSpecError("line_types: the MoorDyn writer reads segment properties from "
+                            "structure.lines; line_types must be empty")
+    _only(case["structure"], {"type", "lines"}, "structure")
+    env = _only(case["environment"], _ENV_KEYS, "environment")
+    for key in _ENV_KEYS:
+        if key not in env:
+            raise CaseSpecError(f"environment.{key}: required by the MoorDyn writer")
+    depth = _number(env["water_depth_m"], "environment.water_depth_m", positive=True)
+    rho = _number(env["water_density_kg_m3"], "environment.water_density_kg_m3", positive=True)
+    soil = _only(case["soil"], set(_SOIL_KEYS), "soil")
+    if "seabed_friction_coefficient" not in soil:
+        raise CaseSpecError("soil.seabed_friction_coefficient: required by the MoorDyn writer "
+                            "(0 for a frictionless bed)")
+    seabed = {_SOIL_KEYS[k]: _number(v, f"soil.{k}", positive=k != "seabed_friction_coefficient")
+              for k, v in soil.items()}
+    analysis = _only(case["analysis"], _ANALYSIS_KEYS | set(_IC_OPTIONS), "analysis")
+    if "time_step_s" not in analysis:
+        raise CaseSpecError("analysis.time_step_s: required by the MoorDyn writer (dtM)")
+    dt = _number(analysis["time_step_s"], "analysis.time_step_s", positive=True)
+    ic = {_IC_OPTIONS[k]: _number(v, f"analysis.{k}", positive=True)
+          for k, v in analysis.items() if k in _IC_OPTIONS}
+    lines = case["structure"].get("lines")
+    if not isinstance(lines, list) or not lines:
+        raise CaseSpecError("structure.lines: needs at least one line")
+    parsed = []
+    for i, line in enumerate(lines):
+        where = f"structure.lines.{i}"
+        line = _only(line, _LINE_KEYS, where)
+        for key in ("name", "anchor", "fairlead", "segments"):
+            if key not in line:
+                raise CaseSpecError(f"{where}.{key}: required by the MoorDyn writer")
+        name = line["name"]
+        if not isinstance(name, str) or not name or any(c.isspace() for c in name):
+            raise CaseSpecError(f"{where}.name: needs a name without spaces")
+        anchor = _position(line["anchor"], f"{where}.anchor")
+        fairlead = _position(line["fairlead"], f"{where}.fairlead")
+        for end, pos in (("anchor", anchor), ("fairlead", fairlead)):
+            if pos[2] < -depth or pos[2] > 0.0:
+                raise CaseSpecError(f"{where}.{end}.position_m: z {pos[2]} is outside the water "
+                                    f"column (seabed at {-depth}, surface at 0)")
+        segs = line["segments"]
+        if not isinstance(segs, list) or not segs:
+            raise CaseSpecError(f"{where}.segments: needs at least one segment")
+        segments = [_segment(s, f"{where}.segments.{j}") for j, s in enumerate(segs)]
+        total = sum(s["length_m"] for s in segments)
+        if math.dist(anchor, fairlead) >= total:
+            raise CaseSpecError(f"{where}: anchor-fairlead chord must be shorter than the "
+                                "unstretched line")
+        parsed.append({"name": name, "anchor": anchor, "fairlead": fairlead,
+                       "segments": segments})
+    names = [p["name"] for p in parsed]
+    if len(set(names)) != len(names):
+        raise CaseSpecError("structure.lines: line names must be unique")
+    return {"case_id": case["case_id"], "statement": case["basis"]["statement"],
+            "depth": depth, "rho": rho, "seabed": seabed, "ic": ic, "dt": dt, "lines": parsed}
+
+
+def _initial_join(anchor: list[float], fairlead: list[float], total: float,
+                  arc: float) -> list[float]:
+    """Initial position of a join at arc length ``arc`` from the anchor.
+
+    The guess path runs level from the anchor towards the fairlead for a run
+    ``b`` and then straight to the fairlead, with ``b + hypot(X - b, Z) = L``
+    (X, Z: horizontal and vertical anchor-fairlead distances, L: unstretched
+    length). A join placed on the straight chord instead can leave MoorDyn
+    2.7.2's initial-condition solve in a false state (a 76 mm chain split at
+    300 m of 800 m gave half the fairlead tension, with 7 m/s^2 remaining).
+    """
+    dx, dy = fairlead[0] - anchor[0], fairlead[1] - anchor[1]
+    span, rise = math.hypot(dx, dy), fairlead[2] - anchor[2]
+    ux, uy = (dx / span, dy / span) if span > 0 else (0.0, 0.0)
+    if total >= span + abs(rise):
+        run = span
+    else:  # b + sqrt((X - b)^2 + Z^2) = L  ->  b = (L^2 - X^2 - Z^2) / (2 (L - X))
+        run = (total**2 - span**2 - rise**2) / (2.0 * (total - span))
+    if arc <= run:
+        return [anchor[0] + ux * arc, anchor[1] + uy * arc, anchor[2]]
+    rest = math.hypot(span - run, rise)
+    f = min((arc - run) / rest, 1.0) if rest > 0 else 1.0
+    return [anchor[0] + ux * (run + f * (span - run)), anchor[1] + uy * (run + f * (span - run)),
+            anchor[2] + f * rise]
+
+
+def _points_and_lines(parsed: dict[str, Any]):
+    """Point rows (id, kind, xyz), line rows (type, a, b, length, n) and line types.
+
+    Each line gives its anchor, the free joins and then its fairlead, so the
+    coupled points (and MoorDyn's coupled degrees of freedom) are in line order.
+    """
+    points, lines, line_types = [], [], []
+    for line in parsed["lines"]:
+        segments = line["segments"]
+        total = sum(s["length_m"] for s in segments)
+        points.append((len(points) + 1, "Fixed", line["anchor"]))
+        a, cumulative = len(points), 0.0
+        for j, seg in enumerate(segments):
+            cumulative += seg["length_m"]
+            if j == len(segments) - 1:
+                points.append((len(points) + 1, "Coupled", line["fairlead"]))
+            else:
+                points.append((len(points) + 1, "Free",
+                               _initial_join(line["anchor"], line["fairlead"], total,
+                                             cumulative)))
+            b = len(points)
+            type_name = f"{line['name']}_{j + 1}"
+            line_types.append((type_name, seg))
+            lines.append((type_name, a, b, seg["length_m"], seg["number_of_segments"]))
+            a = b
+    return points, lines, line_types
+
+
+def to_moordyn_input(case: dict[str, Any]) -> str:
+    """MoorDyn v2 input file text for one neutral mooring case."""
+    parsed = _parse(case)
+    points, lines, line_types = _points_and_lines(parsed)
+    out = [
+        "--------------------- MoorDyn Input File ------------------------------------",
+        f"digitalmodel case_spec_moordyn: {parsed['case_id']} ({parsed['statement']})",
+        "---------------------- LINE TYPES -----------------------------------",
+        "TypeName   Diam    Mass/m     EA        BA/-zeta  EI   Cd    Ca    CdAx  CaAx",
+        "(name)     (m)     (kg/m)     (N)       (N-s/-)   (N-m^2)  (-)   (-)   (-)   (-)",
+    ]
+    for name, s in line_types:
+        out.append(" ".join([name] + [repr(v) for v in (
+            s["hydrodynamic_diameter_m"], s["mass_per_length_kg_m"],
+            s["axial_stiffness_kn"] * 1e3, s["ba"], s["bending_stiffness_n_m2"],
+            s["drag_coefficient"], s["added_mass_coefficient"], s["axial_drag_coefficient"],
+            s["axial_added_mass_coefficient"])]))
+    out += [
+        "---------------------- POINTS --------------------------------",
+        "ID  Attachment  X       Y     Z      M      V      CdA   CA",
+        "(#)   (-)       (m)     (m)   (m)    (kg)   (m^3)  (m^2) (-)",
+    ]
+    for pid, kind, xyz in points:
+        out.append(f"{pid}     {kind}   {xyz[0]!r} {xyz[1]!r} {xyz[2]!r}   0   0   0   0")
+    out += [
+        "---------------------- LINES --------------------------------------",
+        "ID   LineType  AttachA  AttachB  UnstrLen  NumSegs  Outputs",
+        "(#)  (name)    (#)      (#)      (m)       (-)      (-)",
+    ]
+    for lid, (type_name, a, b, length, n) in enumerate(lines, start=1):
+        out.append(f"{lid}    {type_name}   {a}   {b}   {length!r}   {n}   -")
+    out += [
+        "---------------------- OPTIONS -----------------------------------------",
+        "0        writeLog",
+        f"{parsed['dt']!r}     dtM",
+        f"{parsed['depth']!r}   WtrDpth",
+        f"{parsed['rho']!r}    rho",
+        f"{G!r}      g",
+    ]
+    out += [f"{value!r}    {key}" for key, value in parsed["seabed"].items()]
+    out += [f"{value!r}    {key}" for key, value in parsed["ic"].items()]
+    out += [
+        "-------------------------- OUTPUTS --------------------------------",
+        "END",
+        "------------------------- need this line --------------------------------------",
+        "",
+    ]
+    return "\n".join(out)
+
+
+def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:
+    """Write :func:`to_moordyn_input` to ``path``."""
+    path = Path(path)
+    path.write_text(to_moordyn_input(case), encoding="utf-8")
+    return path
+
+
+def fairlead_positions(case: dict[str, Any]) -> list[list[float]]:
+    """Coupled fairlead positions (m) in line order, as MoorDyn Init and Step take them."""
+    return [line["fairlead"] for line in _parse(case)["lines"]]
+
+
+@contextlib.contextmanager
+def _quiet_stdout():
+    """Silence MoorDyn's C-level progress output on file descriptor 1."""
+    sys.stdout.flush()
+    try:
+        saved = os.dup(1)
+    except OSError:  # pragma: no cover - no real descriptor
+        yield
+        return
+    with open(os.devnull, "w", encoding="utf-8") as null:
+        os.dup2(null.fileno(), 1)
+        try:
+            yield
+        finally:
+            os.dup2(saved, 1)
+            os.close(saved)
+
+
+def static_fairlead_loads(case: dict[str, Any], *, hold_s: float = 2.0) -> dict[str, Any]:
+    """MoorDyn static fairlead load of each line: ``H_kn``, ``V_kn``, ``T_kn``.
+
+    An imbalance above ``STATIC_RESIDUAL_LIMIT`` of the line tension (see
+    :func:`_static_residual`) raises ``RuntimeError``: MoorDyn's
+    initial-condition solve did not reach a static state.
+
+    The fairleads are held at their positions for ``hold_s`` after the
+    initial condition solve and the second half of the hold is averaged, as
+    in ``moordyn_adapter`` (the first steps after Init can return incomplete
+    internal tensions in MoorDyn 2.7.2). Needs the optional ``moordyn``
+    package (``mooring-dynamics`` extra).
+    """
+    import moordyn  # optional, BSD-3-Clause
+
+    hold = _finite(hold_s, "hold_s")
+    if hold <= 0:
+        raise CaseSpecError(f"hold_s: must be > 0, got {hold_s}")
+    x0 = [v for pos in fairlead_positions(case) for v in pos]
+    v0 = [0.0] * len(x0)
+    n_hold = 40
+    with tempfile.TemporaryDirectory() as tmp:
+        path = write_moordyn_input(case, Path(tmp) / "case.txt")
+        with _quiet_stdout():
+            system = moordyn.Create(str(path))
+            try:
+                moordyn.SetVerbosity(system, moordyn.LEVEL_ERR)
+                if moordyn.Init(system, x0, v0) != 0:
+                    raise RuntimeError("MoorDyn initial condition failed")
+                total = [0.0] * len(x0)
+                count, t = 0, 0.0
+                for k in range(n_hold):
+                    force = moordyn.Step(system, x0, v0, t, hold / n_hold)
+                    t += hold / n_hold
+                    if k >= n_hold // 2:
+                        total = [a + b for a, b in zip(total, force)]
+                        count += 1
+                residual = _static_residual(
+                    moordyn, system, _parse(case)["seabed"]["FrictionCoefficient"] == 0.0)
+            finally:
+                moordyn.Close(system)
+    if residual > STATIC_RESIDUAL_LIMIT:
+        raise RuntimeError(f"MoorDyn static solve did not converge: imbalance is "
+                           f"{residual:.3g} of the line tension (limit {STATIC_RESIDUAL_LIMIT})")
+    names = [line["name"] for line in case["structure"]["lines"]]
+    results = []
+    for i, name in enumerate(names):
+        fx, fy, fz = (total[3 * i + k] / count for k in range(3))
+        results.append({"line": name, "H_kn": math.hypot(fx, fy) / 1e3, "V_kn": abs(fz) / 1e3,
+                        "T_kn": math.sqrt(fx * fx + fy * fy + fz * fz) / 1e3})
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        md_version = version("moordyn")
+    except PackageNotFoundError:  # pragma: no cover - module without metadata
+        md_version = "unknown"
+    return {"case_id": case["case_id"], "lines": results, "static_residual": residual,
+            "moordyn_version": md_version}
+
+
+# Largest accepted static imbalance (net join force, or change of horizontal tension along
+# a line on a frictionless bed) as a fraction of the line tension.
+STATIC_RESIDUAL_LIMIT = 1.0e-3
+
+
+def _static_residual(moordyn: Any, system: Any, frictionless: bool) -> float:
+    """Largest static imbalance, as a fraction of the local line tension.
+
+    Two checks: the net force on each free join, and, on a frictionless bed
+    with no current, the change of horizontal tension along each MoorDyn line
+    from its first to its last node (the horizontal tension of a static line
+    in still water is constant when the bed takes no friction).
+    """
+    worst = 0.0
+    for pid in range(1, moordyn.GetNumberPoints(system) + 1):
+        point = moordyn.GetPoint(system, pid)
+        if moordyn.GetPointType(point) != 0:  # 0: free point (MoorDyn 2 point types)
+            continue
+        net = math.sqrt(sum(f * f for f in moordyn.GetPointForce(point)))
+        handle, end = moordyn.GetPointAttached(point, 0)[:2]
+        node = 0 if end == 0 else moordyn.GetLineN(handle)
+        tension = math.sqrt(sum(f * f for f in moordyn.GetLineNodeTen(handle, node)))
+        worst = max(worst, net / tension if tension > 0 else math.inf)
+    if frictionless:
+        for lid in range(1, moordyn.GetNumberLines(system) + 1):
+            handle = moordyn.GetLine(system, lid)
+            h = [math.hypot(*moordyn.GetLineNodeTen(handle, i)[:2])
+                 for i in (0, moordyn.GetLineN(handle))]
+            worst = max(worst, abs(h[1] - h[0]) / max(h) if max(h) > 0 else 0.0)
+    return worst
