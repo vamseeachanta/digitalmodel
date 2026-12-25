@@ -77,3 +77,60 @@ def test_bad_depths_are_refused(bad):
 def test_bad_hosts_are_refused(bad):
     with pytest.raises((TypeError, ValueError)):
         depth_workability_map([1000.0], hosts=bad)
+
+
+# --- uncovered_depths: the depth gap no listed host covers -------------------
+
+from digitalmodel.field_development.depth_workability import uncovered_depths  # noqa: E402
+
+_DRY_TREE = [HostType.TLP, HostType.SPAR, HostType.DRY_TREE_UNIT]
+
+
+def test_dry_tree_hosts_leave_no_optimal_band_beyond_2500_m():
+    # Optimal bands: TLP 500-1600, Spar 1500-2500, dry-tree unit 1100-2400 m.
+    depths = [400.0, 500.0, 2500.0, 2501.0, 2600.0, 3000.0, 3048.0]
+    assert uncovered_depths(depths, hosts=_DRY_TREE) == [400.0, 2501.0, 2600.0, 3000.0, 3048.0]
+
+
+def test_inside_level_uses_the_hard_bands():
+    # Hard bands: TLP 300-1800, Spar 1200-3000, dry-tree unit 900-2600 m.
+    depths = [299.0, 300.0, 3000.0, 3001.0, 3048.0]
+    assert uncovered_depths(depths, hosts=_DRY_TREE, need="inside") == [299.0, 3001.0, 3048.0]
+
+
+def test_uncovered_agrees_with_the_map_for_every_host():
+    depths = np.arange(0.0, 3600.0, 25.0)
+    rows = depth_workability_map(depths)
+    expected = [
+        d for d in depths.tolist()
+        if not any(r.status == "optimal" for r in rows if r.water_depth_m == d)
+    ]
+    assert uncovered_depths(depths) == expected
+
+
+def test_uncovered_keeps_input_order_and_takes_int32():
+    got = uncovered_depths(np.array([3100, 200, 1000], dtype=np.int32), hosts=["TLP"])
+    assert got == [3100.0, 200.0]
+    assert all(type(d) is float for d in got)
+
+
+@pytest.mark.parametrize("bad", ["Optimal", "marginal", "", None, True, 1])
+def test_uncovered_refuses_an_unknown_level(bad):
+    with pytest.raises((TypeError, ValueError)):
+        uncovered_depths([1000.0], need=bad)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [[float("nan")], [-1.0], [True], [1000.0, None], [1000.0 + 1j], ["1000"], [], 1000.0,
+     np.ma.masked_array([1000.0, 2000.0], mask=[False, True])],
+)
+def test_uncovered_refuses_bad_depths(bad):
+    with pytest.raises((TypeError, ValueError)):
+        uncovered_depths(bad)
+
+
+@pytest.mark.parametrize("bad", [["Barge"], [True], "TLP", [], ["TLP", "TLP"]])
+def test_uncovered_refuses_bad_hosts(bad):
+    with pytest.raises((TypeError, ValueError)):
+        uncovered_depths([1000.0], hosts=bad)
