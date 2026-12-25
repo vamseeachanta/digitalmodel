@@ -1,4 +1,4 @@
-atlas_id: 0612c3279b11
+atlas_id: 876213c887e0
 basename: weather_window
 physics: linear
 response: operability_pct
@@ -26,7 +26,7 @@ validation:
   passes: true
 provenance:
   basename: weather_window
-  code_version: 81b07fd04
+  code_version: d9ba270ba
   standards:
   - id: DNV-OS-H101
     edition: 2011-10
@@ -34,6 +34,6 @@ provenance:
     edition: 2014-04
   response_kwargs: {}
   workflow_id: weather-window
-  content_fingerprint: 0612c3279b11f73d29576dea0229060df2522f6510292988acdee36011ca765b
+  content_fingerprint: 876213c887e0a84fd8e15ce0b922be3ae2c2f60f4f00fc510f7fe514b825a87b
   input_template_sha256: 1ccdca559401cdf7c3d373bb8e8a53819511f19468dc8d6ec002fad82bccb2a7
   content_fingerprint_scheme: ast-v2
