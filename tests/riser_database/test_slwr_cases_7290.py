@@ -215,3 +215,17 @@ def test_neutral_spec_carries_the_end_a_stiffness_table(rows):
     spec = to_modular_spec(case)
     assert spec["riser"]["lines"][0]["end_a"].get("bending_stiffness", 0) == 0
     assert any("bridge pins End A" in gap for gap in case["sources"]["gaps"])
+
+
+@pytest.mark.parametrize("change", [
+    lambda t: t["moment_n_m"].pop(),
+    lambda t: t["moment_n_m"].__setitem__(0, 1.0),
+    lambda t: t["angle_deg"].__setitem__(2, t["angle_deg"][1]),
+])
+def test_bad_flex_joint_stiffness_table_is_refused(tmp_path, change):
+    target = _copy_catalogue(tmp_path)
+    data = json.loads((target / "data.json").read_text())
+    change(data["records"][0]["flex_joint_stiffness"])
+    (target / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="flex-joint stiffness"):
+        load_slwr_rows(target)
