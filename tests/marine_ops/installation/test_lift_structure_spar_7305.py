@@ -146,3 +146,10 @@ def test_cases_carry_the_child_buoys(anchor):
     names = [c["name"] for c in case["hydrodynamics"]["child_buoys"]]
     assert names == ["Extra mass from trapped water",
                      "Axial added mass when top cap hits sea surface"]
+
+
+def test_child_buoys_sit_at_the_top_cap(anchor):
+    # Both children are at z = 29.975 m, within the 30 m stack and its 0.05 m top cap.
+    for child in anchor["child_buoys"]:
+        z = child["position_on_parent_m"][2]
+        assert anchor["height_m"] - 0.05 <= z <= anchor["height_m"]
