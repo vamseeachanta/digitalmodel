@@ -17,7 +17,7 @@ Each case is checked against a reference that needs neither SALib nor sampling. 
 
 Table 1. Matched cases and their references.
 
-Case 4 is the only sensitivity code in `src/digitalmodel` that computes the same quantity as SALib. A search of `src/` for Sobol, Morris, Saltelli and Jansen finds no other variance-based estimator. Every other sensitivity routine is one-at-a-time.
+Case 4 is the only sensitivity code in `src/digitalmodel` that computes the same quantity as SALib. A search of `src/` for Sobol, Morris, Saltelli and Jansen finds no other variance-based estimator. The other sensitivity routines are one-at-a-time, correlation or regression based. The OrcaFlex results-analysis Monte Carlo routine (`perform_monte_carlo_sensitivity`) reports Pearson and Spearman correlations and leaves `sobol_index` unevaluated.
 
 ## 2. Results
 

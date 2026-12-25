@@ -48,7 +48,9 @@ def test_jansen_variant_mean_rejects_small_n(n):
         mc.jansen_variant_mean_sn(n, 0.9)
 
 
-@pytest.mark.parametrize("n", [2.0, True, "5", None])
+@pytest.mark.parametrize(
+    "n", [2.0, True, "5", None, np.timedelta64(5, "ns"), np.timedelta64(5)]
+)
 def test_jansen_variant_mean_rejects_non_integer_n(n):
     with pytest.raises(TypeError):
         mc.jansen_variant_mean_sn(n, 0.9)
@@ -57,6 +59,14 @@ def test_jansen_variant_mean_rejects_non_integer_n(n):
 @pytest.mark.parametrize("q", [float("nan"), -0.1, 1.5])
 def test_jansen_variant_mean_rejects_bad_share(q):
     with pytest.raises(ValueError):
+        mc.jansen_variant_mean_sn(5, q)
+
+
+@pytest.mark.parametrize(
+    "q", [True, np.True_, "0.9", b"0.9", np.timedelta64(1), None, 0.9 + 0j]
+)
+def test_jansen_variant_mean_rejects_non_real_share(q):
+    with pytest.raises(TypeError):
         mc.jansen_variant_mean_sn(5, q)
 
 

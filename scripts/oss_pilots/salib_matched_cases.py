@@ -108,13 +108,20 @@ def jansen_variant_mean_sn(n, stress_share: float) -> float:
     with q = S_stress, for the Gaussian (linear) fatigue limit state. Clipping
     negative estimates to zero can only raise the mean further.
     """
-    if isinstance(n, (bool, np.bool_)) or not isinstance(n, (int, np.integer)):
+    from digitalmodel.common.validate import finite
+
+    # np.timedelta64 subclasses np.signedinteger, so refuse it by name.
+    if isinstance(n, (bool, np.bool_, np.timedelta64)) or not isinstance(
+        n, (int, np.integer)
+    ):
         raise TypeError("n shall be an integer")
     n = int(n)
     if n < 2:
         raise ValueError("n shall be at least 2")
-    q = float(stress_share)
-    if not 0.0 <= q <= 1.0:  # also rejects NaN
+    # finite() refuses bool, str, bytes, timedelta and complex (TypeError)
+    # and NaN or inf (ValueError).
+    q = finite("stress_share", stress_share)
+    if not 0.0 <= q <= 1.0:
         raise ValueError("stress_share shall lie in [0, 1]")
     return 1.0 - 2.0 * (n - 1) * (q**2 / (2 * n - 1) + q * (1 - q) / (2 * n - 3))
 
