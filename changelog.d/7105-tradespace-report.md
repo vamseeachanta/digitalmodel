@@ -1,0 +1,1 @@
+- floating_wind module report revision H: `tradespace` (Pareto front and parameter correlations worked by hand), part of #7105.
