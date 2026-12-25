@@ -227,8 +227,9 @@ class TestPowerLawGetStressRange:
         S = simple_power_law.get_stress_range(N)
         assert isinstance(S, np.ndarray)
         assert len(S) == 3
-        # S = (1e12/N)^(1/3)
-        expected = (1e12 / N) ** (1 / 3)
+        # S = (1e12/N)^(1/3) up to the 1e7 cap; past it, the fatigue limit
+        # 0 (#6738).
+        expected = [1000.0, 100.0, 0.0]
         np.testing.assert_allclose(S, expected, rtol=1e-9)
 
     def test_scalar_returns_float(self, simple_power_law):

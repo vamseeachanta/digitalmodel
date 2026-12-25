@@ -31,7 +31,10 @@ def _number(name: str, value: float, *, minimum: float | None = None) -> float:
         result = float(value)
     except (OverflowError, ValueError) as error:
         raise ValueError(f"{name} must be finite") from error
-    if not isfinite(result) or (minimum is not None and result < minimum):
+    if minimum is None:
+        if not isfinite(result):
+            raise ValueError(f"{name} must be finite")
+    elif not isfinite(result) or result < minimum:
         raise ValueError(f"{name} must be finite and >= {minimum}")
     return result
 

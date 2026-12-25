@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather window module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Weather window module report</h1>
+<p>Persistence screening of an Hs series against an operational limit, forecast windows and O&amp;M vessel access trade-off; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic 3-hourly series of 12 samples (36 h) and an Hs limit of 1.5 m, the public API finds 4 windows; 75.000 % of record hours are at or below the limit, and 33.333 % lie in windows at least 9 h long [H, S]. One window of 12.0 h fits the 9 h operation, so the screen gives pass; with a required workability of 50 % it gives fail. The O&amp;M trade-off ranks the CTV first on total cost for a 12 h task. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: the forecast path converted each sample with <code>float()</code> before the reading check, so a boolean or the text "1.0" became a calm hour and an empty sample raised TypeError. Five further findings are recorded in section 8. The module screens a record or forecast; it does not set an operational limit, an alpha factor or a design criterion.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, hand-calculated worked example (persistence screen, forecast window and O&amp;M vessel trade-off) and an Hs-limit sweep. assess_forecast_window converted each forecast sample with float(), so True and the text &quot;1.0&quot; became calm hours and None raised TypeError; samples now pass the window_spans reading check (#6414) and a non-number raises ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/weather_window</code> has three modules. <code>workflow</code> screens an Hs series against a limit for an operation of a required duration. <code>forecast</code> applies the same screen to a forecast client and reports the first viable window start. <code>om_workability</code> ranks vessel types by expected standby and cost from their access limits [S]. The <a href="../../../../src/digitalmodel/weather_window/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W]. This report covers the public names of the three modules, one worked example and an Hs-limit sweep.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a site record, a vessel specification or a charter rate. Costs share one unnamed currency unit.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Hs series (-99 is a missing reading)</td><td>1, 1.2, 2, 1.4, 1.5, 1.3, 1.1, 2.5, 0.9, -99, 1, 1</td><td>m</td><td>[H]</td></tr>
+<tr><td>Hs limit; required duration; time step</td><td>1.5; 9.0; 3.0</td><td>m; h; h</td><td>[H]</td></tr>
+<tr><td>Required workability (second run)</td><td>50.0</td><td>%</td><td>[H]</td></tr>
+<tr><td>O&amp;M Hs series, hourly</td><td>1, 1.2, 1.6, 2, 2.5, 1.4, 1, 3.5</td><td>m</td><td>[H]</td></tr>
+<tr><td>O&amp;M wind series, hourly</td><td>8, 9, 10, 12, 14, 9, 8, 20</td><td>m/s</td><td>[H]</td></tr>
+<tr><td>CTV limits; day rate</td><td>Hs 1.5, wind 12; 3000</td><td>m, m/s; per day</td><td>[H]</td></tr>
+<tr><td>SOV limits; day rate</td><td>Hs 3.0, wind 15; 30000</td><td>m, m/s; per day</td><td>[H]</td></tr>
+<tr><td>Task; downtime cost; alpha</td><td>12.0; 100; 0.8</td><td>h; per hour; -</td><td>[H]; alpha is a caller value, no table is held</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>A sample is workable when 0 &le; Hs &le; limit (equality passes); a negative or NaN reading ends a window and stays in the record. A window is a run of workable samples; its duration is the sample count times the step. calm_hours_pct = 100 x sum of window durations / record hours; workability_pct = 100 x sum of durations of windows at least the required duration / record hours. The screen passes when one window is long enough and, if given, workability_pct meets the target [S]. O&amp;M: with workable fraction p, calendar hours = task / p, standby = calendar - task, vessel cost = calendar / 24 x day rate, downtime cost = calendar x cost per hour; p ignores how workable hours are grouped [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>workflow.window_spans</code></td><td>Hs series [m]; Hs limit [m]; time step [h].</td><td>Each window: start [h] and duration [h]; a missing reading (negative or NaN) ends a window. [S]</td></tr><tr><td><code>workflow.window_lengths_hours</code></td><td>As window_spans.</td><td>Window durations [h]. [S]</td></tr><tr><td><code>workflow.WORKABILITY_BASIS</code></td><td>-</td><td>Text definition of workability_pct and calm_hours_pct. [S]</td></tr><tr><td><code>workflow.calm_hours_pct</code></td><td>Window durations [h]; record length [h].</td><td>Percentage of record hours at or below the limit. [S]</td></tr><tr><td><code>workflow.window_workability</code></td><td>Window durations [h]; required duration [h]; record length [h].</td><td>Usable window count and percentage of record hours inside them. [S]</td></tr><tr><td><code>workflow.assess_weather_window</code></td><td>Hs series [m]; Hs limit [m]; required duration [h]; time step [h]; optional required workability [%].</td><td>Workability, calm hours, persistence statistics, window fit and pass or fail. [S]</td></tr><tr><td><code>workflow.router</code></td><td>Workflow configuration with operation and metocean blocks.</td><td>Configuration with the result and a summary JSON path. [S]</td></tr><tr><td><code>forecast.assess_forecast_window</code></td><td>Forecast client; location [deg]; start and end time; Hs limit [m]; required duration [h].</td><td>assess_weather_window result, first viable window start (UTC) and forecast grid point. [S]</td></tr><tr><td><code>om_workability.LIMIT_COLUMNS</code></td><td>-</td><td>Metocean column for each access limit: hs_m, tp_s, wind_speed_ms. [S]</td></tr><tr><td><code>om_workability.AccessLimits</code></td><td>Vessel name; Hs limit [m]; day rate; optional Tp [s] and wind [m/s] limits.</td><td>Validated access-limit record. [S]</td></tr><tr><td><code>om_workability.workable_hours</code></td><td>Metocean table; AccessLimits; alpha [-].</td><td>Boolean per row: every limit met, Hs against alpha x limit. [S]</td></tr><tr><td><code>om_workability.access_workability</code></td><td>As workable_hours.</td><td>Workable fraction [-]. [S]</td></tr><tr><td><code>om_workability.access_windows</code></td><td>As workable_hours; time step [h]; task duration [h].</td><td>Window durations [h], counts and usable_window_pct [%]. [S]</td></tr><tr><td><code>om_workability.om_tradeoff</code></td><td>Metocean table; vessels; task [h]; downtime cost per hour; optional time step [h]; alpha [-].</td><td>Per-vessel workability, calendar and standby hours and costs, cheapest first. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public top-level names of <code>workflow</code>, <code>forecast</code> and <code>om_workability</code>; the package <code>__init__</code> declares none.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Persistence: samples 1 and 2 are workable (6 h from 0 h); sample 3 (2.0 m) breaks; samples 4 to 7 (1.4, 1.5, 1.3, 1.1 m; 1.5 m passes on equality) give 12 h from 9 h; sample 8 (2.5 m) breaks; sample 9 gives 3 h from 24 h; sample 10 (-99) breaks; samples 11 and 12 give 6 h from 30 h. Calm hours (6 + 12 + 3 + 6) / 36 = 75.000 %. Only the 12 h window is at least 9 h: workability 12 / 36 = 33.333 %, below a 50 % target, so that run fails [H]. The forecast path on the same series from 00:00 gives the first viable start at 09:00 [H, S].</p>
+<p>O&amp;M: the CTV is workable in hours 1, 2, 6 and 7, p = 4 / 8 = 0.5; calendar 12 / 0.5 = 24 h, standby 12 h, vessel cost 24 / 24 x 3000 = 3000, downtime 24 x 100 = 2400, total 5400. The SOV is workable in hours 1 to 7, p = 0.875; calendar 13.714 h, vessel cost 17142.86, downtime 1371.43, total 18514.29. With alpha 0.8 the CTV Hs limit is 1.2 m and p = 3 / 8 = 0.375. For a 2 h task the CTV has 2 usable windows (50.000 % of hours) and the SOV 1 (87.500 %) [H].</p>
+<table><thead><tr><th>Start [h]</th><th>Duration [h]</th><th>At least 9 h</th></tr></thead><tbody><tr><td>0.0</td><td>6.0</td><td>no</td></tr><tr><td>9.0</td><td>12.0</td><td>yes</td></tr><tr><td>24.0</td><td>3.0</td><td>no</td></tr><tr><td>30.0</td><td>6.0</td><td>no</td></tr></tbody></table>
+<p class="caption">Table 4. Windows of the worked series from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/weather_window/</code> asserts window spans, missing readings, equality at the limit, forecast trimming and steps, and the O&amp;M costs by hand; <code>test_forecast_window.py</code> now also refuses boolean, text and empty forecast samples. <code>tests/reporting/test_weather_window_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic; no measured operation log or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Vessel</th><th>Workability [%]</th><th>Calendar [h]</th><th>Standby [h]</th><th>Vessel cost</th><th>Downtime cost</th><th>Total cost</th></tr></thead><tbody><tr><td>CTV</td><td>50.000</td><td>24.000</td><td>12.000</td><td>3000.00</td><td>2400.00</td><td>5400.00</td></tr><tr><td>SOV</td><td>87.500</td><td>13.714</td><td>1.714</td><td>17142.86</td><td>1371.43</td><td>18514.29</td></tr></tbody></table>
+<p class="caption">Table 5. O&amp;M trade-off for a 12 h task, cheapest first.</p>
+<table><thead><tr><th>Hs limit [m]</th><th>Calm hours [%]</th><th>Workability [%]</th><th>Longest window [h]</th><th>Screen</th></tr></thead><tbody><tr><td>1.0</td><td>33.333</td><td>0.000</td><td>6.0</td><td>fail</td></tr><tr><td>1.2</td><td>50.000</td><td>0.000</td><td>6.0</td><td>fail</td></tr><tr><td>1.4</td><td>66.667</td><td>0.000</td><td>6.0</td><td>fail</td></tr><tr><td>1.5</td><td>75.000</td><td>33.333</td><td>12.0</td><td>pass</td></tr><tr><td>2.0</td><td>83.333</td><td>58.333</td><td>21.0</td><td>pass</td></tr><tr><td>2.5</td><td>91.667</td><td>75.000</td><td>27.0</td><td>pass</td></tr></tbody></table>
+<p class="caption">Table 6. Hs-limit sweep of the worked series, required duration 9 h.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>assess_forecast_window</code> converted each sample with <code>float()</code> before the <code>window_spans</code> reading check (#6414): True and "1.0" became calm hours, and None raised TypeError although the docstring promises ValueError. Samples now pass the reading check [S, T].</li>
+<li><b>F2, open.</b> <code>assess_weather_window</code> accepts a boolean <code>required_workability_pct</code> (True is read as 1 %) [S].</li>
+<li><b>F3, open.</b> The result carries the label "DNV-OS-H101 / Noble Denton 0027 (weather windows)" and the workflow docstring lists DNV-ST-N001, DNV-RP-H103 and API RP 2MET, but no clause of any of them is implemented or cited with a clause number; the screen is a persistence count [S].</li>
+<li><b>F4, open.</b> <code>om_tradeoff</code> calendar time task / p ignores persistence; for a task that cannot be split the window columns, not the cost, show whether it fits [S].</li>
+<li><b>F5, open.</b> <code>mean_window_hours</code>, <code>p10_window_hours</code> and <code>p90_window_hours</code> are the rounded values of the persistence helper; decisions use unrounded durations [S].</li>
+<li><b>F6, open.</b> <code>router</code> writes its summary JSON to <code>results/weather_window</code> relative to the configuration folder or the working directory when none is given [S].</li>
+<li>NOT_EVALUATED: operational limit setting, alpha factors, forecast uncertainty, planned operation period and contingency time, wave period and direction limits in the persistence screen, and any code acceptance of an operation.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 is recommended to use the shared validator, as the other inputs do. F3 needs the clause references from the held editions before the label is kept in a result. A planned operation period with contingency, and the alpha factor applied inside the persistence screen, would bring the screen closer to the marine operations method; both need a cited source first.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, hand-calculated worked example (persistence screen, forecast window and O&amp;M vessel trade-off) and an Hs-limit sweep. assess_forecast_window converted each forecast sample with float(), so True and the text &quot;1.0&quot; became calm hours and None raised TypeError; samples now pass the window_spans reading check (#6414) and a non-number raises ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/weather_window/docs/agent-pack.md">Weather window knowledge pack</a>.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/weather_window/__init__.py</code>; SHA-256: <code>6df9ebdb62e78f4e029d3e26eef311a00935441c5656bfe4740fe62f53693a5e</code></li><li><code>src/digitalmodel/weather_window/workflow.py</code>; SHA-256: <code>e548ab95f95fe84526246b931e476df98b9bd14a6e59c0bdb1cab5b465d14bab</code></li><li><code>src/digitalmodel/weather_window/forecast.py</code>; SHA-256: <code>c3c7d8638ac4b481628f4209ef62d7424d200adb4b0b228c0dc85d7419c0dada</code></li><li><code>src/digitalmodel/weather_window/om_workability.py</code>; SHA-256: <code>3fa80612736d4c10fc25acf13a003d18327c57f1ca76d0a02e6dff6cd79307ef</code></li><li><code>src/digitalmodel/weather_window/docs/agent-pack.md</code>; SHA-256: <code>ff645f70ff98d219788453eb09a33eba2890c68e68101165f609936ecf83d7c6</code></li><li><code>src/digitalmodel/orcaflex/weather_window.py</code>; SHA-256: <code>4126eea5ef1ddd30ae5327b46bd5bb3768e53670ee33ecef7652f7647985e221</code></li><li><code>src/digitalmodel/common/limits.py</code>; SHA-256: <code>e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db</code></li><li><code>scripts/reports/build_weather_window_module_report.py</code>; SHA-256: <code>0b5ba7a0ba6341da9b2ae45d65ece061d2590a793366cf16dd8638434bc42d01</code></li><li><code>tests/reporting/test_weather_window_module_report.py</code>; SHA-256: <code>2b89dd934f70ddc8a3fcc7b3979faa58f2fba91bc7b81ae8a344b6e8ee5beb20</code></li><li><code>tests/weather_window/test_forecast_window.py</code>; SHA-256: <code>20e8ef15f9091d6350158294af3eec948a49cf6091c762ed1b3a3398f95bc568</code></li><li><code>tests/weather_window/test_workability.py</code>; SHA-256: <code>f480742252d6ea70692d3c40dac68d1384d6f1b41a2a77c323d9969a4f649f2b</code></li><li><code>tests/weather_window/test_om_workability.py</code>; SHA-256: <code>2a13688ebc9f03ab1162378623ad0ff7cf386ee64c9965a00f0b104c016599f0</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"forecast_first_viable_window_start": "2026-01-01T09:00:00", "hs_limit_sweep": [{"calm_hours_pct": 33.333333333333336, "hs_limit_m": 1.0, "longest_window_hours": 6.0, "screening_status": "fail", "workability_pct": 0.0}, {"calm_hours_pct": 50.0, "hs_limit_m": 1.2, "longest_window_hours": 6.0, "screening_status": "fail", "workability_pct": 0.0}, {"calm_hours_pct": 66.66666666666667, "hs_limit_m": 1.4, "longest_window_hours": 6.0, "screening_status": "fail", "workability_pct": 0.0}, {"calm_hours_pct": 75.0, "hs_limit_m": 1.5, "longest_window_hours": 12.0, "screening_status": "pass", "workability_pct": 33.333333333333336}, {"calm_hours_pct": 83.33333333333333, "hs_limit_m": 2.0, "longest_window_hours": 21.0, "screening_status": "pass", "workability_pct": 58.333333333333336}, {"calm_hours_pct": 91.66666666666667, "hs_limit_m": 2.5, "longest_window_hours": 27.0, "screening_status": "pass", "workability_pct": 75.0}], "inputs": {"forecast_start": "2026-01-01T00:00:00", "hs_limit_m": 1.5, "hs_m": [1.0, 1.2, 2.0, 1.4, 1.5, 1.3, 1.1, 2.5, 0.9, -99.0, 1.0, 1.0], "om": {"alpha": 0.8, "downtime_cost_per_hour": 100.0, "hs_m": [1.0, 1.2, 1.6, 2.0, 2.5, 1.4, 1.0, 3.5], "step_hours": 1.0, "task_hours": 12.0, "tp_s": [7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0], "vessels": [{"day_rate": 3000.0, "hs_max_m": 1.5, "vessel": "CTV", "wind_max_ms": 12.0}, {"day_rate": 30000.0, "hs_max_m": 3.0, "vessel": "SOV", "wind_max_ms": 15.0}], "wind_speed_ms": [8.0, 9.0, 10.0, 12.0, 14.0, 9.0, 8.0, 20.0], "window_task_hours": 2.0}, "required_duration_hours": 9.0, "required_workability_pct": 50.0, "sweep_hs_limit_m": [1.0, 1.2, 1.4, 1.5, 2.0, 2.5], "time_step_hours": 3.0}, "om_ctv_alpha_workability": 0.375, "om_tradeoff": [{"calendar_hours": 24.0, "downtime_cost": 2400.0, "feasible": true, "standby_hours": 12.0, "total_cost": 5400.0, "vessel": "CTV", "vessel_cost": 3000.0, "workability_pct": 50.0}, {"calendar_hours": 13.714285714285714, "downtime_cost": 1371.4285714285713, "feasible": true, "standby_hours": 1.7142857142857135, "total_cost": 18514.285714285714, "vessel": "SOV", "vessel_cost": 17142.85714285714, "workability_pct": 87.5}], "om_windows": [{"usable_window_count": 2, "usable_window_pct": 50.0, "vessel": "CTV", "windows_hours": [2.0, 2.0]}, {"usable_window_count": 1, "usable_window_pct": 87.5, "vessel": "SOV", "windows_hours": [7.0]}], "screen": {"calm_hours_pct": 75.0, "longest_window_hours": 12.0, "mean_window_hours": 6.8, "num_viable_windows": 1, "num_windows": 4, "record_hours": 36.0, "screening_status": "pass", "windows": [{"duration_hours": 6.0, "start_hours": 0.0}, {"duration_hours": 12.0, "start_hours": 9.0}, {"duration_hours": 3.0, "start_hours": 24.0}, {"duration_hours": 6.0, "start_hours": 30.0}], "workability_pct": 33.333333333333336}, "screen_with_target_status": "fail"}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, hand-calculated worked example (persistence screen, forecast window and O\u0026M vessel trade-off) and an Hs-limit sweep. assess_forecast_window converted each forecast sample with float(), so True and the text \"1.0\" became calm hours and None raised TypeError; samples now pass the window_spans reading check (#6414) and a non-number raises ValueError.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

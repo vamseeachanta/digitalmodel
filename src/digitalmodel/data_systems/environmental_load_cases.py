@@ -1,0 +1,405 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Environmental load-case matrix: cited return-period and combination rules.
+
+Rules come from ``data/environmental_load_cases`` (``data.json``, ``schema.json``
+and ``sources.yml``); every row names a citation with its clause locator. The
+first source is ISO/DIS 19901-7 (ISO TC 67/SC 7, draft dated 2004-02-13):
+
+* return periods for the ULS design event: permanent mooring 100 years
+  (6.4.2.2.1); mobile mooring at least 5 years away from other installations
+  (6.4.2.3.1) and at least 10 years within their mooring footprint (6.4.2.3.2);
+* three event types for a return period (A.6.4.2.2): governing waves with
+  associated wind and current, governing wind with associated waves and
+  current, governing current with associated waves and wind.
+
+The generator expands caller-supplied metocean magnitudes over headings and
+relative-direction alignments into solver-neutral case specs (plain mappings,
+written as YAML). It does not derive metocean values, associated conditions or
+direction offsets: those are caller inputs and are reported as such.
+
+Conventions: directions in degrees, wrapped to [0, 360); the heading is the
+wave direction for every event type, and the wind and current directions are
+the heading plus their alignment offsets. The direction convention (coming
+from or going to) is the caller's and is carried unchanged.
+
+:func:`to_case_specs` puts each load case into a solver-neutral case spec of
+``digitalmodel.parametrics.case_spec`` (#7287), whose OrcaFlex bridge then
+builds a modular-generator spec. The wave goes in as ``hs_m``, ``tp_s`` and
+``heading_deg``; the wind as ``speed_m_s`` and ``heading_deg``; the current
+speed as ``surface_speed_m_s`` (the load case gives one current speed, taken
+as the surface value of the caller's profile) and ``heading_deg``.
+
+:func:`regional_events` takes the governing extremes from a region of
+``data/regional_metocean`` (first regions: API Bulletin 2INT-MET (2007)
+Western and West-Central Gulf of Mexico, Tables 4.5.1-1A and 4.5.2-1A): Hs
+and Tp, the 1-hour mean wind at 10 m and the surface current. The associated
+(non-governing) values stay caller inputs: those tables list independent
+extremes only. A water depth outside a table's listed range is refused as
+``not established``. Passing its ``metocean`` block to :func:`generate_cases`
+records the citation and locator in each case's provenance.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+from hashlib import sha256
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
+
+from digitalmodel.data_systems.regional_metocean import (
+    NOT_ESTABLISHED,
+    RegionalMetocean,
+    extreme_values,
+    load_regional_metocean,
+)
+from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
+
+DEFAULT_DIRECTORY = (
+    Path(__file__).resolve().parents[3] / "data" / "environmental_load_cases"
+)
+COMPONENTS = ("wave", "wind", "current")
+MAGNITUDES = {"wave": ("hs_m", "tp_s"), "wind": ("speed_m_s",),
+              "current": ("speed_m_s",)}
+
+
+class RuleValidationError(ValueError):
+    """Indicate invalid rule data, schema or citation references."""
+
+
+def load_rules(directory: str | Path | None = None) -> dict[str, Any]:
+    """Load and validate the rule dataset; return rows plus their citations.
+
+    Raises:
+        RuleValidationError: schema violation, unknown citation, duplicate id
+            or a direction-count row with minimum above maximum.
+    """
+    root = Path(directory) if directory is not None else DEFAULT_DIRECTORY
+    document = json.loads((root / "data.json").read_text(encoding="utf-8"))
+    schema = json.loads((root / "schema.json").read_text(encoding="utf-8"))
+    sources = yaml.safe_load((root / "sources.yml").read_text(encoding="utf-8"))
+    try:
+        Draft202012Validator(schema).validate(document)
+        citation_schema = {"$defs": schema["$defs"], "$ref": "#/$defs/citation"}
+        citations = sources["citations"]
+        for key, citation in citations.items():
+            Draft202012Validator(citation_schema).validate(citation)
+    except (ValidationError, KeyError, TypeError) as exc:
+        raise RuleValidationError(f"rule data invalid: {exc}") from exc
+    ids: set[str] = set()
+    for table in ("return_period_rules", "combination_rules", "direction_count_rules"):
+        for row in document[table]:
+            if row["id"] in ids:
+                raise RuleValidationError(f"duplicate rule id {row['id']}")
+            ids.add(row["id"])
+            if row["citation_id"] not in citations:
+                raise RuleValidationError(
+                    f"{row['id']}: unknown citation {row['citation_id']}")
+    for row in document["direction_count_rules"]:
+        if row["minimum"] > row["maximum"]:
+            raise RuleValidationError(f"{row['id']}: minimum above maximum")
+    for row in document["combination_rules"]:
+        if row["governing"] in row["associated"]:
+            raise RuleValidationError(f"{row['id']}: governing is also associated")
+    return {**document, "citations": citations}
+
+
+def check_return_period(rule_id: str, years: int, rules: Mapping[str, Any]) -> dict:
+    """Compare a design-event return period with one cited rule.
+
+    Status is ``meets`` or, by comparator, ``below_limit`` (at_least),
+    ``differs`` (equal) or ``not_above`` (above).
+    """
+    rows = {row["id"]: row for row in rules["return_period_rules"]}
+    if rule_id not in rows:
+        raise ValueError(f"unknown return-period rule {rule_id}")
+    if isinstance(years, bool) or not isinstance(years, int) or years < 1:
+        raise ValueError("return_period_years: expected a positive integer")
+    row = rows[rule_id]
+    limit, comparator = row["return_period_years"], row["comparator"]
+    if comparator == "at_least":
+        status = "meets" if years >= limit else "below_limit"
+    elif comparator == "equal":
+        status = "meets" if years == limit else "differs"
+    else:
+        status = "meets" if years > limit else "not_above"
+    return {"rule": rule_id, "status": status, "return_period_years": years,
+            "limit_years": limit, "comparator": comparator,
+            "clause": rules["citations"][row["citation_id"]]["clause"]}
+
+
+def _magnitude(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name}: expected a number")
+    value = float(value)
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"{name}: expected a finite non-negative number")
+    return value
+
+
+def _direction(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name}: expected a number")
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{name}: expected a finite number")
+    wrapped = math.fmod(value, 360.0)
+    wrapped = wrapped + 360.0 if wrapped < 0.0 else wrapped
+    return 0.0 if wrapped == 0.0 else wrapped
+
+
+def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, float]:
+    if name not in events or level not in events[name]:
+        raise ValueError(f"events: missing {name} {level} values")
+    data = events[name][level]
+    return {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
+            for key in MAGNITUDES[name]}
+
+
+# Load-case magnitude <- regional_metocean extreme key, per component.
+_REGIONAL_KEYS = {
+    "wave": {"hs_m": "hs_m", "tp_s": "tp_s"},
+    "wind": {"speed_m_s": "wind_1h_10m_m_s"},
+    "current": {"speed_m_s": "surface_current_m_s"},
+}
+
+
+def regional_events(
+    region_id: str,
+    return_period_years: int,
+    *,
+    water_depth_m: float,
+    associated: Mapping[str, Mapping[str, float]],
+    catalogue: RegionalMetocean | None = None,
+) -> dict[str, Any]:
+    """Events for :func:`generate_cases` with extremes from a cited region.
+
+    Args:
+        region_id: Region id in ``data/regional_metocean/data.json``.
+        return_period_years: A listed return period (no interpolation).
+        water_depth_m: Site water depth (m), caller input; refused where a
+            component's table does not apply.
+        associated: Caller's associated values, ``{"wave": {"hs_m", "tp_s"},
+            "wind": {"speed_m_s"}, "current": {"speed_m_s"}}``.
+        catalogue: From ``load_regional_metocean`` (loaded if omitted).
+
+    Returns:
+        ``events`` (extreme and associated per component) and ``metocean``,
+        the provenance block for :func:`generate_cases`.
+    """
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    depth = _magnitude(water_depth_m, "water_depth_m")
+    values = extreme_values(catalogue, region_id, return_period_years)
+    region = catalogue.regions[region_id]
+    for name in COMPONENTS:
+        minimum = region["applicability"][f"{name}_min_water_depth_m"]
+        if depth < minimum:
+            raise ValueError(
+                f"{NOT_ESTABLISHED}: {region['locator']} lists {name} values for water "
+                f"depth >= {minimum:g} m only, not {depth:g} m")
+    if not isinstance(associated, Mapping):
+        raise ValueError("associated: expected a mapping of wave, wind and current")
+    events = {}
+    for name, keys in _REGIONAL_KEYS.items():
+        if not isinstance(associated.get(name), Mapping):
+            raise ValueError(f"associated: missing {name} values")
+        events[name] = {
+            "extreme": {key: float(values[source]["value"]) for key, source in keys.items()},
+            "associated": _component({name: {"associated": associated[name]}}, name,
+                                     "associated"),
+        }
+    first = next(iter(values.values()))
+    metocean = {
+        "region": region_id,
+        "return_period_years": return_period_years,
+        "water_depth_m": depth,
+        "citation": first["citation"],
+        "locator": first["locator"],
+        "basis": region["basis"],
+        "wind_averaging": "1-hour mean at 10 m (wind_1h_10m_m_s)",
+        "extreme_status": "cited",
+        "associated_status": "caller-supplied",
+    }
+    return {"events": events, "metocean": metocean}
+
+
+def generate_cases(
+    *,
+    rules: Mapping[str, Any],
+    rule_id: str,
+    return_period_years: int,
+    events: Mapping[str, Any],
+    headings: Sequence[float],
+    alignments: Mapping[str, Mapping[str, float]],
+    basis_id: str,
+    metocean: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Expand cited combination rules into solver-neutral case specs.
+
+    Order: combination rule (data order), then heading, then alignment.
+
+    Args:
+        rules: Output of :func:`load_rules`.
+        rule_id: Return-period rule the design event is checked against; a
+            period that does not meet it is refused, naming the clause.
+        return_period_years: Return period of the governing component.
+        events: ``{component: {"extreme": {...}, "associated": {...}}}`` for
+            wave (``hs_m``, ``tp_s``), wind and current (``speed_m_s``).
+        headings: Wave directions in degrees; duplicates after wrapping refused.
+        alignments: ``{label: {"wind_deg": offset, "current_deg": offset}}``
+            relative to the heading; caller inputs, not cited values.
+        basis_id: Caller's basis label carried into every case.
+        metocean: The ``metocean`` block of :func:`regional_events` when the
+            extremes come from a cited region; its return period must match.
+    """
+    check = check_return_period(rule_id, return_period_years, rules)
+    if check["status"] != "meets":
+        raise ValueError(
+            f"return period {return_period_years} years does not meet rule "
+            f"{rule_id} ({check['comparator']} {check['limit_years']} years, "
+            f"clause {check['clause']})")
+    if not isinstance(basis_id, str) or not basis_id.strip():
+        raise ValueError("basis_id: expected a nonempty label")
+    if metocean is not None and (not isinstance(metocean, Mapping)
+                                 or metocean.get("return_period_years") != return_period_years
+                                 or metocean.get("extreme_status") != "cited"):
+        raise ValueError("metocean: expected the regional_events block for this return period")
+    extreme = {name: _component(events, name, "extreme") for name in COMPONENTS}
+    associated = {name: _component(events, name, "associated") for name in COMPONENTS}
+    if isinstance(headings, (str, bytes)) or not headings:
+        raise ValueError("headings: expected a nonempty sequence")
+    directions = [_direction(h, "headings") for h in headings]
+    if len(set(directions)) != len(directions):
+        raise ValueError("headings: duplicate values after wrapping")
+    if not isinstance(alignments, Mapping) or not alignments:
+        raise ValueError("alignments: expected a nonempty mapping")
+    offsets = {}
+    for label, offset in alignments.items():
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("alignments: labels must be nonempty strings")
+        if not isinstance(offset, Mapping) or set(offset) != {"wind_deg", "current_deg"}:
+            raise ValueError(f"alignments.{label}: expected wind_deg and current_deg")
+        offsets[label] = {key: _direction(value, f"alignments.{label}.{key}")
+                          for key, value in offset.items()}
+
+    def provenance(citation: Mapping[str, Any]) -> dict[str, Any]:
+        block = {
+            "combination_basis": (f"{citation['designation']} "
+                                  f"({citation['date']}) {citation['clause']}"),
+            "return_period_check": check,
+            "metocean_status": ("extremes cited; associated caller-supplied"
+                                if metocean is not None else "caller-supplied"),
+            "alignment_status": "caller-supplied",
+        }
+        if metocean is not None:
+            block["metocean"] = copy.deepcopy(dict(metocean))
+        return block
+
+    cases = []
+    for rule in rules["combination_rules"]:
+        citation = rules["citations"][rule["citation_id"]]
+        for heading in directions:
+            for label, offset in offsets.items():
+                environment = {}
+                for name in COMPONENTS:
+                    values = extreme[name] if name == rule["governing"] else associated[name]
+                    shift = 0.0 if name == "wave" else offset[f"{name}_deg"]
+                    environment[name] = {**values,
+                                         "direction_deg": _direction(heading + shift, name)}
+                load_case = {"return_period_years": return_period_years,
+                             "governing": rule["governing"], "heading_deg": heading,
+                             "alignment": label, "combination_rule": rule["id"]}
+                payload = json.dumps([basis_id, load_case, environment],
+                                     sort_keys=True, separators=(",", ":"))
+                cases.append({
+                    "case_id": "elc-" + sha256(payload.encode("utf-8")).hexdigest()[:16],
+                    "basis_id": basis_id,
+                    "load_case": load_case,
+                    "environment": environment,
+                    "provenance": provenance(citation),
+                })
+    return cases
+
+
+def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
+    """Write one YAML case spec per case, named by case id; return the paths."""
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for case in cases:
+        path = root / f"{case['case_id']}.yml"
+        path.write_text(yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False),
+                        encoding="utf-8")
+        paths.append(path)
+    return paths
+
+
+# Neutral case-spec keys each component fills, from the load case's keys.
+_SPEC_KEYS = {
+    "wave": {"hs_m": "hs_m", "tp_s": "tp_s", "heading_deg": "direction_deg"},
+    "wind": {"speed_m_s": "speed_m_s", "heading_deg": "direction_deg"},
+    "current": {"surface_speed_m_s": "speed_m_s", "heading_deg": "direction_deg"},
+}
+# Keys of a base wave that would give a second height or period.
+_WAVE_CLASH = ("height_m", "period_s", "tz_s")
+
+
+def to_case_specs(
+    load_cases: Sequence[Mapping[str, Any]], base: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Put each load case into a copy of a solver-neutral base case spec.
+
+    The base gives the structure, line types, soil, analysis and the parts of
+    the environment the load case does not: water depth, seabed, the wave
+    ``theory`` (required; Hs and Tp suit a spectral theory) and its other
+    parameters, and the current ``profile``. A base value the load case would
+    set (the keys of ``_SPEC_KEYS``, a second wave height or period, or a
+    ``load_case`` key) is refused, not overwritten.
+
+    Each spec gets ``case_id`` = base id + load-case id, ``parameters`` naming
+    the load case, and the load case's keys and provenance under
+    ``load_case``.
+
+    Raises:
+        CaseSpecError: invalid base or a base value the load case would set.
+        ValueError: no load cases.
+    """
+    validate_case_spec(base)
+    if isinstance(load_cases, (str, bytes)) or not load_cases:
+        raise ValueError("load_cases: expected a nonempty sequence")
+    environment = base["environment"]
+    wave = environment.get("wave", {})
+    if not isinstance(wave, Mapping) or not str(wave.get("theory", "")).strip():
+        raise CaseSpecError("environment.wave.theory: the base must name the wave theory")
+    for name, keys in _SPEC_KEYS.items():
+        section = environment.get(name, {})
+        if not isinstance(section, Mapping):
+            raise CaseSpecError(f"environment.{name}: expected a mapping")
+        clash = [k for k in (*keys, *(_WAVE_CLASH if name == "wave" else ())) if k in section]
+        if clash:
+            raise CaseSpecError(f"environment.{name}.{clash[0]}: set by the load case; "
+                                "remove it from the base")
+    specs = []
+    for case in load_cases:
+        clash = sorted(set(case["load_case"]) & set(base["load_case"]))
+        if clash or "provenance" in base["load_case"]:
+            key = clash[0] if clash else "provenance"
+            raise CaseSpecError(f"load_case.{key}: set by the load case; remove it from the base")
+        spec = copy.deepcopy(dict(base))
+        for name, keys in _SPEC_KEYS.items():
+            values = case["environment"][name]
+            section = spec["environment"].setdefault(name, {})
+            section.update({key: values[source] for key, source in keys.items()})
+        spec["load_case"].update(copy.deepcopy(dict(case["load_case"])))
+        spec["load_case"]["provenance"] = copy.deepcopy(case["provenance"])
+        spec["case_id"] = f"{base['case_id']}-{case['case_id']}"
+        spec["parameters"] = {"environmental_load_case": case["case_id"]}
+        validate_case_spec(spec)
+        specs.append(spec)
+    return specs
