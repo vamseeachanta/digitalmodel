@@ -24,8 +24,8 @@ Case format (see cases.yaml for the full description):
   example a bound method) of a built object; ``{item: KEY, of: SPEC}`` is
   ``SPEC[KEY]`` (an entry of the wind code-value register); ``{array: [...]}`` is a numpy array;
   ``{linspace: [start, stop, num]}`` is ``numpy.linspace``; ``{int64: n}`` is
-  ``numpy.int64(n)`` and ``{int_array: [...]}`` an int64 array, for the NumPy
-  integer cases. YAML ``.nan`` is a NaN.
+  ``numpy.int64(n)``, ``{int_array: [...]}`` an int64 array and
+  ``{int32_array: [...]}`` an int32 array, for the NumPy integer cases. YAML ``.nan`` is a NaN.
 * ``adapter``: name of an adapter below, for cases whose inputs need more than
   one call (a spectrum built, then reduced to periods). It prepares ``inputs``,
   calls the generator named in ``function`` and reduces the result to a dict of
@@ -93,6 +93,8 @@ def _build(value: Any) -> Any:
             return np.int64(value["int64"])
         if "int_array" in value:
             return np.asarray(value["int_array"], dtype=np.int64)
+        if "int32_array" in value:
+            return np.asarray(value["int32_array"], dtype=np.int32)
         return {k: _build(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_build(v) for v in value]
