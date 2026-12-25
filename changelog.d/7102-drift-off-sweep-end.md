@@ -1,1 +1,1 @@
-- `drift_off.watch_circle_limit` no longer names a governing limit when the offset sweep reaches none, and `drift_off_screen` records the watch circle basis as `sweep_end` or `limit`. This is fix F16 of the drilling_riser module report, revision H (part of #7102).
+- `drift_off.watch_circle_limit` no longer names a governing limit when the 0 to 20 % offset sweep reaches none; `drift_off_screen` records the watch circle basis as `sweep_end` (a lower bound) or `limit`. Fix F16 of the drilling_riser module report, revision H (part of #7102).
