@@ -234,6 +234,70 @@ def _orcawave_spectrum(inp: dict) -> Callable[[], Any]:
     return lambda: getattr(ow, kind)(*args)
 
 
+_STATISTICS_UNITS = {
+    "kind": "-", "start": "-", "step_hours": "h", "values": "m", "field": "-", "parameter": "-",
+    "thresholds": "m", "years": "-", "maxima": "m", "first_year": "-", "last_year": "-",
+    "peaks": "-", "threshold": "m", "return_periods": "yr", "distribution": "-",
+    "declustering": "-",
+}
+
+
+def _reduce_statistics(inp: dict, result: Any) -> dict:
+    """Flatten {T: level} to T<T>, and {threshold: {year: hours}} to below_<thr>_<year>."""
+    out = {}
+    for key, value in result.items():
+        if isinstance(value, dict):
+            out.update({f"below_{key:g}_{year}": hours for year, hours in value.items()})
+        else:
+            out[f"T{key:g}"] = value
+    return out
+
+
+@adapter("metocean_statistics", _STATISTICS_UNITS, _reduce_statistics,
+         "digitalmodel.data_systems.metocean_statistics:{kind}")
+def _metocean_statistics(inp: dict) -> Callable[[], Any]:
+    """Build dated records or a dated series, then call a data_systems.metocean_statistics adapter.
+
+    ``hours_below_threshold``: records every ``step_hours`` from ``start`` carry
+    ``values`` under ``field`` (default ``hs``); ``parameter`` defaults to ``field``.
+    ``annual_maxima_return_levels``: one series of two samples a year (1 Jan: 0,
+    1 Jul: the year's maximum) for ``years`` and ``maxima``.
+    ``pot_return_levels``: a daily series of zeros from 1 Jan ``first_year`` to
+    31 Dec ``last_year``, with ``peaks`` ([date, value]) set.
+    """
+    from datetime import datetime, timedelta
+
+    import pandas as pd
+
+    from digitalmodel.data_systems import metocean_statistics as ms
+
+    kind = inp["kind"]
+    func = getattr(ms, kind)
+    if kind == "hours_below_threshold":
+        start, step = datetime.fromisoformat(inp["start"]), timedelta(hours=inp["step_hours"])
+        field = inp.get("field", "hs")
+        records = [{"timestamp": start + i * step, field: _build(v)}
+                   for i, v in enumerate(inp["values"])]
+        kwargs = {"parameter": inp.get("parameter", field),
+                  "thresholds": _build(inp["thresholds"])}
+        return lambda: func(records, **kwargs)
+    periods = _build(inp["return_periods"])
+    if kind == "annual_maxima_return_levels":
+        index, values = [], []
+        for year, peak in zip(inp["years"], inp["maxima"]):
+            index += [pd.Timestamp(year, 1, 1), pd.Timestamp(year, 7, 1)]
+            values += [0.0, _build(peak)]
+        series = pd.Series(values, index=pd.DatetimeIndex(index), dtype=float)
+        return lambda: func(series, periods, distribution=inp["distribution"])
+    index = pd.date_range(f"{inp['first_year']}-01-01", f"{inp['last_year']}-12-31", freq="D")
+    series = pd.Series(0.0, index=index)
+    for date, value in inp["peaks"]:
+        series[pd.Timestamp(date)] = value
+    threshold = _build(inp["threshold"])
+    return lambda: func(series, threshold, periods, distribution=inp["distribution"],
+                        declustering=inp.get("declustering", "48h"))
+
+
 def _run_adapter(case: dict) -> dict:
     generate, reduce, _ = ADAPTERS[case["adapter"]]
     inputs = dict(case["inputs"])
