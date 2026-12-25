@@ -61,11 +61,17 @@ def _expected(row_id):
     else:
         length = sum(r[1] for r in line["LineType, Length, TargetSegmentLength"])
     vessel = _model(folder, "06_vessels.yml")["Vessels"][0]
-    stinger = {"radius_m": None, "curved_length_m": None, "straight_length_m": None}
-    if vessel.get("SupportGeometrySpecification") == "Simple":
-        (straight, _), (curved, radius) = vessel[
-            "SupportPathSectionLength, SupportPathSectionBendRadius"]
-        stinger = {"radius_m": radius, "curved_length_m": curved, "straight_length_m": straight}
+    stinger = _simple_support_path(vessel)
+    if stinger is None:
+        # A hinged stinger is a 6D buoy that carries the pipe's supports (E02, E03).
+        buoys = _model(folder, "08_buoys.yml")["6DBuoys"] if (
+            EXAMPLES / folder / "includes" / "08_buoys.yml").exists() else []
+        paths = [_simple_support_path(b) for b in buoys if "Pipe" in b.get("SupportedLine", [])]
+        paths = [p for p in paths if p is not None]
+        assert len(paths) <= 1
+        stinger = paths[0] if paths else None
+    if stinger is None:
+        stinger = {"radius_m": None, "curved_length_m": None, "straight_length_m": None}
     tension = None
     if winch:
         stages = _named(_model(folder, "12_winches.yml")["Winches"], winch)["StageMode, StageValue"]
@@ -94,6 +100,25 @@ def _expected(row_id):
             "current_reference_speed_m_s": env["RefCurrentSpeed"],
             "current_direction_deg": env["RefCurrentDirection"]},
     }
+
+
+def _simple_support_path(obj):
+    """Straight and curved lengths and bend radius of a simple support path.
+
+    The path is a list of (section length, bend radius) pairs; a radius of
+    Infinity is straight. ``None`` when the supports are given explicitly
+    (positions on frame lines, E03), because no radius is stated there.
+    """
+    if obj.get("SupportGeometrySpecification") != "Simple":
+        return None
+    sections = obj["SupportPathSectionLength, SupportPathSectionBendRadius"]
+    def is_straight(radius):  # the YAML holds the text "Infinity"
+        return str(radius) in {"Infinity", "inf"}
+    straight = float(sum(length for length, radius in sections if is_straight(radius)))
+    curved = [(length, radius) for length, radius in sections if not is_straight(radius)]
+    assert len(curved) == 1, "one curved section per catalogue row"
+    (length, radius), = curved
+    return {"radius_m": radius, "curved_length_m": length, "straight_length_m": straight}
 
 
 def _assert_close(actual, expected, where=""):
@@ -129,6 +154,10 @@ def test_spot_values(rows):
     assert e01["tensioner_set_tension_n"] is None
     assert e01["line_length_m"] == 595.0  # 120 + 205 + 50 + 220
     assert rows["e02-hinged-stinger-piggyback"]["tensioner_set_tension_n"] == 240_000.0
+    # E02 08_buoys.yml, "Stinger Buoy": one 50 m support-path section, bend radius 124 m.
+    assert rows["e02-hinged-stinger-piggyback"]["stinger"] == {
+        "straight_length_m": 0.0, "curved_length_m": 50.0, "radius_m": 124.0}
+    assert rows["e03-detailed-hinged-stinger"]["stinger"]["radius_m"] is None
     assert rows["e03-detailed-hinged-stinger"]["tensioner_set_tension_n"] == 150_000.0
     assert rows["e02-hinged-stinger-piggyback"]["pipe"]["outer_diameter_m"] == 0.3
 
