@@ -1,0 +1,1 @@
+- `solvers.pynite.solve_frame_mesh` takes the CalculiX chain's mesh input ((n, 3) nodes, "Line 2"/"Line 3" groups, zero-based node sets) and returns displacements keyed by INP node number and reaction totals per support set in the `CalculiXResultParser` layout (#4180).

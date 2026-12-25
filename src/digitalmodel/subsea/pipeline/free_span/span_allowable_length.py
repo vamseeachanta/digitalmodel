@@ -36,7 +36,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-from .models import BoundaryConditionF105, PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import (
     _C1,
     _EULER_FACTORS,
@@ -95,6 +95,18 @@ class SpanLimits:
             self.cross_flow_m: CRITERION_CROSS_FLOW,
             self.in_line_m: CRITERION_IN_LINE,
         }[self.allowable_m]
+
+
+def _in_line_demand(inp: PipeSpanInput, velocity: float) -> float:
+    """(Uc + Uw) / (VR_onset_IL D) [Hz], before the (1 - (L/D)/250) factor (Sec. 2.3.3)."""
+    return velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * hydrodynamic_diameter(inp))
+
+
+def _cross_flow_demand(inp: PipeSpanInput, velocity: float) -> float:
+    """(Uc + Uw) / (VR_onset_CF D) [Hz] (Sec. 2.3.4)."""
+    from .span_onset_screening import _cf_onset_velocity
+
+    return velocity / (_cf_onset_velocity(inp) * hydrodynamic_diameter(inp))
 
 
 # Ratio between successive lengths of the march in ``_first_violation``.
@@ -231,9 +243,10 @@ class SpanAllowableLength:
         A_bore = math.pi / 4.0 * id_m**2
         m_pipe = inp.steel_density_kgm3 * A_steel
         m_content = inp.content_density_kgm3 * A_bore
-        Ca = _added_mass_coefficient(inp.seabed_gap_m / inp.od_m)
-        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * inp.od_m**2
-        return m_pipe + m_content + m_added
+        d_h = hydrodynamic_diameter(inp)
+        Ca = _added_mass_coefficient(inp.seabed_gap_m / d_h)
+        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * d_h**2
+        return m_pipe + m_content + inp.coating_mass_kgm + m_added
 
     # ------------------------------------------------------------------
     # Allowable span limits
@@ -265,7 +278,7 @@ class SpanAllowableLength:
         velocity = self._flow_velocity()
         if velocity <= 0.0:
             return math.inf
-        demand = velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * inp.od_m)
+        demand = _in_line_demand(inp, velocity)
         ld_limit = _LD_DIVISOR * inp.od_m
 
         def margin(length: float) -> float:
@@ -275,13 +288,11 @@ class SpanAllowableLength:
 
     def _L_max_cross_flow(self) -> float:
         """Span limit of the cross-flow screen, Sec. 2.3.4 [m]."""
-        from .span_onset_screening import _cf_onset_velocity
-
         inp = self._inp
         velocity = self._flow_velocity()
         if velocity <= 0.0:
             return math.inf
-        demand = velocity / (_cf_onset_velocity(inp) * inp.od_m)
+        demand = _cross_flow_demand(inp, velocity)
 
         def margin(length: float) -> float:
             return self._frequency(length, 1) / inp.gamma_CF - demand

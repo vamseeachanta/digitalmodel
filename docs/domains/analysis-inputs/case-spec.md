@@ -22,6 +22,9 @@ Table 1. Case spec sections; the schema is `CASE_SPEC_SCHEMA`. It fixes the sect
 
 - `full_factorial(base, axes)` gives every combination of the values at dotted paths, for example `environment.wave.hs_m` or `line_types.0.outer_diameter_m`. The last axis varies fastest. A path must already exist in the base spec. `case_id`, `basis` and `parameters` cannot be varied.
 - `latin_hypercube(base, ranges, n_samples=..., seed=...)` puts one sample in each of `n_samples` equal strata of every uniform range (McKay, Beckman and Conover (1979), Technometrics 21(2), 239-245). The same seed gives the same cases.
+- `correlated_latin_hypercube(base, ranges, correlation=..., n_samples=..., seed=...)` gives the same strata and reorders each column so the ranges carry a target rank correlation (Iman and Conover (1982), Communications in Statistics - Simulation and Computation 11(3), 311-334, van der Waerden scores). The matrix has one row per range in range order. It must be symmetric and positive definite, with a unit diagonal. The cases record it in `parameters.correlation`.
+- `joint_table_cases(base, table)` gives one case per cell of a discrete joint table, for example an Hs-Tp scatter diagram, with `parameters.probability`. The table is `{"paths": [...], "cells": [{"values": [...], "weight": w}]}`. Weights are counts or probabilities and are divided by their sum. A zero-weight cell gives no case, and a repeated cell is refused.
+- `joint_table_sample(base, table, n_samples=..., seed=...)` draws seeded cases from the same table. A cell can repeat, so the `case_id` includes the sample index.
 - `dump_yaml(cases, path)` writes the cases as one YAML list.
 
 The expanders supply no engineering values. Every number comes from the base spec and the ranges.
@@ -30,15 +33,39 @@ The pile axial generator (`geotechnical.pile_axial_cases`, #7316) and the mudmat
 ## OrcaFlex bridge
 
 `parametrics.case_spec_orcaflex.to_modular_spec(case)` turns one case into a validated `solvers/orcaflex/modular_generator` `ProjectInputSpec`; `to_modular_dict(case)` gives the data before validation.
-It needs `analysis.solver: orcaflex` and covers `structure.type` `riser` (vessel, `line_types`, lines) and `mooring` (lines with segments; the host vessel goes to `generic`).
+It needs `analysis.solver: orcaflex` and covers `structure.type` `riser` (vessel, `line_types`, lines, each line's `buoyancy_zone` and `clump_attachments`, and `structure.clump_types`) and `mooring` (lines with segments; the host vessel goes to `generic`).
 
 A neutral key is the generator field name plus its unit: `outer_diameter_m`, `mass_per_length_te_m`, `bending_stiffness_kn_m2` (line type), `bending_stiffness_kn_m_rad` (end connection), `pressure_kpa`, `pretension_kn`, `lay_azimuth_deg`.
 Environment keys are `water_depth_m` (required), `water_density_te_m3`, `seabed` (`slope_deg`, `normal_stiffness_kn_m_m2`, `shear_stiffness_kn_m_m2`), `wave` (`theory`, `height_m` for a regular wave or `hs_m` for a spectral one, `period_s`, `tp_s` or `tz_s`, `heading_deg`, `gamma`, `stream_order`), `current` (`surface_speed_m_s`, `heading_deg`, `profile`) and `wind` (`speed_m_s`, `heading_deg`).
 Headings pass unchanged as the generator's `direction`. `analysis` takes `time_step_s` and `stages_s`.
 
 The bridge refuses any other key, so a value in another unit (`mass_per_length_kg_m`) is not dropped or passed through unconverted. It also refuses `analysis.duration_s`: the generator's `Simulation` has no total-duration field, and pydantic would drop it without a message.
-The tests rebuild the catenary riser template (`docs/domains/orcaflex/library/templates/riser_catenary/spec.yml`) and the four-leg mooring example (`docs/domains/orcaflex/examples/modular/typed/load_offset_spread/spec.yml`) from neutral cases. Both give the same validated spec as the checked-in files. That template's `simulation.duration: 42` is one such dropped key.
+The tests rebuild the catenary riser template (`docs/domains/orcaflex/library/templates/riser_catenary/spec.yml`) and the four-leg mooring example (`docs/domains/orcaflex/examples/modular/typed/load_offset_spread/spec.yml`) from neutral cases. Both give the same validated spec as the checked-in files. The buoyancy tests rebuild the clump types and module attachments of the lazy-wave template (`docs/domains/orcaflex/library/templates/riser_lazy_wave/spec.yml`) and the buoyancy zone of the typed zone example (`docs/domains/orcaflex/examples/modular/typed/riser_lazy_wave_zone/spec.yml`). That template's `simulation.duration: 42` is one such dropped key.
+
+## MoorDyn writer
+
+`parametrics.case_spec_moordyn.to_moordyn_input(case)` writes one case as a MoorDyn v2 input file, and `static_fairlead_loads(case)` solves its statics with the optional MoorDyn 2.7.2 package (`mooring-dynamics` extra). It needs `analysis.solver: moordyn` and covers `structure.type: mooring`.
+Each line runs from a fixed `anchor` to a coupled `fairlead` (`position_m`, global, z up from still water). Its segments run from the anchor; consecutive segments are joined by a massless free point.
+Each segment gives `length_m`, `number_of_segments`, `hydrodynamic_diameter_m`, `mass_per_length_kg_m` (in air), `axial_stiffness_kn`, the four Morison coefficients, one of `axial_damping_ratio` and `axial_damping_n_s`, and `property_basis`. `bending_stiffness_n_m2` is optional.
+`environment` takes `water_depth_m` and `water_density_kg_m3` (both required); `soil` takes `seabed_friction_coefficient` (required) and `seabed_stiffness_pa_m`, `seabed_damping_pa_s_m`; `analysis` takes `time_step_s` (required) and the initial-condition settings `ic_time_step_s`, `ic_max_time_s`, `ic_threshold`, `ic_drag_scale`.
+
+The writer refuses any other key. It also refuses waves, current and wind: MoorDyn reads wave kinematics from separate inputs that the writer does not produce yet, so such a case would otherwise run in still water without a message. Pretension is refused too, because MoorDyn has no winch and the geometry sets the tension.
+A join is started on a level run from the anchor and then a straight rise to the fairlead. A join started on the straight chord left MoorDyn's initial-condition solve in a false state: the horizontal fairlead tension was 191.7 kN instead of 402.1 kN, with 7 m/s^2 remaining. `static_fairlead_loads` raises if the net force on a join, or the change of horizontal tension along a line on a frictionless bed, exceeds 0.1 % of the line tension.
+For the 76 mm MoorPy 1.3.0 chain (800 m, 760 m span, 150 m depth, 80 segments), the test gives the repository catenary H and T within 0.05 % and the recorded single-line adapter result (H 402.0558 kN, T 549.6846 kN) within 0.02 %. The same line split into 300 m and 500 m sections gives the same H and T within 0.1 %.
+
+## Environmental load cases
+
+`data_systems.environmental_load_cases.to_case_specs(load_cases, base)` puts each case of the #7288 load-case matrix into a copy of a neutral base spec (#7288).
+The load case fills `environment.wave` (`hs_m`, `tp_s`, `heading_deg`), `environment.wind` (`speed_m_s`, `heading_deg`) and `environment.current` (`surface_speed_m_s`, `heading_deg`), and adds its keys and provenance to `load_case`.
+The base gives the rest: water depth, seabed, the wave `theory` (required) and its parameters such as `gamma`, and the current `profile`. The one current speed of a load case is taken as the surface speed of that profile.
+A base value the load case would set, or a second wave height or period (`height_m`, `period_s`, `tz_s`), is refused rather than overwritten. The test takes an 18-case matrix (3 governing types x 3 headings x 2 alignments) through the OrcaFlex bridge.
+
+## Example dataset
+
+`parametrics.case_spec_examples.load_case_spec_examples()` reads `data/case_spec_examples/` (`data.json`, `schema.json`, `sources.yml`), and `example_case(id)` returns a copy of one case for the expanders.
+Each numeric value of a case is either cited in `value_sources` (dotted path, source id and locator) or listed in `example_inputs` as an illustrative choice. The loader refuses a value with neither or with both, a path that holds no number, an unknown source, and a case that its solver's writer refuses.
+The first example, `moordyn_chain76_single_line`, is the 76 mm chain line of the MoorDyn writer test. Its line properties come from the MoorPy 1.3.0 `lineProps.chain` coefficients, and its geometry, seabed and solver settings are example inputs. The test writes a 6-case matrix (3 fairlead positions x 2 segment counts) through `to_moordyn_input`.
 
 ## Not yet covered
 
-Structures other than riser and mooring, writers for other solvers, buoyancy zones, clumps, links and buoys in the riser bridge, and the curated example dataset (#7287).
+Structures other than riser and mooring, writers for solvers other than OrcaFlex and MoorDyn, MoorDyn wave and current kinematics and vessel bodies, riser and OrcaFlex examples in the example dataset, and parametric joint distributions such as a fitted Hs-Tp model (#7287). The joint table and the correlation matrix come from the caller; this module supplies no metocean values.
