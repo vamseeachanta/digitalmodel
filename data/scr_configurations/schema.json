@@ -40,7 +40,9 @@
         "seabed_axial_friction": "-",
         "wave_height_m": "m",
         "wave_period_s": "s",
-        "current_reference_speed_m_per_s": "m/s"
+        "current_reference_speed_m_per_s": "m/s",
+        "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
+        "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s"
       }
     },
     "records": {
@@ -198,6 +200,122 @@
             "type": "string",
             "minLength": 1,
             "pattern": "\\S"
+          },
+          "flex_joint_stiffness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "source_name",
+              "angle_deg",
+              "moment_n_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "source_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "angle_deg": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "moment_n_m": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "normal_drag": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reynolds_number_calculation",
+              "kinematic_viscosity_m2_per_s",
+              "line_type_cdn",
+              "reynolds_table"
+            ],
+            "properties": {
+              "reynolds_number_calculation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kinematic_viscosity_m2_per_s": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "line_type_cdn": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line_type",
+                    "cdn"
+                  ],
+                  "properties": {
+                    "line_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cdn": {
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "reynolds_table": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_name",
+                  "reynolds_number",
+                  "cdn"
+                ],
+                "properties": {
+                  "source_name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reynolds_number": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "cdn": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

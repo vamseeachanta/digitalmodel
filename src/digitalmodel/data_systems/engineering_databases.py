@@ -24,6 +24,7 @@ from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
     {
+        "lateral_buckling",
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
@@ -129,6 +130,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['property']} rows use formula {expected}, not {row['formula']}"
             )
+    elif database == "lateral_buckling":
+        pass  # Each value is a positive mode coefficient; the schema enforces it.
     elif database == "free_span":
         pass  # Each value is a table entry of at least 1.0; the schema enforces it.
     elif database == "on_bottom_stability":
@@ -145,8 +148,48 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             abs_tol=1e-9,
         ):
             raise CatalogueValidationError("hang-off angle must equal 180 minus declination")
+        if "flex_joint_stiffness" in row:
+            _check_end_stiffness_table(row["flex_joint_stiffness"])
+        if "normal_drag" in row:
+            _check_normal_drag(row["normal_drag"])
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+def _check_end_stiffness_table(table: dict[str, Any]) -> None:
+    """Moment-angle table: equal lengths, angles increasing from (0 deg, 0 N.m)."""
+    angles, moments = table["angle_deg"], table["moment_n_m"]
+    if len(angles) != len(moments):
+        raise CatalogueValidationError("flex-joint stiffness: angle and moment counts differ")
+    if not all(math.isfinite(v) for v in (*angles, *moments)):
+        raise CatalogueValidationError("flex-joint stiffness: values must be finite")
+    if angles[0] != 0 or moments[0] != 0:
+        raise CatalogueValidationError("flex-joint stiffness: table must start at (0 deg, 0 N.m)")
+    if any(b <= a for a, b in zip(angles, angles[1:])):
+        raise CatalogueValidationError("flex-joint stiffness: angles must increase")
+    if any(m < 0 for m in moments):
+        raise CatalogueValidationError("flex-joint stiffness: moments must be >= 0")
+
+
+def _check_normal_drag(drag: dict[str, Any]) -> None:
+    """Reynolds-number Cdn table: equal lengths, Re increasing; line types name it or a constant."""
+    table = drag["reynolds_table"]
+    reynolds, cdn = table["reynolds_number"], table["cdn"]
+    if len(reynolds) != len(cdn):
+        raise CatalogueValidationError("normal drag: Reynolds number and Cdn counts differ")
+    if not all(math.isfinite(v) and v > 0 for v in (*reynolds, *cdn)):
+        raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
+    if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
+        raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    for entry in drag["line_type_cdn"]:
+        value = entry["cdn"]
+        if isinstance(value, str):
+            if value != table["source_name"]:
+                raise CatalogueValidationError(
+                    f"normal drag: line type {entry['line_type']!r} names an uncatalogued table {value!r}"
+                )
+        elif not (math.isfinite(value) and value > 0):
+            raise CatalogueValidationError("normal drag: constant Cdn must be finite and > 0")
 
 
 def _require_reynolds_range(citation: dict[str, Any]) -> None:
@@ -342,6 +385,13 @@ def load_line_pipe(
 ) -> list[dict[str, Any]]:
     """Load the line-pipe catalogue using its explicit directory."""
     return load_database("line_pipe", directory, allow_synthetic=allow_synthetic)
+
+
+def load_lateral_buckling(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated Hobbs (1984) lateral buckling mode catalogue (#7299)."""
+    return load_database("lateral_buckling", directory, allow_synthetic=allow_synthetic)
 
 
 def load_rigid_jumpers(
