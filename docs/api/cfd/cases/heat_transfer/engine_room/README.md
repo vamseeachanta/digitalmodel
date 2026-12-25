@@ -20,7 +20,7 @@ of radiation is not yet established.
 | Total heat | 253.8 kW | Sum, ISO 8861 heat sources limited to these three items |
 | Design air | 35 C outside, rise 12.5 K, rho 1.13 kg/m3, c 1.01 kJ/(kg K) | ISO 8861:1998 |
 | Combustion air | 0.0023 kg/(kW s) two-stroke, 0.0020 kg/(kW s) four-stroke | ISO 8861 defaults when maker data are absent |
-| Supply | 4 openings, 1.2 x 1.2 m, on the side shell at 3.0 to 4.2 m height, 44.97 kg/s total | ISO 8861 total q |
+| Supply | 4 openings, 1.2 x 1.2 m, on the side shell at 3.0 to 4.2 m height, 44.97 kg/s total | ISO 8861 total q as computed before #6274 (39.80 m3/s, no cl. 5.3 deduction) |
 | Engine intakes | Turbocharger and filter intakes on top of each engine draw room air (20.7 and 2 x 2.08 kg/s) | Combustion air not ducted |
 | Exhaust | 2 openings of 2.4 x 2.4 m in the deckhead to the casing, total-pressure boundary | |
 | Walls | Adiabatic, as in ISO 8861 | |
@@ -29,15 +29,20 @@ Table 1. Case basis.
 
 ISO 8861 hand calculation:
 
-- q_h = 253.8 / (1.13 x 1.01 x 12.5) = 17.79 m3/s (heat removal air)
-- q_c = (20.7 + 2 x 2.083) / 1.13 = 22.01 m3/s (combustion air)
-- q = max(q_c + q_h, 1.5 q_c) = 39.80 m3/s
+- q_c = (20.7 + 2 x 2.083) / 1.13 = 22.01 m3/s (combustion air, q_dp + q_dg)
+- q_h = 253.8 / (1.13 x 1.01 x 12.5) - 0.4 x 22.01 = 17.79 - 8.80 = 8.99 m3/s
+  (heat evacuation air, ISO 8861 cl. 5.3 deduction of 0.4 (q_dp + q_dg) + q_b; no boilers)
+- q = max(q_c + q_h, 1.5 q_c) = max(31.00, 33.01) = 33.01 m3/s (1.5 q_c governs)
+
+The CFD run below predates the deduction (#6274) and imposes 39.80 m3/s,
+the earlier q_c + q_h without it. The run has not been repeated at 33.01 m3/s;
+the energy-balance comparators in Table 2 use the imposed 39.80 m3/s.
 
 ## Results
 
 | Quantity | CFD | Hand calculation | Difference | Cause of difference over 10 % |
 |---|---|---|---|---|
-| Supply air (m3/s at 1.13 kg/m3) | 39.80 (imposed) | 39.80 (ISO 8861) | 0 % | |
+| Supply air (m3/s at 1.13 kg/m3) | 39.80 (imposed) | 33.01 (ISO 8861 with cl. 5.3 deduction) | +20.6 % | The run imposed the earlier hand value without the deduction (#6274); not rerun |
 | Heat leaving with all outflows (kW) | 259.7 | 253.8 (input) | +2.3 % | |
 | Casing exhaust rise (K) | 4.73 | 5.60 (energy balance, engines draw room air) | -15.6 % | Hot plumes rise into the genset intakes (rise 12.0 to 13.1 K) and leave there, so the casing air is cooler than the mixed mean |
 | Casing exhaust rise (K) | 4.73 | 12.5 (ISO 8861 design, combustion air ducted to the engines) | -62 % | The ISO rise applies to the heat-removal air only. In this layout the combustion air also removes heat |

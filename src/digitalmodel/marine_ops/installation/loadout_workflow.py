@@ -1,0 +1,119 @@
+"""Workflow W4 step 4: loadout stages, ballast and barge strength in one report.
+
+Chains ``loadout_stages`` (cargo share at each skid position), ``loadout_ballast``
+(two-group ballast that keeps the barge level), ``loadout_girder`` (still-water
+bending per stage) and the barge hull girder check of #4668
+(``check_barge_strength``, ABS Steel Barges 2024, 3-2-1) without repeating
+them, and builds the synthetic sample report kept at
+docs/domains/marine_ops/w4-loadout-sample-report.md (no client data).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common.validate import positive
+from digitalmodel.naval_architecture.barge_longitudinal_strength import (
+    BargeDimensions,
+    check_barge_strength,
+)
+from digitalmodel.naval_architecture.hull_girder_screening import SectionElement
+
+from .loadout_ballast import loadout_ballast
+from .loadout_girder import loadout_girder
+from .loadout_stages import loadout_stages
+
+__all__ = ["NOTICE", "loadout_report", "sample_report"]
+
+NOTICE = "Screening result. Verify with a qualified engineer before use."
+SAMPLE_TITLE = "W4 sample: synthetic box barge loadout, ballast and strength"
+# 100 m box barge, 30 m x 6 m, two 30 m ballast groups; 1500 t cargo 20 m long
+# skids on over the stern (quay edge at x = 0) until centred at midship. Deck
+# and bottom are lumped with their longitudinals (0.72 m2 each); 12 mm sides.
+SAMPLE_BARGE = BargeDimensions(96.0, 30.0, 6.0, 0.95)
+SAMPLE_SECTION = (
+    SectionElement("deck and longitudinals", 6.0, 0.72),
+    SectionElement("bottom and longitudinals", 0.0, 0.72),
+    SectionElement("side shells", 3.0, 2 * 6.0 * 0.012, 2 * 0.012 * 6.0**3 / 12),
+)
+SAMPLE_INPUTS = {
+    "cargo_mass_t": 1500.0, "cargo_length_m": 20.0,
+    "front_m": [5.0, 10.0, 20.0, 40.0, 60.0], "hull_length_m": 100.0,
+    "lightship_t": 2000.0, "tank_lcg_m": [15.0, 85.0], "tank_length_m": [30.0, 30.0],
+    "initial_ballast_t": [3000.0, 3000.0], "capacity_t": [4000.0, 4000.0],
+}
+
+
+def loadout_report(
+    barge: BargeDimensions,
+    section: Sequence[SectionElement],
+    *,
+    cargo_mass_t: object,
+    cargo_length_m: object,
+    front_m: object,
+    hull_length_m: object,
+    lightship_t: object,
+    tank_lcg_m: object,
+    tank_length_m: object,
+    initial_ballast_t: object,
+    capacity_t: object,
+    title: str,
+) -> str:
+    """Markdown report: overall verdict, ballast by stage, then hull girder.
+
+    Domain: each numeric input as accepted by the step it feeds (quay edge at
+    x = 0, the aft end); ``barge`` a BargeDimensions with finite positive
+    fields; ``section`` SectionElement rows for ``check_barge_strength``. If a
+    stage needs negative ballast the girder is stated as not established.
+    """
+    if not isinstance(barge, BargeDimensions):
+        raise TypeError(f"barge must be a BargeDimensions, got {type(barge).__name__}")
+    for field in ("rule_length_m", "breadth_m", "depth_m", "block_coefficient"):
+        positive(f"barge.{field}", getattr(barge, field))
+    stages = loadout_stages(cargo_mass_t, cargo_length_m, front_m)
+    ballast = loadout_ballast(stages.cargo_mass_t, stages.cargo_lcg_m, tank_lcg_m,
+                              initial_ballast_t, capacity_t)
+    lines = ["## 1. Stages and ballast", "",
+             "| Stage | Cargo front (m) | On barge (t) | Centre (m) | Aft ballast (t) "
+             "| Fore ballast (t) | Within capacity |", "|---|---|---|---|---|---|---|"]
+    for i, (aft, fore) in enumerate(ballast.ballast_t):
+        lines.append(
+            f"| {i + 1} | {stages.cargo_lcg_m[i] + stages.footprint_m[i] / 2:.1f} | {stages.cargo_mass_t[i]:.1f} | "
+            f"{stages.cargo_lcg_m[i]:.2f} | {aft:.1f} | {fore:.1f} | "
+            f"{'yes' if ballast.feasible[i] else 'NO'} |")
+    lines += ["", "Table 1. Cargo share and ballast by stage; the barge stays level "
+              "at constant displacement.", "", "## 2. Hull girder, ABS Steel Barges "
+              "2024, 3-2-1", ""]
+    passes = ballast.all_feasible
+    if (ballast.ballast_t < 0).any():
+        lines.append("Not established: a stage needs negative ballast, so no "
+                     "loading condition exists for the girder check.")
+    else:
+        girder = loadout_girder(hull_length_m, lightship_t, tank_lcg_m, tank_length_m,
+                                ballast.ballast_t, stages.cargo_mass_t,
+                                stages.cargo_lcg_m, stages.footprint_m)
+        check = check_barge_strength(barge, section, girder.conditions)
+        rule, sec = check.rule, check.section
+        rows = [("deck section modulus", "3-2-1/3.1", rule.required_sm_m3, sec.sm_deck_m3, "m3"),
+                ("bottom section modulus", "3-2-1/3.1", rule.required_sm_m3, sec.sm_keel_m3, "m3"),
+                ("moment of inertia", "3-2-1/5", rule.required_inertia_m4, sec.inertia_m4, "m4")]
+        lines += [f"Governing {check.governing_condition}: still-water moment "
+                  f"{girder.peak_t_m:.0f} t m ({rule.ms_kn_m:.0f} kN m), K = {rule.k:.3f}.",
+                  "", "| Check | Clause | Required | Actual | Unit | Ratio | Result |",
+                  "|---|---|---|---|---|---|---|"]
+        for name, clause, req, act, unit in rows:
+            ok = within_limit(req, act)
+            passes = passes and ok
+            lines.append(f"| {name} | {clause} | {req:.4f} | {act:.4f} | {unit} | "
+                         f"{display_round(req / act, 3, 1.0)} | {'PASS' if ok else 'FAIL'} |")
+        lines += ["", "Table 2. Ratio is required / actual, passing at 1.0 or less."]
+    head = [f"# {title}", "", f"**{'PASS' if passes else 'FAIL'}**: ballast within "
+            "capacity at every stage (section 1) and hull girder (section 2).", ""]
+    return "\n".join(head + lines + ["", NOTICE, ""])
+
+
+def sample_report() -> str:
+    """The synthetic W4 sample report (inputs above)."""
+    return loadout_report(SAMPLE_BARGE, SAMPLE_SECTION, title=SAMPLE_TITLE,
+                          **SAMPLE_INPUTS)

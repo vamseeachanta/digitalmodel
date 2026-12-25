@@ -1,0 +1,296 @@
+{
+  "clearance_sweep": [
+    {
+      "clearance_m": 11.5,
+      "margin_m": 10.0,
+      "meets": true,
+      "upward_heave_m": 0.0
+    },
+    {
+      "clearance_m": 9.5,
+      "margin_m": 8.0,
+      "meets": true,
+      "upward_heave_m": -2.0
+    },
+    {
+      "clearance_m": 7.5,
+      "margin_m": 6.0,
+      "meets": true,
+      "upward_heave_m": -4.0
+    },
+    {
+      "clearance_m": 5.5,
+      "margin_m": 4.0,
+      "meets": true,
+      "upward_heave_m": -6.0
+    },
+    {
+      "clearance_m": 3.5,
+      "margin_m": 2.0,
+      "meets": true,
+      "upward_heave_m": -8.0
+    },
+    {
+      "clearance_m": 1.5,
+      "margin_m": 0.0,
+      "meets": true,
+      "upward_heave_m": -10.0
+    },
+    {
+      "clearance_m": -0.5,
+      "margin_m": -2.0,
+      "meets": false,
+      "upward_heave_m": -12.0
+    }
+  ],
+  "heave": {
+    "budget": {
+      "downstroke_m": 7.15,
+      "net_upstroke_m": 3.1500000000000004,
+      "total_stroke_m": 12.8,
+      "upstroke_m": 5.65
+    },
+    "f7_huge_int_heave": "ValueError: upward_heave_m must be a finite number",
+    "period": {
+      "period_s": 18.861394762566754,
+      "total_riser_stiffness_n_m": 400000.0,
+      "waterplane_to_riser_ratio": 8.040000000000001
+    },
+    "stop_margin_m": 1.8499999999999996,
+    "stretch": {
+      "buoyancy_force_n": 1608000.0000000002,
+      "dynamic_load_per_riser_n": 522600.0000000001,
+      "dynamic_stretch_m": 5.226000000000001,
+      "quasi_static_stretch_m": 4.0200000000000005,
+      "total_riser_stiffness_n_m": 400000.0
+    },
+    "travel": {
+      "tensioned": {
+        "bottom_tension_n": 1500000.0,
+        "down_margin_m": 3.8248480566177827,
+        "down_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "set_down_m": 0.6751519433822175,
+          "tide_m": 1.0
+        },
+        "down_travel_m": 4.175151943382217,
+        "set_down_steady_m": 0.3000300060015004,
+        "set_down_total_m": 0.6751519433822175,
+        "stretch_in_up_travel_m": 0.0,
+        "stretch_m": 0.6749999999999999,
+        "up_margin_m": 4.5,
+        "up_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "stretch_m": 0.0,
+          "tide_m": 1.0
+        },
+        "up_travel_m": 3.5,
+        "verdict": "PASS: margin 4.500 m to the up stop and 3.825 m to the down stop"
+      },
+      "untensioned": {
+        "bottom_tension_n": 1500000.0,
+        "down_margin_m": 3.8248480566177827,
+        "down_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "set_down_m": 0.6751519433822175,
+          "tide_m": 1.0
+        },
+        "down_travel_m": 4.175151943382217,
+        "set_down_steady_m": 0.3000300060015004,
+        "set_down_total_m": 0.6751519433822175,
+        "stretch_in_up_travel_m": 0.6749999999999999,
+        "stretch_m": 0.6749999999999999,
+        "up_margin_m": 3.825,
+        "up_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "stretch_m": 0.6749999999999999,
+          "tide_m": 1.0
+        },
+        "up_travel_m": 4.175,
+        "verdict": "PASS: margin 3.825 m to the up stop and 3.825 m to the down stop"
+      }
+    },
+    "waterplane": {
+      "column_area_m2": 80.0,
+      "column_stiffness_n_m": 804000.0000000001,
+      "total_area_m2": 320.0,
+      "total_stiffness_n_m": 3216000.0000000005
+    },
+    "wave": {
+      "amplitude_m": 4.65,
+      "range_m": 9.3
+    }
+  },
+  "inputs": {
+    "barlow": {
+      "design_pressure_mpa": 10.0,
+      "od_mm": 533.4,
+      "smys_mpa": 552.0
+    },
+    "budget": {
+      "current_downstroke_m": 0.3,
+      "offset_downstroke_m": 0.7,
+      "surge_downstroke_m": 0.5,
+      "tide_downstroke_m": 1.0,
+      "tide_upstroke_m": 1.0,
+      "up_stop_m": 5.0
+    },
+    "deck": {
+      "crest_height_m": 12.0,
+      "datum": "LAT",
+      "deck_elevation_m": 25.0,
+      "required_clearance_m": 1.5,
+      "still_water_elevation_m": 1.5
+    },
+    "deck_heave_sweep_m": [
+      0.0,
+      -2.0,
+      -4.0,
+      -6.0,
+      -8.0,
+      -10.0,
+      -12.0
+    ],
+    "depth_share": 0.5,
+    "mud_sweep_kn_m3": [
+      10.05,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0
+    ],
+    "period": {
+      "baseline_period_s": 20.0,
+      "riser_count": 4,
+      "riser_stiffness_n_m": 100000.0
+    },
+    "rig": {
+      "n_tension_wires": null,
+      "n_tensioners": 6,
+      "rig_ref": "synthetic",
+      "tensioner_capacity_basis": "per_unit",
+      "tensioner_capacity_kips": 150.0,
+      "tensioner_type": "direct-acting"
+    },
+    "slip_ring": {
+      "buoyancy_uplift_kn": 1500.0,
+      "internal_area_m2": 0.18,
+      "mud_column_m": 1500.0,
+      "mud_density_kn_m3": 15.0,
+      "seawater_column_m": 1500.0,
+      "seawater_density_kn_m3": 10.05,
+      "submerged_weight_kn": 2000.0
+    },
+    "stretch": {
+      "dynamic_factor_ratio": 1.3,
+      "imposed_heave_m": 0.5
+    },
+    "tensioners": {
+      "efficiency": 0.9,
+      "fleet_angle_factor": 1.0,
+      "n_fail": 1,
+      "n_units": 6
+    },
+    "travel": {
+      "axial_stiffness_n": 5000000000.0,
+      "down_travel_available_m": 8.0,
+      "draft_change_m": 0.5,
+      "dynamic_offset_m": 15.0,
+      "heave_amplitude_m": 2.0,
+      "riser_length_m": 1500.0,
+      "steady_offset_m": 30.0,
+      "tide_amplitude_m": 1.0,
+      "top_tension_n": 3000000.0,
+      "up_travel_available_m": 8.0,
+      "weight_in_water_n_m": 1000.0
+    },
+    "waterplane": {
+      "column_count": 4,
+      "column_length_m": 10.0,
+      "column_width_m": 8.0,
+      "fluid_weight_density_n_m3": 10050.0
+    },
+    "wave": {
+      "heave_rao_ratio": 0.5,
+      "height_multiplier_ratio": 1.86,
+      "wave_height_m": 10.0
+    }
+  },
+  "mud_sweep": [
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 10.05,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 880.0,
+      "t_srmin_kn": 660.0,
+      "utilization": 0.2637759223539603,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 12.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 1581.9999999999993,
+      "t_srmin_kn": 1186.4999999999995,
+      "utilization": 0.47419716950450574,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 14.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 2301.999999999999,
+      "t_srmin_kn": 1726.4999999999995,
+      "utilization": 0.690013833248655,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 16.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 3021.999999999999,
+      "t_srmin_kn": 2266.4999999999995,
+      "utilization": 0.9058304969928044,
+      "verdict": "PASS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 18.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 3741.999999999999,
+      "t_srmin_kn": 2806.4999999999995,
+      "utilization": 1.1216471607369538,
+      "verdict": "EXCEEDS"
+    },
+    {
+      "capacity_kn": 3336.165,
+      "mud_density_kn_m3": 20.0,
+      "system_factor": 1.3333333333333333,
+      "t_min_kn": 4461.999999999999,
+      "t_srmin_kn": 3346.4999999999995,
+      "utilization": 1.337463824481103,
+      "verdict": "EXCEEDS"
+    }
+  ],
+  "worked": {
+    "barlow_wall_mm": 7.247282608695652,
+    "capacity_kn": 3336.165,
+    "effective_tension_kn": 2411.999999999999,
+    "f1_negative_demand": "ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0",
+    "f1_negative_n_fail": "ValueError: n_fail must be >= 0, got -1",
+    "f2_fractional_n_fail": "ValueError: n_fail must be a whole number, got 1.5",
+    "f3_depth_share_1_5_kn": -200.0,
+    "flat_screen_kn": 625.0,
+    "net_submerged_kn": 500.0,
+    "system_factor": 1.3333333333333333,
+    "t_min_kn": 2661.999999999999,
+    "t_srmin_kn": 1996.4999999999995,
+    "utilization": 0.7979221651207297,
+    "verdict": "PASS"
+  }
+}

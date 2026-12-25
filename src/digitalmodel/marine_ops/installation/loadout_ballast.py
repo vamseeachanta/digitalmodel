@@ -11,7 +11,9 @@ with cargo mass ``W`` on the barge at ``x``:
 
 where ``B_0`` and ``M_0`` are the ballast mass and moment before loadout and
 ``x_a``, ``x_f`` the centres of the aft and fore ballast groups. A stage is
-feasible when each group holds between zero and its capacity.
+feasible when each group holds between zero and its capacity; a group
+exactly empty or exactly full counts as within its range (a value within
+floating-point rounding of the wall is set on the wall).
 
 Source status: Archimedes' principle and static moment equilibrium,
 textbook statics; no standard clause is claimed. Tide, quay deflection,
@@ -33,8 +35,8 @@ __all__ = ["LOADOUT_ASSUMPTION", "LoadoutBallast", "loadout_ballast"]
 
 LOADOUT_ASSUMPTION = (
     "Barge held at constant displacement and constant longitudinal centre of "
-    "gravity (level at the quay); ballast moves between two groups only; tide, "
-    "free surface and pump rates are not modelled."
+    "gravity (level at the quay); ballast is pumped out or in through the two "
+    "groups only; tide, free surface and pump rates are not modelled."
 )
 
 
@@ -88,10 +90,25 @@ def loadout_ballast(
     if (initial > capacity).any():
         raise ValueError("initial_ballast_t must not exceed capacity_t")
 
-    total = initial.sum() - mass
-    moment = initial @ tanks - mass * lcg
-    fore = (moment - tanks[0] * total) / (tanks[1] - tanks[0])
-    ballast = np.column_stack([total - fore, fore])
+    # Incremental form of the two balance equations: the cargo moves ballast
+    # out of each group in proportion to its lever arm. Algebraically equal
+    # to solving the two equations directly, but it returns the initial
+    # contents exactly at W = 0 and avoids cancelling large terms.
+    span = tanks[1] - tanks[0]
+    share_fore = (lcg - tanks[0]) / span
+    share_aft = (tanks[1] - lcg) / span
+    share = np.column_stack([share_aft, share_fore])
+    with np.errstate(over="ignore", invalid="ignore"):
+        ballast = initial - mass[:, None] * share
+        # A group exactly empty or exactly full can land a few ulps outside
+        # its range. Bound the rounding (inputs and arithmetic, with margin)
+        # and accept a value within it, set on the wall itself.
+        spread = (np.abs(lcg) + np.abs(tanks).sum()) / abs(span)
+        scale = initial + capacity + mass[:, None] * (1.0 + np.abs(share)) * (1.0 + spread[:, None])
+        tol = 8.0 * np.finfo(float).eps * scale
+        known = np.isfinite(ballast) & np.isfinite(tol)
+        within = known & (ballast >= -tol) & (ballast <= capacity + tol)
+    ballast = np.where(within, np.clip(ballast, 0.0, capacity), ballast)
     transfer = np.diff(np.vstack([initial, ballast]), axis=0)
-    feasible = ((ballast >= 0.0) & (ballast <= capacity)).all(axis=1)
+    feasible = within.all(axis=1)
     return LoadoutBallast(ballast_t=ballast, transfer_t=transfer, feasible=feasible)
