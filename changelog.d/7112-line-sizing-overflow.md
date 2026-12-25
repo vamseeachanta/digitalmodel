@@ -1,0 +1,1 @@
+- `process_piping.evaluate_line` refuses a result that overflows a float instead of returning an infinite or NaN pressure drop (F13, #7112).
