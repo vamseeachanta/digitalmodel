@@ -83,6 +83,21 @@
       "gap": "Reese (1997) paper not read in this run (cited through OpenPile 1.0.3); soil overburden above the rock surface is not represented; no comparison with a published load test is made"
     },
     {
+      "id": "bhattacharya_2006_stiff_clay_cyclic",
+      "soil": "stiff clay under cyclic loading (OpenPile notes: su above about 96 kPa)",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.stiff_clay_py.modified_matlock_stiff_clay_py",
+      "source_ids": ["bhattacharya-2006", "openpile-modified-matlock", "matlock-1970"],
+      "locator": "OpenPile 1.0.3 openpile/utils/py_curves.py modified_Matlock: cyclic p = Pmax/2 (y/y50)^0.33 up to y50; for X <= X_R, p = Pmax/2 [1 - (1 - X/X_R)(y - y50)/(14 y50)] up to 15 y50 and Pmax/2 X/X_R beyond; for X > X_R, p = Pmax/2 beyond y50; Pmax, y50 and X_R as matlock_1970; paper equation numbers not established",
+      "constants": {
+        "cyclic_peak_y_over_y50": 1,
+        "cyclic_peak_fraction": 0.5,
+        "cyclic_residual_y_over_y50": 15
+      },
+      "required_inputs": ["su_kpa", "effective_unit_weight_kn_m3", "eps50", "j"],
+      "gap": "cyclic curve only (the static curve is the Matlock 1970 curve: use matlock_1970_soft_clay); OTC 17861 not read in this run (cited through OpenPile 1.0.3); calibration range not established; J and eps50 have no defaults; no comparison with a published load test is made"
+    },
+    {
       "id": "pisa_monopile",
       "soil": "clay and sand, large-diameter monopiles",
       "status": "not_established",
