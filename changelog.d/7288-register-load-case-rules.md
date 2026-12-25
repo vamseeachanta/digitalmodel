@@ -1,1 +1,1 @@
-- Count the environmental load-case rules (`data/environmental_load_cases/`, #7288) as a Metocean row of the riser input-database register; a citation_id missing from `sources.yml` stops generation.
+- Count the environmental load-case rules (`data/environmental_load_cases/`, #7288) (9 rule rows) as a Metocean row of the riser input-database register; a citation_id missing from `sources.yml` stops generation.
