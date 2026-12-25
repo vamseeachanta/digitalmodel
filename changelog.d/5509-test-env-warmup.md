@@ -1,0 +1,1 @@
+- The PR test runners start the gate's first `uv run` (lock check and editable rebuild of digitalmodel, 2.1 to 3.3 s per runner) in the background beside the test selection; the test step waits for it before the first group (#5509).
