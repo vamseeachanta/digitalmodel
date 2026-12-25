@@ -44,7 +44,7 @@ citations:
     catalogue_number: "44008h2019, 44008h2020, 44008h2021, 44008h2022, 44008h2023"
     revision: "Annual historical files, as fetched 25 Dec 2026"
     date: "2026-12-25"
-    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); hourly extract in data/wave_scatter/series/ndbc_44008_2019_2023_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in data/wave_scatter/series/ndbc_44008_2019_2023_hourly.csv and ndbc_44008_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd)"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
