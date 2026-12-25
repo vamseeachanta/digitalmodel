@@ -38,6 +38,9 @@ tension at touchdown; the as-laid embedment is the penetration where
 ``lay_touchdown_factor`` (its ``seabed_stiffness`` argument is Qv/W, so its
 ``EI k W / (z T0^2)`` is the same group), citing DNV-RP-F114 without a clause.
 Dynamic lay effects (vessel motion, cyclic remoulding) are still excluded.
+``static_embedment_method1`` adds DNV-RP-F114 undrained method 1 (bearing
+capacity with a strength gradient, depth factor and buoyancy); see the block
+above that function for its equations and the source of F.
 Units: m, kPa, kN/m3, kN/m, kN, kN m2.
 """
 
@@ -314,3 +317,124 @@ def touchdown_embedment(
         penetration_m=z, z_over_d=z / d, resistance_kn_per_m=q, lay_factor=q / w,
         static_penetration_m=static.penetration_m, minimum_lay_tension_kn=t_min,
         drainage=drainage)
+
+
+# --- Undrained method 1: bearing capacity with a strength gradient ----------
+#
+#   Qv     = Qv0 (1 + d_ca) + gamma' Abm
+#   Qv0    = F (Nc su0 + rho B/4) B
+#   z_su0  = 0 for z < D/2 (1 - sqrt(2)/2), else z + D/2 (sqrt(2) - 1) - B/2
+#   su0    = su_mudline + rho z_su0
+#   d_ca   = 0.3 (su1/su2) arctan(z_su0/B),  su1 = (su_mudline + su0)/2,  su2 = Qv0/(B Nc)
+#
+# Provenance: equations read from groundhog 0.15.0 ``embedment_undrained_method1``
+# (GPL-3.0; equations only, no code or digitised data copied), citing
+# DNV-RP-F114 without an edition or clause. DNV-RP-F114 gives F as a figure;
+# groundhog interpolates a digitised copy. Here F is the API RP 2GEO closed-form
+# fit of the same Davis and Booker (1973) correction (as in mudmat_linear_su),
+# interpolated linearly on roughness r. Over x = rho B / su0 in [0, 10] it
+# differs from groundhog's digitised curve by at most 1.6 %. Clause locators
+# for DNV-RP-F114 and API RP 2GEO are not established.
+
+METHOD1_REFERENCE = (
+    "DNV-RP-F114 undrained method 1 (bearing capacity), equations as implemented "
+    "in groundhog 0.15.0 embedment_undrained_method1; F from the API RP 2GEO "
+    "closed-form fit of Davis and Booker (1973) in place of the DNV figure"
+)
+_F_X_MAX = 10.0
+
+
+def roughness_factor_f(strength_group: float, roughness: float) -> float:
+    """Davis and Booker (1973) strength-gradient factor F at x = rho B / su0.
+
+    API RP 2GEO closed-form fit, linear on roughness r between smooth (0) and
+    rough (1). x outside [0, 10] is refused as not established.
+    """
+    x = _finite("strength_group", strength_group)
+    r = _finite("roughness", roughness)
+    if r > 1.0:
+        raise PipeEmbedmentError(f"roughness must be within [0, 1], got {roughness!r}")
+    if x > _F_X_MAX:
+        raise PipeEmbedmentError(
+            f"F {NOT_ESTABLISHED}: rho B / su0 = {x:.4g} is outside the fit range "
+            f"[0, {_F_X_MAX:g}]")
+    f_smooth = 1.372 + 0.07 * x - math.sqrt((-0.128 + 0.07 * x) ** 2 + 0.342 ** 2)
+    f_rough = 2.56 + 0.457 * x - math.sqrt((0.713 + 0.457 * x) ** 2 + 1.38 ** 2)
+    return f_smooth + r * (f_rough - f_smooth)
+
+
+def undrained_method1_resistance_kn_per_m(
+    *, diameter_m: float, penetration_m: float, su_mudline_kpa: float,
+    su_gradient_kpa_per_m: float, gamma_submerged_kn_per_m3: float,
+    bearing_capacity_factor: float = 5.14, roughness: float = 0.67,
+) -> dict:
+    """Undrained method 1 penetration resistance Qv [kN/m] and its terms."""
+    d = _finite("diameter_m", diameter_m, positive=True)
+    z = _finite("penetration_m", penetration_m)
+    su_m = _finite("su_mudline_kpa", su_mudline_kpa, positive=True)
+    rho = _finite("su_gradient_kpa_per_m", su_gradient_kpa_per_m)
+    g = _finite("gamma_submerged_kn_per_m3", gamma_submerged_kn_per_m3)
+    nc = _finite("bearing_capacity_factor", bearing_capacity_factor, positive=True)
+    b = contact_width_m(d, z)
+    abm = penetrated_area_m2(d, z)
+    if z < d / 2 * (1 - math.sqrt(2) / 2):
+        z_su0 = 0.0
+    else:
+        z_su0 = z + d / 2 * (math.sqrt(2) - 1) - b / 2
+    su0 = su_m + rho * z_su0
+    x = rho * b / su0
+    f = roughness_factor_f(x, roughness)
+    if b == 0.0:
+        return {"resistance_kn_per_m": 0.0, "Qv0_kn_per_m": 0.0, "F": f, "d_ca": 0.0,
+                "B_m": 0.0, "z_su0_m": z_su0, "su0_kpa": su0, "Abm_m2": abm,
+                "strength_group": x}
+    qv0 = f * (nc * su0 + 0.25 * rho * b) * b
+    su1 = 0.5 * (su_m + su0)
+    su2 = qv0 / (b * nc)
+    d_ca = 0.3 * (su1 / su2) * math.atan(z_su0 / b)
+    return {"resistance_kn_per_m": qv0 * (1.0 + d_ca) + g * abm, "Qv0_kn_per_m": qv0,
+            "F": f, "d_ca": d_ca, "B_m": b, "z_su0_m": z_su0, "su0_kpa": su0,
+            "Abm_m2": abm, "strength_group": x}
+
+
+def static_embedment_method1(
+    *, diameter_m: float, submerged_weight_kn_per_m: float, su_mudline_kpa: float,
+    su_gradient_kpa_per_m: float, gamma_submerged_kn_per_m3: float,
+    bearing_capacity_factor: float = 5.14, roughness: float = 0.67,
+) -> EmbedmentResult:
+    """Penetration where method 1 Qv(z) equals the submerged weight, by bisection.
+
+    Limited to z <= D/2, as the soft-clay form in :func:`static_embedment`; a
+    weight that needs a deeper embedment is refused as not established.
+    Quasi-static: touchdown load concentration and dynamic lay are excluded.
+    """
+    d = _finite("diameter_m", diameter_m, positive=True)
+    w = _finite("submerged_weight_kn_per_m", submerged_weight_kn_per_m, positive=True)
+
+    def qv(z: float) -> float:
+        return undrained_method1_resistance_kn_per_m(
+            diameter_m=d, penetration_m=z, su_mudline_kpa=su_mudline_kpa,
+            su_gradient_kpa_per_m=su_gradient_kpa_per_m,
+            gamma_submerged_kn_per_m3=gamma_submerged_kn_per_m3,
+            bearing_capacity_factor=bearing_capacity_factor,
+            roughness=roughness)["resistance_kn_per_m"]
+
+    z_max = d / 2
+    q_max = qv(z_max)
+    if q_max < w:
+        raise PipeEmbedmentError(
+            f"embedment {NOT_ESTABLISHED}: weight {w} kN/m exceeds the method 1 "
+            f"resistance {q_max:.4g} kN/m at the limit z = {z_max:g} m")
+    lo, hi = 0.0, z_max
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if qv(mid) < w:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= 1e-12 * d:
+            break
+    z = 0.5 * (lo + hi)
+    return EmbedmentResult(
+        penetration_m=z, z_over_d=z / d, resistance_kn_per_m=qv(z),
+        drainage="undrained_method1", reference=METHOD1_REFERENCE)
