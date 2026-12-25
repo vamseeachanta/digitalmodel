@@ -1,0 +1,1 @@
+- Subsea structures for lifting and installation have a cited catalogue `data/subsea_lift_structures/` (work in progress, #7305).
