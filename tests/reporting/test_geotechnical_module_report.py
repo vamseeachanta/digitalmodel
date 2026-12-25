@@ -1054,3 +1054,55 @@ def test_report_records_revision_t_and_f38():
     for marker in ("<b>F38, fixed (revision T).</b>", "Table 4ah.", "Table 4ai.", "<td>T</td>",
                    "suction_anchor_capacity"):
         assert marker in page
+
+
+def assert_tabulated_py_oracle(data):
+    # Revision U. tabulated_py: y_i = y_ref r_yi, p_i = p_ref r_pi, then linear
+    # interpolation between knots, odd reflection and a constant tail.
+    tp = data["tabulated_py"]
+    s = tp["inputs"]
+    y = [s["reference_displacement_m"] * r for r in s["displacement_ratios"]]
+    p = [s["reference_resistance_kn_m"] * r for r in s["resistance_ratios"]]
+    assert tp["displacements_m"] == pytest.approx(y, rel=1e-12)
+    assert tp["resistances_kn_m"] == pytest.approx(p, rel=1e-12)
+
+    def hand(x):
+        a = abs(x)
+        if a >= y[-1]:
+            v = p[-1]
+        else:
+            k = max(j for j in range(len(y)) if y[j] <= a)
+            v = p[k] + (p[k + 1] - p[k]) * (a - y[k]) / (y[k + 1] - y[k])
+        return math.copysign(v, x) if x else 0.0
+
+    for row in tp["evaluations"]:
+        assert row["resistance_kn_m"] == pytest.approx(hand(row["displacement_m"]), rel=1e-12, abs=1e-12)
+    values = {row["displacement_m"]: row["resistance_kn_m"] for row in tp["evaluations"]}
+    assert values[0.1] == pytest.approx(122.0, rel=1e-12)
+    assert values[-0.1] == pytest.approx(-122.0, rel=1e-12)
+    assert values[1.0] == pytest.approx(120.0, rel=1e-12)
+    for key, text in tp["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_tabulated_py_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_tabulated_py_oracle(data)
+
+
+def test_api_replay_tabulated_py_match_hand_values():
+    assert_tabulated_py_oracle(builder().calculate())
+
+
+def test_wrong_tabulated_py_value_fails_oracle():
+    data = builder().calculate()
+    data["tabulated_py"]["evaluations"][2]["resistance_kn_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tabulated_py_oracle(data)
+
+
+def test_report_records_revision_u_and_f39_f40():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F39, fixed (revision U).</b>", "<b>F40, fixed (revision U).</b>", "Table 4aj.",
+                   "Table 4ak.", "<td>U</td>", "tabulated_py_curve"):
+        assert marker in page

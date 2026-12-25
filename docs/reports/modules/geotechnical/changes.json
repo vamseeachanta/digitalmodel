@@ -98,5 +98,10 @@
     "change": "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
     "date": "2026-12-25",
     "revision": "T"
+  },
+  {
+    "change": "Adds tabulated_py worked by hand: synthetic ratios scaled by y_ref 0.05 m and p_ref 200 kN/m, interpolated at 0.1 m (122 kN/m), reflected at -0.1 m and held at the 120 kN/m tail. Fix F39: a number or None in place of a ratio array raised TypeError. Fix F40: a scaled knot that underflowed gave an all-zero curve or a 'not increasing' message; each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "U"
   }
 ]
