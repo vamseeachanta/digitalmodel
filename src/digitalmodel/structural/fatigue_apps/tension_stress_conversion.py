@@ -406,10 +406,37 @@ class TensionStressConverter:
         
         Returns:
             Summary DataFrame with all results
+
+        Raises:
+            TypeError: input_dir is not text or a path, pattern is not
+                text, or locations is not a dict or None.
+            ValueError: pattern is blank.
+            FileNotFoundError: input_dir does not exist, or no file in it
+                matches pattern (nothing is written then).
+            NotADirectoryError: input_dir is not a directory.
         """
+        if isinstance(input_dir, os.PathLike):
+            input_dir = os.fspath(input_dir)
+        if not isinstance(input_dir, str):
+            raise TypeError(f"input_dir must be text or a path, not "
+                            f"{type(input_dir).__name__}")
+        if not isinstance(pattern, str):
+            raise TypeError(f"pattern must be text, not {type(pattern).__name__}")
+        if not pattern.strip():
+            raise ValueError("pattern must not be blank")
+        if locations is not None and not isinstance(locations, dict):
+            raise TypeError(f"locations must be a dict or None, not "
+                            f"{type(locations).__name__}")
         input_dir = Path(input_dir)
-        files = sorted(input_dir.glob(pattern))
-        
+        if not input_dir.exists():
+            raise FileNotFoundError(f"input directory not found: {input_dir}")
+        if not input_dir.is_dir():
+            raise NotADirectoryError(f"input_dir is not a directory: {input_dir}")
+        files = sorted(p for p in input_dir.glob(pattern) if p.is_file())
+        if not files:
+            raise FileNotFoundError(
+                f"no file matching '{pattern}' in {input_dir}")
+
         logger.info(f"Processing {len(files)} cycle files from {input_dir}")
         
         results = []
