@@ -1,0 +1,67 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 46,
+  "citation_correction": "atlases/fowt_mooring/1f1871cd817d/citation-correction.json",
+  "entry": {
+    "manifest": "atlases/fowt_mooring/1f1871cd817d/manifest.yaml",
+    "workflow_id": "fowt-mooring",
+    "recorded_code_version": "a1fed2cf0",
+    "source_revision": "5a927663dea997550b5ca38bde8b586b5a4e1115",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "1f1871cd817dbe06cc657a6a754f0e8b0433d7fcd68406de9ce158482afde05e",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "mbr_utilisation",
+        "axes": [
+          {
+            "name": "watch_circle_radius",
+            "scale": "linear",
+            "grid": [
+              5,
+              10,
+              15,
+              20,
+              25,
+              30
+            ]
+          },
+          {
+            "name": "mbr_limit_m",
+            "scale": "linear",
+            "grid": [
+              4.0,
+              5.0,
+              6.0
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-0360",
+          "edition": "2021-09"
+        }
+      ],
+      "input": "examples/workflows/fowt-mooring/input.yml",
+      "response_sources": [
+        "src/digitalmodel/orcaflex/mooring_design_fowt.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "7b473afe82ab9d078263e46e45e5841ce45c36efd3026871c584e965ec1ab896",
+      "src/digitalmodel/parametric/refresh.py": "ed4c78c55c3733d626e0d1bdbd307033872e7ca8528db7303e14a7a5d5ec33c7",
+      "src/digitalmodel/parametric/generate.py": "ee3cc03aba63f113758082a1edec61f422332f88fd53bc8f32bd6e5b7f842efa",
+      "examples/workflows/fowt-mooring/input.yml": "639a20abdd9024f1ff44cef4aa5257763c68eb2ddb9f5f24447c2b0393f8e115",
+      "src/digitalmodel/orcaflex/mooring_design_fowt.py": "7f21e909aaafe8e93080c7d4d8ecc65ed1cef684057fd43c1e73ae4c2072d125"
+    },
+    "artifacts": {
+      "atlases/fowt_mooring/1f1871cd817d/manifest.yaml": "566f30d25f1f4e1618e95e8f389478642fb87a7e5b324e2b65dfcb7c7c57150a",
+      "atlases/fowt_mooring/1f1871cd817d/grid.parquet": "0ceeab95f099a65e63d5b333f6e37bb2a934fce806586a96066ff0d281562076",
+      "atlases/fowt_mooring/1f1871cd817d/surrogate.json": "7d2a8cbe0667ec21b8dbf2697c974f8431c883063bef2b0e1d19b5ace98a11a5",
+      "atlases/fowt_mooring/1f1871cd817d/validation.json": "f36dc786baffe565fe045853545518bef66d6f04d02e3bdec020df61f5dbe37e"
+    }
+  }
+}

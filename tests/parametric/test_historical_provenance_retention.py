@@ -56,7 +56,7 @@ def repository(tmp_path, tmp_path_factory, monkeypatch, request):
     git("config", "user.name", "Provenance fixture")
     git("config", "user.email", "fixture")
     row = copy.deepcopy(next(
-        row for row in json.loads((ROOT / INDEX).read_text(encoding="utf-8"))["atlases"]
+        row for row in history.load_index(ROOT)["atlases"]
         if row["status"] == "VERIFIED"
         and row["workflow_id"] == getattr(request, "param", "mooring-fatigue")
     ))
@@ -386,7 +386,7 @@ def test_ci_rejects_source_only_in_synthetic_merge(repository, monkeypatch):
 def test_verifier_ignores_inherited_repository_bindings(repository, monkeypatch):
     case = repository()
     caller_head = history._git(ROOT, "rev-parse", "HEAD")
-    caller_index = (ROOT / INDEX).read_bytes()
+    caller_index = history.render_index(history.load_index(ROOT))
     git_dir = history._git(ROOT, "rev-parse", "--absolute-git-dir").decode().strip()
     common_dir = history._git(ROOT, "rev-parse", "--git-common-dir").decode().strip()
     for name, value in (("GIT_DIR", git_dir), ("GIT_WORK_TREE", str(ROOT)),
@@ -395,7 +395,7 @@ def test_verifier_ignores_inherited_repository_bindings(repository, monkeypatch)
         monkeypatch.setenv(name, value)
     assert history.verify_git(case["row"], case["root"])["status"] == "VERIFIED"
     assert history._git(ROOT, "rev-parse", "HEAD") == caller_head
-    assert (ROOT / INDEX).read_bytes() == caller_index
+    assert history.render_index(history.load_index(ROOT)) == caller_index
 
 
 def test_cli_accepts_explicit_pull_request_head(repository, monkeypatch, capsys):

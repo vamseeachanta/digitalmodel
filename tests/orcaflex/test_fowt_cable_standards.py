@@ -70,7 +70,9 @@ def test_rp0360_metadata_distinguishes_static_shallow_water(relative):
 
 def test_archived_fowt_corrections_preserve_evidence():
     """Every historical RP-0360 basis has a correction without rewriting evidence."""
-    index = json.loads((ROOT / "atlases/historical-provenance.json").read_bytes())
+    from digitalmodel.parametric import historical_provenance as history
+
+    index = history.load_index(ROOT)
     rows = [
         row for row in index["atlases"]
         if row["workflow_id"] == "fowt-mooring"

@@ -17,7 +17,6 @@ import pytest
 from digitalmodel.parametric import historical_provenance as history
 
 ROOT = Path(__file__).resolve().parents[2]
-INDEX = ROOT / "atlases" / "historical-provenance.json"
 GIT_BINDINGS = (
     "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -235,7 +234,7 @@ def test_independent_raw_fingerprint_vector():
 
 @pytest.fixture(scope="module")
 def inventory():
-    return json.loads(INDEX.read_text(encoding="utf-8"))
+    return history.load_index(ROOT)
 
 
 def test_inventory_covers_every_computed_manifest(inventory):

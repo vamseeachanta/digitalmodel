@@ -22,6 +22,8 @@
 /FIX-NOTE.md
 /atlases/.refresh-*/
 /atlases/.failed-builds/
+# Built from atlases/<family>/<hash>/provenance.json; never committed (P185).
+/atlases/historical-provenance.json
 /tmp*
 /temp*
 /*.tmp

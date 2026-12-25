@@ -1,0 +1,75 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 12,
+  "entry": {
+    "manifest": "atlases/inspection_planning/ad2fc3ee7a73/manifest.yaml",
+    "workflow_id": "inspection-planning",
+    "recorded_code_version": "0cefe0c8",
+    "source_revision": "09a112643822185cd681af1ab8efeeb1d9afb3c2",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "ad2fc3ee7a739e809e9e361221f2fa0b3d15bcfdbc12fc8c78a01ccad66813a3",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "linear",
+        "response": "remaining_life_years",
+        "axes": [
+          {
+            "name": "corrosion_rate_mm_yr",
+            "scale": "linear",
+            "grid": [
+              0.1,
+              0.3,
+              0.5,
+              0.7,
+              0.9
+            ]
+          },
+          {
+            "name": "current_wall_thickness_mm",
+            "scale": "linear",
+            "grid": [
+              8,
+              10,
+              12,
+              14,
+              16
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "API-510",
+          "edition": "2014"
+        },
+        {
+          "id": "API-570",
+          "edition": "2016"
+        },
+        {
+          "id": "API-653",
+          "edition": "2014"
+        }
+      ],
+      "input": "examples/workflows/inspection-planning/input.yml",
+      "response_sources": [
+        "src/digitalmodel/asset_integrity/inspection_planning.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "70b4c081a7f95d76775e0667bc04138f2d41c2d4648585ec7c43e747dbd4de2a",
+      "src/digitalmodel/parametric/refresh.py": "6336f9b11e8e2b659ed4da7e736827a2755de08cdd7d472d5b251e1bfe79e9e7",
+      "src/digitalmodel/parametric/generate.py": "2f7e03a385ace4bb64ad222fc1052da4601b3702547427006ad37a9c00b810bf",
+      "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
+      "src/digitalmodel/asset_integrity/inspection_planning.py": "18fa64fc7a5d773b536e12e3fd5ef73bd8daa65284e751a9b664b9fa8da919bc"
+    },
+    "artifacts": {
+      "atlases/inspection_planning/ad2fc3ee7a73/manifest.yaml": "8874c95685eb807875d8c1528c9a7454288c68324a06f663f1e10da2f50be937",
+      "atlases/inspection_planning/ad2fc3ee7a73/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
+      "atlases/inspection_planning/ad2fc3ee7a73/surrogate.json": "5bb845046db554d796e69914cfab66fb89a1f54037431e688307e2fe9681c199",
+      "atlases/inspection_planning/ad2fc3ee7a73/validation.json": "f8011215d7c851686b0c7732b837f28c8d5c234c8d0c074e8d9eab1b4721fec5"
+    }
+  }
+}

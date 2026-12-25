@@ -1,0 +1,76 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 30,
+  "entry": {
+    "manifest": "atlases/riser_fatigue/f2ca1d87007d/manifest.yaml",
+    "workflow_id": "riser-fatigue",
+    "recorded_code_version": "3abf0236",
+    "source_revision": "ae2c4447c280aff19ff18d4c84d739a80295bd7d",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "f2ca1d87007dc3b61d2d9dadbe4467692b6784528e0a9e11f49b2e7af24f56e0",
+    "status": "NOT_EVALUATED",
+    "basis": {
+      "spec": {
+        "physics": "log_log",
+        "response": "annual_damage",
+        "axes": [
+          {
+            "name": "scf",
+            "scale": "linear",
+            "grid": [
+              1.0,
+              1.1,
+              1.2,
+              1.3,
+              1.4
+            ]
+          },
+          {
+            "name": "viv_stress_scale",
+            "scale": "linear",
+            "grid": [
+              0.8,
+              1.0,
+              1.2,
+              1.4,
+              1.6
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-C203",
+          "edition": "2021-09"
+        }
+      ],
+      "input": "examples/workflows/riser-fatigue/input.yml",
+      "response_sources": [
+        "src/digitalmodel/riser_fatigue/workflow.py",
+        "src/digitalmodel/riser_fatigue/touchdown.py",
+        "src/digitalmodel/fatigue/sn_curves.py",
+        "src/digitalmodel/fatigue/c203_sn_tables.py",
+        "src/digitalmodel/fatigue/damage.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "2cefb3cf2c0040c309ad319d4afb6bce3a7d29e89e612a509ad76c3ec726f37f",
+      "src/digitalmodel/parametric/refresh.py": "c9d723a4da145842a373ea413ca336e1c2242c333e70a9e9b7b4d4a3e13cc2ec",
+      "src/digitalmodel/parametric/generate.py": "ee3cc03aba63f113758082a1edec61f422332f88fd53bc8f32bd6e5b7f842efa",
+      "examples/workflows/riser-fatigue/input.yml": "182df21885c202d611977a2f21cb8ca01dd5ed54e79e4f2080e70828ca818b85",
+      "src/digitalmodel/riser_fatigue/workflow.py": "1f2dfc668d662028cf535aa6d5a876a3863eaef08b36aa6cc80b150ae46978f0",
+      "src/digitalmodel/riser_fatigue/touchdown.py": "5d1f0579ef4659cf3e30ccda65c713602a8d4d27876972d7d14720977ebee0c5",
+      "src/digitalmodel/fatigue/sn_curves.py": "d44cc670bbc4c3f6a3dce6d4b7804f6b3ebcc6951271398a8be6b0d7d4d70f11",
+      "src/digitalmodel/fatigue/c203_sn_tables.py": "95c32831fb563e85127e9bffc79e681a37bcbaacddacb45b2cf22a55a6213720",
+      "src/digitalmodel/fatigue/damage.py": "2ea253dcc6d5bbfb714dc7765194b4c652f1ba6d48e9409603c6f47f35433df3"
+    },
+    "artifacts": {
+      "atlases/riser_fatigue/f2ca1d87007d/manifest.yaml": "2cdb5b74f0b731b11eb4f2ace5d362becec3b83b2f47bd042bf9c3b509ef1227",
+      "atlases/riser_fatigue/f2ca1d87007d/grid.parquet": "fc34b32a5116df059ec7ac359747a71eea387a210f207e80167d159e3f15a715",
+      "atlases/riser_fatigue/f2ca1d87007d/surrogate.json": "e521b23ed66de3ec9399e807603c663bd99fb36c31536622b196f04416c926af",
+      "atlases/riser_fatigue/f2ca1d87007d/validation.json": "cf8c831f6b3da7358d2c00f6e15131a620810c3158e0883ff6270a11ff51113d"
+    },
+    "reason": "Stored fingerprint does not match retained publication basis."
+  }
+}

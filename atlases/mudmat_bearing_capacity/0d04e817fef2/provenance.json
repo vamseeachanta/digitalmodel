@@ -1,0 +1,67 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 73,
+  "entry": {
+    "manifest": "atlases/mudmat_bearing_capacity/0d04e817fef2/manifest.yaml",
+    "workflow_id": "mudmat-bearing-capacity",
+    "recorded_code_version": "c6cf7c6c",
+    "source_publication": "first-matching-artifact-publication",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "0d04e817fef27fc37d5de03d89a815f75f57de29d8ecac7735b7aea58317015f",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "governing_utilisation",
+        "axes": [
+          {
+            "name": "vertical_load_kN",
+            "scale": "linear",
+            "grid": [
+              1500,
+              2000,
+              2500,
+              3000,
+              3500
+            ]
+          },
+          {
+            "name": "undrained_shear_strength_kpa",
+            "scale": "linear",
+            "grid": [
+              12,
+              16,
+              20,
+              24,
+              28
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-C212",
+          "edition": "2021-09"
+        }
+      ],
+      "input": "examples/workflows/mudmat-bearing-capacity/input.yml",
+      "response_sources": [
+        "src/digitalmodel/geotechnical/mudmat.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "364bfd5723ffacaf65e263d8d60e2a7b8b13af5da6afc9c801fc5c9587b430e0",
+      "src/digitalmodel/parametric/refresh.py": "3f49eb16f1992fbf52608a214ceb7f3cb8cb997da9dead148922acbb0094af27",
+      "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+      "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
+      "src/digitalmodel/geotechnical/mudmat.py": "a3418918f6caeb0e5ca1781f24dd34a01949c541541ee0f3aa8059485e0a9144"
+    },
+    "artifacts": {
+      "atlases/mudmat_bearing_capacity/0d04e817fef2/manifest.yaml": "590529e7b026f0ea7e921c603785ae3cc40b49125730a4751df1eee83a8383a8",
+      "atlases/mudmat_bearing_capacity/0d04e817fef2/grid.parquet": "017dc2fef297f01d11f8dfe192a479fdc05894796a139542ed1a51890943e54a",
+      "atlases/mudmat_bearing_capacity/0d04e817fef2/surrogate.json": "468eaf41fb1f4ee7a6fed4c092911d131d6afde2b4f6882c289654407056703b",
+      "atlases/mudmat_bearing_capacity/0d04e817fef2/validation.json": "302d4cd67a2263f1939a4d40d0968cd74e49808f4e9d0e3349192a0d3670d441"
+    }
+  }
+}
