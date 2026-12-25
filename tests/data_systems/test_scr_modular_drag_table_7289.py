@@ -95,7 +95,7 @@ def test_generated_model_writes_table_cd_and_viscosity(tmp_path):
     assert table["Name"] == name
     assert table["IndependentValue, DependentValue"] == [[r, c] for r, c in zip(reynolds, cdn)]
     assert [t["Name"] for t in var["Bendingconnectionstiffness"]] == ["Flexjoint Stiffness"]
-    types = yaml.safe_load((inc / "05_line_types.yml").read_text(encoding="utf-8"))["LineTypes"]
+    types = yaml.safe_load((inc / "05_riser_line_types.yml").read_text(encoding="utf-8"))["LineTypes"]
     assert {lt["Name"]: lt["Cd"][0] for lt in types} == {
         "flex_joint": name, "riser_pipe": name, "flowline": name}
     env = yaml.safe_load((inc / "03_environment.yml").read_text(encoding="utf-8"))["Environment"]

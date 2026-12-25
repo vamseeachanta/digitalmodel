@@ -31,6 +31,8 @@ of the riser pipe, steel section plus coating mass, the row's End B
 its length summed, with the flowline bore and its own coating) at the caller's
 segment length, the riser pipe taking the rest of the cited line length,
 the row's seabed and regular wave,
+the row's Reynolds-number normal drag table (``normal_drag``: the table, each
+line type's source Cdn, the kinematic viscosity and the Reynolds-number basis),
 and the row's flex-joint moment-angle table at End A
 (``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
 ``bending_stiffness_table``, as the source line's End A names its
@@ -44,9 +46,9 @@ example has no flex-joint or flowline section.
 
 Not covered (see #7289): published field configurations, TLP and FPSO hosts,
 site soil, cited parametric ranges, and in the modular writer the source
-line's straked sections, the source's segment lengths along the riser pipe and
-flowline runs, the Reynolds-number drag table
-(``normal_drag``),
+line's straked sections (and with them the Straked Cdn of 1.6), the source's
+segment lengths along the riser pipe and flowline runs, the source axial drag
+coefficients (not held in the catalogue; the generator default applies),
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -71,7 +73,8 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
 MODULAR_CASE_NOT_ESTABLISHED = (
     "the source line's straked sections are not carried; "
     "the riser pipe line type stands in for them between the flex joint and End B",
-    "the Reynolds-number normal drag table, strakes and current are not carried",
+    "strakes (Straked Cdn 1.6) and current are not carried; "
+    "axial drag coefficients are the generator default, not the source values",
     "vessel motions and the source's vessel trim are not carried",
     "static equilibrium and dynamics are not run (no OrcaFlex licence)",
 )
@@ -235,6 +238,16 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
     table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
              "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    drag = row["normal_drag"]
+    cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
+    sources = {"flex_joint": section["line_type"], name: "Riser Pipe",
+               "flowline": flowline["line_type"]}
+    missing_cdn = sorted(src for src in sources.values() if src not in cdn)
+    if missing_cdn:
+        raise ValueError(f"row {row_id!r} holds no Cdn for source line types {missing_cdn}")
+    drag_table = {"name": drag["reynolds_table"]["source_name"],
+                  "reynolds_number": list(drag["reynolds_table"]["reynolds_number"]),
+                  "drag_coefficient": list(drag["reynolds_table"]["cdn"])}
     return {
         "case_id": f"orcaflex-scr-{row['id']}-bare-pipe",
         "basis": {
@@ -243,8 +256,8 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                           f"({_source(row)}): the row's End A flex-joint section and flex-joint table, then "
                           "one section of the riser pipe and the End B flowline section over the rest "
                           "of the cited line length, "
-                          "without strakes, the drag table, "
-                          "current or vessel motions; "
+                          "with the row's Reynolds-number drag table, "
+                          "without strakes, current or vessel motions; "
                           "the layout is caller input, not a design"),
         },
         "structure": {
@@ -254,6 +267,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                        "orientation_deg": [0, 0, 0], "primary_motion": "None",
                        "superimposed_motion": "None", "included_in_statics": "None"},
             "end_stiffness_tables": [table],
+            "drag_tables": [drag_table],
             "lines": [{
                 "name": "SCR",
                 "configuration": "catenary",
@@ -289,6 +303,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "axial_stiffness_kn": e * flex_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["flex_joint"]],
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -301,6 +316,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "axial_stiffness_kn": lt["axial_stiffness_n"] / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources[name]],
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
@@ -315,12 +331,15 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "axial_stiffness_kn": e * fl_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
             "added_mass_coefficient": layout["added_mass_coefficient"],
+            "drag_coefficient": cdn[sources["flowline"]],
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }],
         "environment": {
             "water_depth_m": row["water_depth_m"],
             "water_density_te_m3": row["seawater_density_kg_per_m3"] / 1000.0,
+            "kinematic_viscosity_m2_s": drag["kinematic_viscosity_m2_per_s"],
+            "reynolds_number_calculation": drag["reynolds_number_calculation"],
             "seabed": {"normal_stiffness_kn_m_m2": row["seabed_normal_stiffness_pa_per_m"] / 1000.0,
                        "shear_stiffness_kn_m_m2": row["seabed_shear_stiffness_pa_per_m"] / 1000.0},
             "wave": {"theory": row["wave_type"], "height_m": row["wave_height_m"],
