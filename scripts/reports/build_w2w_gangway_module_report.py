@@ -30,7 +30,7 @@ SOURCES = [
     "scripts/reports/build_w2w_gangway_module_report.py",
     "tests/reporting/test_w2w_gangway_module_report.py",
     "src/digitalmodel/marine_ops/envelope_numerics.py",
-    "tests/marine_ops/w2w_gangway/test_review_7999.py",
+    "tests/marine_ops/w2w_gangway/test_operability.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -277,7 +277,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Tp [s]</th><th>Hs limit [m]</th><th>Governing criterion</th><th>Heading [deg]</th></tr></thead><tbody>{limit_rows}</tbody></table>
 <p class="caption">Table 4. Limits from the public API at the scatter periods.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/marine_ops/w2w_gangway/test_review_7999.py</code> asserts the boolean fix. <code>tests/reporting/test_w2w_gangway_module_report.py</code> repeats the hand values and an independent JONSWAP quadrature on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a wrong value fails, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation and an independent quadrature of the same spectrum; no measured or cross-solver comparison exists for this module.</p>
+<p><code>tests/marine_ops/w2w_gangway/test_operability.py</code> asserts the boolean fix. <code>tests/reporting/test_w2w_gangway_module_report.py</code> repeats the hand values and an independent JONSWAP quadrature on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a wrong value fails, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation and an independent quadrature of the same spectrum; no measured or cross-solver comparison exists for this module.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Hs upper edge [m]</th><th>Tp 6 s</th><th>Tp 12 s</th></tr></thead><tbody>{mask_rows}</tbody></table>
 <p class="caption">Table 5. Scatter occurrences and verdicts. Operable: 10 + 15 + 30 = 55 of 100, {data['operability_pct']:.1f} %.</p>
