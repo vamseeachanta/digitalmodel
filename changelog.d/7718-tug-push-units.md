@@ -1,0 +1,1 @@
+- Tug push alongside now uses the tug toolkit air density (1.222 kg/m³, DNV-OS-C301) and sea-water density by default, so its wind and current forces in tf match `required_bollard_pull`; checked by unit-consistency tests against `required_bollard_pull` and `berthing_energy` (part of #7718).
