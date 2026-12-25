@@ -599,7 +599,9 @@ def calculate_catenary():
     h_back, v_back = fs.solve_catenary(x, z, length, w, ea)
     return {
         "rows": rows,
-        "round_trip": {"span_m": x, "rise_m": z, "h_n": h_back, "v_n": v_back},
+        # fsolve output: rounded to 0.01 N so the committed report rebuilds
+        # byte for byte on another machine (its last digits are solver noise).
+        "round_trip": {"span_m": x, "rise_m": z, "h_n": round(h_back, 2), "v_n": round(v_back, 2)},
         "f34_boolean_tension": refusal(lambda: fs.catenary_endpoint(True, 5.0e5, length, w, ea)),
         "f34_boolean_span": refusal(lambda: fs.solve_catenary(True, 100.0, length, w, ea)),
         "f34_overflow": refusal(lambda: fs.catenary_endpoint(h, 1.0e200, length, w, ea)),

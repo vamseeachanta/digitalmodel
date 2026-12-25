@@ -71,10 +71,10 @@
     "f34_boolean_tension": "ValueError: h must be a number, got True",
     "f34_overflow": "ValueError: catenary span is not finite for h=1000000.0, v=1e+200, length=800.0, w=1000.0, ea=500000000.0",
     "round_trip": {
-      "h_n": 999999.9999990053,
+      "h_n": 1000000.0,
       "rise_m": 486.2969737544298,
       "span_m": 627.5378144089768,
-      "v_n": 1199999.9999999981
+      "v_n": 1200000.0
     },
     "rows": [
       {
