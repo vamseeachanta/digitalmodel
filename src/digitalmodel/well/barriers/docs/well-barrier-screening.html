@@ -32,6 +32,7 @@ is never assigned to permanent cement.</p>
 <tr><td>6</td><td>2026-12-24</td><td>Plug placement and permanent screen: inclusive limits hold within float round-off; required interval above MD 0 raises; timedelta barrier counts refused.</td></tr>
 <tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
 <tr><td>8</td><td>2026-12-24</td><td>Add the cement-bond section. Its minimum bonded length now holds within float round-off and a run is measured base minus top, so a log whose run spans exactly the minimum in decimal depths is no longer refused.</td></tr>
+<tr><td>9</td><td>2026-12-24</td><td>Envelope count per state: an element unverified anywhere in the state is unverified in every envelope; a state passes when any element-disjoint set of the required size qualifies (issue 3831, follow-up to PR 6915).</td></tr>
 </tbody>
 </table>
 
@@ -64,10 +65,15 @@ selected criteria, rejected-barrier reasons and citation sidecars.</p>
 <p><code>assess_well_states</code> takes each <code>WellState</code> with its
 <code>BarrierEnvelope</code> list and a <code>TwoBarrierCriteria</code>: the
 required number of envelopes (a caller input; two is the common principle) and
-its basis. An envelope qualifies when every element is verified. A state fails
-with <code>envelope_count</code> when too few envelopes qualify, and with
-<code>shared_element</code> when one element name appears in two qualified
-envelopes. Element acceptance and element position are not assessed.</p>
+its basis. An element name stands for one physical element in the state, so it
+counts as verified only when every occurrence of that name in the state is
+verified. An envelope qualifies when every element counts as verified. A state
+passes when the required number of qualified envelopes can be chosen so that no
+element name appears in more than one of them; extra qualified envelopes that
+overlap that set do not fail the state. A state fails with
+<code>envelope_count</code> when too few envelopes qualify, and with
+<code>shared_element</code> when enough qualify but no set of the required size
+is element-disjoint. Element acceptance and element position are not assessed.</p>
 
 <h2>P&amp;A plug placement per zone kind</h2>
 <p><code>plug_placement</code> takes a <code>PlugZone</code> (reservoir, liner
