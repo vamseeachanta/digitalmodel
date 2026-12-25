@@ -24,6 +24,7 @@ from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
     {
+        "lateral_buckling",
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
@@ -129,6 +130,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['property']} rows use formula {expected}, not {row['formula']}"
             )
+    elif database == "lateral_buckling":
+        pass  # Each value is a positive mode coefficient; the schema enforces it.
     elif database == "free_span":
         pass  # Each value is a table entry of at least 1.0; the schema enforces it.
     elif database == "on_bottom_stability":
@@ -342,6 +345,13 @@ def load_line_pipe(
 ) -> list[dict[str, Any]]:
     """Load the line-pipe catalogue using its explicit directory."""
     return load_database("line_pipe", directory, allow_synthetic=allow_synthetic)
+
+
+def load_lateral_buckling(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the validated Hobbs (1984) lateral buckling mode catalogue (#7299)."""
+    return load_database("lateral_buckling", directory, allow_synthetic=allow_synthetic)
 
 
 def load_rigid_jumpers(

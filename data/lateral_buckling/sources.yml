@@ -1,0 +1,21 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Quote ISO dates; retain public reuse terms and the exact page or table.
+# Numerical mode coefficients only; no text of the paper is reproduced.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  hobbs-1984-table-1:
+    title: "In-Service Buckling of Heated Pipelines"
+    publisher: "American Society of Civil Engineers (Journal of Transportation Engineering)"
+    url: "https://doi.org/10.1061/(ASCE)0733-947X(1984)110:2(175)"
+    catalogue_number: null
+    revision: "Vol. 110, No. 2, pp. 175-189 (1984); the date field gives the year only, the month is not established"
+    date: "1984-01-01"
+    page: "pp. 175-189 (lateral modes 1-4, Eqs. 26-29)"
+    table: "Table 1"
+    source_class: "public_paper"
+    reuse_terms: "Published journal paper; numerical mode coefficients only, no text reproduced. Values as transcribed in src/digitalmodel/subsea/pipeline/global_buckling/models.py (MODE_CONSTANTS); not re-read from the paper in this slice. Mode 2 k1 is 4 pi^2, given to seven significant digits."
