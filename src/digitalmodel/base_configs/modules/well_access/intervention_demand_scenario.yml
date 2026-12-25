@@ -1,0 +1,65 @@
+# ABOUTME: Reviewable SCENARIO for deepwater GoM intervention rig-days/yr, 2026-2035 (#891).
+# ABOUTME: Inventory, assumptions and the committed output curve; run by scenario_rig_days.
+#
+# A forward-looking SCENARIO, not a measured trend. BSEE WAR counts for recent
+# years are a reporting-lag undercount and must not be read as falling demand.
+# Scope: GoM federal OCS only, deepwater planning-area proxy (MC GC GB WR AC AT
+# KC DC EW VK). Water-depth tiers and HPHT are not resolved (HPHT is not in OGOR;
+# too few wells are depth-tagged).
+
+meta:
+  basis: scenario
+  scope: GoM federal OCS, deepwater planning areas MC GC GB WR AC AT KC DC EW VK
+  inventory_as_of: '2026-06-20'
+  inventory_source: >-
+    BSEE OGOR-A production records, 2025 active wells, counted by first-production
+    decade; figures posted on digitalmodel#891 (comment of 2026-06-20).
+  inventory_note: >-
+    The decade counts sum to 859; the same comment gives ~808 active deepwater
+    wells. The difference is not explained there; the decade counts are used.
+  assumptions_source: wed_intervention_snapshot.yml (worldenergydata#638 snapshot)
+
+# Wells by first-production decade, spread evenly over first_year..last_year.
+# 'pre-2000' is placed at 1990-1999 [assumed]; the 2020s cover 2020-2025.
+inventory:
+- {first_year: 1990, last_year: 1999, wells: 55}
+- {first_year: 2000, last_year: 2009, wells: 165}
+- {first_year: 2010, last_year: 2019, wells: 333}
+- {first_year: 2020, last_year: 2025, wells: 306}
+
+start_year: 2026
+end_year: 2035
+
+# Rates: the snapshot's planning range of 0.1 / 0.15 / 0.2 interventions per
+# subsea well-year [engineering-assumption]. The central case maps that range
+# onto well age (ageing brownfield) [assumed]; low and high are flat. No band
+# ends before age 50, so no well retires inside the window [assumed].
+# Duration: snapshot heavy-intervention days, 5,000-10,000 ft band (37/55/74).
+# New wells/yr: low none; central the 2010s mean (333/10); high the 2020-2025
+# mean (306/6).
+cases:
+  low:
+    age_curve:
+    - {age_min_yr: 0, age_max_yr: 50, rate_per_well_year: 0.10}
+    duration_days: 37
+    new_wells_per_year: 0
+  central:
+    age_curve:
+    - {age_min_yr: 0, age_max_yr: 10, rate_per_well_year: 0.10}
+    - {age_min_yr: 10, age_max_yr: 20, rate_per_well_year: 0.15}
+    - {age_min_yr: 20, age_max_yr: 50, rate_per_well_year: 0.20}
+    duration_days: 55
+    new_wells_per_year: 33.3
+  high:
+    age_curve:
+    - {age_min_yr: 0, age_max_yr: 50, rate_per_well_year: 0.20}
+    duration_days: 74
+    new_wells_per_year: 51
+
+# Committed output (rig-days per year, 2026..2035), rebuilt by scenario_rig_days;
+# a test checks these against a fresh run.
+outputs:
+  rig_days_per_yr:
+    low: [3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3, 3178.3]
+    central: [6622.6, 6942.7, 7262.8, 7582.9, 7997.8, 8412.8, 8827.8, 9242.8, 9657.7, 10072.7]
+    high: [13468.0, 14222.8, 14977.6, 15732.4, 16487.2, 17242.0, 17996.8, 18751.6, 19506.4, 20261.2]

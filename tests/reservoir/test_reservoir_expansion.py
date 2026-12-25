@@ -184,3 +184,16 @@ def test_transition_matrix_counts_and_probs():
     assert p.loc["a", "b"] == 1.0 and p.loc["b"].sum() == pytest.approx(1.0)
     with pytest.raises(ValueError):
         fa.transition_matrix(["a", "a"])
+
+
+def test_pay_zones_uneven_spacing_uses_midpoint_edges():
+    # [H] depths 0, 1, 3, 4 m: midpoint edges 0, 0.5, 2.0, 3.5, 4.0.
+    # Sample at 1 m spans 0.5 to 2.0 m (1.5 m), not 1 - 1.5/2 = 0.25 m.
+    depth = np.array([0.0, 1.0, 3.0, 4.0])
+    z = co.pay_zones(depth, [False, True, False, False])
+    assert z == [{"top": pytest.approx(0.5), "base": pytest.approx(2.0),
+                  "thickness": pytest.approx(1.5)}]
+    # Zone thickness agrees with the flagged thickness net_to_gross uses.
+    flag = [False, True, True, False]
+    assert sum(r["thickness"] for r in co.pay_zones(depth, flag)) == pytest.approx(
+        co.net_to_gross(depth, flag) * 4.0)

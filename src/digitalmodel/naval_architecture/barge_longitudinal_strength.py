@@ -179,8 +179,11 @@ def check_barge_strength(
         sw = results[name]
         return max(sw.max_hogging_t_m, -sw.max_sagging_t_m)
 
-    governing = max(results, key=peak)
-    rule = abs_barge_requirements(barge, peak(governing) * G_M_S2)
+    # The rule takes the largest peak; conditions tied with it to within
+    # rounding (relative 1e-12) name the first of them as governing.
+    largest = max(peak(name) for name in results)
+    governing = next(n for n in results if peak(n) >= largest - 1e-12 * abs(largest))
+    rule = abs_barge_requirements(barge, largest * G_M_S2)
     return BargeStrengthCheck(
         section,
         results,

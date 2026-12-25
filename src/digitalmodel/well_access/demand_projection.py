@@ -25,11 +25,19 @@ demand.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Mapping, Sequence
 
-from digitalmodel.common.validate import finite, non_negative, positive
+import yaml
+
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 from .models import AgeBandRate
+
+_SCENARIO = (
+    Path(__file__).resolve().parents[1]
+    / "base_configs/modules/well_access/intervention_demand_scenario.yml"
+)
 
 
 @dataclass(frozen=True)
@@ -127,3 +135,108 @@ def project_rig_days(
             )
         )
     return rows
+
+
+def load_demand_scenario(path: str | Path | None = None) -> dict[str, Any]:
+    """Read the scenario YAML (default: the shipped ``intervention_demand_scenario.yml``)."""
+    with open(path if path is not None else _SCENARIO, encoding="utf-8") as fh:
+        return yaml.safe_load(fh)
+
+
+def _need(table: Mapping[str, Any], key: str, where: str) -> Any:
+    if not isinstance(table, Mapping) or key not in table:
+        raise ValueError(f"{where} is missing {key!r}")
+    return table[key]
+
+
+def scenario_rig_days(
+    scenario: Mapping[str, Any] | None = None, case: str = "central"
+) -> list[YearDemand]:
+    """Run one case of a demand scenario through :func:`project_rig_days`.
+
+    ``scenario`` holds ``inventory`` (rows of whole-year ``first_year <=
+    last_year`` and ``wells`` finite >= 0, spread evenly over those years),
+    ``start_year``, ``end_year`` and ``cases``; each case holds ``age_curve``,
+    ``duration_days`` and ``new_wells_per_year`` with the domains of
+    :func:`project_rig_days`. ``None`` loads the shipped YAML. ``case`` must be
+    a text key of ``cases``. Missing sections or columns raise ValueError.
+    """
+    s = load_demand_scenario() if scenario is None else scenario
+    cases = _need(s, "cases", "scenario")
+    if not isinstance(case, str) or isinstance(case, bool) or case not in cases:
+        raise ValueError(f"case must be one of {sorted(cases)}, got {case!r}")
+    spec = cases[case]
+    cohorts: dict[int, float] = {}
+    for i, row in enumerate(_need(s, "inventory", "scenario")):
+        where = f"inventory[{i}]"
+        lo = _year(f"{where}.first_year", _need(row, "first_year", where))
+        hi = _year(f"{where}.last_year", _need(row, "last_year", where))
+        wells = non_negative(f"{where}.wells", _need(row, "wells", where))
+        if hi < lo:
+            raise ValueError(f"{where} needs last_year >= first_year")
+        for year in range(lo, hi + 1):
+            cohorts[year] = cohorts.get(year, 0.0) + wells / (hi - lo + 1)
+    curve = [
+        AgeBandRate(
+            _need(b, "age_min_yr", "age band"),
+            _need(b, "age_max_yr", "age band"),
+            _need(b, "rate_per_well_year", "age band"),
+        )
+        for b in _need(spec, "age_curve", f"case {case!r}")
+    ]
+    return project_rig_days(
+        cohorts,
+        curve,
+        _need(spec, "duration_days", f"case {case!r}"),
+        _need(s, "start_year", "scenario"),
+        _need(s, "end_year", "scenario"),
+        _need(spec, "new_wells_per_year", f"case {case!r}"),
+    )
+
+
+def demand_by_pressure_class(
+    rows: Sequence[YearDemand], class_shares: Mapping[object, object]
+) -> dict[str, Any]:
+    """Split a rig-days curve by HP-MODU pressure class for the #892 crossover.
+
+    Returns ``{"years": [...], "demand_rig_days": {psi: [...]}}``, the keys
+    ``digitalmodel.field_development.hp_modu_supply.run_scenario`` reads. Each
+    class gets ``rig_days * share`` every year.
+
+    The well inventory carries no HPHT or pressure tag (HPHT is not in OGOR),
+    so the shares are a caller's [assumption], not data.
+
+    Domain: ``rows`` a list or tuple of at least two :class:`YearDemand`, years
+    strictly increasing, ``rig_days`` finite >= 0. ``class_shares`` a non-empty
+    mapping of class (psi, one of ``PRESSURE_CLASSES_PSI``)
+    to a share in [0, 1]; shares sum to 1 (within 1e-9). Booleans, NaN, None,
+    complex, time values, masked values and text are refused.
+    """
+    from digitalmodel.field_development.hp_modu_supply import PRESSURE_CLASSES_PSI
+
+    if not isinstance(rows, (list, tuple)) or len(rows) < 2:
+        raise ValueError("rows must be a list of at least two YearDemand")
+    years, rig_days = [], []
+    for i, row in enumerate(rows):
+        if not isinstance(row, YearDemand):
+            raise TypeError(f"rows[{i}] must be a YearDemand, got {type(row).__name__}")
+        years.append(_year(f"rows[{i}].year", row.year))
+        rig_days.append(non_negative(f"rows[{i}].rig_days", row.rig_days))
+    if any(b <= a for a, b in zip(years, years[1:])):
+        raise ValueError("rows must have strictly increasing years")
+    if not isinstance(class_shares, Mapping) or not class_shares:
+        raise ValueError("class_shares must be a non-empty mapping of class psi to share")
+    shares: dict[int, float] = {}
+    for key, share in class_shares.items():
+        psi = finite("pressure class", key)
+        if psi not in PRESSURE_CLASSES_PSI:
+            raise ValueError(f"pressure class must be one of {PRESSURE_CLASSES_PSI} psi, got {key!r}")
+        shares[int(psi)] = in_range(f"share for {int(psi)} psi", share, 0.0, 1.0)
+    if abs(sum(shares.values()) - 1.0) > 1e-9:
+        raise ValueError(f"class shares must sum to 1, got {sum(shares.values())!r}")
+    return {
+        "years": years,
+        "demand_rig_days": {
+            psi: [days * share for days in rig_days] for psi, share in sorted(shares.items())
+        },
+    }
