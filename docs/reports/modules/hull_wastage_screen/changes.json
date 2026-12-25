@@ -18,5 +18,10 @@
     "change": "Adds tm_csv.py: the CSR plate read from a one-row CSV with its SHA-256 provenance, the imported element screening as the inline one, and four refusals with their row and field. Finding F6, fixed in this revision: an element ID with surrounding whitespace was accepted, so 'plate' and ' plate' were screened as two elements; the reader and assess() now refuse it. No status of a valid input changes.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds the worked global check of screen.global_screen: a three-member section (bottom and deck strakes, one neutral-axis web) worked by hand at gross offered 11.000 mm and at two measured lower bounds. At 8.800 mm every member passes the local thickness screen, but both moduli fall to 0.800 of gross and the web area to 0.0088 of the required 0.0095 m2, so the global check is RENEW; at 10.300 mm it is ACCEPT. The percentage-family and incomplete-section refusals are shown. The review found no status-changing defect; finding F7 records that the 0.9D deck-zone test rejects a vertical member reaching the deck unless it is zoned deck.",
+    "date": "2026-12-25",
+    "revision": "E"
   }
 ]

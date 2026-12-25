@@ -17,8 +17,9 @@ the equations; no OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
-(M_b-theta). The beam solver does not yet carry the moment and base terms, so a
-PISA monopile analysis is not established by these springs alone.
+(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four; the
+calibrations are read through OpenPile, and published field-test benchmarks
+are not compared here.
 
 Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 """
@@ -26,6 +27,7 @@ Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -210,6 +212,19 @@ class PisaSpring:
     resistances: tuple[float, ...]
     deformation_unit: str
     resistance_unit: str
+
+    def resistance_at(self, deformation: float) -> float:
+        """Interpolate the backbone with odd reflection and a constant tail."""
+        if isinstance(deformation, bool) or not isinstance(deformation, (int, float)) \
+                or not math.isfinite(deformation):
+            raise ValueError("deformation must be a finite number")
+        x, xs, ys = abs(deformation), self.deformations, self.resistances
+        i = bisect_right(xs, x)
+        if i == len(xs):
+            value = ys[-1]
+        else:
+            value = ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+        return math.copysign(value, deformation)
 
 
 _COMPONENTS = {
