@@ -1,11 +1,568 @@
 {
+  "capacity": {
+    "f24_huge_integer": "ValueError: outer_diameter must be finite, got an integer too large for a float",
+    "f25_boolean_length": "ValueError: section length must be >= 0 or inf, got True",
+    "f25_minus_inf_length": "ValueError: section length must be >= 0 or inf, got -inf",
+    "f26_negative_diameter": "ValueError: diameters must be >= 0",
+    "f26_negative_width": "ValueError: widths must be >= 0",
+    "f27_below_0_01_day_kn": 554.4485227891673,
+    "friction_kpa": [
+      0.0,
+      30.983866769659336,
+      60.99180272790762,
+      90.99450532861862
+    ],
+    "inputs": {
+      "depths_m": [
+        0.0,
+        20.0,
+        40.0,
+        60.0
+      ],
+      "diameter_m": 0.9144,
+      "matlock_points": [
+        {
+          "su_kpa": 5.0,
+          "sv_kpa": 12.0,
+          "z_m": 2.0
+        },
+        {
+          "su_kpa": 17.0,
+          "sv_kpa": 60.0,
+          "z_m": 10.0
+        }
+      ],
+      "string_weight_n": 1250000.0,
+      "su_gradient_kpa_m": 1.5,
+      "su_mudline_kpa": 2.0,
+      "submerged_unit_weight_kn_m3": 6.0,
+      "times_day": [
+        0.01,
+        1.0,
+        10.0
+      ],
+      "utilisation_ratio": 0.8
+    },
+    "jetted": [
+      {
+        "q_kn": 1000.0,
+        "t_day": 0.01
+      },
+      {
+        "q_kn": 1891.1029544216653,
+        "t_day": 1.0
+      },
+      {
+        "q_kn": 2336.6544316324985,
+        "t_day": 10.0
+      }
+    ],
+    "matlock": [
+      {
+        "deep_kpa": 45.0,
+        "shallow_kpa": 32.46806649168854,
+        "su_kpa": 5.0,
+        "sv_kpa": 12.0,
+        "ultimate_kpa": 32.46806649168854,
+        "z_m": 2.0
+      },
+      {
+        "deep_kpa": 153.0,
+        "shallow_kpa": 203.95713035870517,
+        "su_kpa": 17.0,
+        "sv_kpa": 60.0,
+        "ultimate_kpa": 153.0,
+        "z_m": 10.0
+      }
+    ],
+    "q0_kn": 1000.0,
+    "su_avg_kpa": [
+      2.0,
+      17.0,
+      32.0,
+      47.0
+    ],
+    "su_kpa": [
+      2.0,
+      32.0,
+      62.0,
+      92.0
+    ],
+    "sv_kpa": [
+      0.0,
+      120.0,
+      240.0,
+      360.0
+    ]
+  },
+  "clearance_sweep": [
+    {
+      "clearance_m": 11.5,
+      "margin_m": 10.0,
+      "meets": true,
+      "upward_heave_m": 0.0
+    },
+    {
+      "clearance_m": 9.5,
+      "margin_m": 8.0,
+      "meets": true,
+      "upward_heave_m": -2.0
+    },
+    {
+      "clearance_m": 7.5,
+      "margin_m": 6.0,
+      "meets": true,
+      "upward_heave_m": -4.0
+    },
+    {
+      "clearance_m": 5.5,
+      "margin_m": 4.0,
+      "meets": true,
+      "upward_heave_m": -6.0
+    },
+    {
+      "clearance_m": 3.5,
+      "margin_m": 2.0,
+      "meets": true,
+      "upward_heave_m": -8.0
+    },
+    {
+      "clearance_m": 1.5,
+      "margin_m": 0.0,
+      "meets": true,
+      "upward_heave_m": -10.0
+    },
+    {
+      "clearance_m": -0.5,
+      "margin_m": -2.0,
+      "meets": false,
+      "upward_heave_m": -12.0
+    }
+  ],
+  "conductor": {
+    "beta_per_m": 0.1,
+    "f22_large_beta": "ValueError: beta = (k / (4 EI))^(1/4) = inf 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "f22_moment_overflow": "ValueError: stand-off moment H * h_stack = inf N.m or H / beta is not finite",
+    "f22_zero_beta": "ValueError: beta = (k / (4 EI))^(1/4) = 0.0 1/m gives no finite grid depth; check soil_modulus_n_per_m2 and ei_nm2",
+    "grid_max_moment_nm": 703040.79,
+    "grid_shortfall_pct": 0.026449777,
+    "inputs": {
+      "ei_nm2": 1000000000.0,
+      "profile_x_m": [
+        0.0,
+        5.0,
+        10.0,
+        20.0,
+        40.0
+      ],
+      "shear_n": 100000.0,
+      "soil_modulus_n_per_m2": 400000.0,
+      "stand_off_m": 5.0
+    },
+    "peak_moment_nm": 703226.7919152569,
+    "peak_ratio": 2.1812452304078818,
+    "peak_x_m": 4.636476090008061,
+    "profile": [
+      {
+        "moment_nm": 500000.0,
+        "x_m": 0.0
+      },
+      {
+        "moment_nm": 702319.7974268732,
+        "x_m": 5.0
+      },
+      {
+        "moment_nm": 563722.8686528748,
+        "x_m": 10.0
+      },
+      {
+        "moment_nm": 156430.36221260118,
+        "x_m": 20.0
+      },
+      {
+        "moment_nm": -26777.932082060728,
+        "x_m": 40.0
+      }
+    ],
+    "soil_only_peak_nm": 322396.9419448344,
+    "stand_off_moment_nm": 500000.0
+  },
+  "correction": {
+    "down": {
+      "corrected_deg": 1.2,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
+      "status": "active",
+      "utilisation": 0.75
+    },
+    "f20_minus_one_deg": 0.5,
+    "f21_nan_limit": "ValueError: fj_max_limit_deg must be finite, got nan",
+    "f21_zero_limit": "ValueError: fj_max_limit_deg must be finite and positive, got 0.0",
+    "fit_up": {
+      "lower": {
+        "bias": 0.0,
+        "scale": 0.8,
+        "status": "active"
+      },
+      "upper": {
+        "bias": 0.1,
+        "scale": 1.2,
+        "status": "active"
+      }
+    },
+    "inputs": {
+      "angle_lower_deg": -1.0,
+      "angle_upper_deg": 1.5,
+      "down": {
+        "lower": [
+          0.8,
+          0.0
+        ],
+        "upper": [
+          0.8,
+          0.0
+        ]
+      },
+      "dyn_angle_deg": 0.5,
+      "max_limit_deg": 4.0,
+      "mean_limit_deg": 2.0,
+      "out_of_domain_upper_deg": 2.5,
+      "pred_deg": [
+        0.5,
+        0.75,
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25
+      ],
+      "up": {
+        "lower": [
+          0.8,
+          0.0
+        ],
+        "upper": [
+          1.2,
+          0.1
+        ]
+      },
+      "von_mises_factor": 0.67
+    },
+    "out_of_domain": {
+      "corrected_deg": 2.5,
+      "decision_deg": 2.5,
+      "raw_deg": 2.5,
+      "status": "escalate",
+      "utilisation": 1.25
+    },
+    "seven_pairs": {
+      "corrected_deg": 1.5,
+      "decision_deg": 1.5,
+      "raw_deg": 1.5,
+      "status": "escalate",
+      "utilisation": 0.75
+    },
+    "up": {
+      "corrected_deg": 1.9,
+      "decision_deg": 1.9,
+      "raw_deg": 1.5,
+      "status": "active",
+      "utilisation": 0.95
+    }
+  },
+  "damping": {
+    "alpha": 0.005711986642890533,
+    "beta": 0.0057874524760689215,
+    "f17_unknown_joint": "ValueError: joint_type must be one of ['bare', 'bolted_connector', 'buoyant'] for steel, got 'welded'",
+    "f17_unknown_material": "ValueError: material must be one of ['steel', 'titanium'], got 'aluminium'",
+    "inputs": {
+      "check_hz": [
+        0.02,
+        0.05,
+        0.158113883008419,
+        0.5,
+        1.0
+      ],
+      "f1_hz": 0.05,
+      "f2_hz": 0.5,
+      "zeta": 0.01
+    },
+    "omega_1": 0.3141592653589793,
+    "omega_2": 3.141592653589793,
+    "rows": [
+      {
+        "freq_hz": 0.02,
+        "zeta": 0.02309090909090909
+      },
+      {
+        "freq_hz": 0.05,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 0.158113883008419,
+        "zeta": 0.00574959574576069
+      },
+      {
+        "freq_hz": 0.5,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 1.0,
+        "zeta": 0.018636363636363635
+      }
+    ],
+    "table": {
+      "steel": {
+        "bare": 0.003,
+        "bolted_connector": 0.01,
+        "buoyant": 0.008
+      },
+      "titanium": {
+        "bare": 0.002,
+        "bolted_connector": 0.008,
+        "buoyant": 0.006
+      }
+    }
+  },
+  "drift": {
+    "config": {
+      "m_eff_low_kg": 150000000.0,
+      "t_eds_s": 60.0,
+      "thrust_efficiency": 0.0
+    },
+    "inputs": {
+      "current_mps": 0.3,
+      "flexjoint_max_deg": 4.0,
+      "flexjoint_mean_deg": 2.0,
+      "heading_deg": 0.0,
+      "hs_m": 3.0,
+      "length_m": 1500.0,
+      "od_m": 0.5334,
+      "t_now_s": [
+        0.0,
+        50.0,
+        100.0
+      ],
+      "tension_n": 5000000.0,
+      "tp_s": 10.0,
+      "v0_mps": 0.0,
+      "von_mises_factor": 0.67,
+      "wall_m": 0.0254,
+      "water_depth_m": 1500.0,
+      "wind_mps": 15.0,
+      "x0_m": 5.0
+    },
+    "rows": [
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": 55.163479251836094,
+        "point_of_disconnect_m": 14.177697461784918,
+        "r_watch_m": 45.0,
+        "status": "drift_off",
+        "t_now_s": 0.0,
+        "time_to_limit_s": 115.1634792518361
+      },
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": 5.163479251836094,
+        "point_of_disconnect_m": 14.177697461784918,
+        "r_watch_m": 45.0,
+        "status": "drift_off",
+        "t_now_s": 50.0,
+        "time_to_limit_s": 115.1634792518361
+      },
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": -44.836520748163906,
+        "point_of_disconnect_m": 5.0,
+        "r_watch_m": 45.0,
+        "status": "escalate",
+        "t_now_s": 100.0,
+        "time_to_limit_s": 115.1634792518361
+      }
+    ],
+    "vessel": {
+      "beam_m": 40.0,
+      "displacement_t": 100000.0,
+      "draft_m": 12.0,
+      "length_m": 230.0,
+      "windage_area_m2": 4000.0
+    }
+  },
+  "heave": {
+    "budget": {
+      "downstroke_m": 7.15,
+      "net_upstroke_m": 3.1500000000000004,
+      "total_stroke_m": 12.8,
+      "upstroke_m": 5.65
+    },
+    "f7_huge_int_heave": "ValueError: upward_heave_m must be a finite number",
+    "period": {
+      "period_s": 18.861394762566754,
+      "total_riser_stiffness_n_m": 400000.0,
+      "waterplane_to_riser_ratio": 8.040000000000001
+    },
+    "stop_margin_m": 1.8499999999999996,
+    "stretch": {
+      "buoyancy_force_n": 1608000.0000000002,
+      "dynamic_load_per_riser_n": 522600.0000000001,
+      "dynamic_stretch_m": 5.226000000000001,
+      "quasi_static_stretch_m": 4.0200000000000005,
+      "total_riser_stiffness_n_m": 400000.0
+    },
+    "travel": {
+      "tensioned": {
+        "bottom_tension_n": 1500000.0,
+        "down_margin_m": 3.8248480566177827,
+        "down_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "set_down_m": 0.6751519433822175,
+          "tide_m": 1.0
+        },
+        "down_travel_m": 4.175151943382217,
+        "set_down_steady_m": 0.3000300060015004,
+        "set_down_total_m": 0.6751519433822175,
+        "stretch_in_up_travel_m": 0.0,
+        "stretch_m": 0.6749999999999999,
+        "up_margin_m": 4.5,
+        "up_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "stretch_m": 0.0,
+          "tide_m": 1.0
+        },
+        "up_travel_m": 3.5,
+        "verdict": "PASS: margin 4.500 m to the up stop and 3.825 m to the down stop"
+      },
+      "untensioned": {
+        "bottom_tension_n": 1500000.0,
+        "down_margin_m": 3.8248480566177827,
+        "down_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "set_down_m": 0.6751519433822175,
+          "tide_m": 1.0
+        },
+        "down_travel_m": 4.175151943382217,
+        "set_down_steady_m": 0.3000300060015004,
+        "set_down_total_m": 0.6751519433822175,
+        "stretch_in_up_travel_m": 0.6749999999999999,
+        "stretch_m": 0.6749999999999999,
+        "up_margin_m": 3.825,
+        "up_parts_m": {
+          "draft_change_m": 0.5,
+          "heave_m": 2.0,
+          "stretch_m": 0.6749999999999999,
+          "tide_m": 1.0
+        },
+        "up_travel_m": 4.175,
+        "verdict": "PASS: margin 3.825 m to the up stop and 3.825 m to the down stop"
+      }
+    },
+    "waterplane": {
+      "column_area_m2": 80.0,
+      "column_stiffness_n_m": 804000.0000000001,
+      "total_area_m2": 320.0,
+      "total_stiffness_n_m": 3216000.0000000005
+    },
+    "wave": {
+      "amplitude_m": 4.65,
+      "range_m": 9.3
+    }
+  },
   "inputs": {
     "barlow": {
       "design_pressure_mpa": 10.0,
       "od_mm": 533.4,
       "smys_mpa": 552.0
     },
+    "bore": {
+      "allowable_ratio": 0.8,
+      "axial_pa": 50000000.0,
+      "inside_pa": 10000000.0,
+      "od_m": 0.2,
+      "outside_pa": 0.0,
+      "wall_m": 0.02,
+      "yield_pa": 400000000.0
+    },
+    "budget": {
+      "current_downstroke_m": 0.3,
+      "offset_downstroke_m": 0.7,
+      "surge_downstroke_m": 0.5,
+      "tide_downstroke_m": 1.0,
+      "tide_upstroke_m": 1.0,
+      "up_stop_m": 5.0
+    },
+    "deck": {
+      "crest_height_m": 12.0,
+      "datum": "LAT",
+      "deck_elevation_m": 25.0,
+      "required_clearance_m": 1.5,
+      "still_water_elevation_m": 1.5
+    },
+    "deck_heave_sweep_m": [
+      0.0,
+      -2.0,
+      -4.0,
+      -6.0,
+      -8.0,
+      -10.0,
+      -12.0
+    ],
     "depth_share": 0.5,
+    "joint": {
+      "dry_mass_per_joint_kg": 5000.0,
+      "joint_count_dimensionless": 10,
+      "joint_length_m": 25.0,
+      "outer_diameter_m": 0.5,
+      "poisson_ratio_dimensionless": 0.3,
+      "submerged_mass_per_joint_kg": 4000.0,
+      "wall_thickness_m": 0.025,
+      "youngs_modulus_pa": 207000000000.0
+    },
+    "joint_imperial": {
+      "dry_mass_per_joint_lb": 10000.0,
+      "joint_count_dimensionless": 1,
+      "joint_length_ft": 75.0,
+      "mass_conversion_kg_per_lb": 0.45359237,
+      "outer_diameter_in": 21.0,
+      "poisson_ratio_dimensionless": 0.3,
+      "submerged_mass_per_joint_lb": 8000.0,
+      "wall_thickness_in": 0.875,
+      "youngs_modulus_kpa": 207000000.0
+    },
+    "landing": {
+      "fluid_density_kg_m3": 1000.0,
+      "gravity_m_s2": 10.0,
+      "length_m": 1000.0,
+      "outer_diameter_m": 0.2,
+      "overpull_n": 50000.0,
+      "payload_n": 100000.0,
+      "steel_density_kg_m3": 7850.0,
+      "surface_pressure_pa": 10000000.0,
+      "wall_thickness_m": 0.02,
+      "youngs_modulus_pa": 200000000000.0
+    },
     "mud_sweep_kn_m3": [
       10.05,
       12.0,
@@ -14,6 +571,25 @@
       18.0,
       20.0
     ],
+    "oilfield": {
+      "gas_gradient_psi_ft": 0.1,
+      "head_depth_ft": 5000.0,
+      "id_in": 19.5,
+      "length_ft": 1000.0,
+      "module_density_lb_ft3": 30.0,
+      "module_length_ft": 400.0,
+      "module_od_in": 40.0,
+      "mud_ppg": 12.0,
+      "od_in": 21.0,
+      "reservoir_psi": 5000.0,
+      "tension_factor": 1.25,
+      "tvd_ft": 10000.0
+    },
+    "period": {
+      "baseline_period_s": 20.0,
+      "riser_count": 4,
+      "riser_stiffness_n_m": 100000.0
+    },
     "rig": {
       "n_tension_wires": null,
       "n_tensioners": 6,
@@ -21,6 +597,18 @@
       "tensioner_capacity_basis": "per_unit",
       "tensioner_capacity_kips": 150.0,
       "tensioner_type": "direct-acting"
+    },
+    "section": {
+      "inner_diameter": 0.45,
+      "outer_diameter": 0.5,
+      "poisson_ratio": 0.3,
+      "youngs_modulus": 207000000000.0
+    },
+    "section_imperial": {
+      "inner_diameter_in": 19.25,
+      "outer_diameter_in": 21.0,
+      "poisson_ratio": 0.3,
+      "youngs_modulus_ksi": 30000.0
     },
     "slip_ring": {
       "buoyancy_uplift_kn": 1500.0,
@@ -31,11 +619,202 @@
       "seawater_density_kn_m3": 10.05,
       "submerged_weight_kn": 2000.0
     },
+    "soil": {
+      "deflection_m": 0.0254,
+      "line_load_n_per_m": 50000.0,
+      "reference_diameter_m": 0.5
+    },
+    "stretch": {
+      "dynamic_factor_ratio": 1.3,
+      "imposed_heave_m": 0.5
+    },
+    "tension": {
+      "gravity_m_per_s2": 9.80665,
+      "inservice_mass_kg": 40000.0,
+      "top_tension_n": 2000000.0
+    },
     "tensioners": {
       "efficiency": 0.9,
       "fleet_angle_factor": 1.0,
       "n_fail": 1,
       "n_units": 6
+    },
+    "tool": {
+      "clearance_mm": 12.7,
+      "connector_length_m": 1.2,
+      "riser_id_mm": 480.0,
+      "tool_length_m": 9.0,
+      "tool_od_mm": 450.0
+    },
+    "tool_od_sweep_mm": [
+      400.0,
+      420.0,
+      440.0,
+      450.0,
+      460.0,
+      470.0,
+      480.0,
+      490.0
+    ],
+    "travel": {
+      "axial_stiffness_n": 5000000000.0,
+      "down_travel_available_m": 8.0,
+      "draft_change_m": 0.5,
+      "dynamic_offset_m": 15.0,
+      "heave_amplitude_m": 2.0,
+      "riser_length_m": 1500.0,
+      "steady_offset_m": 30.0,
+      "tide_amplitude_m": 1.0,
+      "top_tension_n": 3000000.0,
+      "up_travel_available_m": 8.0,
+      "weight_in_water_n_m": 1000.0
+    },
+    "uplift_tension": {
+      "gravity_m_per_s2": 9.80665,
+      "inservice_mass_kg": -20000.0,
+      "top_tension_n": 1000000.0
+    },
+    "water_density_kg_m3": 1025.0,
+    "waterplane": {
+      "column_count": 4,
+      "column_length_m": 10.0,
+      "column_width_m": 8.0,
+      "fluid_weight_density_n_m3": 10050.0
+    },
+    "wave": {
+      "heave_rao_ratio": 0.5,
+      "height_multiplier_ratio": 1.86,
+      "wave_height_m": 10.0
+    }
+  },
+  "joint": {
+    "buoyancy_diameter_m": 0.502182632980984,
+    "f9_buoyancy_diameter": "ValueError: buoyancy diameter is not finite: the inputs overflow the float range",
+    "f9_linear_mass": "ValueError: mass is not finite: the inputs overflow the float range",
+    "f9_mass_per_metre": "ValueError: dry_mass_kg_per_m is not finite: the inputs overflow the float range",
+    "f9_soil_pressure": "ValueError: soil pressure is not finite: the inputs overflow the float range",
+    "imperial": {
+      "dry_mass_per_joint_kg": 4535.9237,
+      "joint_length_m": 22.86,
+      "outer_diameter_m": 0.5334,
+      "submerged_mass_per_joint_kg": 3628.73896,
+      "wall_thickness_m": 0.022224999999999998,
+      "youngs_modulus_pa": 207000000000.0
+    },
+    "linear_mass_kg": 5000.0,
+    "properties": {
+      "area_m2": 0.037306412761378784,
+      "axial_stiffness_n": 7722427441.605409,
+      "bending_stiffness_n_m2": 218399901.082903,
+      "citations": [],
+      "dry_mass_kg_per_m": 200.0,
+      "inner_diameter_m": 0.45,
+      "polar_moment_m4": 0.002110143971815488,
+      "second_moment_m4": 0.001055071985907744,
+      "submerged_mass_kg_per_m": 160.0,
+      "torsional_stiffness_n_m2": 167999923.90992537,
+      "total_dry_mass_kg": 50000.0,
+      "total_length_m": 250.0,
+      "total_submerged_mass_kg": 40000.0
+    },
+    "ratio_mass_kg": 4000.0,
+    "soil_pressure_pa": 100000.0,
+    "tension": {
+      "bottom_tension_n": 1607734.0,
+      "citations": [
+        {
+          "code_id": "NIST-SP-811",
+          "note": "",
+          "publisher": "NIST",
+          "revision": "2008",
+          "section": "Section 4.3, Table 5 (kilo)",
+          "source_project": null,
+          "source_sibling": "generic",
+          "wiki_path": "wikis/engineering-standards/wiki/standards/nist-sp-811.md"
+        }
+      ],
+      "inservice_weight_n": 392266.0
+    },
+    "uplift_tension": {
+      "bottom_tension_n": 1196133.0,
+      "citations": [
+        {
+          "code_id": "NIST-SP-811",
+          "note": "",
+          "publisher": "NIST",
+          "revision": "2008",
+          "section": "Section 4.3, Table 5 (kilo)",
+          "source_project": null,
+          "source_sibling": "generic",
+          "wiki_path": "wikis/engineering-standards/wiki/standards/nist-sp-811.md"
+        }
+      ],
+      "inservice_weight_n": -196133.0
+    }
+  },
+  "landing": {
+    "base": {
+      "axial_stress_bottom_pa": -1158058.7171169296,
+      "axial_stress_top_pa": 77341941.28288308,
+      "axial_stretch_m": 0.1904597064144154,
+      "depth_bottom_m": 1000.0,
+      "depth_top_m": 0.0,
+      "effective_tension_bottom_n": 100000.0,
+      "effective_tension_top_n": 874716.7483752433,
+      "hook_load_n": 874716.7483752433,
+      "stretch_m": 0.1904597064144154,
+      "wall_tension_bottom_n": -13097.335529232601,
+      "wall_tension_top_n": 874716.7483752433
+    },
+    "bore": {
+      "axial_pa": 50000000.0,
+      "hoop_pa": 45555555.55555556,
+      "radial_pa": -10000000.0,
+      "utilisation": 0.18095575306660253,
+      "von_mises_pa": 57905840.98131281
+    },
+    "oilfield": {
+      "area_in2": 47.712938426394985,
+      "displaced_lb": -153938.04002589986,
+      "f14_gradient": "ValueError: density_ppg must be finite and non-negative, got nan",
+      "f14_head": "ValueError: depth must be finite and non-negative, got -100.0",
+      "f14_overflow": "ValueError: steel weight per foot must be finite, got inf",
+      "f14_top_tension": "ValueError: tension_factor must be finite and non-negative, got -1.25",
+      "module_upthrust_lb": -85970.5556301107,
+      "mud_gradient_psi_ft": 0.6233766233766234,
+      "mud_weight_lb": 186169.9646536393,
+      "seawater_head_psi": 2222.222222222222,
+      "shut_in_psi": 4000.0,
+      "steel_lb_per_ft": 162.35652658981624,
+      "steel_weight_lb": 162356.52658981623,
+      "top_tension_lb": 135772.36948430625,
+      "wet_weight_lb": 108617.895587445
+    },
+    "overpull": {
+      "axial_stress_bottom_pa": 3262911.9243246065,
+      "axial_stress_top_pa": 81762911.92432462,
+      "axial_stretch_m": 0.21256455962162307,
+      "depth_bottom_m": 1000.0,
+      "depth_top_m": 0.0,
+      "effective_tension_bottom_n": 150000.0,
+      "effective_tension_top_n": 924716.7483752433,
+      "hook_load_n": 924716.7483752433,
+      "stretch_m": 0.21256455962162307,
+      "wall_tension_bottom_n": 36902.6644707674,
+      "wall_tension_top_n": 924716.7483752433
+    },
+    "pressure": {
+      "axial_stress_bottom_pa": 16619719.060660843,
+      "axial_stress_top_pa": 95119719.06066085,
+      "axial_stretch_m": 0.27934859530330425,
+      "depth_bottom_m": 1000.0,
+      "depth_top_m": 0.0,
+      "effective_tension_bottom_n": 100000.0,
+      "effective_tension_top_n": 874716.7483752433,
+      "hook_load_n": 874716.7483752433,
+      "stretch_m": 0.27934859530330425,
+      "wall_tension_bottom_n": 187964.59430051415,
+      "wall_tension_top_n": 1075778.67820499
     }
   },
   "mud_sweep": [
@@ -94,6 +873,70 @@
       "verdict": "EXCEEDS"
     }
   ],
+  "section": {
+    "f8_infinite_ei": "ValueError: axial_stiffness does not fit in a float for these inputs",
+    "f8_overflow_od": "ValueError: moment_of_inertia does not fit in a float for these inputs",
+    "imperial": {
+      "area": 0.03569120805893,
+      "axial_stiffness": 7382466511.999231,
+      "bending_stiffness": 241585524.0313877,
+      "moment_of_inertia": 0.0011679672624610193,
+      "polar_moment": 0.0023359345249220386,
+      "shear_modulus": 79554891844.36154,
+      "torsional_stiffness": 185835018.48568285
+    },
+    "metric": {
+      "area": 0.037306412761378784,
+      "axial_stiffness": 7722427441.605409,
+      "bending_stiffness": 218399901.082903,
+      "moment_of_inertia": 0.001055071985907744,
+      "polar_moment": 0.002110143971815488,
+      "shear_modulus": 79615384615.38461,
+      "torsional_stiffness": 167999923.90992537
+    }
+  },
+  "tool": {
+    "clearance_mm": 15.0,
+    "f10_minimum_id": "ValueError: minimum riser ID is not finite: the inputs overflow the float range",
+    "f10_spacing": "ValueError: spacing requirement is not finite: the inputs overflow the float range",
+    "minimum_id_mm": 475.4,
+    "spacing_m": 11.7,
+    "spacing_zero_margin_m": 10.2,
+    "sweep": [
+      {
+        "clearance_mm": 40.0,
+        "tool_od_mm": 400.0
+      },
+      {
+        "clearance_mm": 30.0,
+        "tool_od_mm": 420.0
+      },
+      {
+        "clearance_mm": 20.0,
+        "tool_od_mm": 440.0
+      },
+      {
+        "clearance_mm": 15.0,
+        "tool_od_mm": 450.0
+      },
+      {
+        "clearance_mm": 10.0,
+        "tool_od_mm": 460.0
+      },
+      {
+        "clearance_mm": 5.0,
+        "tool_od_mm": 470.0
+      },
+      {
+        "clearance_mm": 0.0,
+        "tool_od_mm": 480.0
+      },
+      {
+        "clearance_mm": -5.0,
+        "tool_od_mm": 490.0
+      }
+    ]
+  },
   "worked": {
     "barlow_wall_mm": 7.247282608695652,
     "capacity_kn": 3336.165,

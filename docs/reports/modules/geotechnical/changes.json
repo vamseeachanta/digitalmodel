@@ -3,5 +3,55 @@
     "change": "Initial module report for the alpha-method axial pile capacity API (pile_capacity): code review, hand-calculated single-layer and three-layer capacities and an Su/sigma_v' sweep. alpha_method_capacity accepted a negative or NaN diameter (D = -1 m gave -1868.012 kN) and alpha_method_capacity_multilayer accepted a negative, zero or NaN layer thickness (a -10 m layer subtracted its friction); both are now refused.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds the piles module: API inventory of the clay, sand (Table 1) and tip kernels, a hand-calculated clay over medium dense over dense sand profile with an unplugged open-ended tip, a closed-tip variant and a dense-sand sigma_v' sweep that shows where the limiting friction and bearing govern. tip_resistance accepted a negative or non-finite diameter (D = -1 m gave +78.540 kN), a negative bearing (q = -100 kPa gave -78.540 kN) and a NaN shaft friction (the plugged value was returned silently); all are now refused.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds the pile_resistance module: API inventory of the sand lateral, shaft friction, rigid-pile and axial component kernels, each worked by hand on synthetic caller coefficients. Every public entry point raised OverflowError instead of ValueError for an integer too large for a float (10**400) (F11); rigid_pile_response raised AttributeError for plain (depth, force) tuples (F12); finite inputs near 1e308 returned inf or NaN results silently (F13). All three are now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds the CPT file readers gef_cpt and ags4_cpt: API inventory and a hand check of the unit conversion, void handling and area-ratio source of each on a synthetic two-row sounding. cpt_from_gef_columns read a boolean cell as 1 (True gave 1 MPa of cone resistance) and raised TypeError for a text cell (F16); it read area_ratio=True as 1.0 (F17); both readers raised OverflowError for an integer too large for a float (F18). All are now refused with the reader's own error.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds the cpt module: API inventory of its 21 public names and a hand check of correct_cpt (qt, qn, Rf and Bq) on a synthetic three-row sounding in kPa, with a row without u2 that stays NOT_EVALUATED. F20 is recorded as fixed by #7519: an infinite u2 now reads 'u2 must be finite', not 'must be finite and >= None'. normalise_cpt, the drainage screen, undrained_strength, sand_state and to_database_rows are inventoried but not worked by hand.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds a hand check of normalise_cpt on the revision E rows: Qtn, Fr and Ic by R09 eqs. 5-7 with the 1990 fixed exponent n = 1 and the 2009 iterated exponent, whose fixed point is confirmed by bisection in the test. The 5 m row lies just above the Ic = 2.60 zone boundary by both methods (2.602 with n = 1, 2.641 with n = 0.876). No defect was found in normalise_cpt by these checks; the drainage screen, undrained_strength, sand_state and to_database_rows are still inventoried only.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds hand checks of undrained_strength (Su = qn / Nkt, G22 p. 41) on the revision E rows and of sand_state (Dr = sqrt(Qtn / 350), G22 p. 49; phi' = 17.6 + 11 log10(Qtn), G22 p. 53) on the revision F rows and one synthetic clean-sand point. Fix F22: a NaN Ic compared False with the Ic < 1.6 gate, so sand_state returned Dr = 0.535 as EVALUATED for an unknown Ic; a non-finite Ic is now refused with ValueError.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "Adds hand checks of the drainage screen (V = v d / c against caller bands, with the missing-u2, missing-bands and basis-mismatch outcomes) on the revision E rows, of correct_partial_drainage (no corrected value without a published backbone fit) and of to_database_rows (30 rows per point, values and NOT_EVALUATED markers, YAML round trip through load_database). The checks found no defect.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Adds pile_drivability (Smith one-dimensional hammer-pile-soil model): API inventory, a hand check of the uniform-rod discretisation (half end masses, EA/dx springs), the time-step and settling bounds, a free rod in rigid translation and the momentum and energy ledger of a ram striking a free pile. Fix F23: a boolean was read as 1 (uniform_pile(True, ...) built a 1 m pile, Hammer(True, ...) a 1 kg ram, True an initial velocity of 1 m/s). Fix F24: an integer too large for a float raised OverflowError and a text value TypeError. All are now refused with ValueError. Peak driving stress and blow count are not compared with a published wave-equation result.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman and Sumer 2016): API inventory, the published worked example of pages 29 to 31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), current alone (Se = 0.6 D) and waves alone (the fit reduces to S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Adds monopile_scour_lateral (API sand p-y chain with scour, benchmark Shen et al. 2023) and the post-scour stress of scour.post_scour_vertical_stress_kpa: API inventory, the Reese, Cox and Koop (1974) coefficients at phi 30 with k0 = 0 by hand (C1 = 3 sqrt(3) tan 15, C2 = 8/3, C3 = 80/3) and at the Shen inputs, the general-scour equivalent depths of the Shen D = 3 m pile, and the local-scour Boussinesq stress against its far-field point-deficit limit at 200 m. Fix F26: reese_sand_coefficients read a boolean as a number (True as 1 degree or k0 1) and raised TypeError for text; both are now ValueError. The p-y solve against the published response is not compared here.",
+    "date": "2026-12-25",
+    "revision": "K"
   }
 ]

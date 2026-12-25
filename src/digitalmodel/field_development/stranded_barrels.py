@@ -21,6 +21,15 @@ Accepted domain: OOIP finite and > 0 (MMbbl); each recovery a fraction in
 [0, 1] with analog low <= analog high; deferred volume finite and >= 0
 (MMbbl); prices finite and >= 0 (USD/bbl) with low <= high. Booleans, None,
 NaN, text, complex, time and masked values are refused for every input.
+``observed_recovery`` is the expected ultimate recovery under the current
+plan, not the volume recovered to date; recovered to date would count barrels
+the current plan will still produce, and the stranded range would be too high.
+
+``load_field_recoveries`` reads an integer only in plain decimal form (``1000``,
+``-3``, as in the YAML 1.2 core schema) and a float only with a dot. YAML 1.1
+base-60 forms (``1:30`` = 90, ``12:30:00`` = 45000), leading-zero octal
+(``010`` = 8), ``0x``/``0b`` forms and base-60 floats stay text, so the
+validators refuse them with a TypeError instead of accepting a wrong number.
 
 ``reconcile_with_resource`` sets the stranded range beside a basin resource
 range (for example a technically recoverable resource, TRR) and gives the share:
@@ -35,12 +44,47 @@ Inputs are the caller's; this module holds no field data.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
 from digitalmodel.common.validate import in_range, non_negative, positive
+
+_INT_TAG = "tag:yaml.org,2002:int"
+_FLOAT_TAG = "tag:yaml.org,2002:float"
+
+
+class _DecimalSafeLoader(yaml.SafeLoader):
+    """SafeLoader reading plain decimal integers and dotted floats, no YAML 1.1 forms."""
+
+
+_DecimalSafeLoader.yaml_implicit_resolvers = {
+    first: [(tag, rx) for tag, rx in pairs if tag not in (_INT_TAG, _FLOAT_TAG)]
+    for first, pairs in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_DecimalSafeLoader.add_implicit_resolver(
+    _INT_TAG, re.compile(r"^[-+]?(?:0|[1-9][0-9_]*)$"), list("-+0123456789")
+)
+# PyYAML's float pattern without its base-60 alternative.
+_DecimalSafeLoader.add_implicit_resolver(
+    _FLOAT_TAG,
+    re.compile(
+        r"""^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?
+        |\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?
+        |[-+]?\.(?:inf|Inf|INF)
+        |\.(?:nan|NaN|NAN))$""",
+        re.X,
+    ),
+    list("-+0123456789."),
+)
+
+
+def _load_yaml_text(stream):
+    """Parse one YAML document with safe tags and YAML 1.2 core numbers."""
+    return yaml.load(stream, Loader=_DecimalSafeLoader)  # noqa: S506
+
 
 _REQUIRED = ("name", "ooip_mmbbl", "observed_recovery",
              "analog_recovery_low", "analog_recovery_high")
@@ -123,7 +167,7 @@ def aggregate_stranded_barrels(
 def load_field_recoveries(path: str | Path) -> list[FieldRecovery]:
     """Read a YAML file with a ``fields`` list of FieldRecovery mappings."""
     with open(path, encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = _load_yaml_text(fh)
     if not isinstance(data, dict) or not isinstance(data.get("fields"), list):
         raise ValueError(f"{path}: expected a top-level 'fields' list")
     out = []

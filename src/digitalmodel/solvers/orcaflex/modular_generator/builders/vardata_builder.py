@@ -22,10 +22,37 @@ class VarDataBuilder(BaseBuilder):
     """
 
     def should_generate(self) -> bool:
-        """Only generate for pipeline models (risers don't have coatings)."""
-        return self.spec.is_pipeline()
+        """Pipeline coatings, or riser end bending stiffness tables."""
+        if self.spec.is_pipeline():
+            return True
+        riser = self.spec.riser if self.spec.is_riser() else None
+        return bool(riser is not None and riser.end_stiffness_tables)
 
     def build(self) -> dict[str, Any]:
+        """Build the VariableData section (pipeline coatings or riser end tables)."""
+        if not self.spec.is_pipeline():
+            return self._build_riser_end_stiffness()
+        return self._build_pipeline_coatings()
+
+    def _build_riser_end_stiffness(self) -> dict[str, Any]:
+        """Riser end bending stiffness tables as ``Bendingconnectionstiffness``.
+
+        One source per ``Riser.end_stiffness_tables`` entry: deflection angle
+        (deg) against restoring moment (kN.m), the layout of the public Orcina
+        A05 "Flexjoint Stiffness" table (``02_var_data.yml``).
+        """
+        tables = [
+            {
+                "Name": table.name,
+                "IndependentValue, DependentValue": [
+                    [angle, moment] for angle, moment in zip(table.angle, table.moment)
+                ],
+            }
+            for table in self.spec.riser.end_stiffness_tables
+        ]
+        return {"VariableData": {"Bendingconnectionstiffness": tables}}
+
+    def _build_pipeline_coatings(self) -> dict[str, Any]:
         """Build the VariableData section from pipeline coatings.
 
         Generates coating entries from spec.pipeline.coatings including:

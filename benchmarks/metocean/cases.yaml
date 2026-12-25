@@ -1,22 +1,27 @@
 # Metocean benchmark: wave spectra (JONSWAP, Pierson-Moskowitz, Bretschneider,
-# ISSC) and their periods, GEV / Gumbel / Weibull return values, return periods
+# ISSC) and their periods, GEV fits (the extreme_wave_height MCP tool), GEV /
+# Gumbel / Weibull return values, return periods
 # and encounter probability, IFORM environmental contours, weather-window
 # persistence (the code behind the public `weather_window` MCP tool), current
-# and wind profiles. Run with benchmarks/metocean/run.py.
+# and wind profiles, the Froya offshore wind profile of DNV-RP-C205, and the
+# metocean-stats adapters of data_systems.metocean_statistics.
+# Run with benchmarks/metocean/run.py.
 #
 # Scope found in src/digitalmodel (23 Dec 2026):
 #   hydrodynamics.wave_spectra       WaveSpectra (band-renormalised spectra)
 #   orcawave.wave_spectrum           analytic spectra, moments, periods
-#   hydrodynamics.extreme_value      GEV return level, IFORM beta and contour
+#   hydrodynamics.extreme_value      GEV fit and return level, IFORM beta, contour
 #   orcaflex.postprocessor           encounter probability, return period
 #   hydrodynamics.river_currents.extremes   Gumbel / Weibull plot fits
 #   drilling_riser.postprocess.extremes     Gumbel quantile and MLE
 #   hydrodynamics.weibull_peaks      Weibull moments, quantiles, moment fit
 #   orcaflex.weather_window, weather_window.workflow   persistence (MCP tool)
 #   current_loads.profiles, wind_energy.atmosphere     profiles
-# Not scored here: data_systems.metocean_statistics (needs the optional
-# metocean-stats backend, not installed in the benchmark environment), and the
-# current profile cases already in benchmarks/hydrodynamics (20 cases). Wind
+#   wind.averaging                   FroyaTypeModel (DNV-RP-C205 2.3.2.12 form)
+#   data_systems.metocean_statistics  hours below threshold, annual-maxima and
+#                                    POT return levels (metocean-stats 1.2.0,
+#                                    installed by the test extra)
+# Not scored here: the current profile cases already in benchmarks/hydrodynamics (20 cases). Wind
 # power and log laws are in the wind benchmark too; two cases are kept here so
 # this benchmark covers every profile the issue names.
 #
@@ -438,6 +443,122 @@ cases:
   units: {raises: "-", return_period_years: yr}
   source: {type: hand_calculation, ref: "a NaN return period has no quantile"}
   hand_calculation: "T = NaN must be refused."
+
+# ===========================================================================
+# GEV maximum-likelihood fit (fit_gev; the fit behind the extreme_wave_height
+# MCP tool). G(z) = exp(-(1 + xi (z - mu)/sigma)^(-1/xi)), Gilleland and Katz
+# (2016) eq. (2); scipy's shape c is -xi. There is no closed form: each target
+# is the minimum of the negative log-likelihood
+#   l = n ln sigma + (1 + 1/xi) sum ln t_i + sum t_i^(-1/xi),  t_i = 1 + xi (z_i - mu)/sigma,
+# found by a second, independent fit (Nelder-Mead in (mu, ln sigma, xi) from
+# two starts, xatol 1e-12) that test_bench_metocean.py repeats on every run.
+# scipy.stats.genextreme.fit stops at its own optimiser tolerance, so the
+# parameters get rel 1e-4 (xi abs 1e-3); a flipped shape sign misses by at
+# least 0.04 (the int32 case).
+# Samples are GEV quantiles at plotting positions (i + 0.5)/n, i = 0..n-1,
+# rounded to 10 decimals: z_i = mu + sigma ((-ln p_i)^(-xi) - 1)/xi.
+# ===========================================================================
+- id: extreme-gev-fit-heavy-tail
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0210253427, 3.2737024472, 3.4352455446, 3.5676495668, 3.6864030154, 3.7982633058, 3.9070786181, 4.0155005081, 4.1256769804, 4.2396163221, 4.359442807, 4.4876454555, 4.6273986442, 4.7830635661, 4.9610849514, 5.1717946783, 5.4335645439, 5.7843425546, 6.3252825581, 7.55439943]]
+  outputs: {loc: loc, scale: scale, xi: xi, n: n}
+  expected: {loc: 4.00502872, scale: 0.7748819049, xi: 0.091528504, n: 20}
+  tolerance: {rel: 1.0e-4, xi: {abs: 1.0e-3}, n: {abs: 0}}
+  units: {loc: m, scale: m, xi: "-", n: "-"}
+  source: {type: hand_calculation, ref: "GEV likelihood maximum, Gilleland and Katz (2016) eq. (2); numerical reference"}
+  hand_calculation: >-
+    Sample: 20 quantiles of GEV(mu 4 m, sigma 0.8 m, xi 0.1). The independent
+    Nelder-Mead fit gives mu 4.00502872 m, sigma 0.7748819049 m, xi 0.091528504 (positive: heavy
+    upper tail), negative log-likelihood 27.561838.
+
+- id: extreme-gev-fit-bounded-tail
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[2.8067541344, 3.1612976962, 3.3692713351, 3.5298927916, 3.666950386, 3.7903675794, 3.9054342296, 4.0154555744, 4.1227763101, 4.2292652194, 4.3365918799, 4.446424841, 4.5606194289, 4.6814534535, 4.8119965965, 4.9567942391, 5.1233414548, 5.3259060157, 5.5987572046, 6.082456558]]
+  outputs: {loc: loc, scale: scale, xi: xi, n: n}
+  expected: {loc: 4.016371483, scale: 0.781721284, xi: -0.22547533, n: 20}
+  tolerance: {rel: 1.0e-4, xi: {abs: 1.0e-3}, n: {abs: 0}}
+  units: {loc: m, scale: m, xi: "-", n: "-"}
+  source: {type: hand_calculation, ref: "GEV likelihood maximum, Gilleland and Katz (2016) eq. (2); numerical reference"}
+  hand_calculation: >-
+    Sample: 20 quantiles of GEV(mu 4 m, sigma 0.8 m, xi -0.2). The independent
+    fit gives mu 4.016371483 m, sigma 0.781721284 m, xi -0.22547533 (negative: bounded upper tail),
+    negative log-likelihood 24.165332.
+
+- id: extreme-gev-fit-int32-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [{int32_array: [3, 4, 4, 5, 4, 3, 6, 4, 5, 4, 5, 4, 7, 3, 5]}]
+  outputs: {loc: loc, scale: scale, xi: xi, n: n}
+  expected: {loc: 3.907523505, scale: 0.8759509219, xi: -0.021174806, n: 15}
+  tolerance: {rel: 1.0e-4, xi: {abs: 1.0e-3}, n: {abs: 0}}
+  units: {loc: m, scale: m, xi: "-", n: "-"}
+  source: {type: hand_calculation, ref: "GEV likelihood maximum for a numpy.int32 array; numerical reference"}
+  hand_calculation: >-
+    15 whole-metre annual maxima as numpy.int32 (mean 4.4 m). The independent
+    fit gives mu 3.907523505 m, sigma 0.8759509219 m, xi -0.021174806.
+
+- id: extreme-gev-fit-return-level-T100
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:fit_gev", args: [[3.0210253427, 3.2737024472, 3.4352455446, 3.5676495668, 3.6864030154, 3.7982633058, 3.9070786181, 4.0155005081, 4.1256769804, 4.2396163221, 4.359442807, 4.4876454555, 4.6273986442, 4.7830635661, 4.9610849514, 5.1717946783, 5.4335645439, 5.7843425546, 6.3252825581, 7.55439943]]}]
+  kwargs: {return_period_years: 100.0}
+  expected: {level: 8.437433253}
+  tolerance: {rel: 1.0e-4}
+  units: {return_period_years: yr, level: m}
+  source: {type: hand_calculation, ref: "fit, then GEV return level, Gilleland and Katz (2016) eq. (4)"}
+  hand_calculation: >-
+    The heavy-tail sample fitted (extreme-gev-fit-heavy-tail), then
+    z = mu + sigma (y^(-xi) - 1)/xi with y = -ln(0.99) = 0.01005034:
+    4.00502872 + 0.7748819049 (0.01005034^(-0.091528504) - 1)/0.091528504 = 8.437433253 m.
+
+- id: extreme-gev-fit-three-maxima-accepted
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, 4.0, 6.0]]
+  outputs: {n: n}
+  expected: {n: 3}
+  tolerance: {abs: 0}
+  units: {n: "-"}
+  source: {type: hand_calculation, ref: "the documented minimum of three annual maxima"}
+  hand_calculation: "n = 3 is exactly the limit, so it is fitted, not refused; only the count is scored (a three-point MLE is unstable)."
+
+- id: extreme-gev-fit-two-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, 4.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "three parameters need at least three maxima"}
+  hand_calculation: "n = 2 is one below the minimum and must be refused."
+
+- id: extreme-gev-fit-constant-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[4.0, 4.0, 4.0, 4.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "a constant sample has no spread to fit"}
+  hand_calculation: "All maxima equal, so sigma -> 0; the fit must be refused."
+
+- id: extreme-gev-fit-nan-maximum
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[3.0, .nan, 4.0, 5.0]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "a NaN annual maximum has no likelihood"}
+  hand_calculation: "One NaN maximum must be refused, not dropped."
+
+- id: extreme-gev-fit-boolean-maxima
+  function: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  call: digitalmodel.hydrodynamics.extreme_value:fit_gev
+  args: [[true, false, true, true, false]]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "booleans are not wave heights"}
+  hand_calculation: "True/False must be refused, not read as 1 m and 0 m."
 
 # ===========================================================================
 # Return period and encounter probability  p = 1 - (1 - 1/T)^N
@@ -1003,3 +1124,327 @@ cases:
   units: {raises: "-", u_ref: m/s, z_ref: m, z: m, z0: m}
   source: {type: hand_calculation, ref: "the log law holds only above the roughness length"}
   hand_calculation: "z = 0.1 m < z0 = 0.5 m gives a negative logarithm; the input must be refused."
+
+# ===========================================================================
+# Froya offshore wind profile (wind.averaging.FroyaTypeModel), with the
+# coefficients the package register holds as confirmed:
+#   froya.dnv.coefficients      DNV-RP-C205 (October 2010) 2.3.2.12
+#   froya.api2int.coefficients  API Bulletin 2INT-MET (2007) 4.1.1, SI units
+#   froya.iso.coefficients      ISO 19901-1 (2005), 10 m conversion only
+#   U(t, z) = U0 [1 + C ln(z/10)] [1 - 0.41 Iu(z) ln(t/3600)]
+#   C = 0.0573 sqrt(1 + c1 U0), c1 = 0.148 (DNV) or 0.15 (API)
+#   Iu(z) = 0.06 (1 + 0.043 U0) (z/10)^-0.22
+# The two documents give the same form; the c1 difference moves the profile
+# term only. Hand values below were worked in 40-digit decimal arithmetic.
+# ===========================================================================
+- id: profile-froya-dnv-1h-10m-identity
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: &froya_dnv {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["dnv", {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 35.0, t: 3600.0, z: 10.0}
+  expected: {u: 35.0}
+  tolerance: {rel: 1.0e-12}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 and API 2INT-MET (2007) 4.1.1: both log terms vanish at z = 10 m, t = 1 h"}
+  hand_calculation: "ln(10/10) = ln(3600/3600) = 0, so U = U0 = 35.0 m/s."
+
+- id: profile-froya-dnv-10min-10m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 35.0, t: "10 min", z: 10.0}
+  expected: {u: 38.864475782}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 gust term at the reference height"}
+  hand_calculation: >-
+    Iu = 0.06 x (1 + 0.043 x 35) = 0.1503; gust = 1 - 0.41 x 0.1503 x ln(600/3600) =
+    1 + 0.061623 x 1.7917595 = 1.1104136; U = 35 x 1.1104136 = 38.864476 m/s.
+
+- id: profile-froya-dnv-3s-50m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 40.0, t: "3 s", z: 50.0}
+  expected: {u: 66.2527782389}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12, profile and gust terms together"}
+  hand_calculation: >-
+    C = 0.0573 sqrt(1 + 0.148 x 40) = 0.0573 x 2.6305893 = 0.1507328; profile =
+    1 + 0.1507328 x ln 5 = 1.2425950. Iu = 0.06 x 2.72 x 5^-0.22 = 0.1632 x 0.7018214 =
+    0.1145373; gust = 1 - 0.41 x 0.1145373 x ln(3/3600) = 1 + 0.0469603 x 7.0900768 =
+    1.3329519. U = 40 x 1.2425950 x 1.3329519 = 66.252778 m/s.
+
+- id: profile-froya-dnv-1h-100m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 30.0, t: "1 h", z: 100.0}
+  expected: {u: 39.2318983776}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 profile term; 100 m is the stated upper height (2.3.2.15)"}
+  hand_calculation: >-
+    C = 0.0573 sqrt(1 + 0.148 x 30) = 0.0573 x 2.3323808 = 0.1336454; profile =
+    1 + 0.1336454 x ln 10 = 1.3077299; gust = 1 at t = 1 h. U = 30 x 1.3077299 = 39.231898 m/s.
+
+- id: profile-froya-api2int-3s-50m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["api", {item: froya.api2int.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 40.0, t: 3.0, z: 50.0}
+  expected: {u: 66.3273304446}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source: {type: standard, ref: "API Bulletin 2INT-MET (2007) 4.1.1, SI form (c1 = 0.15)"}
+  hand_calculation: >-
+    C = 0.0573 sqrt(1 + 0.15 x 40) = 0.0573 x sqrt 7 = 0.1516016; profile = 1 + 0.1516016 x
+    ln 5 = 1.2439933. Gust as in profile-froya-dnv-3s-50m, 1.3329519.
+    U = 40 x 1.2439933 x 1.3329519 = 66.327330 m/s (DNV 66.252778, +0.11 %).
+
+- id: profile-froya-dnv-convert-10min-to-1h
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: *froya_dnv
+  kwargs: {speed: 35.0, t_from: 600.0, t_to: 3600.0, z: 10.0}
+  expected: {u: 31.6984185652}
+  tolerance: {rel: 1.0e-9}
+  units: {speed: m/s, t_from: s, t_to: s, z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 gust term solved for U0"}
+  hand_calculation: >-
+    At 10 m the 1 h speed is U0, the root of U0 [1 + 0.41 x 0.06 (1 + 0.043 U0) x 1.7917595] = 35:
+    0.0018953 U0^2 + 1.0440772 U0 - 35 = 0, U0 = 31.698419 m/s. Decimal bisection on the
+    forward form gives the same root (31.69841856520).
+
+- id: profile-froya-dnv-int64-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: {int64: 35}, t: "10 min", z: {int64: 10}}
+  expected: {u: 38.864475782}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: hand_calculation, ref: "numpy.int64 inputs read as their value"}
+  hand_calculation: "As profile-froya-dnv-10min-10m: 38.864476 m/s."
+
+- id: profile-froya-dnv-nan-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: .nan, t: "10 min", z: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "a NaN reference speed has no profile (module check, #6017)"}
+  hand_calculation: "NaN would propagate to the result; the model refuses it as not finite."
+
+- id: profile-froya-dnv-zero-height
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 35.0, t: "10 min", z: 0.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "ln(z/10) is undefined at z = 0"}
+  hand_calculation: "z = 0 m gives ln 0 in both the profile and (z/10)^-0.22 terms; it must be refused."
+
+- id: profile-froya-iso-off-reference-height
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["iso", {item: froya.iso.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 35.0, t: "10 min", z: 20.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "the ISO 19901-1 register entry is confirmed for 10 m only (restricted_height)"}
+  hand_calculation: >-
+    The register holds the ISO height coefficients as 0 (not transcribed), so a 20 m speed
+    would silently lose the profile term; the model refuses any height but 10 m.
+
+- id: profile-froya-dnv-boolean-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: true, t: "10 min", z: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "a boolean is not a wind speed"}
+  hand_calculation: >-
+    as_number calls float(), so True is read as 1 m/s and returns 1.0459726 m/s; a boolean
+    height or period is read the same way, and the text "35" as 35 m/s. It shall be refused.
+
+- id: profile-froya-dnv-negative-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: -35.0, t: "10 min", z: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "C = 0.0573 sqrt(1 + 0.148 U0) is not real for U0 < -6.76 m/s"}
+  hand_calculation: >-
+    1 + 0.148 x (-35) = -4.18; (-4.18)^0.5 is not real. A negative U0 is outside the model's
+    domain, so the model raises ValueError, as for other bad inputs.
+
+- id: profile-froya-iso-reference-height-from-steps
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["iso", {item: froya.iso.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 35.0, t: "10 min", z: 9.99999999999998}
+  expected: {u: 38.864475782}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "ISO 19901-1 (2005) 10 m conversion; gust term as DNV-RP-C205 (2010) 2.3.2.12"}
+  hand_calculation: >-
+    z is 10 m built from 100 steps of 0.1 m (9.99999999999998 in floating point), which is 10 m
+    within rel 1e-9. Iu = 0.06 x (1 + 0.043 x 35) = 0.1503 (i2 = 0), gust 1.1104136, so
+    U = 38.864476 m/s, as at z = 10.0. The model compares z with != and refuses it.
+
+# ===========================================================================
+# Procurement-record statistics (data_systems.metocean_statistics, adapters
+# over metocean-stats 1.2.0, installed by the test extra)
+#   hours below b in year y = dt_hours x count(value < b), strict less-than
+#   annual-maxima Gumbel:  x_T = loc - scale ln(-ln(1 - 1/T)), loc and scale by MLE
+#   POT exponential: scipy expon.fit with a free location gives loc = min(e),
+#     scale = mean(e) - min(e) for excesses e; with n peaks over N calendar
+#     years, x_T = u + loc + scale ln(n T / N)
+# ===========================================================================
+- id: stats-hours-below-year-boundary
+  function: digitalmodel.data_systems.metocean_statistics:hours_below_threshold
+  adapter: metocean_statistics
+  inputs: {kind: hours_below_threshold, start: "2020-12-31T18:00:00", step_hours: 3,
+           values: [1.0, 2.0, 2.5, 3.0], thresholds: [2.5, 3.5]}
+  expected: {below_2.5_2020: 6.0, below_2.5_2021: 0.0, below_3.5_2020: 6.0, below_3.5_2021: 6.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-12}
+  units: {kind: "-", start: "-", step_hours: h, values: m, thresholds: m, below_2.5_2020: h,
+          below_2.5_2021: h, below_3.5_2020: h, below_3.5_2021: h}
+  source: {type: hand_calculation, ref: "exposure count, 3 h per sample, UTC sample year"}
+  hand_calculation: >-
+    Samples 18:00 and 21:00 on 31 Dec 2020 (1.0, 2.0 m) and 00:00 and 03:00 on 1 Jan 2021
+    (2.5, 3.0 m). Below 2.5 m: 2 samples in 2020 = 6 h; 2.5 m sits on the bound and is not
+    below it, so 2021 has 0 h. Below 3.5 m: 2 samples a year = 6 h each. Second check:
+    counting the list by hand with Python's < gives the same counts.
+
+- id: stats-hours-below-int32-threshold
+  function: digitalmodel.data_systems.metocean_statistics:hours_below_threshold
+  adapter: metocean_statistics
+  inputs: {kind: hours_below_threshold, start: "2020-12-31T18:00:00", step_hours: 3,
+           values: [1.0, 2.0, 2.5, 3.0], thresholds: {int32_array: [3]}}
+  expected: {below_3_2020: 6.0, below_3_2021: 3.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-12}
+  units: {kind: "-", start: "-", step_hours: h, values: m, thresholds: m, below_3_2020: h,
+          below_3_2021: h}
+  source: {type: hand_calculation, ref: "exposure count with a NumPy int32 bound"}
+  hand_calculation: >-
+    Bound numpy.int32(3) m. 2020: 1.0 and 2.0 m are below, 2 x 3 h = 6 h. 2021: 2.5 m is
+    below; 3.0 m is on the bound and is not, 1 x 3 h = 3 h.
+
+- id: stats-hours-below-nan-value
+  function: digitalmodel.data_systems.metocean_statistics:hours_below_threshold
+  adapter: metocean_statistics
+  inputs: {kind: hours_below_threshold, start: "2020-12-31T18:00:00", step_hours: 3,
+           values: [1.0, .nan, 2.5], thresholds: [2.5]}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", start: "-", step_hours: h, values: m, thresholds: m}
+  source: {type: hand_calculation, ref: "a missing observation is not a calm hour"}
+  hand_calculation: >-
+    NaN < 2.5 is False, so a backend count would silently treat the gap as an exceedance.
+    The adapter refuses nonfinite values.
+
+- id: stats-hours-below-missing-column
+  function: digitalmodel.data_systems.metocean_statistics:hours_below_threshold
+  adapter: metocean_statistics
+  inputs: {kind: hours_below_threshold, start: "2020-12-31T18:00:00", step_hours: 3,
+           values: [1.0, 2.0, 2.5], field: hs, parameter: tp, thresholds: [2.5]}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", start: "-", step_hours: h, values: m, field: "-",
+          parameter: "-", thresholds: m}
+  source: {type: hand_calculation, ref: "a fully missing column has no observations"}
+  hand_calculation: >-
+    The records hold hs only; the parameter tp reads None from every record, which is not a
+    finite number, so the call is refused.
+
+- id: stats-hours-below-boolean-threshold
+  function: digitalmodel.data_systems.metocean_statistics:hours_below_threshold
+  adapter: metocean_statistics
+  inputs: {kind: hours_below_threshold, start: "2020-12-31T18:00:00", step_hours: 3,
+           values: [1.0, 2.0, 2.5], thresholds: [true]}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", start: "-", step_hours: h, values: m, thresholds: m}
+  source: {type: hand_calculation, ref: "a boolean is not a wave height"}
+  hand_calculation: >-
+    float(True) = 1.0 would count values below 1 m; the adapter refuses booleans.
+
+- id: stats-annual-max-gumbel-seed-maxima
+  function: digitalmodel.data_systems.metocean_statistics:annual_maxima_return_levels
+  adapter: metocean_statistics
+  inputs: {kind: annual_maxima_return_levels,
+           years: [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010],
+           maxima: [101.2, 98.7, 105.3, 110.1, 99.5, 103.8, 107.2, 102.4, 96.9, 104.6],
+           return_periods: [10, 100], distribution: GUM}
+  expected: {T10: 108.75694408, T100: 116.76778712}
+  tolerance: {rel: 1.0e-6}
+  units: {kind: "-", years: "-", maxima: m, return_periods: yr, distribution: "-", T10: m,
+          T100: m}
+  source: {type: hand_calculation, ref: "Gumbel MLE of the ten seed maxima; x_T = loc - scale ln(-ln(1 - 1/T))"}
+  hand_calculation: >-
+    The maxima are those of extreme-gumbel-mle-seed-maxima, so loc = 101.085023786 and
+    scale = 3.409185781 (bisection on the likelihood equation, repeated in
+    test_gumbel_likelihood_fit_solves_its_equations). T = 10: -ln(-ln 0.9) = 2.2503673,
+    x = 108.756944 m. T = 100: -ln(-ln 0.99) = 4.6001492, x = 116.767787 m.
+
+- id: stats-annual-max-return-period-one
+  function: digitalmodel.data_systems.metocean_statistics:annual_maxima_return_levels
+  adapter: metocean_statistics
+  inputs: {kind: annual_maxima_return_levels, years: [2001, 2002, 2003],
+           maxima: [101.2, 98.7, 105.3], return_periods: [1], distribution: GUM}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", years: "-", maxima: m, return_periods: yr, distribution: "-"}
+  source: {type: hand_calculation, ref: "T = 1 year has exceedance probability 1"}
+  hand_calculation: >-
+    On the limit T = 1, 1 - 1/T = 0 and the level is -inf; the 1.2.0 backend silently
+    replaces T = 1 by 1.6 years. The adapter refuses T <= 1.
+
+- id: stats-annual-max-nan-maximum
+  function: digitalmodel.data_systems.metocean_statistics:annual_maxima_return_levels
+  adapter: metocean_statistics
+  inputs: {kind: annual_maxima_return_levels, years: [2001, 2002, 2003],
+           maxima: [101.2, .nan, 105.3], return_periods: [10], distribution: GUM}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", years: "-", maxima: m, return_periods: yr, distribution: "-"}
+  source: {type: hand_calculation, ref: "a NaN maximum is not an observation"}
+  hand_calculation: >-
+    A NaN in the record would drop out of the year's idxmax and bias the fit; the adapter
+    refuses nonfinite series values.
+
+- id: stats-pot-exponential-closed-form
+  function: digitalmodel.data_systems.metocean_statistics:pot_return_levels
+  adapter: metocean_statistics
+  inputs: {kind: pot_return_levels, first_year: 2020, last_year: 2022,
+           peaks: [["2020-03-01", 2.0], ["2020-09-01", 3.0], ["2021-03-01", 2.5],
+                   ["2021-09-01", 4.0], ["2022-03-01", 3.5], ["2022-09-01", 5.0]],
+           threshold: 1.0, return_periods: [10, 100], distribution: EXP}
+  expected: {T10: 5.9943096981, T100: 9.0644231554}
+  tolerance: {rel: 1.0e-6}
+  units: {kind: "-", first_year: "-", last_year: "-", peaks: "-", threshold: m,
+          return_periods: yr, distribution: "-", T10: m, T100: m}
+  source: {type: hand_calculation, ref: "exponential MLE with free location; x_T = u + loc + scale ln(n T / N)"}
+  hand_calculation: >-
+    Six isolated peaks (months apart, so 48 h declustering keeps each) over u = 1 m give
+    excesses 1, 2, 1.5, 3, 2.5, 4 m: loc = 1, scale = 14/6 - 1 = 1.333333 m. n = 6 peaks in
+    N = 3 calendar years, so n T / N = 2T. T = 10: 2 + 1.333333 ln 20 = 5.994310 m.
+    T = 100: 2 + 1.333333 ln 200 = 9.064423 m. Second check: the exponential likelihood
+    is maximised by loc = min(e) (it rises with loc up to min(e)) and then
+    scale = mean(e - loc), the standard closed form.
+
+- id: stats-pot-zero-declustering
+  function: digitalmodel.data_systems.metocean_statistics:pot_return_levels
+  adapter: metocean_statistics
+  inputs: {kind: pot_return_levels, first_year: 2020, last_year: 2022,
+           peaks: [["2020-03-01", 2.0], ["2021-03-01", 2.5], ["2022-03-01", 5.0]],
+           threshold: 1.0, return_periods: [10], distribution: EXP, declustering: "0h"}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", first_year: "-", last_year: "-", peaks: "-", threshold: m,
+          return_periods: yr, distribution: "-", declustering: "-"}
+  source: {type: hand_calculation, ref: "peaks zero hours apart are not independent events"}
+  hand_calculation: >-
+    On the edge r = 0 h no exceedance is merged into a cluster, so the peaks are not
+    declustered. The adapter refuses r <= 0; the backend itself returns levels for it.
