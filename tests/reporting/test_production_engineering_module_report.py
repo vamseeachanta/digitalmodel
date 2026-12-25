@@ -85,3 +85,40 @@ def test_report_has_ten_sections_and_change_panel():
         assert f'id="s{n}"' in page
     assert 'id="changes-panel"' in page
     assert "Revision history" in page
+
+
+def assert_esp_oracle(esp):
+    """Revision B, esp_pump_hydraulics: TDH, stages and brake power by hand."""
+    q = 100.0 / 86400.0  # m3/s
+    hf = 10.67 * 1200.0 * q**1.852 / (120.0**1.852 * 0.062**4.87)
+    discharge = 1000.0e3 / (1.0 * 1000.0 * 9.81)
+    tdh = 1000.0 + hf + discharge
+    d = esp["design"]
+    close(d["friction_head_m"], hf)
+    close(d["discharge_head_m"], discharge)
+    close(d["total_dynamic_head_m"], tdh)
+    assert d["total_dynamic_head_m"] == pytest.approx(1106.941, abs=5e-4)
+    stages = math.ceil(tdh / 6.0)
+    assert d["stages_required"] == stages == 185
+    close(d["brake_power_hp"], stages * 0.25 * 1.0)
+    # Rate 100 m3/d in 80 to 250: utilization max(100/250, 80/100) = 0.8.
+    close(d["utilizations"]["rate_within_range"], 0.8)
+    close(d["utilizations"]["pump_stages"], stages / 250.0)
+    close(d["utilizations"]["motor_power"], stages * 0.25 / 80.0)
+    assert (d["screening_status"], d["governing_check"]) == ("pass", "rate_within_range")
+    # 50 m3/d is below the 80 m3/d minimum: the rate check fails and governs (fix F8).
+    low = esp["below_minimum"]
+    close(low["rate_utilization"], 80.0 / 50.0)
+    assert (low["screening_status"], low["governing_check"]) == ("fail", "rate_within_range")
+
+
+def test_esp_worked_example_matches_hand_arithmetic(results):
+    assert_esp_oracle(results["esp"])
+    assert_esp_oracle(builder().calculate()["esp"])
+
+
+def test_wrong_esp_value_fails_oracle():
+    esp = builder().calculate()["esp"]
+    esp["design"]["total_dynamic_head_m"] += 0.01
+    with pytest.raises(AssertionError):
+        assert_esp_oracle(esp)
