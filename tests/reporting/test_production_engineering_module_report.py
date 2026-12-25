@@ -189,3 +189,61 @@ def test_wrong_esp_value_fails_oracle():
     esp["design"]["total_dynamic_head_m"] += 0.01
     with pytest.raises(AssertionError):
         assert_esp_oracle(esp)
+
+
+def ipr_hand(pr, pb, pwf, multirate=False, solution_gas=True, phase="oil", skin=False):
+    """Decision rule of report section 4 (revision D), written from the docstring."""
+    if phase != "oil" or skin:
+        return None
+    if multirate:
+        return "fetkovich"
+    if pwf >= pb:
+        return "linear"
+    if not solution_gas:
+        return None
+    return "composite" if pr > pb else "vogel"
+
+
+def assert_selector_oracle(sel):
+    """Revision D: method_selector decisions, refusals and the F14 regime fix."""
+    assert len(sel["ipr"]) == 9
+    for row in sel["ipr"]:
+        expected = ipr_hand(row["pr_psi"], row["pb_psi"], row["pwf_psi"], row["multirate"],
+                            row["solution_gas_drive"], row["phase"], row["significant_skin"])
+        assert row["method"] == expected, row["case"]
+        assert row["qualification_status"] == "NOT_EVALUATED"
+        assert (row["method"] is None) == (row["rationale"] in sel["unsupported_reasons"])
+    assert sel["vlp"] == {
+        "screening_oil": "simplified_homogeneous", "vertical_oil": None,
+        "screening_gas": None, "gas_condensate": None,
+    }
+    assert sel["ipr_refusals"] == {
+        "pwf_above_pr": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+        "zero_bubble_point": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+        "negative_pwf": "minimum_pwf_psi must be a finite nonnegative pressure in psi",
+        "boolean_pressure": "reservoir_pressure_psi must be a finite pressure in psi",
+        "text_flag": "solution_gas_drive must be a boolean",
+    }
+    # F14, fixed: a list regime raised TypeError (unhashable), not the documented ValueError.
+    assert sel["vlp_refusals"] == {"unknown_text": "Unknown VLP regime: annular",
+                                   "list": "Unknown VLP regime: ['screening']"}
+
+
+def test_committed_selector_matches_hand_rule(results):
+    assert_selector_oracle(results["selector"])
+
+
+def test_api_replay_selector_matches_hand_rule():
+    assert_selector_oracle(builder().calculate()["selector"])
+
+
+def test_wrong_selector_value_fails_oracle():
+    data = builder().calculate()["selector"]
+    data["ipr"][0]["method"] = "vogel"
+    with pytest.raises(AssertionError):
+        assert_selector_oracle(data)
+
+
+def test_report_records_revision_d_and_f14():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F14, fixed (revision D).</b>" in page and "<code>method_selector</code>" in page
