@@ -12,8 +12,8 @@ elastic-perfectly-plastic oscillator and its ductility demand,
 ductility at each period, and
 `elastic_response_spectrum` for its peak over a
 set of periods (it refuses a time step above T/10). `intensity_measures` gives
-PGA, Arias intensity, CAV and D5-95, and `housner_spectrum_intensity` gives
-Housner SI. The elastic layer model returns a scalar amplification.
+PGA, Arias intensity, CAV and D5-95, `peak_ground_motion` gives PGA, PGV
+and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer model returns a scalar amplification.
 
 ## 2. Inputs and outputs
 
@@ -46,12 +46,14 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | `AccelerogramRecord.pga_g` | Peak absolute acceleration in g | [src/digitalmodel/seismic/readers/ascii.py:L96-L97] |
 | `AccelerogramRecord.acceleration_g` | Acceleration samples in g | [src/digitalmodel/seismic/readers/ascii.py:L100-L101] |
 | `read_ascii_accelerogram` | ASCII file and sampling metadata to one record | [src/digitalmodel/seismic/readers/ascii.py:L104-L127] |
-| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L25-L32] |
-| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L35-L64] |
+| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L38-L131] |
+| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L134-L163] |
 | `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 | `MDOFResult` | Time, relative motion and absolute acceleration in SI, one column per DOF | [src/digitalmodel/seismic/mdof.py:L26-L37] |
 | `integrate_mdof` | Uniform time, ground acceleration, mass, damping and stiffness matrices and influence vector to motion history | [src/digitalmodel/seismic/mdof.py:L40-L113] |
+| `PeakGroundMotion` | PGA (m/s²), PGV (m/s) and PGD (m) | [src/digitalmodel/seismic/peak_motion.py:L27-L33] |
+| `peak_ground_motion` | Increasing time and acceleration, integrated from rest by the trapezoidal rule without baseline correction, to PGA, PGV and PGD | [src/digitalmodel/seismic/peak_motion.py:L36-L68] |
 | `SDOFResult` | Time, relative motion and absolute acceleration in SI | [src/digitalmodel/seismic/sdof.py:L37-L50] |
 | `integrate_sdof` | Uniform time, ground acceleration, period and oscillator settings to motion history | [src/digitalmodel/seismic/sdof.py:L53-L162] |
 | `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L45-L54] |

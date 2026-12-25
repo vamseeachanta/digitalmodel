@@ -1,5 +1,5 @@
 # ABOUTME: Solver-neutral free-span case specs from parameter ranges (#7298).
-# ABOUTME: Expands pipe x span length x gap x current; screens by DNV-RP-F105 (2006).
+# ABOUTME: Expands pipe x span length x gap x current (x sea state); screens by DNV-RP-F105 (2006).
 """Free-span screening case generator, DNV-RP-F105 (February 2006).
 
 ``factors_from_catalogue`` reads the cited screening and safety factors of
@@ -13,11 +13,33 @@ one spec with the existing engine: natural frequencies by
 Pipe sections, steel and content densities, span lengths, gaps, currents and
 the effective axial force are caller inputs. The catalogue holds factors only.
 
+Optional ``sea_states`` (Hs, Tp pairs, caller inputs) add a last axis. Each
+case then carries the significant wave-induced velocity Uw and its period Tu
+at the pipe centre (gap + OD/2) from the existing engine
+:func:`~.wave_velocity.compute_wave_velocity` (JONSWAP spectrum, linear wave
+theory), with the same elevation convention as ``FreespanVIVFatigue``.
+
 Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
-``incomplete`` and its boundary condition is a caller choice; wave-induced
-velocity from a sea state (cases carry zero wave velocity); safety classes low
-and high for gamma_on and gamma_k; coating and concrete weight; a solver writer.
+``incomplete`` and its boundary condition is a caller choice; sea states by
+region beyond the one cited scatter; safety classes low and high for gamma_on
+and gamma_k; a solver writer.
+
+Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
+thickness, density, from the steel outwards) enter the submerged weight,
+the effective mass (their mass) and, through the outer coated diameter, the
+added mass, the gap ratio e/D and the onset reduced velocities. Bending
+stiffness is the steel pipe's: concrete stiffening (F105 Sec. 6.2) is not
+established in this slice and is named in every evaluated coated case.
+
+:func:`region_sea_states` reads them by region of ``data/regional_metocean``,
+following the region's scatter references. Regions without a scatter raise
+``not established``.
+
+:func:`scatter_sea_states` reads the sea states from a cited row of
+``data/wave_scatter`` (first row: NDBC station 44008, 2023), each with its
+bin occurrence (hours, probability) and basis, which ``expand_cases`` keeps
+under ``environment.sea_state``. A caller sea state may carry the same keys.
 """
 
 from __future__ import annotations
@@ -27,11 +49,13 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
+from .wave_velocity import compute_wave_velocity
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
 NOT_ESTABLISHED = "not established"
@@ -42,6 +66,10 @@ GRAVITY_M_S2 = 9.80665  # standard gravity, CGPM 1901
 CASE_SCHEMA = (
     "case_id", "status", "geometry", "material", "environment", "soil",
     "load_case", "criteria", "method",
+)
+WAVE_METHOD = (
+    "significant velocity Uw = 2 sqrt(M0) of the JONSWAP spectrum through linear wave "
+    "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
 _SOIL_GAP = (
@@ -92,6 +120,9 @@ def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
     return out
 
 
+_COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
+
+
 def _check_pipe(pipe: dict[str, Any]) -> None:
     for key in ("name", "od_m", "wt_m"):
         if key not in pipe:
@@ -99,6 +130,22 @@ def _check_pipe(pipe: dict[str, Any]) -> None:
     od, wt = _numbers("pipe od_m and wt_m", [pipe["od_m"], pipe["wt_m"]], positive=True)
     if 2 * wt >= od:
         raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+    _coatings(pipe)
+
+
+def _coatings(pipe: dict[str, Any]) -> list[dict[str, Any]]:
+    """Validated coating layers of a pipe, from the steel outwards."""
+    layers = []
+    for layer in pipe.get("coatings", []) or []:
+        if not isinstance(layer, dict) or set(layer) != _COATING_KEYS:
+            raise ValueError(f"pipe {pipe['name']!r}: a coating needs exactly "
+                             f"{sorted(_COATING_KEYS)}")
+        thickness, density = _numbers("coating thickness_m and density_kgm3",
+                                      [layer["thickness_m"], layer["density_kgm3"]],
+                                      positive=True)
+        layers.append({"name": str(layer["name"]), "thickness_m": thickness,
+                       "density_kgm3": density})
+    return layers
 
 
 def expand_cases(
@@ -115,12 +162,27 @@ def expand_cases(
     water_density_kgm3: float = 1025.0,
     safety_class: str = "normal",
     catalogue: str | Path = DEFAULT_CATALOGUE,
+    sea_states: list[dict[str, float]] | None = None,
 ) -> list[dict[str, Any]]:
     """Expand pipes and ranges into solver-neutral free-span case specs.
 
     Returns one dict per combination, in the order pipe, span length, gap,
-    current; keys as in ``CASE_SCHEMA``. Densities are caller inputs; the
-    defaults are those of :class:`PipeSpanInput`, not catalogue values.
+    current (then sea state, when given); keys as in ``CASE_SCHEMA``.
+    Densities are caller inputs; the defaults are those of
+    :class:`PipeSpanInput`, not catalogue values.
+
+    ``sea_states`` is a list of ``{"hs_m": Hs, "tp_s": Tp}`` and needs
+    ``water_depth_m``. Each case then gets ``environment.sea_state``, the
+    wave-induced velocity ``wave_velocity_ms`` and its period
+    ``wave_period_tu_s`` at the pipe centre. Without it, cases carry zero wave
+    velocity, as before. A sea state may also carry ``probability``,
+    ``hours``, ``basis`` and ``scatter_case`` (see :func:`scatter_sea_states`);
+    other keys are refused.
+
+    A pipe may carry ``coatings``: a list of ``{"name", "thickness_m",
+    "density_kgm3"}`` from the steel outwards (caller inputs). Each case then
+    records them with ``geometry.outer_diameter_m``; they enter the submerged
+    weight only (see the module note).
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -138,22 +200,37 @@ def expand_cases(
         raise ValueError("effective_axial_force_n must be a finite number")
     BoundaryConditionF105(boundary_condition)
     factors = factors_from_catalogue(safety_class, catalogue)
+    states = _sea_states(sea_states, water_depth_m)
 
     cases = []
-    for pipe, span, gap, current in itertools.product(pipes, spans, gaps, currents):
+    for pipe, span, gap, current, state in itertools.product(pipes, spans, gaps, currents,
+                                                             states):
+        case_id = f"{pipe['name']}-l{span:g}-e{gap:g}-u{current:g}"
+        environment: dict[str, Any] = {
+            "water_depth_m": water_depth_m, "current_velocity_ms": current,
+            "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
+        coatings = _coatings(pipe)
+        outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
+        if state is not None:
+            case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
+            # Kinematics at the centre of the coated pipe (gap + outer diameter / 2).
+            wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
+                                         water_depth_m=water_depth_m,
+                                         pipe_elevation_m=gap, pipe_od_m=outer_diameter)
+            environment.update(sea_state=dict(state), wave_velocity_ms=wave.Uw_ms,
+                               wave_period_tu_s=wave.Tu_s, wave_velocity_method=WAVE_METHOD)
         cases.append({
-            "case_id": f"{pipe['name']}-l{span:g}-e{gap:g}-u{current:g}",
+            "case_id": case_id,
             "status": "incomplete",
             "geometry": {
                 "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "coatings": coatings, "outer_diameter_m": outer_diameter,
                 "span_length_m": span, "seabed_gap_m": gap, "sag_m": 0.0,
                 "boundary_condition": boundary_condition,
             },
             "material": {"type": "steel line pipe", "e_modulus_pa": 207e9,
                          "steel_density_kgm3": float(steel_density_kgm3)},
-            "environment": {"water_depth_m": water_depth_m, "current_velocity_ms": current,
-                            "wave_velocity_ms": 0.0,
-                            "water_density_kgm3": float(water_density_kgm3)},
+            "environment": environment,
             "soil": {"dynamic_stiffness": _SOIL_GAP},
             "load_case": {"type": "free_span_viv_screening",
                           "content_density_kgm3": float(content_density_kgm3),
@@ -163,6 +240,121 @@ def expand_cases(
             "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
         })
     return cases
+
+
+def _sea_states(sea_states: Any, water_depth_m: float | None) -> list[Any]:
+    if sea_states is None:
+        return [None]
+    if not isinstance(sea_states, (list, tuple)) or not sea_states:
+        raise ValueError("sea_states must be a non-empty list of {'hs_m', 'tp_s'}")
+    if water_depth_m is None:
+        raise ValueError("sea_states need water_depth_m")
+    states = []
+    for index, state in enumerate(sea_states):
+        if not isinstance(state, dict):
+            raise ValueError(f"sea_states[{index}] must be a mapping with hs_m and tp_s")
+        for key in ("hs_m", "tp_s"):
+            if key not in state:
+                raise ValueError(f"sea_states[{index}] needs {key!r}")
+            _numbers(f"sea_states[{index}] {key}", [state[key]], positive=True)
+        unknown = sorted(set(state) - {"hs_m", "tp_s", *_OCCURRENCE_KEYS})
+        if unknown:
+            raise ValueError(f"sea_states[{index}]: unknown key {unknown[0]!r}")
+        clean = {"hs_m": float(state["hs_m"]), "tp_s": float(state["tp_s"])}
+        clean.update(_occurrence(state, index))
+        states.append(clean)
+    return states
+
+
+# Optional occurrence keys of a sea state read from a scatter (scatter_sea_states).
+_OCCURRENCE_KEYS = ("probability", "hours", "basis", "scatter_case")
+
+
+def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if "probability" in state:
+        value = state["probability"]
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
+        out["probability"] = float(value)
+    if "hours" in state:
+        value = state["hours"]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"sea_states[{index}] hours must be a non-negative integer")
+        out["hours"] = value
+    for key in ("basis", "scatter_case"):
+        if key in state:
+            if not isinstance(state[key], str) or not state[key].strip():
+                raise ValueError(f"sea_states[{index}] {key} must be a non-empty string")
+            out[key] = state[key]
+    return out
+
+
+def scatter_sea_states(row_id: str, *, min_probability: float = 0.0,
+                       directory: str | Path | None = None) -> dict[str, Any]:
+    """Sea states for ``expand_cases`` from a cited row of ``data/wave_scatter``.
+
+    One sea state per non-empty Hs-Tp bin with probability >= ``min_probability``
+    (bin centres, the convention of ``wave_scatter.sea_state_cases``), each with
+    its ``hours``, ``probability`` (over the valid hours of the record), the
+    scatter ``basis`` statement and ``scatter_case`` id. Bins below the floor
+    are left out and their probability is not redistributed.
+
+    Returns ``{"water_depth_m": station depth, "sea_states": [...]}``. The
+    station depth is the record's; a site at another depth is a caller choice
+    passed as ``water_depth_m`` to ``expand_cases``.
+    """
+    kwargs = {} if directory is None else {"directory": directory}
+    cases = wave_scatter.sea_state_cases(row_id, min_probability=min_probability, **kwargs)
+    states = []
+    depth = None
+    for case in cases:
+        environment = case["environment"]
+        depth = environment["water_depth_m"]
+        occurrence = environment["occurrence"]
+        states.append({
+            "hs_m": environment["wave"]["hs_m"], "tp_s": environment["wave"]["tp_s"],
+            "hours": occurrence["hours"], "probability": occurrence["probability"],
+            "basis": case["basis"]["statement"], "scatter_case": case["case_id"],
+        })
+    if not states:
+        raise ValueError(f"{row_id}: no scatter bin reaches min_probability {min_probability:g}")
+    return {"water_depth_m": float(depth), "sea_states": states}
+
+
+def region_sea_states(region_id: str, *, min_probability: float = 0.0) -> dict[str, Any]:
+    """Sea states for ``expand_cases`` from a region of ``data/regional_metocean``.
+
+    Follows the region's ``scatter_diagrams`` references to ``data/wave_scatter``
+    and returns the sea states of :func:`scatter_sea_states` for each of them, in
+    the listed order. Raises ValueError for an unknown region, for a region that
+    lists no scatter (``not established``) and for references whose station water
+    depths differ (one depth per case set).
+
+    Returns ``{"region", "water_depth_m", "scatter_records", "sea_states"}``.
+    """
+    from digitalmodel.data_systems import regional_metocean
+
+    catalogue = regional_metocean.load_regional_metocean()
+    if region_id not in catalogue.regions:
+        raise ValueError(f"unknown region {region_id!r} in data/regional_metocean")
+    region = catalogue.regions[region_id]
+    refs = [ref["record_id"] for ref in region["scatter_diagrams"]]
+    if not refs:
+        raise ValueError(f"{region_id}: sea states {NOT_ESTABLISHED}; the region lists no "
+                         "scatter diagram in data/regional_metocean")
+    depths: set[float] = set()
+    states: list[dict[str, Any]] = []
+    for record_id in refs:
+        out = scatter_sea_states(record_id, min_probability=min_probability)
+        depths.add(out["water_depth_m"])
+        states.extend(out["sea_states"])
+    if len(depths) > 1:
+        raise ValueError(f"{region_id}: scatter stations lie in different water depths "
+                         f"{sorted(depths)} m; pass one record to scatter_sea_states")
+    return {"region": region_id, "water_depth_m": depths.pop(),
+            "scatter_records": refs, "sea_states": states}
 
 
 def _span_input(case: dict[str, Any]) -> PipeSpanInput:
@@ -177,19 +369,44 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         wave_velocity_ms=env["wave_velocity_ms"],
         seabed_gap_m=g["seabed_gap_m"], bc=BoundaryConditionF105(g["boundary_condition"]),
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
+        coating_mass_kgm=coating_mass_kg_per_m(case),
+        hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
         **crit,
     )
 
 
+def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
+    """Mass of the coating layers per metre [kg/m], each a ring on the diameter below it."""
+    g = case["geometry"]
+    diameter, mass = g["od_m"], 0.0
+    for layer in g.get("coatings", []):
+        outside = diameter + 2 * layer["thickness_m"]
+        mass += math.pi / 4 * (outside**2 - diameter**2) * layer["density_kgm3"]
+        diameter = outside
+    return mass
+
+
 def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
-    """Bare steel pipe plus contents minus displaced water [N/m]; no coating."""
+    """Steel, contents and coating layers minus displaced water [N/m].
+
+    Each layer is a ring on the diameter below it; the water displaced is that
+    of the outer (coated) diameter. A case without ``coatings`` is the bare pipe.
+    """
     g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
     od, wt = g["od_m"], g["wt_m"]
     steel = math.pi / 4 * (od**2 - (od - 2 * wt) ** 2)
     bore = math.pi / 4 * (od - 2 * wt) ** 2
-    outer = math.pi / 4 * od**2
-    return GRAVITY_M_S2 * (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
-                           - outer * env["water_density_kgm3"])
+    mass = (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
+            + coating_mass_kg_per_m(case))
+    diameter = od + 2 * sum(layer["thickness_m"] for layer in g.get("coatings", []))
+    return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
+
+
+_COATING_GAP = (
+    f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
+    "bending stiffness is the steel pipe's, while the coating mass and the coated "
+    "diameter enter the effective mass, added mass and onset screens"
+)
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -209,10 +426,12 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "fn_IL_hz": freq.fn_IL_hz,
         "fn_CF_hz": freq.fn_CF_hz,
         "submerged_weight_n_per_m": weight,
+        "wave_velocity_ms": case["environment"]["wave_velocity_ms"],
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
         "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"],
+                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+        + ([_COATING_GAP] if case["geometry"].get("coatings") else []),
         "method": case["method"],
     }
