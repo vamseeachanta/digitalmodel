@@ -468,7 +468,11 @@ class TLP(BaseModel):
     or negative -- the tendons carry pitch), and the heave/pitch periods are
     derived from the tendon stiffness, placing them well below the wave band by
     design.
+
+    Inputs must be finite numbers, not booleans.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     n_columns: int = Field(4, ge=3, le=6)
     column_diameter: float = Field(..., gt=0.0, description="Column diameter (m)")
@@ -489,6 +493,13 @@ class TLP(BaseModel):
     tendon_length_m: float = Field(
         ..., gt=0.0, description="Tendon free length (water depth - draft) (m)"
     )
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
 
     @model_validator(mode="after")
     def _check_geometry(self) -> "TLP":
