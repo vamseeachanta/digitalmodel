@@ -108,3 +108,70 @@ def test_bad_ballast_refused(bad):
 def test_bad_inputs_refused(kw):
     with pytest.raises((TypeError, ValueError)):
         _run(**kw)
+
+
+# Follow-up to #6935 (after-merge read).
+
+
+def test_tanks_flush_with_hull_ends_on_odd_hull():
+    # Hull 91.5 m, tanks at 10 % and 90 % (9.15 and 82.35 m), each 18.3 m
+    # long, so they span [0, 18.3] and [73.2, 91.5]; 82.35 + 9.15 rounds
+    # past 91.5, which main refused ("tank must lie on the hull").
+    # Empty barge, 2000 t per tank, symmetric, so level. Net loads:
+    # lightship 1000/91.5 cancels; tanks 2000/18.3 - 4000/91.5 per metre.
+    hull, tank = 91.5, 18.3
+    g = loadout_girder(hull, 1000.0, (0.1 * hull, 0.9 * hull), (tank, tank),
+                       [[2000.0, 2000.0]], [0.0], [0.5 * hull], [10.0])
+    assert g.strips[0][-1].x_end_m == hull
+    # Hog at midship: tank net w = 2000/18.3 - 4000/91.5 over 18.3 m gives
+    # shear V = 2000 - 4000*18.3/91.5 = 1200 t; M = V*18.3/2 + V*(45.75 - 18.3)
+    # - 0.5*(4000/91.5)*(45.75-18.3)**2 = 10980 + 32940 - 16470 = 27450 t m.
+    assert g.max_hogging_t_m[0] == pytest.approx(27450.0, rel=1e-9)
+
+
+def test_real_overhang_still_refused():
+    # 1 cm past the bow is a real overhang, not rounding.
+    with pytest.raises(ValueError, match="on the hull"):
+        loadout_girder(100.0, 1000.0, (10.0, 90.0), (20.0, 20.0), [[2000.0, 2000.0]],
+                       [0.0], [90.005], [20.0])
+
+
+def test_per_stage_lengths_match_scalar_runs():
+    # Fronts 10, 30, 60 m of a 1000 t, 20 m cargo on the 100 m barge
+    # (tanks at 10/90 m, 20 m, 2000 t each before loadout):
+    # stage 1 [0, 10] 500 t, fore 2031.25: hog 31262.20703125 (stages test).
+    # stage 2 [10, 30] 1000 t at 20 m: fore = (180000 - 30000)/80 = 1875,
+    #   aft 1125; shear 925 at 30 m, zero at 53.125 m; M = 14500 + 0.5*925*23.125
+    #   = 25195.3125 t m.
+    # stage 3 [40, 60] at midship: 1500/1500; shear 700 at 20 m, zero at 37.5 m;
+    #   M = 7000 + 0.5*700*17.5 = 13125 t m.
+    ballast = [[1468.75, 2031.25], [1125.0, 1875.0], [1500.0, 1500.0]]
+    mass, lcg, length = [500.0, 1000.0, 1000.0], [5.0, 20.0, 50.0], [10.0, 20.0, 20.0]
+    g = loadout_girder(100.0, 1000.0, (10.0, 90.0), (20.0, 20.0), ballast, mass, lcg, length)
+    np.testing.assert_allclose(g.max_hogging_t_m, [31262.20703125, 25195.3125, 13125.0],
+                               rtol=1e-12)
+    for i in range(3):
+        one = loadout_girder(100.0, 1000.0, (10.0, 90.0), (20.0, 20.0), [ballast[i]],
+                             [mass[i]], [lcg[i]], length[i])
+        assert one.strips[0] == g.strips[i]
+
+
+def test_tied_stages_govern_as_the_first():
+    # W4 sample stages 2 and 3 (after-merge read of #6858): fore ballast
+    # 21750/7 t at both; aft 15000/7 with 750 t cargo on [0, 10], and 9750/7
+    # with 1500 t on [0, 20]. Over the aft 30 m both carry 2892.857 t with
+    # first moment 35892.857 t m, so the loads differ only inside x < 20 and
+    # the peaks (beyond x = 30) are equal in exact arithmetic. The floats put
+    # the second a few ulps higher; the first stage must still govern.
+    hull = BargeDimensions(96.0, 30.0, 6.0, 0.95)
+    section = (SectionElement("deck", 6.0, 0.72), SectionElement("bottom", 0.0, 0.72),
+               SectionElement("sides", 3.0, 0.144, 0.432))
+    r = loadout_girder(100.0, 2000.0, (15.0, 85.0), (30.0, 30.0),
+                       [[15000 / 7, 21750 / 7], [9750 / 7, 21750 / 7]],
+                       [750.0, 1500.0], [5.0, 10.0], [10.0, 20.0])
+    np.testing.assert_allclose(r.max_hogging_t_m[0], r.max_hogging_t_m[1], rtol=1e-12)
+    assert r.governing_stage == 0
+    assert r.peak_t_m == r.max_hogging_t_m.max()
+    check = check_barge_strength(hull, section, r.conditions)
+    assert check.governing_condition == "stage 1"
+    assert check.rule.ms_kn_m == pytest.approx(r.peak_t_m * G_M_S2, rel=1e-15)

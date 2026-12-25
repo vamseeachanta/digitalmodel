@@ -1,0 +1,188 @@
+{
+  "inputs": {
+    "inlets_c": [
+      20.0,
+      22.0,
+      25.0,
+      28.0,
+      30.0,
+      16.0
+    ],
+    "liquid_sweep": [
+      0.0,
+      0.25,
+      0.5,
+      0.7,
+      0.8,
+      0.9
+    ],
+    "row": {
+      "liquid_fraction": 0.0,
+      "n_racks": 10,
+      "rack_dt_k": 15.0,
+      "rack_kw": 40.0,
+      "supply_c": 20.0,
+      "supply_ratio": 1.1
+    },
+    "sweep_rack_kw": 100.0
+  },
+  "liquid_sweep": [
+    {
+      "liquid_fraction": 0.0,
+      "n_racks": 1,
+      "rack_air_kw": 100.0,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 6.626905235255136,
+      "rack_kw": 100.0,
+      "rack_m3_s": 5.568827928785829,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 7.28959575878065,
+      "supply_ratio": 1.1
+    },
+    {
+      "liquid_fraction": 0.25,
+      "n_racks": 1,
+      "rack_air_kw": 75.0,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 4.970178926441352,
+      "rack_kw": 100.0,
+      "rack_m3_s": 4.176620946589371,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 5.467196819085488,
+      "supply_ratio": 1.1
+    },
+    {
+      "liquid_fraction": 0.5,
+      "n_racks": 1,
+      "rack_air_kw": 50.0,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 3.313452617627568,
+      "rack_kw": 100.0,
+      "rack_m3_s": 2.7844139643929147,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 3.644797879390325,
+      "supply_ratio": 1.1
+    },
+    {
+      "liquid_fraction": 0.7,
+      "n_racks": 1,
+      "rack_air_kw": 30.000000000000004,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 1.988071570576541,
+      "rack_kw": 100.0,
+      "rack_m3_s": 1.6706483786357489,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 2.186878727634195,
+      "supply_ratio": 1.1
+    },
+    {
+      "liquid_fraction": 0.8,
+      "n_racks": 1,
+      "rack_air_kw": 19.999999999999996,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 1.325381047051027,
+      "rack_kw": 100.0,
+      "rack_m3_s": 1.1137655857571656,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 1.4579191517561298,
+      "supply_ratio": 1.1
+    },
+    {
+      "liquid_fraction": 0.9,
+      "n_racks": 1,
+      "rack_air_kw": 9.999999999999998,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 0.6626905235255135,
+      "rack_kw": 100.0,
+      "rack_m3_s": 0.5568827928785828,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 0.7289595758780649,
+      "supply_ratio": 1.1
+    }
+  ],
+  "worked": {
+    "classes": [
+      "recommended",
+      "recommended",
+      "recommended",
+      "A1 allowable",
+      "A1 allowable",
+      "A1 allowable"
+    ],
+    "f1_nan_inlets": "ValueError: inlet temperatures must be finite",
+    "rci_hi_pct": 86.66666666666667,
+    "rci_lo_pct": 88.88888888888889,
+    "row": {
+      "liquid_fraction": 0.0,
+      "n_racks": 10,
+      "rack_air_kw": 40.0,
+      "rack_dt_k": 15.0,
+      "rack_exhaust_c_hand": 35.0,
+      "rack_kg_s": 2.6507620941020544,
+      "rack_kw": 40.0,
+      "rack_m3_s": 2.2275311715143316,
+      "return_c_hand": 33.63636363636363,
+      "rti_hand_pct": 90.90909090909088,
+      "server_inlet_c_hand": 20.0,
+      "supply_c": 20.0,
+      "supply_kg_s": 29.1583830351226,
+      "supply_ratio": 1.1
+    },
+    "ventilation": {
+      "governing": "1.5 q_c",
+      "heat_kw": 253.83333333333343,
+      "m_combustion_kg_s": 24.866666666666667,
+      "m_exhaust_kg_s": 12.43333333333333,
+      "m_total_kg_s": 37.3,
+      "per_source": {
+        "genset_1": {
+          "combustion_kg_s": 2.0833333333333335,
+          "generator_loss_kw": 41.66666666666671,
+          "heat_kw": 72.91666666666671
+        },
+        "genset_2": {
+          "combustion_kg_s": 2.0833333333333335,
+          "generator_loss_kw": 41.66666666666671,
+          "heat_kw": 72.91666666666671
+        },
+        "main_engine": {
+          "combustion_kg_s": 20.7,
+          "generator_loss_kw": 0.0,
+          "heat_kw": 108.0
+        }
+      },
+      "q_combustion_m3s": 22.005899705014752,
+      "q_heat_deduction_m3s": 8.802359882005899,
+      "q_heat_gross_m3s": 17.792575717748772,
+      "q_heat_m3s": 8.990215835742873,
+      "q_total_m3s": 33.008849557522126,
+      "rise_design_k": 12.5,
+      "rise_exhaust_ducted_combustion_k": 20.213415443421027,
+      "rise_mixed_room_air_combustion_k": 6.737805147807009
+    }
+  }
+}
