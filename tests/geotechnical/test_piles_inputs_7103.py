@@ -40,10 +40,15 @@ def test_mixed_profile_hand_value():
 
 
 @pytest.mark.parametrize("diameter", [-1.0, 0.0, math.nan, math.inf])
-def test_tip_resistance_refuses_unusable_diameter(diameter):
-    """D = -1 m gave +78.540 kN (the square hides the sign); NaN gave NaN."""
+@pytest.mark.parametrize("tip", [{"tip_condition": "closed"}, {"wall_thickness_m": 0.02}])
+def test_tip_resistance_refuses_unusable_diameter(diameter, tip):
+    """D = -1 m gave +78.540 kN (the square hides the sign); NaN gave NaN.
+
+    With a wall, D = -1 m was refused only by the half-diameter wall check,
+    which did not name the diameter; NaN returned NaN as "plugged".
+    """
     with pytest.raises(ValueError, match="pile_diameter_m"):
-        tip_resistance(100.0, diameter, 50.0, tip_condition="closed")
+        tip_resistance(100.0, diameter, 50.0, **tip)
 
 
 @pytest.mark.parametrize("bearing", [-100.0, math.nan, math.inf])
