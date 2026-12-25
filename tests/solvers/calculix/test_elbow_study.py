@@ -6,6 +6,7 @@ and MPa) with a two-point bilinear curve, no paper data.
 
 import math
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -80,3 +81,83 @@ def test_study_runs_three_meshes_past_the_peak(tmp_path):
 def test_study_refuses_a_run_that_stops_before_the_peak(tmp_path):
     with pytest.raises(ValueError, match="before its peak"):
         _study(tmp_path, end_rotation=0.01, increments=3)
+
+
+# Follow-up to #6936 (after-merge read): element_size refuses every mesh that
+# elbow_mesh refuses (CHANGES 1).
+@pytest.mark.parametrize("args", [
+    (300, 100, 0, (8, 2, 2)),      # L = 0 with tangent rows (was 78.540)
+    (300, 100, 300, (8, 4, 0)),    # L > 0 with no tangent rows (was 145.030)
+    (300, 100, 300, (8, 3, 2)),    # odd along_bend (was 109.632)
+    (300, 100, 300, (9, 4, 2)),    # odd circumferential (was 96.687)
+    (100, 100, 300, (8, 4, 2)),    # r = R (was 86.213)
+    (100, 300, 300, (8, 4, 2)),    # r > R (was 149.325)
+    (300, 100, 300, (np.int64(9), np.int32(4), np.int16(2))),
+    (300, 100, 0.0, (8, 2, np.int8(2))),
+    (300, 100, float("nan"), (8, 4, 0)),
+])
+def test_element_size_refuses_what_elbow_mesh_refuses(args):
+    with pytest.raises(ValueError):
+        element_size(*args)
+
+
+def test_element_size_accepts_numpy_integers_and_zero_tangent():
+    # A = 2 pi 100 (pi 300/2 + 0) = 296088.132 mm2; n = 8 (2 + 0) = 16;
+    # h = sqrt(296088.132 / 16) = 136.035 mm.
+    assert element_size(300, 100, 0, (np.int64(8), np.int32(2), np.int8(0))) == (
+        pytest.approx(136.035, abs=1e-3))
+
+
+def _fake_ccx(monkeypatch, tmp_path, scale):
+    """Patch ccx: M = scale * f(h) sin(pi phi / 0.4) on phi = 0.02 ... 0.30.
+
+    f(h) = 1e8 (1 + (h / 1000)**2), so p = 2 and the extrapolated peak is 1e8.
+    The peak sits at phi = 0.2 (index 9), where sin(pi / 2) = 1.
+    """
+    from digitalmodel.solvers.calculix import elbow_study as study
+
+    calls = []
+
+    def run(cmd, cwd, **kw):
+        calls.append(sorted(p.name for p in tmp_path.iterdir()))
+        return type("Out", (), {"stdout": "", "returncode": 0})()
+
+    def curve(dat, mesh):
+        level = tuple(int(n) for n in Path(dat).stem.split("_")[1:])
+        h = element_size(300.0, 100.0, 300.0, level)
+        phi = 0.02 * np.arange(1, 16)
+        f = 1e8 * (1 + (h / 1000) ** 2)
+        return scale * phi, scale * f * np.sin(np.pi * phi / 0.4)
+
+    monkeypatch.setattr(study.shutil, "which", lambda name: "/fake/ccx")
+    monkeypatch.setattr(study.subprocess, "run", run)
+    monkeypatch.setattr(study, "moment_rotation", curve)
+    return calls
+
+
+@pytest.mark.parametrize("end_rotation", [0.3, -0.3, np.float64(-0.3)])
+def test_study_gives_the_peak_for_closing_and_opening(monkeypatch, tmp_path,
+                                                      end_rotation):
+    # CHANGES 2: an opening run (end_rotation < 0) gives negative rotation and
+    # moment; the study reads them by the sign of end_rotation.
+    calls = _fake_ccx(monkeypatch, tmp_path, math.copysign(1.0, end_rotation))
+    study = _study(tmp_path, end_rotation=end_rotation)
+    # h = 59.208 / 83.733 / 145.030 mm; f = 1e8 (1 + h**2 / 1e6):
+    # 100350562.1, 100701124.2, 102103372.7 (h**2 = 3505.621, 7011.242,
+    # 21033.727 mm2, since A / n with A = 673079.25 and n = 192, 96, 32).
+    assert [lv.peak.moment for lv in study.levels] == pytest.approx(
+        [100350562.1, 100701124.2, 102103372.7], abs=0.1)
+    assert all(lv.peak.index == 9 and lv.peak.passed for lv in study.levels)
+    assert study.gci.p == pytest.approx(2.0, rel=1e-9)
+    assert study.gci.f_ext == pytest.approx(1e8, rel=1e-9)
+    # NOTE 1: all three decks exist before the first ccx run.
+    assert calls[0] == ["elbow_12_4_2.inp", "elbow_16_6_3.inp", "elbow_8_2_1.inp"]
+
+
+def test_study_refuses_close_sizes_before_running(monkeypatch, tmp_path):
+    # NOTE 1: (16,8,4)/(18,8,4)/(20,8,4): h ratios sqrt(18/16) = 1.061 and
+    # sqrt(20/18) = 1.054, both below 1.1; refused before any deck or run.
+    calls = _fake_ccx(monkeypatch, tmp_path, 1.0)
+    with pytest.raises(ValueError, match="at least 1.1"):
+        _study(tmp_path, levels=[(16, 8, 4), (18, 8, 4), (20, 8, 4)])
+    assert calls == [] and not list(tmp_path.iterdir())

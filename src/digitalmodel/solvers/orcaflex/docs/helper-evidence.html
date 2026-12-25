@@ -32,6 +32,8 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>4</td><td>2026-12-24</td><td>Two helpers that import the gate as <code>from digitalmodel.solvers.orcaflex import orcaflex_api</code> are reclassified from none to gate, because the classifier missed that form; helper-to-helper import chains are traced (issue #2522).</td></tr>
   <tr><td>5</td><td>2026-12-24</td><td>The twelve helpers whose chains leave this folder are traced through every <code>digitalmodel</code> module; none reaches a licensed-interface or gate import by static import (issue #2522).</td></tr>
   <tr><td>6</td><td>2026-12-24</td><td>Every top-level OrcaFlex test file receives a dependency status from its static import chain, so test entries outside this slice are classified (issue #2522).</td></tr>
+  <tr><td>7</td><td>2026-12-24</td><td>The 42 implementation-map rows of the agent pack whose line ranges did not match their symbol at the code pin are corrected, and a test checks every row against the spans recorded from Git at the pin; two test files added after revision 6 are classified (issue #2522).</td></tr>
+  <tr><td>8</td><td>2026-12-24</td><td>The inventory counts sentence is corrected from 53 to 55 helpers without an interface import, after two helpers were added, and the inventory test now checks the sentence; one test file added after revision 7 is classified (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -81,13 +83,16 @@ Conditional skips: none. Parameter variants are included in the listed entry.</p
   <tr data-test="test_evidence_page_classifies_every_new_test" data-status="offline"><td><code>test_evidence_page_classifies_every_new_test</code></td><td>offline</td><td>AST test names match the matrix; dependency statuses use the declared vocabulary.</td></tr>
   <tr data-test="test_evidence_page_links_resolve" data-status="offline"><td><code>test_evidence_page_links_resolve</code></td><td>offline</td><td>Each relative evidence link resolves to a repository file.</td></tr>
   <tr data-test="test_helper_import_classifier_cases" data-status="offline"><td><code>test_helper_import_classifier_cases</code></td><td>offline</td><td>Hand-classified synthetic sources: direct, deferred, absolute-gate, package-level gate and relative-gate imports; text mentions and an empty file are not imports.</td></tr>
-  <tr data-test="test_helper_import_inventory_matches_source" data-status="offline"><td><code>test_helper_import_inventory_matches_source</code></td><td>offline</td><td>The inventory below lists each top-level helper once, with the class recomputed from its parsed imports.</td></tr>
+  <tr data-test="test_helper_inventory_summary_cases" data-status="offline"><td><code>test_helper_inventory_summary_cases</code></td><td>offline</td><td>Hand-written sentences: a one-line and a line-wrapped counts sentence parse, all-zero counts parse, and a missing, partial or other-table sentence gives none.</td></tr>
+  <tr data-test="test_helper_import_inventory_matches_source" data-status="offline"><td><code>test_helper_import_inventory_matches_source</code></td><td>offline</td><td>The inventory below lists each top-level helper once, with the class recomputed from its parsed imports; the inventory counts sentence matches the recomputed counts.</td></tr>
   <tr data-test="test_helper_sibling_reach_cases" data-status="offline"><td><code>test_helper_sibling_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: one-step and two-step reach, a cycle, an outside module, a subpackage, an <code>__init__</code> name, a commented import and an empty file.</td></tr>
   <tr data-test="test_helper_sibling_reach_matches_source" data-status="offline"><td><code>test_helper_sibling_reach_matches_source</code></td><td>offline</td><td>The chain table lists each helper without its own interface import once, with its reach and counts recomputed from parsed source.</td></tr>
   <tr data-test="test_helper_package_reach_cases" data-status="offline"><td><code>test_helper_package_reach_cases</code></td><td>offline</td><td>Hand-traced synthetic packages: direct and deferred gate reach through a subpackage, an interface import in a parent package, a cycle, a commented import, a missing module and an empty file.</td></tr>
   <tr data-test="test_helper_package_reach_matches_source" data-status="offline"><td><code>test_helper_package_reach_matches_source</code></td><td>offline</td><td>The package-wide table lists each outside-reach helper once, with its reach and counts recomputed from parsed source.</td></tr>
   <tr data-test="test_test_file_status_cases" data-status="offline"><td><code>test_test_file_status_cases</code></td><td>offline</td><td>Hand-traced synthetic chains: a direct interface import, a deferred network import two modules away, both together, and offline cases for <code>urllib.parse</code>, bare <code>http</code>, mocks, a comment, a cycle and an empty file.</td></tr>
   <tr data-test="test_test_file_status_matches_source" data-status="offline"><td><code>test_test_file_status_matches_source</code></td><td>offline</td><td>The test-file table lists each top-level test file once, with its status and counts recomputed from parsed source; both applicable conftest files stay offline.</td></tr>
+  <tr data-test="test_definition_span_cases" data-status="offline"><td><code>test_definition_span_cases</code></td><td>offline</td><td>Hand-counted synthetic source: a decorated method spans from its def line, a function nested in a loop is found under its parent, and an empty file has no definitions.</td></tr>
+  <tr data-test="test_map_row_citations_match_pinned_definitions" data-status="offline"><td><code>test_map_row_citations_match_pinned_definitions</code></td><td>offline</td><td>Each implementation-map row in the agent pack cites its symbol's definition span at the code pin; rows marked absent at the pin are excluded. The pin predates the history reset and is not on main, so the spans come from <code>tests/docs/orcaflex_pin_definition_spans.json</code>, which <code>scripts/docs/build_orcaflex_pin_spans.py</code> builds from Git at the pin and rechecks with <code>--check</code>.</td></tr>
   <tr data-test="test_evidence_table_captions_are_first_children" data-status="offline"><td><code>test_evidence_table_captions_are_first_children</code></td><td>offline</td><td>Parsed table children contain exactly one caption, before any rows or row groups. CSS retains caption placement below the table.</td></tr>
 </table>
 
@@ -108,9 +113,9 @@ No file imports a network client (<code>requests</code>, <code>urllib</code>,
 external-service-dependent by its own imports. The class covers each file's own
 imports only: a file marked without an interface import can still reach the
 interface through another helper, so it is a candidate for offline testing, not
-proven offline. Subpackages are outside this inventory. Counts at main revision
-<code>8a8a29a81</code>, recomputed by the inventory test on every run:
-53 without an interface import, 18 through the gate, 7 direct.</p>
+proven offline. Subpackages are outside this inventory. Counts, recomputed
+from the rows and checked against this sentence by the inventory test on every run:
+55 without an interface import, 18 through the gate, 7 direct.</p>
 <table>
   <caption>Licensed-interface import class of each directly contained helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Import class</th></tr>
@@ -311,8 +316,8 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
 distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
 offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 103 files; 61 offline,
-42 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+third-party packages are not traced. Test file counts: 107 files; 63 offline,
+44 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -325,6 +330,7 @@ third-party packages are not traced. Test file counts: 103 files; 61 offline,
   <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_cumulative_histogram_bins_4349.py" data-test-status="interface-dependent"><td><code>test_cumulative_histogram_bins_4349.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_duplicate_inventory.py" data-test-status="offline"><td><code>test_duplicate_inventory.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_dynamics_evidence_2520.py" data-test-status="interface-dependent"><td><code>test_dynamics_evidence_2520.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_dynamics_progress.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_dynamics_progress.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_environment_defaults_vs_orcfxapi.py" data-test-status="offline"><td><code>test_environment_defaults_vs_orcfxapi.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_examples_downloader.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_examples_downloader.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
@@ -385,6 +391,7 @@ third-party packages are not traced. Test file counts: 103 files; 61 offline,
   <tr data-test-file="test_review_regressions.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_review_regressions.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_riser_conversion_native_lists.py" data-test-status="offline"><td><code>test_riser_conversion_native_lists.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_run_state_gating.py" data-test-status="interface-dependent"><td><code>test_run_state_gating.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_run_to_sim_threads_2130.py" data-test-status="interface-dependent"><td><code>test_run_to_sim_threads_2130.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_sim_retention.py" data-test-status="offline"><td><code>test_sim_retention.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_simulation_paths_2315.py" data-test-status="interface-dependent"><td><code>test_simulation_paths_2315.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_skip_list_reconciliation.py" data-test-status="offline"><td><code>test_skip_list_reconciliation.py</code></td><td>offline</td></tr>
@@ -394,8 +401,10 @@ third-party packages are not traced. Test file counts: 103 files; 61 offline,
   <tr data-test-file="test_slay_layout.py" data-test-status="offline"><td><code>test_slay_layout.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_campaign.py" data-test-status="offline"><td><code>test_slay_layout_campaign.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_reader.py" data-test-status="offline"><td><code>test_slay_layout_reader.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_layout_report.py" data-test-status="offline"><td><code>test_slay_layout_report.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_layout_svg.py" data-test-status="interface-dependent"><td><code>test_slay_layout_svg.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_slay_load_form.py" data-test-status="interface-dependent"><td><code>test_slay_load_form.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_slay_millimetre_coordinates.py" data-test-status="offline"><td><code>test_slay_millimetre_coordinates.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_native_readback.py" data-test-status="offline"><td><code>test_slay_native_readback.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_qa_followup.py" data-test-status="offline"><td><code>test_slay_qa_followup.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_reader_followup.py" data-test-status="offline"><td><code>test_slay_reader_followup.py</code></td><td>offline</td></tr>

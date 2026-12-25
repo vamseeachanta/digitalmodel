@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Process piping module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Process piping module analysis</h1><p>Pipe head loss, friction factor, minor loss, NPSH available and margin, and pump total dynamic head</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The hydraulics and pump-suction functions of <code>process_piping</code> reproduce independent hand values for every number in this report: the laminar Darcy factor 64/Re [H1], the minor loss K V²/(2g) [H2], a fixed-f pipe head loss of 1.818 m at 0.01 m³/s [H3], an NPSHa of 11.614 m against 1.1 × 3.000 m NPSHr [H4] and a total dynamic head of 74.986 m [H5]. The code review found one defect, fixed here (F1, section 8): a Hazen-Williams pipe raised <code>ZeroDivisionError</code> at a flow whose velocity head underflows to zero. Wall thickness, flange rating, bolting, line sizing and reverse osmosis are not exercised here.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7112: public API inventory of the hydraulics and pump-suction core, a synthetic worked example checked against hand calculations, fix F1 (ZeroDivisionError at an underflowing Hazen-Williams flow), NOT_EVALUATED limits.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>ded6ebdd889a55dd914a09c735257f9a5f2548ed</code>. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core below; the other modules are listed as follow-up work on the issue.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/process_piping/_basis.py">_basis</a></td><td><code>citations() [line 69]<br>is_real(value) [line 88]<br>positive() [line 95]<br>nonnegative() [line 106]</code></td><td>public citation register and scalar checks</td></tr><tr><td><a href="../../../../src/digitalmodel/process_piping/hydraulics.py">hydraulics</a></td><td><code>friction_factor(reynolds, relative_roughness, method) [line 92]<br>minor_loss_head(velocity_m_s, k) [line 110]<br>Pipe [line 117]<br>Pipe.label() [line 157]<br>Pipe.area_m2() [line 161]<br>Pipe.resistance(friction) [line 164]<br>PipeFlow [line 173]<br>PipeFlow.head_loss_m() [line 185]<br>pipe_head_loss(pipe, flow_m3_s, fluid, method) [line 189]<br>NetworkResult [line 239]<br>NetworkResult.flow(label) [line 255]<br>solve_network(pipes, demands_m3_s, reference_node, reference_head_m, fluid, method, tolerance_m, max_iterations) [line 331]<br>NetworkSystemCurve [line 463]<br>NetworkSystemCurve.solve(flow_m3_s) [line 484]<br>NetworkSystemCurve.head(flow_m3_s) [line 494]<br>network_system_curve(pipes, source, sink, static_head_m, fluid, method) [line 500]</code></td><td>Re, k/D → Darcy f; pipe L, D m, flow m³/s → head loss m; network → flows m³/s, heads m</td></tr><tr><td><a href="../../../../src/digitalmodel/process_piping/npsh.py">npsh</a></td><td><code>SuctionNPSH [line 31]<br>npsh_available(surface_pressure_pa_abs, vapour_pressure_pa_abs, density_kg_m3, surface_height_m, suction_loss_m) [line 46]<br>check_suction(surface_pressure_pa_abs, vapour_pressure_pa_abs, density_kg_m3, surface_height_m, suction_loss_m, npshr_m, required_ratio, required_ratio_basis) [line 75]<br>PumpHead [line 135]<br>total_dynamic_head(source_pressure_pa, destination_pressure_pa, density_kg_m3, source_elevation_m, destination_elevation_m, suction_loss_m, discharge_loss_m, source_velocity_m_s, destination_velocity_m_s) [line 144]</code></td><td>pressures Pa abs, density kg/m³, heights m → NPSHa m and margin; pressures, elevations, losses → TDH m</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen so every result is a short closed form.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Laminar friction</td><td>Re = 1000, k/D = 0</td><td>Synthetic</td></tr><tr><td>Minor loss</td><td>V = 2.0 m/s, K = 0.5</td><td>Synthetic</td></tr><tr><td>Pipe</td><td>L = 100 m, D = 0.1 m, fixed f = 0.02, K = 2.0, Q = 0.01 m³/s</td><td>Synthetic</td></tr><tr><td>Pump suction</td><td>101 325 Pa abs surface, 2339 Pa abs vapour, 998 kg/m³, surface 2.0 m above datum, loss 0.5 m, NPSHr 3.0 m, required ratio 1.1</td><td>Synthetic</td></tr><tr><td>Pump head</td><td>0 Pa to 500 000 Pa gauge, 1000 kg/m³, 0 m to 20 m, losses 1.0 m and 3.0 m</td><td>Synthetic</td></tr><tr><td>F1 probe</td><td>Hazen-Williams C = 130, L = 100 m, D = 0.1 m, Q = 10⁻¹⁷⁰ m³/s</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[H] Darcy-Weisbach h_f = f (L/D) V²/(2g); laminar f = 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain; minor loss h_m = K V²/(2g); g = 9.80665 m/s². [N] NPSHa = (p_surface − p_vapour)/(ρ g) + z_surface − h_loss, accepted when NPSHa ≥ ratio × NPSHr. TDH = (p_dest − p_src)/(ρ g) + (z_dest − z_src) + (v_dest² − v_src²)/(2g) + h_suction + h_discharge.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] f = 64/1000 = 0.064.</p><p>[H2] h_m = 0.5 × 2.0²/(2 × 9.80665) = 0.102 m.</p><p>[H3] A = π × 0.1²/4 = 7.854 × 10⁻³ m²; V = 0.01/A = 1.273 m/s; V²/(2g) = 0.08265 m; h_f = 0.02 × 1000 × 0.08265 = 1.653 m; h_m = 2.0 × 0.08265 = 0.165 m; total 1.818 m. The Hardy Cross slope with f fixed is 2 h/Q = 363.7 s/m².</p><p>[H4] ρ g = 998 × 9.80665 = 9787.0 Pa/m; NPSHa = (101 325 − 2339)/9787.0 + 2.0 − 0.5 = 11.614 m. Required 1.1 × 3.0 = 3.3 m, so the suction is accepted; margin 8.614 m.</p><p>[H5] Pressure head 500 000/9806.65 = 50.986 m; static 20.000 m; losses 4.000 m; TDH = 74.986 m.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5 at relative tolerance 1e-9, and checks the F1 probe. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Laminar Darcy f at Re = 1000</td><td>0.064</td><td>-</td><td>[H, H1]</td></tr><tr><td>Minor loss K = 0.5 at 2 m/s</td><td>0.102</td><td>m</td><td>[H, H2]</td></tr><tr><td>Pipe velocity at 0.01 m³/s</td><td>1.273</td><td>m/s</td><td>[H, H3]</td></tr><tr><td>Pipe friction head</td><td>1.653</td><td>m</td><td>[H, H3]</td></tr><tr><td>Pipe minor head</td><td>0.165</td><td>m</td><td>[H, H3]</td></tr><tr><td>Pipe head loss</td><td>1.818</td><td>m</td><td>[H, H3]</td></tr><tr><td>NPSH available</td><td>11.614</td><td>m</td><td>[N, H4]</td></tr><tr><td>NPSH margin over NPSHr</td><td>8.614</td><td>m</td><td>[N, H4]</td></tr><tr><td>NPSHa / NPSHr</td><td>3.871</td><td>-</td><td>[N, H4]</td></tr><tr><td>TDH pressure head</td><td>50.986</td><td>m</td><td>[N, H5]</td></tr><tr><td>Total dynamic head</td><td>74.986</td><td>m</td><td>[N, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged.</p><p>NOT_EVALUATED: the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the network solver against a published loop example; physical validation against measured head loss.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The other modules (B31 wall thickness, flange rating, bolting, line sizing, reverse osmosis) should be reported in follow-up issues, each with a worked example against its cited clause.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[H] <a href="../../../../src/digitalmodel/process_piping/hydraulics.py">src/digitalmodel/process_piping/hydraulics.py</a>: Darcy-Weisbach, Colebrook-White, Swamee-Jain, Hazen-Williams and Hardy Cross.</li><li>[N] <a href="../../../../src/digitalmodel/process_piping/npsh.py">src/digitalmodel/process_piping/npsh.py</a>: pump suction energy balance and total dynamic head.</li><li>[C] <a href="../../../../src/digitalmodel/process_piping/_basis.py">src/digitalmodel/process_piping/_basis.py</a>: public citation register and scalar checks.</li><li>[Q] <a href="../../../../tests/reporting/test_process_piping_module_report.py">tests/reporting/test_process_piping_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/process_piping/__init__.py">src/digitalmodel/process_piping/__init__.py</a>; SHA-256: <code>863f2bc0662cd594499f0b0ab876d4014092720768baec4cb605d0e0479e4e97</code></li><li><a href="../../../../src/digitalmodel/process_piping/_basis.py">src/digitalmodel/process_piping/_basis.py</a>; SHA-256: <code>6441d1c4e06b5363e59505805c6b52c4ed6df513187149a5e2c9427d070a9094</code></li><li><a href="../../../../src/digitalmodel/process_piping/hydraulics.py">src/digitalmodel/process_piping/hydraulics.py</a>; SHA-256: <code>eee9f16a9d2261264bceb97e1c33737c634ddb3965939ed720ddd02c483d0317</code></li><li><a href="../../../../src/digitalmodel/process_piping/npsh.py">src/digitalmodel/process_piping/npsh.py</a>; SHA-256: <code>d3bbbfa97dd971cbcd55054ae674f8af1f60fecbd009b8474123aa4a3dd7b1b9</code></li><li><a href="../../../../tests/reporting/test_process_piping_module_report.py">tests/reporting/test_process_piping_module_report.py</a>; SHA-256: <code>667e46812ecc42e1ee839fed87ce25255c6d013690a57bc24e966e720cb44c54</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;f1_probe&quot;: {
+    &quot;equivalent_factor_is_nan&quot;: true,
+    &quot;slope_finite&quot;: true
+  },
+  &quot;fixed_f_pipe&quot;: {
+    &quot;friction_head_m&quot;: 1.653101658851,
+    &quot;head_loss_m&quot;: 1.818411824736,
+    &quot;minor_head_m&quot;: 0.1653101658851,
+    &quot;slope_s_m2&quot;: 363.6823649473,
+    &quot;velocity_m_s&quot;: 1.273239544735
+  },
+  &quot;inputs&quot;: {
+    &quot;f1_probe&quot;: {
+      &quot;diameter_m&quot;: 0.1,
+      &quot;flow_m3_s&quot;: 1e-170,
+      &quot;hazen_williams_c&quot;: 130.0,
+      &quot;length_m&quot;: 100.0
+    },
+    &quot;fixed_f_pipe&quot;: {
+      &quot;diameter_m&quot;: 0.1,
+      &quot;flow_m3_s&quot;: 0.01,
+      &quot;friction_factor&quot;: 0.02,
+      &quot;length_m&quot;: 100.0,
+      &quot;minor_loss_k&quot;: 2.0
+    },
+    &quot;laminar_friction&quot;: {
+      &quot;relative_roughness&quot;: 0.0,
+      &quot;reynolds&quot;: 1000.0
+    },
+    &quot;minor_loss&quot;: {
+      &quot;k&quot;: 0.5,
+      &quot;velocity_m_s&quot;: 2.0
+    },
+    &quot;npsh&quot;: {
+      &quot;density_kg_m3&quot;: 998.0,
+      &quot;npshr_m&quot;: 3.0,
+      &quot;required_ratio&quot;: 1.1,
+      &quot;suction_loss_m&quot;: 0.5,
+      &quot;surface_height_m&quot;: 2.0,
+      &quot;surface_pressure_pa_abs&quot;: 101325.0,
+      &quot;vapour_pressure_pa_abs&quot;: 2339.0
+    },
+    &quot;tdh&quot;: {
+      &quot;density_kg_m3&quot;: 1000.0,
+      &quot;destination_elevation_m&quot;: 20.0,
+      &quot;destination_pressure_pa&quot;: 500000.0,
+      &quot;discharge_loss_m&quot;: 3.0,
+      &quot;source_elevation_m&quot;: 0.0,
+      &quot;source_pressure_pa&quot;: 0.0,
+      &quot;suction_loss_m&quot;: 1.0
+    }
+  },
+  &quot;laminar_friction_factor&quot;: 0.064,
+  &quot;minor_loss_head_m&quot;: 0.1019716212978,
+  &quot;npsh&quot;: {
+    &quot;acceptable&quot;: true,
+    &quot;margin_m&quot;: 8.613990887558,
+    &quot;margin_ratio&quot;: 3.871330295853,
+    &quot;npsha_m&quot;: 11.61399088756
+  },
+  &quot;tdh&quot;: {
+    &quot;loss_head_m&quot;: 4.0,
+    &quot;pressure_head_m&quot;: 50.9858106489,
+    &quot;static_head_m&quot;: 20.0,
+    &quot;tdh_m&quot;: 74.9858106489
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7112: public API inventory of the hydraulics and pump-suction core, a synthetic worked example checked against hand calculations, fix F1 (ZeroDivisionError at an underflowing Hazen-Williams flow), NOT_EVALUATED limits.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "f1_probe": {
+    "equivalent_factor_is_nan": true,
+    "slope_finite": true
+  },
+  "fixed_f_pipe": {
+    "friction_head_m": 1.653101658851,
+    "head_loss_m": 1.818411824736,
+    "minor_head_m": 0.1653101658851,
+    "slope_s_m2": 363.6823649473,
+    "velocity_m_s": 1.273239544735
+  },
+  "inputs": {
+    "f1_probe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 1e-170,
+      "hazen_williams_c": 130.0,
+      "length_m": 100.0
+    },
+    "fixed_f_pipe": {
+      "diameter_m": 0.1,
+      "flow_m3_s": 0.01,
+      "friction_factor": 0.02,
+      "length_m": 100.0,
+      "minor_loss_k": 2.0
+    },
+    "laminar_friction": {
+      "relative_roughness": 0.0,
+      "reynolds": 1000.0
+    },
+    "minor_loss": {
+      "k": 0.5,
+      "velocity_m_s": 2.0
+    },
+    "npsh": {
+      "density_kg_m3": 998.0,
+      "npshr_m": 3.0,
+      "required_ratio": 1.1,
+      "suction_loss_m": 0.5,
+      "surface_height_m": 2.0,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2339.0
+    },
+    "tdh": {
+      "density_kg_m3": 1000.0,
+      "destination_elevation_m": 20.0,
+      "destination_pressure_pa": 500000.0,
+      "discharge_loss_m": 3.0,
+      "source_elevation_m": 0.0,
+      "source_pressure_pa": 0.0,
+      "suction_loss_m": 1.0
+    }
+  },
+  "laminar_friction_factor": 0.064,
+  "minor_loss_head_m": 0.1019716212978,
+  "npsh": {
+    "acceptable": true,
+    "margin_m": 8.613990887558,
+    "margin_ratio": 3.871330295853,
+    "npsha_m": 11.61399088756
+  },
+  "tdh": {
+    "loss_head_m": 4.0,
+    "pressure_head_m": 50.9858106489,
+    "static_head_m": 20.0,
+    "tdh_m": 74.9858106489
+  }
+}
+</script>
+</main></body></html>

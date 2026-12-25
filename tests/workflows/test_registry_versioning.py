@@ -91,7 +91,7 @@ def test_duplicate_workflow_id_is_refused(registry):
 
 def test_unversioned_id_cannot_be_reused_by_a_versioned_row(registry):
     first = _add(registry, "a")
-    first.with_name("a@2.yaml").write_bytes(first.read_bytes() + b"version: 2\n")
+    first.with_name("a@2.yaml").write_bytes(first.read_bytes() + b"version: 2\n")  # identifier-gate: example
     with pytest.raises(ValueError, match="duplicate workflow id a"):
         load_registry(registry)
 

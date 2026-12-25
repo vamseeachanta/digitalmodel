@@ -8,6 +8,7 @@ probes and executors are never evaluated. This is not native runtime evidence.
 """
 
 import ast
+import importlib.util
 import inspect
 import logging
 import re
@@ -274,6 +275,29 @@ def test_helper_import_classifier_cases(source, expected):
     assert _interface_import(source) == expected
 
 
+def _inventory_summary(page):
+    """The page's [none, gate, direct] inventory counts, or None without the sentence."""
+    summary = re.search(r"(\d+) without an interface import, (\d+) through the gate, "
+                        r"(\d+) direct", re.sub(r"\s+", " ", page))
+    return list(map(int, summary.groups())) if summary else None
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        ("<p>55 without an interface import, 18 through the gate, 7 direct.</p>", [55, 18, 7]),
+        ("<p>55 without an\ninterface import, 18 through\nthe gate, 7 direct.</p>", [55, 18, 7]),
+        ("<p>0 without an interface import, 0 through the gate, 0 direct.</p>", [0, 0, 0]),
+        ("<p>Reach counts: 9 sibling, 14 outside, 32 closed.</p>", None),
+        ("<p>55 without an interface import, 18 through the gate.</p>", None),
+        ("", None),
+    ],
+)
+def test_helper_inventory_summary_cases(page, expected):
+    """Line-wrapped sentences parse; a missing or partial sentence gives None."""
+    assert _inventory_summary(page) == expected
+
+
 def test_helper_import_inventory_matches_source():
     """Every directly contained helper is listed once with its import class."""
     page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
@@ -284,7 +308,10 @@ def test_helper_import_inventory_matches_source():
         for path in sorted(MODULE.glob("*.py"))
     }
     assert dict(rows) == actual
-    network = {"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
+    counts = [list(actual.values()).count(c) for c in ("none", "gate", "direct")]
+    assert sum(counts) == len(actual)
+    assert _inventory_summary(page) == counts
+    network ={"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
     for path in MODULE.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
@@ -541,3 +568,40 @@ def test_test_file_status_matches_source():
     summary = re.search(r"Test file counts: (\d+) files; (\d+) offline,\s+(\d+) interface-dependent, "
                         r"(\d+) external-service-dependent", page)
     assert summary and list(map(int, summary.groups())) == [len(actual), *counts]
+
+
+SPEC = importlib.util.spec_from_file_location(
+    "build_orcaflex_pin_spans", ROOT / "scripts/docs/build_orcaflex_pin_spans.py")
+PIN_SPANS = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PIN_SPANS)
+_definition_spans = PIN_SPANS.definition_spans
+
+
+def test_definition_span_cases():
+    """Hand-counted synthetic source: a decorated method, a nested function inside
+    a loop, and an empty file with no definitions."""
+    source = "class A:\n    @staticmethod\n    def f():\n        for i in []:\n            def g():\n                pass\n        return 1\n"
+    assert _definition_spans(source) == {"A": [(1, 7)], "A.f": [(3, 7)], "A.f.g": [(5, 6)]}
+    assert _definition_spans("") == {}
+
+
+def test_map_row_citations_match_pinned_definitions():
+    """Each implementation-map row's line range is its symbol's definition span at
+    the pack's code pin, as the pack states; rows marked absent are excluded. The
+    pin predates the history reset and is not on main, so the spans come from the
+    record that scripts/docs/build_orcaflex_pin_spans.py builds from Git at the pin."""
+    import json
+
+    pack = (MODULE / "docs/agent-pack.md").read_text(encoding="utf-8")
+    assert f"| Code revision        | {PIN_SPANS.PIN}" in pack
+    record = json.loads(PIN_SPANS.RECORD.read_text(encoding="utf-8"))
+    assert record["pin"] == PIN_SPANS.PIN
+    rows = PIN_SPANS.map_rows(pack)
+    assert len(rows) > 1000
+    assert set(record["files"]) == {path for _, path, _, _ in rows}
+    wrong = []
+    for name, path, start, end in rows:
+        spans = record["files"][path]["definitions"].get(name, [])
+        if [start, end] not in spans:
+            wrong.append(f"{name} {path}:L{start}-L{end} pin={spans}")
+    assert wrong == []
