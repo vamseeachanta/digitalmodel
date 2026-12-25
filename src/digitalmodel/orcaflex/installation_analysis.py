@@ -359,9 +359,23 @@ class SlingConfig(BaseModel):
     )
     @classmethod
     def _refuse_boolean(cls, value: object) -> object:
+        # Lax pydantic unwraps a 0-d or 1-element array, so np.array(True) and
+        # np.array([np.timedelta64(4)]) would pass the scalar checks below.
+        # Accept only a 0-d int, unsigned or float array (common/validate.py rule).
+        if isinstance(value, np.ndarray):
+            kind = value.dtype.kind
+            if kind == "b":
+                raise ValueError(f"a boolean is not a number, got {value!r}")
+            if kind == "m":
+                raise ValueError(f"a timedelta is not a number, got {value!r}")
+            if kind not in "iuf" or value.ndim != 0:
+                raise ValueError(f"expected a single number, got array {value!r}")
         # Lax pydantic reads True and numpy.bool_ as 1; refuse them (#6350).
         if isinstance(value, (bool, np.bool_)):
             raise ValueError(f"a boolean is not a number, got {value!r}")
+        # Lax pydantic reads np.timedelta64(4) as 4: refuse durations too.
+        if isinstance(value, np.timedelta64):
+            raise ValueError(f"a timedelta is not a number, got {value!r}")
         return value
 
     @property
@@ -613,9 +627,10 @@ class SplashZoneInput(BaseModel):
         est_volume = self.projected_area_m2 * self.height_m * 0.5  # estimated submerged volume
         F_added_mass = self.added_mass_coefficient * rho * est_volume * a_ct
 
-        # Snap load estimate (worst case during splash zone)
-        snap_load = F_slam + F_drag + F_added_mass / 1000.0  # in kN
-        snap_load_kN = snap_load / 1000.0
+        # Snap load estimate (worst case during splash zone). All three
+        # forces are in N; convert the sum to kN once (#6306).
+        snap_load_N = F_slam + F_drag + F_added_mass
+        snap_load_kN = snap_load_N / 1000.0
 
         # Total dynamic hook load
         min_hook_load = self.submerged_weight_kN - snap_load_kN - half_submerged_buoyancy

@@ -33,17 +33,26 @@ INPUTS = (
     ("Coatings, insulation and vortex-induced vibration suppression", "data/riser_coatings/data.json", "records", "records"),
     ("Flex joints, stress joints and keel joints", "data/riser_joints/data.json", "records", "records"),
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
+    ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
+    ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
+    ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
+    ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
+    ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
+    ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
+    ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
+    ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
+    ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -59,6 +68,8 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
+# Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
+LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -117,6 +128,18 @@ def array(value, name: str) -> list:
     return value
 
 
+def record_fields(schema: dict) -> dict:
+    """Record properties, inline or behind one local ``#/$defs/<name>`` reference."""
+    item = schema["properties"]["records"]["items"]
+    reference = item.get("$ref")
+    if reference is not None:
+        prefix = "#/$defs/"
+        if not (isinstance(reference, str) and reference.startswith(prefix)):
+            raise ValueError(f"records items $ref {reference!r} is not a local #/$defs reference")
+        item = schema["$defs"][reference[len(prefix):]]
+    return item["properties"]
+
+
 def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str]:
     """Return computed count, detected provenance mechanism and population."""
     path = input_file(root, relative)
@@ -150,9 +173,27 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
-        fields = schema["properties"]["records"]["items"]["properties"]
+        fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "rules":
+        data = read_json(root, relative)
+        records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            if row["citation_id"] not in sources["citations"]:
+                raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
+        provenance = "citation_id per row resolved in sources.yml"
+    elif selector == "methods":
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        for row in records:
+            unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+        provenance = "source_ids per row resolved in sources.yml"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -397,7 +438,15 @@ def render(register: dict) -> dict[str, bytes]:
              "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
              "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |",
              "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |",
-             "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |", "",
+             "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |",
+             "| 7 | 2026-12-25 | Count the SCR and drilling-riser stack-up catalogues (#7289, #7293); read record fields behind a local schema reference. |",
+             "| 8 | 2026-12-25 | Count the floating wind platform catalogue (#7307). |",
+             "| 9 | 2026-12-25 | Count the spudcan penetration catalogue (#7321) under Soil. |",
+             "| 10 | 2026-12-25 | Count the landing-string catalogue (#7294). |",
+             "| 11 | 2026-12-25 | Count the pipelay installation catalogue (#7300). |",
+             "| 12 | 2026-12-25 | Count the DNV-RP-F105 (2006) free-span safety factors (#7298). |",
+             "| 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |",
+             "| 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

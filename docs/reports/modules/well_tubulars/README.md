@@ -3,9 +3,9 @@
 The [module report](index.html) inventories the public API of `well/tubulars`
 and works one synthetic production-casing case (5.5 in 23 lb/ft P110, 10,000 ft)
 through the casing ratings and `check_production_casing` against independent
-hand arithmetic. It records two open findings: the triaxial check always uses
-the tubing-leak case (F1), and `IsotropicVmeEnvelope` selects one root per half
-of its axial sweep (F2). Formulas and constants are reported as implemented;
+hand arithmetic. It records one open finding: the triaxial check always uses
+the tubing-leak case (F1). Finding F2 (`IsotropicVmeEnvelope` selected one
+root per half of its axial sweep) is closed in revision C. Formulas and constants are reported as implemented;
 standards conformance is `NOT_EVALUATED`.
 
 Rebuild with normal source imports and caller-selected external scratch:

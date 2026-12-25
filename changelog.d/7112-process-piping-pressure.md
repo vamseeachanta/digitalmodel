@@ -1,0 +1,1 @@
+- `process_piping`: module report revision B adds `pressure.py`: the B31.3 304.1.2(a) eq. (3a) wall thickness with corrosion allowance and mill tolerance, the 304.1.2(b) refusal and the 345.4.2 eq. (24) hydrostatic test target with its elastic yield screen, worked by hand on synthetic inputs (#7112).
