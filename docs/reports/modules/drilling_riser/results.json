@@ -43,6 +43,60 @@
       "upward_heave_m": -12.0
     }
   ],
+  "damping": {
+    "alpha": 0.005711986642890533,
+    "beta": 0.0057874524760689215,
+    "f17_unknown_joint": "ValueError: joint_type must be one of ['bare', 'bolted_connector', 'buoyant'] for steel, got 'welded'",
+    "f17_unknown_material": "ValueError: material must be one of ['steel', 'titanium'], got 'aluminium'",
+    "inputs": {
+      "check_hz": [
+        0.02,
+        0.05,
+        0.158113883008419,
+        0.5,
+        1.0
+      ],
+      "f1_hz": 0.05,
+      "f2_hz": 0.5,
+      "zeta": 0.01
+    },
+    "omega_1": 0.3141592653589793,
+    "omega_2": 3.141592653589793,
+    "rows": [
+      {
+        "freq_hz": 0.02,
+        "zeta": 0.02309090909090909
+      },
+      {
+        "freq_hz": 0.05,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 0.158113883008419,
+        "zeta": 0.00574959574576069
+      },
+      {
+        "freq_hz": 0.5,
+        "zeta": 0.01
+      },
+      {
+        "freq_hz": 1.0,
+        "zeta": 0.018636363636363635
+      }
+    ],
+    "table": {
+      "steel": {
+        "bare": 0.003,
+        "bolted_connector": 0.01,
+        "buoyant": 0.008
+      },
+      "titanium": {
+        "bare": 0.002,
+        "bolted_connector": 0.008,
+        "buoyant": 0.006
+      }
+    }
+  },
   "drift": {
     "config": {
       "m_eff_low_kg": 150000000.0,
