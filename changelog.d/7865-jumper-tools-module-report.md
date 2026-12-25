@@ -1,0 +1,1 @@
+- Added the subsea jumper tools module report with a hand-worked section, catenary, meshes and bends; `bend_geometry` now refuses non-finite and two-coordinate vertices (#7865).
