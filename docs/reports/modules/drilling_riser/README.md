@@ -12,13 +12,13 @@ properties, buoyancy diameter and tension balance of `riser_properties`
 (revision D), and the clearance, minimum bore and connector spacing of
 `tool_passage` (revision E), and the landing-string tension ledger, bore stress
 and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
-(revision F), and the drift-off screen of `drift_off` (revision G). It records nine fixed defects (a negative failure count read
+(revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H. It records ten fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
 tool-passage sums gave inf; the oilfield tally returned NaN, inf or negative
 values without input checks, F13 and F14; a negative drift-off lead-time margin read
-drift_off, F15) and seven open findings. The other drilling_riser modules are not covered yet.
+drift_off, F15; a sweep end reported as a limit, F16) and six open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

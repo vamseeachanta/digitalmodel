@@ -43,6 +43,16 @@ block; `pipelay_cases.slay_tensioner` writes a row's set tension as its
 `Tensioner` block without a capacity. The other rows have no simple vessel
 support path, so their stinger blocks are not established.
 
+Every row holds the source `Pipe` line sections (`line_sections`: line type,
+length, and target segment length or, for a tensioner slider, a segment count);
+the loader checks that they sum to `line_length_m`. `pipelay_cases.slay_pipeline`
+writes them, with the pipe, as the generator's `Pipeline` block. The generator
+needs a steel grade from its material table and a corrosion coating thicker than
+0 m; no source gives a grade and every source pipe is uncoated, so both are
+caller assumptions and the written pipe is not the source pipe. E02 and E03
+start with a slider section of their own line type, which the generator would
+give the pipe's properties, so their pipeline blocks are not written.
+
 Not established: tensioner capacity, ramp angle, stinger radius of the
 explicit-geometry E01, frame-built E03 and articulated E04 stingers, pipe steel grade and SMYS, J-lay and reel-lay rows,
 and published field lay-vessel data. Study axes passed to the generator are the
