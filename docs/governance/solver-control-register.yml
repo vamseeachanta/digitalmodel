@@ -508,35 +508,37 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
   calls:
-  - 78
-  - 90
+  - 87
+  - 99
   C1: absent
   C1_note: 'partial: execution needs an explicit allow_solver opt-in and the .dat SHA-256 is rechecked after the run; the executable and argv are not bound to an approved packet'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 75
+    line: 84
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 85
+    line: 94
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 106
+    line: 116
   C2: absent
   finding: AQWA runs with no timeout (subprocess.run) or is released with no supervision (launch-only
     Popen); no containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 78
+    line: 87
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 90
+    line: 99
   C3: absent
-  C3_note: 'is_license_available instantiates an OrcaFlex model, not an AQWA licence check, and raises on failure; no AQWA licence classification or recovery found'
+  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr or a fresh MES as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 23
+    line: 25
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 28
+    line: 30
+  - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
+    line: 135
   C4: present
   C4_note: 'MES status separates MISSING, EMPTY and STALE; body count is None unless contiguous; the LIS is read only when newer than the launch'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py, line: 118}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py, line: 141}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
