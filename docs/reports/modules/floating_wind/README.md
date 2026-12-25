@@ -35,7 +35,8 @@ more fixed defect (F36). Revision R adds the full 6x6 mooring stiffness of
 the spread, checked against a closed-form linearisation, and one more fixed
 defect (F37). Revision S adds the surge equilibrium of the spread under a
 steady thrust, checked against an independent bisection solve, and one more
-fixed defect (F38).
+fixed defect (F38). Revision T frees heave and pitch under the same thrust,
+checked against an independent Newton solve; no defect was found.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
