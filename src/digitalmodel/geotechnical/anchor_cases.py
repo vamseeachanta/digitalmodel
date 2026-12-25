@@ -10,6 +10,11 @@ dynamically installed (torpedo) anchors are ``not established``.
 The matrix expands anchor model x weight x soil into case specs, each carrying
 its capacity (or the reason it has none), the handbook conditions and the
 source locator.
+
+``mooring_anchor_endpoint`` turns a case into a modular-generator mooring
+``anchor`` endpoint (a fixed end in OrcaFlex; the capacity is not a model
+input), and ``anchor_tension_check`` compares the anchor tension from a run
+with the case's capacity.
 """
 
 from __future__ import annotations
@@ -142,3 +147,79 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
         path.write_text(yaml.safe_dump(dict(case), sort_keys=False), encoding="utf-8")
         paths.append(path)
     return paths
+
+
+def _drag_case(case: Mapping[str, Any]) -> Mapping[str, Any]:
+    geometry = case.get("geometry") if isinstance(case, Mapping) else None
+    if (not isinstance(geometry, Mapping)
+            or geometry.get("anchor_model") not in DRAG_ANCHOR_POWER_LAW
+            or not isinstance(case.get("result"), Mapping)
+            or not isinstance(case.get("method"), Mapping)):
+        raise AnchorCaseError("case is not a drag anchor case from anchor_case_matrix")
+    return case
+
+
+def _finite_number(name: str, value: Any, low: float, high: float) -> float:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not low <= value <= high):
+        raise AnchorCaseError(f"{name} must be a finite number in [{low}, {high}]")
+    return float(value)
+
+
+def mooring_anchor_endpoint(case: Mapping[str, Any], *,
+                            position_m: Sequence[float]) -> dict[str, Any]:
+    """Modular-generator mooring ``anchor`` endpoint for a drag anchor case.
+
+    OrcaFlex holds a mooring anchor as a fixed end (``Fixed``), so only the
+    global position [x, y, z] in metres enters the model; the holding capacity
+    stays in the case and is checked by ``anchor_tension_check`` on the anchor
+    tension from the run. The endpoint is validated by the generator schema
+    (``MooringEndpoint``); its level against the water surface and seabed is
+    checked by ``ProjectInputSpec``, which knows both.
+    """
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.mooring import MooringEndpoint
+
+    _drag_case(case)
+    if (isinstance(position_m, (str, bytes)) or not isinstance(position_m, Sequence)
+            or len(position_m) != 3):
+        raise AnchorCaseError("position_m must be [x, y, z] in metres")
+    position = [_finite_number("position_m", v, -math.inf, math.inf) for v in position_m]
+    return MooringEndpoint(type="anchor", position=position).model_dump()
+
+
+def anchor_tension_check(case: Mapping[str, Any], *, anchor_tension_kn: float,
+                         uplift_angle_deg: float = 0.0) -> dict[str, Any]:
+    """Anchor tension from a run against the case's handbook holding capacity.
+
+    Utilisation is tension / capacity with no factor of safety. The capacity
+    of Equation 7-2 holds for a line parallel to the seafloor; a non-zero
+    ``uplift_angle_deg`` at the anchor, or a capacity the handbook does not
+    give, leaves the utilisation ``not established``.
+    """
+    _drag_case(case)
+    tension = _finite_number("anchor_tension_kn", anchor_tension_kn, 0.0, math.inf)
+    uplift = _finite_number("uplift_angle_deg", uplift_angle_deg, 0.0, 90.0)
+    result, method = case["result"], case["method"]
+    capacity = result["holding_capacity_kn"]
+    check = {
+        "case_id": case.get("case_id"),
+        "anchor_tension_kn": tension,
+        "holding_capacity_kn": capacity,
+        "utilisation": NOT_ESTABLISHED,
+        "status": result["status"],
+        "condition": case["load_case"]["line_angle_at_seabed"],
+        "source_id": method["source_id"],
+        "locator": method["locator"],
+        "factor_of_safety": method["factor_of_safety"],
+        "notes": list(result.get("notes", [])),
+    }
+    if capacity == NOT_ESTABLISHED:
+        return check
+    if uplift > 0:
+        check["status"] = "outside handbook condition"
+        check["notes"].append(
+            f"uplift angle {uplift:g} deg at the anchor: Equation 7-2 holds for a line "
+            "parallel to the seafloor; capacity under uplift is not established")
+        return check
+    check["utilisation"] = tension / capacity
+    return check
