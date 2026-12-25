@@ -2,7 +2,8 @@
 # ISSC) and their periods, GEV / Gumbel / Weibull return values, return periods
 # and encounter probability, IFORM environmental contours, weather-window
 # persistence (the code behind the public `weather_window` MCP tool), current
-# and wind profiles. Run with benchmarks/metocean/run.py.
+# and wind profiles, and the Froya offshore wind profile of DNV-RP-C205.
+# Run with benchmarks/metocean/run.py.
 #
 # Scope found in src/digitalmodel (23 Dec 2026):
 #   hydrodynamics.wave_spectra       WaveSpectra (band-renormalised spectra)
@@ -14,6 +15,7 @@
 #   hydrodynamics.weibull_peaks      Weibull moments, quantiles, moment fit
 #   orcaflex.weather_window, weather_window.workflow   persistence (MCP tool)
 #   current_loads.profiles, wind_energy.atmosphere     profiles
+#   wind.averaging                   FroyaTypeModel (DNV-RP-C205 2.3.2.12 form)
 # Not scored here: data_systems.metocean_statistics (needs the optional
 # metocean-stats backend, not installed in the benchmark environment), and the
 # current profile cases already in benchmarks/hydrodynamics (20 cases). Wind
@@ -1003,3 +1005,176 @@ cases:
   units: {raises: "-", u_ref: m/s, z_ref: m, z: m, z0: m}
   source: {type: hand_calculation, ref: "the log law holds only above the roughness length"}
   hand_calculation: "z = 0.1 m < z0 = 0.5 m gives a negative logarithm; the input must be refused."
+
+# ===========================================================================
+# Froya offshore wind profile (wind.averaging.FroyaTypeModel), with the
+# coefficients the package register holds as confirmed:
+#   froya.dnv.coefficients      DNV-RP-C205 (October 2010) 2.3.2.12
+#   froya.api2int.coefficients  API Bulletin 2INT-MET (2007) 4.1.1, SI units
+#   froya.iso.coefficients      ISO 19901-1 (2005), 10 m conversion only
+#   U(t, z) = U0 [1 + C ln(z/10)] [1 - 0.41 Iu(z) ln(t/3600)]
+#   C = 0.0573 sqrt(1 + c1 U0), c1 = 0.148 (DNV) or 0.15 (API)
+#   Iu(z) = 0.06 (1 + 0.043 U0) (z/10)^-0.22
+# The two documents give the same form; the c1 difference moves the profile
+# term only. Hand values below were worked in 40-digit decimal arithmetic.
+# ===========================================================================
+- id: profile-froya-dnv-1h-10m-identity
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: &froya_dnv {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["dnv", {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 35.0, t: 3600.0, z: 10.0}
+  expected: {u: 35.0}
+  tolerance: {rel: 1.0e-12}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 and API 2INT-MET (2007) 4.1.1: both log terms vanish at z = 10 m, t = 1 h"}
+  hand_calculation: "ln(10/10) = ln(3600/3600) = 0, so U = U0 = 35.0 m/s."
+
+- id: profile-froya-dnv-10min-10m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 35.0, t: "10 min", z: 10.0}
+  expected: {u: 38.864475782}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 gust term at the reference height"}
+  hand_calculation: >-
+    Iu = 0.06 x (1 + 0.043 x 35) = 0.1503; gust = 1 - 0.41 x 0.1503 x ln(600/3600) =
+    1 + 0.061623 x 1.7917595 = 1.1104136; U = 35 x 1.1104136 = 38.864476 m/s.
+
+- id: profile-froya-dnv-3s-50m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 40.0, t: "3 s", z: 50.0}
+  expected: {u: 66.2527782389}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12, profile and gust terms together"}
+  hand_calculation: >-
+    C = 0.0573 sqrt(1 + 0.148 x 40) = 0.0573 x 2.6305893 = 0.1507328; profile =
+    1 + 0.1507328 x ln 5 = 1.2425950. Iu = 0.06 x 2.72 x 5^-0.22 = 0.1632 x 0.7018214 =
+    0.1145373; gust = 1 - 0.41 x 0.1145373 x ln(3/3600) = 1 + 0.0469603 x 7.0900768 =
+    1.3329519. U = 40 x 1.2425950 x 1.3329519 = 66.252778 m/s.
+
+- id: profile-froya-dnv-1h-100m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 30.0, t: "1 h", z: 100.0}
+  expected: {u: 39.2318983776}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 profile term; 100 m is the stated upper height (2.3.2.15)"}
+  hand_calculation: >-
+    C = 0.0573 sqrt(1 + 0.148 x 30) = 0.0573 x 2.3323808 = 0.1336454; profile =
+    1 + 0.1336454 x ln 10 = 1.3077299; gust = 1 at t = 1 h. U = 30 x 1.3077299 = 39.231898 m/s.
+
+- id: profile-froya-api2int-3s-50m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["api", {item: froya.api2int.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 40.0, t: 3.0, z: 50.0}
+  expected: {u: 66.3273304446}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source: {type: standard, ref: "API Bulletin 2INT-MET (2007) 4.1.1, SI form (c1 = 0.15)"}
+  hand_calculation: >-
+    C = 0.0573 sqrt(1 + 0.15 x 40) = 0.0573 x sqrt 7 = 0.1516016; profile = 1 + 0.1516016 x
+    ln 5 = 1.2439933. Gust as in profile-froya-dnv-3s-50m, 1.3329519.
+    U = 40 x 1.2439933 x 1.3329519 = 66.327330 m/s (DNV 66.252778, +0.11 %).
+
+- id: profile-froya-dnv-convert-10min-to-1h
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: *froya_dnv
+  kwargs: {speed: 35.0, t_from: 600.0, t_to: 3600.0, z: 10.0}
+  expected: {u: 31.6984185652}
+  tolerance: {rel: 1.0e-9}
+  units: {speed: m/s, t_from: s, t_to: s, z: m, u: m/s}
+  source: {type: standard, ref: "DNV-RP-C205 (2010) 2.3.2.12 gust term solved for U0"}
+  hand_calculation: >-
+    At 10 m the 1 h speed is U0, the root of U0 [1 + 0.41 x 0.06 (1 + 0.043 U0) x 1.7917595] = 35:
+    0.0018953 U0^2 + 1.0440772 U0 - 35 = 0, U0 = 31.698419 m/s. Decimal bisection on the
+    forward form gives the same root (31.69841856520).
+
+- id: profile-froya-dnv-int64-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: {int64: 35}, t: "10 min", z: {int64: 10}}
+  expected: {u: 38.864475782}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: hand_calculation, ref: "numpy.int64 inputs read as their value"}
+  hand_calculation: "As profile-froya-dnv-10min-10m: 38.864476 m/s."
+
+- id: profile-froya-dnv-nan-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: .nan, t: "10 min", z: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "a NaN reference speed has no profile (module check, #6017)"}
+  hand_calculation: "NaN would propagate to the result; the model refuses it as not finite."
+
+- id: profile-froya-dnv-zero-height
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: 35.0, t: "10 min", z: 0.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "ln(z/10) is undefined at z = 0"}
+  hand_calculation: "z = 0 m gives ln 0 in both the profile and (z/10)^-0.22 terms; it must be refused."
+
+- id: profile-froya-iso-off-reference-height
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["iso", {item: froya.iso.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 35.0, t: "10 min", z: 20.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "the ISO 19901-1 register entry is confirmed for 10 m only (restricted_height)"}
+  hand_calculation: >-
+    The register holds the ISO height coefficients as 0 (not transcribed), so a 20 m speed
+    would silently lose the profile term; the model refuses any height but 10 m.
+
+- id: profile-froya-dnv-boolean-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: true, t: "10 min", z: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "a boolean is not a wind speed"}
+  hand_calculation: >-
+    as_number calls float(), so True is read as 1 m/s and returns 1.0459726 m/s; a boolean
+    height or period is read the same way, and the text "35" as 35 m/s. It shall be refused.
+
+- id: profile-froya-dnv-negative-speed
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: *froya_dnv
+  kwargs: {u0: -35.0, t: "10 min", z: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", u0: m/s, t: "-", z: m}
+  source: {type: hand_calculation, ref: "C = 0.0573 sqrt(1 + 0.148 U0) is not real for U0 < -6.76 m/s"}
+  hand_calculation: >-
+    1 + 0.148 x (-35) = -4.18; (-4.18)^0.5 is complex in Python, and the later comparison
+    raises TypeError, not the ValueError the model gives for other bad inputs.
+
+- id: profile-froya-iso-reference-height-from-steps
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: ["iso", {item: froya.iso.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 35.0, t: "10 min", z: 9.99999999999998}
+  expected: {u: 38.864475782}
+  tolerance: {rel: 1.0e-9}
+  units: {u0: m/s, t: "-", z: m, u: m/s}
+  source: {type: standard, ref: "ISO 19901-1 (2005) 10 m conversion; gust term as DNV-RP-C205 (2010) 2.3.2.12"}
+  hand_calculation: >-
+    z is 10 m built from 100 steps of 0.1 m (9.99999999999998 in floating point), which is 10 m
+    within rel 1e-9. Iu = 0.06 x (1 + 0.043 x 35) = 0.1503 (i2 = 0), gust 1.1104136, so
+    U = 38.864476 m/s, as at z = 10.0. The model compares z with != and refuses it.
