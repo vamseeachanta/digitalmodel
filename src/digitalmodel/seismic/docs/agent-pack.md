@@ -6,7 +6,9 @@ Engineering calculations (EC) · source revision `a4f93b328` · screening
 
 Choose the quantity needed before processing a record. The response-spectrum
 workflow produces ground kinematics. Use `integrate_sdof` separately for linear
-relative oscillator motion, and `elastic_response_spectrum` for its peak over a
+relative oscillator motion, `integrate_elastoplastic_sdof` for an
+elastic-perfectly-plastic oscillator and its ductility demand, and
+`elastic_response_spectrum` for its peak over a
 set of periods (it refuses a time step above T/10). `intensity_measures` gives
 PGA, Arias intensity, CAV and D5-95, and `housner_spectrum_intensity` gives
 Housner SI. The elastic layer model returns a scalar amplification.
@@ -19,9 +21,12 @@ Housner SI. The elastic layer model returns a scalar amplification.
 | `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L41-L64] |
 | `DesignSpectrum` | Periods (s), design spectral acceleration Sa (g) and corner periods T0, TS, TL (s) | [src/digitalmodel/seismic/design_spectra.py:L34-L41] |
 | `asce7_design_spectrum` | Periods (s), SDS and SD1 (g) and TL (s) to the ASCE 7 two-period design spectrum | [src/digitalmodel/seismic/design_spectra.py:L44-L78] |
+| `ElastoplasticResult` | Time, relative motion, restoring force per mass, permanent set (SI) and ductility demand | [src/digitalmodel/seismic/inelastic.py:L29-L45] |
+| `integrate_elastoplastic_sdof` | Uniform time, ground acceleration, period, yield displacement and damping to elastic-perfectly-plastic motion history | [src/digitalmodel/seismic/inelastic.py:L48-L143] |
 | `ElasticLayerAmplitude` | Surface/outcrop amplitude ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L65-L69] |
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
-| `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L35-L86] |
+| `layer_on_rock_transfer` | Frequencies (Hz), damped soil layer and damped rock to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L52-L103] |
+| `layered_column_transfer` | Frequencies (Hz), n damped layers and damped rock (property arrays, rock last) to complex surface/outcrop transfer function | [src/digitalmodel/seismic/site_response.py:L116-L178] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
 | `AccelerogramRecord.npts` | Number of samples | [src/digitalmodel/seismic/readers/ascii.py:L82-L83] |
 | `AccelerogramRecord.dt_s` | Sampling interval (s) | [src/digitalmodel/seismic/readers/ascii.py:L86-L89] |
@@ -51,7 +56,8 @@ Table 1. Public definitions and their implementation.
 `elastic_layer.py` derives the undamped displacement ratio 1/|cos(2πfh/Vs)|
 for a free surface and rigid base referenced to rock outcrop motion.
 `site_response.py` derives the damped linear transfer function
-1/(cos(k*h)+iα*sin(k*h)) for one layer on elastic rock (SHAKE linear step only).
+1/(cos(k*h)+iα*sin(k*h)) for one layer on elastic rock, and its n-layer wave-amplitude recursion
+(SHAKE linear step only; no equivalent-linear iteration or record propagation).
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.
