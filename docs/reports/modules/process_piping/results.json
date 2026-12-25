@@ -80,6 +80,18 @@
       "weld_strength_factor": 1.0,
       "y": 0.4
     },
+    "ro_stage": {
+      "feed_channel_drop_bar": 1.0,
+      "feed_concentration_mol_m3": 600.0,
+      "feed_flow_m3_h": 100.0,
+      "feed_pressure_bar": 60.0,
+      "membrane_area_m2": 2000.0,
+      "permeate_flow_m3_h": 40.0,
+      "permeate_pressure_bar": 0.5,
+      "salt_passage": 0.005,
+      "temperature_c": 25.0,
+      "van_t_hoff_factor": 2.0
+    },
     "special_pressure_pa": 55200000.0,
     "tdh": {
       "density_kg_m3": 1000.0,
@@ -186,6 +198,26 @@
       "minimum_finished_thickness_m": 0.004505357142857,
       "minimum_nominal_thickness_m": 0.005148979591837,
       "pressure_thickness_m": 0.003005357142857
+    }
+  },
+  "reverse_osmosis": {
+    "f3_huge_integer": "ValueError: feed_flow_m3_h is too large for a float",
+    "f4_flux_overflow": "ValueError: flux_lmh overflowed a float (inf)",
+    "f4_osmotic_overflow": "ValueError: osmotic pressure overflowed a float; check concentration, van 't Hoff factor and temperature",
+    "stage": {
+      "concentrate_concentration_mol_m3": 998.0,
+      "concentrate_flow_m3_h": 60.0,
+      "concentrate_osmotic_bar": 49.47998230995,
+      "concentration_factor": 1.663333333333,
+      "exit_driving_pressure_bar": 9.168755111822,
+      "feasible": true,
+      "feed_osmotic_bar": 29.74748435468,
+      "flux_lmh": 20.0,
+      "net_driving_pressure_bar": 19.53500408946,
+      "permeate_concentration_mol_m3": 3.0,
+      "permeate_osmotic_bar": 0.1487374217734,
+      "recovery": 0.4,
+      "specific_flux_lmh_bar": 1.023803215419
     }
   },
   "tdh": {
