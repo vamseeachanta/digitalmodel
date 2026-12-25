@@ -87,26 +87,60 @@ def _flat_change(check: dict[str, Any]) -> str | None:
                    "rerun the calculation to confirm any other arrangement.")
 
 
-def _family_change(check: dict[str, Any]) -> str | None:
+def _governing(status: dict[str, Any]) -> str:
+    """Name the governing check from the verdict record, or say none is named."""
+    reason = status.get("reason")
+    parts = [f"{key.replace('_', ' ')} {status[key]}"
+             for key in ("governing_case", "governing_component")
+             if isinstance(status.get(key), str) and status[key]]
+    reason = reason if isinstance(reason, str) and reason.strip() else ""
+    if reason and parts:
+        named = f"{reason} ({', '.join(parts)})"
+    else:
+        named = reason or ", ".join(parts)
+    return (f"The governing check is: {named}." if named else
+            "The calculation records name no governing check.")
+
+
+def _phase_failures(results: dict[str, Any]) -> list[str]:
+    """List each life-phase family whose output check fails or that needs anodes."""
+    phases = (results.get("riser_base_assessment") or {}).get("phases")
+    found = []
+    for phase in phases if isinstance(phases, list) else []:
+        if not isinstance(phase, dict) or not isinstance(phase.get("families"), dict):
+            continue
+        for name, family in sorted(phase["families"].items()):
+            if not isinstance(family, dict):
+                continue
+            checks = family.get("output_checks") or {}
+            failed = sorted(k.replace("_", " ") for k, v in checks.items()
+                            if isinstance(v, dict) and v.get("result") == "FAIL")
+            extra = _count(family.get("additional_anode_count"))
+            if failed or (extra is not None and extra > 0):
+                found.append(f"{phase.get('name', 'unnamed')} phase, {name} family"
+                             + (f" ({' and '.join(failed)} fail)" if failed else ""))
+    return found
+
+
+def _family_change(check: dict[str, Any], results: dict[str, Any]) -> str | None:
+    """Name the governing check for a family-shaped design; publish no count.
+
+    The family counts are each family checked on its own. A component share or a
+    life phase can still fail with them, so they are not a replacement design.
+    """
     families = check.get("families")
     if not isinstance(families, dict) or not families:
         return None
-    short = []
-    for name, family in sorted(families.items()):
-        if not isinstance(family, dict):
-            return None
-        needed = _count(family.get("recommended_anode_count"))
-        installed = _count(family.get("anode_count"))
-        if needed is not None and installed is not None and needed > installed:
-            failed = sorted(k for k, v in (family.get("checks") or {}).items() if v is False)
-            basis = f", {'/'.join(failed)} check" if failed else ""
-            short.append(f"{name} {needed} instead of {installed}{basis}")
-    if not short:
-        return None
-    return ("This report does not derive one replacement count for the whole structure; "
-            "each anode family is checked separately. The family records name these counts: "
-            + "; ".join(short) + ". The component records in the appendices give the count "
-            "each component needs. Rerun the calculation after any change.")
+    status = results.get("status") if isinstance(results.get("status"), dict) else {}
+    text = _governing(status)
+    phases = _phase_failures(results)
+    if phases:
+        text += " Failing life-phase checks: " + "; ".join(phases) + "."
+    return (text + " This report does not derive a replacement arrangement: each anode "
+            "family is checked separately, and so are component shares and life phases "
+            "where the case has them; the per-family counts in the records do not show that every check passes. "
+            "See the family, component and phase records in the calculation "
+            "appendices, revise the arrangement and rerun the calculation.")
 
 
 def _recommendation(results: dict[str, Any]) -> str:
@@ -119,7 +153,7 @@ def _recommendation(results: dict[str, Any]) -> str:
                 "or FAIL verdict. Rerun the calculation before drawing a conclusion.")
     check = results.get("current_output_verification") or {}
     if isinstance(check, dict):
-        change = _family_change(check) or _flat_change(check)
+        change = _family_change(check, results) or _flat_change(check)
         if change:
             return change
     return ("A case-specific design change is not established; the calculation records "

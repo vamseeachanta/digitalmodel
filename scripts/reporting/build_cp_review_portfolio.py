@@ -350,20 +350,45 @@ def benchmark_rows(destination: Path) -> list[dict[str, Any]]:
 PUBLIC_USE = {"client-use-with-eor-check": "worked example only; not for design use"}
 
 
+def _report_state(row: dict[str, Any]) -> str:
+    if not row.get("report"):
+        return "none"
+    return "kept" if row.get("pack_state") == "blocked" else "linked"
+
+
 def data_basis_note(rows: list[dict[str, Any]]) -> str:
-    """Name only rows whose release record is a verified synthetic pack."""
+    """Name only verified synthetic packs as synthetic; state the rest from their rows.
+
+    The wording comes from ``pack_state`` and ``report``, not from a publication claim:
+    a blocked row that still links a report says the report is kept without a rebuild.
+    """
     synthetic = [row["id"] for row in rows if row.get("pack_state") == "verified"
                  and row.get("source_class") == "synthetic_repository_regression"]
-    client = [row["id"] for row in rows if row["id"] not in synthetic
-              and str(row.get("source_class", "")).startswith("client_derived")]
-    others = [row["id"] for row in rows if row["id"] not in synthetic + client]
-    text = (f"{', '.join(synthetic)}: worked examples on synthetic data, not client work."
-            if synthetic else "No row is a verified worked example on synthetic data.")
-    if client:
-        text += (f" {', '.join(client)}: not published; the input is client-derived and "
-                 "pending release.")
-    if others:
-        text += f" {', '.join(others)}: not published; no data basis is claimed here."
+    rest = [row for row in rows if row["id"] not in synthetic]
+    client = [row for row in rest
+              if str(row.get("source_class", "")).startswith("client_derived")]
+    others = [row for row in rest if row not in client]
+    if not synthetic:
+        text = "No row is a verified worked example on synthetic data."
+    elif len(synthetic) == 1:
+        text = f"{synthetic[0]}: worked example on synthetic data, not client work."
+    else:
+        text = f"{', '.join(synthetic)}: worked examples on synthetic data, not client work."
+    for group, basis in ((client, "the input is client-derived and pending release"),
+                         (others, "no data basis is claimed here")):
+        for state in ("kept", "linked", "none"):
+            ids = [row["id"] for row in group if _report_state(row) == state]
+            if not ids:
+                continue
+            many = len(ids) > 1
+            lead, tail = {
+                "kept": ("release blocked", " Their historical reports are kept without a "
+                         "rebuild." if many else " Its historical report is kept without "
+                         "a rebuild."),
+                "linked": ("report linked below", ""),
+                "none": ("no report", ""),
+            }[state]
+            text += f" {', '.join(ids)}: {lead}; {basis}.{tail}"
     return f"<p>{html.escape(text)}</p>"
 
 

@@ -136,6 +136,29 @@ def test_index_names_only_verified_synthetic_packs_as_synthetic(tmp_path: Path) 
     page = (tmp_path / "index.html").read_text("utf-8")
     assert ("S01, S02, S03, S05, S06, S07, S08, S09, S10, S11: worked examples on "
             "synthetic data, not client work.") in page
-    assert "S04: not published; the input is client-derived and pending release." in page
-    assert "A, B, C, D, E: not published; no data basis is claimed here." in page
+    assert ("S04: release blocked; the input is client-derived and pending release. Its "
+            "historical report is kept without a rebuild.") in page
+    assert '<a href="cases/S04/report.html">' in page
+    assert "A, B, C, D, E: no report; no data basis is claimed here." in page
+    assert "not published" not in page
     assert "Worked examples on synthetic data" not in page
+
+
+def test_index_note_follows_pack_state_and_report() -> None:
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/reporting"))
+    from build_cp_review_portfolio import data_basis_note
+    synthetic = {"pack_state": "verified", "source_class": "synthetic_repository_regression",
+                 "report": "r.html"}
+    assert data_basis_note([{"id": "S01", **synthetic}]) == (
+        "<p>S01: worked example on synthetic data, not client work.</p>")
+    note = data_basis_note([
+        {"id": "X", "pack_state": "verified", "source_class": float("nan"), "report": "x"},
+        {"id": "Y", "pack_state": "blocked", "source_class": "client_derived_a", "report": "y"},
+        {"id": "Z", "pack_state": "blocked", "source_class": "client_derived_a", "report": "z"},
+        {"id": "<b>", "pack_state": "blocked"}])
+    assert "Y, Z: release blocked; the input is client-derived and pending release. Their " \
+        "historical reports are kept without a rebuild." in note
+    assert "X: report linked below; no data basis is claimed here." in note
+    assert "&lt;b&gt;: no report; no data basis is claimed here." in note
+    assert "not published" not in note

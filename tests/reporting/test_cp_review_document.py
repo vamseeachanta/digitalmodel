@@ -346,29 +346,49 @@ def test_numpy_integer_counts_are_counts_and_nan_or_bool_are_not() -> None:
         assert "not established" in rec(_flat_fail(recommended_anode_count=bad)), bad
 
 
-S08_SHAPE = {"status": {"result": "FAIL", "governing_case": "mass"},
-             "current_output_verification": {"result": "FAIL", "families": {
-                 "foundation_flush": {"anode_count": 10, "recommended_anode_count": 6,
-                                      "checks": {"final": True, "initial": True, "mass": True}},
-                 "lower_bracelet": {"anode_count": 10, "recommended_anode_count": 16,
-                                    "checks": {"final": True, "initial": True, "mass": False}},
-                 "upper_standoff": {"anode_count": 4, "recommended_anode_count": 3,
-                                    "checks": {"final": True, "initial": True, "mass": True}}}}}
+CASES_DIR = Path(__file__).resolve().parents[2] / "docs/domains/cathodic_protection/reports/cases"
 
 
-def test_family_fail_names_each_family_count_instead_of_denying_one() -> None:
+def _committed(case_id: str) -> dict:
+    return json.loads((CASES_DIR / case_id / "results.json").read_text("utf-8"))
+
+
+def test_family_fail_names_the_governing_check_and_no_count_that_still_fails() -> None:
+    # S08 with lower_bracelet 16 still fails: 0.3 x 16 x 20 kg = 96 kg < 240.9 kg.
+    s08 = api()._recommendation(_committed("S08"))
+    assert s08.startswith("The governing check is: bottom_assembly:lower_bracelet:mass "
+                          "governs at adequacy ratio 4.015 (governing case mass, "
+                          "governing component bottom_assembly).")
+    # S09 is governed by the operation-phase output of the sea family (20 A demand).
+    s09 = api()._recommendation(_committed("S09"))
+    assert s09.startswith("The governing check is: one or more phase output checks fail "
+                          "(governing case phase_output). Failing life-phase checks: "
+                          "operation phase, sea family (final output and initial output "
+                          "fail).")
+    for text in (s08, s09):
+        assert "instead of" not in text
+        assert "do not show that every check passes" in text
+        assert "design change is not established" not in text
     text = visible_text(api().render_review(public_source(), "S08", data_basis="synthetic",
-                                            results=S08_SHAPE))
-    assert "do not name a count" not in text
-    assert "design change is not established" not in text
-    assert "The family records name these counts: lower_bracelet 16 instead of 10, mass check." in text
-    assert "foundation_flush" not in api()._recommendation(S08_SHAPE)
-    s09 = {"status": {"result": "FAIL"}, "current_output_verification": {"families": {
-        "hatch": {"anode_count": 2, "recommended_anode_count": 5, "checks": {"mass": False}},
-        "mud": {"anode_count": 4, "recommended_anode_count": 6, "checks": {"mass": False}},
-        "sea": {"anode_count": 5, "recommended_anode_count": 5, "checks": {"mass": True}}}}}
-    assert ("hatch 5 instead of 2, mass check; mud 6 instead of 4, mass check."
-            in api()._recommendation(s09))
+                                            results=_committed("S08")))
+    assert "Recommendation: The governing check is: bottom_assembly" in text
+
+
+def test_family_fail_without_a_named_check_or_phases_says_so() -> None:
+    import numpy as np
+    results = _committed("S09")
+    results["status"] = {"result": "FAIL", "reason": float("nan"), "governing_case": None}
+    sea = results["riser_base_assessment"]["phases"][1]["families"]["sea"]
+    sea["output_checks"] = {}
+    sea["additional_anode_count"] = np.int32(2)
+    text = api()._recommendation(results)
+    assert text.startswith("The calculation records name no governing check. Failing "
+                           "life-phase checks: operation phase, sea family.")
+    sea["additional_anode_count"] = True
+    results["riser_base_assessment"]["phases"].append(None)
+    assert "Failing life-phase" not in api()._recommendation(results)
+    del results["riser_base_assessment"]
+    assert "Failing life-phase" not in api()._recommendation(results)
 
 
 def test_data_basis_and_revision_label_are_required() -> None:
