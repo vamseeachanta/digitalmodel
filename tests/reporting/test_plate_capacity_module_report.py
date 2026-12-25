@@ -1,0 +1,107 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand checks and delivery integrity of the plate_capacity module report (#7844).
+
+Expected values are the hand calculations H1 to H3 of the report, section 5,
+never builder output.
+"""
+import copy
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_plate_capacity_module_report.py"
+REPORT = ROOT / "docs/reports/modules/plate_capacity"
+EXACT = {"rel": 1e-12, "abs": 0}
+E, NU, FY = 210000.0, 0.3, 355.0
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("plate_capacity_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def square(t, b):
+    return 4 * math.pi**2 * E / (12 * (1 - NU**2)) * (t / b) ** 2
+
+
+def assert_hand_values(data):
+    # H1: k = 4 for the simply supported square.
+    assert data["square_sigma_cr_MPa"] == pytest.approx(square(12.0, 800.0), **EXACT)
+    assert data["square_sigma_cr_MPa"] == pytest.approx(170.820, abs=5e-4)
+    # H2: r = 2.5 lies between sqrt(6) and sqrt(12), so m = 3.
+    assert data["aspect_ratio"] == 2.5
+    assert data["governing_half_waves"] == 3
+    assert data["k_m2"] == pytest.approx((0.8 + 1.25) ** 2, **EXACT)
+    assert data["k_m3"] == pytest.approx((1.2 + 2.5 / 3) ** 2, **EXACT)
+    assert data["k_min"] == data["k_m3"]
+    assert data["rect_sigma_cr_MPa"] == pytest.approx(square(12.0, 800.0) * (1.2 + 2.5 / 3) ** 2 / 4, **EXACT)
+    assert data["transition_tie_half_waves"] == 2
+    # H3: Perry-Robertson smaller root at L/r = 80, eta = 0.2.
+    lam = 80 / math.pi * math.sqrt(FY / E)
+    s = 1 + 0.2 + lam**2
+    q = (s - math.sqrt(s * s - 4 * lam**2)) / (2 * lam**2)
+    assert data["strut_reduced_slenderness"] == pytest.approx(lam, **EXACT)
+    assert data["strut_strength_ratio"] == pytest.approx(q, rel=1e-12)
+    assert data["strut_stress_MPa"] == pytest.approx(FY * q, rel=1e-12)
+    sigma = FY * q
+    assert sigma * (1 + 0.2 / (1 - sigma / (FY / lam**2))) == pytest.approx(FY, rel=1e-12)
+    # F1 (open): a boolean aspect ratio is taken as 1.
+    assert data["f1_boolean_aspect_k"] == 4.0
+
+
+def test_public_functions_match_hand_values(tmp_path):
+    assert_hand_values(builder().calculate(tmp_path / "calc"))
+
+
+def test_delivered_results_match_hand_values():
+    assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+    module = builder()
+    original = module.calculate
+
+    def wrong(scratch):
+        data = copy.deepcopy(original(scratch))
+        data["strut_stress_MPa"] = 230.0
+        return data
+
+    monkeypatch.setattr(module, "calculate", wrong)
+    module.build(tmp_path / "scratch", tmp_path / "out")
+    with pytest.raises(AssertionError):
+        assert_hand_values(json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8")))
+
+
+def test_scratch_inside_checkout_is_refused():
+    with pytest.raises(ValueError, match="outside the checkout"):
+        builder().calculate(ROOT / "scratch-in-checkout")
+
+
+def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
+    module = builder()
+    module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_rendered_hand_steps_match_independent_values():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
+    base = math.pi**2 * E / (12 * (1 - NU**2))
+    lam = 80 / math.pi * math.sqrt(FY / E)
+    for text in (
+        f"π² × 210 000/(12 × 0.91) = {base:,.3f}".replace(",", " ") + " MPa",
+        f"= {square(12.0, 800.0):.3f} MPa",
+        f"k(3) = (1.2 + 0.833333)² = {(1.2 + 2.5 / 3) ** 2:.6f}",
+        f"= {square(12.0, 800.0) * (1.2 + 2.5 / 3) ** 2 / 4:.3f} MPa",
+        f"λ̄ = 80/π × √(355/210 000) = {lam:.6f}",
+    ):
+        assert text in section, text
+    tie = (2 / math.sqrt(6) + math.sqrt(6) / 2) ** 2
+    assert f"k = {tie:.6f}" in section
