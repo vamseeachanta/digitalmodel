@@ -18,10 +18,13 @@ check.
 
 **The verdicts are the module's, not DNV-RP-F109's.** The table holds C_H 2.5, C_Z 1.5 and KC
 anchor 4 in every cell: the module's test values, not the RP's Tables 3-9 and 3-10, which depend on
-M* and K*. The difference runs both ways. With little current and a low K*, the RP's demand is
-higher: at M* 0, K* 10, mu 0.6 it is 12.43 q against the table's 5.67 q. At a high K* or with
-current it is lower: at M* 0, K* 100, mu 0.6 it is 3.79 q. So a table verdict can differ from an
-RP verdict either way, and a `stable_` pass is not an RP pass (see "Values and sources").
+M* and K*. The difference runs both ways and depends on M*, K* and mu;
+no simple rule in current or K* says which way. At mu 0.6, where the table's demand is
+2.5/0.6 + 1.5 = 5.67 q, the RP's demand (C*_Y/mu + C*_Z, October 2010 edition, Tables 3-9 and
+3-10 at their nodes) is higher at M* 0, K* 10 (12.43 q), at M* 0.4, K* 5 (9.41 q) and at M* 0.6,
+K* 10 (6.37 q). It is lower at M* 0, K* 100 (3.79 q) and with strong current (M* 1, K* 5: 4.96 q;
+M* 2, K* 10: 3.47 q). So a table verdict can differ from an RP verdict either way, and a
+`stable_` pass is not an RP pass (see "Values and sources").
 
 Generalised lateral stability (clause 3.5) is OPEN in the module, so it has no table.
 
