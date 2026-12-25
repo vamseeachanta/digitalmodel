@@ -75,10 +75,10 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_fe_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
-    "scripts/reports/build_cathodic_protection_module_report.py": (
-        "renders the cathodic protection formula-kernel analysis under "
-        "docs/reports/modules/cathodic_protection, not docs/api; "
-        "tests/reporting/test_cathodic_protection_module_report.py verifies "
+    "scripts/reports/build_materials_module_report.py": (
+        "renders the materials grade-matrix and line-pipe analysis under "
+        "docs/reports/modules/materials, not docs/api; "
+        "tests/reporting/test_materials_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_production_engineering_module_report.py": (
@@ -91,6 +91,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_cathodic_protection_module_report.py": (
+        "renders the cathodic protection formula-kernel analysis under "
+        "docs/reports/modules/cathodic_protection, not docs/api; "
+        "tests/reporting/test_cathodic_protection_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_mooring_analysis_module_report.py": (

@@ -1,5 +1,7 @@
-# ===================================# Root Directory Hygiene
-# ===================================
+# ==========================================
+# Root Directory Hygiene
+# ==========================================
+
 # Prevent test files in root
 /test_*.py
 /*_test.py
@@ -65,16 +67,20 @@ tmpclaude-*-cwd
 /*.pid
 /*.cache
 
-# ===================================# Python
-# ===================================
+# ==========================================
+# Python
+# ==========================================
+
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
 
-# ===================================# Build & Distribution
-# ===================================
+# ==========================================
+# Build & Distribution
+# ==========================================
+
 build/
 develop-eggs/
 dist/
@@ -102,8 +108,10 @@ MANIFEST
 pip-log.txt
 pip-delete-this-directory.txt
 
-# ===================================# Testing & Coverage
-# ===================================
+# ==========================================
+# Testing & Coverage
+# ==========================================
+
 .pytest_cache/
 .tox/
 .nox/
@@ -126,8 +134,10 @@ rao_batch_results.txt
 debug_output.txt
 rao_diverse_results.txt
 
-# ===================================# Virtual Environments
-# ===================================
+# ==========================================
+# Virtual Environments
+# ==========================================
+
 .venv/
 venv/
 /ENV/
@@ -170,13 +180,17 @@ docs/**/env/**
 .python-version
 __pypackages__/
 
-# ===================================# Logs
-# ===================================
+# ==========================================
+# Logs
+# ==========================================
+
 logs/
 *.log
 
-# ===================================# IDE & Editors
-# ===================================
+# ==========================================
+# IDE & Editors
+# ==========================================
+
 .vscode/
 .idea/
 *.swp
@@ -187,20 +201,26 @@ logs/
 .spyproject
 .ropeproject
 
-# ===================================# Type Checkers
-# ===================================
+# ==========================================
+# Type Checkers
+# ==========================================
+
 .mypy_cache/
 .dmypy.json
 dmypy.json
 .pyre/
 
-# ===================================# Documentation
-# ===================================
+# ==========================================
+# Documentation
+# ==========================================
+
 docs/_build/
 /site
 
-# ===================================# Frameworks
-# ===================================
+# ==========================================
+# Frameworks
+# ==========================================
+
 # Django
 local_settings.py
 db.sqlite3
@@ -225,19 +245,25 @@ ipython_config.py
 # SageMath
 *.sage.py
 
-# ===================================# Environment & Secrets
-# ===================================
+# ==========================================
+# Environment & Secrets
+# ==========================================
+
 .env
 .env.*
 *.local
 !.env.template
 
-# ===================================# Node.js (if applicable)
-# ===================================
+# ==========================================
+# Node.js (if applicable)
+# ==========================================
+
 node_modules/
 
-# ===================================# Project-Specific: Generated Outputs
-# ===================================
+# ==========================================
+# Project-Specific: Generated Outputs
+# ==========================================
+
 /output/
 /results/
 /data/steel_shapes_local/
@@ -520,14 +546,6 @@ docs/reports/*
 !/docs/reports/modules/weather_window/changes.json
 !/docs/reports/modules/weather_window/results.json
 !/docs/reports/modules/weather_window/manifest.json
-# cathodic_protection module report (#7101)
-!/docs/reports/modules/cathodic_protection/
-/docs/reports/modules/cathodic_protection/*
-!/docs/reports/modules/cathodic_protection/README.md
-!/docs/reports/modules/cathodic_protection/index.html
-!/docs/reports/modules/cathodic_protection/changes.json
-!/docs/reports/modules/cathodic_protection/results.json
-!/docs/reports/modules/cathodic_protection/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -536,6 +554,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# cathodic_protection module report (#7101)
+!/docs/reports/modules/cathodic_protection/
+/docs/reports/modules/cathodic_protection/*
+!/docs/reports/modules/cathodic_protection/README.md
+!/docs/reports/modules/cathodic_protection/index.html
+!/docs/reports/modules/cathodic_protection/changes.json
+!/docs/reports/modules/cathodic_protection/results.json
+!/docs/reports/modules/cathodic_protection/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -598,8 +624,10 @@ docs/reports/*
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
 
-# ===================================# Project-Specific: Agent/AI Runtime
-# ===================================
+# ==========================================
+# Project-Specific: Agent/AI Runtime
+# ==========================================
+
 # Agent OS cache
 .agent-os/cache/
 .agent-os/temp/
@@ -634,8 +662,10 @@ coordination/orchestration/*
 # Hive mind prompts
 hive-mind-prompt-*.txt
 
-# ===================================# Project-Specific: OrcaFlex/OrcaWave
-# ===================================
+# ==========================================
+# Project-Specific: OrcaFlex/OrcaWave
+# ==========================================
+
 # Projects directory (large cached simulation project files)
 projects/
 
@@ -652,18 +682,24 @@ docs/**/*.owr
 docs/domains/orcaflex/aqwa/to_orcaflex/multibody_test1/orcaflex/fsts_fst1_l015_fst2_l015_lwl.yml
 docs/domains/orcaflex/aqwa/to_orcaflex/multibody_test1/orcaflex/fsts_fst1_l015_fst2_l015_hwl.yml
 
-# ===================================# Project-Specific: AQWA Test Data
-# ===================================
+# ==========================================
+# Project-Specific: AQWA Test Data
+# ==========================================
+
 src\digitalmodel\tests\test_data\aqwa\ef_server\02_S04_HR_EXT_FORCE.LIS
 src\digitalmodel\tests\test_data\aqwa\ef_server\02_S04_HR_EXT_FORCE.PLT
 src\digitalmodel\tests\test_data\aqwa\ef_server\02_S04_HR_EXT_FORCE.PLD
 
-# ===================================# Private Workspace
-# ===================================
+# ==========================================
+# Private Workspace
+# ==========================================
+
 _dev-private/
 
-# ===================================# Additional Generated Files (added 2026-01-20)
-# ===================================
+# ==========================================
+# Additional Generated Files (added 2026-01-20)
+# ==========================================
+
 AqwaServerLogFile.txt
 dat_files_list.txt
 cache/
@@ -673,8 +709,10 @@ cache/
 benchmarks/reports/
 benchmarks/results/
 
-# ===================================# Large Binary Solver Output (regenerable)
-# ===================================
+# ==========================================
+# Large Binary Solver Output (regenerable)
+# ==========================================
+
 # AQWA binary output files (regenerable from .dat input)
 **/*.HYD
 **/*.PAG
@@ -937,7 +975,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
-!/scripts/reports/build_cathodic_protection_module_report.py
+!/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
 !/scripts/reports/build_thermal_module_report.py
@@ -952,6 +990,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
+!/scripts/reports/build_cathodic_protection_module_report.py
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
@@ -968,6 +1007,14 @@ docs/reports/abstracted-hulls/*
 # make fast-check output
 .fast-gate/
 
+# materials module report (#7119)
+!/docs/reports/modules/materials/
+/docs/reports/modules/materials/*
+!/docs/reports/modules/materials/README.md
+!/docs/reports/modules/materials/index.html
+!/docs/reports/modules/materials/changes.json
+!/docs/reports/modules/materials/results.json
+!/docs/reports/modules/materials/manifest.json
 # production_engineering module report (#7109)
 !/docs/reports/modules/production_engineering/
 /docs/reports/modules/production_engineering/*
