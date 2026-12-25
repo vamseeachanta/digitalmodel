@@ -52,3 +52,41 @@ def test_engine_runs_weld_fatigue_and_writes_artifacts(tmp_path, monkeypatch):
     assert summary["total_damage"] == pytest.approx(result["total_damage"], rel=1e-12)
     assert len(summary["bins"]) == 2
 
+
+
+def _case(tmp_path, monkeypatch, edit):
+    import yaml
+
+    data = yaml.safe_load(INPUT.read_text(encoding="utf-8"))
+    edit(data["weld_fatigue"])
+    case = tmp_path / "input.yml"
+    case.write_text(yaml.safe_dump(data), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return case
+
+
+@pytest.mark.parametrize(
+    "edit, named",
+    [
+        # A misspelled block key used to run and PASS as if it were applied (#7048).
+        (lambda block: block.update(design_life_yeras=50.0), "design_life_yeras"),
+        (lambda block: block.update(zz_misspelled_key=1), "zz_misspelled_key"),
+        # A misspelled histogram key was dropped in the same way.
+        (lambda block: block["histogram"][0].update(cycle=1.0e9), "cycle"),
+    ],
+)
+def test_engine_refuses_an_unknown_weld_fatigue_key(tmp_path, monkeypatch, edit, named):
+    case = _case(tmp_path, monkeypatch, edit)
+
+    with pytest.raises(ValueError, match=named):
+        engine(inputfile=str(case))
+    assert not (tmp_path / "results" / "weld_fatigue" / "weld_fatigue_summary.json").exists()
+
+
+def test_engine_still_accepts_every_documented_weld_fatigue_key(tmp_path, monkeypatch):
+    def edit(block):
+        block.update(t_ref_mm=25.0, thickness_exponent=0.25)
+
+    cfg = engine(inputfile=str(_case(tmp_path, monkeypatch, edit)))
+
+    assert cfg["weld_fatigue"]["result"]["total_damage"] == pytest.approx(_hand_damage(), rel=1e-9)

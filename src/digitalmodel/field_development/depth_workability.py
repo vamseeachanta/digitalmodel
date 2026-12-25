@@ -119,4 +119,48 @@ def depth_workability_map(
     return rows
 
 
-__all__ = ["DepthWorkability", "depth_workability_map"]
+_NEED_STATUSES = {"optimal": ("optimal",), "inside": ("optimal", "marginal")}
+
+
+def uncovered_depths(
+    water_depths_m: object,
+    hosts: Optional[Iterable[object]] = None,
+    need: str = "optimal",
+) -> list[float]:
+    """Return the depths at which no listed host reaches the ``need`` level.
+
+    This marks the depth gap a host set leaves, for example the dry-tree hosts
+    (TLP, Spar, dry-tree unit), from the same bands as
+    :func:`depth_workability_map`; it adds no depth numbers.
+
+    Parameters
+    ----------
+    water_depths_m : 1-D array-like of real numbers
+        As for :func:`depth_workability_map` (finite, >= 0, non-empty).
+    hosts : iterable of HostType or host-type names, optional
+        As for :func:`depth_workability_map`; ``None`` means every host type.
+    need : {"optimal", "inside"}
+        ``"optimal"`` (default): a depth is covered when some host has it in its
+        optimal band. ``"inside"``: covered when some host has it in its hard
+        band (optimal or marginal). Any other value, including a non-string,
+        is refused.
+
+    Returns
+    -------
+    list[float]
+        Uncovered depths in metres, in input order (repeats kept).
+    """
+    if not isinstance(need, str) or need not in _NEED_STATUSES:
+        raise ValueError(f"need must be 'optimal' or 'inside', got {need!r}")
+    ok = _NEED_STATUSES[need]
+    rows = depth_workability_map(water_depths_m, hosts)
+    host_count = len({r.host_type for r in rows})
+    n_depths = len(rows) // host_count
+    covered = [False] * n_depths
+    for i, row in enumerate(rows):
+        if row.status in ok:
+            covered[i % n_depths] = True
+    return [rows[j].water_depth_m for j in range(n_depths) if not covered[j]]
+
+
+__all__ = ["DepthWorkability", "depth_workability_map", "uncovered_depths"]

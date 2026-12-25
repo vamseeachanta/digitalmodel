@@ -65,6 +65,7 @@ import pandas as pd
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from . import c203_sn_tables as _c203
 from .sn_curves import get_sn_curve
 from .sn_library import get_library_curve
@@ -78,6 +79,12 @@ _THICKNESS_EXPONENT = {name: p.k for name, p in _c203.BILINEAR.items()}
 _DEFAULT_K = 0.25
 # Below this many allowable cycles the result carries a note (#6186).
 _LOW_CYCLE_CAP_CYCLES = 1e5
+# Keys run_from_config reads; any other key is refused, not ignored (#7048).
+CONFIG_KEYS = frozenset({
+    "weld_class", "environment", "thickness_mm", "t_ref_mm", "thickness_exponent",
+    "design_life_years", "block_years", "allowable_damage", "histogram",
+})
+BIN_KEYS = frozenset({"stress_range", "cycles"})
 
 
 @dataclass
@@ -302,8 +309,15 @@ def run_from_config(config: dict) -> WeldFatigueResult:
           histogram:
             - {stress_range: 90.0, cycles: 1.0e6}
             - {stress_range: 60.0, cycles: 3.0e6}
+
+    A key outside ``CONFIG_KEYS`` in the block, or outside ``BIN_KEYS`` in a
+    histogram row, raises ``ValueError`` naming it (#7048): a misspelled key
+    such as ``design_life_yeras`` used to run on the default and PASS.
     """
     cfg = config.get("weld_fatigue", config)
+    refuse_unknown_keys("weld_fatigue", cfg, CONFIG_KEYS)
+    for i, row in enumerate(cfg["histogram"]):
+        refuse_unknown_keys(f"weld_fatigue.histogram[{i}]", row, BIN_KEYS)
     bins = [
         StressBin(float(row["stress_range"]), float(row["cycles"]))
         for row in cfg["histogram"]
