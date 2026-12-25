@@ -98,3 +98,44 @@ def test_numeric_types_accepted_and_match_float():
     flow = Flow((np.int32(1), np.float64(0)), np.int64(10), Decimal(1))
     assert _loads(current=flow, water_density_kg_m3=1025).current_n == ref
     assert math.isclose(_loads(water_density_kg_m3=1025).resultant_n, 5125.0)
+
+
+def test_resultant_overflow_refused():
+    """Follow-up to #6924: finite totals whose hypot overflows are refused.
+
+    hypot(1.5e308, 1.5e308) = 1.5e308 * sqrt(2) = 2.12e308 > 1.798e308.
+    """
+    with pytest.raises(ValueError, match="resultant"):
+        drift_force(current=STILL, wind=STILL, wave_drift_n=(1.5e308, 1.5e308))
+    with pytest.raises(ValueError, match="resultant"):
+        drift_force(
+            current=STILL, wind=STILL, wave_drift_n=(np.float64(1.5e308), -1.5e308)
+        )
+
+
+def test_total_only_overflow_refused():
+    """Components finite, sum not: 0.5*1025*1*1*(1e150)**2 = 5.125e302 N
+    plus max float 1.7976931348623157e308 N rounds to inf."""
+    current = Flow((1e150, 0.0), 1.0, 1.0)
+    assert current.drag_n((0.0, 0.0), 1025.0) == (5.125e302, 0.0)
+    with pytest.raises(ValueError, match="total drift force"):
+        drift_force(
+            current=current, wind=STILL, wave_drift_n=(1.7976931348623157e308, 0.0)
+        )
+
+
+def test_large_finite_resultant_accepted():
+    """Just below the limit stays accepted: hypot(1.2e308, 1.2e308) = 1.697e308."""
+    loads = drift_force(current=STILL, wind=STILL, wave_drift_n=(1.2e308, 1.2e308))
+    assert math.isclose(loads.resultant_n, 1.2e308 * math.sqrt(2))
+
+
+def test_resultant_numpy_integer_wave_and_nan():
+    # hypot(5125, 1025) = sqrt(26,265,625 + 1,050,625) = sqrt(27,316,250) = 5226.495 N
+    loads = _loads(
+        water_density_kg_m3=np.int64(1025), wave_drift_n=(np.int32(0), np.int64(1025))
+    )
+    assert math.isclose(loads.resultant_n, 5226.495, abs_tol=5e-4)
+    assert type(loads.resultant_n) is float
+    with pytest.raises(ValueError):
+        _loads(wave_drift_n=(np.nan, 0.0))

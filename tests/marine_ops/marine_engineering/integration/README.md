@@ -21,7 +21,7 @@ integration/
 ├── test_ocimf_mooring_integration.py      # 12+ tests for OCIMF-mooring integration
 ├── test_end_to_end_workflow.py            # 5+ complete workflow scenarios
 ├── test_performance_benchmarks.py         # Performance and timing tests
-├── charts/                                # Generated validation charts
+├── charts/                                # Committed sample charts (tests do not rewrite them)
 │   ├── wave_dynamics/
 │   ├── hydro_rao/
 │   ├── ocimf_mooring/
@@ -171,7 +171,11 @@ Performance and scalability validation:
 
 ## Generated Charts
 
-Each test module generates validation charts:
+Each test module generates validation charts. A test run writes them into
+pytest's temporary directory (`tmp_path`), never into `charts/`, so the
+working tree stays clean (issue #1142). The files under `charts/` are
+committed samples; `test_charts_stay_out_of_checkout.py` checks that a run
+leaves them unchanged.
 
 ### Wave-Dynamics Charts
 - `peak_period_effect.png` - Motion response vs wave period

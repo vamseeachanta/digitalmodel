@@ -29,6 +29,8 @@ is never assigned to permanent cement.</p>
 <tr><td>3</td><td>2026-11-03</td><td>Reject envelopes with no cement above inflow even when the supplied coverage minimum is zero.</td></tr>
 <tr><td>4</td><td>2026-12-24</td><td>Add the barrier-envelope count per well state (issue 3831).</td></tr>
 <tr><td>5</td><td>2026-12-24</td><td>Add P&amp;A plug placement per zone kind from a caller rule table (issue 3831).</td></tr>
+<tr><td>6</td><td>2026-12-24</td><td>Plug placement and permanent screen: inclusive limits hold within float round-off; required interval above MD 0 raises; timedelta barrier counts refused.</td></tr>
+<tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
 </tbody>
 </table>
 
@@ -75,8 +77,38 @@ and basis. No standard value is embedded. The required interval has base =
 reference + below-minimum and top = min(reference - above-minimum, base -
 length-minimum). <code>check_plug_placement</code> reports
 <code>plug_length</code>, <code>above_reference</code> and
-<code>below_reference</code> (each limit inclusive). <code>flow_zone</code>
-builds the <code>FlowZone</code> for the permanent-barrier screen above.</p>
+<code>below_reference</code> (each limit inclusive within float round-off of
+64 machine epsilons of the largest depth involved). When the required top would
+lie above MD 0 (reference shallower than the above-minimum), no interval in the
+well meets the rule and both functions raise <code>ValueError</code>.
+<code>flow_zone</code> builds the <code>FlowZone</code> for the
+permanent-barrier screen above. That screen has no below-reference criterion:
+the below-reference rule is checked only by <code>check_plug_placement</code>.
+A passing plug must reach the reference, so a second, shallower plug that the
+screen counts toward the required number gives <code>below_reference</code>
+in <code>check_plug_placement</code>.</p>
+
+<h2>Barrier pressure-test acceptance</h2>
+<p><code>assess_pressure_test</code> compares one recorded hold with a caller
+<code>PressureTestCriteria</code>: test pressure, hold minutes, allowed decline
+and basis. No standard value is embedded. Pressures share one unit of the
+caller's choice, and times are in minutes. The hold starts at the first reading. The
+end pressure is linearly interpolated at start + hold, and readings after that
+are ignored. The decline is start minus end, so a rise gives a negative decline
+and passes; the stabilisation trend, thermal correction and volumes are not
+assessed. The minimum covers every reading in the hold and the interpolated
+end. Defects: <code>below_test_pressure</code> (minimum below the test
+pressure), <code>decline</code> (decline above the allowance) and
+<code>short_record</code> (record ends before the hold; the end is then the
+last reading). Each limit is inclusive within float round-off of 64 machine
+epsilons of the largest value involved, so a decline equal to a decimal
+allowance (34.5 &minus; 34.4 against 0.1) passes, and so does a record that
+ends on the hold end when its times were converted from seconds (133/60 to
+1033/60 min against a 15-min hold).</p>
+<p>Hand check (synthetic): readings 5000, 4990, 4982 and 4975 at 0, 5, 10 and
+15 min, with a 12-min hold. End = 4982 + (4975 &minus; 4982) &times; 2/5 = 4979.2.
+Decline = 5000 &minus; 4979.2 = 20.8, and the minimum is 4979.2. With a test pressure of 4900 and an
+allowance of 21 the hold passes.</p>
 
 <h2>Leak-path graph and probability</h2>
 <p>Nodes represent sources, cavities (annuli, tubing, wellhead voids) and sinks.
