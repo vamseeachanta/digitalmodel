@@ -55,6 +55,10 @@ def assert_hand_values(data):
     f11 = data["f11_refusals"]
     assert f11["npsha_huge_height"].startswith("ValueError: surface_height_m")
     assert f11["tdh_huge_velocity"].startswith("ValueError: velocity_head_m overflowed")
+    # F12: an overflowing bolt count or bolt-up result is refused with ValueError.
+    bo = data["bolting"]
+    assert bo["f12_huge_bolt_count"] == "ValueError: bolt_count is too large for a float"
+    assert bo["f12_subnormal_gasket_area"].startswith("ValueError: assembly gasket stress overflowed")
     # H5: 500000 / (1000 g) + 20 + 4.
     tdh = data["tdh"]
     assert tdh["pressure_head_m"] == pytest.approx(500000.0 / (1000.0 * G), **EXACT)

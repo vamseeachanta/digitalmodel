@@ -53,5 +53,10 @@
     "change": "Rebinds the reviewed source revision to main commit c0011916 (the merge of #7950), which holds the bound bytes. Revision J named branch commit 6452089, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
     "date": "2026-12-25",
     "revision": "K"
+  },
+  {
+    "change": "Fix F12: check_bolt_up raised OverflowError for a bolt count of 10**400 and returned an infinite gasket stress or Appendix 2 load Wm1 for finite inputs that overflow (a subnormal gasket area, 1e300 Pa over 10**10 bolts, a 1e300 Pa pressure with m = 1e11), judging the infinite value against its limit. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "L"
   }
 ]
