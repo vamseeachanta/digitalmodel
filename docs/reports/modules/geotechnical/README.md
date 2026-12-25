@@ -24,8 +24,12 @@ ValueError). Revision J works `pipeline_scour` against the published example
 (F 0.797, Se 0.143 m against the printed 0.80 and 0.14 m) and records F25, the
 steps of the source fit at m = 0.4 and 0.7. Revision K works the Reese sand
 coefficients, the equivalent depths and the post-scour stress of
-`monopile_scour_lateral` (far-field limit at 200 m) and fixes F26. The other
-geotechnical modules are not worked yet.
+`monopile_scour_lateral` (far-field limit at 200 m) and fixes F26. Revision L
+works the `scour.py` sediment-motion and pipeline screens by hand and fixes F27.
+Revision M works the HEC-18 pier scour screen by hand and fixes F28.
+Revision N works the legacy monopile scour and rock armour screens by hand and
+fixes F29.
+The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 

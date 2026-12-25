@@ -54,9 +54,22 @@ MoorDyn v2.7.2: rows ``omega re(a) im(a) beta`` in rad/s, m, m, rad; the first
 row is at 0 rad/s). The one component has amplitude ``height_m / 2`` and zero
 phase, so MoorDyn's surface is ``zeta = a sin(omega t - k (x cos(beta) +
 y sin(beta)))`` with Wheeler stretching of the kinematics to the instantaneous
-surface (MoorDyn source ``source/Waves/SpectrumKin.cpp``, v2.7.2). Spectral
-seas and wind are refused: this writer does not produce them, so a case
-carrying them would otherwise run without them and without saying so. Soil:
+surface (MoorDyn source ``source/Waves/SpectrumKin.cpp``, v2.7.2). A JONSWAP
+sea has ``theory: jonswap``, ``hs_m`` (m), ``tp_s`` (s), ``gamma`` (1 to 7,
+the range over which the energy normalisation of ``digitalmodel._jonswap`` is
+qualified), ``heading_deg``, the band ``omega_min_rad_s`` and
+``omega_max_rad_s`` (rad/s), ``components`` (an integer >= 1) and ``seed`` (an
+integer >= 0); all are required, so no band, resolution or phase set is
+hidden. The JONSWAP shape is that of the SIMA public documentation (SIMO /
+Modelling / Environment / Waves / JONSWAP Spectra, section 1: beta = 5/4,
+sigma = 0.07 / 0.09), scaled so the full spectrum holds Hs^2/16. The band is
+cut into ``components`` equal bands; each component sits at its band midpoint
+with amplitude ``sqrt(2 S(omega) d_omega)`` and a phase drawn uniformly on
+[0, 2 pi) by ``numpy.random.default_rng(seed)``, written as ``re = a cos(phase)``
+and ``im = a sin(phase)`` (MoorDyn reads the phase as ``atan2(im, re)``,
+``SpectrumKin.cpp`` v2.7.2). Energy outside the band is not represented; the
+waves are long-crested. Wind is refused: this writer does not produce it, so a
+case carrying it would otherwise run without it and without saying so. Soil:
 ``seabed_stiffness_pa_m`` (``kbot``) and ``seabed_damping_pa_s_m`` (``cbot``)
 are optional; when absent MoorDyn's own defaults apply.
 ``seabed_friction_coefficient`` (``FrictionCoefficient``) is required (0 for
@@ -101,6 +114,10 @@ _END_KEYS = {"position_m"}
 _ENV_KEYS = {"water_depth_m", "water_density_kg_m3"}
 _CURRENT_KEYS = ("surface_speed_m_s", "heading_deg", "profile")
 _WAVE_KEYS = ("theory", "height_m", "period_s", "heading_deg")
+_SEA_KEYS = ("theory", "hs_m", "tp_s", "gamma", "heading_deg", "omega_min_rad_s",
+             "omega_max_rad_s", "components", "seed")
+# digitalmodel._jonswap.normalising_factor is qualified on this range (issue #2543).
+_GAMMA_RANGE = (1.0, 7.0)
 # MoorDyn 2.7.2 reads the wave components (WaveKin = 7) from this file beside the input file.
 WAVE_FREQUENCIES_FILE = "wave_frequencies.txt"
 # MoorDyn 2.7.2 reads the steady current profile from this file beside the input file.
@@ -203,20 +220,69 @@ def _current(current: Any, depth: float) -> dict[str, Any]:
     return {"speed": speed, "heading": heading, "profile": rows}
 
 
+def _integer(value: Any, where: str, minimum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise CaseSpecError(f"{where}: needs an integer >= {minimum}, got {value!r}")
+    return value
+
+
+def _jonswap_components(sea: dict[str, Any]) -> list[tuple[float, float, float, float]]:
+    """Equal-band components ``(omega, re(a), im(a), beta)`` of a JONSWAP sea."""
+    import numpy as np
+
+    from digitalmodel._jonswap import normalising_factor
+
+    wp = 2.0 * math.pi / sea["tp"]
+    gamma, n = sea["gamma"], sea["components"]
+    dw = (sea["omega_max"] - sea["omega_min"]) / n
+    omega = sea["omega_min"] + (np.arange(n) + 0.5) * dw
+    x = omega / wp
+    sigma = np.where(x <= 1.0, 0.07, 0.09)
+    enhancement = gamma ** np.exp(-0.5 * ((x - 1.0) / sigma) ** 2)
+    shape = 5.0 * x**-5 * np.exp(-1.25 / x**4) * enhancement
+    s = sea["hs"] ** 2 / 16.0 * normalising_factor(gamma) * shape / wp  # m^2 s/rad
+    amplitude = np.sqrt(2.0 * s * dw)
+    phase = np.random.default_rng(sea["seed"]).uniform(0.0, 2.0 * math.pi, n)
+    beta = math.radians(sea["heading"])
+    return [(float(w), float(a * math.cos(p)), float(a * math.sin(p)), beta)
+            for w, a, p in zip(omega, amplitude, phase)]
+
+
 def _wave(wave: Any) -> dict[str, Any]:
-    """One regular (Airy) wave: height, period and heading."""
+    """One regular (Airy) wave or a JONSWAP sea, as MoorDyn wave components."""
     where = "environment.wave"
-    wave = _only(wave, set(_WAVE_KEYS), where)
-    for key in _WAVE_KEYS:
+    theory = wave.get("theory") if isinstance(wave, dict) else None
+    sea = isinstance(theory, str) and theory.strip().casefold() == "jonswap"
+    keys = _SEA_KEYS if sea else _WAVE_KEYS
+    wave = _only(wave, set(keys), where)
+    for key in keys:
         if key not in wave:
             raise CaseSpecError(f"{where}.{key}: required by the MoorDyn writer")
-    theory = wave["theory"]
+    if sea:
+        parsed = {"hs": _number(wave["hs_m"], f"{where}.hs_m", positive=True),
+                  "tp": _number(wave["tp_s"], f"{where}.tp_s", positive=True),
+                  "gamma": _finite(wave["gamma"], f"{where}.gamma"),
+                  "heading": _finite(wave["heading_deg"], f"{where}.heading_deg"),
+                  "omega_min": _number(wave["omega_min_rad_s"], f"{where}.omega_min_rad_s",
+                                       positive=True),
+                  "omega_max": _number(wave["omega_max_rad_s"], f"{where}.omega_max_rad_s",
+                                       positive=True),
+                  "components": _integer(wave["components"], f"{where}.components", 1),
+                  "seed": _integer(wave["seed"], f"{where}.seed", 0)}
+        lo, hi = _GAMMA_RANGE
+        if not lo <= parsed["gamma"] <= hi:
+            raise CaseSpecError(f"{where}.gamma: the JONSWAP normalisation is qualified for "
+                                f"{lo} <= gamma <= {hi}, got {parsed['gamma']}")
+        if parsed["omega_max"] <= parsed["omega_min"]:
+            raise CaseSpecError(f"{where}.omega_max_rad_s: must exceed omega_min_rad_s")
+        return {"components": _jonswap_components(parsed)}
     if not isinstance(theory, str) or theory.strip().casefold() != "airy":
         raise CaseSpecError(f"{where}.theory: the MoorDyn writer covers one regular 'airy' "
-                            f"wave, got {theory!r}")
-    return {"height": _number(wave["height_m"], f"{where}.height_m", positive=True),
-            "period": _number(wave["period_s"], f"{where}.period_s", positive=True),
-            "heading": _finite(wave["heading_deg"], f"{where}.heading_deg")}
+                            f"wave or a 'jonswap' sea, got {theory!r}")
+    height = _number(wave["height_m"], f"{where}.height_m", positive=True)
+    period = _number(wave["period_s"], f"{where}.period_s", positive=True)
+    heading = _finite(wave["heading_deg"], f"{where}.heading_deg")
+    return {"components": [(2.0 * math.pi / period, height / 2.0, 0.0, math.radians(heading))]}
 
 
 def _parse(case: dict[str, Any]) -> dict[str, Any]:
@@ -417,18 +483,20 @@ def to_moordyn_current_profile(case: dict[str, Any]) -> str | None:
 
 
 def to_moordyn_wave_frequencies(case: dict[str, Any]) -> str | None:
-    """``wave_frequencies.txt`` text for the case's regular wave, or None without one.
+    """``wave_frequencies.txt`` text for the case's wave or sea, or None without one.
 
     Rows are ``omega re(a) im(a) beta`` (rad/s, m, m, rad): the 0 rad/s row
-    MoorDyn requires first, then omega = 2 pi / period with amplitude
-    height / 2, zero phase and beta = heading.
+    MoorDyn requires first, then one row per component. A regular wave has
+    omega = 2 pi / period with amplitude height / 2, zero phase and
+    beta = heading; a JONSWAP sea has the equal-band components described in
+    the module docstring.
     """
     wave = _parse(case)["wave"]
     if wave is None:
         return None
-    omega = 2.0 * math.pi / wave["period"]
-    return (f"0.0 0.0 0.0 0.0\n"
-            f"{omega!r} {wave['height'] / 2.0!r} 0.0 {math.radians(wave['heading'])!r}\n")
+    rows = ["0.0 0.0 0.0 0.0"]
+    rows += [f"{w!r} {re!r} {im!r} {b!r}" for w, re, im, b in wave["components"]]
+    return "\n".join(rows) + "\n"
 
 
 def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:

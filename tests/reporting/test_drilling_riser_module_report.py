@@ -504,3 +504,46 @@ def test_report_records_revision_l_and_f24_f27():
                    "<b>F26, fixed (revision L).</b>", "<b>F27, open (revision L).</b>",
                    "Table 13.", "Table 14.", "Revision L: conductor capacity", "<td>L</td>"):
         assert marker in text
+
+
+def assert_operability_oracle(data):
+    """Revision M, operability: Hs limit, fraction and watch circle by hand."""
+    om = data["operability"]
+    close(om["hs_limit_m"], 2.0 / 0.8)
+    close(om["fraction"], 3.0 / 5.0)
+    close(om["watch_circle_m"], 0.05 * 1500.0)
+    assert [r["operable"] for r in om["rows"]] == [True, True, True, False, False]
+    assert "at least one sea state" in om["f30_empty_scatter"]
+    for key in ("f28_nan_entry", "f28_negative_entry", "f28_boolean_entry",
+                "f29_hs_limit_overflow", "f29_watch_circle_overflow", "f30_empty_scatter"):
+        assert om[key].startswith("ValueError:"), om[key]
+
+
+def test_committed_operability_matches_hand_values():
+    assert_operability_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_operability_matches_hand_values():
+    assert_operability_oracle(builder().calculate())
+
+
+def test_wrong_operability_value_fails_oracle():
+    data = builder().calculate()
+    data["operability"]["hs_limit_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_operability_oracle(data)
+
+
+def test_report_records_revision_m_and_f28_f31():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F28, fixed (revision M).</b>", "<b>F29, fixed (revision M).</b>",
+                   "<b>F31, open (revision M).</b>",
+                   "Table 15.", "Revision M: operability", "<td>M</td>"):
+        assert marker in text
+
+
+def test_report_records_revision_n_f30_fixed():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F30, fixed (revision N).</b>", "<td>N</td>"):
+        assert marker in text
+    assert "<b>F30, open" not in text

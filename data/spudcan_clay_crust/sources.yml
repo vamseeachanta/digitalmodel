@@ -1,0 +1,17 @@
+# Sources of the published stiff-over-soft clay cases compared in
+# digitalmodel.geotechnical.spudcan_clay_crust_cases (#7713).
+# Selected numerical facts only; no source text, table or figure is reproduced.
+schema_version: 1
+citations:
+  lee-2015-novel-spudcan-table-2:
+    title: "Lee, Kim, Hossain, Cassidy, Hu, Won, Park and Jun (2015), Use of Novel Spudcan Shapes for Mitigating Punch-Through Hazards"
+    publisher: "Jack-up conference papers archive, City St George's, University of London"
+    url: "https://jack-up.citystgeorges.ac.uk/wp-content/uploads/2025/09/Jackup-2015-12.pdf"
+    sha256: "66bdd0ae40f2889bea8c998d03308c4253fc8fdc5d5f1257f9cc82185ff2b091"
+    retrieved: "2026-12-25"
+    page: "Numerical analysis section, Geometry and parameters; Table 2 (Summary of LDFE analyses performed), Groups I and II, spudcan A"
+    table: "Table 2"
+    method_class: "3D LDFE (CEL, ABAQUS/Explicit) with strain-rate and strain-softening Tresca model; conventional spudcan A, D = 20 m"
+    source_class: "public_paper"
+    reuse_terms: "terms of use not stated in the file; selected numerical facts only"
+    notes: "The text gives su_bs/(gamma' D) = 0.04, 0.09 and kD/su_bs = 0, 8; the Table 2 values give 0.085, 0.213 and 0, 1.6. The Table 2 values are transcribed; the discrepancy is not resolved."

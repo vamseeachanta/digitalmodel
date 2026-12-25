@@ -13,6 +13,10 @@ the extraction script. The WAMIT panel model gives the waterline about 0.18 %
 smaller than the 6.5 m circle, so the hydrostatic checks hold to a relative
 2.5e-3; that bound is a panel-discretisation tolerance, not an engineering
 allowable.
+
+The strip-theory member tests read the joints, property sets, simple
+coefficients and members from the generator data and rebuild the displaced
+volume from those members alone; it must equal PtfmVol0 to 1e-6 relative.
 """
 from __future__ import annotations
 
@@ -197,3 +201,111 @@ def test_excitation_rows_have_seven_columns_and_wrapped_phases(data):
         assert len(row) == len(table["columns"])
         assert all(abs(phase) <= 180.0 for phase in row[2::2])
         assert all(amplitude >= 0.0 for amplitude in row[1::2])
+
+
+HEADINGS = [0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
+
+
+def _by_heading(data):
+    return data["hydrodynamics"]["wave_excitation_by_heading_nondimensional"]
+
+
+def test_heading_table_spot_values_from_spar3(data):
+    table = _by_heading(data)
+    assert table["columns"] == ["period s"] + [
+        c for m in range(1, 7) for c in (f"|X{m}|", f"phase{m} deg")]
+    assert [entry["heading_deg"] for entry in table["value"]] == HEADINGS
+    rows = {row[0]: row for row in table["value"][3]["value"]}  # heading 90 deg
+    # Spar.3, period 125.664 s, heading 90, modes 2 and 4.
+    assert rows[125.664][3:5] == [14.11364, 89.9997]
+    assert rows[125.664][7:9] == [864.837, 89.9997]
+    assert "OpenFAST/r-test" in table["source"] and COMMIT in table["source"]
+
+
+def test_heading_zero_matches_the_heading_zero_table(data):
+    zero = _by_heading(data)["value"][0]["value"]
+    assert [[r[0], *r[1:3], *r[5:7], *r[9:11]] for r in zero] == _excitation(data)["value"]
+
+
+def test_heading_table_is_axisymmetric(data):
+    """An axisymmetric spar gives |X1| = |X1(0)| |cos b|, |X2| = |X1(0)| |sin b|,
+    |X3| = |X3(0)|, |X4| = |X5(0)| |sin b|, |X5| = |X5(0)| |cos b| and no yaw.
+    WAMIT meets this within 1e-4 of the heading-0 amplitude (panel-mesh
+    representation tolerance, not an engineering allowable)."""
+    entries = _by_heading(data)["value"]
+    zero = {row[0]: row for row in entries[0]["value"]}
+    for entry in entries:
+        b = math.radians(entry["heading_deg"])
+        c, s = abs(math.cos(b)), abs(math.sin(b))
+        for row in entry["value"]:
+            x1, x3, x5 = zero[row[0]][1], zero[row[0]][5], zero[row[0]][9]
+            for got, ref, factor in ((row[1], x1, c), (row[3], x1, s), (row[5], x3, 1.0),
+                                     (row[7], x5, s), (row[9], x5, c)):
+                assert abs(got - ref * factor) <= 1e-4 * ref
+            assert row[11] <= 1e-6
+
+
+# --- Strip-theory members (HydroDyn MEMBER JOINTS, CYLINDRICAL PROPERTIES, SIMPLE
+# COEFFICIENTS model 1, MEMBERS). Spot values are the numbers printed in the pinned
+# HydroDyn file; the comparator rebuilds the displaced volume from the extracted
+# members only and checks it against PtfmVol0 from the same file.
+
+def _table(data, key):
+    entry = data["hydrodynamics"][key]
+    return [dict(zip(entry["columns"], row)) for row in entry["value"]]
+
+
+def test_member_joints_from_hydrodyn(data):
+    joints = _table(data, "member_joints")
+    assert [j["JointID"] for j in joints] == [1, 2, 3, 4]
+    assert [j["Jointzi m"] for j in joints] == [-120.0, -12.0, -4.0, 10.0]
+    assert all(j["Jointxi m"] == 0.0 and j["Jointyi m"] == 0.0 for j in joints)
+    assert all(j["JointAxID"] == 1 for j in joints)
+
+
+def test_member_property_sets_from_hydrodyn(data):
+    props = _table(data, "member_property_sets")
+    assert [(p["PropSetID"], p["PropD m"], p["PropThck m"]) for p in props] == [
+        (1, 9.4, 0.0001), (2, 6.5, 0.0001)]
+
+
+def test_simple_coefficients_from_hydrodyn(data):
+    coeffs = data["hydrodynamics"]["member_simple_coefficients"]["value"]
+    assert coeffs["SimplCd"] == 0.6  # the only non-zero drag coefficient in the file
+    assert coeffs["SimplCa"] == 0.0  # added mass comes from WAMIT (PropPot TRUE)
+    assert coeffs["SimplCp"] == 1.0
+    assert coeffs["SimplAxCd"] == 0.0 and coeffs["SimplAxCa"] == 1.0
+    assert coeffs["SimplCdMG"] == 0.0 and coeffs["SimplCb"] == 1.0
+    assert len(coeffs) == 14
+
+
+def test_members_from_hydrodyn(data):
+    members = _table(data, "members")
+    assert [(m["MemberID"], m["MJointID1"], m["MJointID2"], m["MPropSetID1"], m["MPropSetID2"])
+            for m in members] == [(1, 1, 2, 1, 1), (2, 2, 3, 1, 2), (3, 3, 4, 2, 2)]
+    assert all(m["MDivSize m"] == 0.5 and m["MCoefMod"] == 1 and m["PropPot"] is True
+               for m in members)
+
+
+def test_member_volume_below_swl_against_ptfmvol0(data):
+    """Frustum volume of the extracted members cut at z = 0 equals PtfmVol0."""
+    joints = {j["JointID"]: j["Jointzi m"] for j in _table(data, "member_joints")}
+    diam = {p["PropSetID"]: p["PropD m"] for p in _table(data, "member_property_sets")}
+    volume = 0.0
+    for m in _table(data, "members"):
+        z0, z1 = joints[m["MJointID1"]], joints[m["MJointID2"]]
+        d0, d1 = diam[m["MPropSetID1"]], diam[m["MPropSetID2"]]
+        if z0 >= 0.0:
+            continue
+        if z1 > 0.0:  # cut at SWL; diameter varies linearly along the member
+            d1 = d0 + (d1 - d0) * (0.0 - z0) / (z1 - z0)
+            z1 = 0.0
+        r0, r1 = d0 / 2, d1 / 2
+        volume += math.pi * (z1 - z0) * (r0 * r0 + r0 * r1 + r1 * r1) / 3
+    assert volume == pytest.approx(_hydro(data, "reference_volume"), rel=1e-6)
+
+
+def test_member_entries_cite_hydrodyn_lines(data):
+    for key in ("member_joints", "member_property_sets", "member_simple_coefficients", "members"):
+        source = data["hydrodynamics"][key]["source"]
+        assert "NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat" in source and "line" in source, key
