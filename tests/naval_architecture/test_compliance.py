@@ -115,7 +115,7 @@ class TestComplianceChecks:
             actual_z_cm3=6.0e6,
         )
         assert result["pass"] is True
-        assert result["code"] == "ABS-SVR"
+        assert result["code"] == "IACS-UR-S7"
 
 
 class TestComplianceReport:

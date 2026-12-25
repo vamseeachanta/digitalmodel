@@ -1,0 +1,1 @@
+- Catalogue the End A flex-joint moment-angle tables of the A05 semisubmersible (30 points to 14.99 deg) and spar (25 points to 15 deg) SCR rows as `flex_joint_stiffness` (deg, N.m), checked against the example files; the stress-joint row carries none (part of #7289).

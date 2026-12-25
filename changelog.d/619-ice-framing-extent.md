@@ -1,0 +1,1 @@
+- Add the FSICR 2021 vertical extent of ice-strengthened framing (section 4.4.1, Table 4-6) and the 15 % span rule for ordinary transverse frames (section 4.4.2.1) in `naval_architecture/ice_framing_extent.py` (part of #619).
