@@ -6,6 +6,7 @@
 import importlib.util
 import json
 import os
+import re
 import socket
 import sys
 from pathlib import Path
@@ -44,6 +45,26 @@ ISSUE_DOCUMENTATION = (
 )
 
 
+# Intentional historical exceptions, each recorded individually (issue 3197).
+# The OpenFOAM baseline report keeps its published filename because
+# docs/audits/module-report-evidence.json pins the report by path and content
+# hash. The exemption is narrow (review round 2): the path is exempt only for
+# the pinned file itself, and in text only the whole filename is exempt, never
+# the bare alias, a name with a prefix or suffix, or a copy in another folder.
+HISTORICAL_EXCEPTIONS = (
+    "openfoam-baseline-" + INTERNAL_HOSTS[2] + ".html",
+)
+HISTORICAL_FOLDER = ROOT / "docs/reports/2026-10-09-compute-program"
+HISTORICAL_PATHS = frozenset(HISTORICAL_FOLDER / name for name in HISTORICAL_EXCEPTIONS)
+# A whole filename: not joined to a name character before or after it. A dot
+# may follow only as punctuation (end of sentence, ellipsis), never as the start
+# of a further extension such as ".bak", ".md" or ".2027-01-02" (review s1).
+HISTORICAL_NAME_PATTERNS = tuple(
+    re.compile(r"(?<![a-z0-9_.-])" + re.escape(name) + r"(?![a-z0-9_-]|\.[a-z0-9_])")
+    for name in HISTORICAL_EXCEPTIONS
+)
+
+
 def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     candidates = [root] if root.is_file() else root.rglob("*")
     base = root.parent if root.is_file() else root
@@ -53,8 +74,16 @@ def assert_no_internal_host(root: Path, aliases=INTERNAL_HOSTS) -> None:
     offenders = []
     for path in pages:
         relative = path.relative_to(base).as_posix()
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if any(alias in (relative + "\n" + text).casefold() for alias in aliases):
+        text = path.read_text(encoding="utf-8", errors="replace").casefold()
+        for name, pattern in zip(HISTORICAL_EXCEPTIONS, HISTORICAL_NAME_PATTERNS):
+            # The substring test skips the regex on the ~1 GB of pages that
+            # never mention the name; the regex alone took ~30 s on docs/.
+            if name in text:
+                text = pattern.sub(" ", text)
+        searched = text
+        if path.resolve() not in HISTORICAL_PATHS:
+            searched = relative.casefold() + "\n" + text
+        if any(alias in searched for alias in aliases):
             offenders.append(relative)
     assert offenders == [], f"Internal workstation alias in: {offenders}"
 
@@ -151,15 +180,84 @@ def test_published_documentation_has_no_internal_host():
     docs = ROOT / "docs"
     assert (docs / "api/cfd/sloshing-cfd-study.html").is_file()
     assert (docs / "api/cfd/cfd-runtime-estimator.html").is_file()
-    # Preserve the repository-wide guard; expanded coverage follows this change's
-    # publication directories rather than unrelated historical documents.
-    assert_no_internal_host(docs, INTERNAL_HOSTS[:1])
-    assert_no_internal_host(docs / "api/cfd")
+    # Issue 3197: every documentation file is checked for the full alias set.
+    assert_no_internal_host(docs)
 
 
 def test_rendered_examples_have_no_internal_host():
-    assert_no_internal_host(ROOT / "examples", INTERNAL_HOSTS[:1])
-    assert_no_internal_host(ROOT / "examples/reporting")
+    assert_no_internal_host(ROOT / "examples")
+
+
+@pytest.mark.parametrize("folder", ("docs/plans/2026", "examples/reporting/old"))
+@pytest.mark.parametrize("alias", INTERNAL_HOSTS, ids=("retired", "shared", "primary", "gpu"))
+def test_full_alias_guard_rejects_a_new_historical_occurrence(tmp_path, folder, alias):
+    page = tmp_path / folder / "notes.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(f"Tests pass on {alias.upper()}.", encoding="utf-8")
+    with pytest.raises(AssertionError, match="notes.md"):
+        assert_no_internal_host(tmp_path)
+
+
+def test_historical_exception_covers_only_the_exact_report_filename(tmp_path):
+    exception = HISTORICAL_EXCEPTIONS[0]
+    page = tmp_path / "README.md"
+    page.write_text(f"| `{exception}` | baseline |", encoding="utf-8")
+    assert_no_internal_host(tmp_path)
+    page.write_text(f"`{exception}` was run on {INTERNAL_HOSTS[2]}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="README.md"):
+        assert_no_internal_host(tmp_path)
+    (tmp_path / "README.md").unlink()
+    (tmp_path / exception.replace(".html", "-v2.html")).write_text("x", encoding="utf-8")
+    with pytest.raises(AssertionError, match="v2.html"):
+        assert_no_internal_host(tmp_path)
+
+
+@pytest.mark.parametrize("relative, body", (
+    ("docs/reports/2027-01-02/rerun-{name}", "<p>baseline rerun</p>"),
+    ("docs/reports/copy/{name}", "<p>copy</p>"),
+    ("docs/reports/2026-10-09-compute-program/{name}", "<p>copy</p>"),
+    ("docs/README.md", "see the 2027-{name} page"),
+    ("docs/README.md", "see the {name}x page"),
+    ("docs/README.md", "see {name_upper}_old"),
+    ("docs/README.md", "see the {name}.bak file"),
+    ("docs/README.md", "see {name}.sha256"),
+    ("docs/README.md", "[x]({name}.md)"),
+    ("docs/README.md", "{name}.2027-01-02"),
+), ids=("prefixed-filename", "copy-in-other-folder", "same-folder-outside-repo",
+        "prefixed-name-in-text", "suffixed-name-in-text", "upper-case-suffixed-name",
+        "second-extension-bak", "second-extension-sha256", "second-extension-link",
+        "dated-suffix"))
+def test_historical_exception_rejects_a_prefixed_name_or_a_copy(tmp_path, relative, body):
+    name = HISTORICAL_EXCEPTIONS[0]
+    page = tmp_path / relative.format(name=name)
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(body.format(name=name, name_upper=name.upper()), encoding="utf-8")
+    with pytest.raises(AssertionError, match="Internal workstation alias"):
+        assert_no_internal_host(tmp_path)
+
+
+@pytest.mark.parametrize("text", (
+    "/{name}", "`{name}`", '("{name}", "title")', "{name}", "{name}.", "{upper}",
+    "see {name}...", "{name}#top", "{name}?v=2",
+), ids=("after-slash", "backticks", "call-argument", "whole-file", "end-of-sentence",
+        "upper-case", "ellipsis", "anchor", "query"))
+def test_historical_exception_accepts_the_whole_filename(tmp_path, text):
+    name = HISTORICAL_EXCEPTIONS[0]
+    (tmp_path / "README.md").write_text(text.format(name=name, upper=name.upper()),
+                                        encoding="utf-8")
+    assert_no_internal_host(tmp_path)
+
+
+def test_historical_exception_accepts_the_pinned_report_itself():
+    for path in HISTORICAL_PATHS:
+        assert_no_internal_host(path)
+
+
+def test_historical_exception_is_the_pinned_report():
+    exception = HISTORICAL_EXCEPTIONS[0]
+    assert (ROOT / "docs/reports/2026-10-09-compute-program" / exception).is_file()
+    audit = (ROOT / "docs/audits/module-report-evidence.json").read_text(encoding="utf-8")
+    assert f"docs/reports/2026-10-09-compute-program/{exception}" in audit
 
 
 def test_study_renders_capacity_instead_of_input_host():

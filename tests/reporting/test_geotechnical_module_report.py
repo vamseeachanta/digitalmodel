@@ -1,0 +1,379 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
+
+import hashlib
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_geotechnical_module_report.py"
+REPORT = ROOT / "docs/reports/modules/geotechnical"
+ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("geotechnical_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def close(actual, expected):
+    assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
+
+
+def alpha(psi):
+    return min(0.5 * psi ** (-0.5 if psi <= 1.0 else -0.25), 1.0)
+
+
+def shaft(thickness, su, sigma_v, diameter=1.0):
+    return math.pi * diameter * thickness * alpha(su / sigma_v) * su
+
+
+def assert_oracle(data):
+    w = data["worked"]
+    s = w["single"]
+    close(s["alpha"], 0.5 / math.sqrt(0.5))
+    close(s["skin_friction_kn"], shaft(20.0, 50.0, 100.0))
+    close(s["end_bearing_kn"], 9.0 * 50.0 * math.pi / 4.0)
+    close(s["total_capacity_kn"], shaft(20.0, 50.0, 100.0) + 9.0 * 50.0 * math.pi / 4.0)
+    assert round(s["total_capacity_kn"], 3) == 2574.871
+    layers = [(10.0, 30.0, 60.0), (15.0, 60.0, 150.0), (5.0, 100.0, 80.0)]
+    m = w["multilayer"]
+    close(m["skin_friction_kn"], sum(shaft(*x) for x in layers))
+    close(m["end_bearing_kn"], 9.0 * 100.0 * math.pi / 4.0)
+    close(m["total_capacity_kn"], sum(shaft(*x) for x in layers) + 9.0 * 100.0 * math.pi / 4.0)
+    close(m["alpha"], 0.5 * 1.25 ** -0.25)
+    for p, x in zip(w["per_layer"], layers):
+        close(p["shaft_kn"], shaft(*x))
+    r = 1.0 - 2.0 * 0.025
+    unplugged = s["end_bearing_kn"] * (1.0 - r * r) + s["skin_friction_kn"] * r
+    assert unplugged > s["end_bearing_kn"]
+    assert w["walled"]["tip_condition"] == "plugged"
+    close(w["walled"]["total_capacity_kn"], s["total_capacity_kn"])
+    assert w["f1_negative_diameter"].startswith("ValueError: D must be finite")
+    assert w["f2_negative_layer"].startswith("ValueError: layer 2 thickness")
+    for p in data["psi_sweep"]:
+        su = p["psi"] * 100.0
+        close(p["alpha"], alpha(p["psi"]))
+        close(p["shaft_kn"], shaft(20.0, su, 100.0))
+        close(p["total_kn"], shaft(20.0, su, 100.0) + 9.0 * su * math.pi / 4.0)
+    close(data["psi_sweep"][0]["alpha"], 1.0)
+    assert_piles_oracle(data)
+    assert_resistance_oracle(data)
+    assert_readers_oracle(data)
+    assert_cpt_oracle(data)
+
+
+def assert_cpt_oracle(data):
+    """Revision E: correct_cpt on a synthetic three-row sounding (kPa input)."""
+    rows = data["cpt_correct"]["rows"]
+    hand = [(1.04e6, 9.5e5, 100 * 20 / 1040, 150 / 950), (2.06e6, 1.88e6, 100 * 30 / 2060, 200 / 1880)]
+    for row, (qt, qn, rf, bq) in zip(rows, hand):
+        close(row["qt_pa"], qt)
+        close(row["qn_pa"], qn)
+        close(row["rf_percent"], rf)
+        close(row["bq"], bq)
+        assert row["status"] == "EVALUATED"
+    assert [rows[2][k] for k in ("qt_pa", "qn_pa", "rf_percent", "bq")] == [None] * 4
+    assert rows[2]["status"] == "NOT_EVALUATED"
+    assert data["cpt_correct"]["f20_infinite_u2"] == "ValueError: u2 must be finite"
+    assert_normalise_oracle(data)
+
+
+def assert_normalise_oracle(data):
+    """Revision F: normalise_cpt on the revision E rows, R09 eqs. 5-7 by hand."""
+    nc = data["cpt_normalise"]
+    pa = 1.0e5
+    hand = [(950e3, 20e3, 40e3), (1880e3, 30e3, 80e3)]
+    for row, (qn, fs, sv) in zip(nc["1990"], hand):
+        q, fr = qn / sv, 100 * fs / qn
+        close(row["qtn"], q)
+        close(row["fr_percent"], fr)
+        close(row["ic"], math.hypot(3.47 - math.log10(q), math.log10(fr) + 1.22))
+        assert row["stress_exponent"] == 1.0
+    assert nc["1990"][0]["zone"].startswith("4:") and nc["1990"][1]["zone"].startswith("5:")
+    for row, (qn, fs, sv) in zip(nc["2009"], hand):
+        n = row["stress_exponent"]
+        q = (qn / pa) * (pa / sv) ** n
+        ic = math.hypot(3.47 - math.log10(q), math.log10(100 * fs / qn) + 1.22)
+        assert row["qtn"] == pytest.approx(q, rel=1e-12)
+        assert row["ic"] == pytest.approx(ic, rel=1e-12)
+        # The returned n is the R09 eq. 7 fixed point of its own Ic.
+        assert n == pytest.approx(0.381 * ic + 0.05 * sv / pa - 0.15, abs=1e-9)
+        assert row["status"] == "EVALUATED"
+    assert round(nc["2009"][0]["stress_exponent"], 3) == 0.876
+    for method in ("1990", "2009"):
+        assert nc[method][2]["status"] == "NOT_EVALUATED" and nc[method][2]["qtn"] is None
+    assert nc["budget_one"]["status"] == "NOT_EVALUATED"
+
+
+def assert_readers_oracle(data):
+    """Revision D: gef_cpt and ags4_cpt unit conversion, voids and area ratio."""
+    rd = data["cpt_readers"]
+    gef = rd["gef"]
+    assert gef["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(gef["qc_pa"], (1.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(gef["fs_pa"], (2.0e4, 4.5e4)):
+        close(got, expected)
+    close(gef["u2_pa"][0], 1.0e5)
+    assert gef["u2_pa"][1] is None
+    assert gef["dropped_void_rows"] == [2]
+    assert gef["area_ratio_source"] == "caller"
+    close(gef["area_ratio"], 0.8)
+    ags = rd["ags4"]
+    assert ags["depth_m"] == [1.0, 2.0]
+    for got, expected in zip(ags["qc_pa"], (2.5e6, 3.0e6)):
+        close(got, expected)
+    for got, expected in zip(ags["fs_pa"], (3.0e4, 4.0e4)):
+        close(got, expected)
+    for got, expected in zip(ags["u2_pa"], (5.0e4, 6.5e4)):
+        close(got, expected)
+    close(ags["area_ratio"], 0.80)
+    assert rd["f16_boolean_cell"].startswith("GEFCPTError: coneResistance: True is not a number")
+    assert rd["f16_text_cell"].startswith("GEFCPTError: coneResistance: '1.5' is not a number")
+    assert rd["f17_boolean_ratio"].startswith("GEFCPTError: area ratio")
+    assert rd["f18_gef_huge_integer"].startswith("GEFCPTError: coneResistance:")
+    assert rd["f18_ags4_huge_integer"].startswith("AGS4CPTError: SCPT_RES:")
+
+
+def assert_resistance_oracle(data):
+    """Revision C: pile_resistance kernels on synthetic caller coefficients."""
+    pr = data["pile_resistance"]
+    lat = pr["sand_lateral"]
+    close(lat["shallow_kn_m"], (3.0 * 5.0 + 2.0 * 2.0) * 50.0)
+    close(lat["deep_kn_m"], 40.0 * 2.0 * 50.0)
+    close(lat["ultimate_kn_m"], 950.0)
+    close(pr["capped_friction_kpa"][0], 0.8 * math.tan(math.radians(30.0)) * 100.0)
+    close(pr["capped_friction_kpa"][1], 50.0)
+    close(pr["curve_friction_kpa"], 25.0 + 15.0 * 25.0 / 50.0)
+    rg = pr["rigid"]
+    close(rg["capacity_kn"], (5.0 * 4 + 10.0 * 2 + 0.0 + 10.0 * 2) / 3.0)
+    assert rg["reversal_flags"] == [0, 0, 0, 1]
+    close(rg["force_residual_kn"], 5.0 + 10.0 + 10.0 - 10.0 - 20.0)
+    close(rg["moment_residual_kn_m"], -5.0 + 10.0 + 30.0 - 50.0)
+    ax = pr["axial"]
+    inner, steel = math.pi * 0.95**2, math.pi * (1.0 - 0.95**2)
+    internal, full, annulus = 5000.0 * 0.95, 2000.0 * math.pi, 3000.0 * steel
+    close(ax["open_end_bearing_kn"], min(internal + annulus, full))
+    close(ax["closed_compression_kn"], 5000.0 + full - 500.0)
+    close(ax["uplift_kn"], 6500.0)
+    close(ax["suction_differential_kpa"], (5000.0 + internal + annulus - 500.0) / inner)
+    assert pr["f11_huge_integer"].startswith("ValueError: element_force_kn must be finite")
+    assert pr["f12_plain_tuples"].startswith("ValueError: nodes must be ResistanceNode")
+    assert pr["f13_overflow"].startswith("ValueError: shallow_kn_m overflowed")
+
+
+def assert_piles_oracle(data):
+    """Revision B: clay over medium dense over dense sand, Table 1 values."""
+    pl = data["piles"]
+    clay = math.pi * 10.0 * alpha(30.0 / 40.0) * 30.0
+    medium = math.pi * 10.0 * min(0.37 * 120.0, 81.0)
+    dense = math.pi * 10.0 * min(0.46 * 280.0, 96.0)
+    shaft_kn = clay + medium + dense
+    plugged = min(40.0 * 280.0, 10000.0) * math.pi / 4.0
+    unplugged = plugged * (1.0 - 0.95**2) + shaft_kn * 0.95
+    for p, expected in zip(pl["per_layer"], (clay, medium, dense)):
+        close(p["shaft_kn"], expected)
+    close(pl["mixed"]["skin_friction_kn"], shaft_kn)
+    close(pl["mixed"]["end_bearing_kn"], unplugged)
+    assert pl["mixed"]["tip_condition"] == "unplugged"
+    assert round(pl["mixed"]["total_capacity_kn"], 3) == 10427.888
+    close(pl["mixed_closed"]["total_capacity_kn"], shaft_kn + plugged)
+    assert pl["f7_negative_diameter"].startswith("ValueError: pile_diameter_m")
+    assert pl["f7_negative_bearing"].startswith("ValueError: unit_bearing_kpa")
+    assert pl["f7_nan_shaft"].startswith("ValueError: shaft_friction_kn")
+    for p in data["sand_sweep"]:
+        sv = p["sigma_v_kpa"]
+        close(p["unit_friction_kpa"], min(0.46 * sv, 96.0))
+        close(p["unit_bearing_kpa"], min(40.0 * sv, 10000.0))
+        assert p["friction_limited"] == (0.46 * sv > 96.0)
+        assert p["bearing_limited"] == (40.0 * sv > 10000.0)
+
+
+def test_committed_results_match_hand_calculation():
+    assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_hand_calculation():
+    assert_oracle(builder().calculate())
+
+
+def test_wrong_value_fails_oracle():
+    data = builder().calculate()
+    data["worked"]["single"]["total_capacity_kn"] = 2221.4414690791828  # shaft only, no tip
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_sand_value_fails_oracle():
+    data = builder().calculate()
+    data["piles"]["mixed"]["end_bearing_kn"] = 7853.981633974483  # plugged, not unplugged
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_resistance_value_fails_oracle():
+    data = builder().calculate()
+    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_reader_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_readers"]["ags4"]["qc_pa"][0] = 2.5e3  # MN/m2 read as kN/m2
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_cpt_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_correct"]["rows"][0]["qt_pa"] = 1.0e6  # qc only, no u2 (1 - a) term
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_normalise_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_normalise"]["2009"][0]["qtn"] = data["cpt_normalise"]["1990"][0]["qtn"]  # n = 1
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_records_revision_e():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>E</td>" in text and "<b>F20, fixed.</b>" in text
+
+
+def test_rebuild_is_byte_identical(tmp_path):
+    builder().build(tmp_path)
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
+
+
+def test_manifest_binds_artifacts_and_sources():
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    for name, digest in manifest["artifacts"].items():
+        assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
+    for path, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_report_has_ten_sections_and_revision_table():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for k in range(1, 11):
+        assert f'id="s{k}"' in text
+    assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_strength_oracle(data):
+    """Revision G: Su = qn / Nkt, Dr = sqrt(Qtn / 350), phi' = 17.6 + 11 log10 Qtn."""
+    cs = data["cpt_strength"]
+    su = cs["undrained"]
+    assert [r["status"] for r in su] == ["EVALUATED", "EVALUATED", "NOT_EVALUATED"]
+    assert su[0]["value"] == pytest.approx(950e3 / 15.0, rel=1e-12)
+    assert su[1]["value"] == pytest.approx(1880e3 / 15.0, rel=1e-12)
+    assert su[0]["value"] == pytest.approx(63333.333, abs=1e-3)
+    assert cs["undrained_not_confirmed"]["value"] is None
+    rows = cs["sand_rows"]
+    for r in rows[:2]:
+        assert r["ic"] > 1.6
+        assert r["relative_density"]["value"] is None
+        assert r["friction_angle"]["value"] == pytest.approx(
+            17.6 + 11.0 * math.log10(r["qtn"]), rel=1e-12)
+    assert rows[2]["friction_angle"]["value"] is None
+    cp = cs["clean_point"]
+    assert cp["relative_density"]["value"] == pytest.approx(math.sqrt(100.0 / 350.0), rel=1e-12)
+    assert cp["relative_density"]["value"] == pytest.approx(0.534522, abs=1e-6)
+    assert cp["friction_angle"]["value"] == pytest.approx(39.6, rel=1e-12)
+    assert "clean" in cs["not_clean_reason"]
+    assert "Ic" in cs["f22_nan_ic"]
+
+
+def test_committed_strength_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_strength_oracle(data)
+
+
+def test_api_replay_strength_matches_hand_values():
+    assert_strength_oracle(builder().calculate())
+
+
+def test_wrong_strength_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_strength"]["clean_point"]["friction_angle"]["value"] = 39.0
+    with pytest.raises(AssertionError):
+        assert_strength_oracle(data)
+
+
+def test_report_records_revision_g_and_f22():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F22, fixed (revision G).</b>", "Table 4g.", "Table 4h.",
+                   "Undrained strength and sand state (revision G)"):
+        assert marker in text
+
+
+# Revision H: the drainage screen V = v d / c against caller bands, and the
+# database export, repeated from the inputs.
+def assert_drainage_oracle(data):
+    dr = data["cpt_drainage"]
+    i = data["inputs"]["cpt_drainage"]
+    v, d = i["rate_m_s"], i["diameter_m"]
+    lo, hi = i["bands"]["drained_max"], i["bands"]["undrained_min"]
+    for case in dr["cases"]:
+        c = case["consolidation_coefficient_m2_s"]
+        if case["u2_present"]:
+            velocity = v * d / c
+            assert case["normalised_velocity"] == pytest.approx(velocity, rel=1e-12)
+            regime = ("DRAINED" if velocity <= lo else
+                      "UNDRAINED" if velocity >= hi else "PARTIALLY_DRAINED")
+            assert (case["regime"], case["status"]) == (regime, "EVALUATED")
+        else:
+            assert case["normalised_velocity"] is None
+            assert (case["regime"], case["status"]) == ("NOT_EVALUATED", "NOT_EVALUATED")
+    assert [c["regime"] for c in dr["cases"]] == [
+        "UNDRAINED", "PARTIALLY_DRAINED", "DRAINED", "NOT_EVALUATED"]
+    assert dr["cases"][0]["normalised_velocity"] == pytest.approx(714.0, rel=1e-12)
+    assert dr["without_bands"]["status"] == "NOT_EVALUATED"
+    assert dr["without_bands"]["normalised_velocity"] == pytest.approx(714.0, rel=1e-12)
+    assert dr["basis_mismatch"]["status"] == "NOT_EVALUATED"
+    assert dr["correction"]["corrected_resistance_pa"] is None
+    ex = dr["export"]
+    # Per point: 5 measured, 3 stress, 4 corrected, 6 normalised, 8 drainage,
+    # 1 backbone, Su, Dr and phi' = 30 rows; three points.
+    assert ex["row_count"] == 3 * 30 == ex["distinct_row_ids"]
+    assert float(ex["qt_row0"]) == pytest.approx(1000e3 + 200e3 * (1 - 0.8), rel=1e-12)
+    assert ex["regime_rows"] == ["UNDRAINED", "DRAINED", "NOT_EVALUATED"]
+    assert ex["u2_row2"] == "NOT_EVALUATED"
+    assert ex["su_row0"] == repr(950e3 / 15.0)
+    assert ex["round_trip_equal"] is True
+
+
+def test_committed_drainage_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_drainage_oracle(data)
+
+
+def test_api_replay_drainage_matches_hand_values():
+    assert_drainage_oracle(builder().calculate())
+
+
+def test_wrong_drainage_value_fails_oracle():
+    data = builder().calculate()
+    data["cpt_drainage"]["cases"][1]["regime"] = "DRAINED"
+    with pytest.raises(AssertionError):
+        assert_drainage_oracle(data)
+
+
+def test_report_records_revision_h():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("Drainage screen and database export (revision H)", "Table 4i.", "Table 4j."):
+        assert marker in text

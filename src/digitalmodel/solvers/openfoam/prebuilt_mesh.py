@@ -50,7 +50,13 @@ _ALLOWED_TOP_LEVEL = frozenset({"0", "system", "constant", "source.msh", "input.
 
 
 class PrebuiltMeshError(RuntimeError):
-    """Raised when a prebuilt mesh cannot be trusted for execution."""
+    """Raised when a prebuilt mesh cannot be trusted for execution.
+
+    ``retained_snapshot`` names the failed private snapshot kept as evidence,
+    or is ``None`` when the failure came before a snapshot existed.
+    """
+
+    retained_snapshot: Path | None = None
 
 
 @dataclass
@@ -113,17 +119,38 @@ def prepare_prebuilt_execution(
             protected_sha256=protected_sha256,
         )
     except (GmshBridgeError, OSError, PolyMeshContractError) as exc:
-        _cleanup_failed(snapshot, lock)
-        raise PrebuiltMeshError(str(exc)) from exc
-    except Exception:
-        _cleanup_failed(snapshot, lock)
+        error = PrebuiltMeshError(str(exc))
+        error.retained_snapshot = _retain_failed(case, snapshot, lock)
+        raise error from exc
+    except PrebuiltMeshError as exc:
+        exc.retained_snapshot = _retain_failed(case, snapshot, lock)
+        raise
+    except Exception as exc:
+        kept = _retain_failed(case, snapshot, lock)
+        if kept is not None:
+            exc.add_note(f"failed prebuilt snapshot kept at {kept}")
         raise
 
 
-def _cleanup_failed(snapshot: Path | None, lock: Path) -> None:
-    if snapshot is not None:
-        shutil.rmtree(snapshot, ignore_errors=True)
+def _retain_failed(case: Path, snapshot: Path | None, lock: Path) -> Path | None:
+    """Release the lock and keep a failed snapshot as evidence (issue 2124).
+
+    The snapshot is renamed ``.<case>.failed-run-<suffix>`` so it is marked
+    failed; if the rename fails it stays under its ``.run-`` name. Nothing is
+    deleted, and the caller re-raises the original error.
+    """
+    kept = None
+    if snapshot is not None and snapshot.exists():
+        suffix = snapshot.name.removeprefix(f".{case.name}.run-")
+        kept = snapshot.with_name(f".{case.name}.failed-run-{suffix}")
+        try:
+            if kept.exists():
+                raise FileExistsError(kept)
+            os.rename(snapshot, kept)
+        except OSError:
+            kept = snapshot
     lock.unlink(missing_ok=True)
+    return kept
 
 
 def _acquire_lock(lock: Path) -> None:
