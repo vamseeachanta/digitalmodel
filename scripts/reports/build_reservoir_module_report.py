@@ -136,7 +136,9 @@ def calculate():
             "pay_zones": co.pay_zones(d, pay),
             "isochores_m": {w: {c: nan_none(iso.loc[w, c]) for c in iso.columns} for w in iso.index},
             "check_order": [list(t) for t in wc.check_order(table)],
-            "trend_a_b": wc.thickness_trend(table, i["well_x_m"], "A", "B"),
+            # polyfit's last bits depend on the platform's LAPACK; round so rebuilds match byte for byte.
+            "trend_a_b": {k: round(v, 9) if isinstance(v, float) else v
+                          for k, v in wc.thickness_trend(table, i["well_x_m"], "A", "B").items()},
             "f1_pay_zones": co.pay_zones(f1["depth_m"], f1["flag"]),
             "f2_beds": {f: {k: float(f2_stats.loc[f, k]) for k in f2_stats.columns} for f in f2_stats.index},
         },

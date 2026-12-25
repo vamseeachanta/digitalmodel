@@ -264,9 +264,9 @@
       "pay_to_gross": 0.625
     },
     "trend_a_b": {
-      "intercept": 39.99999999999999,
+      "intercept": 40.0,
       "n": 3,
-      "slope": 0.010000000000000009
+      "slope": 0.01
     }
   }
 }
