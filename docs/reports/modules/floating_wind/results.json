@@ -595,6 +595,72 @@
       }
     ]
   },
+  "tradespace_economics": {
+    "base_lcoe_usd_per_mwh": 126.9114853189748,
+    "f22_inf_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got inf",
+    "f22_nan_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got nan",
+    "f23_unknown_objective": "ValueError: unknown objective key(s) ['steel_mas']; metric keys are ['GM_m', 'archetype', 'ballast_mass_t', 'case_id', 'displacement_t', 'feasible', 'governing_margin', 'heave_period_s', 'lcoe_usd_per_mwh', 'param_diameter', 'param_draft', 'param_steel_mass_t', 'passed', 'pitch_period_s', 'steel_mass_t']",
+    "front": [
+      "case_0001",
+      "case_0003",
+      "case_0005"
+    ],
+    "objectives": [
+      [
+        "lcoe_usd_per_mwh",
+        "min"
+      ],
+      [
+        "governing_margin",
+        "max"
+      ]
+    ],
+    "records": [
+      {
+        "case_id": "case_0000",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 123.09477169689093,
+        "param_draft": 110.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "case_id": "case_0001",
+        "governing_margin": 1.8698576941387255,
+        "lcoe_usd_per_mwh": 123.09477169689093,
+        "param_draft": 130.0,
+        "steel_mass_t": 2500.0
+      },
+      {
+        "case_id": "case_0002",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 126.9114853189748,
+        "param_draft": 110.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "case_id": "case_0003",
+        "governing_margin": 1.8770036083375676,
+        "lcoe_usd_per_mwh": 126.9114853189748,
+        "param_draft": 130.0,
+        "steel_mass_t": 3000.0
+      },
+      {
+        "case_id": "case_0004",
+        "governing_margin": 1.8652171181289223,
+        "lcoe_usd_per_mwh": 130.72819894105868,
+        "param_draft": 110.0,
+        "steel_mass_t": 3500.0
+      },
+      {
+        "case_id": "case_0005",
+        "governing_margin": 1.8839454844705257,
+        "lcoe_usd_per_mwh": 130.72819894105868,
+        "param_draft": 130.0,
+        "steel_mass_t": 3500.0
+      }
+    ],
+    "reference_steel_mass_t": 3000.0
+  },
   "worked": {
     "capex_per_kw": 4000.0,
     "opex_year_20_usd": 14568111.725277988,
