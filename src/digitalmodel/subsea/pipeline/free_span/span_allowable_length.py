@@ -260,12 +260,13 @@ class SpanAllowableLength:
         """
         if self._external is not None:
             return self._external[mode] * (self._inp.span_length_m / length) ** 2
+        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # F105 (2006) Sec. 6.7.2
         axial = 1.0 + self._inp.effective_axial_force_N * length**2 / (
-            _EULER_FACTORS[self._inp.bc] * self._EI
+            _EULER_FACTORS[self._inp.bc] * self._EI * stiffening
         )
         return (
             _C1[self._inp.bc] / (_TWO_PI * length**2)
-            * math.sqrt(self._EI / self._m_e) * math.sqrt(max(0.0, axial))
+            * math.sqrt(stiffening * self._EI / self._m_e) * math.sqrt(max(0.0, axial))
         )
 
     def _flow_velocity(self) -> float:
@@ -308,7 +309,8 @@ class SpanAllowableLength:
         compression = -self._inp.effective_axial_force_N
         if compression <= 0.0:
             return math.inf
-        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI / compression)
+        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # Pcr, F105 (2006) Sec. 6.7.2
+        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI * stiffening / compression)
         return length * (1.0 - 1e-12)
 
     # ------------------------------------------------------------------
