@@ -1,19 +1,33 @@
 # Sources of the regional metocean values in data.json. The values were
 # transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json and
-# are carried unchanged; they were not re-read from the PDF in this change
-# (the cloud network refuses law.resource.org). Values only, with locators.
+# are carried unchanged; they were not re-read from the PDF in this change.
+# Values only, with locators.
 schema_version: 1
 sources:
   api_2int_met_2007:
     publisher: American Petroleum Institute (API)
     title: API Bulletin 2INT-MET, Interim Guidance on Hurricane Conditions in the Gulf of Mexico
-    edition_or_date: May 2007
-    url: https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf
+    edition_or_date: 1st ed., May 2007
+    url: https://www.govinfo.gov/content/pkg/FR-2008-04-15/pdf/E8-7777.pdf
     locators:
       gom_west: Table 4.5.1-1A
       gom_west_central: Table 4.5.2-1A
     retrieved: "2026-06-18"
-    licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+    status: >-
+      superseded: a historical API publication (API 2025 catalogue, Historical
+      Publications). Incorporated by reference into 30 CFR 250.901(a) and (d) by
+      the rule of 15 April 2008 (73 FR 20166); the current 30 CFR 250.198 (eCFR,
+      read 25 Dec 2026) no longer lists it and incorporates ANSI/API RP 2MET,
+      Derivation of Metocean Design and Operating Conditions, 2nd edition, January 2021
+    licence: >-
+      API copyright publication; values only, with table locators, never text. The
+      url is the official Federal Register record of its incorporation by reference
+      (73 FR 20166), not a copy of the bulletin.
+    note: >-
+      Cited bibliographically (API Bulletin 2INT-MET, 1st ed., May 2007, Tables
+      4.5.1-1A and 4.5.2-1A). The 2026-06-18 transcription was made from a
+      non-publisher copy of the bulletin; the values were not checked against an API
+      copy.
   hywind_buchan_deep_mdb_rev2:
     publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
     title: Hywind Buchan Deep Metocean Design Basis, RE2014-002

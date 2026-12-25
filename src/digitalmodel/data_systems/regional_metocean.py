@@ -62,9 +62,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+
+from digitalmodel.common import validate
 
 _ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = _ROOT / "data" / "regional_metocean"
@@ -92,20 +95,47 @@ class RegionalMetocean:
     not_established: Mapping[str, str]
 
 
+def _refuse_constant(literal: str) -> float:
+    raise RegionalMetoceanError(f"data.json: number must be finite, got {literal}")
+
+
+def _finite_float(text: str) -> float:
+    try:
+        return validate.finite("data.json number", float(text))
+    except ValueError:
+        raise RegionalMetoceanError(f"data.json: number must be finite, got {text}") from None
+
+
 def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean:
-    """Validate the dataset, its series lengths and its citations."""
+    """Validate the dataset, its series lengths and its citations.
+
+    Domain: ``directory`` is a path (``str`` or ``os.PathLike``) to a folder
+    holding ``schema.json``, ``data.json`` and ``sources.yml``. Every number in
+    ``data.json`` must be finite: the JSON literals ``NaN``, ``Infinity`` and
+    ``-Infinity`` and a number that overflows a float (``1e400``) are refused
+    (checked with :func:`digitalmodel.common.validate.finite`). ``sources.yml``
+    must be a mapping with a ``sources`` mapping.
+    """
+    if isinstance(directory, bytes) or not isinstance(directory, (str, Path)) and not hasattr(
+            directory, "__fspath__"):
+        raise RegionalMetoceanError("directory must be a path")
     directory = Path(directory)
     try:
         schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
-        data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
+        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
+                          parse_constant=_refuse_constant, parse_float=_finite_float)
         sources = yaml.safe_load((directory / "sources.yml").read_text(encoding="utf-8"))
         Draft202012Validator(schema).validate(data)
+    except RegionalMetoceanError:
+        raise
     except ValidationError as exc:
         where = ".".join(str(p) for p in exc.absolute_path) or "document"
         raise RegionalMetoceanError(f"{where}: {exc.validator} validation failed") from None
     except (OSError, ValueError, yaml.YAMLError):
         raise RegionalMetoceanError("cannot read the regional metocean dataset files") from None
-    known = (sources or {}).get("sources", {})
+    if not isinstance(sources, dict) or not isinstance(sources.get("sources", {}), dict):
+        raise RegionalMetoceanError("sources.yml must be a mapping with a 'sources' mapping")
+    known = sources.get("sources", {})
     regions: dict[str, Mapping[str, Any]] = {}
     for region in data["regions"]:
         rid = region["id"]
@@ -390,22 +420,72 @@ def _region(catalogue: RegionalMetocean, region_id: str) -> Mapping[str, Any]:
     return catalogue.regions[region_id]
 
 
+def _region_ids(values: Any) -> list[str]:
+    """Region ids: a non-empty list (or other non-text iterable) of unique strings."""
+    if isinstance(values, (str, bytes)) or values is None:
+        raise RegionalMetoceanError("region_ids must be a list of region id strings")
+    try:
+        ids = list(values)
+    except TypeError:
+        raise RegionalMetoceanError("region_ids must be a list of region id strings") from None
+    if not ids:
+        raise RegionalMetoceanError("region_ids must not be empty")
+    if any(not isinstance(rid, str) for rid in ids):
+        raise RegionalMetoceanError("region_ids must be a list of region id strings")
+    if len(set(ids)) != len(ids):
+        raise RegionalMetoceanError("region_ids holds a duplicate region")
+    return ids
+
+
+def _return_period(value: Any, name: str = "return_period_years") -> int:
+    """A finite positive integral number of years (Python or NumPy real scalar)."""
+    try:
+        number = validate.positive(name, value)
+    except (TypeError, ValueError):
+        raise RegionalMetoceanError(
+            f"{name} must be a finite positive whole number of years, got {value!r}") from None
+    if not number.is_integer():
+        raise RegionalMetoceanError(
+            f"{name} must be a whole number of years, got {value!r}")
+    return int(number)
+
+
+def _citation(source: Mapping[str, Any]) -> str:
+    citation = f"{source['title']} ({source['edition_or_date']})"
+    if source.get("status"):
+        citation += f"; status: {source['status']}"
+    return citation
+
+
 def extreme_values(
     catalogue: RegionalMetocean, region_id: str, return_period_years: int
 ) -> dict[str, dict[str, Any]]:
-    """Listed extremes of one region and return period, each with its citation."""
+    """Listed extremes of one region and return period, each with its citation.
+
+    Domain: ``catalogue`` from :func:`load_regional_metocean`; ``region_id`` a
+    region id string of the catalogue; ``return_period_years`` a finite
+    positive whole number (a Python or NumPy integer or integral float,
+    checked with :func:`digitalmodel.common.validate.positive`) that the
+    region lists. Booleans, NaN, None, text, complex, time and masked values
+    are refused. The returned ``return_period_years`` is a Python ``int``.
+    """
+    if not isinstance(catalogue, RegionalMetocean):
+        raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
+    if not isinstance(region_id, str):
+        raise RegionalMetoceanError(f"region_id must be a string, got {region_id!r}")
     region = _region(catalogue, region_id)
     periods = region["return_periods_years"]
     if not periods:
         raise RegionalMetoceanError(
             f"{region_id}: no extremes listed ({NOT_ESTABLISHED}: {region['not_established']})")
+    return_period_years = _return_period(return_period_years)
     if return_period_years not in periods:
         raise RegionalMetoceanError(
             f"{region_id}: return period {return_period_years} years is not listed "
             f"({periods}); values are not interpolated")
     index = periods.index(return_period_years)
     source = catalogue.sources[region["citation_id"]]
-    citation = f"{source['title']} ({source['edition_or_date']})"
+    citation = _citation(source)
     values = {}
     for key, series in region["extremes"].items():
         entry = {"value": series[index], "unit": catalogue.units[key],
@@ -419,19 +499,40 @@ def extreme_values(
     return values
 
 
-def _positive(name: str, values: Any, integer: bool = False) -> list:
+def _positive_values(name: str, values: Any) -> list[float]:
+    """A non-empty one-dimensional sequence of unique finite positive numbers.
+
+    Checked with :func:`digitalmodel.common.validate.finite_values`, which
+    refuses booleans, masked entries, NaN, None, time, complex and text
+    values; a scalar, a bare string or a nested list is refused here.
+    """
+    if values is None or isinstance(values, (str, bytes)):
+        raise RegionalMetoceanError(f"{name} must be a list of numbers")
+    if not isinstance(values, np.ndarray):
+        try:
+            values = list(values)
+        except TypeError:
+            raise RegionalMetoceanError(f"{name} must be a list of numbers") from None
     try:
-        items = list(values)
-    except TypeError:
-        raise RegionalMetoceanError(f"{name} must be a list of numbers") from None
-    if not items:
+        numbers = validate.finite_values(name, values)
+    except ValueError:
+        raise RegionalMetoceanError(f"{name} must be finite positive numbers") from None
+    if numbers.ndim != 1:
+        raise RegionalMetoceanError(f"{name} must be a flat list of numbers")
+    if numbers.size == 0:
         raise RegionalMetoceanError(f"{name} must not be empty")
-    for item in items:
-        kinds = (int,) if integer else (int, float)
-        if (isinstance(item, bool) or not isinstance(item, kinds)
-                or not math.isfinite(item) or item <= 0):
-            raise RegionalMetoceanError(f"{name} must be finite positive numbers")
+    if (numbers <= 0).any():
+        raise RegionalMetoceanError(f"{name} must be finite positive numbers")
+    items = [float(x) for x in numbers]
+    if len(set(items)) != len(items):
+        raise RegionalMetoceanError(f"{name} holds a duplicate value")
     return items
+
+
+def _depth_label(depth: float) -> str:
+    """Shortest text that round-trips to ``depth``: ids never collide."""
+    text = repr(depth)
+    return text[:-2] if text.endswith(".0") else text
 
 
 def expand_metocean_cases(
@@ -450,18 +551,29 @@ def expand_metocean_cases(
             ``not established`` below its listed minimum water depth.
         catalogue: From :func:`load_regional_metocean` (loaded if omitted).
 
+    Domain: ``region_ids`` a non-empty list of unique region id strings (a
+    bare string is refused); ``return_periods_years`` a non-empty list or
+    array of unique finite positive whole numbers that each region lists;
+    ``water_depths_m`` a non-empty list or array of unique finite positive
+    numbers. Python and NumPy integers and floats are accepted. Booleans,
+    masked entries, NaN, None, time, complex and text values are refused
+    (:func:`digitalmodel.common.validate.finite_values`). Duplicates are
+    refused, so every ``case_id`` is unique: the depth in the id is the
+    shortest text that reads back as the same float.
+
     Returns:
         One dict per case with ``case_id``, ``environment`` (water depth and
         wave, wind and current values with citation), ``load_case``,
         ``method`` and ``not_covered``.
     """
     catalogue = catalogue if catalogue is not None else load_regional_metocean()
-    ids = list(region_ids)
-    if not ids:
-        raise RegionalMetoceanError("region_ids must not be empty")
+    if not isinstance(catalogue, RegionalMetocean):
+        raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
+    ids = _region_ids(region_ids)
     regions = {rid: _region(catalogue, rid) for rid in ids}
-    periods = _positive("return_periods_years", return_periods_years, integer=True)
-    depths = [float(d) for d in _positive("water_depths_m", water_depths_m)]
+    periods = [_return_period(p, "return_periods_years")
+               for p in _positive_values("return_periods_years", return_periods_years)]
+    depths = _positive_values("water_depths_m", water_depths_m)
     cases = []
     for rid, period, depth in itertools.product(ids, periods, depths):
         region = regions[rid]
@@ -471,6 +583,8 @@ def expand_metocean_cases(
         for component, keys in COMPONENTS.items():
             minimum = region["applicability"][f"{component}_min_water_depth_m"]
             maximum = region["applicability"].get("max_water_depth_m")
+            status = region.get("applicability_status")
+            note = f"; {status}" if status else ""
             block = {}
             for key in keys:
                 if key not in values:
@@ -478,22 +592,25 @@ def expand_metocean_cases(
                 if depth < minimum:
                     block[key] = {"value": NOT_ESTABLISHED, "unit": values[key]["unit"],
                                   "reason": f"{region['locator']} lists {component} values for "
-                                            f"water depth >= {minimum:g} m only"}
+                                            f"water depth >= {minimum:g} m only{note}"}
                 elif maximum is not None and depth > maximum:
                     block[key] = {"value": NOT_ESTABLISHED, "unit": values[key]["unit"],
                                   "reason": f"{region['locator']} gives site values for "
-                                            f"water depth {minimum:g} m to {maximum:g} m only"}
+                                            f"water depth {minimum:g} m to {maximum:g} m only"
+                                            f"{note}"}
                 else:
                     block[key] = values[key]
             environment[component] = block
         cases.append({
-            "case_id": f"{rid}-rp{period}-wd{depth:g}",
+            "case_id": f"{rid}-rp{period}-wd{_depth_label(depth)}",
             "environment": environment,
             "load_case": {"region": rid, "return_period_years": period,
                           "combination": "independent extremes"},
             "method": METHOD,
             "not_covered": ("directions, associated values, surge and current profile: "
-                            + region["not_established"]),
+                            + region["not_established"]
+                            + (f"; source status: {catalogue.sources[region['citation_id']]['status']}"
+                               if catalogue.sources[region["citation_id"]].get("status") else "")),
         })
     return cases
 
