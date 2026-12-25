@@ -100,6 +100,7 @@ DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_
 DOTWA_CAPE_NATURALISTE_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
 )
+NDBC_44008_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2019_2023_hourly.csv"
 
 # Bin widths of the catalogue rows. They are a counting choice of this
 # catalogue, not values from a standard: 0.5 m in Hs and 1 s in Tp.
@@ -331,8 +332,41 @@ def build_dotwa_cape_naturaliste_record(
     )
 
 
+def build_ndbc_44008_multiyear_record(path: str | Path = NDBC_44008_2019_2023) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44008, 2019-2023, from the held hourly extract.
+
+    The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    the yearly historical stdmet files 44008h2019 to 44008h2023 (the used
+    record nearest each top of hour within 30 minutes). DPD reaches 19.05 s in
+    this record, so the Tp edges run to 23 s.
+    """
+    rows = read_hourly(path)
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "ndbc-44008-2019-2023",
+        "status": "cited",
+        "citation_id": "ndbc-44008-stdmet-2019-2023",
+        "station": {"publisher_id": "44008", "latitude_deg": 40.5, "longitude_deg": -69.25,
+                    "water_depth_m": 73.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
+                                tp_edges_s=TP_EDGES_SWELL_S),
+        "wave_direction": None,
+        "not_established": [
+            "long-term statistics beyond 2019-2023: earlier years of the buoy are not"
+            " counted (no 2014 file; 2015-2018 files hold 5,800 to 8,400 hourly records)",
+            "2019 is a partial year: 5,564 of 8,760 hours hold both Hs and Tp",
+            "wave direction distribution: the stdmet files hold MWD, but the held"
+            " extract keeps Hs and Tp only and no direction table is counted",
+        ],
+    }
+
+
 RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
-                   build_dotwa_cape_naturaliste_record)
+                   build_dotwa_cape_naturaliste_record, build_ndbc_44008_multiyear_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
