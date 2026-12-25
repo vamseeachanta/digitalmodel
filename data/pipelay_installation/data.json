@@ -98,9 +98,9 @@
         "declination_deg": 94.0
       },
       "stinger": {
-        "radius_m": null,
-        "curved_length_m": null,
-        "straight_length_m": null
+        "radius_m": 124.0,
+        "curved_length_m": 50.0,
+        "straight_length_m": 0.0
       },
       "tensioner_set_tension_n": 240000.0,
       "seabed": {
