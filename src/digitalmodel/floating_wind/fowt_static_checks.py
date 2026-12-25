@@ -453,7 +453,7 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
             value = values[pick]
             if not (np.isfinite(value) and abs(value.imag) <= 1e-9 * abs(value.real)
                     and value.real > 0.0):
-                raise ValueError(f"{name} stiffness eigenvalue is not positive: {value}")
+                raise ValueError(f"{name} stiffness eigenvalue is not positive ({value.real:.6g})")
             new = 2 * math.pi / math.sqrt(value.real)
             if abs(new - period) < 1e-9:
                 break
@@ -466,7 +466,7 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         if math.isclose(t_a, t_b, rel_tol=1e-9):
             raise ValueError(f"{name_a} and {name_b} resolve to the same mode ({t_a:g} s)")
     if not stiffness[5, 5] > 0.0:
-        raise ValueError(f"yaw stiffness is not positive: {stiffness[5, 5]}")
+        raise ValueError(f"yaw stiffness is not positive ({stiffness[5, 5]:.6g})")
     period = 90.0
     for _ in range(iterations):
         omega = 2 * math.pi / period

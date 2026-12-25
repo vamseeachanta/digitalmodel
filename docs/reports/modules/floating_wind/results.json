@@ -517,7 +517,7 @@
   },
   "natural": {
     "f39_zero_iterations": "ValueError: iterations must be a positive integer, got 0",
-    "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive: (-3.3037834859224637+0j)",
+    "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive (-3.30378)",
     "f40_periods_s": {
       "heave": 16.264121,
       "pitch": 6.405122,

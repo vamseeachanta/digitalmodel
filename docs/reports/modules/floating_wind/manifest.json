@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "da73a30c4e83b08233449e8f4b5a101023c1acce91843ebf7d51e390e8ad5347",
     "changes.json": "0a76aa859e2ffbc8d618af52439ea91e0650a14e1ce0305058ced47fc495acae",
-    "index.html": "99423e36fb51c852db7f7e7ba39a47c8ce8be70a8cdcc3138067363be5d0edf9",
-    "results.json": "09ae0e1dd7489ec85dace5c6664091e463f54c26b3f6a82b3aaefe955ba28616"
+    "index.html": "159535130314440490ff57fbe556e009d19cdb4f96c8a689960c8fc68fb0ff40",
+    "results.json": "23dbb6ebfbdbf725eb23fe0480802f99bd45d2403320a7d51f7ad9f0010c13c1"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -19,7 +19,7 @@
     "src/digitalmodel/floating_wind/economics_report.py": "bbe40e3f80b67f10e09cb51b9acdf1397f6308a9e85232eb7c656df0bd70a9e6",
     "src/digitalmodel/floating_wind/economics_workflow.py": "e867537f6b4612056a077f8ddc170a7a7a15d1a1e71a298bcf5f7c14264292af",
     "src/digitalmodel/floating_wind/floaters.py": "fb3164c1847c0521b87056c18a96ef479aaf840aee5c4add3b399efed2a76eb5",
-    "src/digitalmodel/floating_wind/fowt_static_checks.py": "64c0477c2c00f9a00732b36f1437e04df38e64dc7093538860dcda0fe5d01d01",
+    "src/digitalmodel/floating_wind/fowt_static_checks.py": "7344c1a63cbc114b0ccd0465b4049841952a98c1d852d9bd4562fca72ec66eee",
     "src/digitalmodel/floating_wind/qualification.py": "b0ec1c7ca633a505b77c790af531f10e0bd1b4a97b0fbf7c5c931639f4067aea",
     "src/digitalmodel/floating_wind/reliability.py": "10cdbbcacf1bf2b6c16e24193ad4caa430966fd41080f00cc71b2c6e1757c8fe",
     "src/digitalmodel/floating_wind/scaling.py": "9fb68f6c685bc3c5dd63a2e3e364b3c4f91bfd280a3a3addcde702ddc0dc5188",
