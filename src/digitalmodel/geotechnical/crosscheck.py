@@ -121,6 +121,13 @@ def _finite(name: str, value: float) -> float:
     return float(value)
 
 
+def _friction_angle(value: float) -> float:
+    phi = _positive("friction_angle_deg", value)
+    if phi >= 90:
+        raise ValueError("friction_angle_deg must be in (0, 90) degrees")
+    return phi
+
+
 def _positive(name: str, value: float) -> float:
     try:
         number = _finite(name, value)
@@ -352,8 +359,9 @@ def api_sand_curve_difference(
     gamma = _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
     depth, d = _positive("depth_m", depth_m), _positive("diameter_m", diameter_m)
     k = _positive("subgrade_modulus_kn_m3", subgrade_modulus_kn_m3)
-    c1, c2, c3 = reese_sand_coefficients(friction_angle_deg, API_SAND_K0)
-    out = run_gpl_worker("api_sand_py", {"sig": gamma * depth, "X": depth, "phi": friction_angle_deg,
+    phi = _friction_angle(friction_angle_deg)
+    c1, c2, c3 = reese_sand_coefficients(phi, API_SAND_K0)
+    out = run_gpl_worker("api_sand_py", {"sig": gamma * depth, "X": depth, "phi": phi,
                                          "D": d, "k": k, "kind": "cyclic" if cyclic else "static",
                                          "output_length": API_SAND_POINTS})
     y_m, p_kn_m = _paired_curve(out, API_SAND_POINTS)
@@ -419,9 +427,12 @@ def openpile_sand_head(case: MonopileScourCase, lateral_load_kn: float, *, wall_
     load at the pile head, ``case.head_above_mudline_m`` above the mudline.
     Compare with ``monopile_scour_lateral.solve_head_load``; both use
     Euler-Bernoulli beams when ``element_type="EulerBernoulli"``. Every case
-    value is checked before the worker starts (finite, positive; phi in
-    (0, 90); head height nonnegative), so a missing k is refused rather than
-    replaced by openpile's own phi fit.
+    value openpile uses is checked before the worker starts (finite, positive;
+    phi in (0, 90); head height nonnegative), so a missing k is refused rather
+    than replaced by openpile's own phi fit. ``case.k0`` must equal
+    ``API_SAND_K0`` = 0.4, because openpile API_sand fixes K0 = 0.4; scour
+    must be 0. openpile itself then refuses phi outside [15, 45] degrees
+    (RuntimeError from the worker).
     """
     load = _positive("lateral_load_kn", lateral_load_kn)
     args = _sand_model_args(case, wall_m, coarseness, element_type)
@@ -463,9 +474,10 @@ def _sand_model_args(case: MonopileScourCase, wall_m: float, coarseness: float,
     head = _finite("head_above_mudline_m", case.head_above_mudline_m)
     if head < 0:
         raise ValueError("head_above_mudline_m must be finite and nonnegative")
-    phi = _positive("friction_angle_deg", case.friction_angle_deg)
-    if phi >= 90:
-        raise ValueError("friction_angle_deg must be in (0, 90) degrees")
+    phi = _friction_angle(case.friction_angle_deg)
+    # openpile API_sand has no K0 input (py_curves.api_sand fixes b = 0.4), so any other k0 is other soil.
+    if _finite("k0", case.k0) != API_SAND_K0:
+        raise ValueError(f"k0 must be {API_SAND_K0}: openpile API_sand fixes K0 = {API_SAND_K0}")
     top, bottom = round(head, 3), -round(_positive("embedded_length_m", case.embedded_length_m), 3)
     return {
         "diameter_m": diameter, "wall_m": wall, "top_m": top, "bottom_m": bottom,

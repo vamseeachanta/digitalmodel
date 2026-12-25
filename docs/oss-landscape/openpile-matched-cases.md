@@ -101,14 +101,24 @@ PISA paper tables, which were not reachable from the worker.
 
 ## Accepted inputs
 
-`openpile_sand_head` and `openpile_sand_springs` check every case value before
-the worker starts: diameter, embedded length, EI, gamma' and k must be finite
-and positive, phi in (0, 90) degrees, the head height above the mudline finite
-and nonnegative, scour 0 and the wall under D/2. A missing k is refused;
-openpile itself would replace it by its own phi fit (38,625.8 kN/m3 at
-phi = 39 deg, against the case's 33,930.9). Python and NumPy integers and
-floats are accepted; bool, NaN, inf, None, strings and NumPy values of any
-other dtype (np.timedelta64, np.datetime64) are refused with ValueError.
+`openpile_sand_head` and `openpile_sand_springs` check every case value
+openpile uses before the worker starts: diameter, embedded length, EI, gamma'
+and k must be finite and positive, phi in (0, 90) degrees, the head height
+above the mudline finite and nonnegative, scour 0 and the wall under D/2. The
+case's k0 must be exactly 0.4 (`API_SAND_K0`), because openpile `API_sand` has
+no K0 input and fixes K0 = 0.4; any other k0, or NaN or None, is refused
+rather than run as different soil. A missing k is refused; openpile itself
+would replace it by its own phi fit (38,625.8 kN/m3 at phi = 39 deg, against
+the case's 33,930.9). Python and NumPy integers and floats are accepted;
+bool, NaN, inf, None, strings and NumPy values of any other dtype
+(np.timedelta64, np.datetime64) are refused with ValueError. The mesh size and
+scour top width are not used: openpile meshes by `coarseness`, and the scour
+width matters only when scour is above 0. Inside (0, 90) degrees openpile
+1.0.3 itself accepts phi only in [15, 45]; outside that the worker fails and
+the adapter raises RuntimeError. `api_sand_curve_difference` checks phi the
+same way and sends it as a float. The clay and PISA adapters and
+`openpile_lateral_head` take plain Python floats; a NumPy scalar there stops
+with TypeError when the worker request is written.
 
 ## References
 

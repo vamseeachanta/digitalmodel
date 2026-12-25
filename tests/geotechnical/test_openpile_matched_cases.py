@@ -333,6 +333,7 @@ def test_openpile_sand_head_refuses_time_span_load_before_the_worker(tmp_path, m
     ("embedded_length_m", math.nan), ("embedded_length_m", 0.0), ("head_above_mudline_m", math.nan),
     ("head_above_mudline_m", None), ("head_above_mudline_m", -1.0), ("diameter_m", math.nan),
     ("friction_angle_deg", math.nan), ("friction_angle_deg", 90.0), ("friction_angle_deg", None),
+    ("k0", 0.5), ("k0", 1.0), ("k0", 0.0), ("k0", math.nan), ("k0", None), ("k0", "x"),
 ])
 def test_openpile_sand_case_values_checked_before_the_worker(tmp_path, monkeypatch, field, bad):
     from dataclasses import replace
@@ -343,6 +344,33 @@ def test_openpile_sand_case_values_checked_before_the_worker(tmp_path, monkeypat
         crosscheck.openpile_sand_head(case, 100.0, wall_m=0.04)
     with pytest.raises(ValueError, match=field):
         crosscheck.openpile_sand_springs(case, wall_m=0.04)
+    assert not log.exists()
+
+
+def test_api_sand_curve_difference_checks_phi_before_the_worker(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    args = dict(effective_unit_weight_kn_m3=10.0, depth_m=6.0, diameter_m=1.0, subgrade_modulus_kn_m3=16300.0)
+    for bad in (np.timedelta64(35, "ns"), math.nan, None, 90.0, 0.0, "35"):
+        with pytest.raises(ValueError, match="friction_angle_deg"):
+            crosscheck.api_sand_curve_difference(friction_angle_deg=bad, **args)
+    assert not log.exists()
+    with pytest.raises(RuntimeError):  # the fake reply is not a curve; phi reached the worker as a float
+        crosscheck.api_sand_curve_difference(friction_angle_deg=np.float32(35.0), **args)
+    sent = json.loads(log.read_text())["args"]["phi"]
+    assert type(sent) is float and sent == 35.0
+
+
+def test_openpile_sand_head_sends_no_k0_and_accepts_numpy_k0(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    np = pytest.importorskip("numpy")
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    crosscheck.openpile_sand_head(replace(SHEN_D3, k0=np.float64(0.4)), 100.0, wall_m=0.04)
+    assert "k0" not in json.loads(log.read_text())["args"]
+    log.unlink()
+    with pytest.raises(ValueError, match="k0"):  # float32(0.4) is 0.40000000596..., not 0.4
+        crosscheck.openpile_sand_head(replace(SHEN_D3, k0=np.float32(0.4)), 100.0, wall_m=0.04)
     assert not log.exists()
 
 
