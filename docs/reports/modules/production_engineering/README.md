@@ -21,7 +21,10 @@ checked against their rules, with fix F19 (invalid records are refused instead
 of reported clean). Revision H adds the model-to-test rate check
 (`gigo_detector.py`) worked by hand, with fixes F22 (invalid records are
 refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
-non-finite model rate is refused instead of reported unflagged).
+non-finite model rate is refused instead of reported unflagged). Revision I
+adds the reconciliation workflow (`reconciliation_workflow.py`) checked against
+its stage rules, with fix F27 (the choke and gas-lift nonlinearity flags get a
+recommendation instead of the closing "proceed" line).
 
 Rebuild from the repository root:
 

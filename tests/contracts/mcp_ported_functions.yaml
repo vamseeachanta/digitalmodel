@@ -216,3 +216,11 @@ functions:
     output: hazard_min
     expected: 30
     source: hand, 0.5 + 0.02 x 15 + 0.2 = 1 m/s east, 1800 m / (60 s/min x 1 m/s) = 30 min (#4702)
+
+  - path: digitalmodel.structural.stress.hole_stress_concentration.hole_stress_concentration
+    tool: hole_stress_concentration
+    tool_file: mcp-server/tools/hole-stress-concentration.js
+    parameters: [shape, semi_axis_a_mm, semi_axis_b_mm, load_angle_deg, remote_stress_mpa, plate_width_mm]
+    output: peak_stress_mpa
+    expected: 500.0
+    source: hand, ellipse a = 20 mm, b = 10 mm, load normal to the a-axis, Kt = 1 + 2 a / b = 5, 5 x 100 MPa = 500 MPa (Inglis 1913; aceengineer-website#550 golden case)

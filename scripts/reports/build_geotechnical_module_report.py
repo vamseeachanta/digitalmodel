@@ -15,7 +15,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/geotechnical"
 OUT = "docs/reports/modules/geotechnical"
-MODULES = ("pile_capacity", "piles", "pile_resistance", "gef_cpt", "ags4_cpt", "cpt")
+MODULES = ("pile_capacity", "piles", "pile_resistance", "gef_cpt", "ags4_cpt", "cpt", "pile_drivability")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -105,9 +105,25 @@ CHANGES = [{
         "and NOT_EVALUATED markers, YAML round trip through load_database). The "
         "checks found no defect."
     ),
+}, {
+    "revision": "I", "date": "2026-12-25",
+    "change": (
+        "Adds pile_drivability (Smith one-dimensional hammer-pile-soil model): API "
+        "inventory, a hand check of the uniform-rod discretisation (half end masses, "
+        "EA/dx springs), the time-step and settling bounds, a free rod in rigid "
+        "translation and the momentum and energy ledger of a ram striking a free pile. "
+        "Fix F23: a boolean was read as 1 (uniform_pile(True, ...) built a 1 m pile, "
+        "Hammer(True, ...) a 1 kg ram, True an initial velocity of 1 m/s). Fix F24: an "
+        "integer too large for a float raised OverflowError and a text value TypeError. "
+        "All are now refused with ValueError. Peak driving stress and blow count are "
+        "not compared with a published wave-equation result."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
+    f"{PACKAGE}/pile_drivability.py",
+    "tests/geotechnical/test_pile_drivability_inputs_7103.py",
+    "tests/geotechnical/test_pile_drivability.py",
     "scripts/reports/build_geotechnical_module_report.py",
     "tests/reporting/test_geotechnical_module_report.py",
     "tests/geotechnical/test_pile_capacity_inputs_7103.py",
@@ -121,6 +137,13 @@ SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
+    "pile_drivability.LumpedPile": ("Masses [kg] (N+1), spring stiffnesses [N/m], areas [m²] and lengths [m] (N each), head to toe.", "Frozen mesh; node depths, a time-step resolution bound 0.1 √(m/k) [s] and a settling dwell [s]; ValueError for a mismatched or nonphysical mesh, a boolean, text or overflowing value (F23, F24)."),
+    "pile_drivability.uniform_pile": ("L [m]; A [m²]; E [Pa]; ρ [kg/m³]; N segments (integer).", "LumpedPile: masses ρ A dx with halves at the ends, springs E A / dx, dx = L / N."),
+    "pile_drivability.Hammer": ("Ram mass [kg]; delivered energy [J]; cushion stiffness [N/m].", "Validated ram; impact speed √(2 E / m) at the start of simulate."),
+    "pile_drivability.SoilResistance": ("R_u [N]; quake [m], required when R_u > 0; Smith damping [s/m].", "Validated Smith soil element; stiffness R_u / quake [N/m]; no default quake."),
+    "pile_drivability.EnergyBalance": ("-", "Kinetic, pile, cushion and soil elastic energy, plastic and damping work and the residual [J] at one time."),
+    "pile_drivability.BlowResult": ("-", "Time, displacement, velocity, segment stress [Pa], ram and cushion histories, energy ledger, stress envelopes, plastic set, settled flag, permanent set [m] and blows/m or None, Smith set estimate."),
+    "pile_drivability.simulate": ("LumpedPile; time step and duration [s]; optional Hammer, shaft SoilResistance per segment, toe SoilResistance, initial displacement [m] and velocity [m/s] per node, settling speed [m/s].", "BlowResult for one blow; ValueError when the step exceeds the resolution bound or an input is invalid; RuntimeError when a nonlinear step does not converge."),
     "pile_capacity.PileCapacityResult": ("-", "Total, shaft and tip capacity [kN], alpha and unit friction [kPa] of the tip layer, standard and tip basis."),
     "pile_capacity.alpha_method_capacity": ("D [m]; L [m]; Su [kPa]; sigma_v' [kPa]; Nc; wall [m] or tip condition.", "PileCapacityResult for one uniform clay layer."),
     "pile_capacity.alpha_method_capacity_multilayer": ("D [m]; layers (thickness [m], Su [kPa], sigma_v' [kPa]) top to bottom; Nc; wall [m] or tip condition.", "PileCapacityResult; shaft summed over layers, tip from the last layer."),
@@ -242,6 +265,14 @@ INPUTS = {
     # Revision G: caller cone factor and one synthetic clean-sand point.
     "cpt_nkt": 15.0,
     "cpt_clean_sand_point": {"qtn": 100.0, "ic": 1.5},
+    # Revision I: a synthetic steel rod and ram for pile_drivability [H]; not a project pile or hammer.
+    "drivability": {
+        "pile": {"length_m": 10.0, "area_m2": 0.01, "youngs_modulus_pa": 2.0e11,
+                 "density_kg_m3": 7850.0, "segments": 4},
+        "free_rod": {"velocity_m_s": 1.0, "time_step_s": 2.0e-5, "duration_s": 1.0e-3},
+        "hammer": {"mass_kg": 2000.0, "energy_j": 1.0e4, "cushion_stiffness_n_m": 1.0e9,
+                   "time_step_s": 2.0e-5, "duration_s": 2.0e-3},
+    },
     # Revision H: synthetic drainage inputs and bands; not a published calibration.
     "cpt_drainage": {
         "rate_m_s": 0.02, "diameter_m": 0.0357, "basis": "vertical",
@@ -348,6 +379,7 @@ def calculate():
         "cpt_normalise": cpt_normalise(i),
         "cpt_strength": cpt_strength(i),
         "cpt_drainage": cpt_drainage(i),
+        "drivability": drivability(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -435,6 +467,50 @@ def cpt_correct(i):
         "rows": [vars(r) for r in rows],
         "f20_infinite_u2": _refusal(lambda: cpt.CPTData(
             [1.0], [1.0], [0.01], area_ratio=0.8, pressure_unit="MPa", u2=[math.inf])),
+    }
+
+
+def drivability(i):
+    """Revision I: discretisation, free-rod translation and the impact ledger."""
+    from digitalmodel.geotechnical import pile_drivability as pd
+
+    d = i["drivability"]
+    p, fr, h = d["pile"], d["free_rod"], d["hammer"]
+    pile = pd.uniform_pile(p["length_m"], p["area_m2"], p["youngs_modulus_pa"],
+                           p["density_kg_m3"], p["segments"])
+    nodes = len(pile.masses_kg)
+    free = pd.simulate(pile, time_step_s=fr["time_step_s"], duration_s=fr["duration_s"],
+                       initial_velocity_m_s=[fr["velocity_m_s"]] * nodes)
+    hammer = pd.Hammer(h["mass_kg"], h["energy_j"], h["cushion_stiffness_n_m"])
+    blow = pd.simulate(pile, time_step_s=h["time_step_s"], duration_s=h["duration_s"], hammer=hammer)
+    end_momentum = math.fsum([h["mass_kg"] * blow.hammer_velocity_m_s[-1]] + [
+        m * v for m, v in zip(pile.masses_kg, blow.velocity_m_s[-1])])
+    refusals = {
+        "pile length True (F23)": _refusal(lambda: pd.uniform_pile(
+            True, p["area_m2"], p["youngs_modulus_pa"], p["density_kg_m3"], p["segments"])),
+        "hammer mass True (F23)": _refusal(lambda: pd.Hammer(True, h["energy_j"], h["cushion_stiffness_n_m"])),
+        "pile length 10**400 (F24)": _refusal(lambda: pd.uniform_pile(
+            10**400, p["area_m2"], p["youngs_modulus_pa"], p["density_kg_m3"], p["segments"])),
+        "pile length '10' (F24)": _refusal(lambda: pd.uniform_pile(
+            "10", p["area_m2"], p["youngs_modulus_pa"], p["density_kg_m3"], p["segments"])),
+    }
+    return {
+        "inputs": d,
+        "pile": {"masses_kg": list(pile.masses_kg), "stiffnesses_n_m": list(pile.stiffnesses_n_m),
+                 "recommended_time_step_s": pile.recommended_time_step_s,
+                 "settling_window_s": pile.settling_window_s},
+        "free_rod": {"final_displacement_m": list(free.displacement_m[-1]),
+                     "max_abs_stress_pa": max(abs(x) for row in free.stress_pa for x in row),
+                     "kinetic_j": free.energy[-1].kinetic_j,
+                     "max_abs_residual_j": max(abs(e.residual_j) for e in free.energy)},
+        "impact": {"ram_velocity_m_s": blow.hammer_velocity_m_s[0],
+                   "initial_energy_j": blow.initial_energy_j,
+                   "momentum_end_kg_m_s": end_momentum,
+                   "max_abs_residual_j": max(abs(e.residual_j) for e in blow.energy),
+                   "peak_cushion_force_n": max(blow.cushion_force_n),
+                   "max_compressive_stress_pa": list(blow.max_compressive_stress_pa),
+                   "settled": blow.settled, "permanent_set_m": blow.permanent_set_m},
+        "refusals": refusals,
     }
 
 
@@ -619,6 +695,25 @@ def render(data):
     nc = data["cpt_normalise"]
     cs_ = data["cpt_strength"]
     dh = data["cpt_drainage"]
+    dv = data["drivability"]
+    dvp, dvf, dvi, dvin = dv["pile"], dv["free_rod"], dv["impact"], dv["inputs"]
+    drive_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in (
+            ("Node masses [kg]", ", ".join(f"{x:.3f}" for x in dvp["masses_kg"])),
+            ("Spring stiffness [N/m]", f"{dvp['stiffnesses_n_m'][0]:.6g} (each of 4)"),
+            ("Time-step bound [s]", f"{dvp['recommended_time_step_s']:.6e}"),
+            ("Settling dwell [s]", f"{dvp['settling_window_s']:.6e}"),
+            ("Free rod: toe displacement at 1 ms [m]", f"{dvf['final_displacement_m'][-1]:.9f}"),
+            ("Free rod: largest |stress| [Pa]", f"{dvf['max_abs_stress_pa']:g}"),
+            ("Free rod: kinetic energy [J]", f"{dvf['kinetic_j']:.3f}"),
+            ("Impact: ram speed [m/s]", f"{dvi['ram_velocity_m_s']:.6f}"),
+            ("Impact: momentum at 2 ms [kg m/s]", f"{dvi['momentum_end_kg_m_s']:.6f}"),
+            ("Impact: largest |energy residual| [J]", f"{dvi['max_abs_residual_j']:.3e}"),
+            ("Impact: peak cushion force [N]", f"{dvi['peak_cushion_force_n']:.6e}"),
+            ("Impact: peak compressive stress, head segment [MPa]", f"{dvi['max_compressive_stress_pa'][0] / 1e6:.3f}"),
+            ("Impact: settled", "no (no soil, so no permanent set)" if not dvi["settled"] else "yes")))
+    drive_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in dv["refusals"].items())
     dx = dh["export"]
     drain_rows = "".join(
         f"<tr><td>{r['depth_m']:g}</td><td>{r['consolidation_coefficient_m2_s']:g}</td>"
@@ -754,7 +849,8 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>&psi; = S<sub>u</sub> / &sigma;'<sub>v</sub>; &alpha; as in Table 2; f = &alpha; S<sub>u</sub>; shaft Q<sub>f</sub> = &pi; D &Sigma; f<sub>i</sub> t<sub>i</sub>; tip Q<sub>p</sub> = N<sub>c</sub> S<sub>u,tip</sub> &pi; D&sup2; / 4 for a closed or plugged tip. An open-ended pile with a stated wall takes the lesser of Q<sub>p</sub> and the unplugged value Q<sub>p</sub> (1 - r&sup2;) + Q<sub>f</sub> r, r = 1 - 2 t<sub>w</sub> / D. Q = Q<sub>f</sub> + Q<sub>p</sub> [S]. In sand (<code>piles</code>), f = min(&beta; &sigma;'<sub>v</sub>, f<sub>lim</sub>) and q = min(N<sub>q</sub> &sigma;'<sub>v</sub>, q<sub>lim</sub>) with the Table 1 values; <code>axial_capacity</code> sums the shaft over clay and sand layers and takes the tip from the last layer through <code>tip_resistance</code> [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code> and <code>cpt</code>.</p>
+<p class="caption">Table 3. Module-level public names of <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code> and <code>pile_drivability</code>.</p>
+<p><b>Pile drivability (revision I).</b> <code>pile_drivability</code> is a Smith lumped-mass model of one hammer blow, with FHWA GEC 12, Volume II, Section 12.3 named as its physical basis in the module docstring; that document was not re-opened for this report. <code>uniform_pile</code> divides a rod of length L into N springs of stiffness E A / dx, dx = L / N, joining N + 1 masses ρ A dx with half masses at the head and toe. The ram starts at √(2 E<sub>h</sub> / m<sub>h</sub>) on an elastic cushion that carries compression only. Each shaft segment and the toe carry an elastic-plastic Smith element (stiffness R<sub>u</sub> / quake, damping J) with no default quake. The time step must not exceed 0.1 √(m / k) over the pile springs, the cushion and each soil element. Each step solves the midpoint momentum balance by Newton iteration, and the energy ledger (kinetic, elastic, plastic and damping work) is evaluated separately from the motion, so its residual measures the scheme [S].</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Single layer: &psi; = 50 / 100 = 0.5; &alpha; = 0.5 &times; 0.5<sup>-0.5</sup> = 0.5 &times; 1.414214 = {s['alpha']:.5f}; f = 0.707107 &times; 50 = {s['unit_skin_friction_kpa']:.3f} kPa. Shaft &pi; &times; 1.0 &times; 20 &times; 35.355 = {s['skin_friction_kn']:.3f} kN; tip 9 &times; 50 &times; &pi; / 4 = {s['end_bearing_kn']:.3f} kN; Q = {s['total_capacity_kn']:.3f} kN [H].</p>
 <p>Open-ended with a 0.025 m wall: r = 0.95; unplugged 353.429 &times; (1 - 0.9025) + 2,221.441 &times; 0.95 = 2,144.829 kN, which exceeds the plugged 353.429 kN, so the tip is {esc(wl['tip_condition'])} and Q = {wl['total_capacity_kn']:.3f} kN [H].</p>
@@ -799,8 +895,15 @@ nav a {{ margin-right: 1em; }}
 <p>Per point the export holds 5 measured inputs, 3 stresses, 4 corrected values, 6 normalisation values, 8 drainage values, the drainage-corrected resistance (always NOT_EVALUATED), S<sub>u</sub>, D<sub>r</sub> and &phi;': 30 rows, so 90 for the three points. q<sub>t</sub> at 5 m is 1,000 + 200 (1 - 0.8) = 1,040 kPa; S<sub>u</sub> is the revision G value [H, S].</p>
 <table><thead><tr><th>Export check</th><th>Value from the API</th></tr></thead><tbody>{export_rows}</tbody></table>
 <p class="caption">Table 4j. <code>to_database_rows</code> on the three points with the revision H drainage checks and the revision G estimates.</p>
+<h3>Pile drivability (revision I)</h3>
+<p>Synthetic steel rod: L 10 m, A 0.01 m², E 2.0 × 10<sup>11</sup> Pa, ρ 7850 kg/m³, N 4. dx = 10 / 4 = 2.5 m; mass 7850 × 0.01 × 2.5 = 196.25 kg, so the nodes carry 98.125, 196.25, 196.25, 196.25 and 98.125 kg (785 kg in all); k = 2.0 × 10<sup>11</sup> × 0.01 / 2.5 = 8.0 × 10<sup>8</sup> N/m. The time-step bound is 0.1 √(98.125 / 8.0 × 10<sup>8</sup>) = {dvp['recommended_time_step_s']:.6e} s; the settling dwell is 2 Σ √((m<sub>i</sub> + m<sub>i+1</sub>) / k) = 2 (2 √(294.375 / 8.0 × 10<sup>8</sup>) + 2 √(392.5 / 8.0 × 10<sup>8</sup>)) = {dvp['settling_window_s']:.6e} s [H].</p>
+<p>Free rod at 1 m/s at every node for 1 ms at 2 × 10<sup>-5</sup> s steps, no hammer and no soil: the springs stay unstretched, so every node moves 1 × 10<sup>-3</sup> m, every stress is 0 and the kinetic energy is 0.5 × 785 × 1² = {dvf['kinetic_j']:.3f} J. Ram on the free pile: m<sub>h</sub> 2000 kg, E<sub>h</sub> 10 kJ, cushion 1.0 × 10<sup>9</sup> N/m, 2 ms at 2 × 10<sup>-5</sup> s. The ram speed is √(2 × 10 000 / 2000) = √10 = {dvi['ram_velocity_m_s']:.6f} m/s and the initial energy is 10 000 J. With no soil, no external force acts, so the momentum stays 2000 × √10 = {2000 * math.sqrt(10):.6f} kg m/s; the API gives {dvi['momentum_end_kg_m_s']:.6f} kg m/s, and the largest ledger residual is {dvi['max_abs_residual_j']:.3e} J, at most 10<sup>-9</sup> of the input energy [H, S]. The peak cushion force and head stress in Table 4k come from the API and are not compared with a published wave-equation result.</p>
+<table><thead><tr><th>Check</th><th>Value from the API</th></tr></thead><tbody>{drive_rows}</tbody></table>
+<p class="caption">Table 4k. <code>uniform_pile</code> and <code>simulate</code> on the synthetic rod.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{drive_refusal_rows}</tbody></table>
+<p class="caption">Table 4l. <code>pile_drivability</code> refusals (F23 and F24).</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
+<p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>&psi; = S<sub>u</sub>/&sigma;'<sub>v</sub> [-]</th><th>&alpha; [-]</th><th>f [kPa]</th><th>Shaft [kN]</th><th>Q [kN]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Single-layer capacity of the 1.0 m, 20 m pile against &psi; at &sigma;'<sub>v</sub> 100 kPa.</p>
@@ -832,11 +935,14 @@ nav a {{ margin-right: 1em; }}
 <li><b>F20, fixed.</b> Fixed by #7519: <code>CPTData</code> reported an infinite u<sub>2</sub> as <code>u2 must be finite and &gt;= None</code>; the refusal was right and the message wrong. Now: <code>{esc(cc['f20_infinite_u2'])}</code> [S, T].</li>
 <li><b>F22, fixed (revision G).</b> <code>sand_state</code> read I<sub>c</sub> only in the comparison <code>ic &gt;= 1.6</code>. A NaN compares False, so an EVALUATED <code>NormalisedCPT</code> with Q<sub>tn</sub> 100 and an unknown I<sub>c</sub> returned D<sub>r</sub> = 0.535 as EVALUATED, outside the I<sub>c</sub> &lt; 1.6 condition of the equation. The record is a public dataclass, so a caller can build it directly. Now: <code>{esc(cs_['f22_nan_ic'])}</code> [S, T].</li>
 <li><b>Correlation limits.</b> S<sub>u</sub>, D<sub>r</sub> and &phi;' are simplified correlations. The cone factor, the drained or undrained basis and the seven sand conditions are caller assertions; none is established from the CPT here, and no calibration against laboratory or site data is made [S].</li>
+<li><b>F23, fixed (revision I).</b> <code>pile_drivability</code> checked inputs with <code>math.isfinite</code> and a sign test only, and both accept a boolean. <code>uniform_pile(True, ...)</code> built a 1 m pile, <code>Hammer(True, ...)</code> a 1 kg ram, <code>SoilResistance(True, ...)</code> 1 N of resistance, and <code>simulate</code> took True as 1 m/s at every node. A boolean is now refused with ValueError (Table 4l) [S, T].</li>
+<li><b>F24, fixed (revision I).</b> The same checks raised OverflowError for an integer too large for a float (10**400) and TypeError for a text value, where the module promises ValueError for nonphysical inputs. Both are now ValueError [S, T].</li>
+<li><b>Drivability limits.</b> One blow on a lumped rod. Peak driving stress, blow count and set are not compared here with a published wave-equation or dynamic-monitoring result; resistance to driving is a caller input, not derived from static capacity [S].</li>
 <li><b>F21, open.</b> <code>read_gef_cpt</code> and <code>read_ags4_cpt</code> need the optional pygef and python-ags4 packages and are not run here; the reader functions they call are [S].</li>
 <li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code> and <code>cpt</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with the modules after <code>cpt</code> in item 3 of the issue list. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I. A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -859,17 +965,21 @@ CPT corrections and stress normalisation of `cpt`, in
 `{PACKAGE}`. It works a single-layer and a three-layer clay pile, a clay over
 sand profile and the rigid-pile resistance components by hand, checks the
 readers' unit conversion on synthetic soundings, and sweeps Su/sigma_v' in
-clay and sigma_v' in dense sand. It records eleven fixed defects (a negative
+clay and sigma_v' in dense sand. It records thirteen fixed defects (a negative
 diameter and a negative layer thickness were accepted; `tip_resistance`
 accepted a negative diameter or bearing and a NaN shaft friction;
 `pile_resistance` raised OverflowError for a huge integer and AttributeError
 for plain tuples, and returned inf for overflowing inputs; the CPT readers
 accepted a boolean cell and a boolean area ratio, raised TypeError for a text
 cell and OverflowError for a huge integer; an infinite u2 gave a wrong
-message; `sand_state` evaluated Dr for a NaN Ic) and eleven open findings.
+message; `sand_state` evaluated Dr for a NaN Ic; `pile_drivability` read a
+boolean as 1 and raised OverflowError or TypeError for a huge integer or text)
+and eleven open findings.
 Revision G works `undrained_strength` and `sand_state`. Revision H works the
-drainage screen and `to_database_rows`. The other geotechnical modules are not
-worked yet.
+drainage screen and `to_database_rows`. Revision `I` works `pile_drivability`
+(discretisation, free rod, impact momentum and energy ledger) and fixes F23
+(a boolean was read as 1) and F24 (OverflowError and TypeError instead of
+ValueError). The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 
