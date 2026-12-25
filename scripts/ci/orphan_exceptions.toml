@@ -23,6 +23,7 @@ paths = [
     "tests/riser_database/test_flexible_riser_pliant_wave_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_wave_detailed_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_s_7291.py",
+    "tests/riser_database/test_flexible_riser_pliant_tether_domain_7462.py",
     "tests/riser_database/test_flexible_riser_steep_s_7291.py",
     "tests/riser_database/test_flexible_riser_steep_s_west_7291.py",
     "tests/riser_database/test_hybrid_riser_tower_cases_7295.py",
