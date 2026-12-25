@@ -8,6 +8,37 @@
       30.0,
       16.0
     ],
+    "liquid": {
+      "branch_diameter_m": 0.02,
+      "branch_k": [
+        2.0,
+        4.0,
+        8.0
+      ],
+      "branch_length_m": 2.0,
+      "cp_j_kgk": 4180.0,
+      "density_kg_m3": 1000.0,
+      "facility_in_c": 24.0,
+      "facility_rise_k": 8.0,
+      "friction_factor": 0.03,
+      "heat_w": 40000.0,
+      "pump_efficiency": 0.5,
+      "return_c": 40.0,
+      "supply_c": 30.0,
+      "sweep_facility_in_c": [
+        20.0,
+        22.0,
+        24.0,
+        26.0,
+        28.0
+      ],
+      "sweep_k3": [
+        4.0,
+        8.0,
+        16.0,
+        32.0
+      ]
+    },
     "liquid_sweep": [
       0.0,
       0.25,
@@ -62,6 +93,97 @@
       "supply_ratio": 1.1
     },
     "sweep_rack_kw": 100.0
+  },
+  "liquid": {
+    "cdu": {
+      "approach_k": 6.0,
+      "lmtd_k": 6.952118993564414,
+      "ua_w_k": 5753.641449035618
+    },
+    "cdu_sweep": [
+      {
+        "approach_k": 10.0,
+        "cold_in_c": 20.0,
+        "lmtd_k": 10.969629895494155,
+        "ua_w_k": 3646.4311358790924
+      },
+      {
+        "approach_k": 8.0,
+        "cold_in_c": 22.0,
+        "lmtd_k": 8.962840235449098,
+        "ua_w_k": 4462.871026284196
+      },
+      {
+        "approach_k": 6.0,
+        "cold_in_c": 24.0,
+        "lmtd_k": 6.952118993564414,
+        "ua_w_k": 5753.641449035618
+      },
+      {
+        "approach_k": 4.0,
+        "cold_in_c": 26.0,
+        "lmtd_k": 4.932606924752863,
+        "ua_w_k": 8109.302162163288
+      },
+      {
+        "approach_k": 2.0,
+        "cold_in_c": 28.0,
+        "lmtd_k": 2.8853900817779268,
+        "ua_w_k": 13862.943611198907
+      }
+    ],
+    "coolant": {
+      "mass_flow_kg_s": 0.9569377990430622,
+      "volume_flow_lpm": 57.41626794258374,
+      "volume_flow_m3_s": 0.0009569377990430622
+    },
+    "f10_pump_overflow": "ValueError: hydraulic power is not finite (inf) for these finite inputs",
+    "k_sweep": [
+      {
+        "head_loss_m": 0.3268005932112709,
+        "imbalance_ratio": 1.1832159566199234,
+        "k3": 4.0,
+        "max_deviation": 0.11511374604597695
+      },
+      {
+        "head_loss_m": 0.3726563925166781,
+        "imbalance_ratio": 1.4832396974191329,
+        "k3": 8.0,
+        "max_deviation": 0.19717534998841224
+      },
+      {
+        "head_loss_m": 0.4253501330418211,
+        "imbalance_ratio": 1.949358868961793,
+        "k3": 16.0,
+        "max_deviation": 0.34738171222074415
+      },
+      {
+        "head_loss_m": 0.47858787586047075,
+        "imbalance_ratio": 2.6457513110645916,
+        "k3": 32.0,
+        "max_deviation": 0.4899537281207032
+      }
+    ],
+    "parallel_flow": "ValueError: terminal temperature differences must be positive, got 16.0 K and -2.0 K (a zero difference needs infinite area)",
+    "pump": {
+      "hydraulic_power_w": 3.497139532702087,
+      "shaft_power_w": 6.994279065404174
+    },
+    "resistances_s2_m5": [
+      2582971.341955147,
+      3616159.878737206,
+      5682536.952301324
+    ],
+    "split": {
+      "branch_flows_m3_s": [
+        0.0003798345744701144,
+        0.00032101880670641267,
+        0.00025608441786653517
+      ],
+      "head_loss_m": 0.3726563925166781,
+      "imbalance_ratio": 1.4832396974191329,
+      "max_deviation": 0.19717534998841224
+    }
   },
   "liquid_sweep": [
     {

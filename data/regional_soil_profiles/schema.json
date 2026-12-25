@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Regional soil profiles from the geotechnical database",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "description", "regions", "profiles"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "regional_soil_profiles"},
+    "description": {"type": "string", "minLength": 1},
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "not_established"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "label": {"type": "string", "minLength": 1},
+          "not_established": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "region", "soil_type", "sites", "description", "parameters", "not_established"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "region": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "soil_type": {"enum": ["clay", "sand"]},
+          "sites": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "description": {"type": "string", "minLength": 1},
+          "parameters": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"enum": [
+              "total_unit_weight_kn_m3", "su_triaxial_compression_kpa", "su_ratio_triaxial_compression",
+              "su_mudline_kpa", "su_gradient_kpa_per_m", "constant_volume_friction_angle_deg",
+              "peak_friction_angle_deg", "critical_state_friction_angle_deg", "cone_factor_nkt",
+              "t_bar_factor", "plasticity_index_percent", "plastic_limit_percent",
+              "liquid_limit_percent", "relative_density_percent"]},
+            "additionalProperties": {"type": "string", "pattern": "^P[0-9]{2}$"}
+          },
+          "not_established": {
+            "type": "object",
+            "additionalProperties": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}

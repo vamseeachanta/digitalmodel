@@ -1,0 +1,1 @@
+- ANSYS cylinder diagnostic: two initial rows for one PID now give `AMBIGUOUS_INITIAL` in the refusal-only parent identity capture instead of keeping the last row, malformed row containers refuse before any sampling, and licence query text with a lone carriage return refuses by name; LF, CRLF and BOM spellings give one record (#2129).

@@ -23,6 +23,7 @@ from fractions import Fraction
 from digitalmodel.common import validate
 from digitalmodel.drilling_riser.model_appendix_lumped import (
     LumpedBodySnapshot, lumped_body_table)
+from digitalmodel.drilling_riser.model_appendix_refinement import refinement_screen
 
 
 MORISON_SOURCE = (
@@ -438,6 +439,7 @@ def build_appendix(
     screening_limits: Mapping[str, float] | None = None,
     design_basis: Mapping[str, Mapping[str, Mapping[str, float | str | None]]] | None = None,
     lumped_bodies: Sequence[LumpedBodySnapshot] | None = None,
+    discretisation_rules: Mapping[str, object] | None = None,
 ) -> dict:
     """Return C.1-C.3, C.5, optional C.6 and Figure C-1 data as strict JSON.
 
@@ -457,6 +459,11 @@ def build_appendix(
 
     Optional lumped_bodies adds C.3 "lumped_bodies" rows (see
     model_appendix_lumped.LumpedBodySnapshot); None omits them.
+
+    Optional discretisation_rules adds C.5 "refinement": caller-stated target
+    segment lengths per component_id and a maximum adjacent segment-length
+    step factor, with their source (see model_appendix_refinement); None
+    omits them.
     """
     limits = dict(screening_limits or {})
     _validate_inputs(model_bytes, water_density_kg_m3, water_density_source, limits)
@@ -468,6 +475,9 @@ def build_appendix(
     transitions = [_transition(a, b, limits) for a, b in zip(merged, merged[1:])]
     tables = _tables(sections, transitions, loading, digest)
     tables["C.5"] = _discretisation_table(sections, digest)
+    if discretisation_rules is not None:
+        tables["C.5"]["refinement"] = refinement_screen(
+            tables["C.5"]["rows"], discretisation_rules, digest)
     if lumped_bodies is not None:
         tables["C.3"]["lumped_bodies"] = lumped_body_table(
             lumped_bodies, digest, water_density_kg_m3,
@@ -487,7 +497,8 @@ def build_appendix(
             "Axial loading, non-circular or partially submerged components",
             *(["Lumped bodies (C.3)"] if lumped_bodies is None else []),
             "Special components (C.4)",
-            "Target-segment rules (C.5 uses supplied segment lengths)",
+            *(["Target-segment rules (C.5 uses supplied segment lengths)"]
+              if discretisation_rules is None else []),
             *(["Shared model-to-basis reconciliation (C.6)"]
               if design_basis is None else []),
             "Step-profile figure rendering (Figure C-1 data are returned)",

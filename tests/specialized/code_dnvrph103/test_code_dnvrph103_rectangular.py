@@ -106,6 +106,14 @@ def test_translational_results_match_independent_recomputation(cfg):
             * (1 + math.sqrt((1 - lam**2) / (2 * (1 + lam**2))))
         )
         assert translational["added_mass"][axis] == pytest.approx(added, rel=1e-12)
+        # The qualification API reports the same finite-height factor.
+        uncorrected = (
+            _interp(look_up["plate"]["added_mass"], b_over_a)
+            * math.pi / 4 * rho * a**2 * b
+        )
+        assert translational["added_mass"][axis] / uncorrected == pytest.approx(
+            record["heave_correction_factor"], rel=1e-12
+        )
         assert translational["ca"][axis] == pytest.approx(
             added / (rho * volume), rel=1e-12
         )
