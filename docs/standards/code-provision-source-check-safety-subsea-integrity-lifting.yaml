@@ -29,6 +29,7 @@
 #              document, or documents of one publisher, count as one origin.
 #              A source's origin is its ``origin`` key, else the first word of
 #              its publisher (DNV and DNV GL Software are both DNV).
+#              A manufacturer source (weak) is not counted as an origin.
 #              Where the code states only a standard name, ``confirmed_scope``
 #              says what was established (for example the current edition)
 #   issue      a public source disagrees with the value, clause, edition or
@@ -54,7 +55,7 @@ meta:
   observed_on: "2026-12-23"
   scope: safety and seismic, subsea, asset integrity and RBI, lifting
   part: 6
-  counts: {provisions: 21, confirmed: 8, issue: 2, assumed: 11}
+  counts: {provisions: 21, confirmed: 7, issue: 2, assumed: 12}
 
 provisions:
   # ------------------------------------------------------------ safety: NORSOK S-DP-001 Rev. 2 (1996)
@@ -233,18 +234,17 @@ provisions:
   # ------------------------------------------------------------ lifting
   - id: lifting.padeye.design_load_factors
     file: [src/digitalmodel/lifting_lug/padeye_checks.py, src/digitalmodel/lifting_lug/docs/agent-pack.md]
-    provision: "api17d_padeye_design_load: single lift point 5 W LAF g; 2 to 4 points 3 W LAF g / ((n - 1) cos alpha), 'the DNV 2.7-1 form'; 'laf must be finite and at least 1: 1 gives the rule, above 1 is a workbook margin not checked against an edition'"
-    verdict: confirmed
-    confirmed_scope: "the 3Rg and 5Rg factors and the (n - 1) cos alpha form for 2 to 4 pad eyes, which the code gives at LAF 1; the code names no edition or clause; an LAF above 1 is a workbook margin on top of the rule and is not checked"
-    finding: "The factors are confirmed as a complete design force: 3Rg over (n - 1) pad eyes for 2 to 4 pad eyes, and 5Rg for a single pad eye, R the rating (maximum gross mass). No source applies an LAF on top. The code now refuses an LAF below 1 (#6485, which closed #6193), so LAF 1 gives the rule and an LAF above 1 only adds margin. Before #6485 the code accepted an LAF between 0 and 1 and cited 'sec. 4.2.3', which in the 2006 edition is the lifting load on the primary structure (2.5Rg); the current code cites no clause. The two sources are of different publishers, but both descend from DNV 2.7-1 and MSC/Circ.860."
+    provision: "module docstring: lift-point load rules of 'DNV 2.7-1 (offshore containers, June 2013, sec. 4.2.3 and 8)'; api17d_padeye_design_load: single lift point 5 W LAF g; 2 to 4 points 3 W LAF g / ((n - 1) cos alpha), 'the DNV 2.7-1 form'; 'laf must be finite and at least 1: 1 gives the rule, above 1 is a workbook margin not checked against an edition'"
+    verdict: assumed
+    finding: "Part of the rule is established, not all of it. The 3Rg/((n - 1) cos alpha) form for 2 to 4 pad eyes has two origins: ABS 2-3/2.4.1 and UGM Eq. (2), which cites DNV 2.7-1 (2013). The 5Rg for a single pad eye, which the code returns for one lift point, has one source only: ABS, which allows a single pad eye only 'with special consideration'; UGM gives no 5Rg. The code's locator, 2013 sec. 4.2.3, is not confirmed: the only public reading of 4.2.3 (SkyCiv, 2006 edition) is the 2.5Rg lifting load on the primary structure, which UGM also gives as Eq. (1), not a pad-eye rule. A value confirmed without its clause stays assumed, so the row is assumed. The code refuses an LAF below 1 since #6485 (which closed #6193), so LAF 1 gives the rule and an LAF above 1 only adds margin; no source applies an LAF on top. Before #6485 the function docstring also cited 'sec. 4.2.3' and an LAF between 0 and 1 was accepted; #6485 left the module docstring's 'sec. 4.2.3 and 8' in place."
     checks:
       - {what: "single pad eye, R 10 t, 5Rg (N)", expr: "5*10000*9.80665", value: 490332.5}
       - {what: "four pad eyes, R 10 t, 30 deg, 3Rg/((n-1) cos alpha) (N)", expr: "3*10000*9.80665/(3*sqrt(3)/2)", value: 113237.44}
       - {what: "two pad eyes, R 10 t, 0 deg, 3Rg/((n-1) cos alpha) at LAF 1, the least the code accepts (N)", expr: "3*10000*9.80665/((2-1)*1)", value: 294199.5}
     sources:
-      - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "Ch. 2 Sec. 3 2.4.1, printed pp. 37-38; R in 2-3/2.1.1, p. 35", value: "3Rg over (n-1) pad eyes, 2 <= n <= 4; single pad eye 5Rg; slings at most 45 deg", kind: publisher}
-      - {title: "Analisa perbandingan kekuatan profil padeye berdasarkan desain standar DNV dan BS-EN, J. Mechanical Design and Testing 3(2):103-117", publisher: "Universitas Gadjah Mada", year: 2021, url: "https://journal.ugm.ac.id/jmdt/article/download/60379/32255", locator: "p. 107, Eq. (2), citing DNV 2.7-1 (2013)", value: "F = 3Rg/((n-1) cos v); primary structure 2.5Rg (Eq. 1)", kind: peer-reviewed}
-      - {title: "Sample DNV 2.7-1 design report", publisher: SkyCiv, year: 2017, url: "https://skyciv.com/media/sample-reports/SkyCiv-Sample-DNV-2-7-1-Design-Report-Example-Standalone.pdf", locator: "pp. 4-5 (DNV 2.7-1, 2006)", value: "4.2.3 = lifting loads on the structure (2.5Rg)", kind: manufacturer}
+      - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "Ch. 2 Sec. 3 2.4.1, printed pp. 37-38; R in 2-3/2.1.1, p. 35", value: "3Rg over (n-1) pad eyes, 2 <= n <= 4; single pad eye 5Rg with special consideration (slings at most 45 deg is 3-3/1.1, printed p. 55)", kind: publisher}
+      - {title: "Analisa perbandingan kekuatan profil padeye berdasarkan desain standar DNV dan BS-EN, J. Mechanical Design and Testing 3(2):103-117", publisher: "Universitas Gadjah Mada", year: 2021, url: "https://journal.ugm.ac.id/jmdt/article/download/60379/32255", locator: "p. 107, Eq. (2), citing DNV 2.7-1 (2013)", value: "F = 3Rg/((n-1) cos v); primary structure 2.5Rg (Eq. 1); no 5Rg or single pad eye in its 15 pages", kind: peer-reviewed}
+      - {title: "Sample DNV 2.7-1 design report", publisher: SkyCiv, year: 2017, url: "https://skyciv.com/media/sample-reports/SkyCiv-Sample-DNV-2-7-1-Design-Report-Example-Standalone.pdf", locator: "pp. 4-5 (DNV 2.7-1, 2006)", value: "4.2.3 = lifting loads on the structure (2.5Rg), not a pad-eye rule; 2013 numbering not shown", kind: manufacturer}
     tried: "DNV 2.7-1 2006 and 2013 not in DNV's public archive; DNVGL-ST-E271 2017 and 2021 download form 404, 2023 and 2024 PDFs rejected; copies on sharing sites skipped (the only place the single-pad-eye 5Rg showed for DNV itself)"
   - id: lifting.api17d.hole_limits
     file: [src/digitalmodel/lifting_lug/padeye_checks.py, src/digitalmodel/lifting_lug/docs/agent-pack.md]

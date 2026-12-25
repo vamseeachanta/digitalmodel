@@ -171,6 +171,12 @@ def origins(sources) -> set[str]:
     return {origin(s) for s in sources}
 
 
+def counted_origins(sources) -> set[str]:
+    """Origins that count towards a confirmed verdict: a manufacturer source
+    (kind ``manufacturer``, weak) supports a row but is not counted."""
+    return origins(s for s in sources if s.get("kind") != "manufacturer")
+
+
 @pytest.fixture(scope="module")
 def audit():
     return load_exact(AUDIT.read_text(encoding="utf-8"))
@@ -201,7 +207,23 @@ def test_issue_rows_name_an_issue_and_others_do_not(audit):
 def test_confirmed_rows_have_two_sources_of_different_origin(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "confirmed":
-            assert len(origins(row["sources"])) >= 2, (row["id"], origins(row["sources"]))
+            found = counted_origins(row["sources"])
+            assert len(found) >= 2, (row["id"], found)
+
+
+def test_padeye_row_quotes_the_code_locator_and_stays_assumed(rows):
+    # Round 4 review point 1: the module docstring cites 'June 2013, sec. 4.2.3
+    # and 8', which no public source confirms, and 5Rg for one pad eye has one
+    # source (ABS). A clause the code states but no source confirms keeps the
+    # row assumed (file header rule).
+    row = rows["lifting.padeye.design_load_factors"]
+    locator = "June 2013, sec. 4.2.3 and 8"
+    code = (REPO / "src/digitalmodel/lifting_lug/padeye_checks.py").read_text(encoding="utf-8")
+    assert locator in " ".join(code.split())
+    assert locator in row["provision"]
+    assert "cites no clause" not in row["finding"]
+    assert "confirmed_scope" not in row
+    assert row["verdict"] == "assumed"
 
 
 def test_assumed_rows_say_what_was_tried_or_why(audit):
@@ -331,6 +353,14 @@ def test_origin_groups_editions_and_publishers():
         origin({"publisher": "  "})
     with pytest.raises(ValueError):
         origin({"publisher": float("nan")})
+
+
+def test_manufacturer_sources_do_not_count_as_an_origin():
+    rows = [{"publisher": "ABS", "kind": "publisher"}, {"publisher": "SkyCiv", "kind": "manufacturer"}]
+    assert origins(rows) == {"abs", "skyciv"}
+    assert counted_origins(rows) == {"abs"}
+    assert counted_origins([]) == set()
+    assert counted_origins([{"publisher": "UGM"}]) == {"ugm"}  # no kind: counted
 
 
 # -- written precision survives YAML loading (round 2 review point 1) ---------------
