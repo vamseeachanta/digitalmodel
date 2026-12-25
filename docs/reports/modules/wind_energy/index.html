@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind energy module report: physics layers</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Wind energy module report: physics layers</h1>
+<p>Air density and wind shear, wind statistics (Weibull fits, direction sectors, joint table) and the turbine power curve with annual energy; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic five-point turbine table (2000 kW, 80 m rotor) and a 10 m Weibull of k = 2, A = 8 m/s, the public API gives 6627.8 MWh per year with the Weibull applied unchanged at hub height; carried to the 80 m hub with a power-law exponent of 0.14 it gives 9566.8 MWh, and the exponent range 0.08 to 0.20 moves that from -12.7 % to +10.8 % [H, S]. The shear exponent is a site input; the module does not supply one. Density, profiles, Weibull moments, sector counts, power, thrust and the series energy agree with the hand arithmetic of section 5 to a relative 1e-9 or better; the Weibull energy integral agrees with an adaptive quadrature to a relative 1e-5 [T].</p>
+<p>The code review found two defects, now fixed: <code>air_density</code> returned NaN for a NaN temperature or pressure (and read True as 1 &deg;C), and <code>sector_index</code> put a NaN direction of an array into sector 4 of 12. Four further findings are recorded in section 8. The package's other nine modules are outside this report and are listed in section 9.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report on the three physics layers (atmosphere, resource, power_curve): code review, hand-calculated worked example and a shear exponent sweep of annual energy. air_density returned NaN for a NaN temperature or pressure, an infinite density for an infinite pressure and read True as 1 degC; it now refuses them. sector_index put a NaN direction of an array in sector 4 of 12 with only a RuntimeWarning; it now raises ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/wind_energy</code> holds twelve modules that chain site metocean and turbine data to farm energy yield and cost [S]. This report covers the three physics layers that every later layer imports: <code>atmosphere</code> (density and vertical profile), <code>resource</code> (wind statistics) and <code>power_curve</code> (turbine power, thrust and energy). It inventories their public names, works one example by hand and sweeps the shear exponent.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a site record or a turbine specification.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Air temperature; pressure (second case)</td><td>15; 1013.25 (5; 1000)</td><td>&deg;C; hPa</td><td>[H]</td></tr>
+<tr><td>Gas constant; lapse rate; g</td><td>287.05; 0.0065; 9.80665</td><td>J/(kg K); K/m; m/s&sup2;</td><td>module constants [S]</td></tr>
+<tr><td>Profile: U at 10 m; target height; alpha; z0</td><td>10; 150; 0.14; 0.0002</td><td>m/s; m; -; m</td><td>[H]</td></tr>
+<tr><td>Speed series for the fits</td><td>4, 6, 8, 10, 12</td><td>m/s</td><td>[H]</td></tr>
+<tr><td>Directions (last one missing)</td><td>0, 14.9, 15, 200, 345, NaN</td><td>deg</td><td>[H]</td></tr>
+<tr><td>Turbine speeds</td><td>3, 5, 10, 15, 25</td><td>m/s</td><td>[H]</td></tr>
+<tr><td>Turbine power</td><td>0, 200, 1500, 2000, 2000</td><td>kW</td><td>[H]</td></tr>
+<tr><td>Turbine Ct</td><td>0.8, 0.8, 0.7, 0.3, 0.1</td><td>-</td><td>[H]</td></tr>
+<tr><td>Rotor diameter; hub height; site density</td><td>80; 80; 1.1</td><td>m; m; kg/m&sup3;</td><td>[H]</td></tr>
+<tr><td>Energy series; Weibull at 10 m</td><td>2, 7.5, 10, 30; k = 2, A = 8</td><td>m/s; -, m/s</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Density &rho; = p / (R T) with T in kelvin; with height, &rho;(z) = &rho;0 (1 - L z / T0)^(g / (R L) - 1). Power law U(z) = U_ref (z / z_ref)^&alpha;; log law U(z) = U_ref ln(z / z0) / ln(z_ref / z0). The moments fit solves &Gamma;(1 + 2/k) / &Gamma;(1 + 1/k)&sup2; - 1 = cv&sup2; by bisection on k in [0.2, 20], then A = mean / &Gamma;(1 + 1/k); the likelihood fit solves &Sigma;u^k ln u / &Sigma;u^k - 1/k - mean(ln u) = 0 by Newton, then A = mean(u^k)^(1/k). Sector 0 spans &plusmn;half a sector width about north. Power is linear in the table and zero outside it; thrust = 0.5 &rho; A Ct U&sup2;; the site curve maps speed by (&rho; / &rho;_ref)^(1/3); annual energy is mean power x 8760 h, or the trapezoid integral of power x pdf on a 0.05 m/s grid [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>atmosphere.R_DRY_AIR</code></td><td>-</td><td>Gas constant of dry air, 287.05 J/(kg K). [S]</td></tr><tr><td><code>atmosphere.RHO_STANDARD</code></td><td>-</td><td>Sea-level density 1.225 kg/m3 (ISO 2533). [S]</td></tr><tr><td><code>atmosphere.air_density</code></td><td>Temperature [degC]; pressure [hPa].</td><td>Dry-air density [kg/m3], ideal gas law. [S]</td></tr><tr><td><code>atmosphere.air_density_at_height</code></td><td>Surface density [kg/m3]; height [m]; surface temperature [degC].</td><td>Density at height [kg/m3], lapse rate 0.0065 K/m. [S]</td></tr><tr><td><code>atmosphere.power_law</code></td><td>Speed at reference height [m/s]; reference and target height [m]; alpha [-].</td><td>Speed at target height [m/s]. [S]</td></tr><tr><td><code>atmosphere.log_law</code></td><td>Speed [m/s]; reference and target height [m]; roughness length z0 [m].</td><td>Speed at target height [m/s], neutral log profile. [S]</td></tr><tr><td><code>atmosphere.extrapolate</code></td><td>As power_law or log_law; method &#x27;power&#x27; or &#x27;log&#x27;.</td><td>Speed at target height [m/s]. [S]</td></tr><tr><td><code>resource.Weibull</code></td><td>Shape k [-]; scale A [m/s].</td><td>Mean [m/s], pdf [s/m], cdf [-] and a scaled copy. [S]</td></tr><tr><td><code>resource.fit_weibull_moments</code></td><td>Speed series [m/s].</td><td>Weibull matching the mean and population standard deviation. [S]</td></tr><tr><td><code>resource.fit_weibull_mle</code></td><td>Speed series [m/s]; zero speeds dropped.</td><td>Maximum likelihood Weibull. [S]</td></tr><tr><td><code>resource.sector_index</code></td><td>Direction [deg]; sector count.</td><td>Sector number, sector 0 centred on north. [S]</td></tr><tr><td><code>resource.sector_frequencies</code></td><td>Direction series [deg]; sector count; missing records dropped.</td><td>Fraction of records per sector. [S]</td></tr><tr><td><code>resource.joint_frequency</code></td><td>Paired speed [m/s] and direction [deg]; speed bin edges [m/s]; sector count.</td><td>Joint frequency table [sector, speed bin]. [S]</td></tr><tr><td><code>power_curve.HOURS_PER_YEAR</code></td><td>-</td><td>8760 h. [S]</td></tr><tr><td><code>power_curve.DATA_DIR</code></td><td>-</td><td>Folder of the packaged turbine tables. [S]</td></tr><tr><td><code>power_curve.PowerCurve</code></td><td>Speed [m/s], power [kW] and Ct [-] tables; rotor diameter and hub height [m]; rated power [kW]; reference density [kg/m3].</td><td>Power [kW], Ct, thrust [kN], curve at site density, annual energy [MWh]. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public top-level names of <code>atmosphere</code>, <code>resource</code> and <code>power_curve</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Density: 101325 / (287.05 x 288.15) = 1.22501 kg/m&sup3;; 100000 / (287.05 x 278.15) = 1.25246 kg/m&sup3;. At 150 m: exponent 9.80665 / (287.05 x 0.0065) - 1 = 4.25588, 1.225 x (1 - 0.0065 x 150 / 288.15)^4.25588 = 1.20746 kg/m&sup3; [H].</p>
+<p>Profiles: 10 x 15^0.14 = 14.6101 m/s; 10 x ln(750000) / ln(50000) = 12.5029 m/s [H].</p>
+<p>Fits: the series has mean 8 m/s and population variance 8 m&sup2;/s&sup2;, cv = 0.35355. The moments fit gives k = 3.0938, A = 8.9463 m/s, and reproduces mean 8 and variance A&sup2; &Gamma;(1 + 2/k) - 64 = 8 to a relative 1e-9. The likelihood fit gives k = 3.1956, A = 8.9677 m/s; both of its first-order conditions are zero at that point [H, T].</p>
+<p>Sectors (12 sectors of 30&deg;): 0, 14.9 and 345&deg; fall in sector 0, 15&deg; opens sector 1 and 200&deg; is sector 7 (185 to 215&deg;); the NaN record is dropped, so the frequencies are 3/5, 1/5 and 1/5. Joint table (4 sectors, bins 0-5-10-15 m/s): (0&deg;, 3), (90&deg;, 7), (90&deg;, 12) and (180&deg;, 7) each carry 1/4 [H].</p>
+<p>Power curve: at 7.5 m/s, power 200 + 2.5 / 5 x 1300 = 850.0 kW and Ct = 0.75; rotor area &pi; x 80&sup2; / 4 = 5026.548 m&sup2;, thrust 0.5 x 1.225 x 5026.548 x 0.75 x 7.5&sup2; / 1000 = 129.885 kN. Series energy: powers 0, 850, 1500 and 0 kW (30 m/s is beyond cut-out) average 587.5 kW, x 8760 h = 5146.5 MWh. At 1.1 kg/m&sup3; the site curve at 10 m/s equals the reference curve at 10 x (1.1 / 1.225)^(1/3) = 9.6475 m/s: 1408.374 kW [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/wind_energy/test_physics_layers.py</code> and <code>test_power_curve_density_6019.py</code> assert the density, profiles, fits and the density-corrected curve; <code>test_physics_input_checks_7852.py</code> asserts the two fixes. <code>tests/reporting/test_wind_energy_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, integrates the Weibull energy with an adaptive quadrature over the table segments, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic and an independent quadrature; no measured turbine output or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Sector</th><th>0-5 m/s</th><th>5-10 m/s</th><th>10-15 m/s</th></tr></thead><tbody><tr><td>0</td><td>0.250</td><td>0.000</td><td>0.000</td></tr><tr><td>1</td><td>0.000</td><td>0.250</td><td>0.250</td></tr><tr><td>2</td><td>0.000</td><td>0.250</td><td>0.000</td></tr><tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td></tr></tbody></table>
+<p class="caption">Table 4. Joint frequency table of the four paired records.</p>
+<table><thead><tr><th>Alpha [-]</th><th>Scale factor (80/10)^alpha</th><th>Hub A [m/s]</th><th>Annual energy [MWh]</th><th>Change from alpha 0.14 [%]</th></tr></thead><tbody><tr><td>0.08</td><td>1.1810</td><td>9.448</td><td>8347.9</td><td>-12.7</td></tr><tr><td>0.11</td><td>1.2570</td><td>10.056</td><td>8972.7</td><td>-6.2</td></tr><tr><td>0.14</td><td>1.3379</td><td>10.703</td><td>9566.8</td><td>+0.0</td></tr><tr><td>0.20</td><td>1.5157</td><td>12.126</td><td>10599.6</td><td>+10.8</td></tr></tbody></table>
+<p class="caption">Table 5. Shear-exponent sweep: the 10 m Weibull scaled to the 80 m hub, shape kept.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>air_density</code> compared NaN with zero, which is false, so a NaN temperature or pressure returned NaN, an infinite pressure returned an infinite density and True was read as 1 &deg;C (1.2876 kg/m&sup3;). Both inputs now pass the shared finite-scalar check [S, T].</li>
+<li><b>F2, fixed.</b> <code>sector_index</code> checked a scalar direction only; a NaN in an array cast to a large negative integer and landed in sector 4 of 12 with a RuntimeWarning. Directions now pass the shared finite-values check; <code>sector_frequencies</code> and <code>joint_frequency</code> still drop missing records before the call [S, T].</li>
+<li><b>F3, open.</b> <code>PowerCurve.cut_in</code> is the first table speed with positive power, not where power starts: for this table it is 5.0 m/s while <code>power(4.0)</code> is 100.0 kW. <code>workflow</code> uses it for running hours and its integration grid [S].</li>
+<li><b>F4, open.</b> <code>fit_weibull_moments</code> returns the bracket end k = 20 for a constant series (cv = 0) and accepts negative speeds; the bracket is not reported [S].</li>
+<li><b>F5, open.</b> <code>aep_mwh_from_weibull</code> integrates with a fixed 0.05 m/s trapezoid; the drop at cut-out falls on a grid point only when the cut-out speed is a multiple of the step. Against the quadrature the error is 6.9e-07 for this table [S, T].</li>
+<li><b>F6, open.</b> <code>Weibull</code> accepts any k and A, including zero and negative values, and <code>extrapolate</code> raises KeyError rather than ValueError when alpha or z0 is missing [S].</li>
+<li>NOT_EVALUATED: a site shear exponent or roughness length, stability correction of the profiles, humidity in the density, turbulence and power-curve uncertainty, wake losses and availability; those belong to the site and to the later layers.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 is recommended to define cut-in as the speed where tabulated power first rises above zero, after a check of the running-hours count in <code>workflow</code>. F4 and F6 should use the shared validators as F1 and F2 now do. Follow-up reports are recommended for the other modules of the package: <code>wake</code> with <code>wake_validation</code>, <code>waves</code>, <code>monopile</code> with <code>monopile_checks</code> and <code>fixed_support_cases</code>, <code>jacket_frames</code>, <code>installation</code>, <code>costing</code> with <code>evidence</code>, and <code>workflow</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report on the three physics layers (atmosphere, resource, power_curve): code review, hand-calculated worked example and a shear exponent sweep of annual energy. air_density returned NaN for a NaN temperature or pressure, an infinite density for an infinite pressure and read True as 1 degC; it now refuses them. sector_index put a NaN direction of an array in sector 4 of 12 with only a RuntimeWarning; it now raises ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below. The module docstrings name IEC 61400-1, IEC 61400-3-1, DNV-RP-C205 section 2.3, IEC 61400-12-1 and ISO 2533 as the basis; no clause value from them is checked in this report.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/wind_energy/__init__.py</code>; SHA-256: <code>769b9e3f4689542c7e1d5447042942bd6065d44b5de1f82d0d15846dd5cf190c</code></li><li><code>src/digitalmodel/wind_energy/atmosphere.py</code>; SHA-256: <code>fa0f80dffd8c6e74dd0f476e0ef8e62b921c8dd6cc634d7ed9b4e0c7bda2bbf2</code></li><li><code>src/digitalmodel/wind_energy/resource.py</code>; SHA-256: <code>65d728cf703ccfe28b6ea123d855614d55b366d4d97e046c552fd60e93559a5d</code></li><li><code>src/digitalmodel/wind_energy/power_curve.py</code>; SHA-256: <code>55de0be6575dc4354023dad154d6f5aa2d060fdc48d2caa1e394ac3d5d747ccc</code></li><li><code>src/digitalmodel/common/validate.py</code>; SHA-256: <code>625e6146ac3596a6aafcfcf4ab89cdcaacaac60ae7d3e28599f7903a3a6112c4</code></li><li><code>scripts/reports/build_wind_energy_module_report.py</code>; SHA-256: <code>f8f65bbdaec12c8f4fc36e71a8e791eb3e07fb13f5db2c8a49258ef3c63e40f2</code></li><li><code>tests/reporting/test_wind_energy_module_report.py</code>; SHA-256: <code>ee53b02408c50ce4270238965a7b8fcbf16543496582f8e31602ac01bb910168</code></li><li><code>tests/wind_energy/test_physics_input_checks_7852.py</code>; SHA-256: <code>9c9ab8d43e4cb51a8eab7e62bad8dcc0e8806f8b9286e276dc17b3bd4b93c543</code></li><li><code>tests/wind_energy/test_physics_layers.py</code>; SHA-256: <code>723c996971f2611c0effa195cce444a694a725b6658e2c20e0e35d6448e771fc</code></li><li><code>tests/wind_energy/test_power_curve_density_6019.py</code>; SHA-256: <code>4407cb9c496c7b68736d8209e8f1f83b70160ffe1c7262c9f96f1617d0e88abc</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"aep_quadrature_mwh": 6627.824992785758, "aep_quadrature_relative_error": -6.864027517483606e-07, "air_density_at_hub_kg_m3": 1.2074561866378606, "air_density_cold_kg_m3": 1.2524586154013648, "air_density_kg_m3": 1.2250122659906946, "curve": {"aep_series_mwh": 5146.5, "aep_weibull_hub_mwh": 6627.820443428444, "ct": 0.75, "cut_in_ms": 5.0, "cut_out_ms": 25.0, "power_below_listed_cut_in_kw": 100.0, "power_kw": 850.0, "rated_kw": 2000.0, "rotor_area_m2": 5026.548245743669, "site_power_at_10_kw": 1408.3735547719905, "thrust_kn": 129.88522127185303}, "inputs": {"air": {"cold_pressure_hpa": 1000.0, "cold_temperature_c": 5.0, "hub_height_m": 150.0, "pressure_hpa": 1013.25, "temperature_c": 15.0}, "curve": {"ct": [0.8, 0.8, 0.7, 0.3, 0.1], "hub_height_m": 80.0, "power_kw": [0.0, 200.0, 1500.0, 2000.0, 2000.0], "rotor_diameter_m": 80.0, "wind_speed_ms": [3.0, 5.0, 10.0, 15.0, 25.0]}, "curve_speed_ms": 7.5, "directions_deg": [0.0, 14.9, 15.0, 200.0, 345.0, null], "joint": {"direction_deg": [0.0, 90.0, 90.0, 180.0], "n_sectors": 4, "speed_edges_ms": [0.0, 5.0, 10.0, 15.0], "speed_ms": [3.0, 7.0, 12.0, 7.0]}, "profile": {"alpha": 0.14, "u_ref_ms": 10.0, "z0_m": 0.0002, "z_m": 150.0, "z_ref_m": 10.0}, "series_ms": [2.0, 7.5, 10.0, 30.0], "site_density_kg_m3": 1.1, "speeds_ms": [4.0, 6.0, 8.0, 10.0, 12.0], "sweep_alpha": [0.08, 0.11, 0.14, 0.2], "weibull_10m": {"A_ms": 8.0, "k": 2.0}}, "joint_frequency": [[0.25, 0.0, 0.0], [0.0, 0.25, 0.25], [0.0, 0.25, 0.0], [0.0, 0.0, 0.0]], "log_law_ms": 12.502870326838503, "power_law_ms": 14.610086131839655, "sector_frequencies": [0.6, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0], "shear_sweep": [{"aep_mwh": 8347.923496742396, "alpha": 0.08, "hub_A_ms": 9.447941291436242, "scale_factor": 1.1809926614295303}, {"aep_mwh": 8972.73220198277, "alpha": 0.11, "hub_A_ms": 10.056106996174627, "scale_factor": 1.2570133745218284}, {"aep_mwh": 9566.814468346896, "alpha": 0.14, "hub_A_ms": 10.703420438288896, "scale_factor": 1.337927554786112}, {"aep_mwh": 10599.582404522165, "alpha": 0.2, "hub_A_ms": 12.125732532083186, "scale_factor": 1.5157165665103982}], "weibull_mle": {"A_ms": 8.967690523684913, "k": 3.195644364073834, "mean_ms": 8.031415132382639}, "weibull_moments": {"A_ms": 8.946328569414337, "k": 3.093762746510028, "mean_ms": 8.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report on the three physics layers (atmosphere, resource, power_curve): code review, hand-calculated worked example and a shear exponent sweep of annual energy. air_density returned NaN for a NaN temperature or pressure, an infinite density for an infinite pressure and read True as 1 degC; it now refuses them. sector_index put a NaN direction of an array in sector 4 of 12 with only a RuntimeWarning; it now raises ValueError.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
