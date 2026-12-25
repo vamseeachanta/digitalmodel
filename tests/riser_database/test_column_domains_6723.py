@@ -143,3 +143,33 @@ def test_wall_without_od_is_not_cross_checked(tmp_path):
 def test_committed_tables_satisfy_every_domain():
     db = RiserDatabase.load()
     assert len(db.configs) == 42 and len(db.rigs) == 10 and len(db.stackups) == 84
+
+
+_PACK = Path(rdb_loader.__file__).parent / "docs" / "agent-pack.md"
+_RESOLVED = ("S22", "S23", "S24", "S26", "S27", "S29", "S30", "S31", "S32",
+             "S33", "S34", "S36", "S37")
+_STALE = ("no unit tag or physical range is validated", "without integrality checks",
+          "no positivity constraint", "need only be finite plain decimals",
+          "No package `continue`")
+
+
+def test_agent_pack_records_the_column_domains_as_resolved():
+    """Second-reader point 1, round 2: the pack must not deny the checks above."""
+    text = _PACK.read_text(encoding="utf-8")
+    rows = {ln.split()[1]: ln for ln in text.splitlines() if ln.startswith("| S")}
+    for sid in _RESOLVED:
+        assert "(resolved for #6723)" in rows[sid], sid
+        assert "test_column_domains_6723.py::" in rows[sid], sid
+    assert "finite only" in rows["S35"] and "(resolved" not in rows["S35"]
+    assert [s for s in _STALE if s in text] == []
+
+
+def test_map_limitation_names_every_domain_check():
+    """Second-reader point 2, round 2: an "only" list must name the wall check."""
+    doc = yaml.safe_load((rdb_loader.REPO_ROOT / "docs" / "registry" / "implementation-map.yaml")
+                         .read_text(encoding="utf-8"))
+    family = next(f for f in doc["families"] if f.get("id") == "riser-database-tables-and-lookups")
+    text = " ".join(family["limitations"])
+    for phrase in ("positive values", "whole counts of at least 1", "(0, 90] deg",
+                   "wall thinner than the radius", "finite only"):
+        assert phrase in text, phrase
