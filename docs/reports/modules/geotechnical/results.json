@@ -52,6 +52,103 @@
       }
     ]
   },
+  "cpt_normalise": {
+    "1990": [
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 5.0,
+        "fr_percent": 2.105263157894738,
+        "ic": 2.601545600688196,
+        "iterations": 1,
+        "method": "1990",
+        "qtn": 23.749999999999986,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 1.0,
+        "zone": "4: silt mixtures (clayey silt to silty clay)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 10.0,
+        "fr_percent": 1.5957446808510654,
+        "ic": 2.535811698856094,
+        "iterations": 1,
+        "method": "1990",
+        "qtn": 23.499999999999975,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 1.0,
+        "zone": "5: sand mixtures (silty sand to sandy silt)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 15.0,
+        "fr_percent": null,
+        "ic": null,
+        "iterations": 0,
+        "method": "1990",
+        "qtn": null,
+        "reason": "corrected resistance unavailable; u2 is missing; corrected resistance and Bq unavailable",
+        "status": "NOT_EVALUATED",
+        "stress_exponent": null,
+        "zone": null
+      }
+    ],
+    "2009": [
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 5.0,
+        "fr_percent": 2.105263157894738,
+        "ic": 2.641321050736195,
+        "iterations": 12,
+        "method": "2009",
+        "qtn": 21.205849447458732,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 0.876343320316949,
+        "zone": "4: silt mixtures (clayey silt to silty clay)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 10.0,
+        "fr_percent": 1.5957446808510654,
+        "ic": 2.547019717165941,
+        "iterations": 8,
+        "method": "2009",
+        "qtn": 22.77931345940747,
+        "reason": "",
+        "status": "EVALUATED",
+        "stress_exponent": 0.8604145122365939,
+        "zone": "5: sand mixtures (silty sand to sandy silt)"
+      },
+      {
+        "atmospheric_pressure_pa": 100000.0,
+        "depth_m": 15.0,
+        "fr_percent": null,
+        "ic": null,
+        "iterations": 0,
+        "method": "2009",
+        "qtn": null,
+        "reason": "corrected resistance unavailable; u2 is missing; corrected resistance and Bq unavailable",
+        "status": "NOT_EVALUATED",
+        "stress_exponent": null,
+        "zone": null
+      }
+    ],
+    "budget_one": {
+      "atmospheric_pressure_pa": 100000.0,
+      "depth_m": 5.0,
+      "fr_percent": null,
+      "ic": null,
+      "iterations": 1,
+      "method": "2009",
+      "qtn": null,
+      "reason": "stress exponent iteration did not converge",
+      "status": "NOT_EVALUATED",
+      "stress_exponent": null,
+      "zone": null
+    }
+  },
   "cpt_readers": {
     "ags4": {
       "area_ratio": 0.8,
