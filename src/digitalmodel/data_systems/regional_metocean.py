@@ -1,4 +1,4 @@
-# ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico first (#7308).
+# ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309).
 # ABOUTME: Loads cited extremes by return period and expands them into solver-neutral environment cases.
 """Regional metocean criteria.
 
@@ -6,7 +6,11 @@
 return period, scatter diagrams and current profiles, each region with its
 citation, table locator, bounds and water-depth applicability. The first
 regions are the Western and West-Central Gulf of Mexico hurricane independent
-extremes of API Bulletin 2INT-MET (2007), Tables 4.5.1-1A and 4.5.2-1A.
+extremes of API Bulletin 2INT-MET (2007), Tables 4.5.1-1A and 4.5.2-1A. The
+North Sea region is the Hywind Buchan Deep site (Metocean Design Basis
+RE2014-002 Rev 2, Tables 3.8 and 2.11), valid for its 100-140 m water depth.
+A ``null`` entry in a series is a value the source does not give for that
+return period; it is returned as ``not established`` with the reason.
 
 :func:`extreme_values` returns the listed extremes of one region and return
 period; a period that is not listed is refused (no interpolation).
@@ -36,7 +40,8 @@ DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "regional_metocean"
 NOT_ESTABLISHED = "not established"
 METHOD = "regional metocean extremes: listed values, no interpolation"
 COMPONENTS = {
-    "wave": ("hs_m", "hmax_m", "crest_elevation_m", "tp_s"),
+    "wave": ("hs_m", "hmax_m", "crest_elevation_m", "tp_s", "tp_associated_mean_s",
+             "tp_associated_p5_s", "tp_associated_p95_s"),
     "wind": ("wind_1h_10m_m_s", "wind_gust_3s_10m_m_s"),
     "current": ("surface_current_m_s",),
 }
@@ -82,6 +87,14 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
                     f"{rid}: {key} has {len(series)} values for {len(periods)} return periods")
             if key not in data["units"]:
                 raise RegionalMetoceanError(f"{rid}: {key} has no unit")
+            if all(value is None for value in series):
+                raise RegionalMetoceanError(f"{rid}: {key} has no listed value")
+        applicability = region["applicability"]
+        maximum = applicability.get("max_water_depth_m")
+        if maximum is not None and any(
+                applicability[f"{c}_min_water_depth_m"] > maximum for c in COMPONENTS):
+            raise RegionalMetoceanError(
+                f"{rid}: max_water_depth_m {maximum:g} is below a minimum water depth")
         source = known.get(region["citation_id"])
         if source is None:
             raise RegionalMetoceanError(
@@ -114,10 +127,17 @@ def extreme_values(
     index = periods.index(return_period_years)
     source = catalogue.sources[region["citation_id"]]
     citation = f"{source['title']} ({source['edition_or_date']})"
-    return {key: {"value": series[index], "unit": catalogue.units[key],
-                  "citation": citation, "locator": region["locator"],
-                  "return_period_years": return_period_years}
-            for key, series in region["extremes"].items()}
+    values = {}
+    for key, series in region["extremes"].items():
+        entry = {"value": series[index], "unit": catalogue.units[key],
+                 "citation": citation, "locator": region["locator"],
+                 "return_period_years": return_period_years}
+        if series[index] is None:
+            entry["value"] = NOT_ESTABLISHED
+            entry["reason"] = (f"{region['locator']} gives no {return_period_years}-year "
+                               f"value of {key}")
+        values[key] = entry
+    return values
 
 
 def _positive(name: str, values: Any, integer: bool = False) -> list:
@@ -171,6 +191,7 @@ def expand_metocean_cases(
                                        "water_depth_source": "caller input"}
         for component, keys in COMPONENTS.items():
             minimum = region["applicability"][f"{component}_min_water_depth_m"]
+            maximum = region["applicability"].get("max_water_depth_m")
             block = {}
             for key in keys:
                 if key not in values:
@@ -179,6 +200,10 @@ def expand_metocean_cases(
                     block[key] = {"value": NOT_ESTABLISHED, "unit": values[key]["unit"],
                                   "reason": f"{region['locator']} lists {component} values for "
                                             f"water depth >= {minimum:g} m only"}
+                elif maximum is not None and depth > maximum:
+                    block[key] = {"value": NOT_ESTABLISHED, "unit": values[key]["unit"],
+                                  "reason": f"{region['locator']} gives site values for "
+                                            f"water depth {minimum:g} m to {maximum:g} m only"}
                 else:
                     block[key] = values[key]
             environment[component] = block
