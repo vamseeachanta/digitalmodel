@@ -160,6 +160,19 @@ def scale_economics(
     energy/CAPEX totals follow. Identity when the target equals the reference.
     """
     sc = scaling if scaling is not None else default_scaling()
+    # #7105 F3: model_copy does not validate, so a count of True was read as
+    # one turbine ($1,395.62/MWh for the base case), 33.5 turbines passed, an
+    # infinite rating gave a NaN LCOE and a zero rating divided by zero.
+    if isinstance(turbine_rating_mw, bool):
+        raise ValueError("turbine_rating_mw must be a number, not a boolean")
+    target = ProjectEconomics.model_validate(
+        {
+            **base.model_dump(),
+            "turbine_rating_mw": turbine_rating_mw,
+            "turbine_count": turbine_count,
+        }
+    )
+    turbine_rating_mw, turbine_count = target.turbine_rating_mw, target.turbine_count
     farm_mw = turbine_rating_mw * turbine_count
     unit_ratio = sc.reference_turbine_mw / turbine_rating_mw
     farm_ratio = sc.reference_farm_mw / farm_mw
@@ -175,11 +188,10 @@ def scale_economics(
 
     new_opex = base.opex_per_kw_year * sc.opex.factor(unit_ratio, farm_ratio)
 
-    return base.model_copy(
-        update={
-            "turbine_rating_mw": turbine_rating_mw,
-            "turbine_count": turbine_count,
-            "capex": new_capex,
+    return ProjectEconomics.model_validate(
+        {
+            **target.model_dump(),
+            "capex": new_capex.model_dump(),
             "opex_per_kw_year": new_opex,
         }
     )
