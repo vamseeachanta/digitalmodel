@@ -1,0 +1,1 @@
+- Added the PISA distributed moment, base shear and base moment springs for Cowden clay and the General Dunkirk Sand Model (`digitalmodel.geotechnical.pisa_py`), checked against OpenPile 1.0.3 (#7317).
