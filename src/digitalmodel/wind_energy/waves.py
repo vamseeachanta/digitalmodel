@@ -79,13 +79,15 @@ def design_wave(hs_m: float, depth_m: float) -> tuple[float, bool]:
 def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter_m: float,
                       cd: float = 1.0, cm: float = 2.0, rho: float = RHO_SEAWATER,
                       n_z: int = 80, n_phase: int = 144, stretching: str = "wheeler") -> dict:
-    """Peak base shear (kN) and mudline overturning moment (kN m) over one wave.
+    """Peak base shear (kN) and peak mudline overturning moment (kN m) over one wave.
 
-    Integrates Morison's equation from the seabed to the surface at each phase
-    and returns the phase giving the largest moment. ``stretching='wheeler'``
-    integrates to the instantaneous surface eta = H/2 cos(phase), evaluating
-    the kinematics at z' = h (z - eta) / (h + eta); ``'none'`` stops at still
-    water level.
+    Integrates Morison's equation from the seabed to the surface at each of
+    ``n_phase`` phases. Shear and moment peak at different phases, so each is
+    the largest absolute value over the cycle at its own phase:
+    ``shear_phase_deg`` for the shear and ``phase_deg`` for the moment.
+    ``stretching='wheeler'`` integrates to the instantaneous surface
+    eta = H/2 cos(phase), evaluating the kinematics at
+    z' = h (z - eta) / (h + eta); ``'none'`` stops at still water level.
 
     Accepted inputs: finite real scalars (Python or NumPy), with H, T, d, D and
     ``rho`` above zero, ``cd`` and ``cm`` at or above zero, and ``n_z`` and
@@ -122,10 +124,12 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     shear = _trapezoid(f, z)
     moment = _trapezoid(f * (z + depth_m), z)
     i = int(np.argmax(np.abs(moment)))
+    j = int(np.argmax(np.abs(shear)))
     inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
     wavelength = 2 * np.pi / k
     return {
-        "base_shear_kn": float(abs(shear[i]) / 1000.0),
+        "base_shear_kn": float(abs(shear[j]) / 1000.0),
+        "shear_phase_deg": float(np.degrees(ph[j])),
         "mudline_moment_knm": float(abs(moment[i]) / 1000.0),
         "phase_deg": float(np.degrees(ph[i])),
         "inertia_amplitude_kn": float(inertia_only / 1000.0),

@@ -126,8 +126,8 @@ def test_wave_envelope_matches_the_morison_mudline_load(support):
     shear, moment = w.envelope(9.0)
     ref = morison_pile_load(design_wave(9.686, 34.0)[0], 16.654, 34.0, 9.0, 1.0, 2.0)
     assert moment[0] == pytest.approx(ref["mudline_moment_knm"], rel=0.005)
-    # the Morison function gives the shear at the phase of the largest moment; the envelope its maximum
-    assert ref["base_shear_kn"] <= shear[0] <= 1.05 * ref["base_shear_kn"]
+    # both give the largest shear over the cycle
+    assert shear[0] == pytest.approx(ref["base_shear_kn"], rel=0.005)
 
 
 def test_constant_wall_given_as_a_function_keeps_the_frequency(support):
