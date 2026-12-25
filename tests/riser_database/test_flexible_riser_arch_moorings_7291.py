@@ -126,3 +126,33 @@ def test_moorings_reach_the_neutral_case_and_the_bridge_still_refuses(rows):
     assert geometry["arch_moorings"] == rows["orcina-a02-steep-s"]["arch_moorings"]
     with pytest.raises(ValueError, match="mid-water arch"):
         to_modular_spec(case)
+
+
+def _copy_with(tmp_path, change):
+    import json
+    import shutil
+
+    target = tmp_path / "catalogue"
+    shutil.copytree(DATABASE_DIR, target)
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    (row,) = [r for r in data["records"] if r["id"] == "orcina-a02-steep-s"]
+    change(row)
+    (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    return target
+
+
+def test_schema_refuses_a_bridle_on_tether_end_b(tmp_path):
+    from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+
+    directory = _copy_with(tmp_path, lambda r: r["arch_moorings"]["bridles"][0]["end_b"].update(
+        line_end="End B"))
+    with pytest.raises(CatalogueValidationError, match="line_end"):
+        load_flexible_rows(directory)
+
+
+def test_schema_requires_arch_moorings_on_steep_s(tmp_path):
+    from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+
+    directory = _copy_with(tmp_path, lambda r: r.pop("arch_moorings"))
+    with pytest.raises(CatalogueValidationError, match="required"):
+        load_flexible_rows(directory)
