@@ -103,7 +103,7 @@ The source-file census also includes the initializer described in section 1.
 `TRANSVERSE_PULL_FRACTION`, `FUEL_CO2_FACTOR`, `FUEL_LHV_MJ_PER_KG`,
 `GRAVITY_M_S2`, `SEAWATER_DENSITY_T_M3`, `AIR_DENSITY_T_M3` and
 `REFLECTION_COEFFICIENTS`. These data require a case-specific input basis.
-[src/digitalmodel/tug/constants.py:L26-L91]
+[src/digitalmodel/tug/constants.py:L26-L94]
 
 `SFOC_MGO_G_PER_KWH` is a separate empirical default in `emissions.py`.
 [src/digitalmodel/tug/emissions.py:L23-L25]

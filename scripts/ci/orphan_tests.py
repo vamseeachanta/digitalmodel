@@ -35,7 +35,8 @@ OPAQUE_STEPS = {
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
-    "pages": "2d0edd785ce9382860c3",
+    # #6990 follow-up: the publish-path step and its two guards removed; no test command changed.
+    "pages": "fcc4c13e984d27893ab2",
     # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
     "parametric-atlas-drift": "54f615aba0fbf38b589f",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
