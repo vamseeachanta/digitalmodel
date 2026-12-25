@@ -143,3 +143,42 @@ def test_wall_without_od_is_not_cross_checked(tmp_path):
 def test_committed_tables_satisfy_every_domain():
     db = RiserDatabase.load()
     assert len(db.configs) == 42 and len(db.rigs) == 10 and len(db.stackups) == 84
+
+
+_REPO = Path(__file__).resolve().parents[2]
+_PACK = _REPO / "src" / "digitalmodel" / "riser_database" / "docs" / "agent-pack.md"
+_MAP = _REPO / "docs" / "registry" / "implementation-map.yaml"
+_RESOLVED = ("S22", "S23", "S24", "S26", "S27", "S29", "S30", "S31", "S32", "S33",
+             "S34", "S36", "S37")
+
+
+def _pack_row(text: str, site: str) -> str:
+    rows = [ln for ln in text.splitlines() if ln.startswith(f"| {site} ")]
+    assert len(rows) == 1, (site, len(rows))
+    return rows[0]
+
+
+def test_agent_pack_records_the_column_domains_as_resolved():
+    """Second read r1 point 1: the pack states what the loader now refuses."""
+    text = _PACK.read_text(encoding="utf-8")
+    for site in _RESOLVED:
+        row = _pack_row(text, site)
+        assert "(resolved for #6723)" in row and "`test_" in row, site
+    s35 = _pack_row(text, "S35")
+    assert "finite only" in s35 and "resolved" not in s35
+    for stale in ("need only be finite plain decimals", "no positivity constraint",
+                  "No package `continue`", "manifest parsing uses `yaml.safe_load`"):
+        assert stale not in text, stale
+
+
+def test_map_limitation_names_every_domain_check():
+    """Second read r1 point 2: the limitation names each check the loader makes."""
+    family = next(
+        f for f in yaml.safe_load(_MAP.read_text(encoding="utf-8"))["families"]
+        if any(i.get("symbol") == "_load_table" and i["path"].endswith("riser_database/loader.py")
+               for i in f.get("implementations") or [])
+    )
+    limitation = " ".join(family["limitations"])
+    for phrase in ("positive values (zero refused)", "whole counts of at least 1",
+                   "(0, 90] deg", "wall thinner than the radius", "finite only"):
+        assert phrase in limitation, phrase

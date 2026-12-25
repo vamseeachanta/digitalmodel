@@ -216,7 +216,7 @@ _NUMERIC_CONFIG_COLUMNS = (
     "conductor_moment_capacity_kn_m",
     "flexjoint_angle_rating_deg",
 )
-#: Unit tag of each numeric column (#6723 S22-S37); the column name ends in it.
+#: Unit tag per numeric column (#6723 S22-S37): a name ends in it; counts start n_.
 COLUMN_UNITS = {
     "water_depth_m": "m", "od_mm": "mm", "wt_mm": "mm", "riser_od_in": "in",
     "n_tensioners": "count", "tensioner_capacity_kips": "kips",
