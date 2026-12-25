@@ -155,6 +155,19 @@ CHANGES = [{
         "own-section inertia, and a centre column that overlaps the ring columns "
         "is refused (F14, semi centre column). Heave plates stay open."
     ),
+}, {
+    "revision": "M", "date": "2026-12-25",
+    "change": (
+        "Completes F1. Revision A refused a Python boolean count, but a NumPy "
+        "boolean (np.True_, a 0-d boolean array or a 0-d object array holding "
+        "True) still passed, so design_life_years=np.True_ gave a one-year life "
+        "and $1,989.78/MWh for the base case, and a boolean in any float field "
+        "was read as 1 or 0. Every numeric field of FinancialParameters, "
+        "CapexBreakdown and ProjectEconomics, and the year of opex_year_usd, now "
+        "pass digitalmodel.common.validate first, which refuses every boolean "
+        "kind, NaN, infinities, None, text, complex, masked and time values. "
+        "No accepted value changes."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -189,13 +202,13 @@ SOURCES = [
 ]
 INVENTORY = {
     "HOURS_PER_YEAR": ("-", "8760 h."),
-    "FinancialParameters": ("Discount rate d in (0, 1); OPEX escalation g in [0, 1); design life N [years], integer.", "Settings record; ValidationError outside the ranges, for non-finite values and for a boolean life."),
-    "CapexBreakdown": ("Seven overnight CAPEX components [$/kW], each finite and >= 0.", "Components and total_per_kw [$/kW]."),
+    "FinancialParameters": ("Discount rate d in (0, 1); OPEX escalation g in [0, 1); design life N [years], integer >= 1; each a finite real or NumPy number.", "Settings record; ValidationError outside the ranges and for a boolean of any kind, NaN, an infinity, None, text, complex or a time value."),
+    "CapexBreakdown": ("Seven overnight CAPEX components [$/kW], each a finite real >= 0, not a boolean.", "Components and total_per_kw [$/kW]."),
     "ProjectEconomics": ("Turbine rating [MW], count (integer), capacity factor; site provenance; FinancialParameters; CapexBreakdown; OPEX [$/kW/yr]; DECOMEX [$/kW].", "Project record; farm capacity [MW, kW]; from_mapping and from_yaml."),
     "LCOEResult": ("-", "LCOE [$/MWh]; discounted TOTEX, CAPEX, OPEX and DECOMEX [$]; AEP and discounted energy [MWh]; per-MWh split."),
     "annual_energy_production_mwh": ("ProjectEconomics.", "AEP = P 8760 CF [MWh/yr]."),
     "capex_total_usd": ("ProjectEconomics.", "Overnight CAPEX at t = 0 [$]."),
-    "opex_year_usd": ("ProjectEconomics; operating year >= 1.", "OPEX_0 (1 + g)^(t - 1) [$]."),
+    "opex_year_usd": ("ProjectEconomics; operating year, a whole number >= 1, not a boolean.", "OPEX_0 (1 + g)^(t - 1) [$]."),
     "decomex_total_usd": ("ProjectEconomics.", "DECOMEX at t = N [$]."),
     "compute_lcoe": ("ProjectEconomics.", "LCOEResult."),
     "base_case": ("-", "The packaged public base case, 15 MW x 33."),
@@ -288,6 +301,18 @@ def calculate():
         f1 = "accepted"
     except ValueError as exc:
         f1 = f"ValidationError: {exc.errors()[0]['msg']}"
+    import numpy as np
+
+    def numpy_refused(**fields):
+        # Revision M: a NumPy boolean passed the revision A check (F1).
+        data = base.model_dump()
+        for key, value in fields.items():
+            (data["financial"] if key in data["financial"] else data)[key] = value
+        try:
+            ec.ProjectEconomics.model_validate(data)
+        except ValueError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
     return {
         **calculate_drivers(econ, base),
         "screening": calculate_screening(),
@@ -306,6 +331,9 @@ def calculate():
         "base_case": {"inputs": base.model_dump(), "result": ec.compute_lcoe(base).model_dump()},
         "discount_sweep": [sweep(d) for d in i["discount_sweep"]],
         "f1_boolean_life": f1,
+        "f1_numpy_boolean_life": numpy_refused(design_life_years=np.True_),
+        "f1_numpy_boolean_count": numpy_refused(turbine_count=np.array(True, dtype=object)),
+        "f1_numpy_boolean_capacity_factor": numpy_refused(capacity_factor=np.True_),
     }
 
 
@@ -740,7 +768,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>The synthetic 100 MW project (10 &times; 10 MW, capacity factor 0.40, CAPEX 4,000 $/kW, OPEX 100 $/kW/yr escalating at 2 %, DECOMEX 200 $/kW, 5 % discount rate, 20 years) has an LCOE of {r['lcoe_usd_per_mwh']:.3f} $/MWh [H, S]. CAPEX is {r['capex_per_mwh']:.3f} $/MWh of that, OPEX {r['opex_per_mwh']:.3f} and DECOMEX {r['decomex_per_mwh']:.3f}. The engine agrees with closed-form annuity sums to a relative tolerance of 1e-12 [T]. The packaged base case (15 MW &times; 33) gives {br['lcoe_usd_per_mwh']:.3f} $/MWh. The module states that this reproduces the $184/MWh of its public source; that figure is not checked against the source here [S].</p>
-<p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
+<p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Revision A refused only a Python boolean; a NumPy boolean such as <code>np.True_</code> still gave the one-year life and $1,989.78/MWh until revision M. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
 <p>Revision B adds the reliability and scaling drivers. A 50 % failure-rate reduction with the module's default coefficients (93 % of OPEX failure-driven, 3.3 % energy lost to failures) cuts OPEX to {rl['opex_per_kw_year']:.3f} $/kW/yr and raises the capacity factor to {rl['capacity_factor']:.5f}; the synthetic LCOE falls to {rl['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H8]. Re-costing the synthetic project from 10 MW to 20 MW turbines (10 of them) with synthetic scaling bases gives CAPEX {sc['capex_per_kw']:.0f} $/kW, OPEX {sc['opex_per_kw_year']:.0f} $/kW/yr and an LCOE of {sc['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H9]. Both agree with closed-form annuities to 1e-12 [T]. The review found two defects in the drivers, now fixed: <code>scale_economics</code> did not validate the scaled project, so <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case (F6), and <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as a 100 % reduction (F7).</p>
 <p>Revision C adds the concept screen. A synthetic spar (diameter 15 m, draft 120 m, 3,000 t of steel) carrying the module's IEA 15 MW reference topside displaces {sp['displacement_t']:,.1f} t, needs {sp['ballast_mass_t']:,.1f} t of ballast and has GM {sp['GM_m']:.3f} m. Its heave and pitch periods are {sp['heave_natural_period_s']:.3f} s and {sp['pitch_natural_period_s']:.3f} s [H10]. Against two synthetic sea states (Tp 10 s and 14 s) and a 100 kN/m mooring with a 30 m allowable offset, every check passes, and the check with the smallest margin is {esc(scr['governing_check'])} ({scr['governing_margin']:.3f}, in the check's own unit) [H10, T]. The review found three defects, now fixed: an infinite peak period passed the motion check (F8), a reversed or NaN modal band passed periods inside it and a half-given mooring skipped the offset check (F9), and an empty load-case list gave no reason (F10).</p>
 <p>Revision D adds the semi-submersible floater. A synthetic semi (three columns of 12.5 m diameter on a 40 m radius, draft 20 m, pontoons 7 m high with 10,000 m&sup3;, 4,000 t of steel) carrying the same topside displaces {smp['displacement_t']:,.1f} t, needs {smp['ballast_mass_t']:,.1f} t of ballast and has GM {smp['GM_m']:.3f} m. Its heave and pitch periods are {smp['heave_natural_period_s']:.3f} s and {smp['pitch_natural_period_s']:.3f} s [H11]. Against the same sea states and mooring the variant {'passes every check' if sm['passed'] else 'fails at least one check'}; the check with the smallest margin is {esc(sm['governing_check'])} ({sm['governing_margin']:.3f}, in the check's own unit) [H11, T]. The review found two defects, now fixed: infinite inputs gave a NaN or infinite GM or period while the concept stayed feasible, and a boolean was read as a 1 m column (F12); columns that overlap on their ring were accepted (F13).</p>
@@ -817,7 +845,7 @@ nav a {{ margin-right: 1em; }}
 <p>The discount rate acts mainly through CAPEX. CAPEX is spent at t = 0, while the energy is discounted over the life, so the CAPEX share of LCOE rises with the rate. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> A boolean was accepted as an integer count. <code>design_life_years=True</code> gave a one-year life ($1,989.78/MWh for the base case), and <code>turbine_count=True</code> gave one turbine. Both now raise <code>{esc(data['f1_boolean_life'])}</code> [S, T].</li>
+<li><b>F1, fixed.</b> A boolean was accepted as an integer count. <code>design_life_years=True</code> gave a one-year life ($1,989.78/MWh for the base case), and <code>turbine_count=True</code> gave one turbine. Both now raise <code>{esc(data['f1_boolean_life'])}</code> [S, T]. Revision A tested only for a Python <code>bool</code>, so <code>np.True_</code>, <code>np.array(True)</code> and <code>np.array(True, dtype=object)</code> still gave the one-year life and one turbine, and a boolean in a float field (capacity factor, rating, a cost) was read as 1 or 0. Revision M checks every numeric field with <code>digitalmodel.common.validate</code> before pydantic reads it: <code>design_life_years=np.True_</code> raises <code>{esc(data['f1_numpy_boolean_life'])}</code>, <code>turbine_count=np.array(True, dtype=object)</code> raises <code>{esc(data['f1_numpy_boolean_count'])}</code> and <code>capacity_factor=np.True_</code> raises <code>{esc(data['f1_numpy_boolean_capacity_factor'])}</code> [S, T]. <code>opex_year_usd</code> refuses a boolean or fractional year the same way.</li>
 <li><b>F2, fixed.</b> Infinite inputs passed the range constraints. An infinite turbine rating gave a NaN LCOE, and an infinite CAPEX component or OPEX gave an infinite LCOE. The three input models now refuse non-finite numbers [S, T].</li>
 <li><b>F3, open.</b> CAPEX is overnight at t = 0. There is no construction-period spend profile or interest during construction, so the LCOE of a multi-year build is understated relative to a phased-spend model [S].</li>
 <li><b>F4, open.</b> AEP is constant over the life: there is no degradation, wake loss beyond the capacity factor, or ramp-up year [S].</li>
@@ -887,7 +915,8 @@ against its closed form, and one more fixed defect (F24). Revision K adds
 the `economics_workflow` router summary, checked against the same closed
 forms, and two more fixed defects (F25, F26). Revision L adds an optional
 centre column to the semi-submersible, worked by hand (F14, centre column).
-The other floating_wind sub-modules are not covered yet.
+Revision M completes F1: a NumPy boolean, or a boolean in any float field,
+is now refused too. The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
 

@@ -55,6 +55,8 @@ def assert_oracle(data):
     # regression value of the packaged base case, which the module ties to its public source
     assert data["base_case"]["result"]["lcoe_usd_per_mwh"] == pytest.approx(184.0, abs=0.01)
     assert data["f1_boolean_life"].startswith("ValidationError")
+    for key in ("f1_numpy_boolean_life", "f1_numpy_boolean_count", "f1_numpy_boolean_capacity_factor"):
+        assert data[key].startswith("ValidationError"), key  # revision M, #7245 read
     assert_revision_b(data)
 
 

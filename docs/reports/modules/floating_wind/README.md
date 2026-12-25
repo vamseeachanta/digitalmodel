@@ -23,7 +23,8 @@ against its closed form, and one more fixed defect (F24). Revision K adds
 the `economics_workflow` router summary, checked against the same closed
 forms, and two more fixed defects (F25, F26). Revision L adds an optional
 centre column to the semi-submersible, worked by hand (F14, centre column).
-The other floating_wind sub-modules are not covered yet.
+Revision M completes F1: a NumPy boolean, or a boolean in any float field,
+is now refused too. The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
 

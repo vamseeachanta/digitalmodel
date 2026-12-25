@@ -58,5 +58,10 @@
     "change": "Adds an optional centre column to SemiSubmersible: the revision D semi with a 10 m centre column, worked by hand (H19). Before this revision a centre_column_diameter was dropped without a note and the semi was screened without it; it now enters the waterplane, the volume and the own-section inertia, and a centre column that overlaps the ring columns is refused (F14, semi centre column). Heave plates stay open.",
     "date": "2026-12-25",
     "revision": "L"
+  },
+  {
+    "change": "Completes F1. Revision A refused a Python boolean count, but a NumPy boolean (np.True_, a 0-d boolean array or a 0-d object array holding True) still passed, so design_life_years=np.True_ gave a one-year life and $1,989.78/MWh for the base case, and a boolean in any float field was read as 1 or 0. Every numeric field of FinancialParameters, CapexBreakdown and ProjectEconomics, and the year of opex_year_usd, now pass digitalmodel.common.validate first, which refuses every boolean kind, NaN, infinities, None, text, complex, masked and time values. No accepted value changes.",
+    "date": "2026-12-25",
+    "revision": "M"
   }
 ]

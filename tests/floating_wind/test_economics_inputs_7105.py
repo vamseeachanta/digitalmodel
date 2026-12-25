@@ -45,3 +45,81 @@ def test_infinite_values_are_refused(field):
 def test_integer_counts_still_accepted():
     econ = ProjectEconomics.model_validate(case(design_life_years=25, turbine_count=33))
     assert econ.financial.design_life_years == 25 and econ.turbine_count == 33
+
+
+# --- #7245 after-merge read: NumPy booleans and other non-numbers ------------
+
+import datetime
+from decimal import Decimal
+
+import numpy as np
+
+from digitalmodel.floating_wind.economics import compute_lcoe, opex_year_usd
+
+COUNT_FIELDS = ["design_life_years", "turbine_count"]
+FLOAT_FIELDS = [
+    "discount_rate", "inflation_rate", "turbine_rating_mw", "capacity_factor",
+    "water_depth_m", "distance_to_shore_km", "opex_per_kw_year", "decomex_per_kw",
+    "turbine", "substructure", "mooring", "array_cable", "export_cable",
+    "installation", "development",
+]
+BOOLEANS = [True, False, np.True_, np.False_, np.array(True), np.array(True, dtype=object)]
+NOT_NUMBERS = [
+    None, math.nan, np.float64("nan"), np.timedelta64(5), np.datetime64("2026-01-01"),
+    datetime.timedelta(days=1), datetime.datetime(2026, 1, 1), 1 + 0j, np.ma.masked,
+    "", "abc", "1e999", "nan", [], {},
+]
+
+
+@pytest.mark.parametrize("value", BOOLEANS, ids=lambda v: f"{type(v).__name__}-{v!r}")
+@pytest.mark.parametrize("field", COUNT_FIELDS + FLOAT_FIELDS)
+def test_every_boolean_kind_is_refused(field, value):
+    # On main np.True_ as the life gave a one-year life and 1,989.78 $/MWh.
+    with pytest.raises(ValidationError, match=field):
+        ProjectEconomics.model_validate(case(**{field: value}))
+
+
+@pytest.mark.parametrize("value", NOT_NUMBERS, ids=lambda v: f"{type(v).__name__}-{v!r}")
+@pytest.mark.parametrize("field", COUNT_FIELDS + FLOAT_FIELDS)
+def test_non_numbers_are_refused(field, value):
+    with pytest.raises(ValidationError, match=field):
+        ProjectEconomics.model_validate(case(**{field: value}))
+
+
+def test_fully_missing_required_field_is_refused():
+    data = case()
+    del data["turbine_count"]
+    with pytest.raises(ValidationError, match="turbine_count"):
+        ProjectEconomics.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    "life", [25, np.int64(25), np.int32(25), np.uint16(25), np.array(25), 25.0, Decimal("25")],
+    ids=repr,
+)
+def test_numpy_and_exact_numbers_keep_the_base_case(life):
+    # 183.998799 $/MWh, the base case value redone in exact rationals by the second reader.
+    data = case(design_life_years=life, turbine_count=np.int64(33), capacity_factor=np.float32(0.5))
+    econ = ProjectEconomics.model_validate(data)
+    assert econ.financial.design_life_years == 25 and econ.turbine_count == 33
+    assert type(econ.financial.design_life_years) is int
+    assert compute_lcoe(econ).lcoe_usd_per_mwh == pytest.approx(183.998799, abs=5e-7)
+
+
+def test_fractional_count_is_refused():
+    with pytest.raises(ValidationError, match="design_life_years"):
+        ProjectEconomics.model_validate(case(design_life_years=25.5))
+
+
+@pytest.mark.parametrize(
+    "year", [True, np.True_, 1.5, 0, 0.5, math.nan, None, "1", np.timedelta64(1)], ids=repr
+)
+def test_opex_year_refuses_non_whole_years(year):
+    with pytest.raises((ValueError, TypeError)):
+        opex_year_usd(base_case(), year)
+
+
+@pytest.mark.parametrize("year", [1, np.int64(1), 1.0])
+def test_opex_year_one_is_the_year_one_basis(year):
+    # 140 $/kW/yr x 495,000 kW = 69,300,000 $.
+    assert opex_year_usd(base_case(), year) == pytest.approx(69_300_000.0, rel=1e-15)
