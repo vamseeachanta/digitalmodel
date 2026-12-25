@@ -150,6 +150,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError("hang-off angle must equal 180 minus declination")
         if "flex_joint_stiffness" in row:
             _check_end_stiffness_table(row["flex_joint_stiffness"])
+        if "normal_drag" in row:
+            _check_normal_drag(row["normal_drag"])
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -167,6 +169,27 @@ def _check_end_stiffness_table(table: dict[str, Any]) -> None:
         raise CatalogueValidationError("flex-joint stiffness: angles must increase")
     if any(m < 0 for m in moments):
         raise CatalogueValidationError("flex-joint stiffness: moments must be >= 0")
+
+
+def _check_normal_drag(drag: dict[str, Any]) -> None:
+    """Reynolds-number Cdn table: equal lengths, Re increasing; line types name it or a constant."""
+    table = drag["reynolds_table"]
+    reynolds, cdn = table["reynolds_number"], table["cdn"]
+    if len(reynolds) != len(cdn):
+        raise CatalogueValidationError("normal drag: Reynolds number and Cdn counts differ")
+    if not all(math.isfinite(v) and v > 0 for v in (*reynolds, *cdn)):
+        raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
+    if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
+        raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    for entry in drag["line_type_cdn"]:
+        value = entry["cdn"]
+        if isinstance(value, str):
+            if value != table["source_name"]:
+                raise CatalogueValidationError(
+                    f"normal drag: line type {entry['line_type']!r} names an uncatalogued table {value!r}"
+                )
+        elif not (math.isfinite(value) and value > 0):
+            raise CatalogueValidationError("normal drag: constant Cdn must be finite and > 0")
 
 
 def _require_reynolds_range(citation: dict[str, Any]) -> None:

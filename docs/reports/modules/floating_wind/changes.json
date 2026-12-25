@@ -28,5 +28,10 @@
     "change": "Adds the barge floater: a synthetic 60 m x 50 m x 10 m barge with the IEA 15 MW topside, its waterplane, KB, BM, KG, GM and natural periods worked by hand (H13). Spar, Barge and TurbineTopside had the F12 defects: they accepted infinite dimensions, masses and coefficients, and read a boolean as 1; all three now refuse both (F14, rest). The barge takes KB = T/2 and scales the box waterplane inertia by the waterplane coefficient for every block coefficient, which the source does not justify (F16).",
     "date": "2026-12-25",
     "revision": "F"
+  },
+  {
+    "change": "Adds the cost-driver sweep: two lever changes on the synthetic project (substructure CAPEX -25 %, capacity factor 0.45), each worked by hand (H14). apply_change copied the project without validation, so a capacity factor of 1.5 or a discount rate of 0 was computed and an infinite scale gave an infinite LCOE (F17); a boolean lever was read as 1 (F18); an integer field was rounded, so design life 25 x 1.01 stayed 25 years without a note (F19). All three are now refused.",
+    "date": "2026-12-25",
+    "revision": "G"
   }
 ]

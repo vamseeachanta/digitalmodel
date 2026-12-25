@@ -30,8 +30,12 @@ two configurations (``steep_s_upper`` and ``steep_s_lower``) joined at the
 displaced volume, initial position, the line end on it and that end's
 position in the buoy frame. ``base_case_spec`` writes it to
 ``structure.arch_buoy`` with the closed-form net buoyancy
-``rho_w V - m``. The arch's own tethers and bridles, its drag, added mass and
-inertia are not held in this catalogue. The A02
+``rho_w V - m``. Each ``arch_buoy`` also holds the buoy's ``hydrodynamics``
+(height, centres of mass and volume, moments of inertia, drag areas and
+coefficients, added mass and hydrodynamic inertia, buoy frame), its two seabed
+``tethers``, the four ``bridles`` from the buoy to the tethers and their chain
+``tether_line_type``; ``base_case_spec`` adds the chain's submerged mass per
+metre. Tether and bridle breaking load and the anchors are not held. The A02
 pliant-S umbilical (``pliant_s_upper`` and ``pliant_s_lower``) uses the same
 line type; its lower line carries the seabed tether link ``Umb tether``
 (``tether``: anchor position, arclength from End B, unstretched length and
@@ -132,6 +136,11 @@ def load_umbilicals(
             if end != arch["buoy"]:
                 raise CatalogueValidationError(
                     "arch buoy is not the line end it names")
+            tethers = [t["line"] for t in arch["tethers"]]
+            if len(set(tethers)) != len(tethers):
+                raise CatalogueValidationError("arch buoy repeats a tether name")
+            if any(b["tether"] not in tethers for b in arch["bridles"]):
+                raise CatalogueValidationError("arch bridle names a tether the arch does not hold")
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
@@ -164,12 +173,18 @@ def _source(row: dict[str, Any]) -> str:
 
 
 def _arch_buoy(arch: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
-    """Arch buoy row with displaced mass ``rho_w V`` and net buoyancy ``rho_w V - m``."""
+    """Arch buoy row with displaced mass ``rho_w V``, net buoyancy ``rho_w V - m``
+    and the submerged mass per metre of its tether line type."""
     displaced = seawater_density_kg_m3 * arch["volume_m3"]
+    chain = arch["tether_line_type"]
+    chain_displaced = seawater_density_kg_m3 * math.pi / 4.0 * chain["outer_diameter_m"] ** 2
     return {**arch, "displaced_mass_kg": displaced,
             "net_buoyancy_kg": displaced - arch["mass_kg"],
-            "note": ("not established: the arch's tethers and bridles, drag, added mass "
-                     "and inertia are not held in data/umbilicals")}
+            "tether_line_type": {**chain, "displaced_mass_kg_per_m": chain_displaced,
+                                 "submerged_mass_kg_per_m": chain["mass_per_length_kg_m"] - chain_displaced},
+            "note": ("not established: tether and bridle minimum breaking load, the anchor "
+                     "type and holding capacity, and the arch's slam and wave-load data "
+                     "are not held in data/umbilicals")}
 
 
 def base_case_spec(config_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:

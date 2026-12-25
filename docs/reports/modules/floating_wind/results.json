@@ -201,6 +201,26 @@
       "draft": 120.0,
       "steel_mass_t": 3000.0
     },
+    "sweep": [
+      {
+        "changes": [
+          {
+            "path": "capex.substructure",
+            "scale": 0.75
+          }
+        ],
+        "name": "substructure -25 %"
+      },
+      {
+        "changes": [
+          {
+            "path": "capacity_factor",
+            "value": 0.45
+          }
+        ],
+        "name": "capacity factor 0.45"
+      }
+    ],
     "synthetic": {
       "capacity_factor": 0.4,
       "capex": {
@@ -407,6 +427,27 @@
       "total_mass_t": 15155.670559658281,
       "waterplane_area_m2": 368.1553890925539
     }
+  },
+  "sweep": {
+    "f17_capacity_factor": "ValidationError: Input should be less than or equal to 1",
+    "f17_infinite_scale": "ValidationError: Value error, must be finite",
+    "f17_zero_discount": "ValidationError: Input should be greater than 0",
+    "f18_boolean_value": "ValidationError: Value error, must be a number, not a boolean",
+    "f19_fractional_life": "ValueError: 'financial.design_life_years' must be a whole number; the change gives 20.2",
+    "rows": [
+      {
+        "delta_vs_base": -5.725070433125808,
+        "lcoe_usd_per_mwh": 121.18641488584899,
+        "name": "substructure -25 %",
+        "pct_vs_base": -4.51107353974829
+      },
+      {
+        "delta_vs_base": -14.101276146552763,
+        "lcoe_usd_per_mwh": 112.81020917242203,
+        "name": "capacity factor 0.45",
+        "pct_vs_base": -11.111111111111118
+      }
+    ]
   },
   "tlp": {
     "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",
