@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
              "pump total dynamic head, pressure wall thickness, hydrostatic test pressure "
              "and line sizing",
     package=PACKAGE,
-    reviewed_revision="e60e1213b132ab5a2980b0d76842214f8f15b75d",
+    reviewed_revision="578d51129fec41b9c8b9e038391511a4e1634b2d",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -42,7 +42,10 @@ SPEC = kit.ReportSpec(
               "the API RP 14E eq. (2.14) two-phase erosional velocity and the horizontal "
               "isothermal gas outlet, checked against hand calculations (H8 to H12). Fix F2: "
               "size_line refuses a bare string schedule, which iterated as single "
-              "characters and reported no candidate without a reason."}],
+              "characters and reported no candidate without a reason."},
+             {"revision": "D", "date": "2026-12-25", "change":
+              "Rebuilt on #6243: process piping inputs given as NumPy scalars become Python "
+              "numbers before the arithmetic; no computed value in this report changed."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
