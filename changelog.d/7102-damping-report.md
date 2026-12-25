@@ -1,0 +1,1 @@
+- drilling_riser module report revision I: `damping` (Rayleigh coefficients and modal damping worked by hand), part of #7102.
