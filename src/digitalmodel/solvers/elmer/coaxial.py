@@ -132,15 +132,17 @@ def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity)
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
     radii = _radii(r, r_i, r_o)
-    drive = _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
-    # J = drive / (r ln): split drive and r into mantissa and exponent so the
-    # product r * ln can neither overflow nor go subnormal. Mantissas lie in
-    # [0.5, 1) and ln in [1.1e-16, 709.8], so the quotient lies in
-    # [7.0e-4, 1.8e16]; ldexp then gives inf only when J itself does not fit.
-    m_d, e_d = np.frexp(drive)
+    _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
+    # J = sigma (V_i - V_o) / (r ln): split sigma, V_i - V_o and r into
+    # mantissa and exponent, so no product can overflow or go subnormal.
+    # m_s m_v lies in [0.25, 1), m_r in [0.5, 1) and ln in [1.1e-16, 709.8],
+    # so the quotient lies in [3.5e-4, 1.8e16]; ldexp then rounds once and
+    # gives inf only when J itself does not fit.
+    m_s, e_s = np.frexp(sigma)
+    m_v, e_v = np.frexp(v_i - v_o)
     m_r, e_r = np.frexp(radii)
     with np.errstate(over="ignore"):
-        density = np.ldexp(m_d / (m_r * _log_ratio(r_o, r_i)), e_d - e_r)
+        density = np.ldexp((m_s * m_v) / (m_r * _log_ratio(r_o, r_i)), e_s + e_v - e_r)
     return _fits("current density", density)
 
 
@@ -148,11 +150,14 @@ def coaxial_current_per_length(r_inner, r_outer, v_inner, v_outer, conductivity)
     """Analytic current per unit length (A/m) leaving the inner electrode."""
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
-    drive = _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
-    # ln lies in [1.1e-16, 709.8], so 2 pi / ln lies in [8.8e-3, 5.7e16] and the product overflows only when
-    # the current itself does not fit in a float.
+    _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
+    # Same mantissa split as the current density: m_s m_v lies in [0.25, 1)
+    # and 2 pi / ln in [8.8e-3, 5.7e16], so the product lies in
+    # [2.2e-3, 5.7e16] and ldexp overflows only when I' itself does not fit.
+    m_s, e_s = np.frexp(sigma)
+    m_v, e_v = np.frexp(v_i - v_o)
     with np.errstate(over="ignore"):
-        current = drive * (2.0 * np.pi / _log_ratio(r_o, r_i))
+        current = np.ldexp(m_s * m_v * (2.0 * np.pi / _log_ratio(r_o, r_i)), e_s + e_v)
     return _fits("current per length", current)
 
 

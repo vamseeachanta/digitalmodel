@@ -142,7 +142,7 @@ def test_current_density_survives_extreme_radius_products():
     j = coaxial_current_density([1.0, 1e308], 1.0, 1e308, 1e300, 0.0, 1e8)
     assert j == pytest.approx([1e308 / ln_big, 1.0 / ln_big], rel=1e-12)
     assert coaxial_current_density(1e308, 1.0, 1e308, 1.0, 0.0, 4.0) == pytest.approx(
-        4.0 / ln_big / 1e308, rel=1e-10)  # 5.64e-311, subnormal
+        4.0 / ln_big / 1e308, rel=1e-10, abs=0)  # 5.64e-311, subnormal
     # r_i = 2**-1074, r_o = 3 r_i: J = 1e-300 / (2**-1074 ln 3) = 1.8423e23 A/m^2.
     assert coaxial_current_density(5e-324, 5e-324, 1.5e-323, 1e-300, 0.0, 1.0) == pytest.approx(
         math.ldexp(1e-300, 1074) / math.log(3.0), rel=1e-12)
@@ -174,3 +174,25 @@ def test_smallest_gap_uses_the_exact_ratio(r_i):
     v = coaxial_potential([r_i, r_o, r_o2], r_i, r_o2, 1.0, 0.0)
     exact_mid = 1 - math.log1p(gap / r_i) / math.log1p(float(r_o2 - r_i) / r_i)
     assert v == pytest.approx([1.0, exact_mid, 0.0], abs=1e-12)
+
+
+# pytest.approx adds abs=1e-12 unless told otherwise, so tiny values use abs=0.
+# sigma (V_i - V_o) below the normal range (1e-340, 1e-320) was rounded to 0 or
+# to a subnormal before the frexp split, so J and I' came out 0.0 or 1e-5 low.
+LN10 = math.log(10.0)  # ln(1e-299 / 1e-300)
+
+
+@pytest.mark.parametrize("call, expected", [
+    # J = 1e-340 / (1e-300 ln 10) = 4.342944819032518e-41 A/m^2 (old code: 0.0).
+    (lambda: coaxial_current_density(1e-300, 1e-300, 1e-299, 1e-170, 0.0, 1e-170), 1e-40 / LN10),
+    # J = 1e-320 / (1e-300 ln 10) = 4.342944819032518e-21 A/m^2 (old: 4.34289647e-21).
+    (lambda: coaxial_current_density(1e-300, 1e-300, 1e-299, 1e-160, 0.0, 1e-160), 1e-20 / LN10),
+    # I' = 2 pi 1e-320 / log1p(2**-52) = 2.8296951008113764e-304 A/m (old: 2.82966360e-304).
+    (lambda: coaxial_current_per_length(1.0, np.nextafter(1.0, 2.0), 1e-160, 0.0, 1e-160),
+     2 * math.pi / math.log1p(2.0**-52) * 1e-160 * 1e-160),
+    # NumPy integer inputs take the same path: 2 pi 4 / ln 10 = 10.91501083 A/m.
+    (lambda: coaxial_current_per_length(0.1, 1.0, np.int32(1), np.int64(0), np.int32(4)),
+     2 * math.pi * 4 / LN10),
+])
+def test_underflowing_drive_keeps_its_value(call, expected):
+    assert call() == pytest.approx(expected, rel=1e-12, abs=0)
