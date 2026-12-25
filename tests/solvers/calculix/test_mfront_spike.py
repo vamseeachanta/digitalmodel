@@ -161,3 +161,78 @@ def test_detects_loader_in_linked_ccx_library(tmp_path, monkeypatch):
     monkeypatch.setenv("LD_LIBRARY_PATH", "")
     (bindir / "libccx_2.21_helfer.so").write_bytes(b"\x7fELF..dlopen..")
     assert ccx_loads_external_behaviours(ccx)  # next to the executable
+
+
+def user_material_lines(writer, tmp_path):
+    """The deck lines from ``*USER MATERIAL`` up to the next keyword."""
+    lines = writer.write(tmp_path / "u.inp").read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("*USER MATERIAL"))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("*"))
+    return lines[start], lines[start + 1:end]
+
+
+@pytest.mark.parametrize("count", [1, 7, 8, 9, 15, 16, 17, 24])
+def test_user_material_gives_ccx_all_the_lines_it_reads(tmp_path, count):
+    # usermaterials.f (ccx 2.21 checked here) reads int(CONSTANTS/8)+1
+    # data lines; at a multiple of 8 the last one holds only the temperature.
+    writer = INPWriter(CUBE, {"Hexahedron 8": {"connectivity": HEX}})
+    constants = np.arange(1, count + 1, dtype=np.int64)
+    writer.add_user_material("@CALCULIXBEHAVIOUR_NORTON", constants, depvar=1)
+    keyword, data = user_material_lines(writer, tmp_path)
+    assert keyword == f"*USER MATERIAL, CONSTANTS={count}"
+    assert len(data) == count // 8 + 1
+    fields = [float(f) for line in data for f in line.split(",")]
+    assert fields[:count] == list(range(1, count + 1))
+    assert len(fields) == count + (count % 8 == 0)  # then the temperature, 0.0
+    assert fields[count:] in ([], [0.0])
+
+
+LONG = [1.234567890123456e-05, 8.123456789012345e-13, 1.234567890123456e20,
+        -1.23456789012345e-05, 2.2000000000000003e-05, -2.2250738585072014e-308,
+        -1.7976931348623157e308, 5e-324, np.float32(0.3), np.int64(2**63 - 1),
+        np.uint64(2**64 - 1), 200000.0, -0.0, 0.1]
+
+
+def test_user_material_fields_fit_the_ccx_20_character_read(tmp_path):
+    # usermaterials.f reads textpart(i)(1:20) with f20.0; a longer field is cut,
+    # so 1.234567890123456e-05 was read as 1.234567890123456 (gfortran checked).
+    writer = INPWriter(CUBE, {"Hexahedron 8": {"connectivity": HEX}})
+    writer.add_user_material("@CALCULIXBEHAVIOUR_NORTON", np.array(LONG, dtype=object))
+    _, data = user_material_lines(writer, tmp_path)
+    fields = [f.strip() for line in data for f in line.split(",")]
+    assert all(len(f) <= 20 for f in fields), fields
+    read = [float(f[:20]) for f in fields]
+    want = [float(v) for v in LONG]
+    assert np.allclose(read, want, rtol=1e-12, atol=0), list(zip(fields, want))
+    assert fields[-3:] == ["200000.0", "-0.0", "0.1"]  # short values stay exact
+
+
+@pytest.mark.parametrize("bad", [[np.nan], [None], [None, None], [1.0, np.inf],
+                                 np.ma.masked_array([1.0, 2.0], mask=[0, 1])])
+def test_user_material_refuses_missing_or_non_finite(bad):
+    writer = INPWriter(CUBE, {"Hexahedron 8": {"connectivity": HEX}})
+    with pytest.raises((TypeError, ValueError)):
+        writer.add_user_material("@CALCULIXBEHAVIOUR_NORTON", bad)
+
+
+def test_plasticity_on_a_user_material_is_refused():
+    # *PLASTIC is not written for a *USER MATERIAL, so the rows would be dropped.
+    writer = INPWriter(CUBE, {"Hexahedron 8": {"connectivity": HEX}})
+    writer.add_user_material("@CALCULIXBEHAVIOUR_NORTON", [1.0])
+    with pytest.raises(ValueError):
+        writer.add_plasticity("@CALCULIXBEHAVIOUR_NORTON", [(250.0, 0.0), (2250.0, 1.0)])
+
+
+@pytest.mark.skipif(not shutil.which("ccx"), reason="ccx unavailable")
+@pytest.mark.parametrize("count", [8, 16])
+def test_ccx_reads_user_material_at_a_multiple_of_8(tmp_path, count):
+    writer = INPWriter(CUBE, {"Hexahedron 8": {"connectivity": HEX}})
+    writer.add_user_material("@CALCULIXBEHAVIOUR_NORTON", np.arange(1.0, count + 1), 1)
+    writer.add_node_set("X0", np.flatnonzero(CUBE[:, 0] == 0).tolist())
+    writer.add_boundary_condition("X0", 1)
+    writer.add_step()
+    path = writer.write(tmp_path / "u.inp")
+    # A stock ccx stops later on the external name; only the read is checked.
+    run = subprocess.run(["ccx", "-i", path.stem], cwd=tmp_path, capture_output=True,
+                         text=True, timeout=120)
+    assert "ERROR reading *USER MATERIAL" not in run.stdout, run.stdout[-2000:]

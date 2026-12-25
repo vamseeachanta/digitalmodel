@@ -258,7 +258,7 @@ def test_row_order_is_independent_of_basis_mapping_order():
 def test_optional_reconciliation_preserves_existing_tables():
     previous = build(None)
     reconciled = build(basis())
-    assert set(previous["tables"]) == {"C.1", "C.2", "C.3"}
+    assert set(previous["tables"]) == {"C.1", "C.2", "C.3", "C.5"}
     for name, table in previous["tables"].items():
         assert reconciled["tables"][name] == table
     assert any("C.6" in item for item in previous["not_evaluated"])

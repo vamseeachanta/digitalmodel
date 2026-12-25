@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "database": "mudmat_soil",
+  "description": "Seabed soil profiles for mudmat bearing and V-H-M cases. Each parameter names a row of data/geotechnical/geotech_database.yaml; values and units are resolved from that row and its source. The submerged unit weight needs the water unit weight, which the caller gives with its source.",
+  "soils": [
+    {
+      "id": "onsoy_soft_clay_unit_ii",
+      "condition": "undrained",
+      "description": "NGTS Onsøy soft clay research site, Norway, Unit II clay; su from triaxial compression at 2-5 m",
+      "parameters": {
+        "total_unit_weight_n_per_m3": "P02",
+        "su_pa": "P11"
+      },
+      "not_established": {
+        "su_above_2_m": "row P11 covers 2-5 m; no row gives su between the mudline and 2 m",
+        "su_below_5_m": "no row gives su below 5 m; su is taken as constant over the zone of influence",
+        "su_gradient": "the mudmat calculator uses a constant su; su increasing with depth is not implemented"
+      }
+    },
+    {
+      "id": "gom_generic_nc_clay",
+      "condition": "undrained",
+      "description": "Generic normally consolidated deepwater clay profile, Gulf of Mexico",
+      "parameters": {
+        "su_mudline_pa": "P30",
+        "su_gradient_pa_per_m": "P31"
+      },
+      "not_established": {
+        "total_unit_weight_n_per_m3": "source S03 rows give no unit weight for this profile",
+        "su_pa": "the mudmat calculator uses a constant su; su increasing with depth is not implemented"
+      }
+    },
+    {
+      "id": "oysand_sandy_silt",
+      "condition": "drained",
+      "description": "Øysand deltaic sandy-silty research site, Norway, Unit II",
+      "parameters": {
+        "total_unit_weight_n_per_m3": "P23",
+        "friction_angle_deg": "P26"
+      },
+      "not_established": {}
+    }
+  ]
+}
