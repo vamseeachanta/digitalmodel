@@ -375,7 +375,9 @@ def check_collapse(casing_product: Casing,
     rating is evaluated per depth at full precision for the governing-depth
     selection, the design factor and the verdict, and reported unrounded in
     ``rating``.  The minimum is sought on the depth grid, the profile
-    anchors and every depth where the collapse regime changes.  A derated ``Ypa`` below about 17,302 psi at any sampled depth
+    anchors and the depths where the regime differs between neighbouring
+    grid points (a regime window inside one interval only raises the
+    rating, so it is not bisected).  A derated ``Ypa`` below about 17,302 psi at any sampled depth
     raises ``ValueError`` (see :func:`collapse_pressure`).  ``max_load`` is the largest net load
     over the string; ``governing_load`` is the load at the governing depth,
     where the minimum design factor occurs.

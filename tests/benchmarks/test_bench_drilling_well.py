@@ -30,9 +30,6 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "design-collapse-internal-pressure-formula9-aade-ex1":
-        "#6015: check_collapse compares Po - Pi with the unreduced rating; Formula 9 "
-        "(1994 Bulletin) gives DF 0.953, the module 1.0014",
     "collapse-7in-29ppf-l80-published":
         "#6176: collapse_psi gives 7025.598 psi, which rounds to 7,030; the published rating "
         "is 7,020 psi (the raw formula is checked by collapse-7in-29ppf-l80-formula)",
