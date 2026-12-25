@@ -24,6 +24,16 @@ CHANGES = [{
         "output or mass: binary rounding made 2.1 A at 0.7 A per anode a quotient "
         "of 3.0000000000000004, and the ceiling returned 4 anodes instead of 3."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "After-merge review of #7229. Revision A said every sacrificial-anode route "
+        "counts anodes through the kernel; three did not. pipeline_cp.anode_spacing, "
+        "api_rp_1632.number_of_anodes and the pipeline_anode_bank mass count now use "
+        "the kernel ceiling: 2.1 A at 0.7 A per anode gives 3 anodes in anode_spacing, "
+        "not 4. Counting sites still outside the kernel are recorded as finding F6. "
+        "F3 is answered from DNV-RP-B401 (2010) 6.4.5."
+    ),
 }]
 SOURCES = [
     KERNEL,
@@ -194,6 +204,7 @@ def render(data):
     esc = html.escape
     i, w = data["inputs"], data["worked"]
     bnd, bc = data["boundary_check"], data["breakdown_check"]
+    bci = data["inputs"]["breakdown_check"]
     step = bnd["short_form_ohm"] / bnd["long_ohm"] - 1
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
@@ -241,11 +252,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic coated surface of 2000 m² over 20 years, the kernel gives a mean current demand of {w['demand_mean_A']:.3f} A, a final demand of {w['demand_final_A']:.3f} A and a net anode mass of {w['net_mass_kg']:.3f} kg, which needs {w['count_by_mass']} anodes of 200 kg net by mass [H, S]. A 2.000 m stand-off anode of equivalent radius {w['equivalent_radius_m'] * 1e3:.3f} mm in water of 0.30 Ω·m has a resistance of {w['resistance_free_ohm']:.5f} Ω and delivers {w['anode_output_A']:.4f} A at a 0.25 V driving voltage; the final demand then needs {w['count_by_final_current']} anodes by current, with the initial geometry [H, S]. Every value agrees with the closed forms written out in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed (F1): an anode count could exceed the need by one when the demand was an exact multiple of the unit output or mass, because binary rounding pushed the quotient just above the integer. Four further findings are recorded in section 8 without a change in method. The kernel computes formulas only; table values (current densities, capacities, breakdown constants, driving voltages) come from the edition-keyed table modules and are outside this report.</p>
+<p>The code review found one defect (F1): an anode count could exceed the need by one when the demand was an exact multiple of the unit output or mass, because binary rounding pushed the quotient just above the integer. It is fixed in the kernel and, from revision B, in three routes that counted on their own; finding F6 lists the counting sites still outside the kernel. F3 is answered from DNV-RP-B401 (2010) 6.4.5; F2, F4, F5 and F6 are open, and none of them changes a method in this report. The kernel computes formulas only; table values (current densities, capacities, breakdown constants, driving voltages) come from the edition-keyed table modules and are outside this report.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> has about 70 modules: edition-keyed DNV-RP-B401 and DNV-RP-F103 table lookups, ISO 15589-2 and API RP 1632 routes, ship, tank-bottom, impressed-current, survey and reporting workflows [S]. All of the sacrificial-anode routes call one formula kernel, <code>_kernels.py</code> (#2211), for current demand, anode mass, the linear coating breakdown model, anode output, anode counts, the anode resistance forms and the pipeline-end bank terms [S]. This report covers that kernel: the names in its <code>__all__</code>, one worked example and two sweeps. The table modules and workflows are listed for follow-up reports on issue #7101.</p>
+<p>The package <code>{PACKAGE}</code> has about 70 modules: edition-keyed DNV-RP-B401 and DNV-RP-F103 table lookups, ISO 15589-2 and API RP 1632 routes, ship, tank-bottom, impressed-current, survey and reporting workflows [S]. The sacrificial-anode routes call one formula kernel, <code>_kernels.py</code> (#2211), for current demand, anode mass, the linear coating breakdown model, anode output, the anode resistance forms and the pipeline-end bank terms [S]. Anode counts go through the kernel in the B401, F103, anode-sizing, ABS ship and marine-structure routes and, from revision B, in <code>pipeline_cp.anode_spacing</code>, <code>api_rp_1632.number_of_anodes</code> and the <code>pipeline_anode_bank</code> mass count, which took their own ceiling before; the counting sites that still do are listed in finding F6 [S, T]. This report covers that kernel: the names in its <code>__all__</code>, one worked example and two sweeps. The table modules and workflows are listed for follow-up reports on issue #7101.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not values read from a DNV, ISO or API table, a product data sheet or a design case. The module default alloy density is not used; the density is given explicitly.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -296,21 +307,23 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>anode_count</code> and <code>anodes_for_current</code> took <code>math.ceil</code> of a floating-point quotient. For an exact multiple the quotient can round just above the integer: 2.1 / 0.7 = 3.0000000000000004 gave 4 anodes, 4.2 / 0.6 gave 8 instead of 7. A quotient within a relative 1e-12 of an integer is now taken as that integer; a real excess, such as one part in a million, still adds an anode [S, T]. The 3936 package tests pass unchanged.</li>
+<li><b>F1, fixed.</b> <code>anode_count</code> and <code>anodes_for_current</code> took <code>math.ceil</code> of a floating-point quotient. For an exact multiple the quotient can round just above the integer: 2.1 / 0.7 = 3.0000000000000004 gave 4 anodes, 4.2 / 0.6 gave 8 instead of 7. A quotient within a relative 1e-12 of an integer is now taken as that integer; a real excess, such as one part in a million, still adds an anode [S, T]. The 3936 package tests pass unchanged. Revision A said this covered every sacrificial-anode route; three routes counted on their own and kept the defect: <code>pipeline_cp.anode_spacing</code> gave 4 anodes for 2.1 A at 0.7 A and 8 for 4.2 A at 0.6 A, and its recount by pitch gave 28 for 7000 / (7000 / 27) = 27.000000000000004; <code>api_rp_1632.number_of_anodes</code> and the <code>pipeline_anode_bank</code> mass count did the same. From revision B they use the kernel ceiling and give 3, 7 and 27; <code>tests/cathodic_protection/test_route_anode_counts_7229.py</code> holds the cases [S, T].</li>
 <li><b>F2, open.</b> <code>ANODE_DENSITY_ALZNI</code> = 2750 kg/m³ is the default of <code>equivalent_radius_from_mass</code>; the module calls it typical and states that B401 does not tabulate it. No source is cited [S]. Callers should supply the alloy density from the anode data sheet; the radius scales with ρ<sup>−1/2</sup>, so a 2 % density error moves r by about 1 %.</li>
-<li><b>F3, open.</b> <code>coating_breakdown_mean</code> caps a + b t<sub>f</sub> / 2 at 1 after averaging. When the linear model reaches 1 during the life, this is larger than the time average of the capped model: a = 0.10, b = 0.05, t<sub>f</sub> = 30 yr gives {bc['kernel_mean']:.3f} against a time average of {bc['time_average_capped']:.3f} (bare at {bc['time_to_bare_years']:.0f} yr), {100 * (bc['kernel_mean'] / bc['time_average_capped'] - 1):.1f} % more mean current and anode mass [H, S]. Whether the cited editions direct the mean formula or the capped average in this case is not established; no publisher copy was read.</li>
+<li><b>F3, open.</b> <code>coating_breakdown_mean</code> caps a + b t<sub>f</sub> / 2 at 1 after averaging. When the linear model reaches 1 during the life, this is larger than the time average of the capped model: a = 0.10, b = 0.05, t<sub>f</sub> = 30 yr gives {bc['kernel_mean']:.3f} against a time average of {bc['time_average_capped']:.3f} (bare at {bc['time_to_bare_years']:.0f} yr), {100 * (bc['kernel_mean'] / bc['time_average_capped'] - 1):.1f} % more mean current and anode mass [H, S]. DNV-RP-B401 (October 2010) 6.4.5 answers this: a value from 6.4.4 above 1 is replaced by f<sub>cf</sub> = 1, and when the design life of the CP system exceeds the calculated life of the coating, f<sub>cm</sub> may be calculated as 1 − (1 − a)² / (2 b t<sub>f</sub>), here 1 − {(1 - bci['a'])**2:.2f} / {2 * bci['b'] * bci['life_years']:.0f} = {1 - (1 - bci['a'])**2 / (2 * bci['b'] * bci['life_years']):.3f}, the capped time average [R]. The clause permits this ("may") and does not require it, so the kernel value is permitted; it gives the larger mean current and anode mass. No method is changed.</li>
 <li><b>F4, open.</b> The long and short stand-off forms do not meet at L = 4r. At r = 0.100 m and ρ = 0.30 Ω·m, the long form gives {bnd['long_ohm']:.5f} Ω and the short form {bnd['short_form_ohm']:.5f} Ω, a step of {100 * step:.1f} % (Table 6, L / r 3.999 and 4) [H, S]. The step belongs to the formula pair as written in the module, not to the code; an anode near the boundary should be reported with both values.</li>
 <li><b>F5, open.</b> The clause, table and equation numbers in the kernel (B401 Sec. 7.4 Eq. 1, Sec. 7.7 Eq. 2, Sec. 7.8, Table 10-7 notes 1 and 2; F103 Eqs. 12, 15 and 20) are not checked against publisher copies in this report. The B401 numbering differs between editions, and the kernel takes no edition argument [S].</li>
+<li><b>F6, open.</b> These counting sites still take their own <code>math.ceil</code> of a floating-point quotient, so an exact multiple can add an anode there: <code>engine_adapter._run_f103</code>, the count by project maximum pitch (its guard adds an anode when length / pitch rounds down, but none is removed when it rounds up: 7000 / (7000 / 27) = 27.000000000000004 gives 28); <code>engine_adapter._run_abs_ships_legacy</code>, the ceiling of the legacy solver's count; and <code>report_verification._quantity_rows</code>, the recount table for the published examples [S]. <code>pipeline_cp.calculate_anode_spacing</code> counts in exact decimal fractions and <code>fuel_system_cp</code> divides by 2.0, which is exact in binary, so neither adds an anode for an exact multiple [S]. Impressed-current counts (<code>iccp_design</code>) are outside this report.</li>
 <li>NOT_EVALUATED: table values (current densities, capacities, utilisation factors, breakdown constants, closed-circuit potentials), end-of-life anode geometry, anode distribution, attenuation along a pipeline beyond the kernel terms, impressed-current systems, interference and any code acceptance check. Those belong to the table modules and workflows.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F5 need a reading of the held DNV-RP-B401 and DNV-RP-F103 editions before any result changes: the mean breakdown factor when the coating reaches bare steel within the life, and the clause numbers by edition. F2 is recommended to become a required input or a cited value. Follow-up module reports should cover the edition-keyed table modules (<code>b401_tables</code>, <code>f103_tables</code>), the design routes (<code>dnv_rp_b401</code>, <code>dnv_rp_f103</code>, <code>iso_15589_2</code>, <code>api_rp_1632</code>, <code>anode_sizing</code>) and the ship, tank-bottom and impressed-current workflows.</p>
+<p>F5 needs a reading of the held DNV-RP-B401 and DNV-RP-F103 editions before any result changes: the clause numbers by edition. The counting sites of F6 are recommended to use the kernel ceiling. Whether to adopt the 6.4.5 capped average of F3 is a design choice for the route owners. F2 is recommended to become a required input or a cited value. Follow-up module reports should cover the edition-keyed table modules (<code>b401_tables</code>, <code>f103_tables</code>), the design routes (<code>dnv_rp_b401</code>, <code>dnv_rp_f103</code>, <code>iso_15589_2</code>, <code>api_rp_1632</code>, <code>anode_sizing</code>) and the ship, tank-bottom and impressed-current workflows.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in sections 5 and 8.</li>
 <li>[S] Module source; digests below. Formula attributions are the module's own (DNV-RP-B401, ISO 15589-2, DNV-RP-F103) and are not checked here.</li>
-<li>[T] The two test files named in section 6.</li>
+<li>[T] The two test files named in section 6, and <code>tests/cathodic_protection/test_route_anode_counts_7229.py</code> for the routes of F1.</li>
+<li>[R] DNV-RP-B401, Cathodic protection design, October 2010, 6.4.5, p. 14 (DNV publisher copy, read in the after-merge review of #7229, not in this report).</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
@@ -325,8 +338,10 @@ The [module report](index.html) reviews the shared sacrificial-anode formula
 kernel `src/digitalmodel/cathodic_protection/_kernels.py`, works one synthetic
 anode design by hand (demand, mass, resistance, output and counts), and sweeps
 water resistivity and anode length over radius. It records one fixed defect
-(an extra anode for an exact multiple) and four open findings. The table
-modules and workflows of the package are outside this report.
+(an extra anode for an exact multiple, fixed in the kernel and in three
+routes that counted on their own), one finding answered from DNV-RP-B401
+(2010) 6.4.5 and four open findings. The table modules and workflows of the
+package are outside this report.
 
 Rebuild from the repository root:
 

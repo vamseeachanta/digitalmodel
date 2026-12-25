@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
@@ -156,32 +157,60 @@ def number_of_anodes(
 
     N = ceil(I_demand / I_per_anode)
 
+    The ceiling is the kernel's (``_kernels.anodes_for_current``), so an
+    exact multiple adds no anode (#7229 after-merge read).
+
     Parameters
     ----------
     surface_area_m2 : float
-        Area to protect [m²].
+        Area to protect [m²], finite and >= 0.
     current_density_mA_m2 : float
-        Design current density [mA/m²].
+        Design current density [mA/m²], finite and >= 0.
     anode_type : str
-        Anode material key.
+        Anode material key, exactly one of ``ANODE_OC_POTENTIAL``.
     rho : float
-        Soil resistivity [ohm-m].
+        Soil resistivity [ohm-m], finite and > 0.
     L : float
-        Anode length [m].
+        Anode length [m], finite and > 0.
     d : float
-        Anode diameter [m].
+        Anode diameter [m], finite and > 0, with ``8 L / d > e`` so that the
+        Dwight resistance is positive.
+
+    The numeric inputs are Python or NumPy real scalars (``common.validate``):
+    booleans, NaN, infinity, None, masked, complex, text, timedelta and
+    datetime values are refused.
 
     Returns
     -------
     int
-        Required number of anodes (rounded up).
+        Required number of anodes (rounded up); 0 for zero demand.
+
+    Raises
+    ------
+    TypeError
+        If a numeric input is not a real scalar or ``anode_type`` is not text.
+    ValueError
+        If an input is outside the domain above.
     """
-    _v.non_negative("surface_area_m2", surface_area_m2)
-    _v.non_negative("current_density_mA_m2", current_density_mA_m2)
-    _v.positive("rho", rho)
-    i_demand = current_demand(surface_area_m2, current_density_mA_m2)
-    i_anode = current_per_anode(anode_type, rho, L, d)
-    return math.ceil(i_demand / i_anode)
+    area = _v.non_negative("surface_area_m2", surface_area_m2)
+    density = _v.non_negative("current_density_mA_m2", current_density_mA_m2)
+    if not isinstance(anode_type, str):
+        raise TypeError(f"anode_type must be text, got {anode_type!r}")
+    if anode_type not in ANODE_OC_POTENTIAL:
+        raise ValueError(
+            f"anode_type must be one of {sorted(ANODE_OC_POTENTIAL)}, got {anode_type!r}"
+        )
+    resistivity = _v.positive("rho", rho)
+    length = _v.positive("L", L)
+    diameter = _v.positive("d", d)
+    if not anode_resistance_vertical_rod(resistivity, length, diameter) > 0.0:
+        raise ValueError(
+            f"8 L / d must exceed e for a positive Dwight resistance, got "
+            f"8 * {length:g} / {diameter:g} = {8.0 * length / diameter:g}"
+        )
+    i_demand = current_demand(area, density)
+    i_anode = current_per_anode(anode_type, resistivity, length, diameter)
+    return kernel.anodes_for_current(i_demand, i_anode)
 
 
 def anode_life_years(
