@@ -66,6 +66,37 @@
       "totex_discounted_usd": 5099636109.188928
     }
   },
+  "catenary": {
+    "f34_boolean_span": "ValueError: span must be a number, got True",
+    "f34_boolean_tension": "ValueError: h must be a number, got True",
+    "f34_overflow": "ValueError: catenary span is not finite for h=1000000.0, v=1e+200, length=800.0, w=1000.0, ea=500000000.0",
+    "round_trip": {
+      "h_n": 1000000.0,
+      "rise_m": 486.296973754,
+      "span_m": 627.537814409,
+      "v_n": 1200000.0
+    },
+    "rows": [
+      {
+        "grounded_m": 300.0,
+        "v_n": 500000.0,
+        "x_m": 782.81182506,
+        "z_m": 118.28398875
+      },
+      {
+        "grounded_m": 0.0,
+        "v_n": 800000.0,
+        "x_m": 734.268256045,
+        "z_m": 281.264847487
+      },
+      {
+        "grounded_m": 0.0,
+        "v_n": 1200000.0,
+        "x_m": 627.537814409,
+        "z_m": 486.296973754
+      }
+    ]
+  },
   "discount_sweep": [
     {
       "aep_mwh": 350400.0,
@@ -227,6 +258,17 @@
       "draft": 10.0,
       "length": 60.0,
       "steel_mass_t": 3000.0
+    },
+    "catenary": {
+      "ea_n": 500000000.0,
+      "h_n": 1000000.0,
+      "length_m": 800.0,
+      "v_n": [
+        500000.0,
+        800000.0,
+        1200000.0
+      ],
+      "w_n_per_m": 1000.0
     },
     "criteria": {
       "max_offset_m": 30.0,

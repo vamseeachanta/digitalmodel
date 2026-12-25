@@ -34,6 +34,7 @@ INPUTS = (
     ("Flex joints, stress joints and keel joints", "data/riser_joints/data.json", "records", "records"),
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
+    ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
