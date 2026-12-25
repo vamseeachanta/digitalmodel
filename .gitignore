@@ -1048,6 +1048,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_riser_database_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
