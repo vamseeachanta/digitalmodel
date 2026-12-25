@@ -79,9 +79,9 @@ def test_rstreng_empty_profile_refused():
 
 
 def test_rstreng_adjacent_full_depth_interval_is_exactly_zero():
-    # Interval (1, 2) has depth t at both ends: A = 0.5 in^2 = A0.  The prefix
-    # difference 0.95 - 0.45 rounds to 0.49999999999999994, which used to give
-    # 1.14e-11 psi; the window is now detected as through-wall directly.
+    # Interval (1, 2) has depth t at both ends: A = 0.5 in^2 = A0.  The old
+    # prefix difference 0.95 - 0.45 rounded to 0.49999999999999994 and gave
+    # 1.14e-11 psi; windows are now summed from their own start, so A = A0.
     r = rstreng_effective_area(24, 0.5, [0, 1, 2], [0.4, 0.5, 0.5], 52000,
                                maop_psi=100)
     assert r.failure_pressure_psi == r.safe_pressure_psi == r.rsf == 0.0
@@ -151,8 +151,8 @@ def test_rstreng_near_full_partial_window_numpy_int32_positions():
     r = rstreng_effective_area(np.int32(24), 0.5, x, d, np.int32(52000))
     # Window (1, 2), L = 10 in: rem = (t - d)/t = 1.999955756559757e-12 from the
     # float inputs, z = 100/12, M = 2.448426365, P0 = 2583.333333 psi;
-    # Pf = P0 rem M/((M - 1) + rem) = 8.73e-9 psi, small and positive.  The
-    # prefix sum happens to be accurate here; this pins the near-full branch.
+    # Pf = P0 rem M/((M - 1) + rem) = 8.73e-9 psi, small and positive.  This
+    # pins the near-full branch with NumPy int32 inputs.
     z = 100 / 12
     M = math.sqrt(1 + 0.6275 * z - 0.003375 * z * z)
     rem = (0.5 - _D_NEAR) / 0.5
