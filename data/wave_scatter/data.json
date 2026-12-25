@@ -3749,7 +3749,7 @@
    "wave_direction": null,
    "not_established": [
     "long-term statistics beyond 2019-2023: other years of the buoy are not counted",
-    "hurricane extremes and return-period values: five years of hourly records do not establish them, and the hours without a WVHT/DPD record include storm hours (for example 2020-10-09T04 UTC, Hurricane Delta)",
+    "hurricane extremes and return-period values: five years of hourly records do not establish them; the largest hourly Hs, 10.76 m on 2020-10-09 (Hurricane Delta), is a measured value, not a design extreme",
     "deployment positions during 2019-2023: the stdmet files hold no position; the station-page position of 25 Dec 2026 is used",
     "wave direction distribution: the stdmet files hold MWD, but the held extract keeps Hs and Tp only and no direction table is counted"
    ]

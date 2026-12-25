@@ -83,3 +83,14 @@ def test_sea_state_cases_sum_to_one(row):
     cases = sea_state_cases(ROW)
     total = sum(case["environment"]["occurrence"]["probability"] for case in cases)
     assert total == pytest.approx(1.0, abs=1e-9)
+
+
+def test_no_gap_within_six_hours_of_a_storm_hour():
+    # Every hour within 6 h of an hourly Hs of 5 m or more holds a value, so
+    # the gaps of this record do not cut the storm peaks it counts.
+    rows = _rows()
+    storm = [i for i, r in enumerate(rows) if r["hs_m"] and float(r["hs_m"]) >= 5.0]
+    assert storm
+    for i in storm:
+        for r in rows[max(0, i - 6): i + 7]:
+            assert r["hs_m"] and r["tp_s"], r["time_utc"]
