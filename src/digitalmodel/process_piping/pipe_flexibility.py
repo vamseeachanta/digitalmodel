@@ -44,6 +44,7 @@ with the next revision of that report.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -51,7 +52,7 @@ from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
-from ._basis import _BASIS_ROOT, nonnegative, positive
+from ._basis import _BASIS_ROOT, is_real, nonnegative, positive
 from .pressure import PressureDesign, pressure_thickness
 
 __all__ = [
@@ -273,6 +274,10 @@ def guided_cantilever_leg(
     sigma = 3 E D delta / L^2, L_required = sqrt(3 E D delta / S_A) and the
     anchor force V = 12 E I delta / L^3, with I from the nominal wall (the
     corrosion allowance is not deducted from the stiffness).
+
+    A leg whose L^3 is not a finite normal float (below about 2.8e-103 m, where
+    L^2 or L^3 underflows, or above about 5.6e102 m, where L^3 overflows) is
+    refused with ValueError, as is any result that is not finite.
     """
     positive(
         leg_length_m=leg_length_m,
@@ -284,13 +289,27 @@ def guided_cantilever_leg(
     nonnegative(absorbed_growth_m=absorbed_growth_m)
     if 2 * nominal_wall_m >= outside_diameter_m:
         raise ValueError("nominal_wall_m must be less than half the outside diameter")
+    try:
+        leg_cubed = float(leg_length_m) ** 3
+    except OverflowError:
+        leg_cubed = math.inf
+    if not (math.isfinite(leg_cubed) and leg_cubed >= sys.float_info.min):
+        raise ValueError(
+            f"leg_length_m {leg_length_m!r} m: L^2 or L^3 is outside the normal float "
+            "range, so the guided-cantilever stress and force are not established"
+        )
     inner = outside_diameter_m - 2 * nominal_wall_m
     inertia = math.pi * (outside_diameter_m**4 - inner**4) / 64
     numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
     stress = numerator / leg_length_m**2
     required = math.sqrt(numerator / allowable_stress_range_pa)
-    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / leg_length_m**3
+    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / leg_cubed
     utilisation = stress / allowable_stress_range_pa
+    if not all(math.isfinite(v) for v in (inertia, stress, required, force, utilisation)):
+        raise ValueError(
+            "guided-cantilever result is not finite for these inputs (overflow); "
+            "no stress, leg length or anchor force is returned"
+        )
     return GuidedCantileverLeg(
         leg_length_m=leg_length_m,
         required_leg_length_m=required,
@@ -362,6 +381,11 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         corrosion_allowance_m=case.corrosion_allowance_m,
         mechanical_allowance_m=case.mechanical_allowance_m,
     )
+    if isinstance(case.leg_lengths_m, (str, bytes)):
+        raise ValueError("leg_lengths_m must be a sequence of lengths in m, not a string")
+    for leg in case.leg_lengths_m:
+        if not is_real(leg):
+            raise ValueError(f"leg_lengths_m items must be real numbers in m, got {leg!r}")
     legs = tuple(float(leg) for leg in case.leg_lengths_m)
     if not legs:
         raise ValueError("leg_lengths_m must contain at least one leg length")
@@ -554,6 +578,8 @@ def pipe_flexibility_screen(
     empty review block when nothing needs an engineer's attention beyond the
     stated notes.
     """
+    if isinstance(leg_lengths_m, (str, bytes)):
+        raise ValueError("leg_lengths_m must be a sequence of lengths in m, not a string")
     case = FlexibilityCase(
         outside_diameter_m=outside_diameter_mm / 1000.0,
         nominal_wall_m=wall_thickness_mm / 1000.0,
