@@ -108,5 +108,10 @@
     "change": "Adds the natural periods of the revision U hull with its centre of mass moved to (3, 0, -8) m and an added mass that changes with frequency (rows at 100, 40 and 15 s, a zero-frequency matrix and a surge-pitch a15), checked against independent roots of det(K - w^2 (M + A(w))) = 0 with a hand mass matrix, a hand interpolation of the table and the revision R closed-form stiffness (H29). No defect was found in this path. The uncoupled yaw leaves out the m c_x sway-yaw coupling; on this hull the coupled sway-roll-yaw period is 0.085 % longer.",
     "date": "2026-12-26",
     "revision": "V"
+  },
+  {
+    "change": "Completes F1. Revision A refused a Python boolean count, but a NumPy boolean (np.True_, a 0-d boolean array or a 0-d object array holding True) still passed, so design_life_years=np.True_ gave a one-year life and $1,989.78/MWh for the base case, and a boolean in any float field was read as 1 or 0. Every numeric field of FinancialParameters, CapexBreakdown and ProjectEconomics, and the year of opex_year_usd, now pass digitalmodel.common.validate first, which refuses every boolean kind, NaN, infinities, None, text, complex, masked and time values. Every value that is still accepted gives the same result; numeric text, one-element arrays and 0-d object arrays, which were read as numbers before, are now refused.",
+    "date": "2026-12-26",
+    "revision": "W"
   }
 ]

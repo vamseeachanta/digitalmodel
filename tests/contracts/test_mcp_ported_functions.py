@@ -285,6 +285,22 @@ def _hs_persistence(fn):
     return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
 
 
+def _cooling_redundancy_screen(fn):
+    # Issue #8044: 2-out-of-3 chillers, unit A = 990 / (990 + 10) = 0.99.
+    return fn(
+        1000.0,
+        [
+            {
+                "name": "chillers",
+                "unit_capacity_kw": 500.0,
+                "configuration": {"n": 3, "k": 2},
+                "mtbf_h": 990.0,
+                "mttr_h": 10.0,
+            }
+        ],
+        header="looped",
+    )
+
 
 def _fire_water_demand_screen(fn):
     path = {"length_ft": 250, "equivalent_length_ft": 60, "diameter_in": 4.026, "c_factor": 120, "elevation_ft": 20}
