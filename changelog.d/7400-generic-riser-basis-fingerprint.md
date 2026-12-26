@@ -1,0 +1,1 @@
+- The generic drilling riser screen basis records the current `section.py` fingerprint again, and a fast test now pins those fingerprints in the pull-request gate (#7400).

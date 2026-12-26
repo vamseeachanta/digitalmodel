@@ -1,0 +1,1 @@
+- `hole_stress_concentration` gives the Heywood finite-width Kt for a circular hole in a strip (part of aceengineer-website#550).

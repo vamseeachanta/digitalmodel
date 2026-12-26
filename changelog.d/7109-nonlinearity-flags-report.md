@@ -1,0 +1,1 @@
+- production_engineering module report revision G: `nonlinearity_flags` checked against its five rules on three synthetic tests; fix F19, the detector now refuses invalid records (NaN, negative or text inputs) instead of reporting them clean; F20 (choke flag on the subcritical side) and F21 (uncited thresholds) recorded open (#7109).

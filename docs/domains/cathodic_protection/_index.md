@@ -1,5 +1,7 @@
 # Cathodic Protection
 
+[Formula kernel module report](../../reports/modules/cathodic_protection/index.html): public `_kernels` API, a synthetic anode design worked by hand, sweeps and code-review findings.
+
 ## Report portfolio roadmap
 
 The [report review index](reports/index.html), [reporting roadmap](reporting-roadmap.html) and
