@@ -1,0 +1,1 @@
+- The required domain check runs four test partitions on one hosted runner for same-repository pull requests and verifies all four reports without a second queue wait. Forks keep the separate aggregate job.

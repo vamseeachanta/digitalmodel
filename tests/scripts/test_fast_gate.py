@@ -880,3 +880,51 @@ def test_parse_cache_gives_the_same_imports_and_ignores_edited_files(tmp_path, m
     monkeypatch.setattr(generate_owners, "_PARSED", {})
     generate_owners.prefetch(tasks)
     assert generate_owners.imported_names(*tasks[0])[0] == {"digitalmodel.c"}
+
+
+def test_pr_report_id_binds_selection_and_result(select_for, tmp_path, monkeypatch):
+    identity = "pr-fast-gate-17-2-" + "a" * 40 + "-1"
+    plan = select_for(["README.md"], "--runner", "1", "--runner-count", "4", "--report-id", identity)
+    assert plan["report_id"] == identity
+    result = tmp_path / "result.json"
+    args = ["run", "--enforce", "--selection", str(tmp_path / "selection.json"),
+            "--out", str(result), "--junit", str(tmp_path / "junit.xml"), "--report-id"]
+    with pytest.raises(ValueError, match="another report"):
+        fast_gate.main([*args, "different-attempt"])
+    assert not result.exists()
+
+    def successful_group(command, **kwargs):
+        xml = next(arg.split("=", 1)[1] for arg in command if arg.startswith("--junitxml="))
+        Path(xml).write_text('<testsuite tests="1"/>')
+        return fast_gate.subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(fast_gate.subprocess, "run", successful_group)
+    assert fast_gate.main([*args, identity]) == 0
+    assert json.loads(result.read_text())["report_id"] == identity
+
+
+@pytest.mark.parametrize("counts", [(0, 0), (3, None), (None, 2), (1, 2)])
+def test_pr_worker_needs_fresh_junit_for_every_group_and_a_positive_total(tmp_path, monkeypatch, counts):
+    selection = tmp_path / "selection.json"
+    result = tmp_path / "result.json"
+    selection.write_text(json.dumps({
+        "report_id": "current", "selected": ["a", "b"], "shards": [],
+        "groups": [{"extras": ["test"], "serial": False, "tests": [path]} for path in "ab"],
+    }))
+    remaining = iter(counts)
+
+    def group(command, **kwargs):
+        count = next(remaining)
+        if count is not None:
+            xml = next(arg.split("=", 1)[1] for arg in command if arg.startswith("--junitxml="))
+            Path(xml).write_text(f'<testsuite tests="{count}"/>')
+        return fast_gate.subprocess.CompletedProcess(command, 5 if count == 0 else 0)
+
+    monkeypatch.setattr(fast_gate.subprocess, "run", group)
+    for name in ("junit.xml", "junit-1.xml"):
+        (tmp_path / name).write_text('<testsuite tests="99"/>')
+    status = fast_gate.main(["run", "--enforce", "--report-id", "current", "--selection", str(selection),
+                             "--junit", str(tmp_path / "junit.xml"), "--out", str(result)])
+    passed = counts == (1, 2)
+    assert status == (0 if passed else 1)
+    assert json.loads(result.read_text())["verdict"] == ("pass" if passed else "fail")

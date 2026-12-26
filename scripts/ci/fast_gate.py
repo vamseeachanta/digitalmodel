@@ -694,6 +694,8 @@ def command_select(args: argparse.Namespace) -> int:
     result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
                   groups=run_groups(result["selected"], owners, read_list(args.serial), whole, durations))
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.report_id:
+        result["report_id"] = args.report_id
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
         "count": len(result["selected"]),
@@ -724,11 +726,13 @@ def command_select(args: argparse.Namespace) -> int:
     return 0
 
 
-def junit_counts(path: Path) -> dict:
+def junit_counts(path: Path, *, required: bool = False) -> dict:
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     try:
         tree = ET.parse(path)
     except (OSError, ET.ParseError):
+        if required:
+            raise
         return counts
     for suite in tree.iter("testsuite"):
         for key in counts:
@@ -796,12 +800,15 @@ def page_check_command(pages: list[str], uv_with: str) -> list[str]:
 
 def command_run(args: argparse.Namespace) -> int:
     selection = json.loads(args.selection.read_text(encoding="utf-8"))
+    if args.report_id and selection.get("report_id") != args.report_id:
+        raise ValueError("PR test selection belongs to another report")
     files = selection["selected"]
     groups = selection.get("groups") or ([{"extras": ["test"], "serial": False, "tests": files}] if files else [])
     if sorted(path for group in groups for path in group["tests"]) != sorted(files):
         raise ValueError("the groups do not hold every selected test file exactly once")
     started = time.monotonic()
     runs = []
+    missing_junit = False
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for number, group in enumerate(groups):
         junit = args.junit.with_name(f"{args.junit.stem}-{number}{args.junit.suffix}") if number else args.junit
@@ -816,6 +823,8 @@ def command_run(args: argparse.Namespace) -> int:
             note.unlink(missing_ok=True)
             command += ["-p", "scripts.ci.budget_plugin", "--budget-marker", str(args.budget_marker.resolve()),
                         "--budget-note", str(note.resolve())]
+        if args.report_id:
+            junit.unlink(missing_ok=True)
         code = subprocess.run(command, cwd=ROOT).returncode
         if use_budget and note.exists():
             message = "Moved to the nightly run for exceeding the test budget\n\n" + note.read_text(encoding="utf-8")
@@ -825,7 +834,13 @@ def command_run(args: argparse.Namespace) -> int:
                     stream.write(message + "\n")
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
-        for key, value in junit_counts(junit).items():
+        try:
+            group_counts = junit_counts(junit, required=bool(args.report_id))
+        except (OSError, ET.ParseError) as exc:
+            print(f"fast gate: missing or invalid JUnit report {junit}: {exc}", flush=True)
+            missing_junit = True
+            continue
+        for key, value in group_counts.items():
             counts[key] += value
     pages = selection.get("generated_pages") or []
     if pages:
@@ -849,6 +864,12 @@ def command_run(args: argparse.Namespace) -> int:
         "junit": counts,
         "runs": runs,
     }
+    if args.report_id:
+        result["report_id"] = args.report_id
+        if counts["tests"] == 0:
+            print("fast gate: PR worker collected no tests", flush=True)
+        if missing_junit or counts["tests"] == 0:
+            result["verdict"] = "fail"
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"fast gate: {result['verdict']} in {seconds} s over {len(files)} test files")
     if args.enforce:
@@ -947,6 +968,7 @@ def main(argv: list[str] | None = None) -> int:
     chooser = commands.add_parser("select")
     chooser.add_argument("--base", required=True)
     chooser.add_argument("--head", required=True)
+    chooser.add_argument("--report-id", help="bind PR selection and result to the same run, attempt, head and runner")
     chooser.add_argument("--out", type=Path, required=True)
     chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
     chooser.add_argument("--runner", type=int, help="select one numbered PR test partition")
@@ -962,6 +984,7 @@ def main(argv: list[str] | None = None) -> int:
     runner = commands.add_parser("run")
     runner.add_argument("--selection", type=Path, required=True)
     runner.add_argument("--junit", type=Path, required=True)
+    runner.add_argument("--report-id", help="bind PR selection and result to the same run, attempt, head and runner")
     runner.add_argument("--out", type=Path, required=True)
     runner.add_argument("--budget-marker", type=Path, default=ROOT / "tests/.slow-tests.txt",
                         help="exact node IDs from the latest nightly measurements")
