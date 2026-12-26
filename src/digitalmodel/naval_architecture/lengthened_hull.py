@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.common.validate import in_range, non_negative, positive
 from digitalmodel.naval_architecture.hull_girder_screening import (
     SectionElement,
     section_properties,
