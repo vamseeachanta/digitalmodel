@@ -91,9 +91,9 @@ def test_capacity_hand_check_dense_sand():
     case = expand_cases(water_depths_m=[100.0], diameters_m=[1.0], penetrations_m=[20.0],
                         soil_profiles=[SAND], tip_condition="plugged", slice_m=1.0)[0]
     result = evaluate_case(case, catalogue_directory=DIRECTORY)
-    # f = min(0.46 * 10 z, 96) on 1 m slices at mid-depth z, the last slice at the
-    # tip (z = 20 m); q = min(40 * 200, 10000) on the full area.
-    depths = [i + 0.5 for i in range(19)] + [20.0]
+    # f = min(0.46 * 10 z, 96) on 1 m slices at mid-depth z, every slice (#7332
+    # read); q = min(40 * 200, 10000) at the tip (z = 20 m) on the full area.
+    depths = [i + 0.5 for i in range(20)]
     shaft = math.fsum(min(0.46 * 10.0 * z, 96.0) * math.pi * 1.0 for z in depths)
     tip = min(40.0 * 200.0, 10000.0) * math.pi / 4.0
     assert result["skin_friction_kn"] == pytest.approx(shaft, rel=1e-12)
