@@ -66,6 +66,18 @@ def non_negative(name: str, value: object) -> float:
     return number
 
 
+def text(name: str, value: object) -> str:
+    """Return a ``str`` (or ``numpy.str_``) value as a plain ``str``; refuse every other type.
+
+    ``None``, NaN and other numbers, booleans, ``bytes``, time values, arrays
+    and containers raise ``TypeError``. The content is not checked: an empty
+    string is returned as is, for the caller's grammar to judge.
+    """
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be text (str), got {_describe(value)}")
+    return str(value)
+
+
 def in_range(
     name: str, value: object, low: object, high: object, *,
     low_inclusive: bool = True, high_inclusive: bool = True,

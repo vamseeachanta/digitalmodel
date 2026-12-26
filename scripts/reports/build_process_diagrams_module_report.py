@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="640d3625081082bcfe1c768ccc3b7d82cca91497",
+    reviewed_revision="26fcad2b5b7ba3b3d2bcc27f98f8bdf422ab590d",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -32,7 +32,12 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
               "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
               "which the squash merge dropped, so the reviewed-revision test failed on main "
-              "(#8189). No reported value changes."}],
+              "(#8189). No reported value changes."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "parse_tag and parse_line_number refuse a non-text value (None, NaN, a number, "
+              "bytes) with TagError instead of AttributeError, and check_sheet reports such an "
+              "item tag as invalid-tag (#8459). No reported value changes. The reviewed revision "
+              "is the fix commit of the pull request; it is to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1 and F2 and open findings F3 to F5. All inputs\n"
