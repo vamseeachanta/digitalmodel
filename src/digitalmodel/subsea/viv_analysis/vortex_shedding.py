@@ -58,6 +58,11 @@ class VortexSheddingAnalyzer:
         Returns:
             Shedding frequency (Hz)
         """
+        # Booleans are flags, not lengths, speeds or Strouhal numbers (#7850 F2).
+        for label, value in (("diameter", diameter), ("velocity", velocity),
+                             ("strouhal_number", strouhal_number)):
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{label} must be a real number, not a boolean")
         require_positive("Diameter", diameter)
         require_nonnegative("Velocity", velocity)
         require_positive("Strouhal number", strouhal_number)
@@ -195,7 +200,8 @@ class VortexSheddingAnalyzer:
         member: TubularMember,
         current_profile: CurrentProfile,
         n_points: int = 20,
-        strouhal_number: Optional[float] = None
+        strouhal_number: Optional[float] = None,
+        surface_condition: str = 'smooth'
     ) -> List[VortexSheddingResult]:
         """
         Analyze vortex shedding along member length with current profile.
@@ -205,9 +211,13 @@ class VortexSheddingAnalyzer:
             current_profile: Current velocity profile
             n_points: Number of points along length
             strouhal_number: Strouhal number (if None, use Re-dependent)
+            surface_condition: Surface condition key for the automatic
+                Strouhal selection, passed to ``analyze_member`` (#7850 F1)
 
         Returns:
-            List of VortexSheddingResult at different depths
+            List of VortexSheddingResult at different depths. The depth is the
+            distance along the member from its top, which is taken at the
+            surface (0 to ``member.length``); a vertical member is assumed.
         """
         results = []
 
@@ -220,7 +230,8 @@ class VortexSheddingAnalyzer:
                 member,
                 velocity,
                 strouhal_number=strouhal_number,
-                depth=depth
+                depth=depth,
+                surface_condition=surface_condition
             )
             results.append(result)
 

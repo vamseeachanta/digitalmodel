@@ -1,0 +1,124 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand checks and delivery integrity of the foam_system module report (#7993).
+
+Expected values are the hand calculations H1 to H5 of the report, section 5,
+never builder output.
+"""
+import copy
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_foam_system_module_report.py"
+REPORT = ROOT / "docs/reports/modules/foam_system"
+EXACT = {"rel": 1e-12, "abs": 0}
+G = 9.80665
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("foam_system_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def hazen_williams(q_lpm, length_m, d_mm, c=120.0):
+    return 10.67 * length_m * (q_lpm / 60000.0) ** 1.852 / (c ** 1.852 * (d_mm / 1000.0) ** 4.87)
+
+
+def assert_hand_values(data):
+    d, c, n = data["demand"], data["concentrate"], data["network"]
+    # H1: 400 x 6.5 governs; + 2 x 400 hose; sum policy 1950 + 2600 + 800.
+    assert d["governing_area"] == "drill floor"
+    assert d["governing_area_flow_lpm"] == pytest.approx(2600.0, **EXACT)
+    assert d["hose_flow_lpm"] == pytest.approx(800.0, **EXACT)
+    assert d["design_solution_flow_lpm"] == pytest.approx(3400.0, **EXACT)
+    assert d["sum_policy_design_flow_lpm"] == pytest.approx(5350.0, **EXACT)
+    # H2: 39 000 L x 0.03; 800 x 20 x 0.03; 100 % reserve; 3400 x 0.03.
+    assert c["area_l"] == pytest.approx(1170.0, **EXACT)
+    assert c["hose_l"] == pytest.approx(480.0, **EXACT)
+    assert c["base_l"] == pytest.approx(1650.0, **EXACT)
+    assert c["reserve_l"] == pytest.approx(1650.0, **EXACT)
+    assert c["total_l"] == pytest.approx(3300.0, **EXACT)
+    assert c["injection_lpm"] == pytest.approx(102.0, **EXACT)
+    # F4 (corrected): no hose list takes the demand's hoses, so the total stays 3300.
+    assert c["total_hose_list_defaulted_F4_l"] == pytest.approx(3300.0, **EXACT)
+    # F5 (corrected): the drill floor governs both flow and volume, so no warning.
+    assert c["concentrate_area_F5"] == "drill floor"
+    assert c["warnings_F5"] == []
+    # H3: 3400 / 4000.
+    assert data["proportioner"]["utilization_percent"] == pytest.approx(85.0, **EXACT)
+    assert data["proportioner"]["ok"] is True
+    # H4: Hazen-Williams per run, static lift and p / (rho g).
+    runs = n["runs"]
+    hw = {"J1": hazen_williams(3400, 100, 200), "HELIDECK": hazen_williams(1950, 50, 150),
+          "HOSE": hazen_williams(1450, 60, 100)}
+    for node, flow in (("J1", 3400.0), ("HELIDECK", 1950.0), ("HOSE", 1450.0)):
+        assert runs[node]["flow_lpm"] == pytest.approx(flow, **EXACT)
+        assert runs[node]["headloss_m"] == pytest.approx(hw[node], **EXACT)
+    assert hw["J1"] == pytest.approx(1.8736, abs=1e-4)
+    assert hw["HELIDECK"] == pytest.approx(1.3581, abs=1e-4)
+    assert hw["HOSE"] == pytest.approx(6.7825, abs=1e-4)
+    heli = hw["J1"] + hw["HELIDECK"] + 25.0 + 7e5 / (1000 * G)
+    hose = hw["J1"] + hw["HOSE"] + 10.0 + 5e5 / (1000 * G)
+    t = n["terminals"]
+    assert t["HELIDECK"]["required_pump_head_m"] == pytest.approx(heli, **EXACT)
+    assert t["HOSE"]["required_pump_head_m"] == pytest.approx(hose, **EXACT)
+    assert heli == pytest.approx(99.612, abs=1e-3)
+    assert n["governing_terminal"] == "HELIDECK"
+    assert n["head_margin_m"] == pytest.approx(120.0 - heli, **EXACT)
+    assert n["flow_margin_lpm"] == pytest.approx(200.0, **EXACT)
+    assert n["head_ok"] is True and n["flow_ok"] is True
+    # H5: Swamee-Jain, 3400 L/min in 100 m of 200 mm, eps 0.045 mm, nu 1e-6.
+    v = (3400 / 60000) / (math.pi * 0.2 ** 2 / 4)
+    re = v * 0.2 / 1e-6
+    f = 0.25 / math.log10(0.045e-3 / 0.2 / 3.7 + 5.74 / re ** 0.9) ** 2
+    assert data["darcy_weisbach_headloss_m"] == pytest.approx(f * (100 / 0.2) * v ** 2 / (2 * G), **EXACT)
+
+
+def test_public_functions_match_hand_values(tmp_path):
+    assert_hand_values(builder().calculate(tmp_path / "calc"))
+
+
+def test_delivered_results_match_hand_values():
+    assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+    module = builder()
+    original = module.calculate
+
+    def wrong(scratch):
+        data = copy.deepcopy(original(scratch))
+        data["concentrate"]["total_l"] = 1650.0
+        return data
+
+    monkeypatch.setattr(module, "calculate", wrong)
+    module.build(tmp_path / "scratch", tmp_path / "out")
+    with pytest.raises(AssertionError):
+        assert_hand_values(json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8")))
+
+
+def test_scratch_in_checkout_is_refused():
+    with pytest.raises(ValueError, match="outside the checkout"):
+        builder().calculate(ROOT / "scratch-in-checkout")
+
+
+def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
+    module = builder()
+    module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_reviewed_revision_holds_the_bound_source_bytes():
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    try:
+        module.kit.check_reviewed_revision(module.SPEC, manifest)
+    except LookupError as error:
+        pytest.skip(str(error))

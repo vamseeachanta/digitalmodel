@@ -1,0 +1,1 @@
+- `floating_wind.fowt_static_checks.natural_periods` returns the coupled sway, roll and yaw periods in `yaw_coupling["coupled_periods"]` beside the F41 note; `periods["yaw"]` stays the uncoupled value (module report revision Y, part of #7105).

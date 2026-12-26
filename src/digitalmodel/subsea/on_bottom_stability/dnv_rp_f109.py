@@ -74,11 +74,17 @@ def _finite(name: str, value: float, *, minimum: float | None = None,
     """Reject invalid numerical domains before evaluating an equation.
 
     Booleans (``bool`` and ``numpy.bool_``) are refused, not read as 0 or 1
-    (issue 6334), matching ``e305_simplified._real``.
+    (issue 6334), matching ``e305_simplified._real``. Non-numbers raise
+    ValueError, not TypeError (issue 7858).
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite number, not a boolean")
-    if not math.isfinite(value):
+    try:
+        finite = math.isfinite(value)
+    except TypeError:
+        # Text, None and containers raised TypeError, not ValueError (#7858 F1).
+        raise ValueError(f"{name} must be a finite number") from None
+    if not finite:
         raise ValueError(f"{name} must be finite")
     if positive and value <= 0:
         raise ValueError(f"{name} must be positive")

@@ -226,21 +226,32 @@ def reference_spread(design_life_yr: float | None = None, wall_mm: float | None 
     return out
 
 
-def spread_summary(rows: list[SpreadRow]) -> dict[str, float]:
-    """Splash-zone spread over the rows that give a number, and step ratios."""
+def spread_summary(rows: list[SpreadRow]) -> dict[str, float | None]:
+    """Splash-zone spread over the rows that give a number, and step ratios.
+
+    A ratio is ``None`` when a term is not held (NORSOK thick coating at or
+    below 17.5 years has no transcribed minimum) or its denominator is zero
+    (every rate row is 0 mm at a zero design life).
+    """
     splash = {(r.row.service, r.row.basis.key, r.row.basis.coating): r.row.allowance_mm
               for r in rows if r.row.zone == "splash" and r.row.allowance_mm is not None}
     values = list(splash.values())
-    thin = splash[("structure", "norsok.splash.rate", "thin")]
-    thick = splash[("structure", "norsok.splash.rate", "thick")]
-    j_low = splash[("structure", "j101.rate.splash_low", "")]
-    j_high = splash[("structure", "j101.rate.splash_high", "")]
+    if not values:
+        raise ValueError("no splash-zone row gives an allowance")
+
+    def ratio(num: float | None, den: float | None) -> float | None:
+        return None if num is None or den is None or den == 0.0 else num / den
+
+    thin = splash.get(("structure", "norsok.splash.rate", "thin"))
+    thick = splash.get(("structure", "norsok.splash.rate", "thick"))
+    j_low = splash.get(("structure", "j101.rate.splash_low", ""))
+    j_high = splash.get(("structure", "j101.rate.splash_high", ""))
     return {
         "splash_min_mm": min(values),
         "splash_max_mm": max(values),
-        "splash_ratio": max(values) / min(values),
-        "norsok_thin_over_thick": thin / thick,
-        "j101_high_over_low": j_high / j_low,
+        "splash_ratio": ratio(max(values), min(values)),
+        "norsok_thin_over_thick": ratio(thin, thick),
+        "j101_high_over_low": ratio(j_high, j_low),
     }
 
 

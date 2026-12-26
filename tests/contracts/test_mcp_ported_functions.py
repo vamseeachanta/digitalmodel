@@ -280,6 +280,65 @@ def _hull_resistance_holtrop(fn):
     )["rows"][0]
 
 
+def _hs_persistence(fn):
+    # Issue #7835 golden case 1: Weibull k = 1.8, lam = 2.0 m, Hs limit 2.5 m.
+    return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
+
+
+def _cooling_redundancy_screen(fn):
+    # Issue #8044: 2-out-of-3 chillers, unit A = 990 / (990 + 10) = 0.99.
+    return fn(
+        1000.0,
+        [
+            {
+                "name": "chillers",
+                "unit_capacity_kw": 500.0,
+                "configuration": {"n": 3, "k": 2},
+                "mtbf_h": 990.0,
+                "mttr_h": 10.0,
+            }
+        ],
+        header="looped",
+    )
+
+
+def _fire_water_demand_screen(fn):
+    path = {"length_ft": 250, "equivalent_length_ft": 60, "diameter_in": 4.026, "c_factor": 120, "elevation_ft": 20}
+    return fn("ordinary_1", sprinkler_k=5.6, sprinkler_coverage_ft2=130, path=path)
+
+
+def _critical_power_capacity_screen(fn):
+    # Tool example: four 500 kW modules in N+1 at 0.95 ambient derating, 1350 kW load.
+    return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
+
+
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
+
+
+def _buried_pipe_cover_screen(fn):
+    # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
+    layers = [
+        {"name": "sand backfill", "material": "sand", "thickness_m": 0.8, "submerged_unit_weight_n_per_m3": 9000},
+        {"name": "rock cover", "material": "rock", "thickness_m": 1.0, "submerged_unit_weight_n_per_m3": 11000},
+    ]
+    return fn(
+        pipe_outer_diameter_m=0.5,
+        pipe_submerged_weight_n_per_m=1500,
+        pipe_specific_gravity=2.2,
+        trench_depth_m=2.0,
+        trench_bottom_width_m=1.0,
+        trench_side_slope_h_per_v=1.5,
+        bedding_thickness_m=0.2,
+        layers=layers,
+        flotation_safety_factor=1.0,
+        required_download_n_per_m=6000,
+    )
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

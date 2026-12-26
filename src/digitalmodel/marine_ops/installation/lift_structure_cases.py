@@ -40,6 +40,12 @@ Hand checks (closed form, no solver):
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
   area and slam area sums over the lumped parts of such an assembly, spar
   parts excluded.
+- ``airy_surface_elevation`` and ``assembly_wave_kinematics``: a linear
+  regular wave's surface at one instant, and its particle velocity and
+  acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1);
+  ``assembly_wave_drag`` the lumped-buoy drag of each part from that velocity
+  plus a uniform current, and ``assembly_wave_inertia`` its fluid
+  acceleration load Cm M_ref a, less Ca M_ref times the assembly acceleration.
 - ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
   assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
   parent axes.
@@ -63,22 +69,24 @@ Limits:
 - A user-specified wave-component train (F07) is carried by type, component
   count and direction only; its components stay in the source file, so a
   case built on the ``source`` sea state cannot be rerun from the case alone.
-- The F07 child buoys for trapped water and for the axial added mass once
-  the cap reaches the surface are not read; the suction anchor row is the
-  dry stack only.
+- The F07 child buoys (trapped water, top-cap axial added mass) are held in
+  ``child_buoys`` as the example's inputs; the hand checks leave them out,
+  and how their forces scale with immersion is not established.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -182,6 +190,9 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     ``slam_buoy_name`` names a child buoy that carries the slam area, as in
     the F01 lowered cone; without it the slam area is ``None``. A spar buoy
     adds its ``cylinders`` and the lumped equivalents of the module docstring.
+    The lumped buoys connected to the structure, other than the slam buoy,
+    are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
+    mass), te converted to kg; the key is absent when there are none.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -278,6 +289,57 @@ def _component_volume_m3(buoy: dict[str, Any]) -> float:
     raise ValueError(f"buoy type {buoy['BuoyType']!r} is not supported")
 
 
+_LINE_END_KEY = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+                 "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
+                 "ConnectionzRelativeTo")
+
+
+def _lines_on(source_dir: Path, part_names: set[str]) -> list[str]:
+    """Names of the lines in ``07_lines.yml`` with an end on one of ``part_names``.
+
+    An example without a lines file has no lines. A line without the end
+    connection table, or whose table is not a list of ends that each start
+    with the connected object's name, raises ``ValueError``: it cannot be
+    told whether that line hangs on the assembly.
+    """
+    if not (source_dir / "includes" / "07_lines.yml").is_file():
+        return []
+    lines = (_include(source_dir, "07_lines.yml") or {}).get("Lines") or []
+    found = []
+    for line in lines:
+        ends = line.get(_LINE_END_KEY)
+        if (not isinstance(ends, list) or not ends
+                or not all(isinstance(end, list) and end and isinstance(end[0], str) for end in ends)):
+            raise ValueError(f"line {line.get('Name')!r}: end connections are not readable")
+        if any(end[0] in part_names for end in ends):
+            found.append(str(line["Name"]))
+    return found
+
+
+def _checked_buoy(b: dict[str, Any], is_parent: bool) -> dict[str, Any]:
+    """The numeric inputs of one assembly buoy, each checked with ``validate``."""
+    name = b["Name"]
+    checked = {
+        "mass_te": validate.non_negative(f"{name} Mass", b["Mass"]),
+        "centre_of_mass_m": validate.finite_values(f"{name} CentreOfMass", b["CentreOfMass"]),
+        "moments_of_inertia_te_m2": validate.non_negative_values(
+            f"{name} MomentsOfInertia", b["MomentsOfInertia"]),
+    }
+    if not is_parent:
+        checked["position_m"] = validate.finite_values(f"{name} InitialPosition", b["InitialPosition"])
+        checked["attitude_deg"] = validate.finite_values(f"{name} InitialAttitude", b["InitialAttitude"])
+    for key, values in checked.items():
+        if key != "mass_te" and values.shape != (3,):
+            raise ValueError(f"{name} {key} must hold 3 values, got {values.tolist()!r}")
+    if b["BuoyType"] == "Lumped buoy":
+        validate.non_negative(f"{name} Volume", b["Volume"])
+    elif b["BuoyType"] == "Spar buoy":
+        for c in b["Cylinders"]:
+            for key in ("CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"):
+                validate.non_negative(f"{name} {key}", c[key])
+    return {k: (v if k == "mass_te" else [float(x) for x in v]) for k, v in checked.items()}
+
+
 def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     """Sum mass and displaced volume over a parent buoy and its attached buoys (#7305).
 
@@ -310,7 +372,27 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     scaling of lumped child buoys would be needed. They are listed in
     ``not_established``. :func:`assembly_lumped_hydrodynamics` gives the fully
     submerged sums over the lumped parts.
+
+    Only the buoys are summed. Lines with an end on the parent or on a child
+    (in F01 Manifold block, the 30 framework tubes Frame 1 to Frame 30 on
+    Main Buoy) are named in ``lines_not_summed``, and their mass, volume,
+    centre of mass and inertia are put first in ``not_established``: every
+    total here is then the buoys' total, not the whole assembly's.
+
+    Accepted inputs: ``source_dir`` a ``str`` or ``os.PathLike`` and
+    ``parent_name`` a non-empty ``str``. In ``08_buoys.yml`` each part's
+    ``Mass``, lumped ``Volume`` and cylinder diameters and lengths are real,
+    finite and non-negative; ``CentreOfMass``, ``InitialPosition`` and
+    ``InitialAttitude`` (children) are 3 finite reals and
+    ``MomentsOfInertia`` 3 finite non-negative reals; the total mass is
+    positive; the water ``Density`` is positive. They are checked with
+    ``digitalmodel.common.validate``, which refuses booleans, ``None``,
+    NaN, infinities, text, complex, time and masked values.
     """
+    if isinstance(source_dir, bool) or not isinstance(source_dir, (str, os.PathLike)):
+        raise TypeError(f"source_dir must be a str or path, got {source_dir!r}")
+    if not isinstance(parent_name, str) or not parent_name:
+        raise TypeError(f"parent_name must be a non-empty str, got {parent_name!r}")
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
     if general.get("UnitsSystem") != "SI":
@@ -328,26 +410,32 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     components = []
     by_type: dict[str, int] = {}
     for index, b in enumerate(parts):
-        local = _floats(b["CentreOfMass"])
+        checked = _checked_buoy(b, index == 0)
+        local = checked["centre_of_mass_m"]
         centre = local if index == 0 else _turned_offset(
-            _floats(b["InitialPosition"]), _floats(b["InitialAttitude"]), local)
+            checked["position_m"], checked["attitude_deg"], local)
         own = [[0.0] * 3 for _ in range(3)]
-        for axis, value in enumerate(_floats(b["MomentsOfInertia"])):
+        for axis, value in enumerate(checked["moments_of_inertia_te_m2"]):
             own[axis][axis] = value * 1000.0
-        rotation = _IDENTITY if index == 0 else _axis_rotation(_floats(b["InitialAttitude"]))
+        rotation = _IDENTITY if index == 0 else _axis_rotation(checked["attitude_deg"])
         components.append({"name": b["Name"], "buoy_type": b["BuoyType"],
-                           "mass_kg": float(b["Mass"]) * 1000.0,
+                           "mass_kg": checked["mass_te"] * 1000.0,
                            "displaced_volume_m3": _component_volume_m3(b),
                            "centre_of_mass_m": centre,
                            "inertia_about_own_centre_kg_m2": _turned_tensor(rotation, own)})
         by_type[b["BuoyType"]] = by_type.get(b["BuoyType"], 0) + 1
-    mass = sum(c["mass_kg"] for c in components)
+    mass = validate.positive("assembly mass_kg", sum(c["mass_kg"] for c in components))
     volume = sum(c["displaced_volume_m3"] for c in components)
-    rho = float(env["Density"]) * 1000.0
+    rho = validate.positive("Environment Density", env["Density"]) * 1000.0
+    lines = _lines_on(source_dir, {b["Name"] for b in parts})
     not_established = [
         "assembly drag, added mass and slam inputs",
         "immersion dependence of lumped child buoys (OrcaFlex scaling rule not held)",
     ]
+    if lines:
+        not_established.insert(0, f"mass, displaced volume, centre of mass and inertia of the "
+                                  f"{len(lines)} lines with an end on the assembly "
+                                  f"({', '.join(lines)}): not summed; the totals are the buoys' only")
     centre_of_mass = [sum(c["mass_kg"] * c["centre_of_mass_m"][axis] for c in components) / mass
                       for axis in range(3)]
     inertia = [[0.0] * 3 for _ in range(3)]
@@ -369,12 +457,15 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         "submerged_weight_n": (mass - rho * volume) * STANDARD_GRAVITY,
         "centre_of_mass_m": centre_of_mass,
         "inertia_kg_m2": inertia,
+        "lines_not_summed": lines,
         "not_established": not_established,
     }
 
 
 def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
-                                  parent_depth_m: float | None = None) -> dict[str, Any]:
+                                  parent_depth_m: float | None = None,
+                                  surface_elevation_m: Callable[[float, float], float] | None = None,
+                                  ) -> dict[str, Any]:
     """Added mass, drag and slam sums over the lumped parts of an assembly (#7305).
 
     With ``parent_depth_m`` omitted every part is fully submerged (proportion
@@ -389,6 +480,19 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     25 Dec 2026). The centre of volume of a child is its ``CentreOfVolume``
     turned by its ``InitialAttitude`` and added to its ``InitialPosition``.
     The slam sums are inputs, not loads, and are not scaled.
+
+    ``surface_elevation_m`` (needs ``parent_depth_m``) gives the water
+    surface as an elevation eta(x, y) above still water, m, up positive, at
+    the horizontal position (x, y) in the parent axes. Each lumped part's
+    depth is then ``parent_depth_m - z_c + eta(x_c, y_c)`` at its centre of
+    volume (x_c, y_c, z_c), after the lumped-buoy rule on "the depth of the
+    specified centre of volume below the surface" (Orcina, "6D buoy theory:
+    Overview", "Proportion wet", retrieved 25 Dec 2026). The surface is the
+    caller's snapshot, and the depth is measured vertically, not normal to
+    the tangent plane of a sloped surface. For a linear regular wave,
+    :func:`airy_surface_elevation` gives the snapshot and
+    :func:`assembly_wave_kinematics` the particle kinematics at the parts.
+    ``surface_elevation_by_part`` gives eta at each lumped part.
 
     The parts are the parent buoy and its lumped child buoys (one level, as
     in :func:`assembly_totals`). Spar children are excluded and named in
@@ -426,7 +530,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       by the proportion wet and applied at the centre of wetted volume, taken
       (1 - PW) h/2 below the specified centre of volume (retrieved
       25 Dec 2026). Fully submerged, the load point is the centre of volume.
-      :func:`assembly_drag_moment_nm` sums r x F over these parts.
+      :func:`assembly_drag_moment_nm` sums r x F over these parts. Each
+      part also carries its proportion-wet-scaled ``added_mass_tensor_kg``
+      (Ca x hydrodynamic mass) and ``fluid_inertia_tensor_kg`` (Cm x
+      hydrodynamic mass, Cm ``~`` meaning 1 + Ca), turned into the parent
+      axes, for :func:`assembly_wave_inertia`.
 
     ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
     ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
@@ -448,6 +556,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
             or not math.isfinite(parent_depth_m)):
         raise ValueError(f"parent_depth_m must be a finite number, got {parent_depth_m!r}")
+    if surface_elevation_m is not None:
+        if parent_depth_m is None:
+            raise ValueError("surface_elevation_m needs parent_depth_m")
+        if not callable(surface_elevation_m):
+            raise ValueError(f"surface_elevation_m must be callable eta(x, y), got {surface_elevation_m!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
@@ -459,6 +572,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     parts = [parent, *children]
     rho = float(env["Density"]) * 1000.0
     wet_by_part: dict[str, float] | None = None if parent_depth_m is None else {}
+    eta_by_part: dict[str, float] | None = None if surface_elevation_m is None else {}
     added = [[0.0] * 3 for _ in range(3)]
     cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
@@ -478,12 +592,18 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         local = [[0.0] * 3 for _ in range(3)]
         local_drag = [[0.0] * 3 for _ in range(3)]
         local_moment_drag = [[0.0] * 3 for _ in range(3)]
+        local_cm = [[0.0] * 3 for _ in range(3)]
+        cm_values = b.get("FluidAccelerationForceCoefficient", [None, None, None])
         moment_area = b.get("DragAreaMoment", [0.0, 0.0, 0.0])
         moment_cd = b.get("DragMomentCoefficient", [0.0, 0.0, 0.0])
         for axis in range(3):
             reference = b["HydrodynamicMass"][axis]
             mass = displaced if reference is None else float(reference) * 1000.0
-            local[axis][axis] = float(b["AddedMassCoefficient"][axis]) * mass
+            ca = float(b["AddedMassCoefficient"][axis])
+            local[axis][axis] = ca * mass
+            # Cm '~' means 1 + Ca (6d-buoys-lumped-properties.md, diagonal values).
+            cm = 1.0 + ca if cm_values[axis] is None else float(cm_values[axis])
+            local_cm[axis][axis] = cm * mass
             local_drag[axis][axis] = (float(b["DragForceCoefficient"][axis])
                                       * float(b["DragArea"][axis]))
             local_moment_drag[axis][axis] = float(moment_cd[axis]) * float(moment_area[axis])
@@ -492,16 +612,24 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added = _turned_tensor(rotation, local)
             part_drag = _turned_tensor(rotation, local_drag)
             part_moment_drag = _turned_tensor(rotation, local_moment_drag)
+            part_cm = _turned_tensor(rotation, local_cm)
         else:
-            part_added, part_drag = local, local_drag
+            part_added, part_drag, part_cm = local, local_drag, local_cm
             part_moment_drag = local_moment_drag
         wet = 1.0
         own_centre = _floats(b["CentreOfVolume"])
         centre = own_centre if b is parent else _turned_offset(
             _floats(b["InitialPosition"]), attitude, own_centre)
         if wet_by_part is not None:
+            eta = 0.0
+            if surface_elevation_m is not None:
+                eta = surface_elevation_m(centre[0], centre[1])
+                if isinstance(eta, bool) or not isinstance(eta, (int, float)) or not math.isfinite(eta):
+                    raise ValueError(f"surface_elevation_m at {b['Name']!r} must return a finite "
+                                     f"number, got {eta!r}")
+                eta_by_part[b["Name"]] = float(eta)
             wet = lumped_proportion_wet({"id": b["Name"], "height_m": float(b["Height"])},
-                                        float(parent_depth_m) - centre[2])
+                                        float(parent_depth_m) - centre[2] + float(eta))
             wet_by_part[b["Name"]] = wet
         # Centre of wetted volume: (1 - PW) h/2 below the centre of volume.
         load_point = [centre[0], centre[1],
@@ -510,7 +638,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                            "load_point_m": load_point,
                            "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag],
                            "cd_moment_area_tensor_m5": [[wet * v for v in row]
-                                                        for row in part_moment_drag]})
+                                                        for row in part_moment_drag],
+                           "added_mass_tensor_kg": [[wet * v for v in row]
+                                                    for row in part_added],
+                           "fluid_inertia_tensor_kg": [[wet * v for v in row]
+                                                       for row in part_cm]})
         for i in range(3):
             for j in range(3):
                 added[i][j] += wet * part_added[i][j]
@@ -530,7 +662,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     not_established = [
         "partial submergence: the proportion wet scaling of each part is not applied "
         "(give parent_depth_m)" if parent_depth_m is None else
-        "wave-surface elevation at the parts: the surface is taken flat and static",
+        "wave-surface elevation at the parts: the surface is taken flat and static"
+        if surface_elevation_m is None else
+        "surface given as a static snapshot eta(x, y): vertical depth below it, not normal "
+        "to the tangent plane of a sloped surface; wave kinematics only through "
+        "assembly_wave_kinematics (linear regular wave)",
         "rotational added inertia of the parts and shielding between parts",
     ]
     if spars:
@@ -548,7 +684,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "turned_lumped_parts": turned,
         "parent_depth_m": parent_depth_m,
         "proportion_wet_by_part": wet_by_part,
+        "surface_elevation_by_part": eta_by_part,
         "water_density_kg_m3": rho,
+        "water_depth_m": _water_depth(env),
         "added_mass_tensor_kg": added,
         "added_mass_kg": [added[axis][axis] for axis in range(3)],
         "drag_cd_area_tensor_m2": cd_area,
@@ -558,6 +696,137 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "slam_entry_cs_area_m2": None if no_slam else slam_entry,
         "slam_exit_cs_area_m2": None if no_slam else slam_exit,
         "not_established": not_established,
+    }
+
+
+def _finite_number(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return float(value)
+
+
+def _airy(wave: Any) -> Any:
+    from digitalmodel.wave_loads.theory import AiryWave
+
+    if not isinstance(wave, AiryWave):
+        raise ValueError(f"wave must be an AiryWave (linear theory), got {type(wave).__name__}")
+    return wave
+
+
+def _airy_phase(wave: Any, x: float, y: float, heading_deg: float, time_s: float) -> float:
+    beta = math.radians(heading_deg)
+    return wave.k * (x * math.cos(beta) + y * math.sin(beta)) - wave.omega * time_s
+
+
+def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
+                           time_s: float = 0.0) -> Callable[[float, float], float]:
+    """Surface elevation eta(x, y) of a linear regular wave at one instant, m (#7305).
+
+    ``wave`` is a :class:`digitalmodel.wave_loads.theory.AiryWave`.
+    eta = H/2 cos(theta), theta = k (x cos(beta) + y sin(beta)) - omega t,
+    beta = ``heading_deg`` from the parent x axis toward y, the direction the
+    wave travels (DNV-RP-C205, October 2010, Section 3.2.2, Table 3-1). The
+    callable is the ``surface_elevation_m`` input of
+    :func:`assembly_lumped_hydrodynamics`; :func:`assembly_wave_kinematics`
+    then gives the particle kinematics at the parts for the same instant.
+    """
+    wave = _airy(wave)
+    heading_deg = _finite_number(heading_deg, "heading_deg")
+    time_s = _finite_number(time_s, "time_s")
+
+    def eta(x: float, y: float) -> float:
+        return float(wave.surface(_airy_phase(wave, float(x), float(y), heading_deg, time_s)))
+
+    return eta
+
+
+def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: float = 0.0,
+                             time_s: float = 0.0) -> dict[str, Any]:
+    """Linear wave particle velocity and acceleration at the lumped parts (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` with
+    ``parent_depth_m`` and ``surface_elevation_m`` given by
+    :func:`airy_surface_elevation` for the same ``wave``, ``heading_deg`` and
+    ``time_s``; the surface elevation at each part is checked against the
+    wave (1e-9 m), and the wave depth against the example's water depth.
+
+    Kinematics are taken at each part's load point, the centre of wetted
+    volume of ``lumped_drag_parts``, in still-water coordinates (z up, parent
+    origin at z = -``parent_depth_m``, parent at attitude (0, 0, 0)):
+    u = omega H/2 cosh(k(z+d))/sinh(kd) cos(theta) along beta,
+    w = omega H/2 sinh(k(z+d))/sinh(kd) sin(theta), and their local time
+    derivatives (DNV-RP-C205, October 2010, Section 3.2.2, Table 3-1). With
+    ``wave.stretching == "wheeler"`` z is stretched to d (z - eta)/(d + eta)
+    (Wheeler, DNV-RP-C205 Section 3.2.3). A dry part (proportion wet 0) has
+    no kinematics and is named in ``dry_parts``.
+
+    ``velocity_m_s`` and ``acceleration_m_s2`` are [x, y, z] in the parent
+    axes: the fluid velocity input of the relative-velocity drag and the
+    fluid acceleration of the inertia load. The loads themselves are not
+    formed here.
+    """
+    wave = _airy(wave)
+    heading_deg = _finite_number(heading_deg, "heading_deg")
+    time_s = _finite_number(time_s, "time_s")
+    parent_depth = hydro.get("parent_depth_m")
+    eta_by_part = hydro.get("surface_elevation_by_part")
+    if parent_depth is None or eta_by_part is None:
+        raise ValueError("hydro needs parent_depth_m and the surface_elevation_m of this wave "
+                         "(airy_surface_elevation)")
+    depth = float(hydro["water_depth_m"])
+    if not math.isclose(float(wave.depth), depth, rel_tol=1e-12):
+        raise ValueError(f"wave depth {wave.depth} m differs from the example water depth "
+                         f"{depth} m")
+    beta = math.radians(heading_deg)
+    a, omega, k = 0.5 * float(wave.height), float(wave.omega), float(wave.k)
+    by_part: dict[str, Any] = {}
+    dry: list[str] = []
+    for part in hydro["lumped_drag_parts"]:
+        name = part["name"]
+        x, y, z_local = part["load_point_m"]
+        theta = _airy_phase(wave, x, y, heading_deg, time_s)
+        eta = float(wave.surface(theta))
+        if abs(eta - eta_by_part[name]) > 1e-9:
+            raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
+                             f"wave's ({eta} m) at heading {heading_deg} deg, time {time_s} s")
+        if part["proportion_wet"] == 0.0:
+            by_part[name] = None
+            dry.append(name)
+            continue
+        z = z_local - float(parent_depth)
+        if z < -depth:
+            raise ValueError(f"load point of {name!r} at z {z} m is below the seabed")
+        zk = depth * (z - eta) / (depth + eta) if wave.stretching == "wheeler" else z
+        sinh_kd = math.sinh(k * depth)
+        ch = math.cosh(k * (zk + depth)) / sinh_kd
+        sh = math.sinh(k * (zk + depth)) / sinh_kd
+        u = omega * a * ch * math.cos(theta)
+        w = omega * a * sh * math.sin(theta)
+        dudt = omega**2 * a * ch * math.sin(theta)
+        dwdt = -omega**2 * a * sh * math.cos(theta)
+        by_part[name] = {
+            "point_m": [x, y, z],
+            "surface_elevation_m": eta,
+            "velocity_m_s": [u * math.cos(beta), u * math.sin(beta), w],
+            "acceleration_m_s2": [dudt * math.cos(beta), dudt * math.sin(beta), dwdt],
+        }
+    return {
+        "parent": hydro["parent"],
+        "heading_deg": heading_deg,
+        "time_s": time_s,
+        "wave_height_m": float(wave.height),
+        "wave_period_s": float(wave.period),
+        "water_depth_m": depth,
+        "stretching": wave.stretching,
+        "by_part": by_part,
+        "dry_parts": dry,
+        "method": "linear (Airy) regular wave, DNV-RP-C205 (October 2010) Section 3.2.2 "
+                  "Table 3-1; Wheeler stretching Section 3.2.3",
+        "not_established": [
+            "irregular sea and nonlinear (Stokes, stream function) kinematics at the parts",
+            "current, and the motion of the parts (relative velocity is the caller's step)",
+            "kinematics normal to the tangent plane of a sloped surface; vertical depth used",
+        ],
     }
 
 
@@ -690,6 +959,165 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
             "about_m": about}
 
 
+def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
+                       current_m_s: Iterable[float] = (0.0, 0.0, 0.0),
+                       structure_velocity_m_s: Iterable[float] = (0.0, 0.0, 0.0),
+                       about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+    """Drag of the lumped parts from the wave velocity at each part, N and N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
+    hydro (checked: each part's point and surface elevation). In the parent
+    axes, ``current_m_s`` is a uniform current added to the wave particle
+    velocity, ``structure_velocity_m_s`` the translation velocity of the
+    assembly (no turning; see :func:`assembly_rotating_drag`) and
+    ``about_m`` the moment point. Per wet part p (Orcina, "6D buoy theory:
+    Lumped buoy added mass, damping and drag", section "Drag", retrieved
+    25 Dec 2026):
+
+        u_p = v_wave(p) + v_current - V
+        F_p = 1/2 rho |u_p| T_p u_p
+
+    with ``T_p`` the proportion-wet-scaled ``cd_area_tensor_m2`` and F_p
+    applied at the part's ``load_point_m``; the moment is
+    sum (r_p - about) x F_p. Dry parts carry no load and are named in
+    ``dry_parts``. With a vanishing wave this equals
+    :func:`assembly_drag_force_n` and :func:`assembly_drag_moment_nm` for the
+    current alone.
+    """
+    current = _three_finite(current_m_s, "current_m_s")
+    structure = _three_finite(structure_velocity_m_s, "structure_velocity_m_s")
+    about = _three_finite(about_m, "about_m")
+    by_part = _kinematics_by_part(hydro, kinematics)
+    rho = float(hydro["water_density_kg_m3"])
+    force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    forces: dict[str, list[float]] = {}
+    relative: dict[str, list[float]] = {}
+    dry: list[str] = []
+    for part in hydro["lumped_drag_parts"]:
+        name, kin = part["name"], by_part[part["name"]]
+        if kin is None:
+            dry.append(name)
+            continue
+        u = [kin["velocity_m_s"][i] + current[i] - structure[i] for i in range(3)]
+        speed = math.sqrt(sum(c * c for c in u))
+        tensor = part["cd_area_tensor_m2"]
+        f = [0.5 * rho * speed * sum(tensor[i][k] * u[k] for k in range(3)) for i in range(3)]
+        r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        for i in range(3):
+            force[i] += f[i]
+        moment[0] += r[1] * f[2] - r[2] * f[1]
+        moment[1] += r[2] * f[0] - r[0] * f[2]
+        moment[2] += r[0] * f[1] - r[1] * f[0]
+        forces[name], relative[name] = f, u
+    return {
+        "force_n": force,
+        "moment_nm": moment,
+        "about_m": about,
+        "force_by_part_n": forces,
+        "relative_velocity_by_part_m_s": relative,
+        "dry_parts": dry,
+        "not_established": [
+            "fluid inertia load from the wave acceleration: see assembly_wave_inertia",
+            "current profile with depth and wave-current interaction: a uniform current is "
+            "added to the wave velocity as given",
+            "slam at the surface crossing, shielding between parts and the spar parts",
+        ],
+    }
+
+
+def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> dict[str, Any]:
+    """Check that ``kinematics`` came from :func:`assembly_wave_kinematics` for ``hydro``."""
+    parent_depth = hydro.get("parent_depth_m")
+    eta_by_part = hydro.get("surface_elevation_by_part") or {}
+    by_part = kinematics.get("by_part", {})
+    if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
+            by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
+        raise ValueError("kinematics do not belong to this hydro result")
+    for part in hydro["lumped_drag_parts"]:
+        name, kin = part["name"], by_part[part["name"]]
+        if kin is None:
+            if part["proportion_wet"] != 0.0:
+                raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+            continue
+        expected = [*part["load_point_m"][:2], part["load_point_m"][2] - float(parent_depth)]
+        if (any(abs(a - b) > 1e-9 for a, b in zip(kin["point_m"], expected))
+                or not abs(kin["surface_elevation_m"] - eta_by_part.get(name, math.nan)) <= 1e-9):
+            raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+    return by_part
+
+
+def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
+                          structure_acceleration_m_s2: Iterable[float] = (0.0, 0.0, 0.0),
+                          about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+    """Fluid inertia load of the lumped parts from the wave acceleration, N and N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
+    hydro (checked: each part's point and surface elevation). In the parent
+    axes, ``structure_acceleration_m_s2`` is the translational acceleration
+    of the assembly (no turning) and ``about_m`` the moment point. For
+    lumped buoys with fluid inertia given by diagonal values, each buoy axis
+    carries a hydrodynamic mass M_ref (``~``: the displaced mass, volume x
+    water density), an added-mass coefficient Ca and a fluid acceleration
+    coefficient Cm (``~``: 1 + Ca); Cm M_ref times the fluid acceleration is
+    the fluid acceleration load and Ca M_ref the added mass
+    (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
+    "Fluid inertia specified by diagonal values"), both scaled by the
+    proportion wet (Orcina, "6D buoy theory: Overview", "Proportion wet",
+    retrieved 25 Dec 2026). Per wet part p:
+
+        F_p = C_p a_wave(p) - A_p a_structure
+
+    with ``C_p`` its ``fluid_inertia_tensor_kg`` and ``A_p`` its
+    ``added_mass_tensor_kg``, F_p applied at its ``load_point_m``; the
+    moment is sum (r_p - about) x F_p. The second term is the added-mass
+    reaction written as a load; a solver that puts the added mass in the
+    virtual mass matrix instead takes ``structure_acceleration_m_s2`` = 0.
+    With Cm = 1 + Ca and a fixed structure, F_p is the Morison inertia term
+    (1 + Ca) rho V a of Morison's equation (DNV-RP-C205, October 2010,
+    Section 6.2.1). Dry parts carry no load and are named in ``dry_parts``.
+    """
+    structure = _three_finite(structure_acceleration_m_s2, "structure_acceleration_m_s2")
+    about = _three_finite(about_m, "about_m")
+    by_part = _kinematics_by_part(hydro, kinematics)
+    force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    forces: dict[str, list[float]] = {}
+    dry: list[str] = []
+    for part in hydro["lumped_drag_parts"]:
+        name, kin = part["name"], by_part[part["name"]]
+        if kin is None:
+            dry.append(name)
+            continue
+        fluid = kin["acceleration_m_s2"]
+        cm, ca = part["fluid_inertia_tensor_kg"], part["added_mass_tensor_kg"]
+        f = [sum(cm[i][k] * fluid[k] - ca[i][k] * structure[k] for k in range(3))
+             for i in range(3)]
+        r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        for i in range(3):
+            force[i] += f[i]
+        moment[0] += r[1] * f[2] - r[2] * f[1]
+        moment[1] += r[2] * f[0] - r[0] * f[2]
+        moment[2] += r[0] * f[1] - r[1] * f[0]
+        forces[name] = f
+    return {
+        "force_n": force,
+        "moment_nm": moment,
+        "about_m": about,
+        "force_by_part_n": forces,
+        "dry_parts": dry,
+        "method": "lumped-buoy fluid acceleration load Cm M_ref a and added mass Ca M_ref, "
+                  "diagonal values, scaled by proportion wet",
+        "not_established": [
+            "rotational added inertia of the parts and the angular acceleration of the "
+            "assembly (the sea is irrotational, so it has no rotational fluid acceleration load)",
+            "full-matrix fluid inertia: only the diagonal values method is read",
+            "the spar parts (added-mass reference volume not held), shielding between parts "
+            "and the rate of change of the wetted added mass at the surface crossing",
+        ],
+    }
+
+
 _IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 
 
@@ -800,8 +1228,30 @@ def submerged_weight_n(row: dict[str, Any]) -> float:
     return (row["mass_kg"] - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
 
 
-#: Ends of a spar stack that can enter the water first (#7305).
+#: Ends of a spar stack that can enter the water first (#7305), by the
+#: OrcaFlex numbering: cylinders are numbered backwards along the stack axis,
+#: so the first cylinder listed is at the top of the stack and the last listed
+#: sits at ``StackBaseCentre``, the lowest local z.
 IMMERSED_FROM = ("stack_base", "stack_top")
+
+_CYLINDER_FIELDS = ("outer_diameter_m", "inner_diameter_m", "length_m")
+
+
+def _stack_from_base(row: dict[str, Any]) -> list[tuple[float, float, float]]:
+    """(OD, ID, L) of each cylinder of a spar row, from the stack base upward."""
+    cylinders = row.get("cylinders")
+    if not isinstance(cylinders, (list, tuple)) or not cylinders:
+        raise ValueError(f"{row.get('id')}: partial immersion needs a cylinder stack (spar row)")
+    stack = []
+    for index, cyl in enumerate(cylinders):
+        if not isinstance(cyl, dict) or any(k not in cyl for k in _CYLINDER_FIELDS):
+            raise ValueError(f"cylinder {index} needs {_CYLINDER_FIELDS}, got {cyl!r}")
+        od = validate.positive(f"cylinder {index} outer_diameter_m", cyl["outer_diameter_m"])
+        inner = validate.in_range(f"cylinder {index} inner_diameter_m", cyl["inner_diameter_m"], 0.0, od)
+        length = validate.positive(f"cylinder {index} length_m", cyl["length_m"])
+        stack.append((od, inner, length))
+    # OrcaFlex lists the top cylinder first; the stack base is the last listed.
+    return stack[::-1]
 
 
 def submerged_volume_m3(row: dict[str, Any], immersion_m: float, *,
@@ -809,28 +1259,32 @@ def submerged_volume_m3(row: dict[str, Any], immersion_m: float, *,
     """Displaced volume of a spar-stack row immersed ``immersion_m`` along its axis, m3.
 
     For splash-zone hand checks (#7305). The stack axis is taken vertical and
-    the water surface flat; ``immersed_from`` names the end that is lowest,
-    ``"stack_base"`` (the first cylinder of the source stack) or
-    ``"stack_top"`` (the last). It has no default: the lowering orientation is
-    a caller input. Each cylinder contributes pi/4 (OD^2 - ID^2) times its
-    immersed length, the same wall-and-cap volume as the fully submerged row.
-    Lumped rows (no cylinder stack) are refused.
+    the water surface flat; ``immersed_from`` names the end that is lowest.
+    OrcaFlex numbers spar cylinders backwards along the axis, so
+    ``"stack_base"`` is the end at ``StackBaseCentre``, the last cylinder
+    listed (for F07, the open end of the bucket), and ``"stack_top"`` is the
+    first cylinder listed (for F07, the 0.05 m top cap). It has no default:
+    the lowering orientation is a caller input. Each cylinder contributes
+    pi/4 (OD^2 - ID^2) times its immersed length, the same wall-and-cap
+    volume as the fully submerged row. Lumped rows (no cylinder stack) are
+    refused.
+
+    Accepted domain: ``immersion_m`` a finite real >= 0 (above the stack
+    height the whole stack is wet); ``immersed_from`` exactly one of
+    :data:`IMMERSED_FROM`; each cylinder with a finite OD > 0, ID in [0, OD]
+    and L > 0. Booleans, NaN, None, complex, timedelta, datetime, masked
+    entries and text numbers are refused (``digitalmodel.common.validate``).
     """
-    cylinders = row.get("cylinders")
-    if not cylinders:
-        raise ValueError(f"{row.get('id')}: partial immersion needs a cylinder stack (spar row)")
-    if immersed_from not in IMMERSED_FROM:
+    stack = _stack_from_base(row)
+    if not isinstance(immersed_from, str) or immersed_from not in IMMERSED_FROM:
         raise ValueError(f"immersed_from must be one of {IMMERSED_FROM}, got {immersed_from!r}")
-    h = float(immersion_m)
-    if not math.isfinite(h) or h < 0.0:
-        raise ValueError(f"immersion_m must be finite and >= 0, got {immersion_m!r}")
-    order = cylinders if immersed_from == "stack_base" else list(reversed(cylinders))
+    h = validate.non_negative("immersion_m", immersion_m)
+    order = stack if immersed_from == "stack_base" else stack[::-1]
     volume = 0.0
     start = 0.0
-    for cyl in order:
-        length = cyl["length_m"]
+    for od, inner, length in order:
         wet = min(max(h - start, 0.0), length)
-        volume += math.pi / 4.0 * (cyl["outer_diameter_m"] ** 2 - cyl["inner_diameter_m"] ** 2) * wet
+        volume += math.pi / 4.0 * (od**2 - inner**2) * wet
         start += length
     return volume
 
@@ -841,10 +1295,16 @@ def submerged_weight_at_immersion_n(row: dict[str, Any], immersion_m: float, *,
 
     Static only: no slam, no water exit, no trapped-water or child-buoy force
     (#7305). Equals the dry weight at 0 and :func:`submerged_weight_n` once the
-    whole stack is immersed.
+    whole stack is immersed. Accepted domain: as :func:`submerged_volume_m3`,
+    plus ``mass_kg`` a finite real >= 0 and the source water density a finite
+    real > 0.
     """
     volume = submerged_volume_m3(row, immersion_m, immersed_from=immersed_from)
-    return (row["mass_kg"] - _rho(row) * volume) * STANDARD_GRAVITY
+    mass = validate.non_negative("mass_kg", row.get("mass_kg"))
+    env = row.get("source_environment")
+    rho = validate.positive("water_density_kg_m3",
+                            env.get("water_density_kg_m3") if isinstance(env, dict) else None)
+    return (mass - rho * volume) * STANDARD_GRAVITY
 
 
 def added_mass_kg(row: dict[str, Any]) -> list[float] | None:
