@@ -65,6 +65,13 @@ sources:
   published: '2026-08-05'
   checked: '2026-12-24'
   note: Not from the research note; read from the filing for the fleet_operating_statistics block only.
+- key: S9
+  type: Primary, securities filing (8-K Ex. 99.1)
+  title: Noble Corporation plc Announces Third Quarter 2026 Results
+  url: https://www.sec.gov/Archives/edgar/data/1895262/000189526226000147/exhibit991-q32026pressrele.htm
+  published: '2026-10-26'
+  checked: '2026-12-26'
+  note: Not from the research note; read from the filing for the other_contractor_operating_statistics block only.
 rigs:
 - name: {value: Deepwater Titan, source_key: S4, as_published_on: file dated 2023-12-14}
   owner_manager: {value: Transocean, source_key: S4, as_published_on: file dated 2023-12-14}
@@ -267,6 +274,22 @@ fleet_operating_statistics:
   - {segment: Ultra-deepwater floaters, quarter_ended: '2026-06-30', utilization_pct: 72.6, average_daily_revenue_usd: 455500, revenue_efficiency_pct: 95.7}
   - {segment: Ultra-deepwater floaters, quarter_ended: '2026-03-31', utilization_pct: 82.1, average_daily_revenue_usd: 480700, revenue_efficiency_pct: 97.6}
   - {segment: Ultra-deepwater floaters, quarter_ended: '2025-06-30', utilization_pct: 64.7, average_daily_revenue_usd: 457200, revenue_efficiency_pct: 96.7}
+other_contractor_operating_statistics:
+  contractor: Noble
+  source_key: S9
+  as_published_on: '2026-10-26'
+  checked: '2026-12-26'
+  scope: Noble fleet only; not a market-wide figure. Floaters rows of the Operational Information table (Average Rig Utilization, Operating Days, Average Dayrates),
+    columns "Three Months Ended" September 30, 2026, September 30, 2025 and June 30, 2026, in print order. Floaters are not split into drillships and semisubmersibles, and
+    no rig list, BOP pressure rating or water depth is given. The release's operating highlights give a fleet of 23 marketed floaters for the third quarter of 2026.
+  definitions:
+    average_rig_utilization_pct: Footnote (1). Average Rig Utilization statistics include all marketed and cold stacked rigs. Printed as a whole percent.
+    operating_days: Operating Days table, as printed. The release prints no definition.
+    average_dayrate_usd: Average Dayrates table, US dollars per day, as printed. The release prints no definition.
+  rows:
+  - {segment: Floaters, quarter_ended: '2026-09-30', average_rig_utilization_pct: 63, operating_days: 1398, average_dayrate_usd: 403113}
+  - {segment: Floaters, quarter_ended: '2025-09-30', average_rig_utilization_pct: 65, operating_days: 1488, average_dayrate_usd: 423489}
+  - {segment: Floaters, quarter_ended: '2026-06-30', average_rig_utilization_pct: 59, operating_days: 1335, average_dayrate_usd: 412650}
 other_contractor_floaters:
   contractor: Valaris
   source_key: S7

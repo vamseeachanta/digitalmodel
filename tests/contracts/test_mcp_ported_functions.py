@@ -452,12 +452,53 @@ def _generator_sizing_screen(fn):
     return result
 
 
+
+
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _spudcan_punch_through(fn):
+    # Issue #7321 tool example: Hossain et al. (2019) Site 3, 35,600 kN preload.
+    result = fn(
+        diameter_m=12.1, area_m2=114.7, sand_thickness_m=4.9, interface_su_kpa=22.13,
+        clay_gradient_kpa_m=0.93, sand_submerged_weight_kn_m3=9.4, clay_submerged_weight_kn_m3=7.3,
+        relative_density=0.637, preload_kn=35600.0,
+    )
+    peak, interface = result["peak_load_kn"], result["interface_load_kn"]
+    assert math.isclose(result["post_peak_drop_kn"], peak - interface, rel_tol=REL_TOL)
+    assert math.isclose(result["preload_utilisation_of_peak"], 35600.0 / peak, rel_tol=REL_TOL)
+    assert (result["preload_reaches_peak"], result["punch_through_flag"]) == (False, False)
+    return result
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
 def _initial_penetration_curve(fn):
     curve = fn(penetrations_m=[0.05], k_max=200.0, **_SEABED)
     resistance = float(curve["resistance_kn_per_m"][0])
     assert math.isclose(float(curve["secant_stiffness_kpa"][0]), resistance / 0.05, rel_tol=REL_TOL)
     assert math.isclose(float(curve["secant_stiffness_kpa"][0]), 34.54382426169287, rel_tol=REL_TOL)
     return resistance
+
+
+def _line_pressure_drop(fn):
+    # Issue #7720 tool example: made-up 200 mm seawater line, 360 m3/h, 12 m rise.
+    result = fn(
+        flow_m3_h=360.0, inner_diameter_m=0.2, length_m=150.0, roughness_m=0.000045,
+        density_kg_m3=1025.0, kinematic_viscosity_m2_s=1.05e-6, minor_loss_k=4.5,
+        elevation_change_m=12.0, velocity_limit_m_s=3.5,
+    )
+    assert math.isclose(result["velocity_m_s"], 0.1 / (math.pi * 0.01), rel_tol=REL_TOL)
+    assert math.isclose(result["total_head_m"], result["head_loss_m"] + 12.0, rel_tol=REL_TOL)
+    assert result["velocity_check"]["status"] == "within"
+    return result
 
 
 def _plane_stress_state(fn):
@@ -468,6 +509,10 @@ def _plane_stress_state(fn):
 def _power_path_availability(fn):
     # Tool example: three 600 kW units at q = 0.02 carrying 1000 kW, N+1.
     return fn([600.0, 600.0, 600.0], [0.02, 0.02, 0.02], 1000.0, n_plus_k=1)
+
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
 
 
 def _ppa_vs_grid_cost_screen(fn):
@@ -539,6 +584,19 @@ def _ufc_beam_coefficients(fn):
 
 def _ultimate_penetration_resistance_kn_per_m(fn):
     return fn(penetration_m=0.05, **_SEABED)
+
+
+def _unified_axial_capacity(fn):
+    # Issue #7316 tool example: uniform sand, qc 10 MPa, s_v 10 kPa/m, closed-ended 1 m pile at 20 m.
+    depths = list(range(23))
+    result = fn(
+        depths, [10000.0] * 23, [10.0 * z for z in depths],
+        outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0,
+    )
+    assert (result.effective_area_ratio, result.plug_length_ratio) == (1.0, 0.0)
+    # Lehane et al. (2020) Table 5: q_b0.1 = (0.12 + 0.38 Are) qp, Are = 1.
+    assert math.isclose(result.base_kn, 0.5 * 10000.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    return result
 
 
 CALLS = {

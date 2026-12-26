@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Tuple, Union, NamedTuple
 from dataclasses import dataclass
 from enum import Enum
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, positive
 
 
 class LoadingType(Enum):
@@ -56,16 +56,14 @@ class LoadingCondition:
     temperature_change: float = 0.0  # K
 
     def validate(self) -> None:
-        """Validate loading condition values"""
-        loading_values = [self.internal_pressure, self.external_pressure,
-                         self.axial_force, self.bending_moment,
-                         self.torque, self.temperature_change]
+        """Validate loading condition values: each a finite real scalar.
 
-        if any(not isinstance(val, (int, float)) for val in loading_values):
-            raise ValueError("All loading values must be numeric")
-
-        if any(math.isnan(val) or math.isinf(val) for val in loading_values):
-            raise ValueError("Loading values cannot be NaN or infinite")
+        Booleans, None, text, complex, masked, date and time values raise
+        TypeError; NaN and infinities raise ValueError.
+        """
+        for name in ("internal_pressure", "external_pressure", "axial_force",
+                     "bending_moment", "torque", "temperature_change"):
+            finite(name, getattr(self, name))
 
 
 @dataclass
@@ -222,14 +220,26 @@ class PipeStressAnalyzer:
 
     def set_design_factors(self, allowable_stress_factor: float = 0.666,
                           design_case_factor: float = 1.0) -> None:
-        """Set design factors for stress analysis"""
-        if not 0 < allowable_stress_factor <= 1:
-            raise ValueError("Allowable stress factor must be between 0 and 1")
-        if design_case_factor <= 0:
-            raise ValueError("Design case factor must be positive")
+        """Set design factors for stress analysis.
 
-        self.allowable_stress_factor = allowable_stress_factor
-        self.design_case_factor = design_case_factor
+        Args:
+            allowable_stress_factor: Finite real in (0, 1]; a value within
+                rel_tol=1e-9 of 1 is stored as 1.0.
+            design_case_factor: Finite real greater than 0.
+
+        Both factors are checked before either is stored. Non-real values
+        raise TypeError; NaN, infinities and out-of-range values raise
+        ValueError.
+        """
+        allowable = positive("allowable_stress_factor", allowable_stress_factor)
+        if math.isclose(allowable, 1.0, rel_tol=1e-9):
+            allowable = 1.0
+        elif allowable > 1.0:
+            raise ValueError("Allowable stress factor must be between 0 and 1")
+        design = positive("design_case_factor", design_case_factor)
+
+        self.allowable_stress_factor = allowable
+        self.design_case_factor = design
 
     def calculate_allowable_stress(self) -> float:
         """Calculate allowable stress"""
@@ -318,18 +328,40 @@ class PipeStressAnalyzer:
 
         return (bending_moment * radius) / self.geometry.moment_of_inertia
 
-    def calculate_combined_stress(self, loading: LoadingCondition) -> Dict[str, float]:
+    def calculate_combined_stress(self, loading: LoadingCondition,
+                                  fibre: Optional[float] = None) -> Dict[str, float]:
         """
         Calculate combined stress at the outer fibre with signed stress M*ro/I.
-        Reverse the bending moment to evaluate the opposite fibre.
+        With a single fibre, reversing the bending moment evaluates the
+        opposite fibre.
+
+        By default both outer fibres (+ro and -ro, bending stress +M*ro/I and
+        -M*ro/I) are evaluated and the one with the larger Von Mises stress
+        governs; on a tie (within rel_tol=1e-9) the +ro fibre is reported.
+        Pass ``fibre=1`` or ``fibre=-1`` for a single-fibre result.
 
         Args:
-            loading: Loading conditions
+            loading: Loading conditions; each value a finite real scalar
+            fibre: None (governing fibre), 1 (+ro) or -1 (-ro)
 
         Returns:
-            Dictionary containing stress components and Von Mises stress
+            Dictionary containing the stress components, Von Mises stress,
+            allowable and safety factor of the reported fibre, its signed
+            bending stress ('bending', Pa) and its position ('fibre', 1.0 for
+            +ro, -1.0 for -ro).
         """
         loading.validate()
+        if fibre is None:
+            plus = self.calculate_combined_stress(loading, fibre=1)
+            minus = self.calculate_combined_stress(loading, fibre=-1)
+            if (minus['von_mises'] > plus['von_mises'] and
+                    not math.isclose(minus['von_mises'], plus['von_mises'],
+                                     rel_tol=1e-9)):
+                return minus
+            return plus
+        sign = finite("fibre", fibre)
+        if sign not in (1.0, -1.0):
+            raise ValueError(f"fibre must be None, 1 or -1, got {fibre!r}")
 
         # Pressure stresses
         pressure_stresses = self.calculate_pressure_stresses(
@@ -339,8 +371,8 @@ class PipeStressAnalyzer:
         # Axial stress from force
         axial_stress_force = self.calculate_axial_stress(loading.axial_force)
 
-        # Bending stress (at outer fiber)
-        bending_stress = self.calculate_bending_stress(loading.bending_moment, "outer")
+        # Bending stress at the selected outer fibre
+        bending_stress = sign * self.calculate_bending_stress(loading.bending_moment, "outer")
 
         # Total stresses
         sigma_radial = pressure_stresses['radial']
@@ -362,6 +394,8 @@ class PipeStressAnalyzer:
             'radial': sigma_radial,
             'circumferential': sigma_circumferential,
             'axial': sigma_axial,
+            'bending': bending_stress,
+            'fibre': sign,
             'von_mises': vm_stress,
             'allowable': self.calculate_allowable_stress(),
             'safety_factor': self.calculate_allowable_stress() / vm_stress if vm_stress > 0 else float('inf')
