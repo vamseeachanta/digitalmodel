@@ -1,0 +1,1 @@
+- Add `MaspScreen.shoe_broken_down`, set when the shoe-limited MASP is below zero (mud weight above FG + dFG), and make `well.drilling.masp.bottom_hole_pressure` and every MASP case refuse an overbalance `dMW_ob` of `MW` or more with `ValueError`; the drilling module report records both as revision B (F1, F2, part of #7856).

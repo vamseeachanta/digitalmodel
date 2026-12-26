@@ -34,6 +34,9 @@ Open points:
 * A negative ``P_s`` means the mud column alone holds the well. The signed
   value is returned and :attr:`MaspScreen.mud_column_holds_well` is set; it is
   never clamped.
+* A negative shoe-limited value means the mud weight exceeds ``FG + dFG``, so
+  the static column alone already breaks down the shoe. The signed value is
+  returned and :attr:`MaspScreen.shoe_broken_down` is set; it is never clamped.
 * The workbook's kick-height formula omits the mud column between the shoe and
   the bubble top and is not ported; use :func:`casing_seats.kick_tolerance`.
 * ``f_hc = 0.33`` is a legacy workbook choice, not a code value.
@@ -107,9 +110,16 @@ def _fraction(f_hc: float) -> float:
 
 
 def bottom_hole_pressure(MW: float, TD: float, dMW_ob: float = 0.0) -> float:
-    """Pore pressure at TD, psi: ``0.052*(MW - dMW_ob)*TD`` (MW, dMW_ob in ppg, TD in ft)."""
+    """Pore pressure at TD, psi: ``0.052*(MW - dMW_ob)*TD`` (MW, dMW_ob in ppg, TD in ft).
+
+    An overbalance ``dMW_ob`` of ``MW`` or more would give a zero or negative
+    pore pressure, so it raises ValueError (F2 of the module report, #7856).
+    """
     mw = _pos("MW", MW)
-    return _G * (mw - _nonneg("dMW_ob", dMW_ob)) * _pos("TD", TD)
+    ob = _nonneg("dMW_ob", dMW_ob)
+    if ob >= mw:
+        raise ValueError(f"dMW_ob ({dMW_ob!r}) must be less than MW ({MW!r})")
+    return _G * (mw - ob) * _pos("TD", TD)
 
 
 def shut_in_surface_pressure(
@@ -186,6 +196,7 @@ class MaspScreen:
     masp_partial_psi: float
     masp_full_psi: float
     masp_shoe_psi: float
+    shoe_broken_down: bool
     influx_volume_bbl: float
     annulus_below_mudline_bbl: float
     masp_psi: float
@@ -227,6 +238,7 @@ def masp_screen(
         masp_partial_psi=cases["partial_evacuation"],
         masp_full_psi=cases["full_evacuation"],
         masp_shoe_psi=cases["shoe_limited"],
+        shoe_broken_down=cases["shoe_limited"] < 0.0,
         influx_volume_bbl=annular_volume_bbl(D_h, D_p, h_i),
         annulus_below_mudline_bbl=annular_volume_bbl(D_h, D_p, td - wd),
         masp_psi=cases[governing],

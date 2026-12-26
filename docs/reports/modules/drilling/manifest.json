@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "0ff5c4bc376932044e9927e9f2367dc8a0119560b80717ef2e1cf053a2ffe7b9",
-    "changes.json": "b8deaef6360ed3df8e22df8fe225695b1b63c9368a44899ee161b4eeda0b193a",
-    "index.html": "29b62523537402293dcda40eb3171a6f1f30e8bf7c171e5cefea4e3a204e89f1",
-    "results.json": "4318e77a5fd9b85caabf196ab0c466425aaa6d804a27605999bddc8a8671935f"
+    "README.md": "40064418bb79579b9e4dd2459ed64a950a3c5519f6593d1ca402daa7a9e9ad9b",
+    "changes.json": "275c1a81215ec09aa0b2694c28ee73482bfea3dcd6c73e14c3743c09e4826e98",
+    "index.html": "6288a08be023e1feeeb8e2034738938ce4d767b3e564a042262cc5210a484f96",
+    "results.json": "b3f120942eb310551619606ebb78b526ef2349e7e27dad67835026a14d1df185"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_drilling_module_report.py",
-  "generator_sha256": "f5d90ee9ed0b673defb2ca74a3c7b58665cc76b4dd252cdbb7f540ca2bdd1c02",
+  "generator_sha256": "53ec0eeb02f7db1931697691de16cfbd5a7401483e0773198bfc333974e560a0",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
@@ -17,8 +17,9 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
     "src/digitalmodel/well/drilling/casing_seats.py": "d12084258466e638006945a720daf66c889a3a1e12c42066f21cbedc2f5ee2ca",
-    "src/digitalmodel/well/drilling/masp.py": "c9ed982f37802df477f53aa77f0a10b3a46e18e6dc32738e0ddb3a306dbe4b10",
-    "tests/reporting/test_drilling_module_report.py": "091abbafe07e406ddac0f4676c7a906c75b34f51130e9b4b897ff5421f70cd5a",
-    "tests/well/drilling/test_masp.py": "6795133b36c9d28d519e0daa26ea010324097b7b2d79712be7437c5dbbbfa5d8"
+    "src/digitalmodel/well/drilling/masp.py": "cbd1e68625b306d3529b946795bd83d8e657bfc5ad2f4b05362f711a0cdce0ad",
+    "tests/reporting/test_drilling_module_report.py": "f5a8ad5b51a24c2e5204257c26b47a6a487462521960d52ef803b3b7d7e21bb2",
+    "tests/well/drilling/test_masp.py": "6795133b36c9d28d519e0daa26ea010324097b7b2d79712be7437c5dbbbfa5d8",
+    "tests/well/drilling/test_masp_revision_b_7856.py": "2cc4f2a9e079b8e1516fd0e767e927247b9df39a5eb3a639f2951e585a37dcf7"
   }
 }
