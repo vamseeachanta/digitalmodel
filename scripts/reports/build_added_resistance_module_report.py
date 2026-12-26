@@ -29,11 +29,16 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7868: API inventory of models, reflection, spectra and "
               "propulsion; a synthetic 100 m ship worked by hand through STAWAVE-1, its spectral "
               "equivalent, added shaft power and speed loss; open findings F1 (booleans accepted "
-              "as numbers) and F2 (radiated-energy route and example outside the report)."}],
+              "as numbers) and F2 (radiated-energy route and example outside the report)."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "F1 fixed: models.finite and the OperatingPoint heading check refuse booleans, so "
+              "added_shaft_power(True, True, propulsive_efficiency=True) raises ValueError instead "
+              "of returning 1.0 W; module tests that fail on revision A cover Ship, OperatingPoint, "
+              "RegularWaves and added_shaft_power. No reported value changes. F2 stays open."}],
     readme_intro=("inventories the screening core of\n"
                   "`src/digitalmodel/hydrodynamics/added_resistance` (STAWAVE-1 reflection with its\n"
                   "gates, the spectral mean, added shaft power and constant-power speed loss), works a\n"
-                  "synthetic ship against hand calculations and records open findings F1 and F2. The\n"
+                  "synthetic ship against hand calculations, records finding F1 as fixed in revision B and F2 as open. The\n"
                   "Gerritsma-Beukelman radiated-energy route is outside this revision. Physical\n"
                   "validation is `NOT_EVALUATED`."),
 )
@@ -104,8 +109,18 @@ def calculate(scratch):
         "reduced_speed_m_s": loss.speed_m_s,
         "speed_loss_m_s": loss.speed_loss_m_s,
         "speed_loss_iterations": loss.iterations,
-        "f1_boolean_shaft_power_w": added_shaft_power(True, True, propulsive_efficiency=True),
+        "f1_boolean_shaft_power_refusal": _refusal(
+            lambda: added_shaft_power(True, True, propulsive_efficiency=True)),
     })
+
+
+def _refusal(call):
+    """The ValueError text of a call that must be refused (finding F1)."""
+    try:
+        call()
+    except ValueError as error:
+        return str(error)
+    raise AssertionError("boolean inputs were accepted (finding F1)")
 
 
 def sections(data):
@@ -133,7 +148,7 @@ def sections(data):
     ])
     root_disc = (ra - 100e3) ** 2 + 4 * 50e3 * 1.2e6
     return [
-        f"<p>The screening core of <code>hydrodynamics/added_resistance</code> reproduces independent hand values for a synthetic 100 m ship at 6 m/s in head seas: the STAWAVE-1 coefficient C = {c:.3f} N/m² and resistance {ra:.3f} N at Hs 1.5 m [H1]; the constant equivalent regular response K = 8C [H2], whose spectral mean over a finite Pierson-Moskowitz band returns the G-1 value, {data['spectral_mean_n']:.3f} N, to 1e-12 [H3]; added shaft power {data['added_shaft_power_w']:.3f} W at η 0.7; and a constant-power speed loss of {data['speed_loss_m_s']:.6f} m/s on a supplied calm-water curve [H4]. The heading and wave-height gates return NOT_EVALUATED with their reasons. No defect changes a reported value. Open finding F1: booleans pass the scalar checks, so <code>added_shaft_power(True, True, propulsive_efficiency=True)</code> returns {data['f1_boolean_shaft_power_w']:.1f}. Open finding F2: the radiated-energy route and the bundled example are not covered. Physical validation is NOT_EVALUATED.</p>",
+        f"<p>The screening core of <code>hydrodynamics/added_resistance</code> reproduces independent hand values for a synthetic 100 m ship at 6 m/s in head seas: the STAWAVE-1 coefficient C = {c:.3f} N/m² and resistance {ra:.3f} N at Hs 1.5 m [H1]; the constant equivalent regular response K = 8C [H2], whose spectral mean over a finite Pierson-Moskowitz band returns the G-1 value, {data['spectral_mean_n']:.3f} N, to 1e-12 [H3]; added shaft power {data['added_shaft_power_w']:.3f} W at η 0.7; and a constant-power speed loss of {data['speed_loss_m_s']:.6f} m/s on a supplied calm-water curve [H4]. The heading and wave-height gates return NOT_EVALUATED with their reasons. No defect changes a reported value. Finding F1 is fixed in revision B: booleans are refused by the scalar checks, so <code>added_shaft_power(True, True, propulsive_efficiency=True)</code> raises ValueError (<code>{data['f1_boolean_shaft_power_refusal']}</code>) instead of returning 1.0 W. Open finding F2: the radiated-energy route and the bundled example are not covered. Physical validation is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the input models, STAWAVE-1 reflection screening, spectral integration, propulsion, the Gerritsma-Beukelman radiated-energy route (<code>energy</code>) and a synthetic example (<code>example</code>). This revision covers the four modules below. <code>energy</code> and <code>example</code> are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. They describe no particular ship, and the bow acceleration is a supplied value, not one derived here.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -153,10 +168,10 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12 (1e-9 m/s for the bisection). A negative control regenerates a consistent report with a doubled STAWAVE-1 force and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, gate boundaries and the spectral and speed-loss controls.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (open). The scalar check <code>models.finite</code> uses <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> pass as 1 and 0 in <code>Ship</code>, <code>OperatingPoint</code>, <code>ReflectionEvidence</code> magnitudes and <code>added_shaft_power</code>. Integer controls already refuse booleans. Refusing them in <code>finite</code> is the intended fix in the next revision.</p>"
+        "<p>F1 (fixed in revision B). In revision A the scalar check <code>models.finite</code> used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0 in <code>Ship</code>, <code>OperatingPoint</code>, <code>ReflectionEvidence</code> magnitudes, <code>RegularWaves</code> entries and <code>added_shaft_power</code>, which returned 1.0 W for <code>(True, True, propulsive_efficiency=True)</code>. <code>finite</code> and the <code>OperatingPoint</code> heading check now refuse booleans, as the integer controls already did; the module tests [T] fail on revision A and pass on revision B.</p>"
         "<p>F2 (open). <code>energy</code> (Gerritsma-Beukelman radiated energy from supplied sectional damping and motions) and <code>example</code> are not reviewed here. Their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: the short-wave applicability of STAWAVE-1 for a given ship (G.1 gives no numerical wavelength boundary); swell and multi-directional seas; the derivation of the bow acceleration; convergence of the spectral mean with band and resolution; the calm-water curve and efficiency of a real ship; physical validation against model tests or trials.</p>",
-        "<p>The next revision should fix F1 with tests that fail on this revision, then extend the report to <code>energy</code> against a published Gerritsma-Beukelman worked case (F2).</p>",
+        "<p>The next revision should extend the report to <code>energy</code> against a published Gerritsma-Beukelman worked case (F2).</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/reflection.py')}: STAWAVE-1 and gates; ITTC 7.5-04-01-01.1 (2024, rev. 08), Appendix G.1, Eq. G-1 and section 6.3, as cited in the module.</li>"
         f"<li>[S] {kit.source_link(PACKAGE + '/spectra.py')}: spectral mean; ITTC 7.5-02-07-02.2 (2024, rev. 07), Eq. 19, as cited in the module; PM shape from the repository <code>wave_spectra</code>.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/propulsion.py')}: shaft power and speed loss; ITTC 7.5-02-07-02.8 (2024, rev. 02), section 2.5.4 and Fig. 3, as cited in the module.</li>"

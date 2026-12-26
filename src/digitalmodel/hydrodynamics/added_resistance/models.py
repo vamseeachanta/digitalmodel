@@ -9,7 +9,9 @@ from typing import Sequence
 
 
 def finite(value: float, name: str, *, positive: bool = False) -> None:
-    """Reject nonfinite, negative, and optionally zero physical magnitudes."""
+    """Reject booleans and nonfinite, negative, and optionally zero physical magnitudes."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a number, not a boolean")
     if not isfinite(value) or value < 0 or (positive and value == 0):
         raise ValueError(
             f"{name} must be finite and {'positive' if positive else 'nonnegative'}"
@@ -56,6 +58,8 @@ class OperatingPoint:
 
     def __post_init__(self):
         finite(self.speed_m_s, "speed")
+        if isinstance(self.heading_deg, bool):
+            raise ValueError("heading must be a number, not a boolean")
         if not isfinite(self.heading_deg) or not -180 <= self.heading_deg <= 180:
             # +/-180 is the signed angle representation, not a method limit.
             raise ValueError("heading must be finite and in [-180, 180] degrees")

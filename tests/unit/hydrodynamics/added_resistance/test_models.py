@@ -67,3 +67,29 @@ def test_input_arrays_are_copied():
     waves = RegularWaves(lengths, [1])
     lengths[0] = -1
     assert waves.wavelength_m == (100,)
+
+
+# Report finding F1 (#7868): booleans are not physical magnitudes.
+@pytest.mark.parametrize("value", [True, False])
+def test_finite_refuses_booleans(value):
+    from digitalmodel.hydrodynamics.added_resistance.models import finite
+
+    with pytest.raises(ValueError, match="boolean"):
+        finite(value, "x")
+
+
+@pytest.mark.parametrize("field", ["length_pp_m", "density_kg_m3"])
+def test_ship_refuses_boolean_magnitude(field):
+    with pytest.raises(ValueError, match="boolean"):
+        replace(hull(), **{field: True})
+
+
+@pytest.mark.parametrize("speed,heading", [(True, 0.0), (1.0, True), (1.0, False)])
+def test_operating_point_refuses_booleans(speed, heading):
+    with pytest.raises(ValueError, match="boolean"):
+        OperatingPoint(speed, heading)
+
+
+def test_regular_table_refuses_boolean_entries():
+    with pytest.raises(ValueError, match="boolean"):
+        RegularWaves((True, 2.0), (1.0, 1.0))

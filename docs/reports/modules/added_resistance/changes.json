@@ -3,5 +3,10 @@
     "change": "Initial module report for #7868: API inventory of models, reflection, spectra and propulsion; a synthetic 100 m ship worked by hand through STAWAVE-1, its spectral equivalent, added shaft power and speed loss; open findings F1 (booleans accepted as numbers) and F2 (radiated-energy route and example outside the report).",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "F1 fixed: models.finite and the OperatingPoint heading check refuse booleans, so added_shaft_power(True, True, propulsive_efficiency=True) raises ValueError instead of returning 1.0 W; module tests that fail on revision A cover Ship, OperatingPoint, RegularWaves and added_shaft_power. No reported value changes. F2 stays open.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]
