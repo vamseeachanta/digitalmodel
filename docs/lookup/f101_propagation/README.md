@@ -16,7 +16,8 @@ Inside 15 < D/t < 45 (60,021 cells) no invariant breaks, and the largest p_pr/p_
 
 * a thicker wall never lowers the propagation pressure;
 * deeper water never lowers the utilisation;
-* the three DNV implementations agree to 1e-12 relative;
+* the two DNV implementations with a fabrication input agree to 1e-12 relative,
+  as does the third for seamless pipe;
 * the arrestor flags match the arrestor depths.
 
 There are six hand-checked cells (Table 4). All of them match the table to 10 significant figures
@@ -28,7 +29,11 @@ difference 0); 35 of the 36 arrestor verdicts match. The one mismatch is the ver
 arrestor depth, 648.1102 m (ratio 1): the tool passes and the module fails (aceengineer-website
 #515).
 
-The modules are not changed here.
+Screening result. Verify with a qualified engineer before use.
+
+The modules now warn about extrapolation (#6435). A uniform flag only describes the
+grid corners. Check `in_dnv_dt_range` and the two propagation-to-collapse ratios before
+using any arrestor verdict. A ratio at or above 1 invalidates the pressure ordering.
 
 ## What this adds
 
@@ -76,17 +81,17 @@ to 80. The tool accepts depths from 0 to 4,000 m.
 
 | Invariant | Breaks |
 |---|---|
-| no NaN in 16 numeric columns | 0 |
+| all 20 numeric outputs finite | 0 |
 | p_pr non-increasing in D/t (a thicker wall never lowers it), and non-decreasing in SMYS and alpha_fab, from each of the four implementations | 0 |
 | utilisation non-decreasing in depth and D/t, and non-increasing in SMYS and alpha_fab, for six utilisation columns | 0 |
-| **DNV propagation below collapse** (p_pr <= p_c) | **15,795 cells, D/t 5 to 6.48** (#6356) |
-| **API propagation below API collapse** (p_p <= p_c) | **9,477 cells, D/t 5 to 5.48** (#6357) |
+| **DNV propagation below collapse** (p_pr < p_c) | **15,795 cells, D/t 5 to 6.48** (#6356) |
+| **API propagation below API collapse** (p_p < p_c) | **9,477 cells, D/t 5 to 5.48** (#6357) |
 | p_pr and utilisation agree: code_checks and strategy (1e-12 relative) | 0 |
 | p_pr, utilisation and arrestor flag agree: code_checks and `pipeline_pressure_dnv`, seamless cells | 0 |
 | utilisation low <= medium <= high safety class | 0 |
-| DNV and API arrestor flags are set exactly beyond their arrestor depths | 0 |
+| DNV flags depths above the limit, API flags depths at or above it (1e-9 relative rounding tolerance) | 0 |
 
-Table 3: The 47 invariants and their breaks on main (c5a892cf, 23 Dec 2026). On the base grid the
+Table 3: The 47 invariants and their breaks after merging main (f16e4913). On the base grid the
 counts are 192 and 96 cells, at D/t 5 and 6 and at D/t 5. The cells are in the git-ignored
 `violations.json`, and their ranges are in `summary.json` under `regions`.
 
@@ -96,7 +101,7 @@ The D/t where propagation equals collapse comes from bisection (`summary.json`, 
 * API: 5.903 at SMYS 245 MPa to 5.915 at 555 MPa. It does not depend on alpha_fab.
 
 Both are well below 15, so the breaks are extrapolation of the formulas into thick walls. They are
-not an error inside the stated range. The issues ask for a flag outside the range.
+not an error inside the stated range. The warnings added in #6435 leave the calculated values unchanged.
 
 The DNV and API arrestor flags differ in 1,532 cells. Those cells lie near the two arrestor depths,
 which are not equal. For seamless pipe (alpha_fab 1.00) the DNV depth is shallower than the API depth
@@ -104,7 +109,7 @@ for D/t 20 and above, and deeper for D/t 15 and below (Table 5). The fabrication
 the DNV depth, so for fabricated pipe at D/t 15 and below the order can reverse: the DNV depth is
 shallower in 35,802 of the 69,498 cells there, in every cell at alpha_fab 0.85 and 0.87 and in none
 at 0.9825 or 1.00. For example, at D/t 15, SMYS 245 MPa and alpha_fab 0.85 the DNV depth is
-716.607996 x 0.85 = 609.116796 m and the API depth 703.809976 m, so at 625 m DNV calls for
+716.6079958 x 0.85 = 609.116796 m and the API depth 703.809976 m, so at 625 m DNV calls for
 arrestors and API does not. At D/t 20 and above the DNV depth is the shallower one in every cell.
 
 ## Hand checks
@@ -149,8 +154,8 @@ cases:
 arrestor ratio and the arrestor flag. The 36 cases with a depth give 5 x 36 = 180 numbers and 36
 flags; the case without a depth gives 3 numbers (no p_e or ratio). Of the 219 values, 218 agree:
 all 183 numbers, with a largest relative difference of 0, and 35 of the 36 flags. A missing field,
-a value that is not a finite number on either side, and a missing or non-boolean flag where a
-depth is given each count as a mismatch, not a pass. The one mismatch is the flag at a ratio of
+an error result, a non-numeric or non-finite value on either side, and a missing or non-boolean
+flag where a depth is given each count as a mismatch. The one mismatch is the flag at a ratio of
 exactly 1 (case at 648.1102352968627 m): the capture and the live tool return
 `depth_exceeds_arrestor_limit: false`, while `api_propagating_buckle_check` returns
 `arrestors_required: True` (aceengineer-website #515). The tool gives no warning at D/t 5 or 6,
@@ -174,7 +179,7 @@ The table is a grid of direct calls, so any node can be reproduced with one call
 from digitalmodel.lookup.table import lookup, read_csv, spread
 from digitalmodel.lookup import f101_propagation as fp
 
-table = fp.build_table()     # 148,473 cells, about 15 s; read_csv of the saved CSV takes longer
+table = fp.build_table()     # 148,473 cells
 point = {"D_t": 27.0, "smys_mpa": 450.0, "alpha_fab": 1.0, "depth_m": 700.0}
 lookup(table, point, ["util", "dnv_arrestor_depth_m"]).values
 # {'util': 2.314, 'dnv_arrestor_depth_m': 303.4}; flags uniform: arrestors needed
@@ -202,7 +207,9 @@ Columns:
 
 Refinement uses the two arrestor flags `dnv_arrestor_needed` and `api_arrestor_needed` (`FLAGS`).
 `sub_arrestors_required` and `in_dnv_dt_range` (`LOOKUP_FLAGS`) are registered as flags after the
-sweep, so they mark boundaries for `lookup` without changing the grid.
+sweep, so they mark boundaries for `lookup` without changing the grid. A custom axis spanning
+both DNV limits needs at least one node strictly between 15 and 45. Otherwise both endpoints
+could report an out-of-range flag for a point inside the interval.
 
 | D/t | DNV 245 | API 245 | DNV 360 | API 360 | DNV 450 | API 450 | DNV 555 | API 555 |
 |---|---|---|---|---|---|---|---|---|
@@ -224,10 +231,16 @@ Interpolation is accurate enough for screening. At 2,000 random points against d
 * p_pr: 0.26 % median error and 2.3 % worst;
 * DNV utilisation: 0.21 % median and 1.2 % worst.
 
-A lookup takes about 90 µs and a direct call about 70 µs. The table is for showing spread and for
-running the invariant check, not for speed.
+The recorded build took 38 s for the refined sweep. A lookup took 122 µs and a direct call
+231 µs on that run. Timings depend on hardware and warning handling.
 
 ## Sources
+
+The confirmation entries below record the original source review. The independent calculation
+reproduced the [published collapse case](../f101_collapse/README.md) at D/t 20 and the
+[propagation formulas and factors](../../domains/pipeline/code-spread.md). Independent
+confirmation against the cited editions is **not established** because the official DNV PDFs
+and the API edition text were unavailable for this review.
 
 | Value | Source | Status |
 |---|---|---|
@@ -236,7 +249,9 @@ running the invariant check, not for speed.
 | p_e - p_min <= p_pr / (gamma_m gamma_SC), with buckle arrestors where it is exceeded | DNV-OS-F101 Oct 2010, Oct 2013 (Eq. 5.15) | confirmed |
 | p_c > p_init > p_pr | DNV-OS-F101 2005 Sec. 5 D510, Oct 2010 and Oct 2013 D500 guidance notes | confirmed |
 | gamma_m 1.15; gamma_SC other 1.04 / 1.14 / 1.26; alpha_U 0.96; alpha_fab 1.00 / 0.93 / 0.85 | DNV-OS-F101 Aug 2012 and Oct 2013, Tables 5-2 to 5-5 | confirmed |
-| API p_p = 24 SMYS (t/D)^2.4 and the 0.80 arrestor factor | API RP 1111. No public copy of its text could be read, and secondary pages were not accessible. | **assumed** |
+| DNV collapse cubic | DNV-OS-F101 Oct 2013 Sec. 5 D401 as cited in `dnv_os_f101` | clause not established |
+| API collapse pressure | API RP 1111 4th edition Eq. 10 as cited in `api_collapse_pressure` | **assumed** |
+| API p_p = 24 SMYS (t/D)^2.4 and the 0.80 arrestor factor | API RP 1111 (2009) Sec. 4.3.2.3.2 Eq. 18 as cited in `pipeline_pressure` | **assumed** |
 | seawater 1,025 kg/m3, g 9.81 m/s2, E 207 GPa, nu 0.3 | inputs of the modules, not code values | — |
 
 Table 6: Sources. Values only. No licensed text is reproduced. DNV-ST-F101 (2017, 2021) is not
@@ -244,21 +259,20 @@ public and was not checked.
 
 ## Limits
 
-* One wall basis: t1 = t2 = t. With a fabrication tolerance or a corrosion allowance, convert to
-  D/t2 before reading the table.
+* One wall basis: t1 = t2 = t. If wall bases differ, use the applicable wall for each
+  calculation. A single D/t2 cannot also represent a different collapse or nominal wall.
 * Empty pipe (p_min = 0) and no temperature de-rating of f_y.
 * `pipeline_pressure_dnv.dnv_propagating_buckle_check` has no fabrication-factor input and always
   uses 1.0, as its docstring says. For a UOE pipe (0.85) its p_pr is 1/0.85 = 1.18 times the
   code_checks value, and its utilisation 0.85 times. This is documented behaviour, so no issue
   was opened.
-* Inputs outside the table, probed directly: `propagation_check` takes `True` as a 1 MPa net
-  pressure, and `propagation_pressure` takes alpha_fab = 1.2. Neither is an invariant break, so no
-  issue was opened. The cell refuses NaN, infinite and zero inputs, a negative D/t or depth, and
-  D/t 2. NumPy integers give the same result as floats.
+* Direct calls require finite real numbers, D/t above 2, positive SMYS, a fabrication factor
+  above 0 and at most 1, and non-negative depth. Zero depth gives zero utilisation.
+  The cell and custom axes reject booleans and numeric strings. NumPy integers are supported.
 
 ## Reproduce
 
 ```text
-python scripts/lookup/build_f101_propagation_table.py      # about 15 s for the table, then the timing run
+python scripts/lookup/build_f101_propagation_table.py
 python -m pytest tests/lookup/test_f101_propagation_lookup.py
 ```

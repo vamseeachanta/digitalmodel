@@ -36,11 +36,16 @@ gamma_SC (other limit states) 1.04 / 1.14 / 1.26 for low / medium / high.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+from numbers import Integral, Real
 from types import SimpleNamespace
 from typing import Optional, Sequence
 
+import numpy as np
+
 from digitalmodel.code_checks import dnv_os_f101 as cc
-from digitalmodel.lookup.invariants import Monotone, NoNaN, NotAbove, RowRule
+from digitalmodel.common.limits import within_limit
+from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import Table, sweep
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignFactors,
@@ -91,6 +96,33 @@ FLAGS = ("dnv_arrestor_needed", "api_arrestor_needed")
 LOOKUP_FLAGS = ("sub_arrestors_required", "in_dnv_dt_range")
 
 
+def _is_bool(x) -> bool:
+    return isinstance(x, (bool, np.bool_))
+
+
+def _finite_number(x) -> Optional[float]:
+    if isinstance(x, bool) or not isinstance(x, Real):
+        return None
+    try:
+        value = float(x)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _number(name, x) -> float:
+    value = _finite_number(x)
+    if value is None:
+        raise ValueError(f"{name} must be a finite real number")
+    return value
+
+
+def _positive_integer(name, x):
+    if isinstance(x, bool) or not isinstance(x, Integral) or x < 1:
+        raise ValueError(f"{name} must be a positive integer")
+    return int(x)
+
+
 def _material(smys_mpa: float, alpha_fab: float) -> SimpleNamespace:
     return SimpleNamespace(
         smys=smys_mpa * 1e6,
@@ -102,9 +134,33 @@ def _material(smys_mpa: float, alpha_fab: float) -> SimpleNamespace:
 
 
 def cell(D_t: float, smys_mpa: float, alpha_fab: float, depth_m: float) -> dict:
-    """One cell of the table (pressures in MPa, depths in m)."""
-    if not math.isfinite(D_t) or D_t <= 0.0:
-        raise ValueError(f"D_t must be finite and positive, got {D_t!r}")
+    """One cell (pressures in MPa, depths in m).
+
+    D_t > 2, smys_mpa > 0, 0 < alpha_fab <= 1 and depth_m >= 0.
+    Direct calls may extend beyond the grid. Check in_dnv_dt_range before use.
+    """
+    D_t = _number("D_t", D_t)
+    smys_mpa = _number("smys_mpa", smys_mpa)
+    alpha_fab = _number("alpha_fab", alpha_fab)
+    depth_m = _number("depth_m", depth_m)
+    if D_t <= 2 or (1 / D_t) ** 3 == 0:
+        raise ValueError("D_t must exceed 2 and give a representable collapse pressure")
+    if smys_mpa <= 0 or not math.isfinite(SMTS_OVER_SMYS * smys_mpa * 1e6):
+        raise ValueError("smys_mpa must be positive and give finite strengths in Pa")
+    if not 0 < alpha_fab <= 1:
+        raise ValueError("alpha_fab must be in (0, 1]")
+    if depth_m < 0 or not math.isfinite(depth_m * RHO_SW * G):
+        raise ValueError("depth_m must be non-negative and give finite pressure in Pa")
+    try:
+        row = _cell(D_t, smys_mpa, alpha_fab, depth_m)
+    except ArithmeticError as exc:
+        raise ValueError("D_t, smys_mpa, alpha_fab or depth_m exceeds numerical limits") from exc
+    if not all(math.isfinite(x) for x in row.values()):
+        raise ValueError("D_t, smys_mpa, alpha_fab or depth_m gave a non-finite result")
+    return row
+
+
+def _cell(D_t, smys_mpa, alpha_fab, depth_m):
     t = D_M / D_t
     f_y = ALPHA_U * smys_mpa
     p_e = pp.api_water_pressure(depth_m, rho_sw=RHO_SW, g=G)
@@ -195,9 +251,29 @@ def build_table(
     Refinement adds midpoints where neighbouring p_pr/p_c (DNV) or p_p/p_c
     (API) differ by more than ``ratio_tol``, or an arrestor flag in ``FLAGS``
     flips. The ``LOOKUP_FLAGS`` columns are registered as flags afterwards.
+    A custom D_t axis spanning both DNV limits needs a node between them.
     """
     given = {"D_t": D_t, "smys_mpa": smys_mpa, "alpha_fab": alpha_fab, "depth_m": depth_m}
-    grid = {k: list(given[k]) if given[k] is not None else v for k, v in axes().items()}
+    if not _is_bool(refine):
+        raise ValueError("refine must be boolean")
+    max_cells = _positive_integer("max_cells", max_cells)
+    ratio_tol = _number("ratio_tol", ratio_tol)
+    if ratio_tol < 0:
+        raise ValueError("ratio_tol must be non-negative")
+    grid = axes()
+    for key, values in given.items():
+        if values is not None:
+            try:
+                grid[key] = [_number(key, x) for x in values]
+            except TypeError as exc:
+                raise ValueError(f"{key} must be a sequence of numbers") from exc
+            if not grid[key]:
+                raise ValueError(f"{key} cannot be empty")
+    # Otherwise both outside corners would give a trusted False throughout the interval.
+    dt = grid["D_t"]
+    low, high = DT_RANGE
+    if min(dt) <= low and max(dt) >= high and not any(low < x < high for x in dt):
+        raise ValueError("D_t spanning both DNV limits needs an interior node")
     table = sweep(
         cell,
         grid,
@@ -230,7 +306,8 @@ def build_table(
 # Invariants
 # ---------------------------------------------------------------------------
 def _agree(a: float, b: float, rel: float = AGREE_REL) -> bool:
-    return abs(a - b) <= rel * max(abs(a), abs(b))
+    a, b = _finite_number(a), _finite_number(b)
+    return a is not None and b is not None and math.isclose(a, b, rel_tol=rel)
 
 
 def _rule_agree(name: str, a: str, b: str, only_seamless: bool = False) -> RowRule:
@@ -253,23 +330,21 @@ def _class_order(r) -> bool:
 
 
 def _dnv_flag_matches_depth(r) -> bool:
-    """Arrestor flag set exactly when the depth is past the arrestor depth (1e-9 band)."""
     d, lim = r["depth_m"], r["dnv_arrestor_depth_m"]
-    if abs(d - lim) <= 1e-9 * max(d, lim):
-        return True
-    return r["dnv_arrestor_needed"] == (d > lim)
+    flag = r["dnv_arrestor_needed"]
+    return _is_bool(flag) and flag == (not within_limit(d, lim))
 
 
 def _api_flag_matches_depth(r) -> bool:
     d, lim = r["depth_m"], r["api_arrestor_depth_m"]
-    if abs(d - lim) <= 1e-9 * max(d, lim):
-        return True
-    return r["api_arrestor_needed"] == (d > lim)
+    flag = r["api_arrestor_needed"]
+    return _is_bool(flag) and flag == within_limit(lim, d)
 
 
-NUMERIC = ["p_e_mpa", "p_pr_mpa", "p_pr_design_mpa", "util", "util_low", "util_high",
-           "dnv_arrestor_depth_m", "p_c_mpa", "p_pr_st_mpa", "util_st", "p_pr_sub_mpa",
-           "util_sub", "api_p_p_mpa", "api_util", "api_arrestor_depth_m", "api_p_c_mpa"]
+def _below_collapse(name, pressure, collapse):
+    return RowRule(name, lambda r: r[pressure] < r[collapse],
+                   lambda r: f"{pressure} {r[pressure]} >= {collapse} {r[collapse]}")
+
 
 PPR_BELOW_PC = "DNV propagation below collapse"
 API_PP_BELOW_PC = "API propagation below API collapse"
@@ -277,10 +352,12 @@ API_PP_BELOW_PC = "API propagation below API collapse"
 
 def invariants(with_axes: bool = True) -> list:
     """Declared invariants of the table."""
+    if not _is_bool(with_axes):
+        raise ValueError("with_axes must be boolean")
     out = [
-        NoNaN(NUMERIC),
-        NotAbove("p_pr_mpa", "p_c_mpa", name=PPR_BELOW_PC),
-        NotAbove("api_p_p_mpa", "api_p_c_mpa", name=API_PP_BELOW_PC),
+        NoNaN(),
+        _below_collapse(PPR_BELOW_PC, "p_pr_mpa", "p_c_mpa"),
+        _below_collapse(API_PP_BELOW_PC, "api_p_p_mpa", "api_p_c_mpa"),
         _rule_agree("p_pr agrees: code_checks and strategy", "p_pr_mpa", "p_pr_st_mpa"),
         _rule_agree("utilisation agrees: code_checks and strategy", "util", "util_st"),
         _rule_agree("p_pr agrees: code_checks and pipeline_pressure_dnv (seamless)",
@@ -296,7 +373,7 @@ def invariants(with_axes: bool = True) -> list:
         RowRule("DNV arrestor flag set beyond the arrestor depth only", _dnv_flag_matches_depth,
                 lambda r: f"flag {r['dnv_arrestor_needed']} at {r['depth_m']:g} m, "
                           f"limit {r['dnv_arrestor_depth_m']:.6g} m"),
-        RowRule("API arrestor flag set beyond the arrestor depth only", _api_flag_matches_depth,
+        RowRule("API arrestor flag set at or beyond the arrestor depth", _api_flag_matches_depth,
                 lambda r: f"flag {r['api_arrestor_needed']} at {r['depth_m']:g} m, "
                           f"limit {r['api_arrestor_depth_m']:.6g} m"),
     ]
@@ -331,22 +408,6 @@ TOOL_FIELDS = {
 TOOL_FLAG = ("depth_exceeds_arrestor_limit", "api_arrestor_needed")
 
 
-def _is_bool(x) -> bool:
-    """A Python or NumPy boolean."""
-    return isinstance(x, bool) or getattr(getattr(x, "dtype", None), "kind", None) == "b"
-
-
-def _finite_number(x) -> Optional[float]:
-    """``x`` as a finite float, or None for a boolean, non-numeric, NaN or infinite value."""
-    if _is_bool(x):
-        return None
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
-
-
 def tool_check(cases, rel: float = 1e-12) -> dict:
     """Compare captured Deckhand ``propagating_buckle`` results with direct cells.
 
@@ -362,15 +423,24 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
     split them. Returns those counts, the mismatches and the largest relative
     difference of the numbers.
     """
+    rel = _number("rel", rel)
+    if not 0 <= rel < 1:
+        raise ValueError("rel must be in [0, 1)")
+    if not isinstance(cases, Sequence) or not cases or isinstance(cases, (str, bytes)):
+        raise ValueError("cases must be a non-empty sequence of captures")
     mismatches, worst = [], 0.0
     n_num = n_num_ok = n_flag = n_flag_ok = 0
     for c in cases:
-        res = c.get("result")
-        if not res:
+        res = c.get("result") if isinstance(c, Mapping) else None
+        if not isinstance(res, Mapping) or not res or c.get("is_error") or c.get("error"):
             mismatches.append({"case": c, "field": None, "detail": "no tool result"})
             continue
-        depth = c.get("depth_m")
         try:
+            depth = c["depth_m"]
+            if depth is None and any(k in res for k in (
+                "external_pressure_mpa", "external_to_arrestor_limit_ratio", TOOL_FLAG[0]
+            )):
+                raise ValueError("depth_m missing for depth-dependent results")
             r = cell(c["D_t"], c["smys_mpa"], 1.0, 0.0 if depth is None else depth)
         except (KeyError, TypeError, ValueError) as exc:
             mismatches.append({"case": c, "field": None, "detail": f"invalid inputs: {exc}"})
@@ -381,10 +451,10 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
                     continue
                 mismatches.append({"case": c, "field": field, "detail": "missing"})
                 continue
-            a, b = _finite_number(res[field]), _finite_number(r[col])
+            a, b = _finite_number(res[field]), _finite_number(r.get(col))
             if a is None or b is None:
                 mismatches.append({"case": c, "field": field, "tool": res[field],
-                                   "module": r[col], "detail": "not a finite number"})
+                                   "module": r.get(col), "detail": "not a finite number"})
                 continue
             d = abs(a - b) / max(abs(a), abs(b)) if (a or b) else 0.0
             worst = max(worst, d)
@@ -395,7 +465,7 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
                 n_num_ok += 1
         field, col = TOOL_FLAG
         if depth is not None:
-            if field not in res or not _is_bool(res[field]):
+            if not _is_bool(res.get(field)) or not _is_bool(r.get(col)):
                 mismatches.append({"case": c, "field": field, "tool": res.get(field),
                                    "detail": "missing" if field not in res else "not a boolean"})
                 continue
@@ -414,17 +484,21 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
 def dt_below_crossing(func, lo: float = 2.05, hi: float = 15.0, iters: int = 200) -> float:
     """D/t at which ``func(D_t) - 1`` changes sign (bisection), for a ratio such as p_pr/p_c.
 
-    ``func`` must be above 1 at ``lo`` and below 1 at ``hi``.
+    Require 2 < lo < hi and finite values above 1 at lo and below 1 at hi.
+    Raise ValueError if the bracket does not converge in the allowed iterations.
     """
-    f_lo, f_hi = func(lo) - 1.0, func(hi) - 1.0
-    if not (f_lo > 0.0 > f_hi):
+    lo, hi = _number("lo", lo), _number("hi", hi)
+    iters = _positive_integer("iters", iters)
+    if not 2 < lo < hi:
+        raise ValueError("D_t bracket must satisfy 2 < lo < hi")
+    if not callable(func) or not (_number("func(lo)", func(lo)) > 1 > _number("func(hi)", func(hi))):
         raise ValueError("func(lo) must exceed 1 and func(hi) be below 1")
     for _ in range(iters):
-        mid = 0.5 * (lo + hi)
-        if func(mid) > 1.0:
+        mid = lo + (hi - lo) / 2
+        if _number("func(mid)", func(mid)) > 1.0:
             lo = mid
         else:
             hi = mid
         if hi - lo <= 1e-12 * hi:
-            break
-    return 0.5 * (lo + hi)
+            return lo + (hi - lo) / 2
+    raise ValueError("crossing did not converge within iters")

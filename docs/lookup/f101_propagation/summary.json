@@ -39,7 +39,7 @@
    "depth_m": 8
   },
   "cells": 1536,
-  "build_seconds": 0.1250978999887593,
+  "build_seconds": 0.3579158310000139,
   "violations": {
    "no NaN": 0,
    "DNV propagation below collapse": 192,
@@ -51,7 +51,7 @@
    "arrestor flag agrees: code_checks and pipeline_pressure_dnv (seamless)": 0,
    "utilisation low <= medium <= high safety class": 0,
    "DNV arrestor flag set beyond the arrestor depth only": 0,
-   "API arrestor flag set beyond the arrestor depth only": 0,
+   "API arrestor flag set at or beyond the arrestor depth": 0,
    "p_pr_mpa non-increasing in D/t (thicker wall)": 0,
    "p_pr_mpa non-decreasing in SMYS": 0,
    "p_pr_mpa non-decreasing in alpha_fab": 0,
@@ -119,10 +119,10 @@
   "cells": 148473,
   "refine_passes": 2,
   "refine_capped": true,
-  "build_seconds": 14.681340700015426,
+  "build_seconds": 37.975271883000005,
   "file_bytes": {
-   "csv": 62140443,
-   "meta": 3016,
+   "csv": 62140362,
+   "meta": 2843,
    "parquet": 5079124
   },
   "violations": {
@@ -136,7 +136,7 @@
    "arrestor flag agrees: code_checks and pipeline_pressure_dnv (seamless)": 0,
    "utilisation low <= medium <= high safety class": 0,
    "DNV arrestor flag set beyond the arrestor depth only": 0,
-   "API arrestor flag set beyond the arrestor depth only": 0,
+   "API arrestor flag set at or beyond the arrestor depth": 0,
    "p_pr_mpa non-increasing in D/t (thicker wall)": 0,
    "p_pr_mpa non-decreasing in SMYS": 0,
    "p_pr_mpa non-decreasing in alpha_fab": 0,
@@ -229,37 +229,37 @@
    "smys_mpa": 245.0,
    "alpha_fab": 0.85,
    "dnv_D_t": 6.820801886023185,
-   "api_D_t": 5.902854002844594
+   "api_D_t": 5.902854002844593
   },
   {
    "smys_mpa": 245.0,
    "alpha_fab": 0.93,
    "dnv_D_t": 6.821125221501609,
-   "api_D_t": 5.902854002844594
+   "api_D_t": 5.902854002844593
   },
   {
    "smys_mpa": 245.0,
    "alpha_fab": 1.0,
    "dnv_D_t": 6.821410296871715,
-   "api_D_t": 5.902854002844594
+   "api_D_t": 5.902854002844593
   },
   {
    "smys_mpa": 360.0,
    "alpha_fab": 0.85,
    "dnv_D_t": 6.822440918459425,
-   "api_D_t": 5.906303823894281
+   "api_D_t": 5.906303823894279
   },
   {
    "smys_mpa": 360.0,
    "alpha_fab": 0.93,
    "dnv_D_t": 6.82293674586043,
-   "api_D_t": 5.906303823894281
+   "api_D_t": 5.906303823894279
   },
   {
    "smys_mpa": 360.0,
    "alpha_fab": 1.0,
    "dnv_D_t": 6.823375575643525,
-   "api_D_t": 5.906303823894281
+   "api_D_t": 5.906303823894279
   },
   {
    "smys_mpa": 450.0,
@@ -310,7 +310,7 @@
    "p_pr_design_mpa": 6.447244054118388,
    "util": 1.559619880307909,
    "dnv_arrestor_depth_m": 641.1818755494282,
-   "p_c_mpa": 37.35988733377348,
+   "p_c_mpa": 37.35988733377342,
    "api_p_p_mpa": 8.146138054335973,
    "api_util": 1.5429473961971245,
    "api_arrestor_depth_m": 648.1102352968627,
@@ -610,8 +610,8 @@
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 92.92460000142455,
-  "direct_call_us": 71.16474999929778,
+  "lookup_us": 122.34971650002535,
+  "direct_call_us": 231.0229904999801,
   "rel_error_p_pr_mpa_median": 0.0026004211202592664,
   "rel_error_p_pr_mpa_p99": 0.02263773058931373,
   "rel_error_p_pr_mpa_max": 0.022820726238799383,

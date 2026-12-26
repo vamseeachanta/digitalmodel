@@ -5,7 +5,7 @@ invariants that break are "propagation below collapse" for the DNV formula
 and for the API RP 1111 formula. Both break only below D/t 15, outside the
 range DNV states for its formula (see docs/lookup/f101_propagation/README.md).
 The tests check that every break has that cause, not that the break exists,
-so they stay green when the modules gain a range check that warns.
+and the modules warn about extrapolation (#6435).
 """
 
 from __future__ import annotations
@@ -63,14 +63,14 @@ def test_only_known_invariants_break(table):
     assert _broken(report) <= KNOWN
 
 
-def test_every_break_is_below_the_dnv_range_and_has_ratio_above_one(table):
+def test_every_break_is_below_the_dnv_range_and_has_ratio_at_least_one(table):
     report = check(table, fp.invariants())
     for v in report.violations:
         (c,) = v.cells
         assert c["D_t"] < fp.DT_RANGE[0]
         row = table[table.index[table.key(c)]]
         ratio = row["ppr_over_pc"] if v.invariant == fp.PPR_BELOW_PC else row["api_pp_over_pc"]
-        assert ratio > 1.0
+        assert ratio >= 1.0
 
 
 def test_no_break_inside_the_dnv_range(table):
@@ -296,3 +296,137 @@ def test_fabricated_pipe_can_reverse_the_depth_order():
     assert r["dnv_arrestor_depth_m"] == pytest.approx(716.6079958 * 0.85, rel=1e-9)
     assert r["dnv_arrestor_depth_m"] < r["api_arrestor_depth_m"]
     assert r["dnv_arrestor_needed"] and not r["api_arrestor_needed"]
+
+
+@pytest.mark.parametrize("axis", list(fp.axes()))
+def test_cell_and_sweep_reject_non_numeric_axes_before_conversion(axis):
+    point = dict(D_t=20, smys_mpa=450, alpha_fab=1, depth_m=1000)
+    for value in (True, np.bool_(True), str(point[axis]), "", None, [], 10**400, 1e308):
+        bad = dict(point, **{axis: value})
+        with pytest.raises(ValueError, match=axis):
+            fp.cell(**bad)
+        with pytest.raises(ValueError, match=axis):
+            fp.build_table(**{key: [v] for key, v in bad.items()}, refine=False)
+
+
+def test_fabrication_factor_cannot_increase_strength():
+    with pytest.raises(ValueError, match="alpha_fab"):
+        fp.cell(20, 450, 1.2, 0)
+
+
+@pytest.mark.parametrize("option", [
+    {"refine": "False"}, {"ratio_tol": math.nan}, {"ratio_tol": -1},
+    {"max_cells": True}, {"max_cells": math.inf},
+])
+def test_invalid_sweep_controls(option):
+    with pytest.raises(ValueError, match=next(iter(option))):
+        fp.build_table([20], [450], [1], [0], **option)
+
+
+def test_custom_grid_cannot_hide_both_dnv_boundaries():
+    # Both endpoints are outside, but a trusted False at D/t 30 would be wrong.
+    with pytest.raises(ValueError, match="D_t"):
+        fp.build_table([15, 45], [450], [1], [0], refine=False)
+
+
+@pytest.mark.parametrize("code,needed", [("dnv", False), ("api", True)])
+def test_depth_rules_detect_inverted_verdict_at_equality(code, needed):
+    # Table 4, D/t 20. The DNV and API modules treat equality differently.
+    depth = fp.cell(20, 450, 1, 0)[f"{code}_arrestor_depth_m"]
+    t = fp.build_table([20], [450], [1], [depth], refine=False)
+    flag = f"{code}_arrestor_needed"
+    assert t[0][flag] is needed
+    assert check(t, fp.invariants()).ok
+    t[0][flag] = not needed
+    assert any(v.invariant.startswith(f"{code.upper()} arrestor flag")
+               for v in check(t, fp.invariants()).violations)
+
+
+@pytest.mark.parametrize("key", ["p_pr_mpa", "api_p_p_mpa"])
+def test_propagation_at_collapse_is_flagged_like_the_modules(key):
+    t = fp.build_table([20], [450], [1], [0], refine=False)
+    t[0][key] = t[0]["p_c_mpa" if key == "p_pr_mpa" else "api_p_c_mpa"]
+    assert _broken(check(t, fp.invariants())) & KNOWN
+
+
+@pytest.mark.parametrize("change", [
+    lambda c: c["result"].update(external_pressure_mpa=str(c["result"]["external_pressure_mpa"])),
+    lambda c: c["result"].update(external_pressure_mpa=10**400),
+    lambda c: c["result"].update(depth_exceeds_arrestor_limit=np.array([False])),
+    lambda c: c.update(is_error=True),
+    lambda c: c.update(result=True),
+])
+def test_invalid_capture_cannot_pass(change):
+    case = _capture()["cases"][0]
+    change(case)
+    assert fp.tool_check([case])["mismatches"]
+
+
+def test_tool_check_rejects_non_boolean_module_flag(monkeypatch):
+    case = _capture()["cases"][0]
+    row = fp.cell(case["D_t"], case["smys_mpa"], 1, case["depth_m"])
+    monkeypatch.setattr(fp, "cell", lambda *args: dict(row, api_arrestor_needed=0))
+    assert fp.tool_check([case])["flags_compared"] == 0
+
+
+@pytest.mark.parametrize("rel", [math.nan, math.inf, True, -1, "0", 1e308])
+def test_tool_check_requires_valid_tolerance(rel):
+    with pytest.raises(ValueError, match="rel"):
+        fp.tool_check(_capture()["cases"][:1], rel=rel)
+
+
+def test_empty_capture_is_not_evidence():
+    with pytest.raises(ValueError, match="cases"):
+        fp.tool_check([])
+
+
+@pytest.mark.parametrize("options", [{"iters": 0}, {"iters": True}, {"iters": -1},
+                                     {"lo": True}, {"hi": math.inf}])
+def test_invalid_crossing_controls(options):
+    with pytest.raises(ValueError):
+        fp.dt_below_crossing(lambda x: 6 / x, **options)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, True, None, "1"])
+def test_non_numeric_midpoint_cannot_create_a_crossing(bad):
+    with pytest.raises(ValueError, match="func"):
+        fp.dt_below_crossing(lambda x: bad if 3 < x < 14 else 6 / x)
+
+
+def test_invalid_invariant_option_cannot_disable_axis_checks():
+    with pytest.raises(ValueError, match="with_axes"):
+        fp.invariants(with_axes=None)
+
+
+def test_bisection_must_converge_before_reporting_a_crossing():
+    with pytest.raises(ValueError, match="converge"):
+        fp.dt_below_crossing(lambda x: 6 / x, iters=1)
+
+
+def test_captured_error_with_result_cannot_pass():
+    case = _capture()["cases"][0]
+    case["error"] = "invalid"
+    assert fp.tool_check([case])["mismatches"]
+
+
+def test_depth_free_case_needs_explicit_null_depth():
+    case = _capture()["cases"][-2]
+    assert case.pop("depth_m") is None
+    assert fp.tool_check([case])["mismatches"]
+
+
+@pytest.mark.parametrize("column", ["t_m", "ppr_over_pc", "api_pp_over_pc", "api_transition_depth_m"])
+def test_every_numeric_output_is_checked(column):
+    t = fp.build_table([20], [450], [1], [0], refine=False)
+    t[0][column] = math.nan
+    assert not check(t, fp.invariants()).ok
+
+
+def test_missing_module_value_is_a_mismatch(monkeypatch):
+    case = _capture()["cases"][0]
+    row = fp.cell(case["D_t"], case["smys_mpa"], 1, case["depth_m"])
+    del row["api_util"]
+    monkeypatch.setattr(fp, "cell", lambda *args: row)
+    result = fp.tool_check([case])
+    assert result["numbers_compared"] == 4
+    assert len(result["mismatches"]) == 1
