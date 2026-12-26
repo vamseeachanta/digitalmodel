@@ -337,3 +337,92 @@ def test_mixed_cell_outside_grid_calls_direct_at_the_clamped_edge():
     assert f.clamped == 3
     with pytest.raises(ValueError):
         f([math.nan, 0.5])
+
+
+def test_lookup_core_still_runs_with_standard_library_only():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    subprocess.run(
+        [sys.executable, "-S", "-c", "from digitalmodel.lookup import sweep"],
+        cwd=Path(__file__).resolve().parents[2] / "src",
+        check=True,
+    )
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, True, "1"])
+def test_grid_refuses_invalid_coordinates(bad):
+    with pytest.raises((TypeError, ValueError), match="grid"):
+        Surrogate.build(lambda x: 1, {"x": [0, bad]})
+
+
+def test_grid_refuses_overflowing_cell_width():
+    # (0 - lo) / (hi - lo) rounds to 0 instead of 1/2 if hi - lo overflows.
+    with pytest.raises(ValueError, match="grid"):
+        Surrogate.build(lambda x: x / 1e308, {"x": [-1e308, 1e308]})
+
+
+@pytest.mark.parametrize("bad", [True, "1", np.bool_(False)])
+@pytest.mark.parametrize("field", ["point", "truth", "fallback"])
+def test_surrogate_refuses_non_numeric_samples(field, bad):
+    q = Surrogate.build(lambda x: x, {"x": [0, 1]})
+    with pytest.raises((ValueError, TypeError)):
+        if field == "point":
+            q([bad])
+        elif field == "truth":
+            q.check(lambda x: bad, [(0,)])
+        else:
+            q.table[0]["value"] = None
+            Surrogate(q.table, "value", lambda x: bad)([0])
+
+
+def test_infinite_corner_uses_direct_and_refuses_infinite_fallback():
+    q = Surrogate.build(lambda x: x if x else math.inf, {"x": [0, 1]})
+    assert q([0.5]) == 0.5
+    with pytest.raises(ValueError, match="finite"):
+        q([0])
+
+
+@pytest.mark.parametrize("error", [1e-200, 1e200, 1e308])
+def test_rms_at_extreme_scales(error):
+    q = Surrogate.build(lambda x: 0, {"x": [0, 1]})
+    # RMS of four equal errors is their magnitude.
+    report = q.check(lambda x: error, [(0,)] * 4)
+    assert report["rms_error"] == pytest.approx(error, rel=1e-14, abs=0)
+
+
+def test_unrepresentable_error_is_refused():
+    q = Surrogate.build(lambda x: 1e308, {"x": [0, 1]})
+    with pytest.raises(ValueError, match="error"):
+        q.check(lambda x: -1e308, [(0,)])
+
+
+def test_exact_match_reports_a_sample_location():
+    q = Surrogate.build(lambda x: x, {"x": [0, 1]})
+    assert q.check(lambda x: x, [(0,)])["at"] == {"x": 0.0}
+
+
+def test_confirmation_refuses_reversed_named_variables():
+    p = Problem(lambda x, ops: x[0] ** 2, [0, 1], names=["D", "t"])
+    other = Problem(p.objective, p.x0, names=["t", "D"])
+    with pytest.raises(ValueError, match="same variables"):
+        solve_with_surrogate(p, other, polish=False)
+
+
+@pytest.mark.parametrize("bad", [None, "False", 0, math.nan])
+def test_polish_requires_boolean(bad):
+    p = Problem(lambda x, ops: x[0] ** 2, [0])
+    with pytest.raises((TypeError, ValueError), match="polish"):
+        solve_with_surrogate(p, p, polish=bad)
+
+
+def test_complex_table_value_cannot_become_a_real_answer():
+    with pytest.raises((TypeError, ValueError), match="value"):
+        Surrogate.build(lambda x: np.complex128(1 + 2j), {"x": [0, 1]})([0.5])
+
+
+def test_invalid_direct_function_fails_before_search():
+    table = sweep(lambda x: x, {"x": [0, 1]})
+    with pytest.raises(TypeError, match="direct"):
+        Surrogate(table, "value", direct=False)

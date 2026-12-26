@@ -8,7 +8,7 @@ outside the grid is clamped to the edge by ``lookup``; the surrogate counts
 those calls in :attr:`Surrogate.clamped` so a result that relied on them can
 be refused. Where the table cannot be trusted inside the grid (a ``flags``
 column differs over the enclosing cell, so the interpolation mixes two
-regimes, or the interpolated value is NaN), the surrogate calls the direct
+regimes, or the interpolated value is non-finite), the surrogate calls the direct
 function instead, at the same clamped point, and counts it in :attr:`Surrogate.direct_calls`; without a
 direct function it raises ``ValueError``.
 
@@ -26,8 +26,12 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.common.optimize import (
     FEAS_TOL,
     Evaluation,
@@ -52,7 +56,7 @@ class Surrogate:
 
     ``direct(**point)`` is the calculation the table was swept from (a number
     or a dict holding ``output``). It is called instead of the table where a
-    flag changes over the enclosing cell or the interpolated value is NaN.
+    flag changes over the enclosing cell or the interpolated value is non-finite.
     :meth:`build` supplies it; without it such a point raises ``ValueError``.
     """
 
@@ -64,6 +68,20 @@ class Surrogate:
     ) -> None:
         if output not in table.outputs:
             raise KeyError(f"table has no output {output!r}; outputs: {table.outputs}")
+        for axis, nodes in table.axes.items():
+            if (
+                not nodes
+                or not all(map(math.isfinite, nodes))
+                or any(not 0 < hi - lo < math.inf for lo, hi in pairwise(nodes))
+            ):
+                raise ValueError(
+                    f"grid axis {axis!r} needs finite nodes and positive finite steps"
+                )
+        if direct is not None and not callable(direct):
+            raise TypeError("direct must be callable")
+        for row in table:
+            if row.get(output) is not None:
+                validate.real(output, row[output])
         self.table = table
         self.output = output
         self.inputs = list(table.inputs)
@@ -85,6 +103,10 @@ class Surrogate:
         ``sweep_kw`` is passed to :func:`~digitalmodel.lookup.table.sweep`
         (``fixed``, ``refine_tol``, ``max_cells`` and the rest).
         """
+        grid = {
+            axis: [validate.finite(f"grid[{axis!r}]", v) for v in nodes]
+            for axis, nodes in grid.items()
+        }
         fixed = dict(sweep_kw.get("fixed") or {})
         return cls(sweep(fun, grid, **sweep_kw), output, lambda **p: fun(**fixed, **p))
 
@@ -98,10 +120,12 @@ class Surrogate:
             raise ValueError(
                 f"x has {len(x)} values, the table has inputs {self.inputs}"
             )
-        return {a: float(v) for a, v in zip(self.inputs, x)}
+        return {a: validate.finite(a, v) for a, v in zip(self.inputs, x)}
 
     def _value(self, direct: Any) -> float:
-        return float(direct[self.output] if isinstance(direct, Mapping) else direct)
+        return validate.finite(
+            self.output, direct[self.output] if isinstance(direct, Mapping) else direct
+        )
 
     def __call__(self, x: Sequence[float], ops: Any = None) -> float:
         p = self.point(x)
@@ -113,7 +137,11 @@ class Surrogate:
         why = (
             f"flags {res.flag_boundary} change over the cell"
             if res.flag_boundary
-            else ("the interpolated value is NaN" if math.isnan(value) else "")
+            else (
+                "the interpolated value is NaN or infinite"
+                if not math.isfinite(value)
+                else ""
+            )
         )
         if not why:
             return value
@@ -160,21 +188,29 @@ class Surrogate:
                 )
             value = self._value(truth(**fixed, **p))
             interp = float(res.values[self.output])
-            if not (math.isfinite(value) and math.isfinite(interp)):
+            if not math.isfinite(interp):
                 raise ValueError(
                     f"check point {p}: direct value {value!r} and interpolated "
                     f"value {interp!r} must both be finite"
                 )
             err = abs(interp - value)
-            sq += err * err
+            if not math.isfinite(err):
+                raise ValueError(f"check point {p}: absolute error exceeds float range")
+            # Scaled sum of squares (LAPACK DLASSQ), using the peak as scale.
             if err > worst:
-                worst, at = err, p
+                sq *= (worst / err) ** 2
+                worst = err
+                at = p
+            elif at is None:
+                at = p
+            if worst:
+                sq += (err / worst) ** 2
         n = len(points)
         return {
             "output": self.output,
             "max_abs_error": worst if n else math.nan,
             "at": at,
-            "rms_error": math.sqrt(sq / n) if n else math.nan,
+            "rms_error": worst * math.sqrt(sq / n) if n else math.nan,
             "points": n,
         }
 
@@ -219,12 +255,19 @@ def solve_with_surrogate(
 ) -> SurrogateSolve:
     """Search on ``surrogate_problem``, confirm and polish on ``true_problem``.
 
-    Both problems must have the same variables. ``surrogates`` are the
+    Both problems must have the same variables in the same order. When both
+    supply names, the names must match. ``surrogates`` are the
     :class:`Surrogate` objects used inside ``surrogate_problem``; their
     out-of-grid calls during the search are reported. ``solve_kw`` goes to
     :func:`~digitalmodel.common.optimize.solve` for both runs.
     """
-    if surrogate_problem.n != true_problem.n:
+    if not isinstance(polish, (bool, np.bool_)):
+        raise TypeError("polish must be boolean")
+    if surrogate_problem.n != true_problem.n or (
+        surrogate_problem.names is not None
+        and true_problem.names is not None
+        and surrogate_problem.names != true_problem.names
+    ):
         raise ValueError("surrogate and true problems must have the same variables")
     before = sum(s.clamped for s in surrogates)
     first = solve(surrogate_problem, **solve_kw)

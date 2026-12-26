@@ -26,7 +26,6 @@ from digitalmodel.lookup.invariants import (
     Violation,
     check,
 )
-from digitalmodel.lookup.surrogate import Surrogate, SurrogateSolve, solve_with_surrogate
 from digitalmodel.lookup.table import LookupResult, Table, lookup, read_csv, save, spread, sweep
 
 __all__ = [
@@ -50,3 +49,12 @@ __all__ = [
     "spread",
     "sweep",
 ]
+
+
+def __getattr__(name: str):
+    # Keep sweep and lookup usable with only the standard library.
+    if name in {"Surrogate", "SurrogateSolve", "solve_with_surrogate"}:
+        from digitalmodel.lookup import surrogate
+
+        return getattr(surrogate, name)
+    raise AttributeError(name)

@@ -403,3 +403,107 @@ def test_pipe_trade_off_gekko_matches_scipy_and_hand():
     assert g.x == pytest.approx(s.x, abs=1e-4)
     # The answer is also checked against the module's own hoop stress.
     assert evaluate(PIPE, g.x).max_violation <= 1e-6
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), "1", np.complex128(1 + 2j)])
+@pytest.mark.parametrize("field", ["x0", "bounds", "x", "objective", "constraint"])
+def test_refuse_nonreal_inputs_and_results(field, bad):
+    # A False predicate would become zero and pass g >= 0.
+    with pytest.raises((TypeError, ValueError), match=field):
+        p = Problem(
+            lambda x, ops: bad if field == "objective" else 0,
+            [bad if field == "x0" else 0],
+            bounds=[(0, bad if field == "bounds" else 1)],
+            constraints=[
+                Constraint(lambda x, ops: bad if field == "constraint" else 0)
+            ],
+        )
+        evaluate(p, [bad if field == "x" else 0])
+
+
+@pytest.mark.parametrize("pair", [(math.inf, None), (None, -math.inf)])
+def test_bounds_must_admit_finite_points(pair):
+    with pytest.raises(ValueError, match="bounds"):
+        Problem(rosenbrock, [0], bounds=[pair])
+
+
+@pytest.mark.parametrize(
+    "field, bad",
+    [
+        ("feas_tol", True),
+        ("feas_tol", "1"),
+        ("tol", math.inf),
+        ("tol", math.nan),
+        ("tol", None),
+        ("tol", True),
+        ("tol", 0),
+        ("tol", -1),
+        ("maxiter", math.nan),
+        ("maxiter", math.inf),
+        ("maxiter", 0),
+        ("maxiter", -1),
+        ("maxiter", 1.5),
+        ("maxiter", True),
+    ],
+)
+def test_refuse_invalid_solver_controls(field, bad):
+    # Infinite tol accepts x=0 even though (x-1)^2 has its minimum at 1.
+    p = Problem(lambda x, ops: (x[0] - 1) ** 2, [0], bounds=[(0, 1)])
+    with pytest.raises((TypeError, ValueError), match=field):
+        solve(p, **{field: bad})
+
+
+def test_callback_cannot_hide_a_bound_violation():
+    def objective(x, ops):
+        x[0] = 0
+        return 0
+
+    # 3 - 1 = 2 outside the upper bound, even if a callback clips x in place.
+    p = Problem(objective, [0], bounds=[(0, 1)])
+    with pytest.raises(ValueError, match="read-only"):
+        evaluate(p, [3])
+
+
+@pytest.mark.parametrize("bad", [None, True, math.nan, ""])
+def test_refuse_invalid_variable_names(bad):
+    with pytest.raises((TypeError, ValueError), match="names"):
+        Problem(rosenbrock, [0, 1], names=[bad, "y"])
+
+
+def test_invalid_functions_fail_before_search():
+    with pytest.raises(TypeError, match="objective"):
+        Problem(None, [0])
+    with pytest.raises(TypeError, match="fun"):
+        Constraint(False)
+
+
+def test_gekko_constant_constraints():
+    pytest.importorskip("gekko")
+    # Both constant conditions hold everywhere. The minimum of x^2 is still 0.
+    p = Problem(
+        lambda x, ops: x[0] ** 2,
+        [1],
+        constraints=[
+            Constraint(lambda x, ops: 1),
+            Constraint(lambda x, ops: 0, kind="eq"),
+        ],
+    )
+    result = solve(p, backend="gekko")
+    assert result.success, result.message
+    assert result.x == pytest.approx([0], abs=1e-6)
+
+
+def test_failed_gekko_solve_checks_the_clipped_start():
+    pytest.importorskip("gekko")
+    # No x in [1, 2] satisfies -x >= 0. At the clipped start log(1) = 0.
+    p = Problem(
+        lambda x, ops: ops.log(x[0]),
+        [-1],
+        bounds=[(1, 2)],
+        constraints=[Constraint(lambda x, ops: -x[0])],
+    )
+    result = solve(p, backend="gekko")
+    assert not result.success
+    assert result.x == [1]
+    assert result.objective == 0
+    assert result.max_violation == 1

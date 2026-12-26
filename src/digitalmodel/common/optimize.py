@@ -34,9 +34,12 @@ import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from numbers import Integral
 from typing import Any
 
 import numpy as np
+
+from digitalmodel.common import validate
 
 __all__ = [
     "BACKENDS",
@@ -61,6 +64,10 @@ class Constraint:
     name: str = ""
 
     def __post_init__(self) -> None:
+        if not callable(self.fun):
+            raise TypeError("constraint fun must be callable")
+        if not isinstance(self.name, str):
+            raise TypeError("constraint name must be a string")
         if self.kind not in ("ineq", "eq"):
             raise ValueError(f"kind must be 'ineq' or 'eq', got {self.kind!r}")
 
@@ -83,22 +90,29 @@ class Problem:
         # Validate, then keep immutable copies: the frozen dataclass would
         # otherwise hold references to the caller's lists, and a later change
         # to them would bypass these checks.
-        x0 = np.asarray(self.x0, dtype=float).ravel()
-        if x0.size == 0 or not np.all(np.isfinite(x0)):
+        if not callable(self.objective):
+            raise TypeError("objective must be callable")
+        x0 = tuple(validate.finite("x0", v) for v in self.x0)
+        if not x0:
             raise ValueError("x0 must be a non-empty sequence of finite values")
         bounds = None
         if self.bounds is not None:
             pairs = [tuple(b) for b in self.bounds]
-            if len(pairs) != x0.size:
+            if len(pairs) != len(x0):
                 raise ValueError("bounds must give one (lo, hi) pair per variable")
             bounds = []
             for i, pair in enumerate(pairs):
                 if len(pair) != 2:
                     raise ValueError(f"bounds[{i}] must be a (lo, hi) pair: {pair}")
-                lo, hi = (None if s is None else float(s) for s in pair)
+                lo, hi = (
+                    None if s is None else validate.real(f"bounds[{i}]", s)
+                    for s in pair
+                )
                 for side in (lo, hi):
                     if side is not None and math.isnan(side):
                         raise ValueError(f"bounds[{i}] has a NaN side: {pair}")
+                if lo == math.inf or hi == -math.inf:
+                    raise ValueError(f"bounds[{i}] admits no finite point")
                 if lo is not None and hi is not None and lo > hi:
                     raise ValueError(f"bounds[{i}] has lo > hi: {pair}")
                 bounds.append((lo, hi))
@@ -109,10 +123,12 @@ class Problem:
                 raise TypeError(f"constraints must be Constraint objects, got {c!r}")
         names = None
         if self.names is not None:
-            names = tuple(str(a) for a in self.names)
-            if len(names) != x0.size:
+            names = tuple(self.names)
+            if any(not isinstance(a, str) or not a.strip() for a in names):
+                raise ValueError("names must be nonempty strings")
+            if len(names) != len(x0):
                 raise ValueError("names must give one label per variable")
-        object.__setattr__(self, "x0", tuple(float(v) for v in x0))
+        object.__setattr__(self, "x0", x0)
         object.__setattr__(self, "bounds", bounds)
         object.__setattr__(self, "constraints", constraints)
         object.__setattr__(self, "names", names)
@@ -121,7 +137,7 @@ class Problem:
 
     @property
     def n(self) -> int:
-        return int(np.asarray(self.x0, dtype=float).size)
+        return len(self.x0)
 
     def bound_arrays(self) -> tuple[np.ndarray, np.ndarray]:
         """Lower and upper bounds with ``-inf`` / ``+inf`` for open sides."""
@@ -198,10 +214,7 @@ def _require_unique(what: str, labels: Sequence[str]) -> None:
 
 
 def _require_feas_tol(feas_tol: float) -> float:
-    tol = float(feas_tol)
-    if not (math.isfinite(tol) and tol > 0.0):
-        raise ValueError(f"feas_tol must be finite and positive, got {feas_tol}")
-    return tol
+    return validate.positive("feas_tol", feas_tol)
 
 
 def evaluate(problem: Problem, x: Sequence[float]) -> Evaluation:
@@ -210,7 +223,9 @@ def evaluate(problem: Problem, x: Sequence[float]) -> Evaluation:
     A NaN or infinite coordinate fails closed: the functions are not called,
     the objective and constraints are NaN and ``max_violation`` is infinite.
     """
-    xv = np.asarray(x, dtype=float).ravel()
+    # Keep all checks at the same point, even if a callback tries to clip x.
+    xv = np.array([validate.real("x", v) for v in x], dtype=float)
+    xv.flags.writeable = False
     if xv.size != problem.n:
         raise ValueError(
             f"x has {xv.size} values, the problem has {problem.n} variables"
@@ -218,11 +233,11 @@ def evaluate(problem: Problem, x: Sequence[float]) -> Evaluation:
     if not np.all(np.isfinite(xv)):
         nan = {label: math.nan for label in _constraint_labels(problem)}
         return Evaluation(math.nan, nan, math.inf)
-    f = float(problem.objective(xv, np))
+    f = validate.real("objective", problem.objective(xv, np))
     values: dict[str, float] = {}
     worst = 0.0
     for label, c in zip(_constraint_labels(problem), problem.constraints):
-        v = float(c.fun(xv, np))
+        v = validate.real(f"constraint {label}", c.fun(xv, np))
         values[label] = v
         miss = max(0.0, -v) if c.kind == "ineq" else abs(v)
         worst = max(worst, miss if math.isfinite(v) else math.inf)
@@ -252,12 +267,15 @@ def _scipy(problem: Problem, tol: float, maxiter: int) -> tuple[np.ndarray, bool
     if has_bounds:
         x0 = np.clip(x0, lo, hi)
     cons = [
-        {"type": c.kind, "fun": (lambda x, _c=c: float(_c.fun(x, np)))}
+        {
+            "type": c.kind,
+            "fun": (lambda x, _c=c: validate.real("constraint", _c.fun(x, np))),
+        }
         for c in problem.constraints
     ]
     method = "SLSQP" if cons else "L-BFGS-B"
     res = minimize(
-        lambda x: float(problem.objective(x, np)),
+        lambda x: validate.real("objective", problem.objective(x, np)),
         x0,
         method=method,
         bounds=bounds,
@@ -278,11 +296,12 @@ def _gekko(problem: Problem, tol: float, maxiter: int) -> tuple[np.ndarray, bool
 
     x0 = np.asarray(problem.x0, dtype=float).ravel()
     lo, hi = problem.bound_arrays()
+    x0 = np.clip(x0, lo, hi)
     m = GEKKO(remote=False)
     try:
         xs = []
         for i in range(problem.n):
-            kw: dict[str, float] = {"value": float(np.clip(x0[i], lo[i], hi[i]))}
+            kw: dict[str, float] = {"value": float(x0[i])}
             if math.isfinite(lo[i]):
                 kw["lb"] = float(lo[i])
             if math.isfinite(hi[i]):
@@ -290,7 +309,13 @@ def _gekko(problem: Problem, tol: float, maxiter: int) -> tuple[np.ndarray, bool
             xs.append(m.Var(**kw))
         for c in problem.constraints:
             expr = c.fun(xs, m)
-            m.Equation(expr >= 0 if c.kind == "ineq" else expr == 0)
+            relation = expr >= 0 if c.kind == "ineq" else expr == 0
+            # A constant comparison produces a Boolean, not a model equation.
+            if isinstance(relation, (bool, np.bool_)):
+                if not relation:
+                    return x0, False, "GEKKO: infeasible constant constraint"
+                continue
+            m.Equation(relation)
         m.Minimize(problem.objective(xs, m))
         m.options.SOLVER = 3  # IPOPT
         m.options.OTOL = tol
@@ -316,6 +341,7 @@ def solve(
 ) -> Result:
     """Minimise ``problem`` with ``backend`` and check the answer in numpy.
 
+    ``tol`` must be finite and positive and ``maxiter`` a positive integer.
     ``feas_tol`` is the absolute limit on :attr:`Evaluation.max_violation`
     (finite and positive), in the units of each constraint; scale constraints to order one when
     their units differ widely.
@@ -323,9 +349,12 @@ def solve(
     if backend not in BACKENDS:
         raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
     feas_tol = _require_feas_tol(feas_tol)
+    tol = validate.positive("tol", tol)
+    if isinstance(maxiter, bool) or not isinstance(maxiter, Integral) or maxiter <= 0:
+        raise ValueError("maxiter must be a positive integer")
     start = time.perf_counter()
     run = _scipy if backend == "scipy" else _gekko
-    x, converged, message = run(problem, tol, maxiter)
+    x, converged, message = run(problem, tol, int(maxiter))
     return _checked_result(
         problem,
         x,
@@ -354,13 +383,13 @@ def _checked_result(
     so that one call of the true functions decides every report at that point.
     """
     feas_tol = _require_feas_tol(feas_tol)
-    xv = np.asarray(x, dtype=float).ravel()
+    xv = [validate.real("x", v) for v in x]
     if not np.all(np.isfinite(xv)):
         converged = False
         message += " (non-finite answer)"
     ev = evaluate(problem, xv) if evaluation is None else evaluation
     return Result(
-        x=[float(v) for v in xv],
+        x=xv,
         objective=ev.objective,
         converged=bool(converged),
         feasible=ev.max_violation <= feas_tol,
