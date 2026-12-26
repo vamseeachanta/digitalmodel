@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_wind_propulsion_module_report.py",
   "generator_sha256": "c084c7a8cf97db3454474bbbbb0270da94a11cad7a263b72a09c55d9bc908fd7",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "71aa4269f815c83a7fe66f778c8526640ca701be",
   "schema_version": 1,
   "sources": {

@@ -156,3 +156,25 @@ def test_a_new_builder_must_still_be_registered_where_the_note_says(tmp_path, mo
     assert len(still) == 2, "the note no longer lists the shared files a report still edits"
     assert "`scripts/generated_html_ownership.py`" in still[1].split("Edit the inventory", 1)[0]
     assert "`scripts/ci/orphan_exceptions.toml`" in still[1].split("Edit the inventory", 1)[0]
+
+
+def test_a_kit_report_with_no_docs_index_row_passes_check_delivery(tmp_path, monkeypatch):
+    """#8157 review round 3: the shared kit must not require a docs/README.md row."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ovality_report_8157", ROOT / "scripts/reports/build_ovality_module_report.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    index = (ROOT / "docs/README.md").resolve()
+    row = "reports/modules/ovality/index.html"
+    real_read_text = Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        text = real_read_text(self, *args, **kwargs)
+        if self.resolve() == index:
+            text = "\n".join(line for line in text.splitlines() if row not in line) + "\n"
+            assert row not in text
+        return text
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    module.kit.check_delivery(module.SPEC, module.build, tmp_path)

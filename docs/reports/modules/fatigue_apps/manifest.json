@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_fatigue_apps_module_report.py",
   "generator_sha256": "0a62be16ba980bae4cde8f9eb801e52b1b74ac2b22738632aee43be15639d844",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {
