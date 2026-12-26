@@ -162,8 +162,27 @@ Vessel geometry parameters:
 - `draft`: Draft (m)
 - `frontal_area_wind`: Projected frontal area for wind (m², auto-calculated if not provided)
 - `lateral_area_wind`: Projected lateral area for wind (m², auto-calculated if not provided)
-- `frontal_area_current`: Projected frontal area for current (m², auto-calculated if not provided)
-- `lateral_area_current`: Projected lateral area for current (m², auto-calculated if not provided)
+- `frontal_area_current` is the surge reference area for `CXc` in m². The default uses LOA × draft as an estimate of LBP × draft, where LBP is the length between perpendiculars.
+- `lateral_area_current` is the sway and yaw reference area in m². It defaults independently to LOA × draft.
+
+For the longitudinal current convention in Oh, Ham & Ku (2020), Eq. 7,
+supply LBP × draft when LBP is known. Beam × draft describes the projected
+underwater frontal area. Using it with the same length-based coefficient
+would reduce the force by a factor of 5.5 for the example below.
+
+```pycon
+>>> from digitalmodel.marine_ops.marine_engineering.environmental_loading import VesselGeometry
+>>> vessel = VesselGeometry(loa=330, beam=60, draft=22)
+>>> vessel.frontal_area_current, vessel.beam * vessel.draft
+(7260.0, 1320.0)
+>>> vessel = VesselGeometry(loa=330, beam=60, draft=22, frontal_area_current=320 * 22)
+>>> vessel.frontal_area_current, vessel.lateral_area_current
+(7040.0, 7260.0)
+
+```
+
+The second case uses a known LBP of 320 m for surge. The override leaves
+the lateral area and the yaw reference length unchanged.
 
 #### `EnvironmentalForceResults`
 Force calculation results containing all force components and inputs.
@@ -308,9 +327,11 @@ Fy_wind = 0.5 × ρ_air × V_wind² × A_lateral × CYw
 Mz_wind = 0.5 × ρ_air × V_wind² × A_lateral × LOA × CMw
 ```
 
-Current forces:
+For current, `A_surge` is `frontal_area_current` and `A_lateral` is
+`lateral_area_current`. Use the reference areas of the current coefficient table.
+
 ```
-Fx_current = 0.5 × ρ_water × V_current² × A_frontal × CXc
+Fx_current = 0.5 × ρ_water × V_current² × A_surge × CXc
 Fy_current = 0.5 × ρ_water × V_current² × A_lateral × CYc
 Mz_current = 0.5 × ρ_water × V_current² × A_lateral × LOA × CMc
 ```
@@ -344,7 +365,7 @@ The module uses RBF (Radial Basis Function) interpolation with thin-plate spline
 ## Limitations and Assumptions
 
 1. **Port/Starboard Symmetry**: Headings are normalized to 0-180° assuming symmetric vessel
-2. **Projected Areas**: Auto-calculated areas are simplified estimates. Provide actual values for accurate results
+2. **Reference areas** — Supply measured projected areas for wind. For current, check the coefficient normalization before overriding either area. The surge default assumes LBP equals LOA.
 3. **Interpolation Bounds**: Extrapolation outside database range triggers warnings
 4. **Static Analysis**: Does not account for vessel dynamics or motion
 5. **Wind Profile**: Assumes uniform wind speed (no height variation)
@@ -363,11 +384,11 @@ print(f"Displacement range: {db.displacements.min()} - {db.displacements.max()}t
 
 ### Issue: Large force values
 
-**Cause**: Incorrect units or projected areas
+**Cause**: Incorrect units or reference areas
 
 **Solution**:
 - Ensure wind speed in m/s (not knots)
-- Verify projected areas are in m² (not cm² or ft²)
+- Check wind projections and current reference areas in m² against their respective coefficient tables
 - Check coefficient magnitudes (typically 0-1.5)
 
 ### Issue: Charts not generating

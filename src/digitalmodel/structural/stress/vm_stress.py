@@ -11,9 +11,8 @@ import numpy as np
 from typing import Dict, List, Optional, Tuple, Union, NamedTuple
 from dataclasses import dataclass
 from enum import Enum
-import logging
 
-logger = logging.getLogger(__name__)
+from digitalmodel.common.validate import finite, positive
 
 
 class LoadingType(Enum):
@@ -57,16 +56,14 @@ class LoadingCondition:
     temperature_change: float = 0.0  # K
 
     def validate(self) -> None:
-        """Validate loading condition values"""
-        loading_values = [self.internal_pressure, self.external_pressure,
-                         self.axial_force, self.bending_moment,
-                         self.torque, self.temperature_change]
+        """Validate loading condition values: each a finite real scalar.
 
-        if any(not isinstance(val, (int, float)) for val in loading_values):
-            raise ValueError("All loading values must be numeric")
-
-        if any(math.isnan(val) or math.isinf(val) for val in loading_values):
-            raise ValueError("Loading values cannot be NaN or infinite")
+        Booleans, None, text, complex, masked, date and time values raise
+        TypeError; NaN and infinities raise ValueError.
+        """
+        for name in ("internal_pressure", "external_pressure", "axial_force",
+                     "bending_moment", "torque", "temperature_change"):
+            finite(name, getattr(self, name))
 
 
 @dataclass
@@ -223,14 +220,26 @@ class PipeStressAnalyzer:
 
     def set_design_factors(self, allowable_stress_factor: float = 0.666,
                           design_case_factor: float = 1.0) -> None:
-        """Set design factors for stress analysis"""
-        if not 0 < allowable_stress_factor <= 1:
-            raise ValueError("Allowable stress factor must be between 0 and 1")
-        if design_case_factor <= 0:
-            raise ValueError("Design case factor must be positive")
+        """Set design factors for stress analysis.
 
-        self.allowable_stress_factor = allowable_stress_factor
-        self.design_case_factor = design_case_factor
+        Args:
+            allowable_stress_factor: Finite real in (0, 1]; a value within
+                rel_tol=1e-9 of 1 is stored as 1.0.
+            design_case_factor: Finite real greater than 0.
+
+        Both factors are checked before either is stored. Non-real values
+        raise TypeError; NaN, infinities and out-of-range values raise
+        ValueError.
+        """
+        allowable = positive("allowable_stress_factor", allowable_stress_factor)
+        if math.isclose(allowable, 1.0, rel_tol=1e-9):
+            allowable = 1.0
+        elif allowable > 1.0:
+            raise ValueError("Allowable stress factor must be between 0 and 1")
+        design = positive("design_case_factor", design_case_factor)
+
+        self.allowable_stress_factor = allowable
+        self.design_case_factor = design
 
     def calculate_allowable_stress(self) -> float:
         """Calculate allowable stress"""
@@ -319,17 +328,40 @@ class PipeStressAnalyzer:
 
         return (bending_moment * radius) / self.geometry.moment_of_inertia
 
-    def calculate_combined_stress(self, loading: LoadingCondition) -> Dict[str, float]:
+    def calculate_combined_stress(self, loading: LoadingCondition,
+                                  fibre: Optional[float] = None) -> Dict[str, float]:
         """
-        Calculate combined stress state from multiple loading conditions
+        Calculate combined stress at the outer fibre with signed stress M*ro/I.
+        With a single fibre, reversing the bending moment evaluates the
+        opposite fibre.
+
+        By default both outer fibres (+ro and -ro, bending stress +M*ro/I and
+        -M*ro/I) are evaluated and the one with the larger Von Mises stress
+        governs; on a tie (within rel_tol=1e-9) the +ro fibre is reported.
+        Pass ``fibre=1`` or ``fibre=-1`` for a single-fibre result.
 
         Args:
-            loading: Loading conditions
+            loading: Loading conditions; each value a finite real scalar
+            fibre: None (governing fibre), 1 (+ro) or -1 (-ro)
 
         Returns:
-            Dictionary containing stress components and Von Mises stress
+            Dictionary containing the stress components, Von Mises stress,
+            allowable and safety factor of the reported fibre, its signed
+            bending stress ('bending', Pa) and its position ('fibre', 1.0 for
+            +ro, -1.0 for -ro).
         """
         loading.validate()
+        if fibre is None:
+            plus = self.calculate_combined_stress(loading, fibre=1)
+            minus = self.calculate_combined_stress(loading, fibre=-1)
+            if (minus['von_mises'] > plus['von_mises'] and
+                    not math.isclose(minus['von_mises'], plus['von_mises'],
+                                     rel_tol=1e-9)):
+                return minus
+            return plus
+        sign = finite("fibre", fibre)
+        if sign not in (1.0, -1.0):
+            raise ValueError(f"fibre must be None, 1 or -1, got {fibre!r}")
 
         # Pressure stresses
         pressure_stresses = self.calculate_pressure_stresses(
@@ -339,8 +371,8 @@ class PipeStressAnalyzer:
         # Axial stress from force
         axial_stress_force = self.calculate_axial_stress(loading.axial_force)
 
-        # Bending stress (at outer fiber)
-        bending_stress = self.calculate_bending_stress(loading.bending_moment, "outer")
+        # Bending stress at the selected outer fibre
+        bending_stress = sign * self.calculate_bending_stress(loading.bending_moment, "outer")
 
         # Total stresses
         sigma_radial = pressure_stresses['radial']
@@ -362,10 +394,25 @@ class PipeStressAnalyzer:
             'radial': sigma_radial,
             'circumferential': sigma_circumferential,
             'axial': sigma_axial,
+            'bending': bending_stress,
+            'fibre': sign,
             'von_mises': vm_stress,
             'allowable': self.calculate_allowable_stress(),
             'safety_factor': self.calculate_allowable_stress() / vm_stress if vm_stress > 0 else float('inf')
         }
+
+    @staticmethod
+    def _moment_magnitude(bending_moment: float) -> float:
+        # Validate before conversion and take abs after conversion so a NumPy
+        # minimum signed integer cannot wrap to a negative magnitude.
+        try:
+            return abs(finite("bending_moment", bending_moment))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    def _pure_bending_limit(self) -> float:
+        """Moment magnitude (N⋅m) at zero axial force and zero pressure."""
+        return self.calculate_allowable_stress() * self.geometry.section_modulus
 
     def calculate_maximum_tension(self, bending_moment: float) -> Tuple[float, float]:
         """
@@ -373,50 +420,26 @@ class PipeStressAnalyzer:
         Based on legacy VMStress calculations
 
         Args:
-            bending_moment: Applied bending moment (N⋅m)
+            bending_moment: Finite real bending moment (N⋅m)
+
+        Raises:
+            ValueError: If the moment is nonfinite, boolean, text or complex.
 
         Returns:
-            Tuple of (tension_positive, tension_negative) in N
+            Tuple of (tension_positive, tension_negative) in N: the largest
+            admissible tension and the largest admissible compression
+            (negative), each checked at both fibres (+ro and -ro). With
+            zero pressure they are A*(sigma_allow - |M|*ro/I) and its
+            negative. When the bending stress alone exceeds the allowable,
+            tension_positive < 0 < tension_negative: no axial force is
+            admissible.
         """
-        # Geometric properties
-        pipe_area = self.geometry.cross_sectional_area
-        pipe_I = self.geometry.moment_of_inertia
-        ro = self.geometry.outer_diameter / 2
-        t = self.geometry.wall_thickness
-
-        # Allowable stress
-        sigma_allowable = self.calculate_allowable_stress()
-
-        # Pressure stresses (assuming no pressure for tension calculation)
-        sigma_radial = 0.0
-        sigma_circumferential = 0.0
-
-        # Bending stress component
-        bending_stress_term = (bending_moment / (2 * pipe_I)) * (ro - t)
-        tension_lhs = 2 * (bending_stress_term ** 2)
-
-        # Right-hand side of equation
-        tension_rhs = (2 * sigma_allowable**2 -
-                      (sigma_radial - sigma_circumferential)**2 -
-                      tension_lhs)
-
-        # Quadratic equation coefficients for tension
-        a = 2 * ((1 / pipe_area) ** 2)
-        b = (4 * bending_stress_term) * (1 / pipe_area)
-        c = -tension_rhs
-
-        # Solve quadratic equation
-        discriminant = b**2 - 4*a*c
-
-        if discriminant < 0:
-            logger.warning("No real solution for tension calculation")
-            return 0.0, 0.0
-
-        sqrt_discriminant = math.sqrt(discriminant)
-        tension_positive = (-b + sqrt_discriminant) / (2 * a)
-        tension_negative = (-b - sqrt_discriminant) / (2 * a)
-
-        return tension_positive, tension_negative
+        # Both fibres require |T|/A + |M|/Z <= sigma_allow. Subtract the
+        # moments first so the pure-bending endpoint gives exactly zero.
+        moment = self._moment_magnitude(bending_moment)
+        remaining = self._pure_bending_limit() - moment
+        upper = remaining * (self.geometry.cross_sectional_area / self.geometry.section_modulus)
+        return upper, -upper
 
     def generate_interaction_envelope(self, moment_range: List[float]) -> Dict[str, List[float]]:
         """
@@ -424,21 +447,25 @@ class PipeStressAnalyzer:
         Based on legacy VMStress plotting functionality
 
         Args:
-            moment_range: Range of bending moments to analyze
+            moment_range: Finite signed bending moments (N⋅m). The symmetric
+                plot uses sorted, distinct magnitudes. Samples beyond the
+                pure-bending limit terminate the curve at zero axial force.
 
         Returns:
-            Dictionary with moment and tension arrays for plotting
+            Dictionary with moment (kN⋅m) and tension (kN) arrays for plotting
         """
         tension_positive = []
         tension_negative = []
 
-        for moment in moment_range:
+        limit = self._pure_bending_limit()
+        moments = sorted({min(self._moment_magnitude(m), limit) for m in moment_range})
+        for moment in moments:
             t_pos, t_neg = self.calculate_maximum_tension(moment)
             tension_positive.append(t_pos / 1000)  # Convert to kN
             tension_negative.append(t_neg / 1000)  # Convert to kN
 
         # Create symmetric envelope (positive and negative moments)
-        moments_kNm = [m / 1000 for m in moment_range]  # Convert to kN⋅m
+        moments_kNm = [m / 1000 for m in moments]  # Convert to kN⋅m
 
         # Symmetric data for full envelope
         x_axis = (moments_kNm +

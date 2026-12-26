@@ -3,5 +3,10 @@
     "change": "Initial module report for #7851: API inventory of fe_crack_growth; a synthetic ΔK(a) history worked by hand through growth life, the ΔK multiplier, the m = 1 limit and threshold arrest; open finding F1 (the other sixteen modules outside the report).",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds level1_screener: B31.8, B31.4 and ASME VIII Div 1 UG-27(c)(1) minimum thickness worked by hand (H5 to H7), the ACCEPT boundary at equality, input refusals (H8) and finding F2 (UG-27 with R = OD/2 instead of the inside radius). F1 narrows to fifteen modules.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]

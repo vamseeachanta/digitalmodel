@@ -101,3 +101,16 @@ def test_refusals():
                              penetration_m=20.0, delta_f_deg=29.0, load_direction="up")
     with pytest.raises(ValueError, match="delta_f_deg"):
         uwa05_shaft_friction_kpa([1.0], [1.0], [1.0], 1.0, 1.0, delta_f_deg=90.0)
+
+
+def test_two_point_profile_integrates_the_shaft_between_the_cpt_nodes():
+    # Same check as Fugro-05 (review r5060380318): depth [0, 21.5] gives the closed form of
+    # the uniform profile, since qc and s'v interpolate linearly between the two nodes.
+    qc, d, length, pa, dy = 10000.0, 1.0, 20.0, 100.0, 2e-5
+    first = 0.03 * qc * (2 * d / 2 ** 0.5 + 2 * d ** 0.5 * (length ** 0.5 - (2 * d) ** 0.5))
+    second = 4 * 185 * qc ** 0.3 * pa ** 0.35 * dy / d * 10 ** 0.35 * length ** 1.35 / 1.35
+    shaft = math.pi * d * TAN29 * (first + second)
+    depth = np.array([0.0, 21.5])
+    result = uwa05_axial_capacity(depth, np.full(2, qc), 10.0 * depth, outer_diameter_m=1.0,
+                                  inner_diameter_m=0.0, penetration_m=20.0, delta_f_deg=29.0)
+    assert result.shaft_kn == pytest.approx(shaft, rel=1e-3)
