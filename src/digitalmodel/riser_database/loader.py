@@ -111,6 +111,16 @@ def _manifest_rows(entry: object, *, table: str) -> int:
     return rows
 
 
+def _manifest_sha256(entry: object, *, table: str) -> str:
+    """The manifest's declared digest: 64 lower-case hex characters (#7854 F1)."""
+    digest = entry.get("sha256") if isinstance(entry, dict) else None
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise RiserDatabaseError(
+            table=table, reason=f"manifest sha256 must be 64 hex characters, got {digest!r}"
+        )
+    return digest
+
+
 @dataclass(frozen=True)
 class RiserConfigRow:
     config_id: str
@@ -339,7 +349,7 @@ class RiserDatabase:
             raise RiserDatabaseError(
                 table="manifest", reason=f"malformed manifest: {exc}"
             ) from exc
-        if not isinstance(manifest, dict) or "tables" not in manifest:
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("tables"), dict):
             raise RiserDatabaseError(table="manifest", reason="malformed manifest")
         listed = set(manifest["tables"])
         if listed != set(_TABLE_SPECS):
@@ -352,7 +362,7 @@ class RiserDatabase:
             table: _load_table(
                 root,
                 table,
-                manifest["tables"][table]["sha256"],
+                _manifest_sha256(manifest["tables"][table], table=table),
                 _manifest_rows(manifest["tables"][table], table=table),
             )
             for table in _TABLE_SPECS

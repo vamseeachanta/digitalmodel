@@ -45,10 +45,10 @@ rows show getter signatures; access those members as attributes.
 
 | Public symbol | Fields or call signature | Output contract | Evidence |
 | --- | --- | --- | --- |
-| `LibraryEntry` | `key: str; criterion: FoamCriterion; application: str; verify_against_source: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/criteria_library.py:L53-L59] |
-| `load_criteria_library` | `load_criteria_library(path: Path \| None=None)` | dict[str, LibraryEntry] | [src/digitalmodel/foam_system/criteria_library.py:L62-L90] |
-| `get_criterion` | `get_criterion(key: str, path: Path \| None=None)` | FoamCriterion | [src/digitalmodel/foam_system/criteria_library.py:L93-L106] |
-| `list_criteria` | `list_criteria(path: Path \| None=None)` | tuple[LibraryEntry, ...] | [src/digitalmodel/foam_system/criteria_library.py:L109-L112] |
+| `LibraryEntry` | `key: str; criterion: FoamCriterion; application: str; verify_against_source: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/criteria_library.py:L76-L82] |
+| `load_criteria_library` | `load_criteria_library(path: Path \| None=None)` | dict[str, LibraryEntry] | [src/digitalmodel/foam_system/criteria_library.py:L85-L113] |
+| `get_criterion` | `get_criterion(key: str, path: Path \| None=None)` | FoamCriterion | [src/digitalmodel/foam_system/criteria_library.py:L116-L129] |
+| `list_criteria` | `list_criteria(path: Path \| None=None)` | tuple[LibraryEntry, ...] | [src/digitalmodel/foam_system/criteria_library.py:L132-L135] |
 | `Citation` | `standard: str; edition: str; clause: str; note: str = ''` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L55-L75] |
 | `Citation.label` | `Citation.label(self)` | str | [src/digitalmodel/foam_system/sizing.py:L72-L74] |
 | `FoamCriterion` | `key: str; application_rate_lpm_per_m2: float; discharge_time_min: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L81-L101] |
@@ -113,7 +113,7 @@ requires schema_version=1, nonempty criteria, explicit boolean verification flag
 application text and complete citation fields. Unknown selection keys raise
 ValueError; listing returns entries in key order. File errors propagate.
 [src/digitalmodel/foam_system/sizing.py:L468-L525]
-[src/digitalmodel/foam_system/criteria_library.py:L62-L157]
+[src/digitalmodel/foam_system/criteria_library.py:L85-L178]
 
 The router takes a mutable cfg dictionary under foam_system_sizing. It requires
 criteria or criteria_library, protected_areas and concentrate concentration;
@@ -238,7 +238,7 @@ checks documentation identity; it does not authenticate engineering criteria.
 - Library verification flags append a warning to citation notes rather than
   preventing calculation. CSV writes create output directories and can replace
   existing files; choose an appropriate output directory.
-  [src/digitalmodel/foam_system/criteria_library.py:L115-L157]
+  [src/digitalmodel/foam_system/criteria_library.py:L138-L178]
   [src/digitalmodel/foam_system/workflow.py:L437-L469]
 
 ## 7. Lessons log

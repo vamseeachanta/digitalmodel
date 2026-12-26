@@ -44,7 +44,8 @@ sand spring tables) by hand and fixes F43 to F45. Revision X works the rest of
 `lateral_soil_response` (cubic sand coefficient fits and the layer property
 interpolation) by hand and fixes F46 to F48. Revision Y works the
 `slope_profile` preflight on the synthetic two-layer profile of the preflight
-example by hand and fixes F49 to F51.
+example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
+errors now name the layer); no computed value changes.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

@@ -153,3 +153,11 @@ def test_calm_speed_outside_curve_and_zero_power_rejected():
             speed_tolerance_m_s=1e-8,
             max_iterations=100,
         )
+
+
+# Report finding F1 (#7868): revision A returned 1.0 W for these inputs.
+def test_added_shaft_power_refuses_booleans():
+    from digitalmodel.hydrodynamics.added_resistance import added_shaft_power
+
+    with pytest.raises(ValueError, match="boolean"):
+        added_shaft_power(True, True, propulsive_efficiency=True)

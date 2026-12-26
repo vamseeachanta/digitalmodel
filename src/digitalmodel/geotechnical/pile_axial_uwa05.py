@@ -114,6 +114,22 @@ def uwa05_shaft_friction_kpa(qc_kpa, sigma_v_kpa, height_above_tip_m, outer_diam
     return ratio * (sigma_rc + dilation) * math.tan(math.radians(delta))
 
 
+SHAFT_GRID_INTERVALS = 4000  # uniform sub-intervals over 0..L, added to the CPT nodes
+
+
+def _shaft_grid(depth: np.ndarray, length: float, kinks: tuple[float, ...]) -> np.ndarray:
+    """Depths (m) for the shaft trapezoid: the CPT nodes above L, L itself, a uniform
+    grid of :data:`SHAFT_GRID_INTERVALS` steps, and the depths where tau_f changes form.
+
+    The CPT nodes alone are not enough: with a sparse profile tau_f can vanish at every
+    node (s'v = 0 at the mudline, the taper at the tip) while the interpolated profile
+    between them carries load (review r5060380318, #7316).
+    """
+    nodes = [depth[depth < length], [length], np.linspace(0.0, length, SHAFT_GRID_INTERVALS + 1),
+             [z for z in kinks if 0.0 < z < length]]
+    return np.unique(np.concatenate(nodes))
+
+
 def _mean_qc(depth: np.ndarray, qc: np.ndarray, top: float, bottom: float) -> float:
     inside = (depth > top) & (depth < bottom)
     z = np.concatenate(([top], depth[inside], [bottom]))
@@ -151,7 +167,7 @@ def uwa05_axial_capacity(depth_m, qc_kpa, sigma_v_kpa, *, outer_diameter_m: floa
     bottom = min(bottom, float(depth[-1]))
 
     tension = load_direction == "tension"
-    shaft_z = np.concatenate((depth[depth < length], [length]))
+    shaft_z = _shaft_grid(depth, length, (length - 2.0 * diameter,))
     tau = uwa05_shaft_friction_kpa(np.interp(shaft_z, depth, qc),
                                    np.interp(shaft_z, depth, sigma_v), length - shaft_z,
                                    diameter, are, delta_f_deg=delta_f_deg, tension=tension)
