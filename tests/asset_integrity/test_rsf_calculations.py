@@ -8,6 +8,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.rsf_calculations import (
@@ -21,6 +22,15 @@ from digitalmodel.asset_integrity.rsf_calculations import (
 
 class TestCalculateRSF:
     """Tests for calculate_rsf — API 579-1 Part 4 General Metal Loss."""
+
+    def test_unsigned_gauge_reading_above_nominal(self):
+        # Signed loss fraction = (10 - 11) / 10, even for unsigned gauge data.
+        result = calculate_rsf(np.uint16(11), np.uint16(8), np.uint16(10))
+        assert result["metal_loss_fraction"] == pytest.approx(-0.1)
+
+    def test_numpy_flag_is_not_a_measurement(self):
+        with pytest.raises(ValueError, match="t_measured"):
+            calculate_rsf(np.bool_(True), 0.25, 1.0)
 
     def test_nominal_case_acceptable(self):
         """RSF for lightly corroded pipe should be above allowable."""
@@ -88,6 +98,12 @@ class TestCalculateRSF:
 class TestCheckFFSLevel1:
     """Tests for check_ffs_level1 — API 579-1 Level 1 acceptability."""
 
+    @pytest.mark.parametrize("measured,nominal", [(0.5, 0.4), (0.4, 0.5)])
+    def test_no_bore(self, measured, nominal):
+        # ID = 1 - 2(0.5) = 0 in, so a pressure capacity has no basis.
+        with pytest.raises(ValueError, match="outer_diameter_in"):
+            check_ffs_level1(measured, 0.25, nominal, 1000, 52000, 1)
+
     def test_acceptable_pipe(self):
         """Well-maintained pipe: acceptable=True, MAWP matches Barlow formula."""
         result = check_ffs_level1(
@@ -152,6 +168,16 @@ class TestCheckFFSLevel1:
 
 class TestRemainingLife:
     """Tests for remaining_life — corrosion life projection."""
+
+    @pytest.mark.parametrize("flag", [True, np.bool_(True)])
+    def test_flag_cannot_establish_75_years(self, flag):
+        with pytest.raises(ValueError, match="t_current"):
+            remaining_life(flag, 0.25, 0.01)
+
+    @pytest.mark.parametrize("invalid", [False, "", "2026-01-01"])
+    def test_invalid_inspection_datum(self, invalid):
+        with pytest.raises(ValueError, match="reference_date"):
+            remaining_life(0.5, 0.25, 0.01, reference_date=invalid)
 
     def test_linear_model_years(self):
         """Linear model: remaining_years = margin / rate."""
@@ -243,6 +269,15 @@ class TestProcessUTGrid:
             writer.writerow(row)
         tmp.close()
         return Path(tmp.name)
+
+    def test_negative_reading_is_not_through_wall(self, tmp_path):
+        path = tmp_path / "grid.csv"
+        path.write_text("0.5,-1\n")
+        with pytest.raises(ValueError, match="negative"):
+            process_ut_grid(path, 0.5, 0.25)
+        path.write_text("0.5,0\n")
+        # Mean 0.25 in of 0.50 in nominal gives 50% loss.
+        assert process_ut_grid(path, 0.5, 0.25)["metal_loss_pct"] == 50
 
     def test_uniform_grid_no_metal_loss(self):
         """All readings at nominal: zero metal loss, no critical points."""

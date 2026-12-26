@@ -68,7 +68,8 @@ def _read_source(raw_path, base, sources):
 def _read_grid(raw_path, base, sources):
     data = _read_source(raw_path, base, sources)
     try:
-        grid = pd.read_csv(io.BytesIO(data), header=None).astype(float)
+        # Avoid inferring a column of flags as booleans and then 1/0 mm.
+        grid = pd.read_csv(io.BytesIO(data), header=None, dtype=str).astype(float)
     except (ValueError, pd.errors.EmptyDataError) as exc:
         raise ValueError("grid must contain numeric wall thickness in mm") from exc
     values = grid.to_numpy()
@@ -339,9 +340,15 @@ class RiserJointReport(FFSReport):
 
 def _calculate(spec, base):
     sources = []
+    # Parse measurements before selecting minima. Text in an unrelated
+    # component can otherwise make "10" sort before "2" on the main tube.
+    numeric = ("min_life_years", "corrosion_rate_mm_per_year")
     register = pd.read_csv(
-        io.BytesIO(_read_source(spec["register_csv"], base, sources))
+        io.BytesIO(_read_source(spec["register_csv"], base, sources)),
+        dtype=dict.fromkeys(numeric, str),
     )
+    for column in numeric:
+        register[column] = pd.to_numeric(register[column], errors="coerce")
     _validate_register(register)
     _read_source(spec["provenance_readme"], base, sources)
     scans, placements = [], []
@@ -405,7 +412,7 @@ def run_report(spec, analysis):
 
 def _validate_register(register):
     main = register[register["component"] == MAIN_LINE_COMPONENT]
-    life = pd.to_numeric(main["min_life_years"], errors="coerce")
+    life = main["min_life_years"]
     ids = main["joint_id"]
     if (
         main.empty
@@ -455,7 +462,9 @@ def _validate_basis(spec):
         "campaign_water_depth_ft",
         "differential_head_fraction",
     ):
-        if not np.isfinite(spec[key]) or spec[key] <= 0:
+        value = spec[key]
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not np.isfinite(value) or value <= 0):
             raise ValueError(f"basis requires finite positive {key}")
     if spec["wt_in"] >= spec["od_in"] / 2 or spec["differential_head_fraction"] > 1:
         raise ValueError("basis requires wall < OD/2 and differential head <= 1")

@@ -66,7 +66,7 @@ def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):
     assert "weld_default_cvn_joules" in report
 
 
-@pytest.mark.parametrize("values", ["\n", "0,1\n", "inf,1\n", "-1,1\n"])
+@pytest.mark.parametrize("values", ["\n", "0,1\n", "inf,1\n", "-1,1\n", "True,12.7\n"])
 def test_invalid_grid_fails_without_report(tmp_path, values):
     cfg = yaml.safe_load(EXAMPLE.read_text())
     grid = tmp_path / "invalid.csv"
@@ -135,6 +135,9 @@ def test_catalog_does_not_deny_existing_composition_record():
         ("campaign_years", -1),
         ("campaign_water_depth_ft", 0),
         ("design_pressure_psi", float("nan")),
+        ("differential_head_fraction", True),
+        ("differential_head_fraction", None),
+        ("differential_head_fraction", "1"),
         ("n_campaigns", 0),
     ],
 )
@@ -188,6 +191,38 @@ def test_unselected_register_rows_cannot_inflate_fleet(tmp_path, field, value):
     with pytest.raises(ValueError, match="Line A register"):
         RiserJointFFSWorkflow().router(cfg)
     assert not (tmp_path / "riser-joint-ffs.html").exists()
+
+
+def _synthetic_report(tmp_path, rows):
+    from digitalmodel.asset_integrity.riser_joint_report import run_report
+
+    spec = yaml.safe_load(EXAMPLE.read_text())["riser_joint_ffs"]["report"]
+    (tmp_path / "register.csv").write_text(
+        "component,joint_id,scan_location,min_life_years,corrosion_rate_mm_per_year\n"
+        + rows
+    )
+    (tmp_path / "grid.csv").write_text("12.7,12.7\n")
+    spec.update(
+        register_csv=str(tmp_path / "register.csv"), campaign_water_depth_ft=5,
+        scans=[dict(joint_id="J", scan_location="A", grid_csv=str(tmp_path / "grid.csv"))],
+    )
+    return run_report(spec, dict(analysis_root_folder=EXAMPLE.parent, result_folder=tmp_path))
+
+
+def test_numeric_joint_minimum_with_text_in_other_component(tmp_path):
+    # min(10, 2) = 2 years, below the three-year mid-zone requirement.
+    result = _synthetic_report(
+        tmp_path, "Line A,J,A,10,0\nLine A,J,B,2,0\nLine B,J,A,unknown,0\n"
+    )
+    assert result["scans"][0]["joint_governing_life_years"] == 2
+    assert result["joint_governing"][0]["verdict"] == "REPAIR"
+    assert result["rollup"]["campaigns"][0]["repair_joints"] == 1
+
+
+@pytest.mark.parametrize("values", ["True,0", "10,False"])
+def test_register_boolean_is_neither_life_nor_growth(tmp_path, values):
+    with pytest.raises(ValueError):
+        _synthetic_report(tmp_path, f"Line A,J,A,{values}\n")
 
 
 def test_placement_uses_worst_joint_life_and_governing_measured_scan(tmp_path):

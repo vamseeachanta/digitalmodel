@@ -76,6 +76,13 @@ def test_irregular_angles():
     assert result["residuals_mm"] == pytest.approx([0]*5, abs=1e-12)
 
 
+def test_flat_decimal_survey_has_undefined_r_squared():
+    # All six deviations from the mean are zero, so R² = 1 - 0/0 is undefined.
+    result = reduce_shell_survey(10, list(range(0, 360, 60)), [0.1] * 6)
+    assert result["diametral_tilt_mm"] == 0
+    assert result["r_squared"] is None
+
+
 def test_uniform_survey():
     """Equal elevations carry no variation; R2 and high-point azimuth are undefined."""
     result = reduce_shell_survey(10, [0, 90, 180, 270], [25]*4)
