@@ -390,10 +390,9 @@ results = rao_analyzer.rao_router(cfg)
 
 ### Tutorial Materials
 
-Located in `docs/domains/aqwa/examples/training-materials/`:
-- AQWA Workbench tutorials
-- DAT file examples
-- Validation studies
+No training-materials folder is held in the repository. The worked examples
+(ship RAOs, FPSO turret, multi-body interaction, truss spar and others) are in
+`docs/domains/aqwa/examples/`.
 
 ---
 

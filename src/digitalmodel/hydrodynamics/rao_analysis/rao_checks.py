@@ -420,7 +420,9 @@ def check_phases(
     depth = _depth(water_depth_m)
     tol = _positive("phase_tolerance_deg", phase_tolerance_deg)
     ratio = _positive("minimum_wavelength_ratio", minimum_wavelength_ratio)
-    if not (isinstance(minimum_heading_factor, (int, float)) and 0 < minimum_heading_factor <= 1):
+    # a boolean is not a factor: True was read as 1 (review finding F1, #7863)
+    if isinstance(minimum_heading_factor, bool) or not (
+            isinstance(minimum_heading_factor, (int, float)) and 0 < minimum_heading_factor <= 1):
         raise ValueError(f"minimum_heading_factor must be in (0, 1], got {minimum_heading_factor!r}")
     table = check_definitions(vessel_type, draught)
     places = check_locations(vessel_type, draught)

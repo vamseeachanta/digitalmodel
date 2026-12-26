@@ -14,7 +14,10 @@ from typing import Dict, List, Tuple
 
 from digitalmodel.common.validate import positive
 
-__all__ = ["render_cylinder_block_mesh", "render_cylinder_fields", "render_force_functions"]
+__all__ = [
+    "render_cylinder_block_mesh", "render_cylinder_fields", "render_force_functions",
+    "render_wake_perturbation",
+]
 
 _UP, _DOWN, _HALF, _SQUARE = 20.0, 50.0, 20.0, 2.0  # in diameters
 # Coarse VS-01 cell counts and radial grading (last/first cell, outward).
@@ -115,3 +118,21 @@ def render_force_functions(diameter: float, velocity: float, rho: float) -> str:
             f"    forces1 {{ type forces; {common} }}\n"
             f"    forceCoeffs1 {{ type forceCoeffs; {common} liftDir (0 1 0); dragDir (1 0 0); "
             f"pitchAxis (0 0 1); magUInf {u:.12g}; lRef {d:.12g}; Aref {d * d:.12g}; }}\n}}\n")
+
+
+def render_wake_perturbation(diameter: float, velocity: float) -> str:
+    """setFieldsDict body that breaks the wake symmetry at the start.
+
+    A symmetric start sheds only once round-off grows, which can take most
+    of the record (#4274 item 44). VS-01 seeds a weak vortex instead. Here
+    ``setFields`` gives the cells in the box 0.5 D < x < 3 D, 0 < y < D
+    (upper half of the near wake only) a transverse velocity of half the
+    free stream, with ``diameter`` (m) and ``velocity`` (m/s) finite and > 0.
+    """
+    d = positive("diameter", diameter)
+    u = positive("velocity", velocity)
+    return (f"defaultFieldValues ( volVectorFieldValue U ({u:.12g} 0 0) );\n"
+            f"regions\n(\n    boxToCell\n    {{\n"
+            f"        box ({0.5 * d:.12g} 0 {-d:.12g}) ({3 * d:.12g} {d:.12g} {2 * d:.12g});\n"
+            f"        fieldValues ( volVectorFieldValue U ({u:.12g} {0.5 * u:.12g} 0) );\n"
+            f"    }}\n);\n")

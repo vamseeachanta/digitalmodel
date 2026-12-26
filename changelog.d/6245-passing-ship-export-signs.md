@@ -1,0 +1,1 @@
+- Passing-ship AQWA and OrcaFlex exports now write sway force and yaw moment negated, in the programs' z-up vessel axes (+y port); surge is unchanged. CONVENTIONS.md lists OrcaFlex +y as port (#6245).

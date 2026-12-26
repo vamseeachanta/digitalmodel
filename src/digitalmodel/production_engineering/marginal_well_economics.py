@@ -83,6 +83,11 @@ __all__ = [
 ]
 
 
+def _require_finite_non_negative(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value >= 0):
+        raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
+
 class Decision(str, Enum):
     """Recommended way forward for a single wellbore."""
 
@@ -166,12 +171,14 @@ class WorkoverCase:
     Workover uplift often declines faster — set it explicitly if known."""
 
     def __post_init__(self) -> None:
-        if self.cost_usd < 0:
-            raise ValueError("cost_usd must be >= 0")
-        if self.uplift_bopd < 0:
-            raise ValueError("uplift_bopd must be >= 0")
+        # ``value < 0`` is False for NaN, so test finiteness first (F30, #7109).
+        _require_finite_non_negative("cost_usd", self.cost_usd)
+        _require_finite_non_negative("uplift_bopd", self.uplift_bopd)
         if not 0.0 <= self.success_probability <= 1.0:
             raise ValueError("success_probability must be in [0, 1]")
+        if self.incremental_decline_rate_per_yr is not None:
+            _require_finite_non_negative(
+                "incremental_decline_rate_per_yr", self.incremental_decline_rate_per_yr)
 
 
 @dataclass(frozen=True)
@@ -211,20 +218,26 @@ class MarginalWellInput:
     workover: Optional[WorkoverCase] = None
 
     def __post_init__(self) -> None:
-        if self.oil_rate_bopd < 0 or self.water_rate_bwpd < 0:
-            raise ValueError("rates must be >= 0")
+        # NaN fails every comparison, so each number is tested for finiteness
+        # first; a NaN price or discount rate gave NaN NPVs and a decision (F29).
+        for name in ("oil_rate_bopd", "water_rate_bwpd", "decline_rate_per_yr"):
+            _require_finite_non_negative(name, getattr(self, name))
         if not 0.0 <= self.b_factor <= 1.0:
-            raise ValueError("b_factor must be in [0, 1]")
-        if self.decline_rate_per_yr < 0:
-            raise ValueError("decline_rate_per_yr must be >= 0")
+            raise ValueError(f"b_factor must be in [0, 1], got {self.b_factor}")
         for name in ("royalty_fraction", "severance_tax_fraction", "working_interest_fraction"):
             v = getattr(self, name)
             if not 0.0 <= v <= 1.0:
-                raise ValueError(f"{name} must be in [0, 1]")
-        if self.discount_rate_per_yr <= -1.0:
-            raise ValueError("discount_rate_per_yr must be > -1")
-        if self.max_horizon_months < 1:
-            raise ValueError("max_horizon_months must be >= 1")
+                raise ValueError(f"{name} must be in [0, 1], got {v}")
+        for name in ("oil_price_usd_per_bbl", "price_differential_usd_per_bbl"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be finite, got {getattr(self, name)}")
+        if not (math.isfinite(self.discount_rate_per_yr) and self.discount_rate_per_yr > -1.0):
+            raise ValueError(
+                f"discount_rate_per_yr must be finite and > -1, got {self.discount_rate_per_yr}")
+        # bool is an int subclass: True would be a one-month horizon (F31).
+        months = self.max_horizon_months
+        if isinstance(months, bool) or not isinstance(months, int) or months < 1:
+            raise ValueError(f"max_horizon_months must be an integer >= 1, got {months!r}")
 
     @property
     def realised_price_usd_per_bbl(self) -> float:
@@ -566,11 +579,14 @@ def _rationale(
     margin = ranked[0][1] - ranked[1][1] if len(ranked) > 1 else 0.0
     runner_up = ranked[1][0].value if len(ranked) > 1 else "n/a"
 
-    life = (
-        f"{limit} months of positive cash remain"
-        if limit is not None
-        else f"still cash-positive at the {inp.max_horizon_months}-month horizon"
-    )
+    # ``limit`` is the first month with negative cash, so limit - 1 months of
+    # positive cash remain before it (F33, #7109).
+    if limit is None:
+        life = f"still cash-positive at the {inp.max_horizon_months}-month horizon"
+    elif limit == 1:
+        life = "no month of positive cash remains"
+    else:
+        life = f"{limit - 1} months of positive cash remain"
     deferral = _net_plug_cost(inp) + pv_plug_deferred
 
     if decision is Decision.KEEP:
