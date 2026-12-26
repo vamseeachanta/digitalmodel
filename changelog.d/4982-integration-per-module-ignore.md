@@ -1,0 +1,1 @@
+- Recursive runs collect `tests/workflows/integration` again: `test_all_components.py`, `test_complete_workflow.py` and `test_metocean_streaming.py` (13 passed, 14 opt-in skips). The six red modules are listed one by one in `tests/conftest.py` `collect_ignore` instead of pruning the whole directory in `pytest.ini` (#4982).

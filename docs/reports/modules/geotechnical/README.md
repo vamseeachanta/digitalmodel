@@ -42,7 +42,9 @@ conversions and the odd spring table) by hand and fixes F41 and F42.
 Revision W works `lateral_soil_springs` (static and cyclic clay and static
 sand spring tables) by hand and fixes F43 to F45. Revision X works the rest of
 `lateral_soil_response` (cubic sand coefficient fits and the layer property
-interpolation) by hand and fixes F46 to F48.
+interpolation) by hand and fixes F46 to F48. Revision Y works the
+`slope_profile` preflight on the synthetic two-layer profile of the preflight
+example by hand and fixes F49 to F51.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
