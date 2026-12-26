@@ -178,10 +178,10 @@ def collapse_pressure(od_in: float, wt_in: float,
     """
     _check_pipe(od_in, wt_in, min_yield_psi)
     positive("wall thickness", wt_in)
-    return _collapse_at_dt(od_in / wt_in, min_yield_psi)
+    return _collapse_at_dt(float(od_in) / float(wt_in), min_yield_psi)
 
 
-#: Decimals of D/t used for the published API 5C3 collapse tables.
+#: D/t precision inferred from the benchmark ratings (#6176).
 TABLE_DT_DECIMALS = 2
 
 
@@ -189,12 +189,13 @@ def table_collapse_pressure(od_in: float, wt_in: float,
                             min_yield_psi: float) -> tuple[float, str]:
     """API 5C3 collapse (psi) and regime with D/t rounded to two decimals.
 
-    The published collapse tables evaluate the formulas at D/t rounded to two
-    decimals (issue #6176). This reproduces the published ratings 7" 29# L80
+    The two-decimal convention is inferred, not established as an API rule.
+    Bulletin 5C3 (1994), Formulas 1-7, 21-23 and 26-27, with this D/t
+    and final rounding to 10 psi reproduce the ratings for 7" 29# L80
     7,020 psi (D/t 17.16), 7" 26# and 29# P110 6,230 and 8,530 psi and
     13-3/8" 54.5# J55 1,130 psi; at full-precision D/t the L80 value is
-    7,025.6 psi, which rounds to 7,030 psi. The rounding rule is inferred from
-    those ratings, not quoted from the Bulletin text.
+    7,025.6 psi, which rounds to 7,030 psi. This function returns pressure
+    before the final rounding. Rounded D/t must remain greater than two.
     """
     _check_pipe(od_in, wt_in, min_yield_psi)
     positive("wall thickness", wt_in)
@@ -204,10 +205,17 @@ def table_collapse_pressure(od_in: float, wt_in: float,
 
 def _collapse_at_dt(dt: float, yp: float) -> tuple[float, str]:
     """Collapse pressure (psi) and regime at slenderness ``dt`` and yield ``yp``."""
+    dt = finite("D/t", dt)
+    if dt <= 2.0:
+        raise ValueError("D/t must exceed 2 for a hollow pipe")
     # A Python float: a NumPy int32 yield (the default int on Windows with
     # NumPy 1.x) would wrap in yp ** 2 and yp ** 3 (PR #6075 review, round 5).
     yp = positive("min_yield_psi", yp)
-    a, b, c, f, g = _collapse_constants(yp)
+    try:
+        a, b, c, f, g = _collapse_constants(yp)
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("min_yield_psi is outside the collapse factor range") from exc
+    positive("collapse factor A for min_yield_psi", a)
 
     # Regime boundaries on D/t.  Real grades (40 ksi and up) give ordered
     # limits; a derated Ypa (tension or internal pressure) can go far lower.
@@ -238,7 +246,10 @@ def _collapse_at_dt(dt: float, yp: float) -> tuple[float, str]:
         p = yp * (f / dt - g)
         regime = "transition"
     else:
-        p = _ELASTIC_K / (dt * (dt - 1.0) ** 2)
+        # Multiplication lets the finite check catch overflow of either factor.
+        gap = dt - 1.0
+        denominator = finite("elastic denominator at D/t", dt * (gap * gap))
+        p = _ELASTIC_K / denominator
         regime = "elastic"
     return p, regime
 
@@ -302,7 +313,7 @@ class Casing:
 
     @property
     def collapse_rating_psi(self) -> float:
-        """Published-table collapse rating, psi (D/t to 2 decimals, 10 psi step).
+        """Table estimate, psi (D/t to 2 decimals, 10 psi step, ties to even).
 
         Use this to compare with API table values; :attr:`collapse_psi` is the
         full-precision formula value used in design checks.
