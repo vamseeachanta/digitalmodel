@@ -1,0 +1,1 @@
+- Geotechnical: `piles.py` names API RP 2GEO / ISO 19901-4, 1st edition, April 2011 (Addendum 1, October 2014), not "API Spec 2GEO"; its clause numbers come from page proof 1 (January 2011) and are marked assumed. No number changes (#6183).
