@@ -1,7 +1,9 @@
 """CFD pipeline config and staged orchestrator, no solvers (#6966)."""
 
 import copy
+import datetime as _dt
 
+import numpy as np
 import pytest
 import yaml
 
@@ -120,10 +122,6 @@ def test_missing_stage_callable_is_refused_before_running(tmp_path):
 
 # --- Follow-up to #6977 (after-merge read) ---------------------------------
 
-import datetime as _dt
-
-import numpy as np
-
 
 def test_rerun_in_same_work_dir_fails_when_stage_writes_nothing(tmp_path):
     """A stale output from an earlier run must not pass as this run's output."""
@@ -200,10 +198,10 @@ _BAD_NAMES = [None, float("nan"), _dt.date(2026, 12, 25), 1, True, "", "  ", np.
 
 
 @pytest.mark.parametrize("name", _BAD_NAMES, ids=repr)
-def test_bad_pipeline_name_is_refused(name):
+def test_bad_pipeline_name_is_refused(tmp_path, name):
     data = _mutated(lambda d: d.update(name=name))
     with pytest.raises(ValueError, match="name"):
-        run_pipeline(data, _fake([]), work_dir="unused")
+        run_pipeline(data, _fake([]), work_dir=tmp_path / "w")
 
 
 _BAD_MIN_BYTES = [
@@ -215,10 +213,10 @@ _BAD_MIN_BYTES = [
 
 
 @pytest.mark.parametrize("value", _BAD_MIN_BYTES, ids=repr)
-def test_bad_min_bytes_is_refused(value):
+def test_bad_min_bytes_is_refused(tmp_path, value):
     data = _mutated(lambda d: d["stages"][1]["checks"].update(min_bytes=value))
     with pytest.raises(ValueError, match="min_bytes"):
-        run_pipeline(data, _fake([]), work_dir="unused")
+        run_pipeline(data, _fake([]), work_dir=tmp_path / "w")
 
 
 @pytest.mark.parametrize("value", [np.int64(5), np.int32(5), np.uint8(5), 5])
@@ -238,18 +236,20 @@ def test_min_bytes_boundary_uses_integer_value(tmp_path):
 
 
 @pytest.mark.parametrize("stages", [None, [], "geometry"], ids=repr)
-def test_stages_not_a_mapping_is_refused(stages):
+def test_stages_not_a_mapping_is_refused(tmp_path, stages):
     with pytest.raises(ValueError, match="stages"):
-        run_pipeline(CONFIG, stages, work_dir="unused")
+        run_pipeline(CONFIG, stages, work_dir=tmp_path / "w")
 
 
 _BAD_WORK_DIRS = [None, "", "   ", float("nan"), 1, True, _dt.date(2026, 12, 25), b"w"]
 
 
 @pytest.mark.parametrize("work_dir", _BAD_WORK_DIRS, ids=repr)
-def test_bad_work_dir_is_refused(work_dir):
+def test_bad_work_dir_is_refused(tmp_path, monkeypatch, work_dir):
+    monkeypatch.chdir(tmp_path)  # a blank work_dir must not run in the cwd
     with pytest.raises(ValueError, match="work_dir"):
         run_pipeline(CONFIG, _fake([]), work_dir=work_dir)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_missing_checks_column_is_refused(tmp_path):
