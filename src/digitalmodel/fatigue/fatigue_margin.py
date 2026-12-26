@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 SCREENING_NOTICE = (
@@ -195,8 +196,8 @@ def fatigue_margin_screen(
     if sa == 0.0:
         raise ValueError("stress_amplitude_mpa must be > 0 for a fatigue screen")
 
-    if sm >= sut:
-        raise ValueError("mean stress (with Kf) reaches Sut: static failure, not a fatigue case")
+    if kt_v * (sm_nom + sa_nom) >= sut:
+        raise ValueError("elastic tensile peak reaches Sut: fatigue life is not established")
 
     if sm <= 0.0:
         # Shigley Ch. 6: for a compressive mean the fatigue factor is Se/sigma_a.
@@ -247,7 +248,7 @@ def fatigue_margin_screen(
     a = (f * sut) ** 2 / se
     b = -math.log10(f * sut / se) / 3.0
     s_rev = sa / (1.0 - sm / sut) if sm > 0.0 else sa
-    infinite = s_rev <= se
+    infinite = within_limit(s_rev, se)
     if infinite:
         life = None
     else:
@@ -338,7 +339,8 @@ def rainflow_miner_damage(
         S_eq = S / (1 - (Sm / Sut)^2); ``"none"``. No benefit is taken for a
         compressive mean. Both corrections need ``ultimate_strength_mpa``.
     ultimate_strength_mpa:
-        Sut [MPa] for the mean-stress correction.
+        Sut [MPa]. When supplied, the tensile peak must be below Sut even
+        without a mean-stress correction.
 
     Returns the cycles (range, mean, count 0.5 or 1.0), the cycle matrix
     (counts aggregated by range and mean), the damage of one pass of the
@@ -349,16 +351,19 @@ def rainflow_miner_damage(
     if mean_stress_correction not in _CORRECTIONS:
         raise ValueError(f"mean_stress_correction must be one of {', '.join(_CORRECTIONS)}")
     sut = None
-    if mean_stress_correction != "none":
-        if ultimate_strength_mpa is None:
-            raise ValueError(
-                f"mean_stress_correction={mean_stress_correction!r} needs ultimate_strength_mpa"
-            )
-        sut = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
-
-    history = list(stress_history)
+    if mean_stress_correction != "none" and ultimate_strength_mpa is None:
+        raise ValueError(
+            f"mean_stress_correction={mean_stress_correction!r} needs ultimate_strength_mpa"
+        )
+    history = [_finite("stress_history", value) for value in stress_history]
     if not history:
         raise ValueError("stress_history must not be empty")
+    if ultimate_strength_mpa is not None:
+        strength = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
+        if max(history) >= strength:
+            raise ValueError("tensile peak reaches Sut: fatigue damage is not established")
+        if mean_stress_correction != "none":
+            sut = strength
     raw = count_cycles(history)
 
     warnings: list[str] = []

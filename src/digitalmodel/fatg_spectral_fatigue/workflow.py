@@ -12,6 +12,13 @@ significant-response trapezoid, three-block Rayleigh discretisation and the
 fixed 0/45/90-degree spreading matrix -- so results are traceable to the
 validated legacy tool.
 
+The screen requires the spectral peak inside the supplied band for each
+exposed state. A second integration with 16 subdivisions per interval and
+shape-preserving cubic RAO interpolation checks grid sensitivity. A legacy
+pass is withheld if annual damage differs by more than 1% or the refined
+life falls below the requirement. Neither grid establishes response outside
+the supplied band.
+
 Config schema (YAML basename ``fatg_spectral_fatigue``)::
 
     basename: fatg_spectral_fatigue
@@ -41,6 +48,11 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+
+from digitalmodel.common import validate as _v
+from digitalmodel.fatigue.design_fatigue_factor import required_calculated_life
 from digitalmodel.fatigue.fatg import (
     FATG_SN_CURVES,
     FatgSeaState,
@@ -58,25 +70,36 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("fatg_spectral_fatigue") or {}
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
+    required_years = required_calculated_life(design_life_years, dff)
     sn_curve, log10_a, slope = _sn_curve(settings)
     member_type = str(settings.get("member_type", "general")).strip().lower()
     omega, stress_rao = _rao(settings)
     sea_states = _sea_states(settings)
 
-    result = fatg_annual_damage(
-        omega,
-        stress_rao,
-        sea_states,
-        sn_curve=sn_curve,
-        log10_a=log10_a,
-        slope=slope,
-        member_type=member_type,
-    )
+    for index, state in enumerate(sea_states):
+        # Maximum of w^-5 exp(-700 / (Tz w)^4).
+        peak = (4 * 700 / 5)**0.25 / state.tz
+        if state.occurrence and not (omega and omega[0] <= peak <= omega[-1]):
+            raise ValueError(f"sea_states[{index}] spectral peak {peak:g} rad/s outside RAO band")
 
+    def integrate(frequencies, response):
+        return fatg_annual_damage(
+            frequencies, response, sea_states, sn_curve=sn_curve,
+            log10_a=log10_a, slope=slope, member_type=member_type,
+        )
+
+    result = integrate(omega, stress_rao)
+    grid = np.concatenate((np.linspace(omega[:-1], omega[1:], 16, endpoint=False,
+                                      axis=1).ravel(), omega[-1:]))
+    refined = integrate(grid.tolist(), PchipInterpolator(omega, stress_rao)(grid).tolist())
+    grid_agrees = abs(result.annual_damage / refined.annual_damage - 1) <= 0.01
     fatigue_life_years = result.fatigue_life_years
-    required_years = design_life_years * dff
     margin = fatigue_life_years / required_years
     screening_status = "pass" if within_limit(1.0, margin) else "fail"
+    if screening_status == "pass" and (
+        not grid_agrees or not within_limit(required_years, refined.fatigue_life_years)
+    ):
+        screening_status = "not established"
 
     rows = [
         {
@@ -102,7 +125,10 @@ def router(cfg: dict) -> dict:
         "life_used_percent_10yr": result.life_used_percent_10yr,
         "required_life_years": required_years,
         "margin": margin,
-        "passes": within_limit(1.0, margin),
+        "refined_life_years": refined.fatigue_life_years,
+        "grid_agrees_within_1pct": grid_agrees,
+        "screening_status": screening_status,
+        "passes": screening_status == "pass",
     }
 
     csv_path = _output_path(cfg, settings, "fatg_spectral_fatigue.csv")
@@ -114,7 +140,6 @@ def router(cfg: dict) -> dict:
         "design_life_years": design_life_years,
         "dff": dff,
         **summary,
-        "screening_status": screening_status,
         "sea_states": rows,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
@@ -127,9 +152,7 @@ def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float
     sn = settings.get("sn_curve", "F")
     if isinstance(sn, dict):
         log10_a = _positive_float(sn, "log10_a", "sn_curve.log10_a")
-        slope = float(sn.get("slope", 3.0))
-        if not math.isfinite(slope) or slope <= 0.0:
-            raise ValueError("fatg_spectral_fatigue sn_curve.slope must be finite and positive")
+        slope = _positive_float(sn, "slope", "sn_curve.slope") if "slope" in sn else 3.0
         return None, log10_a, slope
     name = str(sn).strip().upper()
     if name not in FATG_SN_CURVES:
@@ -157,11 +180,9 @@ def _rao(settings: dict[str, Any]) -> tuple[list[float], list[float]]:
         for index, value in enumerate(values):
             label = f"fatg_spectral_fatigue rao.{name}"
             try:
-                number = float(value)
+                number = _v.finite(label, value)
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValueError(f"{label} values must be finite; invalid at index [{index}]") from exc
-            if not math.isfinite(number):
-                raise ValueError(f"{label} values must be finite; non-finite at index [{index}]")
             converted.append(number)
         arrays.append(converted)
     return arrays[0], arrays[1]
@@ -220,22 +241,20 @@ def _positive_float(
     value = source.get(name)
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
-    value = float(value)
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be finite and positive; got {value!r}")
-    return value
+    try:
+        return _v.positive(f"fatg_spectral_fatigue {label}", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _non_negative_float(source: dict[str, Any], name: str, label: str) -> float:
     value = source.get(name)
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
-    value = float(value)
-    if not math.isfinite(value) or value < 0.0:
-        raise ValueError(
-            f"fatg_spectral_fatigue {label} must be finite and non-negative; got {value!r}"
-        )
-    return value
+    try:
+        return _v.non_negative(f"fatg_spectral_fatigue {label}", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _output_path(cfg: dict, settings: dict[str, Any], suffix: str) -> Path:

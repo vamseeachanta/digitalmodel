@@ -49,6 +49,29 @@ def _base(**kw):
     return fatigue_margin_screen(**args)
 
 
+@pytest.mark.parametrize("amplitude, mean, kt", [(350, 350, 1), (300, 300, 1), (100, 100, 3)])
+def test_tensile_peak_reaches_ultimate_strength(amplitude, mean, kt):
+    with pytest.raises(ValueError, match="Sut"):
+        _base(stress_amplitude_mpa=amplitude, mean_stress_mpa=mean, kt=kt, notch_sensitivity=0)
+    # Reversing the mean puts the large peak in compression.
+    _base(stress_amplitude_mpa=amplitude, mean_stress_mpa=-mean, kt=kt)
+
+
+@pytest.mark.parametrize("history", [[0, 700, 0], [600, 600], [600]])
+@pytest.mark.parametrize("correction", ["goodman", "gerber", "none"])
+def test_history_peak_reaches_ultimate_strength(history, correction):
+    with pytest.raises(ValueError, match="Sut"):
+        rainflow_miner_damage(history, 3, 10000, ultimate_strength_mpa=600,
+                              mean_stress_correction=correction)
+
+
+def test_exact_goodman_endurance_boundary():
+    # Se (1 - Sm / Sut) = 240 (1 - 65 / 600) = 214 MPa.
+    at = _base(stress_amplitude_mpa=214, mean_stress_mpa=65)
+    assert at["infinite_life"] and at["life_cycles"] is None
+    assert not _base(stress_amplitude_mpa=214.001, mean_stress_mpa=65)["infinite_life"]
+
+
 def test_mean_stress_factors_of_safety_match_hand_values():
     r = _base()
     assert r["corrected_endurance_limit_mpa"] == pytest.approx(240.0, rel=REL)

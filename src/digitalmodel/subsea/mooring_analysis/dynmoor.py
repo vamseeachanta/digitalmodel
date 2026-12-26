@@ -800,6 +800,11 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
             for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
                 _v.finite(f"table.{_name}[{_i}]", _value)
     _check_excursion(table, distance_ft)
+    return _interp_tensions(table, distance_ft)
+
+
+def _interp_tensions(table: LineTable, distance_ft: float) -> tuple[float, float]:
+    """Forward lookup shared by restoring forces and the pretension solve."""
     n = N_TABLE
     idx = None
     for i in range(n):
@@ -967,32 +972,23 @@ def solve_pretension(
     k1 = k + 1  # 1-based row
     if k1 == 1:
         raise ValueError(f"pretension {pt / 1000.0:.1f} kips too small ... off table")
-    if k1 >= 5:
-        ustar = _qintrp(
-            pt,
-            table.t[k - 2],
-            table.t[k - 1],
-            table.t[k],
-            table.u[k - 2],
-            table.u[k - 1],
-            table.u[k],
-        )
+    if pt == table.t[k - 1]:
+        ustar = table.u[k - 1]
     else:
-        dn = table.u[k] - table.u[k - 1]
-        dd = table.t[k] - table.t[k - 1]
-        ustar = table.u[k - 1] + dn * (pt - table.t[k - 1]) / dd
-    kq = max(k, 2)  # port guard: legacy would index row 0 for k1 == 2
-    hortn = _qintrp(
-        pt,
-        table.t[kq - 2],
-        table.t[kq - 1],
-        table.t[kq],
-        table.h[kq - 2],
-        table.h[kq - 1],
-        table.h[kq],
-    )
+        # A quadratic fitted with the axes exchanged is not the inverse.
+        # Bisect the actual restoring curve inside the bracketing rows.
+        lo, hi = table.u[k - 1], table.u[k]
+        for _ in range(60):
+            ustar = (lo + hi) / 2
+            if ustar == lo or ustar == hi:
+                break
+            if _interp_tensions(table, ustar)[1] < pt:
+                lo = ustar
+            else:
+                hi = ustar
+    hortn, _ = _interp_tensions(table, ustar)
     vtctn = math.sqrt(pt * pt - hortn * hortn)
-    beta = math.atan(vtctn / hortn) / _DEG
+    beta = math.atan2(vtctn, hortn) / _DEG
     gamma = line.angle_deg * _DEG
     xan = line.fairlead_x_ft + ustar * math.cos(gamma)
     yan = line.fairlead_y_ft + ustar * math.sin(gamma)
@@ -1129,7 +1125,8 @@ def fender_forces(
     per_fender: list[float] = []
     for fen in fenders:
         _require_finite(station_x_ft=fen.station_x_ft, initial_gap_ft=fen.initial_gap_ft)
-        y = sway_ft + fen.station_x_ft * yaw_rad - fen.initial_gap_ft
+        gap = -fen.initial_gap_ft if side < 0 else fen.initial_gap_ft
+        y = sway_ft + fen.station_x_ft * yaw_rad - gap
         engaged = (y < 0.0) if side < 0 else (y > 0.0)
         if not engaged:
             per_fender.append(0.0)
@@ -1223,6 +1220,7 @@ def build_wind_model(
     100 knots), height coefficient at ``VCA - draft`` above the waterline."""
 
     def force(area: WindArea) -> float:
+        _require_positive(width_ft=area.width_ft, height_ft=area.height_ft)
         ch = wind_height_coefficient(area.vca_above_keel_ft - draft_ft)
         return 0.0338 * ch * area.shape_coefficient * (area.height_ft * area.width_ft)
 
@@ -1431,6 +1429,8 @@ def pership_forces(
         passing_draft_ft=passing_draft_ft, water_depth_ft=water_depth_ft,
         separation_ft=separation_ft,
     )
+    if passing_draft_ft >= water_depth_ft:
+        raise ValueError("passing_draft_ft must be below water_depth_ft")
     _require_finite(stagger_ft=stagger_ft, speed_fps=speed_fps)
     dr = passing_displacement_kips / moored_displacement_kips
     t_over_wd = passing_draft_ft / water_depth_ft

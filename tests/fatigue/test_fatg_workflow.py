@@ -1,6 +1,7 @@
 """Workflow (router) tests for the fatg_spectral_fatigue basename."""
 
 import csv
+import math
 
 import pytest
 
@@ -146,6 +147,53 @@ def test_router_rejects_bad_inputs(tmp_path):
     del missing_dff["fatg_spectral_fatigue"]["dff"]
     with pytest.raises(ValueError):
         router(missing_dff)
+
+
+def _diagonal(tmp_path, tz=5, omega=(0.5, 1, 1.5), stress=700):
+    return _cfg(tmp_path, member_type="diagonal", sea_states=[{"hs": 3, "tz": tz}],
+                rao={"omega_rad_per_s": list(omega), "stress_per_wave_height": [stress] * len(omega)})
+
+
+def test_coarse_grid_cannot_grant_a_pass(tmp_path):
+    cfg = _diagonal(tmp_path, 10, [0.3 * i for i in range(1, 11)], 850)
+    out = router(cfg)["fatg_spectral_fatigue"]
+    # Constant response permits exact integration of the spectrum over [0.3, 3].
+    stress = 3 * 850 * math.sqrt(math.exp(-700 / 30**4) - math.exp(-700 / 3**4))
+    damage = 31536000 / 10 * stress**3 * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+    assert out["fatigue_life_years"] == pytest.approx(22.0579, abs=0.0001)
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=1e-4)
+    assert cfg["screening_status"] == out["screening_status"] == "not established"
+    assert not out["passes"]
+    with open(out["summary_csv"]) as stream:
+        assert next(csv.DictReader(stream))["passes"] == "False"
+
+
+def test_grid_must_cover_exposed_spectral_peak(tmp_path):
+    with pytest.raises(ValueError, match="spectral peak"):
+        router(_diagonal(tmp_path, 2.5, [0.06 + 0.02 * i for i in range(18)]))
+
+
+@pytest.mark.parametrize("field, value", [
+    ("dff", 0.5), ("design_life_years", True), ("hs", True), ("slope", True),
+    ("slope", None), ("stress_per_wave_height", False), ("omega_rad_per_s", True),
+    ("p0", True), ("p0", "1"),
+])
+def test_invalid_inputs_cannot_grant_a_pass(tmp_path, field, value):
+    cfg = _diagonal(tmp_path)
+    settings = cfg["fatg_spectral_fatigue"]
+    state = settings["sea_states"][0]
+    if field == "p0":
+        state["spreading"] = {"p0": value, "p45": 0, "p90": 0}
+    elif field == "slope":
+        settings["sn_curve"] = {"log10_a": 18.2845, "slope": value}
+    elif field in settings["rao"]:
+        settings["rao"][field][1] = value
+    elif field == "hs":
+        state[field] = value
+    else:
+        settings[field] = value
+    with pytest.raises(ValueError, match="design fatigue factor" if field == "dff" else field):
+        router(cfg)
 
 
 def test_engine_registers_basename():
