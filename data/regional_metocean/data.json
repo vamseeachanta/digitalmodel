@@ -379,6 +379,35 @@
         }
       ],
       "not_established": "waves and wind (the mooring's daily wind record is not summarised here, and the PMEL ERDDAP serves no hourly PIRATA wind); currents other than daily means (hourly peaks); extremes by return period; Angola, Congo and Nigeria shelf and slope sites (this mooring lies in the open Gulf of Guinea, offshore of the deepwater blocks)"
+    },
+    {
+      "id": "gom_west_ndbc_42002",
+      "label": "US Gulf of Mexico, West Gulf, NDBC 42002 (25.95 N 93.78 W, 3208 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42002 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -93.78,
+        "east_lon_deg": -93.78,
+        "north_of_lat_deg": 25.95,
+        "south_of_lat_deg": 25.95
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_42002_stdmet_2019_2023",
+      "locator": "data/wave_scatter row ndbc-42002-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 3208.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-42002-2019-2023"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (a five-year operational record; the hurricane extremes of this area are the API 2INT-MET regions, whose 26 N bound lies 0.05 deg north of the buoy), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3208 m station waves to other water depths"
     }
   ],
   "not_established": {
