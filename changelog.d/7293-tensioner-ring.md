@@ -1,0 +1,1 @@
+- The drilling riser generator now connects the riser top and four tensioners to the free, zero-volume ring from Orcina B01 and rejects invalid link tables (#7293).

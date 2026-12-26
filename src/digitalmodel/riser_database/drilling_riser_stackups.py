@@ -26,7 +26,7 @@ first is the BOP of the public example B06 "Running BOP" (mass, inertia,
 centre of mass and cylinder stack), which is not the stack of the B01 riser;
 ``bop_apparent_mass`` is its displaced-volume hand check.
 :mod:`digitalmodel.riser_database.drilling_riser_bridge` writes a case as a
-modular-generator spec, with the B01 tensioners as nonlinear spring links.
+modular-generator spec, with the B01 nonlinear spring links attached to their common tensioner ring.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -60,6 +61,7 @@ KN = 1000.0  # N per kN
 _LT = "05_line_types.yml"
 _ENV = "03_environment.yml"
 _LINKS = "11_links.yml"
+_RING = ("6DBuoys", ("Name", "Tensioner Ring"))
 _CONN = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
          "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
 _SECTIONS = "LineType, Length, TargetSegmentLength"
@@ -98,6 +100,9 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "drill_pipe.outer_diameter_m": (_LT, _lt("Drill Pipe", "OD"), 1.0),
     "drill_pipe.inner_diameter_m": (_LT, _lt("Drill Pipe", "ID"), 1.0),
     "mud_density_kg_m3": ("07_lines.yml", _line("Riser", "ContentsDensity"), TE),
+    "tensioner_ring.mass_kg": ("08_buoys.yml", (*_RING, "Mass"), TE),
+    "tensioner_ring.volume_m3": ("08_buoys.yml", (*_RING, "Volume"), 1.0),
+    "tensioner_ring.height_m": ("08_buoys.yml", (*_RING, "Height"), 1.0),
     "tensioners.connection_height_on_host_m": (_LINKS, (
         "Links", ("Name", "Tens_AFT"),
         "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo", 0, 3), 1.0),
@@ -328,7 +333,7 @@ def effective_mass_per_length(row: dict[str, Any],
 
 def _source(row: dict[str, Any]) -> str:
     c = row["citation"]
-    return f"{c['publisher']}, {c['title']}; {c['page']}"
+    return f"{c['publisher']}, {c['title']}, {c['revision']}, {c['page']}, {c['table']}"
 
 
 def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
@@ -349,6 +354,7 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "slip_joint": dict(row["slip_joint"]),
             "choke_and_kill": dict(row["choke_and_kill"]),
             "drill_pipe": dict(row["drill_pipe"]),
+            "tensioner_ring": dict(row["tensioner_ring"]),
             "tensioners": {**row["tensioners"],
                            "link_length_tension_m_kn": [list(p) for p in row["tensioners"]["link_length_tension_m_kn"]]},
             "buoyancy": row["gaps"]["buoyancy"],
@@ -394,9 +400,18 @@ def expand_matrix(row_id: str, *, water_depths_m: list[float], mud_densities_kg_
     to ``None``: the cited length belongs to the cited depth.
     """
     base = base_case_spec(row_id, directory)
-    cases = full_factorial(base, {"environment.water_depth_m": list(water_depths_m),
-                                  "structure.contents_density_kg_per_m3": list(mud_densities_kg_m3),
-                                  "environment.wave.height_m": list(wave_heights_m)})
+    axes = {"environment.water_depth_m": water_depths_m,
+            "structure.contents_density_kg_per_m3": mud_densities_kg_m3,
+            "environment.wave.height_m": wave_heights_m}
+    for name, values in axes.items():
+        if not isinstance(values, (list, tuple)):
+            raise ValueError(f"{name} needs a sequence of positive values")
+        for value in values:
+            try:
+                validate.positive(name, value)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from None
+    cases = full_factorial(base, axes)
     own = base["environment"]["water_depth_m"]
     for case in cases:
         if case["environment"]["water_depth_m"] != own:

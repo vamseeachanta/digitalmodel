@@ -59,7 +59,9 @@ def test_line_type_carries_the_total_effective_mass():
 def test_riser_base_is_the_b01_flex_joint_height_above_the_seabed():
     data = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=_bridge())
     line = data["riser"]["lines"][0]
-    assert line["end_a"]["position"] == [0.0, 0.0, 20.0]
+    assert data["riser"]["buoys"][0]["position"] == [0.0, 0.0, 20.0]
+    assert line["end_a"]["position"] == [0.0, 0.0, 0.0]
+    assert line["end_a"]["name"] == "Tensioner Ring"
     assert line["end_b"]["type"] == "anchor"
     assert line["end_b"]["position"] == pytest.approx([0.0, 0.0, 20.0])  # 1020 + 20 - 1020
     assert sum(s["length"] for s in line["sections"]) == pytest.approx(1020.0)
@@ -77,7 +79,7 @@ def test_tensioners_carry_the_cited_table_and_damping():
         host, top = link["connections"]
         assert math.hypot(host["x"], host["y"]) == pytest.approx(2.8)
         assert host["z"] == pytest.approx(25.0)
-        assert (top["object_name"], top["z"], top["z_relative_to"]) == ("Riser", 0.0, "End A")
+        assert top == {"object_name": "Tensioner Ring", "x": 0.0, "y": 0.0, "z": 0.0}
 
 
 def test_initial_link_tension_hand_check():
@@ -269,4 +271,123 @@ def test_a_stream_function_order_on_another_wave_theory_is_refused():
     case = drs.base_case_spec(ROW)
     case["environment"]["wave"]["type"] = "airy"
     with pytest.raises(ValueError, match="stream function order"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+def test_generated_ring_and_local_attachments_match_b01(tmp_path):
+    """Orcina 11.5e B01, includes 07_lines, 08_buoys and 11_links."""
+    source = drs._source_dir(drs.stackup_row(ROW))
+    native = drs._read_include(source, "08_buoys.yml")["6DBuoys"]
+    expected = next(b for b in native if b["Name"] == "Tensioner Ring")
+    case = drs.base_case_spec(ROW)
+    assert case["structure"]["tensioner_ring"] == {
+        "mass_kg": 1.0, "height_m": 6.0, "volume_m3": 0.0,
+    }
+    spec = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(tmp_path)
+    includes = tmp_path / "includes"
+    ring, = yaml.safe_load((includes / "06_riser_buoys.yml").read_text())["6DBuoys"]
+    assert ring["Mass"] == 0.001  # 1 kg / 1000 kg per tonne
+    assert ring["Height"] == 6 and ring["Volume"] == 0
+    assert ring["InitialPosition"] == [0, 0, 20]
+    assert ring["MomentsOfInertia"] == ring["DragArea"] == ring["AddedMassCoefficient"] == [0] * 3
+    for key, value in ring.items():
+        assert value == expected[key], key
+
+    line, = yaml.safe_load((includes / "07_riser_lines.yml").read_text())["Lines"]
+    native_lines = drs._read_include(source, "07_lines.yml")["Lines"]
+    riser = next(item for item in native_lines if item["Name"] == "Riser")
+    assert line[drs._CONN][0] == riser[drs._CONN][0]
+    stiffness = next(key for key in riser if key.startswith("ConnectionxBendingStiffness"))
+    assert line[stiffness][0][0] == riser[stiffness][0][0] == "Infinity"
+
+    links = yaml.safe_load((includes / "08_riser_links.yml").read_text())["Links"]
+    native_links = drs._read_include(source, "11_links.yml")["Links"]
+    conn = "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
+    assert len(links) == len(native_links) == 4
+    vertical_kn = 0.0
+    for link, original in zip(links, native_links):
+        host, local = link[conn]
+        assert local == original[conn][1] == [ring["Name"], 0, 0, 0]
+        length = math.dist(host[1:], ring["InitialPosition"])
+        tension = bridge_mod.initial_link_tension(link["SpringLength, SpringTension"], length)
+        vertical_kn += tension * (host[3] - ring["InitialPosition"][2]) / length
+    # At the initial position each link acts through 5 m vertically.
+    # 4 x 2886.531 x 5 / sqrt(25 + 7.84) = 10074.06 kN before ring weight.
+    assert vertical_kn == pytest.approx(10074.06, abs=0.01)
+
+
+def test_assumed_ring_position_hits_published_eight_metre_knot():
+    # Assumed 3:4:5 triangle scaled by 1.6, with the B01 host at z = 25 m.
+    b = dict(_bridge(), tensioner_radius_m=4.8, top_elevation_m=18.6)
+    riser = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=b)["riser"]
+    ring, = riser["buoys"]
+    link = riser["links"][0]
+    host = link["connections"][0]
+    length = math.dist([host["x"], host["y"], host["z"]], ring["position"])
+    assert length == pytest.approx(8.0)
+    knot = drs.source_tensioners(drs.stackup_row(ROW))[0][2]
+    assert knot == [8, 3000]
+    assert bridge_mod.initial_link_tension(link["length_tension"], length) == pytest.approx(knot[1])
+
+
+@pytest.mark.parametrize("field", ["mass_kg", "height_m", "volume_m3"])
+@pytest.mark.parametrize("bad", [None, True, "1", math.nan, math.inf, -1])
+def test_invalid_ring_is_refused(field, bad):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["tensioner_ring"][field] = bad
+    with pytest.raises(ValueError, match=field):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+@pytest.mark.parametrize("ring", [None, {}, {"volume_m3": 1, "height_m": 6, "mass_kg": 1},
+                                  {"volume_m3": 0, "height_m": 6, "mass_kg": 0},
+                                  {"volume_m3": 0, "height_m": 0, "mass_kg": 1}])
+def test_only_a_complete_non_displacing_ring_is_supported(ring):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["tensioner_ring"] = ring
+    with pytest.raises(ValueError, match="tensioner_ring"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None, True, "1", -1])
+def test_link_checks_all_rows_even_after_the_interpolation_interval(bad):
+    table = [[0, 2300], [4, 2800]]
+    for row in ([bad, 3000], [8, bad], [4, 3000], [3, 3000], [8, 0], [8]):
+        with pytest.raises(ValueError, match="tensioner table"):
+            bridge_mod.initial_link_tension([*table, row], 2.0)
+    with pytest.raises(ValueError, match="link length"):
+        bridge_mod.initial_link_tension(table, bad)
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("count", False), ("count", 0), ("count", 2.5), ("damping_kn_s_m", -1),
+    ("connection_height_on_host_m", "25"), ("link_length_tension_m_kn", [[0, 1], [8, True]]),
+])
+def test_bridge_refuses_invalid_tensioners(key, value):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["tensioners"][key] = value
+    with pytest.raises(ValueError):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+@pytest.mark.parametrize("bad", [True, None, "heavy", math.nan, -1, 0])
+def test_matrix_and_edited_case_require_positive_mud_density(bad):
+    with pytest.raises(ValueError, match="contents_density"):
+        drs.expand_matrix(ROW, water_depths_m=[1020], mud_densities_kg_m3=[bad],
+                          wave_heights_m=[1.5])
+    case = drs.base_case_spec(ROW)
+    case["structure"]["contents_density_kg_per_m3"] = bad
+    with pytest.raises(ValueError, match="contents_density"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+@pytest.mark.parametrize(("field", "bad"), [
+    ("outer_diameter_m", 0.6), ("poisson_ratio", 0.51), ("youngs_modulus_pa", True),
+    ("drag_coefficient", "1"), ("added_mass_coefficient", -1), ("outer_diameter_m", 1e200),
+])
+def test_invalid_line_properties_stop_generation(field, bad):
+    case = drs.base_case_spec(ROW)
+    case["line_types"][0][field] = bad
+    with pytest.raises(ValueError):
         bridge_mod.to_modular_spec(case, bridge=_bridge())

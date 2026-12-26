@@ -83,6 +83,7 @@
         "choke_and_kill",
         "drill_pipe",
         "mud_density_kg_m3",
+        "tensioner_ring",
         "tensioners",
         "source_environment",
         "gaps"
@@ -247,6 +248,17 @@
         "mud_density_kg_m3": {
           "$ref": "#/$defs/pos"
         },
+        "tensioner_ring": {
+          "description": "B01 non-displacing connector. Mass and height are model inputs, not hardware ratings.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mass_kg", "volume_m3", "height_m"],
+          "properties": {
+            "mass_kg": {"$ref": "#/$defs/pos"},
+            "volume_m3": {"type": "number", "const": 0},
+            "height_m": {"$ref": "#/$defs/pos"}
+          }
+        },
         "tensioners": {
           "type": "object",
           "additionalProperties": false,
@@ -396,6 +408,10 @@
           "pattern": "\\S"
         },
         "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "retrieved": {
           "type": "string",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
         },

@@ -615,7 +615,9 @@ class RiserBuoy(BaseModel):
         mass: Mass (te).
         moments_of_inertia: Moments of inertia about the buoy axes (te.m2).
         centre_of_mass: Centre of mass in buoy axes (m). Default origin.
-        volume: Displaced volume (m3).
+        volume: Displaced volume (m3), positive for a buoy.
+        non_displacing: Explicitly model a zero-volume connector with positive
+            mass, e.g. OrcaFlex 11.5e example B01, 6DBuoys / Tensioner Ring.
         height: Height used for partial immersion (m).
         centre_of_volume: Centre of volume in buoy axes (m). Default origin.
         drag_area: Drag area per buoy axis [x, y, z] (m2).
@@ -661,11 +663,12 @@ class RiserBuoy(BaseModel):
     connection: str = Field(default="Free", min_length=1, description="Connection")
     position: list[float] = Field(..., description="Initial position [x, y, z] (m)")
     attitude: list[float] = Field(default=[0, 0, 0], description="Attitude [rx, ry, rz] (deg)")
-    mass: float = Field(..., ge=0, description="Mass (te)")
+    mass: float = Field(..., strict=True, ge=0, description="Mass (te)")
     moments_of_inertia: list[float] = Field(..., description="Moments of inertia (te.m2)")
     centre_of_mass: list[float] = Field(default=[0, 0, 0], description="CoM (m)")
-    volume: float = Field(..., gt=0, description="Displaced volume (m3)")
-    height: float = Field(..., gt=0, description="Height (m)")
+    volume: float = Field(..., strict=True, ge=0, description="Displaced volume (m3)")
+    non_displacing: bool = Field(default=False, strict=True)
+    height: float = Field(..., strict=True, gt=0, description="Height (m)")
     centre_of_volume: list[float] = Field(default=[0, 0, 0], description="CoV (m)")
     drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
     drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")
@@ -701,6 +704,15 @@ class RiserBuoy(BaseModel):
         default=None, description="Local applied loads (kN, kN.m)")
     total_contact_area: float | None = Field(
         default=None, ge=0, description="Total contact area (m2); a given None is ~")
+
+    @model_validator(mode="after")
+    def validate_displacement(self) -> "RiserBuoy":
+        if self.non_displacing:
+            if self.volume != 0 or self.mass <= 0:
+                raise ValueError("non_displacing connector needs zero volume and positive mass")
+        elif self.volume <= 0:
+            raise ValueError("buoy volume must be positive")
+        return self
 
     @field_validator("hydrodynamic_mass", "fluid_acceleration_force_coefficient")
     @classmethod

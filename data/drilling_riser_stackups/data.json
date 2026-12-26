@@ -11,6 +11,7 @@
     "damping": "kN.s/m",
     "angle": "deg",
     "mass": "kg",
+    "volume": "m3",
     "moment_of_inertia": "kg.m2"
   },
   "records": [
@@ -51,6 +52,11 @@
       },
       "drill_pipe": {"outer_diameter_m": 0.1397, "inner_diameter_m": 0.120396},
       "mud_density_kg_m3": 2200.0,
+      "tensioner_ring": {
+        "mass_kg": 1.0,
+        "volume_m3": 0.0,
+        "height_m": 6.0
+      },
       "tensioners": {
         "count": 4,
         "connection_height_on_host_m": 25.0,

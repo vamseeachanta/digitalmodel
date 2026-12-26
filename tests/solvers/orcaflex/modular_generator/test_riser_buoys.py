@@ -600,3 +600,18 @@ def test_buoy_applied_loads_validated(example, load):
     data["riser"]["buoys"][0]["global_applied_loads"] = [load]
     with pytest.raises(ValidationError, match="global_applied_loads"):
         ProjectInputSpec(**data)
+
+
+def test_zero_volume_requires_explicit_non_displacing_connector(example):
+    buoy = example["riser"]["buoys"][0]
+    buoy["volume"] = 0
+    with pytest.raises(ValidationError, match="volume"):
+        ProjectInputSpec(**example)
+    buoy["non_displacing"] = True
+    assert ProjectInputSpec(**example).riser.buoys[0].volume == 0
+    for key, bad in (("volume", 1), ("volume", False), ("mass", 0), ("mass", True),
+                     ("height", "6"), ("non_displacing", "true")):
+        changed = copy.deepcopy(example)
+        changed["riser"]["buoys"][0][key] = bad
+        with pytest.raises(ValidationError):
+            ProjectInputSpec(**changed)
