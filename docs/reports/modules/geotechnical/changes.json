@@ -133,5 +133,10 @@
     "change": "Fix F5: the alpha-method result reported alpha and unit friction of the tip layer only. PileCapacityResult now carries layers, one LayerFriction per layer (thickness, Su, sigma_v', alpha, f and shaft friction), from both the single- and multi-layer calls; the layer shaft frictions sum to the total. No computed value changes.",
     "date": "2026-12-26",
     "revision": "AA"
+  },
+  {
+    "change": "After-merge read of revision Z. F3: a layer given as a dict or set of three numbers passed the length check and its keys or arbitrary order were read as thickness, Su and sigma_v'; only an ordered list, tuple or 1-D array is now a layer, and every layer value is checked with digitalmodel.common.validate. F8: a sand layer without usable relative_density or sand_parameters raised an unnumbered ValueError or a bare TypeError; each now names the 1-based layer. No computed value changes.",
+    "date": "2026-12-26",
+    "revision": "AB"
   }
 ]
