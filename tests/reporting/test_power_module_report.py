@@ -69,6 +69,42 @@ def assert_oracle(data):
     for load, row in zip(data["inputs"]["load_sweep_kw"], data["load_sweep"], strict=True):
         assert_row(row, load)
     assert_load_flow_oracle(data["load_flow"])
+    assert_bess_oracle(data["bess"])
+
+
+def hand_bess_limits(soc):
+    """100 kWh, 50 kW, SOC 0.10 to 0.90, 0.05 derating band, 0.20 island reserve:
+    (discharge, island discharge, charge) [kW]."""
+    def derate(margin):
+        return 0.0 if margin <= 0 else 50.0 * min(1.0, margin / 0.05)
+    return derate(soc - 0.10), derate(soc - 0.30), derate(0.90 - soc)
+
+
+def assert_bess_oracle(b):
+    assert b["inputs"]["soc_sweep"] == [0.1, 0.12, 0.15, 0.3, 0.32, 0.35, 0.5, 0.85, 0.87, 0.9]
+    for row in b["soc_sweep"]:
+        hand = hand_bess_limits(row["soc"])
+        got = (row["max_discharge_kw"], row["max_discharge_island_kw"], row["max_charge_kw"])
+        assert got == pytest.approx(hand, abs=1e-9), row["soc"]
+    w = b["worked"]
+    assert w["setpoint_kw"] == 50.0  # 80 kW asked, clamped to the 50 kW rating
+    assert w["soc_after"] == pytest.approx(0.5 - 50.0 * 0.5 / 100.0, abs=1e-12)  # 0.25
+    assert w["island_discharge_after_kw"] == 0.0  # 0.25 is below the 0.30 island floor
+    assert w["discharge_after_kw"] == 50.0
+    assert w["charge_request_kw"] == pytest.approx(-30.0, abs=1e-9)  # at SOC 0.87
+    # F13: 50 kW for 2 h asks 100 kWh; 40 kWh lie above soc_min; SOC is clamped.
+    assert w["f13_soc_after"] == 0.1
+    assert w["f13_energy_asked_kwh"] == 100.0 and w["f13_energy_available_kwh"] == pytest.approx(40.0)
+    assert w["f13_energy_delivered_kwh"] == pytest.approx(40.0, abs=1e-9)  # F13 fixed: 40 of 100 kWh
+    for key in ("f11_nan_soc", "f11_zero_capacity", "f12_nan_request", "f12_negative_dt"):
+        assert b[key].startswith("ValueError"), key
+
+
+def test_wrong_bess_value_fails_oracle():
+    data = builder().calculate()
+    data["bess"]["soc_sweep"][1]["max_discharge_kw"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_bess_oracle(data["bess"])
 
 
 def hand_two_bus(p):
@@ -144,6 +180,7 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
 
 
 def test_sweep_covers_the_single_unsaturated_machine():
