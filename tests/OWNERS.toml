@@ -102,12 +102,14 @@ tests = [
   "tests/engineering_validation/pipe_sizing/test_industry_standards.py",
   "tests/engineering_validation/pipe_sizing/test_production_validation.py",
   "tests/engineering_validation/pipe_sizing/test_property_based.py",
+  "tests/lookup/test_b401_lookup.py",
   "tests/materials/test_audit_regressions.py",
   "tests/materials/test_database.py",
   "tests/materials/test_ffs_material_library.py",
   "tests/materials/test_grade_matrix.py",
   "tests/materials/test_line_pipe.py",
   "tests/materials/test_psl1_example.py",
+  "tests/pipelines/test_api_rp_1102.py",
   "tests/process_piping/test_bolting.py",
   "tests/process_piping/test_example.py",
   "tests/process_piping/test_line_sizing.py",
@@ -1090,6 +1092,7 @@ tests = [
   "tests/naval_architecture/test_curves_of_form_offsets.py",
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_en400_material_vectors.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
@@ -2321,6 +2324,7 @@ tests = [
   "tests/scripts/test_orcina_environment_references.py",
   "tests/scripts/test_orcina_section_boundaries.py",
   "tests/scripts/test_orphan_tests.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_package_openfoam_case.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_pytest_selection_calibration.py",
@@ -2482,6 +2486,7 @@ tests = [
   "tests/installation/",
   "tests/integration/",
   "tests/lifting_lug/",
+  "tests/lookup/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2490,6 +2495,7 @@ tests = [
   "tests/nde/",
   "tests/orcaflex/",
   "tests/orcawave/",
+  "tests/pipelines/",
   "tests/postprocess/",
   "tests/power/",
   "tests/process_piping/",
@@ -2615,6 +2621,7 @@ tests = [
   "tests/installation/",
   "tests/integration/",
   "tests/lifting_lug/",
+  "tests/lookup/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2623,6 +2630,7 @@ tests = [
   "tests/nde/",
   "tests/orcaflex/",
   "tests/orcawave/",
+  "tests/pipelines/",
   "tests/postprocess/",
   "tests/power/",
   "tests/process_piping/",
@@ -3135,6 +3143,7 @@ tests = [
   "tests/ansys/test_workflow_router.py",
   "tests/hydrodynamics/parametric_hull_analysis/test_variation_id_scale_keys_3327.py",
   "tests/reporting/test_thickness_reports.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/workflows/test_monitoring_integrity_optimized.py",
 ]
 
@@ -3451,6 +3460,7 @@ tests = [
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
@@ -3637,6 +3647,7 @@ tests = [
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/installation/test_pipelay_screening.py",
   "tests/integration/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/installation/test_four_point_skew.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
@@ -3742,6 +3753,7 @@ tests = [
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_detect_touched_domains.py",
   "tests/scripts/test_fast_gate.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_reporting_ci_registration.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_generate_outputs.py",
@@ -4098,6 +4110,7 @@ tests = [
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
   "tests/lifting_lug/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
@@ -4112,9 +4125,11 @@ tests = [
   "tests/marine_ops/test_envelope_validation.py",
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/orcawave/test_spec_validation.py",
+  "tests/pipelines/",
   "tests/power/commissioning/",
   "tests/report_pack/test_alt_fuel_report_pack_demo.py",
   "tests/report_pack/test_foam_report_pack.py",
@@ -4148,6 +4163,7 @@ tests = [
   "tests/riser_fatigue/",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_fast_gate.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_reporting_ci_registration.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_generate_outputs.py",
@@ -4492,6 +4508,7 @@ tests = [
   "tests/riser_fatigue/",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_fast_gate.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_generate_outputs.py",
   "tests/signal_processing/signal_analysis/test_integration_simple.py",
@@ -4894,6 +4911,7 @@ tests = [
   "tests/riser_configuration_screen/",
   "tests/riser_fatigue/test_riser_fatigue_workflow.py",
   "tests/scripts/test_closure_selection.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/time_series/test_csv_window_fft.py",
   "tests/signal_processing/time_series/test_sample_fft.py",
@@ -5220,6 +5238,7 @@ tests = [
   "tests/riser_configuration_screen/",
   "tests/riser_fatigue/test_riser_fatigue_workflow.py",
   "tests/scripts/test_closure_selection.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/time_series/test_csv_window_fft.py",
   "tests/signal_processing/time_series/test_sample_fft.py",
@@ -5328,6 +5347,7 @@ tests = [
   "tests/marine_ops/test_envelope_validation.py",
   "tests/marine_ops/test_operation_envelope.py",
   "tests/orcawave/test_spec_validation.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/solver/test_diffraction_pipeline_e2e.py",
   "tests/solver/test_parametric_spec_generator.py",
   "tests/solvers/gmsh_meshing/test_spool_pilot.py",
@@ -5606,6 +5626,7 @@ tests = [
   "tests/riser_fatigue/test_riser_fatigue_workflow.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_detect_touched_domains.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_histogram.py",
   "tests/signal_processing/signal_analysis/test_rainflow_timeseries1.py",
@@ -6139,6 +6160,11 @@ tests = [
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
   "tests/workflows/test_welded_padeye_study.py",
+]
+
+[sources."src/digitalmodel/lookup/"]
+tests = [
+  "tests/lookup/",
 ]
 
 [sources."src/digitalmodel/m.py"]
@@ -6895,6 +6921,7 @@ tests = [
   "tests/naval_architecture/test_curves_of_form_offsets.py",
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
   "tests/naval_architecture/test_floating_platform_stability.py",
@@ -6987,6 +7014,7 @@ tests = [
 
 [sources."src/digitalmodel/naval_architecture/tank_gauging/"]
 tests = [
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_tank_calibration.py",
   "tests/naval_architecture/test_tank_contents.py",
   "tests/naval_architecture/test_tank_corrections.py",
@@ -7240,6 +7268,12 @@ tests = [
   "tests/workflows/test_lifting_lug_design.py",
 ]
 
+[sources."src/digitalmodel/pipelines/"]
+tests = [
+  "tests/docs/test_digitalmodel_routing_contract.py",
+  "tests/pipelines/",
+]
+
 [sources."src/digitalmodel/power/"]
 tests = [
   "tests/power/",
@@ -7420,6 +7454,7 @@ tests = [
   "tests/installation/test_installation_pamphlet.py",
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
@@ -7467,6 +7502,7 @@ tests = [
   "tests/riser_fatigue/",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_fast_gate.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_reporting_ci_registration.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_generate_outputs.py",
@@ -7898,6 +7934,7 @@ tests = [
   "tests/scripts/test_cfd_python_install.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_extract_property_inventory.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_integration_simple.py",
@@ -8245,6 +8282,7 @@ tests = [
   "tests/scripts/test_cfd_python_install.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_extract_property_inventory.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_integration_simple.py",
@@ -8556,6 +8594,7 @@ tests = [
   "tests/scripts/test_cfd_python_install.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_extract_property_inventory.py",
+  "tests/scripts/test_oss_pilot_pyhams_matched.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_select_family_tests.py",
   "tests/signal_processing/signal_analysis/test_integration_simple.py",
