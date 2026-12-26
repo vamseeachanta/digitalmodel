@@ -26,6 +26,11 @@ associated (non-governing) values for a combined load case are not given by
 these tables and are left to :mod:`digitalmodel.data_systems.environmental_load_cases`
 with caller inputs.
 
+Gulf of Mexico buoy (#7308): the region ``gom_west_ndbc_42002`` holds no
+extremes, wind or current. It references the NDBC 42002 (West Gulf, 3208 m)
+2019-2023 Hs-Tp scatter of ``data/wave_scatter``; the buoy lies 0.05 deg south
+of the 26 N bound of the API 2INT-MET regions, so it is a point region of its own.
+
 US East Coast (#7312): the region ``us_east_nantucket_44008`` holds no
 extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 ``data/wave_scatter`` and carries long-term wind statistics computed by
