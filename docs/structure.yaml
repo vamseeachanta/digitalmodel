@@ -1820,8 +1820,6 @@ entries:
     purpose: Evaluates fatigue for synthetic rope in mooring systems.
   - path: src/digitalmodel/technical_safety/
     purpose: Screens accidental impact loads and fire heat flux against selected criteria.
-  - path: src/digitalmodel/life_science/
-    purpose: Screens one-compartment pharmacokinetic exposure and animal-to-human safety margins against published criteria.
   - path: src/digitalmodel/thermal/
     purpose: Solves steady lumped thermal-resistance networks as hand checks for electronics-cooling CFD results.
   - path: src/digitalmodel/tug/
@@ -2338,8 +2336,6 @@ entries:
     purpose: Stores failed-run lists and rerun configurations from recovery tests.
   - path: tests/test_wall_thickness_codes/
     purpose: Checks pipe wall thickness and collapse calculations across design codes.
-  - path: tests/life_science/
-    purpose: Tests the one-compartment pharmacokinetic and safety-margin screens.
   - path: tests/thermal/
     purpose: Tests the lumped thermal-resistance network.
   - path: tests/tug/

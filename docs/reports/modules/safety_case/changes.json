@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, ALARP region classification, gross-disproportion check, the MAH register and a two-threat bow-tie LOPA with the required SIF worked by hand, with three sweeps. risk_from_likelihood_consequence now raises ValueError when the product overflows; it had returned inf to the caller although it refuses non-finite inputs.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
