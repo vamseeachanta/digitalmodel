@@ -28,18 +28,19 @@ import math
 import os
 import re
 import warnings
+from decimal import Decimal
 from fractions import Fraction
 from typing import IO, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common import validate as _v
-
 from .rbi_screening import (
     RBIParameters,
     check_risk_band_edges,
     cof_category,
+    exact_category,
+    exact_edges,
     exact_value,
     risk_band,
 )
@@ -77,11 +78,12 @@ def check_condition_edges(edges: object) -> tuple[Fraction, ...]:
     stays above a rating of 4 and ``Decimal("9.0000000000000001")`` is
     rejected as off the scale.
     """
-    try:
-        values = tuple(_exact_in_scale("condition_edges", e) for e in edges)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"condition_edges: {exc}") from exc
-    if len(values) != 4 or any(a <= b for a, b in zip(values, values[1:])):
+    values = exact_edges("condition_edges", edges)
+    if (
+        len(values) != 4
+        or any(not 0 <= edge <= 9 for edge in values)
+        or any(a <= b for a, b in zip(values, values[1:]))
+    ):
         raise ValueError(
             "condition_edges must be four finite, strictly descending values "
             f"in [0, 9], got {edges!r}"
@@ -90,7 +92,7 @@ def check_condition_edges(edges: object) -> tuple[Fraction, ...]:
 
 
 def _exact_amount(name: str, value: object) -> Fraction:
-    """Exact non-negative amount, with no float or Decimal-context rounding.
+    """Exact non-negative quantity, with no float or Decimal-context rounding.
 
     Integers (Python or NumPy) and Decimals keep their exact value; floats
     use their shortest decimal in their own dtype, so 0.1 + 0.2 == 0.3 and
@@ -112,19 +114,19 @@ def _display_float(value: Fraction) -> float:
 
 
 def _missing_text(value: object) -> bool:
-    # np.ma.masked first: pd.isna() returns it unchanged and it is falsy,
-    # while str() turns it into "--". A real string "--" is not masked.
-    if np.ma.is_masked(value):
-        return True
-    # A 0-d ndarray is not a str and pd.isna(np.array("")) is False, so read
-    # its scalar first; masked 0-d arrays give np.ma.masked, caught next.
+    """Reject missing or non-scalar labels before conversion to text."""
+    seen = set()
     while isinstance(value, np.ndarray) and value.ndim == 0:
+        # An object array can hold itself instead of a scalar.
+        if id(value) in seen or np.ma.is_masked(value):
+            return True
+        seen.add(id(value))
         value = value[()]
-    if np.ma.is_masked(value):
-        return True
-    if value is None or (not isinstance(value, str) and bool(pd.isna(value))):
-        return True
-    return isinstance(value, str) and not value.strip()
+    if isinstance(value, (str, bytes)):
+        return not value.strip()
+    if isinstance(value, Decimal):
+        return value.is_nan()
+    return not pd.api.types.is_scalar(value) or bool(pd.isna(value))
 
 
 def condition_pof_category(
@@ -136,7 +138,7 @@ def condition_pof_category(
     >= edges[i] gives category i + 1, below the last edge 5. Fractional
     ratings (an averaged rating such as 6.5) are accepted on purpose, though
     NBI codes themselves are whole numbers.
-    Rating and edges are compared exactly, as supplied.
+    The comparison uses the exact supplied rating and edges.
     """
     edges = check_condition_edges(edges)
     value = _exact_in_scale("condition_rating", rating)
@@ -148,14 +150,13 @@ def condition_pof_category(
 
 def _edge_steps(name: str, value: object, edges: Sequence[float]) -> int:
     """Number of ascending ``edges`` that ``value`` reaches (>=)."""
-    if isinstance(edges, (str, bytes)):
-        raise TypeError(f"{name} edges must be a sequence of numbers, got text")
-    arr = _v.non_negative_values(f"{name} edges", list(edges))
-    if arr.size == 0:
+    cutoffs = exact_edges(f"{name} edges", edges)
+    if not cutoffs:
         return 0
-    if np.any(np.diff(arr) <= 0):
-        raise ValueError(f"{name} edges must be strictly ascending, got {list(edges)}")
-    return int(np.sum(_v.non_negative(name, value) >= arr))
+    if any(edge < 0 for edge in cutoffs) or any(a >= b for a, b in zip(cutoffs, cutoffs[1:])):
+        raise ValueError(f"{name} edges must be nonnegative and strictly ascending")
+    measured = _exact_amount(name, value)
+    return sum(measured >= edge for edge in cutoffs)
 
 
 def adjusted_pof_category(
@@ -177,13 +178,10 @@ def adjusted_pof_category(
     None, text, complex and time values refused). ``base`` must be a whole
     number 1-5; edges must be non-negative and strictly ascending.
     """
-    cat = _v.in_range("pof_category", base, 1.0, 5.0)
-    if not cat.is_integer():
-        raise ValueError(f"pof_category must be a whole number 1-5, got {base!r}")
-    cat += _edge_steps("age_yr", age_yr, age_edges) if len(age_edges) else 0
-    if len(inspection_edges):
-        cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
-    return int(min(5.0, max(1.0, cat)))
+    cat = exact_category("pof_category", base)
+    cat += _edge_steps("age_yr", age_yr, age_edges)
+    cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
+    return min(5, max(1, cat))
 
 
 # read_csv's name for the Nth exact repeat of a header name X: "X.N".
@@ -320,6 +318,8 @@ def prioritize_backlog(
     ``age_yr`` / ``effective_inspections`` and step ``pof_category`` as in
     :func:`adjusted_pof_category`; the defaults leave the result unchanged.
     """
+    if not isinstance(register_df, pd.DataFrame):
+        raise TypeError("register_df must be a pandas DataFrame")
     needed = list(REQUIRED_COLUMNS)
     needed += ["age_yr"] if len(age_edges) else []
     needed += ["effective_inspections"] if len(inspection_edges) else []
@@ -398,10 +398,11 @@ def prioritize_backlog(
     # Stable sort on the exact rating: float() ties Decimal("4.0000000000000001")
     # with 4. Python's sort is stable, so equal keys keep register order.
     rows.sort(key=lambda r: (not r["statutory_overdue"], -r["risk_score"], r["_rating"]))
+    # Extract classes before pandas can round mixed integers or overflow
+    # while inferring a float column. Keep the original column order.
+    classes = pd.Series([row.pop("asset_class") for row in rows], dtype=object)
     out = pd.DataFrame(rows).drop(columns="_rating")
-    # The class is the caller's value: let pandas infer a dtype and a mixed
-    # float/int column becomes float64, merging 2**53 + 1 into 2**53.
-    out["asset_class"] = pd.Series([r["asset_class"] for r in rows], dtype=object)
+    out.insert(1, "asset_class", classes)
     # Exact running total: binary floats give 0.1 + 0.2 > 0.3 and would skip
     # an exact fit; Decimal sums round to the caller's context precision.
     spent, funded, cumulative = Fraction(0), [], []

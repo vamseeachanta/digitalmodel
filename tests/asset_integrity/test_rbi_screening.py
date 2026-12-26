@@ -8,6 +8,7 @@ higher risk -> shorter interval), 5x5 matrix corners, interval guardrails
 run over the real anonymized GML results register (regression-anchored).
 """
 
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -373,16 +374,12 @@ def test_risk_band_rejects_malformed_edges(edges):
 
 @pytest.mark.parametrize("bad", ["1.0000000000000001", "4.9999999999999999", "5.0000000000000001"])
 def test_cof_category_rejects_decimal_fraction_hidden_by_float(bad):
-    from decimal import Decimal
-
     # float(Decimal("1.0000000000000001")) == 1.0, yet the input is not 1.
     with pytest.raises(ValueError, match="consequence category"):
         cof_category(Decimal(bad))
 
 
 def test_cof_category_accepts_integral_decimal_and_int64():
-    from decimal import Decimal
-
     assert cof_category(Decimal("3")) == (3, "C")
     assert cof_category(Decimal("3.000")) == (3, "C")
     assert cof_category(np.int64(5)) == (5, "E")
@@ -392,8 +389,6 @@ def test_cof_category_accepts_integral_decimal_and_int64():
 
 
 def test_risk_band_keeps_exact_decimal_edges():
-    from decimal import Decimal
-
     # 4 x 4 = 16 > 15.9999999999999999 by 1e-16: HIGH. float() rounds the
     # edge to 16.0 and gave MEDIUM-HIGH.
     params = RBIParameters(risk_band_edges=(4, 9, Decimal("15.9999999999999999")))
@@ -401,3 +396,19 @@ def test_risk_band_keeps_exact_decimal_edges():
     # 16 <= 16.0000000000000001: MEDIUM-HIGH.
     params = RBIParameters(risk_band_edges=(4, 9, Decimal("16.0000000000000001")))
     assert risk_band(4, 4, params) == (16, "MEDIUM-HIGH")
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 1.9, Decimal("1.0000000000000001"),
+                                 Decimal("sNaN"), np.array([1])])
+@pytest.mark.parametrize("axis", ["pof", "cof"])
+def test_matrix_refuses_invalid_category(axis, bad):
+    args = {"pof": 3, "cof": 3, axis: bad}
+    with pytest.raises(ValueError, match=axis):
+        risk_band(**args)
+
+
+@pytest.mark.parametrize("edges", [b"123", {1, 2, 3}, {4: 0, 9: 0, 15: 0}])
+def test_band_edges_require_ordered_numbers(edges):
+    # ASCII 49, 50, 51 would put even 5 x 5 = 25 in LOW.
+    with pytest.raises(ValueError, match="risk_band_edges"):
+        risk_band(5, 5, RBIParameters(risk_band_edges=edges))

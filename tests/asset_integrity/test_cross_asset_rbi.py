@@ -1,10 +1,13 @@
 """Cross-asset RBI backlog prioritizer (#5827, first slice)."""
 
+from decimal import Decimal
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from digitalmodel.asset_integrity.cross_asset_rbi import (
+    adjusted_pof_category,
     condition_pof_category,
     prioritize_backlog,
 )
@@ -286,8 +289,6 @@ def test_one_cent_overrun_not_funded_at_low_decimal_precision():
 def test_one_unit_overrun_not_funded_at_default_precision():
     # 1e26 + 1 needs 27 digits, which the default 28-digit context keeps, but
     # 1e26 + 0.01 needs 29: 1e26 + 0.01 > 1e26 must still be unfunded.
-    from decimal import Decimal
-
     df = _register().iloc[:2].astype({"est_cost": object})
     df["est_cost"] = [Decimal("0.01"), Decimal("1e26")]
     out = prioritize_backlog(df, budget=Decimal("1e26"))
@@ -306,8 +307,6 @@ def test_large_int64_cost_one_over_cap_not_funded():
 
 def test_decimal_cost_one_cent_over_cap_not_funded():
     # 2**47 = 140737488355328; .01 over the cap is below float resolution.
-    from decimal import Decimal
-
     df = _register().iloc[:1].astype({"est_cost": object})
     df["est_cost"] = [Decimal("140737488355328.01")]
     out = prioritize_backlog(df, budget=Decimal("140737488355328.00"))
@@ -323,8 +322,6 @@ def test_invalid_cost_rejected_with_asset(bad):
 
 
 def test_tiny_negative_decimal_budget_rejected():
-    from decimal import Decimal
-
     with pytest.raises(ValueError, match="budget"):
         prioritize_backlog(_register(), budget=Decimal("-1e-400"))
 
@@ -354,8 +351,6 @@ def test_asset_ids_differing_by_whitespace_kept_distinct():
 def test_float32_budget_read_in_its_own_dtype():
     # float32 1000000.10 is shortest "1000000.1" in float32, but widened to
     # float64 it reads 1000000.125. 1000000.11 > 1000000.10 by 0.01.
-    from decimal import Decimal
-
     cap = np.float32("1000000.10")
     df = _register().iloc[:1].astype({"est_cost": object})
     df["est_cost"] = [Decimal("1000000.11")]
@@ -375,8 +370,6 @@ def test_float32_costs_sum_exactly_to_budget(dtype):
 
 
 def test_decimal_condition_edge_kept_exact():
-    from decimal import Decimal
-
     # Rating 4 < 4.0000000000000001 (third edge), >= 2 (fourth): PoF 4.
     # BR-1 then scores 4 x 4 = 16 HIGH; the rounded edge gave 3 x 4 = 12.
     edges = (8, 6, Decimal("4.0000000000000001"), 2)
@@ -386,8 +379,6 @@ def test_decimal_condition_edge_kept_exact():
 
 
 def test_decimal_rating_kept_exact():
-    from decimal import Decimal
-
     # 3.9999999999999999 < 4, the last default edge: PoF 5, not 4.
     assert condition_pof_category(Decimal("3.9999999999999999")) == 5
     assert condition_pof_category(Decimal("4.0000000000000000")) == 4
@@ -404,8 +395,6 @@ def test_float32_condition_edge_read_in_its_own_dtype():
     [("9.0000000000000001", 6, 5, 4), (7, 6, 5, "-1e-400")],
 )
 def test_condition_edge_just_off_scale_rejected(edges):
-    from decimal import Decimal
-
     edges = tuple(Decimal(e) if isinstance(e, str) else e for e in edges)
     with pytest.raises(ValueError, match="condition_edges"):
         condition_pof_category(4, edges)
@@ -413,15 +402,11 @@ def test_condition_edge_just_off_scale_rejected(edges):
 
 @pytest.mark.parametrize("bad", ["9.0000000000000001", "-1e-400"])
 def test_rating_just_off_scale_rejected(bad):
-    from decimal import Decimal
-
     with pytest.raises(ValueError, match="condition_rating"):
         condition_pof_category(Decimal(bad))
 
 
 def test_overdue_compared_exactly():
-    from decimal import Decimal
-
     # BR-1: 2.0000000000000001 years > 2-year interval by 1e-16, so it is
     # overdue; float() reads both as 2.0.
     df = _register().astype({"years_since_inspection": object})
@@ -431,8 +416,6 @@ def test_overdue_compared_exactly():
 
 
 def test_tie_broken_on_exact_rating():
-    from decimal import Decimal
-
     # Same overdue flag and score (PoF 4 x CoF 4 = 16); rating 4 is worse
     # than 4.0000000000000001, so Y ranks first. float() tied them.
     df = _register().iloc[:2].assign(
@@ -478,6 +461,7 @@ def test_cumulative_total_beyond_float_range_shown_as_inf():
     assert list(out["funded"]) == [True, True]
     assert list(out["cumulative_funded_cost"]) == [1e308, float("inf")]
 
+
 def test_fraction_with_numpy_int_edge_does_not_overflow():
     # 16 <= 1/10**18 multiplies 16 by 10**18 = 1.6e19 > 2**63 - 1 in int64.
     from fractions import Fraction
@@ -520,3 +504,71 @@ def test_mixed_float_and_int_classes_stay_distinct(big):
     assert second == 2**53 and isinstance(second, float)
     assert out["funded"].tolist() == [True, False]
     assert out["cumulative_funded_cost"].tolist() == [30.0, 30.0]
+
+
+@pytest.mark.parametrize("field, match", [("asset_id", "row 1 .*asset_id"),
+                                         ("asset_class", "PL-1.*asset_class")])
+@pytest.mark.parametrize("missing", [Decimal("sNaN"), [], np.array([""]), b"  "])
+def test_invalid_label_cannot_take_budget(field, match, missing):
+    df = _register().iloc[:2].astype({field: object})
+    df.at[1, field] = missing
+    with pytest.raises(ValueError, match=match):
+        prioritize_backlog(df, budget=30)
+
+
+def test_class_outside_float_range_is_preserved():
+    df = _register().iloc[:1].astype({"asset_class": object})
+    df.at[0, "asset_class"] = 10**400
+    assert prioritize_backlog(df).asset_class.tolist() == [10**400]
+
+
+@pytest.mark.parametrize("edges", [bytes([7, 6, 5, 4]), {7: 0, 6: 0, 5: 0, 4: 0}])
+def test_condition_edges_require_ordered_numbers(edges):
+    with pytest.raises(ValueError, match="condition_edges"):
+        condition_pof_category(4, edges)
+
+
+def test_inspection_below_edge_does_not_reduce_risk():
+    # Hand check using #5947. Below 2 inspections there is no credit.
+    # BR scores 4 x 4 = 16, ahead of WT at 5 x 3 = 15. Spending 50 leaves 30 < 80.
+    df = _register().iloc[[0, 3]].assign(effective_inspections=[Decimal("1.9999999999999999"), 0])
+    out = prioritize_backlog(df, inspection_edges=(2,), budget=80)
+    assert out.asset_id.tolist() == ["BR-1", "WT-1"]
+    assert out.risk_score.tolist() == [16, 15]
+    assert out.funded.tolist() == [True, False]
+
+
+def test_adjustments_keep_exact_age_edge():
+    # Age 20 falls short of the first step, so the base remains 3.
+    assert adjusted_pof_category(3, age_yr=20, age_edges=(Decimal("20.0000000000000001"),)) == 3
+
+
+@pytest.mark.parametrize("options", [
+    {"base": Decimal("3.0000000000000001")},
+    {"base": 3, "age_yr": Decimal("-1e-400"), "age_edges": (20,)},
+    {"base": 3, "effective_inspections": 1, "inspection_edges": (Decimal("-1e-400"),)},
+])
+def test_adjustments_refuse_exactly_invalid_inputs(options):
+    with pytest.raises(ValueError):
+        adjusted_pof_category(**options)
+
+
+def test_missing_register_names_argument():
+    with pytest.raises(TypeError, match="register_df"):
+        prioritize_backlog(None)
+
+
+@pytest.mark.timeout(3)
+def test_cyclic_array_is_not_an_asset_id():
+    value = np.empty((), dtype=object)
+    value[()] = value
+    df = _register().astype({"asset_id": object})
+    df.at[1, "asset_id"] = value
+    with pytest.raises(ValueError, match="row 1 .*asset_id"):
+        prioritize_backlog(df, budget=30)
+
+
+@pytest.mark.parametrize("key", ["age_edges", "inspection_edges"])
+def test_empty_text_is_not_an_optional_edge_sequence(key):
+    with pytest.raises(ValueError, match="edges"):
+        adjusted_pof_category(3, **{key: ""})

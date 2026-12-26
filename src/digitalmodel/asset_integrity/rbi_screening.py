@@ -55,6 +55,7 @@ a parameter (default 10 yr) rather than a hard-coded code citation.
 from __future__ import annotations
 
 import math
+from collections.abc import Set
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from fractions import Fraction
@@ -225,16 +226,7 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
                 f"consequence class must be A-E or 1-5, got {consequence_class!r}"
             )
         return _COF_CLASS_TO_CATEGORY[cls], cls
-    # Check before int(): int() truncates 1.9 to 1 and 5.9 to 5, and raises
-    # an unlabelled OverflowError on infinity.
-    # Compare the original scalar with the integer: float() rounds
-    # Decimal("1.0000000000000001") to 1.0.
-    value = _v.finite("consequence category", consequence_class)
-    cat = int(value)
-    if not 1 <= cat <= 5 or _v._real_scalar("consequence category", consequence_class) != cat:
-        raise ValueError(
-            f"consequence category must be A-E or an integer 1-5, got {consequence_class!r}"
-        )
+    cat = exact_category("consequence category", consequence_class)
     return cat, "ABCDE"[cat - 1]
 
 
@@ -350,16 +342,30 @@ def exact_value(name: str, value: object) -> Fraction:
     return Fraction(int(exact.numerator), int(exact.denominator))
 
 
-def check_risk_band_edges(edges: object) -> tuple[Fraction, Fraction, Fraction]:
-    """Three finite, strictly ascending band edges, else ValueError.
-
-    Returns the exact supplied values: rounding ``15.9999999999999999`` to
-    16.0 would put a score of 16 in MEDIUM-HIGH instead of HIGH.
-    """
+def exact_category(name: str, value: object) -> int:
+    """Require a whole category before conversion can round or truncate it."""
     try:
-        values = tuple(exact_value("risk_band_edges", e) for e in edges)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"risk_band_edges: {exc}") from exc
+        category = exact_value(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if category.denominator != 1 or not 1 <= category <= 5:
+        raise ValueError(f"{name} must be a whole number 1-5, got {value!r}")
+    return int(category)
+
+
+def exact_edges(name: str, edges: object) -> tuple[Fraction, ...]:
+    """Read ordered numeric cutoffs without treating bytes or keys as values."""
+    if isinstance(edges, (str, bytes, bytearray, Mapping, Set)):
+        raise ValueError(f"{name} must be an ordered sequence of numbers")
+    try:
+        return tuple(exact_value(name, edge) for edge in edges)
+    except TypeError as exc:
+        raise ValueError(f"{name}: {exc}") from exc
+
+
+def check_risk_band_edges(edges: object) -> tuple[Fraction, Fraction, Fraction]:
+    """Three finite, strictly ascending band edges, compared exactly."""
+    values = exact_edges("risk_band_edges", edges)
     if len(values) != 3 or not values[0] < values[1] < values[2]:
         raise ValueError(
             f"risk_band_edges must be three finite, strictly ascending values, got {edges!r}"
@@ -371,9 +377,7 @@ def risk_band(
     pof: int, cof: int, params: RBIParameters = RBIParameters()
 ) -> tuple[int, str]:
     """5x5 matrix cell -> (score = PoF*CoF, band) with symmetric banding."""
-    if not (1 <= pof <= 5 and 1 <= cof <= 5):
-        raise ValueError(f"PoF and CoF categories must be 1-5, got ({pof}, {cof})")
-    score = pof * cof
+    score = exact_category("pof", pof) * exact_category("cof", cof)
     low, med, med_high = check_risk_band_edges(params.risk_band_edges)
     if score <= low:
         return score, "LOW"
