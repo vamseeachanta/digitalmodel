@@ -15095,31 +15095,31 @@ families:
     body_sha256: af92e34747d959a9ff88a7f906ecbdbb945287e686f1ca09d02794f3ca732617
   - path: &ae41ff6a6ca src/digitalmodel/structural/fatigue/scatter_fatigue.py
     symbol: _resolve_wave_spectrum_func
-    line: 302
+    line: 315
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: structural/fatigue
-    file_sha256: a2e7208d36cbd0400e3c3066e1976f4638f94f762c3d1dfa3275894d3c4679d7
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L302-L342'
+      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L315-L355'
     body_sha256: a293d80f7a156b4db8e8cf835bd47b4af64206e5b3e6e6dfb613989f1457a97c
   - path: *ae41ff6a6ca
     symbol: _resolve_wave_spectrum_func._jonswap_wrapper
-    line: 326
+    line: 339
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: structural/fatigue
-    file_sha256: a2e7208d36cbd0400e3c3066e1976f4638f94f762c3d1dfa3275894d3c4679d7
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L326-L340'
+      evidence: 'src/digitalmodel/structural/fatigue/scatter_fatigue.py:L339-L353'
     body_sha256: 1a001708f5b013b1dae706118ed12c438fe5bdabaa22e36725886e56faf4b4f9
   - path: *add56802170
     symbol: orcaflexModel
@@ -15608,7 +15608,7 @@ families:
     signals: *abc3c78ebae
     relation: test_helper
     module: tests
-    file_sha256: 61e4945accf9297b0743bd2f23c6a7ec7b2e537ceeff2b8262690954eda49e2a
+    file_sha256: 2d74f1558b4e11e0d9579225abecb7d4175ec264a4daba71bdf74935e4398084
     defects:
     - {issue: 2543, affected: not_checked, evidence: 'tests/structural/fatigue/test_scatter_fatigue.py:L42-L54'}
     body_sha256: aa02bd8940f1f634621cf5d9b4f96181af019bb82925647d6a92562aef93ed1e
@@ -19622,60 +19622,60 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
   - path: *a99c85b63ba
     symbol: *a8b42a3c232
-    line: 112
+    line: 113
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
     delegates_to:
     - {path: *a99c85b63ba, symbol: &a2c50feb162 RainflowCounter._rainflow_count}
-    body_sha256: fada8021bdd37c800e87345c4f8be7a1573fd744f7c8f919143df265a2c5c1c2
+    body_sha256: 826a83b67c8b1c7bc44ba65bf84d2fbc449080f79bebba9eed0cc23dcd4c74ad
   - path: *a99c85b63ba
     symbol: *a2c50feb162
-    line: 198
+    line: 217
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
     body_sha256: 85694030f62337cf979d64975b3355a365fd9d110fe0a2450822a3e2bcd83c87
   - path: *a99c85b63ba
     symbol: RainflowCounter.extract_cycles_with_means
-    line: 389
+    line: 411
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
     delegates_to:
     - {path: *a99c85b63ba, symbol: *a8b42a3c232}
     body_sha256: 0a769566186b1842aeb0b362329a6a929f9be0e001f420d76df84d3e20a583eb
   - path: *a99c85b63ba
     symbol: rainflow_count
-    line: 575
+    line: 592
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
     body_sha256: 6a24e39c31ed266fae65b41bafc3b9e3810a7e6172212d8dfc82c90de9254d8d
   - path: *a99c85b63ba
     symbol: rainflow_with_means
-    line: 601
+    line: 618
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed
+    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
     body_sha256: 588bae2cdef75c6e501dc20f700a58988fd737abc2400951adc6b89a72f32363
   - path: *ae41ff6a6ca
     symbol: scatter_fatigue_damage
@@ -19685,29 +19685,29 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: a2e7208d36cbd0400e3c3066e1976f4638f94f762c3d1dfa3275894d3c4679d7
-    body_sha256: 415fd0737cd8bba2850270f9c082da6a095291babbcb67b148cabd6dc75eccd5
+    file_sha256: 0736afab4690448a1633d784e0d4c836187fbe7d35643aa86d3d21b1471e93ec
+    body_sha256: 27aeb58589afbc29b0329e767615f0731584f5d156b1aa2f04908bf0c78f33d5
   - path: &aaec54cb23b src/digitalmodel/structural/fatigue/skill.py
     symbol: fatigue_assessment
-    line: 232
+    line: 235
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 40baed81687a05305ded60e8eabc549cab7d4bbe27530bf7691dca2edfd93410
+    file_sha256: ccda2fe9dca43d0da334eeb5b71143c7831f7b8171158c8343e8603dd51f00a6
     delegates_to:
     - {path: *aaec54cb23b, symbol: _validate_input}
     body_sha256: 7a41e59c1e3cbb68f8a8262ef0febf8e06eec22b2a7defee26346e349aeb7136
   - path: &a5d8892052d src/digitalmodel/structural/fatigue/sn_curve_plotter.py
     symbol: main
-    line: 397
+    line: 367
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 8609fe17bb124c446e86917323b6a796c31df87bde131c97270abd261a69078f
+    file_sha256: adb7b3fe7cc93369211a134a67cfdf30a57c8ddc98ce89e24ac7cf5df394f8fa
     body_sha256: abb5c139eb13f090ae53e5758ac7a50360280f5b4481100069df1c0026f34f2c
   - path: *a72abaf30f8
     symbol:
@@ -20878,7 +20878,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 14a040b54bec53fd20b886e3601660c13e169f4023c50b2bbdfb226da36d6c4c
+    file_sha256: 4b729b4b77f71a09b4cfd21f5d36c9859c1b48172d48437f044dbf3ca72f9b58
     body_sha256: 16a8fc2dcc5abc82756b6bda6943f67c39f2fb5ca2e1cfd78d72c19df162ab34
   - path: *a2bf7c092e3
     symbol: TestOffshoreScenario.test_high_cycle_low_stress_result
@@ -20888,7 +20888,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 14a040b54bec53fd20b886e3601660c13e169f4023c50b2bbdfb226da36d6c4c
+    file_sha256: 4b729b4b77f71a09b4cfd21f5d36c9859c1b48172d48437f044dbf3ca72f9b58
     delegates_to:
     - {path: *aaec54cb23b, symbol: fatigue_assessment}
     body_sha256: a05f615c0d4d0ea797513841d142e39f0df247a95ea83ab3260ab4d0b546a5ba
@@ -20910,7 +20910,7 @@ families:
     signals: *a811d300025
     relation: test_helper
     module: tests
-    file_sha256: ee42684325cb7fec16ef5af5e0297017eab6774128c3111b333fe77b7017e9bf
+    file_sha256: 334904b301d8844f721fa8436c2cb5b158fc6a8e5d49387d95778f5fd39f0c73
     body_sha256: 01c188e448f8b7509edf72a7f6e58450e658cc1fe1486ad5d2d1acc0c97792f4
   - path: *abcad9770ac
     symbol: simple_sn
@@ -20920,7 +20920,7 @@ families:
     signals: *a3c15e3ae40
     relation: test_helper
     module: tests
-    file_sha256: 61e4945accf9297b0743bd2f23c6a7ec7b2e537ceeff2b8262690954eda49e2a
+    file_sha256: 2d74f1558b4e11e0d9579225abecb7d4175ec264a4daba71bdf74935e4398084
     body_sha256: a8d2217ebd40f00cf49d246dc61d8003cbf585d8527ca995802fbeb0791ab1be
   - path: *abcad9770ac
     symbol: TestFatigueLife.test_fatigue_life_inverse_of_damage
@@ -20930,7 +20930,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 61e4945accf9297b0743bd2f23c6a7ec7b2e537ceeff2b8262690954eda49e2a
+    file_sha256: 2d74f1558b4e11e0d9579225abecb7d4175ec264a4daba71bdf74935e4398084
     delegates_to:
     - {path: *ae41ff6a6ca, symbol: scatter_fatigue_damage}
     body_sha256: 546116adb13fadde91b6804eaad5753ac4853c227b761fc81828c16356b54016
@@ -33038,17 +33038,17 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: *a99c85b63ba
   symbol: RainflowCounter.__init__
-  line: 100
+  line: 101
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a99c85b63ba
   symbol: RainflowBatch.__init__
-  line: 465
+  line: 490
   reason: *a0957e52299
   families: *adde808aa94
 - path: *aaec54cb23b
   symbol: _validate_input
-  line: 145
+  line: 146
   families: *adde808aa94
   reason: *aa4e066eaf8
 - path: src/digitalmodel/structural/fatigue/sn_comparison_report.py
@@ -33057,22 +33057,22 @@ rejected_candidates:
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.__init__
-  line: 30
+  line: 32
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.calculate_sn_points
-  line: 76
+  line: 80
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.plot_curves
-  line: 174
+  line: 144
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.create_comparison_plot
-  line: 306
+  line: 276
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a72abaf30f8
@@ -48650,14 +48650,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaec54cb23b
   symbol: _validate_input
-  line: 145
+  line: 146
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a5d8892052d
   symbol: SNCurvePlotter._validate_data
-  line: 53
+  line: 55
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50834,42 +50834,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: CycleStatistics
-  line: 53
+  line: 54
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: *a8b42a3c232
-  line: 112
+  line: 113
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter._combine_similar_cycles
-  line: 245
+  line: 259
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter.extract_cycles_with_means
-  line: 389
+  line: 411
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowBatch.get_combined_cycles
-  line: 541
+  line: 566
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaec54cb23b
   symbol: _build_cycles_dataframe
-  line: 216
+  line: 219
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51520,42 +51520,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowParameters
-  line: 43
+  line: 44
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter
-  line: 92
+  line: 93
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter._rainflow_with_means
-  line: 425
+  line: 447
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowBatch
-  line: 458
+  line: 483
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaec54cb23b
   symbol: _get_sn_curve
-  line: 187
+  line: 190
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a5d8892052d
   symbol: SNCurvePlotter
-  line: 22
+  line: 24
   families:
   - *a71442a175b
   disposition: needs_review
@@ -57743,7 +57743,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ae41ff6a6ca
   symbol: _resolve_wave_spectrum_func
-  line: 302
+  line: 315
   families:
   - *ada1ca9f368
   disposition: needs_review
