@@ -1413,6 +1413,7 @@ tests = [
   "tests/solvers/calculix/test_strain_rotation_oracles.py",
   "tests/solvers/calculix/test_surface_crack_spike.py",
   "tests/solvers/calculix/test_surface_crack_verdict.py",
+  "tests/solvers/elmer/test_coaxial.py",
   "tests/solvers/gmsh_meshing/test_gmsh_cli.py",
   "tests/solvers/gmsh_meshing/test_gmsh_step_inp.py",
   "tests/solvers/gmsh_meshing/test_gmsh_unit.py",
@@ -4148,6 +4149,7 @@ tests = [
   "tests/simple_engine_test.py",
   "tests/solver/test_diffraction_pipeline_e2e.py",
   "tests/solver/test_parametric_spec_generator.py",
+  "tests/solvers/elmer/",
   "tests/solvers/gmsh_meshing/test_spool_pilot.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/opensees/",
@@ -7883,6 +7885,7 @@ tests = [
   "tests/solvers/calculix/test_shell_analysis.py",
   "tests/solvers/calculix/test_shell_native.py",
   "tests/solvers/calculix/test_strain_rotation_oracles.py",
+  "tests/solvers/elmer/",
   "tests/solvers/gmsh_meshing/",
   "tests/solvers/openfoam/test_artifact_index.py",
   "tests/solvers/openfoam/test_beach_damping.py",
@@ -8141,6 +8144,11 @@ tests = [
   "tests/visualization/design_tools/test_design_table_fem.py",
 ]
 
+[sources."src/digitalmodel/solvers/elmer/"]
+tests = [
+  "tests/solvers/elmer/",
+]
+
 [sources."src/digitalmodel/solvers/fea_model/"]
 tests = [
   "tests/simple_engine_test.py",
@@ -8223,6 +8231,7 @@ tests = [
   "tests/solvers/calculix/test_shell_analysis.py",
   "tests/solvers/calculix/test_shell_native.py",
   "tests/solvers/calculix/test_strain_rotation_oracles.py",
+  "tests/solvers/elmer/",
   "tests/solvers/gmsh_meshing/",
   "tests/solvers/openfoam/test_artifact_index.py",
   "tests/solvers/openfoam/test_beach_damping.py",
@@ -8532,6 +8541,7 @@ tests = [
   "tests/solvers/calculix/test_shell_analysis.py",
   "tests/solvers/calculix/test_shell_native.py",
   "tests/solvers/calculix/test_strain_rotation_oracles.py",
+  "tests/solvers/elmer/",
   "tests/solvers/gmsh_meshing/",
   "tests/solvers/openfoam/test_artifact_index.py",
   "tests/solvers/openfoam/test_beach_damping.py",
