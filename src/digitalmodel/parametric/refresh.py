@@ -198,6 +198,9 @@ EXCUSED_SOURCE_FILES: dict[str, str] = {
     "src/digitalmodel/common/validate.py": (
         "input guards: return the given number as float or raise; no value is changed"
     ),
+    "src/digitalmodel/common/_screening.py": (
+        "input guards: return the given number as float or raise; no value is changed"
+    ),
     "src/digitalmodel/citations/resolver.py": (
         "locates wiki pages for citation records; no numeric output"
     ),
