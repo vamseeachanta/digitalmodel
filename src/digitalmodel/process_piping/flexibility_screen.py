@@ -1,0 +1,249 @@
+"""Pipe wall thickness and guided-cantilever flexibility screen (#8064).
+
+One straight run between two anchors grows by free thermal expansion. The
+growth is taken up by expansion legs perpendicular to the run (an expansion
+loop lists both of its legs; a single offset lists one). The screen returns the
+required wall and MAWP, the free growth, the guided-cantilever leg length that
+keeps the displacement stress range within the allowable, the anchor force, and
+a flag where the B31.3 319.4.1 exemption is not met and a formal stress
+analysis is needed. Units: mm, m, MPa, bar(g), kN, degC. Screening result only;
+a qualified piping engineer checks it before use.
+
+Method
+* Wall: ASME B31.3-2024 304.1.2(a) eq. (3a), t = PD/[2(SEW+PY)], through
+  ``process_piping.pressure.pressure_thickness`` (this module does not repeat
+  the equation). Ordered minimum = (t + c)/(1 - mill undertolerance).
+  MAWP inverts eq. (3a) on the available wall t_a = T(1 - mill) - c:
+  P = 2SEW t_a / (D - 2Y t_a).
+* Growth: delta = L alpha (T_design - T_install) through
+  ``subsea.pipeline.thermal_expansion.free_thermal_expansion`` (the Deckhand
+  ``thermal_growth`` tool ports that function).
+* Allowable displacement stress range: ASME B31.3 302.3.5(d) eq. (1a),
+  SA = f(1.25 Sc + 0.25 Sh), with eq. (1c) f = 6.0 N^-0.2 held to 0.15..1.0.
+  The eq. (1b) addition for the unused sustained margin is not taken; the
+  sustained stress is not computed here. The 1.2 upper bound on f that B31.3
+  allows for some ferrous materials is not applied.
+* Guided cantilever after M. W. Kellogg Co., Design of Piping Systems (2nd ed.,
+  Wiley, 1956): a leg of length L with both ends held against rotation and one
+  end displaced by delta has end moment M = 6EI delta/L^2, so the bending stress
+  is S = M/Z = 3ED delta/L^2 and the leg needed is L = sqrt(3ED delta/SA) (in US
+  units L[ft] = sqrt(3E D delta/(144 SA)) with psi and in). n legs in series
+  carry one lateral force F = 12EI delta/sum(L^3); leg i deflects in proportion
+  to L_i^3 and the longest leg has the largest stress,
+  S_max = 3ED delta L_max/sum(L^3). The required length is quoted for n equal
+  legs, L = sqrt(3ED delta/(n SA)). Bend flexibility factors, stress
+  intensification and the bending of the run itself are not included.
+* Anchor force: the guided-cantilever lateral force F above. With no leg the
+  run is fully restrained and F = E A alpha dT (reported for every case).
+* Exemption from formal analysis: ASME B31.3 319.4.1(c) eq. (16),
+  D y/(L - U)^2 <= K1 = 208 000 SA/Ea, with D in mm, y the resultant
+  displacement in mm, L the developed length in m and U the anchor distance in
+  m. Here U = anchor_spacing_m (the anchors lie on the run line), L = U + sum
+  of the legs and y = delta.
+
+No allowable stress, modulus, expansion coefficient, quality or weld factor and
+no Y coefficient is built in: the caller gives them from the governing code
+table or material specification. Clause numbers for 302.3.5 and 319.4.1 are as
+the caller's B31.3 edition gives them; their edition is not checked here.
+"""
+
+from __future__ import annotations
+
+import math
+from numbers import Real
+from typing import Any, Mapping, Sequence
+
+from digitalmodel.process_piping.pressure import PressureDesign, pressure_thickness
+from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
+
+MATERIAL_KEYS = (
+    "allowable_stress_hot_mpa",
+    "allowable_stress_cold_mpa",
+    "elastic_modulus_mpa",
+    "expansion_coefficient_per_c",
+    "quality_factor",
+    "weld_strength_factor",
+    "y",
+)
+K1_SI = 208000.0  # B31.3 319.4.1(c) eq. (16) constant, D and y in mm, L and U in m
+F_MIN, F_MAX = 0.15, 1.0
+
+SCREENING_NOTICE = (
+    "Screening result only: no bend flexibility, stress intensification, sustained "
+    "or occasional stress is computed. A qualified piping engineer checks it before use."
+)
+REFERENCES = (
+    "ASME B31.3-2024 304.1.1; 304.1.2(a) eq. (3a): wall for internal pressure, as "
+    "implemented by digitalmodel process_piping.pressure.pressure_thickness",
+    "ASME B31.3 302.3.5(d) eq. (1a) and (1c): allowable displacement stress range "
+    "SA = f(1.25Sc + 0.25Sh), f = 6.0 N^-0.2 (edition not checked)",
+    "ASME B31.3 319.4.1(c) eq. (16): exemption from formal flexibility analysis, "
+    "D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
+    "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided "
+    "cantilever, S = 3ED delta/L^2",
+    "OpenStax University Physics Volume 2, section 1.3, eq. 1.2: free growth L alpha dT, "
+    "as implemented by digitalmodel free_thermal_expansion",
+)
+
+
+def _real(name: str, value: Any, *, positive: bool = False, non_negative: bool = False) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError(f"{name} must be a real number, got {value!r}")
+    try:
+        x = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite") from None
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if positive and x <= 0.0:
+        raise ValueError(f"{name} must be above zero, got {value!r}")
+    if non_negative and x < 0.0:
+        raise ValueError(f"{name} must be zero or more, got {value!r}")
+    return x
+
+
+def stress_range_factor(cycles: int | None) -> float:
+    """B31.3 302.3.5(d) eq. (1c): f = 6.0 N^-0.2, held to 0.15..1.0; 1.0 when N is not given."""
+    if cycles is None:
+        return F_MAX
+    if isinstance(cycles, bool) or not isinstance(cycles, Real):
+        raise TypeError(f"cycles must be a number, got {cycles!r}")
+    n = _real("cycles", cycles, positive=True)
+    return min(max(6.0 * n ** -0.2, F_MIN), F_MAX)
+
+
+def pipe_flexibility_screen(
+    outside_diameter_mm: float,
+    wall_thickness_mm: float,
+    material: Mapping[str, float],
+    design_pressure_barg: float,
+    design_temp_c: float,
+    install_temp_c: float,
+    leg_lengths_m: Sequence[float],
+    anchor_spacing_m: float,
+    corrosion_allowance_mm: float,
+    *,
+    mill_tolerance_fraction: float = 0.0,
+    cycles: int | None = None,
+) -> dict[str, Any]:
+    """Wall thickness, MAWP, free growth, guided-cantilever leg and anchor force.
+
+    ``material`` holds ``MATERIAL_KEYS``: hot and cold allowable stress Sh and Sc
+    [MPa], reference modulus Ea [MPa], expansion coefficient [1/degC] over the
+    install-to-design range, quality factor E, weld strength factor W and the
+    Y coefficient. ``cycles`` is the number of full displacement cycles N; when
+    omitted f = 1.0, which eq. (1c) gives for N up to 7776.
+    """
+    d = _real("outside_diameter_mm", outside_diameter_mm, positive=True)
+    t_nom = _real("wall_thickness_mm", wall_thickness_mm, positive=True)
+    p_barg = _real("design_pressure_barg", design_pressure_barg, positive=True)
+    t_design = _real("design_temp_c", design_temp_c)
+    t_install = _real("install_temp_c", install_temp_c)
+    spacing = _real("anchor_spacing_m", anchor_spacing_m, positive=True)
+    ca = _real("corrosion_allowance_mm", corrosion_allowance_mm, non_negative=True)
+    mill = _real("mill_tolerance_fraction", mill_tolerance_fraction, non_negative=True)
+    if mill >= 1.0:
+        raise ValueError("mill_tolerance_fraction must be below 1")
+    if 2.0 * t_nom >= d:
+        raise ValueError("wall_thickness_mm must be under half the outside diameter")
+    if not isinstance(material, Mapping):
+        raise TypeError("material must be a mapping of " + ", ".join(MATERIAL_KEYS))
+    missing = [k for k in MATERIAL_KEYS if k not in material]
+    if missing:
+        raise ValueError("material is missing " + ", ".join(missing))
+    sh = _real("allowable_stress_hot_mpa", material["allowable_stress_hot_mpa"], positive=True)
+    sc = _real("allowable_stress_cold_mpa", material["allowable_stress_cold_mpa"], positive=True)
+    ea = _real("elastic_modulus_mpa", material["elastic_modulus_mpa"], positive=True)
+    alpha = _real("expansion_coefficient_per_c", material["expansion_coefficient_per_c"],
+                  non_negative=True)
+    e_q = _real("quality_factor", material["quality_factor"], positive=True)
+    w = _real("weld_strength_factor", material["weld_strength_factor"], positive=True)
+    y = _real("y", material["y"], non_negative=True)
+    if isinstance(leg_lengths_m, (str, bytes)) or not isinstance(leg_lengths_m, Sequence):
+        raise TypeError("leg_lengths_m must be a sequence of lengths in m")
+    legs = [_real(f"leg_lengths_m[{i}]", v, positive=True) for i, v in enumerate(leg_lengths_m)]
+    f = stress_range_factor(cycles)
+
+    warnings: list[str] = []
+    if cycles is None:
+        warnings.append("cycles not given: f = 1.0, which eq. (1c) gives for N up to 7776")
+    if mill == 0.0:
+        warnings.append("mill undertolerance taken as zero; give the product specification value")
+
+    # Wall and MAWP (304.1.2 eq. 3a through pressure_thickness).
+    p_mpa = p_barg / 10.0
+    wall = pressure_thickness(PressureDesign(
+        pressure_pa=p_mpa * 1e6, outside_diameter_m=d / 1000.0, allowable_stress_pa=sh * 1e6,
+        quality_factor=e_q, weld_strength_factor=w, y=y, corrosion_allowance_m=ca / 1000.0,
+        mechanical_allowance_m=0.0, mill_tolerance_fraction=mill))
+    t_press = wall.pressure_thickness_m * 1000.0
+    t_req = wall.minimum_nominal_thickness_m * 1000.0
+    t_avail = t_nom * (1.0 - mill) - ca
+    mawp_mpa = 2.0 * sh * e_q * w * t_avail / (d - 2.0 * y * t_avail) if t_avail > 0.0 else 0.0
+    if t_avail <= 0.0:
+        warnings.append("wall after mill undertolerance and corrosion allowance is not positive")
+    elif mawp_mpa / (sh * e_q) > 0.385:
+        warnings.append("MAWP exceeds the 304.1.2(b) range P/(SE) <= 0.385 of eq. (3a)")
+
+    # Growth, allowable range, guided cantilever.
+    d_t = t_design - t_install
+    delta_mm = abs(free_thermal_expansion(spacing, alpha, d_t)) * 1000.0
+    s_a = f * (1.25 * sc + 0.25 * sh)
+    d_i = d - 2.0 * t_nom
+    inertia = math.pi / 64.0 * (d ** 4 - d_i ** 4)  # mm^4
+    area = math.pi / 4.0 * (d ** 2 - d_i ** 2)  # mm^2
+    restrained_kn = ea * area * alpha * abs(d_t) / 1000.0
+    n = max(len(legs), 1)
+    l_req_m = math.sqrt(3.0 * ea * d * delta_mm / (n * s_a)) / 1000.0
+    if legs:
+        legs_mm = [v * 1000.0 for v in legs]
+        sum_cubes = sum(v ** 3 for v in legs_mm)
+        s_leg = 3.0 * ea * d * delta_mm * max(legs_mm) / sum_cubes
+        force_kn = 12.0 * ea * inertia * delta_mm / sum_cubes / 1000.0
+        developed = spacing + sum(legs)
+        eq16 = d * delta_mm / (developed - spacing) ** 2
+        if len(legs) % 2:
+            warnings.append("an odd number of legs does not return to the anchor line; "
+                            "eq. (16) takes U = anchor_spacing_m")
+    else:
+        s_leg = math.inf if delta_mm > 0.0 else 0.0
+        force_kn = restrained_kn
+        eq16 = math.inf if delta_mm > 0.0 else 0.0
+        warnings.append("no expansion leg: the run is fully restrained between anchors")
+    k1 = K1_SI * s_a / ea
+    utilisation = s_leg / s_a
+    flex_ok = utilisation <= 1.0
+    wall_ok = t_nom >= t_req
+    formal = (not flex_ok) or eq16 > k1 or not wall_ok
+
+    return {
+        "pressure_thickness_mm": t_press,
+        "required_nominal_thickness_mm": t_req,
+        "wall_utilisation": t_req / t_nom,
+        "wall_ok": wall_ok,
+        "available_wall_mm": t_avail,
+        "mawp_barg": mawp_mpa * 10.0,
+        "temperature_change_c": d_t,
+        "thermal_growth_mm": delta_mm,
+        "stress_range_factor_f": f,
+        "allowable_displacement_stress_range_mpa": s_a,
+        "required_leg_length_m": l_req_m,
+        "leg_count": len(legs),
+        "leg_bending_stress_mpa": s_leg,
+        "displacement_stress_utilisation": utilisation,
+        "flexibility_ok": flex_ok,
+        "anchor_force_kn": force_kn,
+        "fully_restrained_force_kn": restrained_kn,
+        "eq16_value": eq16,
+        "eq16_limit": k1,
+        "formal_stress_analysis_required": formal,
+        "edition_basis": {
+            "asme_b31_3_wall": "2024",
+            "asme_b31_3_flexibility": "edition not checked (302.3.5(d), 319.4.1(c))",
+            "kellogg": "Design of Piping Systems, 2nd ed., 1956",
+        },
+        "screening_notice": SCREENING_NOTICE,
+        "review": [],
+        "warnings": warnings,
+        "method_references": list(REFERENCES),
+    }
