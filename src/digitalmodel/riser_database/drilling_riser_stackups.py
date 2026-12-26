@@ -104,7 +104,10 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "source_environment.wave_direction_deg": (
         _ENV, ("Environment", "WaveTrains", 0, "WaveDirection"), 1.0),
     "source_environment.current_reference_speed_m_s": (_ENV, ("Environment", "RefCurrentSpeed"), 1.0),
+    "source_environment.current_reference_direction_deg": (
+        _ENV, ("Environment", "RefCurrentDirection"), 1.0),
 }
+_CURRENT_PROFILE = "CurrentDepth, CurrentFactor, CurrentRotation"
 TENSIONER_LINKS = ("Tens_AFT", "Tens_FWD", "Tens_STBD", "Tens_PORT")
 CHOKE_AND_KILL_LINES = ("Choke", "Kill")
 
@@ -144,6 +147,12 @@ def source_tensioners(row: dict[str, Any]) -> list[list[list[float]]]:
         link = next(item for item in links if item["Name"] == name)
         tables.append([[float(x), float(t)] for x, t in link["SpringLength, SpringTension"]])
     return tables
+
+
+def source_current_profile(row: dict[str, Any]) -> list[list[float]]:
+    """Current profile rows (depth m, factor, rotation deg) of the example's environment."""
+    env = _read_include(_source_dir(row), _ENV)["Environment"]
+    return [[float(d), float(f), float(r)] for d, f, r in env[_CURRENT_PROFILE]]
 
 
 def source_choke_and_kill_lengths(row: dict[str, Any]) -> list[float]:
@@ -352,7 +361,10 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "seawater_density_kg_per_m3": row["seawater_density_kg_m3"],
             "wave": {"type": env["wave_theory"], "height_m": env["wave_height_m"],
                      "period_s": env["wave_period_s"], "heading_deg": env["wave_direction_deg"]},
-            "current": {"reference_speed_m_per_s": env["current_reference_speed_m_s"]},
+            "current": {"reference_speed_m_per_s": env["current_reference_speed_m_s"],
+                        "reference_direction_deg": env["current_reference_direction_deg"],
+                        "profile_depth_m_factor_rotation_deg": [
+                            list(p) for p in env["current_profile_depth_m_factor_rotation_deg"]]},
         },
         "soil": {"type": "not established", "status": "the riser ends at the BOP; no soil model"},
         "load_case": {"type": "regular_wave", "name": "connected"},
