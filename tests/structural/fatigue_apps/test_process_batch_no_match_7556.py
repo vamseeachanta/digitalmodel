@@ -72,7 +72,7 @@ def test_pattern_must_be_non_empty_text(tmp_path, bad):
         conv.process_batch(tmp_path / "in", bad)
 
 
-def test_locations_must_be_a_mapping(tmp_path):
+def test_locations_must_be_a_dict(tmp_path):
     conv = _make(tmp_path)
     (tmp_path / "in").mkdir()
     with pytest.raises(TypeError, match="locations"):
@@ -97,3 +97,20 @@ def test_one_matching_file_is_processed(tmp_path):
     assert len(summary) == 1
     assert summary["max_stress_mpa"].iloc[0] == pytest.approx(20.0, rel=1e-9)
     assert (tmp_path / "out" / "stress_conversion_report.txt").exists()
+
+
+def test_unreachable_matching_entry_is_not_skipped(tmp_path):
+    # A matching entry that is not a directory but cannot be opened (here a
+    # dangling symlink) must fail the batch, not be dropped silently: it can
+    # be the governing load case.
+    conv = _make(tmp_path)
+    d = tmp_path / "in"
+    d.mkdir()
+    (d / "A_cycles.csv").write_text("range,cycles\n10,1\n", encoding="utf-8")
+    try:
+        (d / "B_cycles.csv").symlink_to(d / "missing_target.csv")
+    except (OSError, NotImplementedError):
+        pytest.skip("cannot create a symlink here")
+    with pytest.raises(FileNotFoundError, match="B_cycles"):
+        conv.process_batch(d, "*_cycles.csv")
+    assert not (tmp_path / "out" / "stress_conversion_summary.csv").exists()

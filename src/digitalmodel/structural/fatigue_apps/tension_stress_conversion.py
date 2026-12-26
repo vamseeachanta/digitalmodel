@@ -432,7 +432,7 @@ class TensionStressConverter:
             raise FileNotFoundError(f"input directory not found: {input_dir}")
         if not input_dir.is_dir():
             raise NotADirectoryError(f"input_dir is not a directory: {input_dir}")
-        files = sorted(p for p in input_dir.glob(pattern) if p.is_file())
+        files = sorted(p for p in input_dir.glob(pattern) if not p.is_dir())
         if not files:
             raise FileNotFoundError(
                 f"no file matching '{pattern}' in {input_dir}")
