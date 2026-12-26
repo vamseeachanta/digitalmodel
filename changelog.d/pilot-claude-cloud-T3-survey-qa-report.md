@@ -1,0 +1,1 @@
+- docs/reports/modules/survey_qa: revision A module report of `subsea.survey_qa` (MBES patch-test geometry) with a synthetic roll, pitch, yaw and latency example checked by hand, and open findings F1 (text and boolean inputs coerced to numbers) and F2 (generated apparent depth reported as `depth_m`); the module is unchanged.

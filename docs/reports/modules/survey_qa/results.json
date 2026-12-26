@@ -1,0 +1,97 @@
+{
+  "corrected": {
+    "forward_depth_m": [
+      20.008,
+      19.999,
+      20.0,
+      20.001,
+      20.002
+    ],
+    "max_abs_mismatch_m": 0.006000000000004,
+    "reverse_depth_m": [
+      20.002,
+      20.001,
+      20.0,
+      19.999,
+      19.998
+    ]
+  },
+  "f1": {
+    "pitch_from_text_deg": 1.00257380376,
+    "pitch_with_depth_true_deg": 19.29004621919,
+    "text_swaths_across_track_m": [
+      1.0,
+      2.0
+    ],
+    "text_swaths_forward_depth_m": [
+      3.0,
+      4.0
+    ]
+  },
+  "f2_message": "depth_m must be positive",
+  "inputs": {
+    "latency": {
+      "along_track_shift_m": 0.32,
+      "first_speed_m_s": 6.0,
+      "second_speed_m_s": 2.0
+    },
+    "pitch": {
+      "along_track_shift_m": 0.7,
+      "depth_m": 20.0
+    },
+    "roll": {
+      "across_track_m": [
+        -10.0,
+        -5.0,
+        0.0,
+        5.0,
+        10.0
+      ],
+      "depth_m": 20.0,
+      "forward_noise_m": [
+        0.01,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "roll_deg": 0.5
+    },
+    "yaw": {
+      "along_track_shift_m": 0.5,
+      "first_across_track_m": -10.0,
+      "second_across_track_m": 10.0
+    }
+  },
+  "latency_s": 0.08,
+  "pitch_deg": 1.00257380376,
+  "refused": [
+    "estimate_pitch depth = nan",
+    "estimate_latency equal speeds",
+    "estimate_yaw equal coordinates",
+    "ReciprocalSwaths one coordinate",
+    "synthetic_roll_swaths roll = 90"
+  ],
+  "roll": {
+    "fit_rmse_m": 0.002828427124747,
+    "forward_depth_m": [
+      19.92273132209,
+      19.95636566105,
+      20.0,
+      20.04363433895,
+      20.08726867791
+    ],
+    "reverse_depth_m": [
+      20.08726867791,
+      20.04363433895,
+      20.0,
+      19.95636566105,
+      19.91273132209
+    ],
+    "roll_deg": 0.4885416968951,
+    "sample_count": 5,
+    "vertical_offset_m": 0.002
+  },
+  "wrong_sign_max_abs_mismatch_m": 0.3450747116304,
+  "yaw_deg": 1.432096184165
+}
