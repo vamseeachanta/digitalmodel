@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "bacc6387f8bec279bf7ac138439aab58385fd8e386fb587d81db47b1b2b70db8",
+    "changes.json": "4c250fd40ddd4d624787271467f92da4eba7d7529070bd311fea905c824cb943",
+    "index.html": "70c7096de4ae46fe16ca0c5468ea19969e59629c2bdc8cf580688a863d36c094",
+    "results.json": "e06e8f9f828aef262065ae433d05a4d2618a422fd829814cca212bc25bcb4cbe"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_installation_pamphlet_module_report.py": "c2845d1cee89cfd021dd2b94d837c191be77d6aa83e560309e7f54b1d7dbb533",
+    "src/digitalmodel/installation/installation_pamphlet/__init__.py": "577e443216b7a8dc281305e70b4dc389bd9602182eb2ad637acd197995b007b6",
+    "src/digitalmodel/installation/installation_pamphlet/calculations.py": "cf221812a54a90c35c03fd7169c541f097d6e3f1b1767f7e1c278484712efcdc",
+    "src/digitalmodel/installation/installation_pamphlet/render.py": "d02bdc50926010042c1325a1e13f3de32ac436d06773f5654a52c96369e9154c",
+    "src/digitalmodel/installation/installation_pamphlet/risk_reference.py": "adb9b383fbc9938f3bd633a4a92098623d38ee690583b5c2a20e1288f441351c",
+    "src/digitalmodel/installation/installation_pamphlet/workflow.py": "f7b9b2173927e6611de7cd925fa0b1898b8f7f23f17da70d8308770c01aef071",
+    "tests/installation/test_installation_pamphlet.py": "83332e27a1b300c9164da9d5865d937896d174f5c129d844add47bb79ec327df",
+    "tests/installation/test_splashzone_closed_form.py": "2905c85a1777b8cc01860b47d66f8e46c12342ad7a2a509beefc6b4f3854102f",
+    "tests/reporting/test_installation_pamphlet_module_report.py": "2602afa5160fee159ea5d8a843cab653813f4bd3a5712a0d0531d0126a6c5726"
+  }
+}

@@ -99,7 +99,10 @@ class Sheet:
         Checks that are cheap and catch real errors:
 
         - a control valve with no fail action annotated
-        - two devices sharing a tag
+        - two devices sharing a tag. Identity is the parsed letters and loop,
+          as in :func:`~digitalmodel.process_diagrams.check.check_sheet`, so
+          ``LIC-101`` and ``lic-101``, or ``PZHH-102 (SIS)`` and ``PZHH-102``,
+          count as one tag used twice; ``(SIS)`` is an annotation
         - a safety-instrumented tag drawn in a non-SIS bubble is *not* checked
           here, because the bubble kind is not recorded against the tag
         """
@@ -107,9 +110,10 @@ class Sheet:
                     for tag in self._valves_without_fail]
         seen: dict[str, int] = {}
         for tag in self._tags:
-            seen[tag.raw] = seen.get(tag.raw, 0) + 1
-        problems.extend(f"tag {raw} is used {count} times"
-                        for raw, count in sorted(seen.items()) if count > 1)
+            key = f"{tag.letters}-{tag.loop}"
+            seen[key] = seen.get(key, 0) + 1
+        problems.extend(f"tag {key} is used {count} times"
+                        for key, count in sorted(seen.items()) if count > 1)
         return problems
 
     def loops(self) -> dict[str, list[str]]:

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation pamphlet splash-zone module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Installation pamphlet splash-zone module report</h1>
+<p>Closed-form Hs limit for lowering a structure through the wave zone without a slack hoist wire; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic structure with Cs 3.0, Cd 2.0, Ca 1.0, a 10 m² bottom, 2 m³ displaced volume and 500 kN submerged weight, the splash-zone screen gives a limiting Hs of 8.45 m at Tp 8 s. At that Hs, slam, drag and inertia sum to the submerged weight divided by the snap DAF 1.30, 384.615 kN, and slam governs [H, S]. Across Tp 6 to 16 s the limit runs from 6.31 m to 17.05 m. The public API matches the hand root to the reported 0.01 m, and the force balance closes to rel 1e-12 [T].</p>
+<p>The review found and fixed two defects in <code>compute_splashzone_envelope</code>. F1: with no slam or drag area the condition is linear in Hs, but the function returned 0.00 m; it now returns 304.15 m for the inertia-only case. F2: Tp of 0 s divided by zero, and a negative Tp, a zero DAF or negative coefficients returned a limit for a non-physical input; these now raise. The screen's basis against DNV-RP-H103 is not established in this report (F3), and the returned Hs has no wave-steepness bound (F4). The rest of the package (lift utilisation, vessel envelopes, RAO basis selection, provenance and rendering) is not covered here and is listed as follow-up work (F5).</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report on the closed-form splash-zone core (compute_splashzone_envelope, compute_splashzone_set): public inventory of the package, one synthetic structure worked by hand, a Tp sweep, a submerged-weight sweep and the combined vessel limit. Fix F1: with no slam or drag area the snap condition is linear and the function returned Hs 0.00 m; it now returns the linear root. Fix F2: a zero or negative Tp, a non-positive snap DAF and negative coefficients, areas or volumes now raise instead of dividing by zero or returning a limit for a non-physical input.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/installation/installation_pamphlet</code> assembles an installation-vessel pamphlet: crane lift utilisation, vessel operation envelopes, operability, provenance and a per-structure splash-zone limit [S]. The package docstring names <code>workflow.router</code> as its public entry point and the package has no <code>__all__</code>. This report covers the closed-form splash-zone core, the only part that is a calculation of its own; the other steps orchestrate other digitalmodel engines and need their own reports.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The structure is synthetic and chosen for clean hand arithmetic [H]. It is not a catalogue mudmat, PLET or manifold, and its coefficients are not taken from a standard. The vessel heavy-lift limits in Table 5 are synthetic too, chosen so that the minimum switches between the two limits [H]. The module constants are listed as the module states them [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Slamming, drag and added-mass coefficients Cs, Cd, Ca</td><td>3.0; 2.0; 1.0</td><td>-</td><td>[H]</td></tr>
+<tr><td>Bottom area A</td><td>10.0</td><td>m²</td><td>[H]</td></tr>
+<tr><td>Displaced volume V</td><td>2.0</td><td>m³</td><td>[H]</td></tr>
+<tr><td>Submerged weight W</td><td>500</td><td>kN</td><td>[H]</td></tr>
+<tr><td>Seawater density ρ</td><td>1025</td><td>kg/m³</td><td>[S] module constant</td></tr>
+<tr><td>Lowering speed v</td><td>0.5</td><td>m/s</td><td>[S] module "screening value"; no source given (F3)</td></tr>
+<tr><td>Snap DAF</td><td>1.30</td><td>-</td><td>[S] module "screening value"; no clause given (F3)</td></tr>
+<tr><td>Tp grid</td><td>6, 8, 10, 12, 14, 16</td><td>s</td><td>[S] <code>DEFAULT_TP_GRID_S</code></td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public inventory</h2>
+<p>The module takes wave amplitude ζ = Hs / 2 and ω = 2π / Tp, so the vertical particle velocity is v<sub>w</sub> = π Hs / Tp and the acceleration a<sub>w</sub> = 2π² Hs / Tp² [S]. The relative velocity is v<sub>r</sub> = v<sub>w</sub> + v. Slam ½ ρ Cs A v<sub>r</sub>², drag ½ ρ Cd A v<sub>r</sub>² and inertia ρ (1 + Ca) V a<sub>w</sub> must not exceed W / DAF [S]. With k<sub>q</sub> = ½ ρ (Cs + Cd) A, k<sub>i</sub> = ρ (1 + Ca) V, c₁ = π / Tp and c₂ = 2π² / Tp², the limit solves a Hs² + b Hs + c = 0 with a = k<sub>q</sub> c₁², b = 2 k<sub>q</sub> c₁ v + k<sub>i</sub> c₂ and c = k<sub>q</sub> v² − W / DAF. The positive root is the limit, or 0 when even calm water exceeds W / DAF. When a = 0 the equation is linear: Hs = −c / b [H].</p>
+<table><thead><tr><th>Module</th><th>Public function</th><th>Purpose</th><th>This report</th></tr></thead><tbody><tr><td><code>calculations.py</code></td><td><code>load_mudmats</code></td><td>Read the mudmat catalogue JSON, keyed by id. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>load_jumpers</code></td><td>Read the rigid-jumper catalogue JSON, keyed by id. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>load_structures</code></td><td>Read the subsea structure catalogue JSON, keyed by id. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>load_rao_set_from_artifact</code></td><td>Read a vessel RAO artifact into an RAO set. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>resolve_rao_artifact</code></td><td>Find the RAO artifact of a completed vessel run. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>assess_lifts</code></td><td>Hook load and crane utilisation per item through vessel_suitability. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>compute_envelopes</code></td><td>Limiting Hs against Tp per operation through operation_envelope. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>compute_envelope_band</code></td><td>Envelopes at two roll-damping levels as a band. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>compute_splashzone_envelope</code></td><td>Closed-form splash-zone Hs limit against Tp for one structure. [S]</td><td>covered here</td></tr><tr><td><code>calculations.py</code></td><td><code>compute_splashzone_set</code></td><td>Splash-zone limits for every lift with hydrodynamic data; minimum with the vessel limit. [S]</td><td>covered here</td></tr><tr><td><code>calculations.py</code></td><td><code>compute_operability</code></td><td>Weather-window operability table for Hs limits. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>select_rao_basis</code></td><td>Pick the RAO basis from completed runs. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>select_basis_run_id</code></td><td>Pick the run id behind the RAO basis. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>build_provenance</code></td><td>Assemble the provenance record of the pamphlet. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>calculations.py</code></td><td><code>assemble_result</code></td><td>Assemble the pamphlet result dictionary. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>workflow.py</code></td><td><code>router</code></td><td>Engine entry point (basename installation_pamphlet). [S]</td><td>not covered; follow-up</td></tr><tr><td><code>workflow.py</code></td><td><code>scan_completed_runs</code></td><td>List completed diffraction runs in a results folder. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>render.py</code></td><td><code>format_crane_use</code></td><td>Format a crane utilisation cell. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>render.py</code></td><td><code>forecast_cell</code></td><td>Format a forecast cell with its status. [S]</td><td>not covered; follow-up</td></tr><tr><td><code>render.py</code></td><td><code>render_pamphlet_html</code></td><td>Render the pamphlet HTML from the result. [S]</td><td>not covered; follow-up</td></tr></tbody></table>
+<p class="caption">Table 3. Public functions of the package modules (no <code>__all__</code>; names without a leading underscore).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>k<sub>q</sub> = 0.5 × 1025 × (3 + 2) × 10 = 25 625 kg/m; k<sub>i</sub> = 1025 × 2 × 2 = 4 100 kg; W / DAF = 500 000 / 1.3 = 384 615.385 N [H].</p>
+<p>At Tp = 8 s: c₁ = π / 8 = 0.392699 s⁻¹; c₂ = 2π² / 64 = 0.308425 s⁻². a = 25 625 × 0.392699² = 3 951.697; b = 2 × 25 625 × 0.392699 × 0.5 + 4 100 × 0.308425 = 10 062.91 + 1 264.54 = 11 327.457; c = 25 625 × 0.25 − 384 615.385 = −378 209.135. Hs = (−b + √(b² − 4ac)) / 2a = 8.454 m [H].</p>
+<p>Check by substitution: v<sub>r</sub> = 0.392699 × 8.454 + 0.5 = 3.820 m/s. Slam 0.5 × 1025 × 3 × 10 × 3.820² = 224.355 kN; drag 149.570 kN; inertia 4 100 × 0.308425 × 8.454 = 10.691 kN. The sum is 384.615 kN = W / DAF, and slam governs [H].</p>
+<p>Inertia only (A = 0): Hs = 384 615.385 / (4 100 × 0.308425) = 304.154 m. The value comes straight from the formula and is far outside any sea state, which shows the missing steepness bound (F4) [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/installation/test_splashzone_closed_form.py</code> asserts the hand root, the force balance at the root (rel 1e-12), the linear root and the refusals. <code>tests/reporting/test_installation_pamphlet_module_report.py</code> recomputes the committed <a href="results.json">results.json</a> and a fresh API call from the closed form, shows that a 0.1 % error fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. The existing <code>tests/installation/test_installation_pamphlet.py</code> splash-zone goldens on the catalogue structures are unchanged [T]. The comparison is with closed-form hand calculation only. No dynamic lowering analysis or measurement is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Tp [s]</th><th>Splash-zone Hs [m]</th><th>Governs</th><th>Vessel heavy-lift Hs [m] (synthetic)</th><th>Combined Hs [m]</th></tr></thead><tbody><tr><td>6.0</td><td>6.31</td><td>slam</td><td>2.00</td><td>2.00</td></tr><tr><td>8.0</td><td>8.45</td><td>slam</td><td>2.50</td><td>2.50</td></tr><tr><td>10.0</td><td>10.60</td><td>slam</td><td>12.00</td><td>10.60</td></tr><tr><td>12.0</td><td>12.75</td><td>slam</td><td>3.00</td><td>3.00</td></tr><tr><td>14.0</td><td>14.90</td><td>slam</td><td>2.00</td><td>2.00</td></tr><tr><td>16.0</td><td>17.05</td><td>slam</td><td>1.50</td><td>1.50</td></tr></tbody></table>
+<p class="caption">Table 4. Splash-zone limit against Tp from the public API and the combined lowering limit from <code>compute_splashzone_set</code>, the minimum of the two. A lift with no hydrodynamic data is skipped (1 of 2 items returned).</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Splash-zone Hs limit against Tp"><polyline points="70.0,118.2 182.0,100.6 294.0,83.0 406.0,65.3 518.0,47.7 630.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="118.2" r="4" fill="var(--brand)"/><circle cx="182.0" cy="100.6" r="4" fill="var(--brand)"/><circle cx="294.0" cy="83.0" r="4" fill="var(--brand)"/><circle cx="406.0" cy="65.3" r="4" fill="var(--brand)"/><circle cx="518.0" cy="47.7" r="4" fill="var(--brand)"/><circle cx="630.0" cy="30.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="60" y="195">Tp = 6 s</text><text x="590" y="195">Tp = 16 s</text><text x="5" y="34">17.05 m</text><text x="30" y="174">0</text></svg><figcaption>Figure 1. Splash-zone Hs limit against Tp for the synthetic structure [H, S].</figcaption></figure>
+<table><thead><tr><th>Submerged weight [kN]</th><th>Hs at Tp 8 s [m]</th><th>Governs</th></tr></thead><tbody><tr><td>200</td><td>4.84</td><td>slam</td></tr><tr><td>500</td><td>8.45</td><td>slam</td></tr><tr><td>1000</td><td>12.53</td><td>slam</td></tr><tr><td>2000</td><td>18.31</td><td>slam</td></tr></tbody></table>
+<p class="caption">Table 5. Submerged-weight sweep at Tp 8 s, other inputs as the worked example.</p>
+<table><thead><tr><th>Refused input</th><th>Raised</th></tr></thead><tbody><tr><td>Tp of 0 s</td><td><code>ValueError</code></td></tr><tr><td>negative Tp</td><td><code>ValueError</code></td></tr><tr><td>snap DAF of 0</td><td><code>ValueError</code></td></tr><tr><td>negative slamming coefficient</td><td><code>ValueError</code></td></tr><tr><td>negative displaced volume</td><td><code>ValueError</code></td></tr><tr><td>no bottom area and no volume</td><td><code>ValueError</code></td></tr><tr><td>boolean Tp</td><td><code>TypeError</code></td></tr></tbody></table>
+<p class="caption">Table 6. Inputs the splash-zone function refuses after fix F2, with the exception class raised.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs (the API rounds Hs to 0.01 m).</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> When Cs + Cd = 0 or A = 0 the quadratic coefficient is zero and the function returned Hs = 0.00 m. The condition is then linear and the limit is −c / b; the synthetic case gives 304.15 m [S, T].</li>
+<li><b>F2, fixed.</b> Tp = 0 s raised ZeroDivisionError. A negative Tp, a zero or negative DAF, negative Cs, Cd, Ca, area or volume and non-finite values returned a limit for a non-physical input. These now raise ValueError (TypeError for a boolean), and a structure with neither area nor volume is refused [S, T].</li>
+<li><b>F3, open.</b> The module cites DNV-RP-H103 (2011) Sec 4 for the kinematics, the force terms and the snap criterion. This review did not consult that document, so these choices are not established against its clauses: the characteristic amplitude Hs / 2, Tp as the period, the lowering speed of 0.5 m/s and the snap margin of 1.30 [S].</li>
+<li><b>F4, open.</b> The returned Hs has no wave-steepness or breaking bound. The worked limit of 6.31 m at Tp 6 s and the inertia-only 304.154 m are formula outputs, not sea states. A steepness limit with a cited source is recommended [H].</li>
+<li><b>F5, open.</b> Not covered: <code>assess_lifts</code>, <code>compute_envelopes</code>, <code>compute_envelope_band</code>, <code>compute_operability</code>, RAO basis and artifact selection, provenance, result assembly, the workflow router and the renderer (Table 3).</li>
+<li>NOT_EVALUATED: dynamic lowering, resonance on a long wire, heave compensation, crane-tip motion, varying submergence, water entry of open frames, and any code acceptance check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 should be closed by checking each choice against the free DNV-RP-H103 text, with clause numbers and values only. A steepness bound for F4 should come from a cited source. F5 should be split into reports on the lift-utilisation and vessel-envelope steps; those steps call <code>vessel_suitability</code> and <code>operation_envelope</code>, which may need reports of their own first.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report on the closed-form splash-zone core (compute_splashzone_envelope, compute_splashzone_set): public inventory of the package, one synthetic structure worked by hand, a Tp sweep, a submerged-weight sweep and the combined vessel limit. Fix F1: with no slam or drag area the snap condition is linear and the function returned Hs 0.00 m; it now returns the linear root. Fix F2: a zero or negative Tp, a non-positive snap DAF and negative coefficients, areas or volumes now raise instead of dividing by zero or returning a limit for a non-physical input.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/installation/installation_pamphlet/__init__.py</code>; SHA-256: <code>577e443216b7a8dc281305e70b4dc389bd9602182eb2ad637acd197995b007b6</code></li><li><code>src/digitalmodel/installation/installation_pamphlet/calculations.py</code>; SHA-256: <code>cf221812a54a90c35c03fd7169c541f097d6e3f1b1767f7e1c278484712efcdc</code></li><li><code>src/digitalmodel/installation/installation_pamphlet/workflow.py</code>; SHA-256: <code>f7b9b2173927e6611de7cd925fa0b1898b8f7f23f17da70d8308770c01aef071</code></li><li><code>src/digitalmodel/installation/installation_pamphlet/render.py</code>; SHA-256: <code>d02bdc50926010042c1325a1e13f3de32ac436d06773f5654a52c96369e9154c</code></li><li><code>src/digitalmodel/installation/installation_pamphlet/risk_reference.py</code>; SHA-256: <code>adb9b383fbc9938f3bd633a4a92098623d38ee690583b5c2a20e1288f441351c</code></li><li><code>scripts/reports/build_installation_pamphlet_module_report.py</code>; SHA-256: <code>c2845d1cee89cfd021dd2b94d837c191be77d6aa83e560309e7f54b1d7dbb533</code></li><li><code>tests/reporting/test_installation_pamphlet_module_report.py</code>; SHA-256: <code>2602afa5160fee159ea5d8a843cab653813f4bd3a5712a0d0531d0126a6c5726</code></li><li><code>tests/installation/test_splashzone_closed_form.py</code>; SHA-256: <code>2905c85a1777b8cc01860b47d66f8e46c12342ad7a2a509beefc6b4f3854102f</code></li><li><code>tests/installation/test_installation_pamphlet.py</code>; SHA-256: <code>83332e27a1b300c9164da9d5865d937896d174f5c129d844add47bb79ec327df</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"combined_set": [{"bottom_area_m2": 10.0, "combined_hs_by_tp": {"10.0": 10.6, "12.0": 3.0, "14.0": 2.0, "16.0": 1.5, "6.0": 2.0, "8.0": 2.5}, "daf": 1.3, "gov_by_tp": {"10.0": "slam", "12.0": "slam", "14.0": "slam", "16.0": "slam", "6.0": "slam", "8.0": "slam"}, "hs_by_tp": {"10.0": 10.6, "12.0": 12.75, "14.0": 14.9, "16.0": 17.05, "6.0": 6.31, "8.0": 8.45}, "id": "SYN-1", "item": "SYN-1", "kind": "structure", "name": "synthetic box", "submerged_weight_kn": 500.0, "v_lowering_ms": 0.5}], "constants": {"seawater_density_kg_m3": 1025.0, "snap_daf": 1.3, "tp_grid_s": [6.0, 8.0, 10.0, 12.0, 14.0, 16.0], "v_lowering_ms": 0.5}, "envelope": {"bottom_area_m2": 10.0, "daf": 1.3, "gov_by_tp": {"10.0": "slam", "12.0": "slam", "14.0": "slam", "16.0": "slam", "6.0": "slam", "8.0": "slam"}, "hs_by_tp": {"10.0": 10.6, "12.0": 12.75, "14.0": 14.9, "16.0": 17.05, "6.0": 6.31, "8.0": 8.45}, "id": "SYN-1", "name": "synthetic box", "submerged_weight_kn": 500.0, "v_lowering_ms": 0.5}, "inputs": {"Ca": 1.0, "Cd": 2.0, "Cs": 3.0, "bottom_m2": 10.0, "submerged_weight_kn": 500.0, "sweep_weight_kn": [200.0, 500.0, 1000.0, 2000.0], "vessel_heavy_lift_hs_m": {"10.0": 12.0, "12.0": 3.0, "14.0": 2.0, "16.0": 1.5, "6.0": 2.0, "8.0": 2.5}, "volume_m3": 2.0, "worked_tp_s": 8.0}, "linear_case": {"bottom_area_m2": 0.0, "daf": 1.3, "gov_by_tp": {"8.0": "inertia"}, "hs_by_tp": {"8.0": 304.15}, "id": "SYN-1", "name": "synthetic box", "submerged_weight_kn": 500.0, "v_lowering_ms": 0.5}, "refusals": [{"case": "Tp of 0 s", "raised": "ValueError"}, {"case": "negative Tp", "raised": "ValueError"}, {"case": "snap DAF of 0", "raised": "ValueError"}, {"case": "negative slamming coefficient", "raised": "ValueError"}, {"case": "negative displaced volume", "raised": "ValueError"}, {"case": "no bottom area and no volume", "raised": "ValueError"}, {"case": "boolean Tp", "raised": "TypeError"}], "weight_sweep": [{"bottom_area_m2": 10.0, "daf": 1.3, "gov_by_tp": {"8.0": "slam"}, "hs_by_tp": {"8.0": 4.84}, "id": "SYN-1", "name": "synthetic box", "submerged_weight_kn": 200.0, "v_lowering_ms": 0.5}, {"bottom_area_m2": 10.0, "daf": 1.3, "gov_by_tp": {"8.0": "slam"}, "hs_by_tp": {"8.0": 8.45}, "id": "SYN-1", "name": "synthetic box", "submerged_weight_kn": 500.0, "v_lowering_ms": 0.5}, {"bottom_area_m2": 10.0, "daf": 1.3, "gov_by_tp": {"8.0": "slam"}, "hs_by_tp": {"8.0": 12.53}, "id": "SYN-1", "name": "synthetic box", "submerged_weight_kn": 1000.0, "v_lowering_ms": 0.5}, {"bottom_area_m2": 10.0, "daf": 1.3, "gov_by_tp": {"8.0": "slam"}, "hs_by_tp": {"8.0": 18.31}, "id": "SYN-1", "name": "synthetic box", "submerged_weight_kn": 2000.0, "v_lowering_ms": 0.5}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report on the closed-form splash-zone core (compute_splashzone_envelope, compute_splashzone_set): public inventory of the package, one synthetic structure worked by hand, a Tp sweep, a submerged-weight sweep and the combined vessel limit. Fix F1: with no slam or drag area the snap condition is linear and the function returned Hs 0.00 m; it now returns the linear root. Fix F2: a zero or negative Tp, a non-positive snap DAF and negative coefficients, areas or volumes now raise instead of dividing by zero or returning a limit for a non-physical input.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
