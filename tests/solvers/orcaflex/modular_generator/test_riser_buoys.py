@@ -495,3 +495,31 @@ def test_buoy_slam_and_friction_validated(example, field, value):
     data["riser"]["buoys"][0][field] = value
     with pytest.raises(ValidationError, match=field):
         ProjectInputSpec(**data)
+
+
+# Reference frame of the unit damping (#7296): optional, emitted after
+# Connection as in the native lumped buoy; omitted when not given.
+@pytest.mark.parametrize("frame", ("Fluid", "Earth"))
+def test_buoy_damping_frame_emitted_in_native_order(example, tmp_path, frame):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["damping_relative_to"] = frame
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_BUOYS)["6DBuoys"][0])
+    assert emitted["DampingRelativeTo"] == frame
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_damping_frame_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    assert "DampingRelativeTo" not in emitted
+
+
+@pytest.mark.parametrize("frame", ("fluid", "Vessel", ""))
+def test_buoy_damping_frame_validated(example, frame):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["damping_relative_to"] = frame
+    with pytest.raises(ValidationError, match="damping_relative_to"):
+        ProjectInputSpec(**data)

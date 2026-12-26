@@ -72,6 +72,8 @@ def test_arch_hydrodynamics_match_the_model(catalogue, row_id):
     assert hyd["slam_force_data_entry"] == buoy["LumpedBuoySlamForceDataEntry"]
     assert hyd["slam_force_data_exit"] == buoy["LumpedBuoySlamForceDataExit"]
     assert hyd["seabed_friction_coefficient"] == buoy["SeabedFrictionCoefficient"]
+    # Reference frame of the unit damping ("Fluid" in both A02 examples).
+    assert hyd["damping_relative_to"] == buoy["DampingRelativeTo"]
 
 
 @pytest.mark.parametrize("row_id", sorted(ROWS))

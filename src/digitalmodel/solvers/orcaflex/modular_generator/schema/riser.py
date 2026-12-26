@@ -573,8 +573,10 @@ class RiserBuoy(BaseModel):
         slam_force_data_entry: Optional ``LumpedBuoySlamForceDataEntry``.
         slam_force_data_exit: Optional ``LumpedBuoySlamForceDataExit``.
         seabed_friction_coefficient: Optional ``SeabedFrictionCoefficient``.
+        damping_relative_to: Optional ``DampingRelativeTo``, the frame of the
+            unit damping: ``"Earth"`` or ``"Fluid"``.
 
-    The moment, damping, slam and seabed friction fields are optional so that
+    The moment, damping, damping frame, slam and seabed friction fields are optional so that
     existing specs emit the same rows; a buoy that does not give them gets the
     OrcaFlex defaults for those data, which this generator does not state.
     """
@@ -614,6 +616,8 @@ class RiserBuoy(BaseModel):
         default=None, ge=0, description="Slam force data, exit")
     seabed_friction_coefficient: float | None = Field(
         default=None, ge=0, description="Seabed friction coefficient")
+    damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
+        default=None, description="Frame of the unit damping (DampingRelativeTo)")
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",
