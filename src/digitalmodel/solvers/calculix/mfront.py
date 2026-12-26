@@ -13,6 +13,7 @@ uniaxial tension check of an isotropic linear-hardening behaviour.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 from pathlib import Path
@@ -28,11 +29,29 @@ def is_mfront_available() -> bool:
 
 
 def ccx_loads_external_behaviours(ccx: str | Path) -> bool:
-    """True when the ccx binary references ``dlopen``, which ``Makefile_MFront`` adds.
+    """True when ccx can call ``dlopen``, which ``Makefile_MFront`` adds.
 
+    ``Makefile_MFront`` builds a thin ``ccx`` executable linked against
+    ``libccx_<version>_helfer.so``, and the loader call sits in that library.
+    So the executable is checked first, then each ``libccx*.so`` it names,
+    looked up in the ``LD_LIBRARY_PATH`` folders and then the executable's
+    own folder; a library that cannot be found counts as no loader.
     A plain ccx build has no dynamic loader call and cannot open an MFront library.
     """
-    return b"dlopen" in Path(ccx).read_bytes()
+    path = Path(ccx)
+    data = path.read_bytes()
+    if b"dlopen" in data:
+        return True
+    folders = [Path(p) for p in os.environ.get("LD_LIBRARY_PATH", "").split(":") if p]
+    folders.append(path.parent)
+    for name in set(re.findall(rb"libccx[\w.-]*?\.so[\w.]*", data)):
+        for folder in folders:
+            lib = folder / name.decode()
+            if lib.is_file():
+                if b"dlopen" in lib.read_bytes():
+                    return True
+                break  # the loader takes the first match
+    return False
 
 
 def mfront_material_name(library: str, function: str) -> str:

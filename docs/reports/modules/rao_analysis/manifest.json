@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "3d3f4529ddf73b5686cc159bd4e765103b75a46e1c1052a5ac05982401c34328",
+    "changes.json": "86672a52ffb5ac985602b86c85cf9ab23841936c4373c868202002e32edd06d5",
+    "index.html": "1b546bcde2fa07655070dc3bc628cad77508fc4f822217c773020347cc65d628",
+    "results.json": "dab2fb143795dbfaa00531b8507b6ae10d9dbd0ca486f2425ddecf7ec66e821f"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_rao_analysis_module_report.py": "ba391dda1d74c1b30fbae9b8507e9b13aa81db7a405548ffb0776b617b849d6d",
+    "src/digitalmodel/hydrodynamics/diffraction/long_wave_limits.py": "96b9d65d47ba5565ed856494fa68a46e3797fbae4c8a8677f24aee7d0f443a47",
+    "src/digitalmodel/hydrodynamics/rao_analysis/__init__.py": "2764c181ce4d165b96ddb196abbfda19d6d3ac59f675810102ef4e8900f5059d",
+    "src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py": "db7edb633635209e1c2a1f21402842ab28af34cbbf880e830ab8c7b56f5b3962",
+    "src/digitalmodel/hydrodynamics/rao_analysis/rao_checks.py": "bef5bc4241177ed30d6d5f15455a8c049441622de4668042f1658e3045bf6146",
+    "tests/hydrodynamics/rao_analysis/test_rao_review_7863.py": "a4e26a06dcf2d143bd1e2e5dc44d843c6695e35fd53fe486ca4aa69dbb113679",
+    "tests/reporting/test_rao_analysis_module_report.py": "6f92ed81b5c1445134b367683472b9fa27c3ec7d33ad7c0489b0c2b4b2a7a822"
+  }
+}

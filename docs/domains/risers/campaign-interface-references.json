@@ -641,6 +641,135 @@
       "consumer_evidence_ref": null,
       "status": "NOT_EVALUATED"
     },
+    "w5_hang_off": {
+      "source": "src/digitalmodel/drilling_riser/global_model/w5_channels.py",
+      "source_revision": "0f3aeeaaf2e68e20a0143d02836a0bd117a5ab55",
+      "symbols": [
+        "extract_hang_off",
+        "_hang_off_points",
+        "_stack_points",
+        "_top_load_series",
+        "hang_off_summary",
+        "RANGE",
+        "_range_graph",
+        "stats",
+        "extreme_rows",
+        "tm_hull_rows",
+        "LOAD_VARS",
+        "UNITS"
+      ],
+      "conditions": "Hang-off and running adapter only (w5_channels.extract_hang_off). document_fields.always and document_fields.added are present on statics and dynamics; time only on dynamics. stroke, ring, top_load and vessel hold a static value on statics and a stats map on dynamics. Point, statistics, extreme-row and range-graph layouts follow nested_interfaces.w5_drilling. Stack points and the Stack range graph only when with_lmrp is true; tm_hull only for stack, ufj and riser_bottom points on dynamics; te_above and tw_above only for stack connector points that have an above-point. No event_series, recoil, frame or Conductor range graph on this document.",
+      "document_fields": {
+        "always": [
+          "schema",
+          "riser_kind",
+          "mode",
+          "with_lmrp",
+          "running",
+          "analysis",
+          "units",
+          "points",
+          "range_graphs"
+        ],
+        "added": [
+          "stroke",
+          "ring",
+          "top_load",
+          "vessel",
+          "contents"
+        ],
+        "dynamics_only": [
+          "time"
+        ]
+      },
+      "fixed_points": {
+        "ufj": "InnerBarrel",
+        "riser_top": "Riser",
+        "riser_bottom": "Riser"
+      },
+      "point_fields": {
+        "static": [
+          "line",
+          "static"
+        ],
+        "dynamic": [
+          "line",
+          "stats",
+          "extremes"
+        ],
+        "dynamic_conditional": [
+          "tm_hull"
+        ]
+      },
+      "point_variable_units": {
+        "te": "kN",
+        "tw": "kN",
+        "mx": "kN.m",
+        "my": "kN.m",
+        "m": "kN.m",
+        "sx": "kN",
+        "sy": "kN",
+        "pi": "kPa",
+        "po": "kPa",
+        "ez_angle_deg": "deg",
+        "te_above": "kN (assumed from the effective tension variable; not declared in UNITS)",
+        "tw_above": "kN (assumed from the wall tension variable; not declared in UNITS)"
+      },
+      "range_graph_lines": {
+        "always": [
+          "InnerBarrel",
+          "Riser"
+        ],
+        "with_lmrp_only": [
+          "Stack"
+        ]
+      },
+      "range_variable_units": {
+        "te": "kN",
+        "tw": "kN",
+        "m": "kN.m",
+        "vm": "kPa"
+      },
+      "state_units": {
+        "stroke": "m",
+        "ring": {
+          "x": "m (assumed; not declared in UNITS)",
+          "y": "m (assumed; not declared in UNITS)",
+          "z": "m (assumed; not declared in UNITS)",
+          "yaw_deg": "deg (assumed from the key suffix; not declared in UNITS)"
+        },
+        "top_load": {
+          "total": "kN (assumed; hang_off_summary multiplies the same sum by 1000.0 to report newtons; not declared in UNITS)",
+          "ufj": "kN (assumed; hang_off_summary multiplies the same sum by 1000.0 to report newtons; not declared in UNITS)",
+          "spring": "kN (assumed; hang_off_summary multiplies the same sum by 1000.0 to report newtons; not declared in UNITS)"
+        },
+        "vessel": {
+          "x": "m (assumed; not declared in UNITS)",
+          "y": "m (assumed; not declared in UNITS)"
+        }
+      },
+      "state_wrappers": {
+        "statics": "static value",
+        "dynamics": "stats map (see w5_drilling.stats_units)"
+      },
+      "time_units": {
+        "start_s": "s",
+        "end_s": "s",
+        "samples": "count",
+        "dt_s": "s"
+      },
+      "contents_units": {
+        "density_kg_m3": "kg/m3",
+        "pressure_ref_z_m": "m"
+      },
+      "undeclared_in_UNITS": [
+        "te_above",
+        "tw_above"
+      ],
+      "limitations": "Point and line names are runtime data, not public evidence references. Units follow the producer declaration, the variable name or the summary conversion; solver unit settings and consumer conversions are unverified. top_load is the vertical load on the vessel, positive down, as the producer states; ufj is the upper flex-joint reaction and spring is zero unless mode is soft. Statistics and extremes describe the simulated window only; they are not design extremes, hang-off limits or acceptance results.",
+      "consumer_evidence_ref": null,
+      "status": "NOT_EVALUATED"
+    },
     "worked_example": {
       "inputs": [
         "modes[].period_s",

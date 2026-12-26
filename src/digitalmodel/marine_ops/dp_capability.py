@@ -48,6 +48,8 @@ from itertools import product
 import numpy as np
 from scipy.optimize import linprog
 
+from digitalmodel.common import validate
+
 __all__ = [
     "CapabilityPoint",
     "Thruster",
@@ -79,20 +81,20 @@ class Thruster:
     redundancy_group: str | None = None
 
     def __post_init__(self) -> None:
-        for name in ("x_m", "y_m", "max_thrust_kN", "direction_deg", "reverse_fraction"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not math.isfinite(value):
-                raise ValueError(f"{self.name}: {name} must be finite")
-        if self.max_thrust_kN <= 0.0:
-            raise ValueError(f"{self.name}: max_thrust_kN must be > 0")
-        if not 0.0 <= self.reverse_fraction <= 1.0:
-            raise ValueError(f"{self.name}: reverse_fraction must be in [0, 1]")
+        # Booleans, NumPy booleans, masked values, NaN, None, time values,
+        # complex values and text are refused by ``validate`` (#7071 read).
+        for name in ("x_m", "y_m", "direction_deg"):
+            validate.finite(f"{self.name}: {name}", getattr(self, name))
+        validate.positive(f"{self.name}: max_thrust_kN", self.max_thrust_kN)
+        validate.in_range(f"{self.name}: reverse_fraction", self.reverse_fraction, 0.0, 1.0)
+        if not isinstance(self.azimuth, (bool, np.bool_)):
+            raise TypeError(f"{self.name}: azimuth must be a boolean, got {self.azimuth!r}")
         if self.forbidden_zones_deg and not self.azimuth:
             raise ValueError(f"{self.name}: forbidden zones apply to azimuth thrusters only")
         for zone in self.forbidden_zones_deg:
             start, end = zone
-            if not (math.isfinite(start) and math.isfinite(end)):
-                raise ValueError(f"{self.name}: forbidden zone bounds must be finite")
+            validate.finite(f"{self.name}: forbidden zone start", start)
+            validate.finite(f"{self.name}: forbidden zone end", end)
             if not 0.0 < (end - start) % 360.0 < 360.0:
                 raise ValueError(f"{self.name}: forbidden zone {zone} has no width")
 
@@ -167,11 +169,11 @@ def _load(fn: Load | None, heading: float) -> np.ndarray:
     return value
 
 
-def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] | None],
-           fixed: np.ndarray, scaled: np.ndarray, n_sides: int, pin_level: bool = False):
-    """One LP. Variables: (fx_i, fy_i) per thruster, then q. Maximise q.
+def _program(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] | None],
+             fixed: np.ndarray, scaled: np.ndarray, n_sides: int, pin_level: bool = False):
+    """Constraints (a_ub, b_ub, a_eq, b_eq, bounds) over (fx_i, fy_i) per thruster, then q.
 
-    ``pin_level`` fixes q = 0: a feasibility check of the fixed load alone.
+    ``pin_level`` fixes q = 0: the fixed load alone.
     """
     n = len(thrusters)
     nv = 2 * n + 1
@@ -222,9 +224,16 @@ def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] |
     b_eq = np.zeros(a_eq.shape[0])
     b_eq[:3] = -fixed
     bounds.append((0.0, 0.0) if pin_level else (0.0, None))
-    cost = np.zeros(nv)
+    return np.array(a_ub).reshape(-1, nv), np.array(b_ub), a_eq, b_eq, bounds
+
+
+def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] | None],
+           fixed: np.ndarray, scaled: np.ndarray, n_sides: int, pin_level: bool = False):
+    """One LP over ``_program``: maximise q."""
+    a_ub, b_ub, a_eq, b_eq, bounds = _program(thrusters, wedges, fixed, scaled, n_sides, pin_level)
+    cost = np.zeros(a_eq.shape[1])
     cost[-1] = -1.0
-    return linprog(cost, A_ub=np.array(a_ub) if a_ub else None, b_ub=b_ub or None,
+    return linprog(cost, A_ub=a_ub if len(b_ub) else None, b_ub=b_ub if len(b_ub) else None,
                    A_eq=a_eq, b_eq=b_eq, bounds=bounds, method="highs")
 
 

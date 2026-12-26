@@ -1,0 +1,1 @@
+- Shared provenance helper `verify_retained_package` refuses a replay package whose pinned sources are not retained byte-for-byte or whose emitted references, such as a check-receipt ID, do not resolve in the package (#2126).

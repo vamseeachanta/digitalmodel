@@ -1,0 +1,1 @@
+- Modular generator riser lines accept `math.inf` as an end bending stiffness and write it as OrcaFlex `Infinity`, matching the Arch ends of the public Orcina A02 Steep S umbilical (#7296).

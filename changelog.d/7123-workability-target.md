@@ -1,0 +1,1 @@
+- `weather_window.workflow.assess_weather_window` refuses a boolean, text or non-real `required_workability_pct`; `True` was read as a 1 % target and could pass the screen (#7123).
