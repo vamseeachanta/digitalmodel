@@ -16,6 +16,9 @@ Before launch the job folder's ``receipt.json`` is replaced by a provisional
 (``os.replace``), so a queue that dies mid-run never leaves an earlier run's
 ``completed`` receipt beside partial output. A deck that cannot be read at
 launch time is a failed receipt (``deck_unreadable``), never a crash.
+With ``approved_launch_packets`` (deck file name to the packet from
+``launch_packets()``, C1 #7049), each launch is refused unless its deck,
+executable and argv match its packet (``failure_kind: launch_packet``).
 """
 
 from __future__ import annotations
@@ -34,11 +37,13 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Callable, Optional
 
 from digitalmodel.ansys.runner import (
     ANSYSRunConfig, ANSYSRunner, ANSYSRunResult, ANSYSRunStatus,
 )
+from digitalmodel.solvers.launch_packet import LaunchPacket
 
 # FlexNet ``lmstat -f <feature>`` summary line; layout taken from public FlexNet
 # Publisher output (not a vendor reference) and matched by a capture of a real
@@ -119,7 +124,7 @@ class MapdlQueue:
                  lmstat: Callable[[str], str] = default_lmstat,
                  run_job: Optional[RunJob] = None, executable_path=None,
                  cores=4, wall_time_seconds=7200.0, poll_seconds=30.0,
-                 max_idle_checks=120, max_jobs=1) -> None:
+                 max_idle_checks=120, max_jobs=1, approved_launch_packets=None) -> None:
         if not isinstance(feature, str) or not _FEATURE.fullmatch(feature):
             raise ValueError("feature must be a licence feature name")
         if not isinstance(machine_role, str) or not machine_role.strip():
@@ -139,14 +144,48 @@ class MapdlQueue:
         self.max_jobs = _positive("max_jobs", max_jobs, integral=True)
         self.executable_path = executable_path
         self.run_job = run_job or self._run_mapdl
+        self.packets = self._approved(approved_launch_packets, run_job)
 
-    def _run_mapdl(self, deck, job_dir, cores, wall_time_s) -> ANSYSRunResult:
-        config = ANSYSRunConfig(
+    def _approved(self, packets, run_job) -> Optional[dict]:
+        """One packet per deck, keyed by unique deck file name; None when not given."""
+        if packets is None:
+            return None
+        if not isinstance(packets, Mapping):
+            raise TypeError("approved_launch_packets must map deck file name to packet")
+        if run_job is not None:
+            raise ValueError("approved_launch_packets cannot bind a custom run_job")
+        names = [deck.name for deck in self.decks]
+        if len(set(names)) != len(names):
+            raise ValueError("approved_launch_packets need unique deck file names")
+        missing = sorted(set(names) - set(packets))
+        if missing:
+            raise ValueError(f"no approved launch packet for: {', '.join(missing)}")
+        return {name: packets[name] if isinstance(packets[name], LaunchPacket)
+                else LaunchPacket.from_dict(packets[name]) for name in names}
+
+    def _config(self, job_dir, cores, wall_time_s, packet=None) -> ANSYSRunConfig:
+        return ANSYSRunConfig(
             output_dir=job_dir, timeout_seconds=wall_time_s,
             executable_path=Path(self.executable_path) if self.executable_path else None,
             extra_args=["-np", str(cores)], require_known_release=True,
+            approved_launch_packet=packet,
         )
-        return ANSYSRunner(config).run(deck)
+
+    def _job_dir(self, index, deck) -> Path:
+        return self.output_dir / f"{index:03d}-{deck.stem}"
+
+    def launch_packets(self) -> dict[str, LaunchPacket]:
+        """Packet each deck would launch with, keyed by deck file name, for approval."""
+        packets = {}
+        for index, deck in enumerate(self.decks):
+            runner = ANSYSRunner(self._config(self._job_dir(index, deck), self.cores, self.wall))
+            runner.prepare(deck)
+            packets[deck.name] = runner.launch_packet()
+        return packets
+
+    def _run_mapdl(self, deck, job_dir, cores, wall_time_s) -> ANSYSRunResult:
+        packet = None if self.packets is None else self.packets[deck.name]
+        return ANSYSRunner(self._config(job_dir, cores, wall_time_s, packet)).run(deck)
 
     def _seat_check(self) -> dict:
         try:
@@ -203,7 +242,7 @@ class MapdlQueue:
 
     def _prepare(self, index, deck, seat):
         """Job folder, deck digest and provisional receipt; or a failed receipt."""
-        job_dir = self.output_dir / f"{index:03d}-{deck.stem}"
+        job_dir = self._job_dir(index, deck)
         job = dict(deck=deck, job_dir=job_dir, seat=seat, sha=None, started=_utc())
         try:
             job_dir.mkdir(parents=True, exist_ok=True)

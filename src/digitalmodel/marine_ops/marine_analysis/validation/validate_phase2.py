@@ -245,13 +245,14 @@ class Phase2Validator:
             # Current forces
             current_speed = 1.5  # m/s
             water_density = 1025  # kg/m³
-            frontal_area_current = 1320  # m²
-            lateral_area_current = 7260  # m²
+            draft = 22.0  # m
+            # Oh, Ham & Ku (2020), Eq. 7. LOA approximates L_BP for this case.
+            current_area = loa * draft  # m² for both surge and sway
 
             q_current = 0.5 * water_density * current_speed**2
-            Fx_current = q_current * frontal_area_current * CXc / 1000
-            Fy_current = q_current * lateral_area_current * CYc / 1000
-            Mz_current = q_current * lateral_area_current * loa * CMc / 1000
+            Fx_current = q_current * current_area * CXc / 1000
+            Fy_current = q_current * current_area * CYc / 1000
+            Mz_current = q_current * current_area * loa * CMc / 1000
 
             ocimf_ref['current']['Fx'].append(Fx_current)
             ocimf_ref['current']['Fy'].append(Fy_current)

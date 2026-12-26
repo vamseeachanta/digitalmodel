@@ -1,0 +1,1 @@
+- The input-database register counts the solver-neutral case-spec examples `data/case_spec_examples/` (2 examples, Analysis inputs, register revision 15) and resolves the source id of every cited value in `sources.yml` (#7287).

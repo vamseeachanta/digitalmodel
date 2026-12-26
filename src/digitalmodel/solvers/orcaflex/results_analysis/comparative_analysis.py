@@ -18,7 +18,12 @@ import logging
 from dataclasses import dataclass
 from enum import Enum
 import itertools
+import math
 from datetime import datetime
+from decimal import Decimal
+
+from digitalmodel.common.validate import finite
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +43,22 @@ class TestType(Enum):
 
 PREFERENCES = ("higher", "lower")
 NO_DIRECTION = "not evaluated: direction of preference not given"
-NO_PERCENTAGE = "percentage not evaluated: the reference mean is zero"
+NO_PERCENTAGE = (
+    "percentage not evaluated: the reference mean is zero or a mean is not finite"
+)
 MIN_CORRELATION_PAIRS = 3
+
+# Equivalence band of the benchmark comparison. percent_difference is already a
+# relative error in percent, (current - reference) / |reference| x 100, so the
+# band is its residual from zero: |percent - 0| < 5 %. The comparator stays
+# strict as before (#8425); a value within rel_tol 1e-9 of 5 % is on the edge.
+EQUIVALENCE_PERCENT = 5.0
+EQUIVALENCE_CRITERION = Criterion(
+    "absolute_residual", "<", "%",
+    Quantity("5", "%"),
+    "comparative analysis equivalence band (module constant; not from a standard)",
+)
+_ZERO_PERCENT = Quantity("0", "%")
 
 
 @dataclass
@@ -87,11 +106,29 @@ def cohens_d(sample_1: np.ndarray, sample_2: np.ndarray) -> Optional[float]:
 
 def percent_difference(mean_difference: float, reference_mean: float) -> Optional[float]:
     """Difference as a percentage of ``|reference_mean|``, so its sign is the
-    sign of the difference. None when the reference mean is zero (#4958).
+    sign of the difference. None when the reference mean is zero (#4958) or
+    the result is not finite, such as a mean of data holding inf (#8425).
     """
     if reference_mean == 0:
         return None
-    return float(mean_difference / abs(reference_mean) * 100)
+    percent = float(mean_difference / abs(reference_mean) * 100)
+    return percent if math.isfinite(percent) else None
+
+
+def equivalence_band(percent_diff: float) -> str:
+    """Position of a percentage against EQUIVALENCE_CRITERION.
+
+    Accepts a finite real percentage (``validate.finite``); NaN, inf, booleans,
+    None, complex, text and dates are refused. Returns 'inside' for
+    |percent| < 5 %, 'edge' when |percent| is within rel_tol 1e-9 of 5 %, and
+    'outside' above it.
+    """
+    percent = finite("percent_diff", percent_diff)
+    result = EQUIVALENCE_CRITERION.evaluate(
+        Quantity(Decimal(repr(percent)), "%"), _ZERO_PERCENT)
+    if math.isclose(float(result.metric), EQUIVALENCE_PERCENT, rel_tol=1e-9):
+        return "edge"
+    return "inside" if result.status == "PASS" else "outside"
 
 
 def holm_adjust(p_values: List[float]) -> List[float]:
@@ -737,16 +774,15 @@ class ComparativeAnalysisService:
             up, down = "better", "worse"
         else:
             up, down = "worse", "better"
-        if abs(percent_diff) < 5 and es < 0.2:
+        band = equivalence_band(percent_diff)
+        if band == "inside" and es < 0.2:
             return "equivalent"
         elif percent_diff > 10 and es > 0.5:
             return f"significantly_{up}"
         elif percent_diff < -10 and es > 0.5:
             return f"significantly_{down}"
-        elif percent_diff > 5:
-            return up
-        elif percent_diff < -5:
-            return down
+        elif band == "outside":
+            return up if percent_diff > 0 else down
         else:
             return "similar"
     
@@ -913,7 +949,7 @@ class ComparativeAnalysisService:
         if percent_diff is None:
             return f"Statistically different from benchmark; {NO_PERCENTAGE}"
         
-        if abs(percent_diff) < 5:
+        if equivalence_band(percent_diff) == "inside":
             return "Minor difference from benchmark (within 5%)"
         
         higher = percent_diff > 0
@@ -950,7 +986,7 @@ class ComparativeAnalysisService:
             
             if is_significant and percent_diff is None:
                 no_percentage.append(metric)
-            elif is_significant and abs(percent_diff) > 5:
+            elif is_significant and equivalence_band(percent_diff) == "outside":
                 if preference is None:
                     no_direction.append(metric)
                 elif (percent_diff > 0) == (preference == "higher"):
