@@ -148,3 +148,32 @@ def test_link_schema_keeps_linear_links_and_checks_tables():
         _link(link_type="spring_damper", length_tension=[[2, 1], [1, 3]])
     with pytest.raises(ValueError, match="two or more"):
         _link(link_type="spring_damper", length_tension=[[0, 1]])
+
+
+# Case wave and current. Source: B01 03_environment.yml, wave train 'Wave 1'
+# (Dean stream, height 1.5 m, period 8 s, direction 180 deg) and RefCurrentSpeed 0.
+
+
+def test_case_wave_train_is_written():
+    env = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=_bridge())["environment"]
+    assert env["waves"]["trains"] == [{"name": "Wave 1", "type": "dean_stream", "height": 1.5,
+                                       "period": 8.0, "direction": 180.0}]
+    assert env["current"] == {"speed": 0.0, "direction": 0}
+
+
+def test_matrix_wave_height_reaches_the_generated_model(tmp_path):
+    case = drs.expand_matrix(ROW, water_depths_m=[1020.0], mud_densities_kg_m3=[1500.0],
+                             wave_heights_m=[4.0])[0]
+    data = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    env = yaml.safe_load((tmp_path / "includes" / "03_environment.yml").read_text())["Environment"]
+    train = env["WaveTrains"][0]
+    assert train["WaveType"] == "Dean stream"
+    assert (train["WaveHeight"], train["WavePeriod"], train["WaveDirection"]) == (4.0, 8.0, 180.0)
+
+
+def test_a_current_the_case_cannot_place_is_refused():
+    case = drs.base_case_spec(ROW)
+    case["environment"]["current"]["reference_speed_m_per_s"] = 0.5
+    with pytest.raises(ValueError, match="current direction and profile"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
