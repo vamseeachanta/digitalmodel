@@ -6,6 +6,11 @@ the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
 input whose category was not evaluated was dropped) and two open findings.
 
+Revision B reviews `lng_terminal_cost` on a synthetic reference class of
+ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the
+overrun quantiles are checked by hand. It records one fixed defect (F5: the
+reference-class loader read NaN and non-positive numbers as given).
+
 Rebuild from the repository root:
 
 ```sh
