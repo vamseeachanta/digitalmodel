@@ -1,1 +1,1 @@
-- `fatigue_margin_screen` and `rainflow_miner_damage`: Goodman, Gerber and Soderberg factors of safety with Basquin life, and ASTM E1049 rainflow with Palmgren-Miner damage (#8062).
+- `structural.fatigue.margin_screen.fatigue_margin_screen` gives the Goodman, Gerber and Soderberg factors of safety, the governing criterion, the Langer yield factor and the Basquin life of an unwelded part at one stress state, from the caller's material properties and Marin factors (#8062).
