@@ -11,6 +11,7 @@ gives a nonzero exit status and, for hydro, writes no coefficients.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import math
 import subprocess
 import sys
@@ -108,6 +109,15 @@ def test_hydro_reads_the_given_values_not_sample_data(monkeypatch, tmp_path, no_
     assert len(list(out.glob("added_mass_omega_*.csv"))) == 2
 
 
+@pytest.mark.parametrize("omega", [True, False, "NaN", "inf"])
+def test_hydro_no_numeric_frequency_fails(monkeypatch, tmp_path, no_charts, omega):
+    monkeypatch.chdir(tmp_path)
+    src = _hydro_book(tmp_path / "book.xlsx", [[omega] + [1] * 12])
+    out = tmp_path / "out"
+    assert _extract_hydro(src, out) == 1
+    assert not (out / "frequencies.csv").exists()
+
+
 def test_hydro_module_main_no_sample_needs_excel():
     assert extract_hydro.main(["--no-sample"]) == 2
 
@@ -190,6 +200,13 @@ def test_mooring_complete_workbook_passes(tmp_path):
     assert chain["ea_kn"].tolist() == [600000.0]
     assert len(pd.read_csv(out / "wire_properties.csv")) == 1
     assert len(pd.read_csv(out / "line_properties.csv")) == 1
+
+
+@pytest.mark.parametrize("count", [True, "1", 1.5])
+def test_mooring_requires_integer_counts(monkeypatch, tmp_path, count):
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW])
+    monkeypatch.setattr(extract_mooring, "extract_chain_database", lambda *_: count)
+    assert _extract_mooring(src, tmp_path / "out") == 1
 
 
 def test_mooring_chain_sheet_only_fails(tmp_path, capsys):
@@ -373,6 +390,28 @@ def test_wire_header_and_bool_flag_only_gives_0(tmp_path):
     assert extract_mooring.extract_wire_database(src, str(csv), strict=True) == 0
 
 
+@pytest.mark.parametrize("sheet", [WIRE_SHEET, LINE_SHEET])
+def test_mooring_flags_with_blanks_and_numbers(tmp_path, sheet):
+    src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW])
+    wb = openpyxl.load_workbook(src)
+    ws = wb[sheet]
+    ws.delete_rows(2, 2)
+    ws.append(["Checked", True])
+    ws.append(["Approved", False])
+    ws.append(["Note"])
+    wb.save(src)
+    out = tmp_path / "out"
+    assert _extract_mooring(src, out) == 1
+
+    # Excel flags and the numbers 0 and 1 compare equal in Python.
+    ws.append(["A", 0])
+    ws.append(["B", 1])
+    wb.save(src)
+    assert _extract_mooring(src, out) == 0
+    csv = "wire_properties.csv" if sheet == WIRE_SHEET else "line_properties.csv"
+    assert pd.read_csv(out / csv).iloc[:, 0].tolist() == ["A", "B"]
+
+
 def test_mooring_wire_date_stamp_only_exits_1(tmp_path, capsys):
     src = _mooring_book(tmp_path / "book.xlsx", [CHAIN_ROW])
     wb = openpyxl.load_workbook(src)
@@ -391,7 +430,7 @@ def test_mooring_wire_date_stamp_only_exits_1(tmp_path, capsys):
     (float("nan"), False), (None, False), (pd.NA, False), (pd.NaT, False),
     (True, False), (np.bool_(False), False),
     (pd.Timestamp("2026-01-05"), False), (dt.date(2026, 1, 5), False),
-    (dt.time(9, 30), False), (pd.Timedelta(0), False),
+    (dt.time(9, 30), False), (pd.Timedelta(0), False), (np.timedelta64(0), False),
     ("", False), ("  ", False), ("mm", False), ("nan", False), (1 + 2j, False),
 ])
 def test_holds_number_cells(value, expected):
@@ -464,6 +503,33 @@ def test_module_passed_needs_a_real_verdict(fast_validator, passed, stats, expec
     assert fast_validator._module_passed(results, fast_validator.OCIMF_GOVERNING) is expected
 
 
+@pytest.mark.parametrize("error", [
+    True, np.False_, -1, math.inf, 1e200, np.timedelta64(0), np.array([0, 1]),
+])
+def test_module_rejects_invalid_max_error(fast_validator, error):
+    results = {"passed": True, "statistics": {"max_error": error}}
+    assert not fast_validator._module_passed(results, fast_validator.OCIMF_GOVERNING)
+
+
+@pytest.mark.parametrize("key, limit", [(None, 1.0), ("added_mass", 5.0), ("damping", 5.0)])
+def test_suite_checks_error_limits_even_with_true_verdict(fast_validator, tmp_path, key, limit):
+    validator = fast_validator.Phase2Validator(output_dir=str(tmp_path))
+    validator.ocimf_results = {"passed": True, "statistics": {"max_error": 0.0}}
+    validator.hydro_results = {"passed": True, "statistics": {
+        "added_mass": {"max_error": 0.0}, "damping": {"max_error": 0.0}}}
+    stats = (validator.hydro_results["statistics"][key] if key
+             else validator.ocimf_results["statistics"])
+    stats["max_error"] = limit
+    assert validator.suite_passed()
+    stats["max_error"] = limit + 0.00004
+    assert not validator.suite_passed()
+    assert "PASSED" not in fast_validator._module_badge(
+        validator.hydro_results if key else validator.ocimf_results,
+        fast_validator.HYDRO_GOVERNING if key else fast_validator.OCIMF_GOVERNING)
+    summary = validator.export_json_summary()
+    assert json.loads(summary.read_text())["hydro" if key else "ocimf"]["passed"] is False
+
+
 def test_module_passed_missing_key_and_hydro_nesting(fast_validator):
     assert fast_validator._module_passed({}, fast_validator.OCIMF_GOVERNING) is False
     hydro = {"passed": True, "statistics": HYDRO_STATS}
@@ -479,7 +545,7 @@ def test_module_passed_missing_key_and_hydro_nesting(fast_validator):
 @pytest.mark.parametrize("code, expected", [
     (0, 0), (np.int64(0), 0), (np.int32(0), 0),
     (1, 1), (np.int64(1), 1), (2, 1),
-    (None, 1), (False, 1), (0.0, 1), (math.nan, 1),
+    (None, 1), (False, 1), (0.0, 1), (math.nan, 1), (np.timedelta64(0), 1),
 ])
 def test_status_is_zero_only_for_integer_zero(code, expected):
     assert cli._status(code) == expected

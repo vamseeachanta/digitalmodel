@@ -24,13 +24,18 @@ import pandas as pd
 
 def _holds_number(value) -> bool:
     """A real number or numeric text; a boolean, date or time is not a number."""
-    if isinstance(value, (bool, np.bool_)):
+    if isinstance(value, (bool, np.bool_, np.timedelta64)):
         return False
     if isinstance(value, numbers.Real):
         return not pd.isna(value)
     if isinstance(value, str):
         return pd.notna(pd.to_numeric(value.strip() or None, errors='coerce'))
     return False
+
+
+def _component_cell(value):
+    """Keep Excel flags distinct from 0 and 1 before pandas infers column types."""
+    return str(value) if isinstance(value, bool) else value
 
 
 def _component_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -163,6 +168,7 @@ def extract_wire_database(excel_path: str, output_csv: str,
             excel_path,
             sheet_name='Mooring Wire Data (2)',
             header=header_row,
+            converters={i: _component_cell for i in range(min(3, len(df.columns)))},
             engine='openpyxl'
         )
 
@@ -238,6 +244,7 @@ def extract_line_database(excel_path: str, output_csv: str,
             excel_path,
             sheet_name='Mooring Line Data',
             header=header_row,
+            converters={i: _component_cell for i in range(min(3, len(df.columns)))},
             engine='openpyxl'
         )
 
@@ -301,7 +308,11 @@ def main(excel_path="_temp/marine_analysis_data.xlsm",
     failures = []
     for label, csv_name, extract in extractors:
         try:
-            count = int(extract(excel_path, output_dir / csv_name))
+            count = extract(excel_path, output_dir / csv_name)
+            if (not isinstance(count, numbers.Integral)
+                    or isinstance(count, (bool, np.timedelta64))):
+                raise ValueError("expected an integer component count")
+            count = int(count)
         except Exception as e:
             print(f"[ERROR] {label}: {e}")
             failures.append(f"{label}: {e}")

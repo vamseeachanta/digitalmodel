@@ -97,6 +97,8 @@ class HydrodynamicCoefficientExtractor:
             # Parse data (expecting 84 rows x 12 cols)
             data = []
             for row in ws.iter_rows(min_row=2, values_only=True):  # Skip header
+                if self.strict and isinstance(row[0], bool):
+                    continue  # float(True) would invent a frequency of 1 rad/s.
                 if row[0] is not None:  # Check if row has data
                     data.append(row)
 
@@ -195,6 +197,8 @@ class HydrodynamicCoefficientExtractor:
         for idx, row in df.iterrows():
             try:
                 omega = float(row[0])
+                if self.strict and not np.isfinite(omega):
+                    continue
                 self.frequencies.append(omega)
 
                 # Extract added mass matrix (simplified: diagonal only from cols 1-6)

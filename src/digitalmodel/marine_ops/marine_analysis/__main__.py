@@ -22,6 +22,7 @@ Examples:
 
 import sys
 import argparse
+import operator
 import numbers
 from pathlib import Path
 
@@ -37,8 +38,12 @@ def _profile(args):
 
 def _status(code):
     """0 only for an explicit integer 0 (NumPy integers too); anything else is 1."""
-    return 0 if isinstance(code, numbers.Integral) and not isinstance(code, bool) \
-        and code == 0 else 1
+    if isinstance(code, bool) or not isinstance(code, numbers.Integral):
+        return 1
+    try:
+        return 0 if operator.index(code) == 0 else 1
+    except TypeError:  # NumPy durations register as Integral but lack an integer index.
+        return 1
 
 
 def _extract(args):

@@ -33,7 +33,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from typing import Dict, List, Tuple, Optional
+from numbers import Real
+from typing import Dict, Tuple, Optional
 import json
 import time
 from datetime import datetime
@@ -77,7 +78,8 @@ def _stat(results: Dict, *keys: str) -> Optional[float]:
 
 
 def _missing(value) -> bool:
-    return value is None or bool(np.isnan(value))
+    return (not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64))
+            or not 0 <= value < np.inf)
 
 
 def _pct(value, digits: int, limit: Optional[float] = None) -> str:
@@ -101,33 +103,32 @@ def _verdict_td(value, tolerance: float) -> str:
     return '<td class="metric-bad">❌ Fail</td>'
 
 
-OCIMF_GOVERNING = [("max_error",)]
-HYDRO_GOVERNING = [("added_mass", "max_error"), ("damping", "max_error")]
+OCIMF_LIMIT = 1.0  # percent
+HYDRO_LIMIT = 5.0  # percent
+OCIMF_GOVERNING = {("max_error",): OCIMF_LIMIT}
+HYDRO_GOVERNING = {("added_mass", "max_error"): HYDRO_LIMIT,
+                   ("damping", "max_error"): HYDRO_LIMIT}
 
 
-def _module_passed(results: Dict, governing: List[Tuple[str, ...]]) -> bool:
-    """True only for a real boolean ``passed`` (Python or NumPy) with every
-    governing statistic present: the rule the dashboard badge uses for PASSED."""
+def _module_passed(results: Dict, governing: Dict[Tuple[str, ...], float]) -> bool:
+    """Require a boolean pass and a valid maximum error within each limit."""
     passed = results.get('passed')
     if not isinstance(passed, (bool, np.bool_)) or not passed:
         return False
-    for keys in governing:
+    for keys, limit in governing.items():
         value = _stat(results, *keys)
-        try:
-            if _missing(value):
-                return False
-        except TypeError:  # not a number
+        if _missing(value) or not within_limit(value, limit):
             return False
     return True
 
 
-def _module_badge(results: Dict, governing: List[Tuple[str, ...]]) -> str:
+def _module_badge(results: Dict, governing: Dict[Tuple[str, ...], float]) -> str:
     """Module badge; a missing governing statistic withholds PASSED (#5438)."""
-    if 'passed' not in results or (results['passed'] and any(
+    if not isinstance(results.get('passed'), (bool, np.bool_)) or (results['passed'] and any(
         _missing(_stat(results, *keys)) for keys in governing
     )):
         icon, css, text = '⚠️', 'status-fail', 'NOT EVALUATED'
-    elif results.get('passed', False):
+    elif _module_passed(results, governing):
         icon, css, text = '✅', 'status-pass', 'PASSED'
     else:
         icon, css, text = '❌', 'status-fail', 'FAILED'
@@ -437,7 +438,7 @@ class Phase2Validator:
             }
 
             # Check tolerance (±1%)
-            tolerance = 1.0  # percent
+            tolerance = OCIMF_LIMIT
             if not within_limit(results['statistics']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Max error {results['statistics']['max_error']:.2f}% exceeds {tolerance}% tolerance")
@@ -538,7 +539,7 @@ class Phase2Validator:
             }
 
             # Check tolerance (±5%)
-            tolerance = 5.0
+            tolerance = HYDRO_LIMIT
             if not within_limit(results['statistics']['added_mass']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Added mass max error {results['statistics']['added_mass']['max_error']:.2f}% exceeds {tolerance}%")
@@ -1250,12 +1251,12 @@ class Phase2Validator:
         summary = {
             'timestamp': datetime.now().isoformat(),
             'ocimf': {
-                'passed': self.ocimf_results.get('passed', False),
+                'passed': _module_passed(self.ocimf_results, OCIMF_GOVERNING),
                 'statistics': self.ocimf_results.get('statistics', {}),
                 'errors': self.ocimf_results.get('errors', [])
             },
             'hydro': {
-                'passed': self.hydro_results.get('passed', False),
+                'passed': _module_passed(self.hydro_results, HYDRO_GOVERNING),
                 'statistics': self.hydro_results.get('statistics', {}),
                 'errors': self.hydro_results.get('errors', [])
             },
