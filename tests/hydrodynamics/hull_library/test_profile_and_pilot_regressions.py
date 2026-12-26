@@ -67,6 +67,8 @@ def test_convergence_reversed_grid():
 def test_no_heading_broadcast():
     with pytest.raises(ValueError, match="response"):
         pilot.database_entry(dict(geometry_sha256="0"*64, solver_version="test",
+                                  case=dict(case_id="box", form="box", length_m=100, beam_m=20, draft_m=5),
+                                  input_sha256="a"*64, panel_count=100,
                                   omega_rad_s=[.5, .75, 1], heading_deg=[0, 180],
                                   rao_real=np.zeros((3, 2, 6)), rao_imag=np.full((3, 1, 6), .4)))
 
