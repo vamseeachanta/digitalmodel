@@ -199,6 +199,27 @@ def test_manifest_binds_delivered_bytes():
     assert manifest["reviewed_source_revision"] in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
+def test_pinned_revision_holds_the_inspected_package_bytes():
+    """Table A says its inventory is at the pin; every linked package file must match it."""
+    build = builder()
+    revision = build.REVIEWED_REVISION
+    _, _, manifest = read_delivery(REPORT)
+    assert manifest["reviewed_source_revision"] == revision
+    packages = sorted(path for path in manifest["sources"] if path.startswith("src/digitalmodel/subsea/"))
+    assert packages, "no package source is pinned"
+    try:
+        probe = subprocess.run(["git", "cat-file", "-e", f"{revision}^{{commit}}"], cwd=ROOT,
+                               capture_output=True, check=False)
+    except OSError:
+        pytest.skip("git is unavailable")
+    if probe.returncode:
+        pytest.skip(f"pinned revision {revision} is absent from this clone")
+    for path in packages:
+        pinned = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=ROOT,
+                                capture_output=True, check=True).stdout
+        assert pinned == (ROOT / path).read_bytes(), f"{path} differs from pin {revision}"
+
+
 @pytest.mark.parametrize("group,key,factor", [
     ("geometry", "area_m2", 2), ("bending", "stress_pa", -1),
     ("tree", "rate_ceiling_m3_s", 2), ("handoff", "downstream_pressure_pa", -1),
