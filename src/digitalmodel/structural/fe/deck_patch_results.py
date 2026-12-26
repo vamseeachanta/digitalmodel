@@ -122,7 +122,9 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     into cos/sin k theta amplitudes, k = 0 .. 4, over the beam peak, and
     ``node_dev_residual_rel`` is the largest part left after them (None with
     fewer than 10 node pairs). For the test deck at per_bay 8 the k = 2 term
-    carries most of the deviation; its cause is not established.
+    carries most of the deviation. It falls as the base plate stiffens
+    (5.89 % at plate_t 10 mm, 0.41 % at 80 mm), so base-plate flexibility is
+    its main source on this deck.
     """
     cx, cy, r, _, t = _pedestal(patch)
     beam = beam_section_stress(patch, z)

@@ -74,3 +74,22 @@ def test_native_node_deviation_is_carried_by_the_cos_2theta_term(tmp_path):
     assert amps[2] > 0.75 * ff["max_node_dev_rel"]     # k = 2 carries it
     assert max(amps[0], amps[1]) < 0.005               # beam terms match
     assert ff["node_dev_residual_rel"] < 0.02
+
+
+@pytest.mark.skipif(shutil.which("ccx") is None, reason="needs CalculiX (ccx)")
+def test_native_cos_2theta_term_falls_as_the_base_plate_stiffens(tmp_path):
+    # CalculiX 2.23, per_bay 8, z = 600 mm, k = 2 over the beam peak:
+    # 5.89 %, 3.51 %, 1.63 %, 0.41 % for plate_t 10, 20, 40, 80 mm.
+    amps = {}
+    for plate_t in (10.0, 80.0):
+        patch = DeckPatch(length=1000.0, bay_spacing=500.0, n_bays=2, plate_t=plate_t,
+                          web_h=200.0, web_t=8.0, e_mpa=210000.0, nu=0.3,
+                          footprint=(250.0, 750.0, 250.0, 750.0), load_n=1.0,
+                          supports={"x0": (1, 2, 3), "x1": (2, 3)},
+                          pedestal=(250.0, 250.0, 120.0, 960.0, 15.0), pedestal_load=_LOAD)
+        xyz, stress = solve_calculix(patch, per_bay=8, work_dir=tmp_path / str(plate_t))
+        ff = pedestal_far_field(patch, xyz, stress, z=600.0)
+        amps[plate_t] = ff["node_dev_harmonics_rel"][2]
+        if plate_t == 80.0:
+            assert ff["max_node_dev_rel"] < 0.05
+    assert amps[80.0] < 0.01 < 0.05 < amps[10.0]
