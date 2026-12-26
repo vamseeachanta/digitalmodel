@@ -55,6 +55,7 @@ INPUTS = (
     ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
     ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
+    ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
@@ -599,7 +600,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
              "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
-             "| 36 | 2026-12-26 | Recount the regional metocean regions (13 after the KIM200 current profile, #7311). |", "",
+             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
+             "| 37 | 2026-12-26 | Recount the regional metocean regions (14 after the KIM200 current profile, #7311). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
