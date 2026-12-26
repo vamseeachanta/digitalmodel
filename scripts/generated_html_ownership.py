@@ -105,6 +105,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_well_barriers_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_seismic_module_report.py": (
+        "renders the seismic analysis under docs/reports/modules/seismic, "
+        "not docs/api; tests/reporting/test_seismic_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_signal_processing_module_report.py": (
         "renders the signal-processing core rainflow and spectral analysis under "
         "docs/reports/modules/signal_processing, not docs/api; "
@@ -295,6 +300,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_riser_study_module_report.py": (
         "renders the riser_study analysis under docs/reports/modules/riser_study, "
         "not docs/api; tests/reporting/test_riser_study_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_technical_safety_module_report.py": (
+        "renders the technical_safety analysis under docs/reports/modules/technical_safety, "
+        "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (
