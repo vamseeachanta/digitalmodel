@@ -1,0 +1,1 @@
+- Structural fatigue rejects invalid histories, spectra, life inputs and S–N data, checks the required safety factor in both domains, and corrects single-slope inversion, sampling, stress statistics and damage ranking. ISO 13623 and PD 8010-2 pressure checks reject invalid pipe properties, loads and collapse inputs.

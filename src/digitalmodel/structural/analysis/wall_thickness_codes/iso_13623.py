@@ -7,6 +7,7 @@ import math
 import logging
 from typing import Dict, List, Tuple
 
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -38,6 +39,12 @@ class Iso13623Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        loads.validate()
+        # Dataclass construction permits bools as numbers. Check before arithmetic.
+        finite_values("pipe geometry", [geometry.outer_diameter, geometry.wall_thickness,
+                                        geometry.corrosion_allowance])
+        finite_values("pipe material", [material.smys, material.youngs_modulus,
+                                        material.poissons_ratio])
         results = {}
         results["pressure_containment"] = self._check_pressure_containment(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)
@@ -162,8 +169,12 @@ class Iso13623Strategy:
         (issue #1920). Iteration exhaustion raises instead of returning an
         unconverged pressure.
         """
-        if not math.isfinite(tol) or tol <= 0:
-            raise ValueError("tol must be finite and positive")
+        p_el = positive("p_el", p_el)
+        p_p = positive("p_p", p_p)
+        f_0 = non_negative("f_0", f_0)
+        D = positive("D", D)
+        t = positive("t", t)
+        tol = positive("tol", tol)
 
         lo, hi = 0.0, min(p_el, p_p)
         if f_0 == 0:

@@ -56,7 +56,7 @@ from .frequency_domain import (
     FrequencyDomainBase, DirlikMethod, TovoBenasciuttiMethod,
     NarrowBandMethod, ResponsePSDCalculator
 )
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import finite_values, non_negative_values, positive
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -65,6 +65,19 @@ logger = logging.getLogger(__name__)
 # Type aliases
 AnalysisInput = Union[np.ndarray, pd.Series, pd.DataFrame]
 AnalysisResults = Dict[str, Any]
+
+
+def _positive(name, value):
+    try:
+        return positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _history(name, values):
+    data = finite_values(name, values)
+    # A single DataFrame column is one channel, also when adding mean stress.
+    return data[:, 0] if data.ndim == 2 and data.shape[1] == 1 else data
 
 
 def _is_missing(value: Any) -> bool:
@@ -197,13 +210,21 @@ class MultislopeSNCurve(SNCurveBase):
         """
         super().__init__(name, material)
 
-        if len(slopes) != len(constants):
-            raise ValueError("Number of slopes must match number of constants")
-
-        self.slopes = slopes
-        self.constants = constants
-        self.transition_cycles = sorted(transition_cycles)
-        self.fatigue_limit = fatigue_limit
+        slopes = finite_values("slopes", slopes)
+        constants = finite_values("constants", constants)
+        knees = finite_values("transition_cycles", transition_cycles)
+        if slopes.ndim != 1 or not slopes.size or slopes.shape != constants.shape:
+            raise ValueError("One constant is required per slope")
+        if np.any(slopes <= 0) or np.any(constants <= 0):
+            raise ValueError("slopes and constants must be positive")
+        # A final endpoint can mark the end of the last known interval (#5433).
+        if (knees.ndim != 1 or knees.size not in (slopes.size - 1, slopes.size)
+                or np.any(np.diff(knees, prepend=0) <= 0)):
+            raise ValueError("transition_cycles must increase from zero and cover each slope change")
+        self.slopes = slopes.tolist()
+        self.constants = constants.tolist()
+        self.transition_cycles = knees.tolist()
+        self.fatigue_limit = float(non_negative_values("fatigue_limit", fatigue_limit))
 
         # Calculate transition stresses for continuity
         self.transition_stresses = []
@@ -214,7 +235,7 @@ class MultislopeSNCurve(SNCurveBase):
 
     def get_allowable_cycles(self, stress_range: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
         """Calculate allowable cycles using appropriate slope"""
-        S = np.asarray(stress_range, dtype=float)
+        S = non_negative_values("stress_range", stress_range)
         scalar_input = S.ndim == 0
         if scalar_input:
             S = S.reshape(1)
@@ -253,32 +274,16 @@ class MultislopeSNCurve(SNCurveBase):
 
     def get_stress_range(self, cycles: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
         """Calculate stress range for given cycles (inverse function)"""
-        N = np.asarray(cycles, dtype=float)
-        finite_mask = np.isfinite(N)
-
+        N = np.asarray(cycles)
+        if N.dtype.kind not in "iuf" or not np.all(N > 0):
+            raise ValueError("cycles must be positive or +inf")
+        # The last interval is the entire curve when there are no knees.
         S = np.full_like(N, self.fatigue_limit, dtype=float)
-
-        if np.any(finite_mask):
-            # Determine which slope to use based on cycle count
-            for i, transition_cycles in enumerate(self.transition_cycles):
-                if i < len(self.slopes):
-                    if i == 0:
-                        mask = finite_mask & (N <= transition_cycles)
-                    else:
-                        prev_cycles = self.transition_cycles[i-1] if i > 0 else np.inf
-                        mask = finite_mask & (N > prev_cycles) & (N <= transition_cycles)
-
-                    if np.any(mask):
-                        S[mask] = (self.constants[i] / N[mask]) ** (1/self.slopes[i])
-
-            # Handle cycles beyond last transition
-            if len(self.transition_cycles) > 0:
-                last_mask = finite_mask & (N > self.transition_cycles[-1])
-                if np.any(last_mask):
-                    last_slope_idx = len(self.slopes) - 1
-                    S[last_mask] = (self.constants[last_slope_idx] / N[last_mask]) ** (1/self.slopes[last_slope_idx])
-
-        return S if isinstance(cycles, np.ndarray) else float(S)
+        branch = np.searchsorted(self.transition_cycles[:len(self.slopes) - 1], N)
+        for i, (constant, slope) in enumerate(zip(self.constants, self.slopes)):
+            mask = np.isfinite(N) & (branch == i)
+            S[mask] = (constant / N[mask].astype(float)) ** (1 / slope)
+        return float(S) if N.ndim == 0 else S
 
 
 class FatigueAnalysisEngine:
@@ -312,6 +317,8 @@ class FatigueAnalysisEngine:
         if self.config.custom_sn_curve:
             self.sn_curve = self.config.custom_sn_curve
         else:
+            if self.config.thickness is not None:
+                _positive("thickness", self.config.thickness)
             # Get standard curve
             if self.config.sn_standard.upper() == 'DNV':
                 self.sn_curve = get_dnv_curve(self.config.sn_curve_class, self.config.thickness)
@@ -388,21 +395,19 @@ class FatigueAnalysisEngine:
         """
         logger.info("Starting time-domain fatigue analysis")
 
-        # Validate inputs
-        validation = self._validate_time_series_input(stress_time_series, time, mean_stress)
-
+        stress = _history("stress_time_series", stress_time_series)
+        if time is not None:
+            time = _history("time", time)
+        if mean_stress is not None:
+            mean_stress = _history("mean_stress", mean_stress)
+        validation = self._validate_time_series_input(stress, time, mean_stress)
         if not validation.is_valid:
             raise ValueError(f"Input validation failed: {validation.errors}")
 
-        # Convert inputs to numpy arrays
-        stress = np.asarray(stress_time_series)
         if time is None:
             time = np.arange(len(stress))
-        else:
-            time = np.asarray(time)
-
         if mean_stress is not None:
-            stress = stress + np.asarray(mean_stress)
+            stress = stress + mean_stress
 
         # Perform rainflow counting
         logger.info("Performing rainflow cycle counting")
@@ -433,7 +438,7 @@ class FatigueAnalysisEngine:
             'input_statistics': {
                 'n_points': len(stress),
                 'duration': float(time[-1] - time[0]) if len(time) > 1 else 0.0,
-                'sampling_rate': len(stress) / (time[-1] - time[0]) if len(time) > 1 else 1.0,
+                'sampling_rate': (len(stress) - 1) / (time[-1] - time[0]),
                 'stress_range': (float(np.min(stress)), float(np.max(stress))),
                 'stress_std': float(np.std(stress)),
                 'stress_mean': float(np.mean(stress))
@@ -479,6 +484,10 @@ class FatigueAnalysisEngine:
         logger.info("Starting frequency-domain fatigue analysis")
 
         # Validate inputs
+        duration = _positive("duration", duration)
+        stress_psd = finite_values("stress_psd", stress_psd)
+        # Keep integer frequencies intact for the spectral moment bin widths.
+        frequency = np.asarray(frequency)
         validation = self._validate_psd_input(stress_psd, frequency)
         if not validation.is_valid:
             raise ValueError(f"Input validation failed: {validation.errors}")
@@ -503,6 +512,7 @@ class FatigueAnalysisEngine:
 
         # Scale by duration
         total_damage = damage_rate * duration
+        safety_factor = 1.0 / total_damage if total_damage > 0 else np.inf
         total_equivalent_cycles = equivalent_cycles_per_sec * duration
 
         # Convert dataclass to dict for validation and storage
@@ -527,6 +537,8 @@ class FatigueAnalysisEngine:
             stress_psd, frequency, freq_result_dict
         )
 
+        self._check_safety_factor(engineering_validation, safety_factor)
+
         # Compile results
         results = {
             'analysis_type': 'frequency_domain',
@@ -545,7 +557,7 @@ class FatigueAnalysisEngine:
                 'method': f"Frequency Domain - {self.config.frequency_method}",
                 'damage_rate': damage_rate,
                 'total_damage': total_damage,
-                'safety_factor': 1.0 / total_damage if total_damage > 0 else np.inf,
+                'safety_factor': safety_factor,
                 'equivalent_cycles_total': total_equivalent_cycles,
                 'equivalent_cycles_per_sec': equivalent_cycles_per_sec
             },
@@ -584,15 +596,16 @@ class FatigueAnalysisEngine:
 
         results = {}
 
+        safety_factor = _positive("safety_factor_target", self.config.safety_factor_target)
+        ranges = finite_values("stress_ranges", stress_ranges)
+        if ranges.ndim != 1 or not ranges.size or np.any(ranges <= 0):
+            raise ValueError("stress_ranges must contain positive ranges")
         for stress_range in stress_ranges:
-            if stress_range <= 0:
-                continue
 
             # Get allowable cycles from S-N curve
             N_allowable = self.sn_curve.get_allowable_cycles(stress_range)
 
             # Calculate safety factors
-            safety_factor = self.config.safety_factor_target
             N_design = N_allowable / safety_factor if np.isfinite(N_allowable) else np.inf
 
             results[f"{stress_range}_MPa"] = {
@@ -626,6 +639,11 @@ class FatigueAnalysisEngine:
         """
         logger.info("Performing shear data analysis")
 
+        high_stress = _positive("high_stress", high_stress)
+        low_stress_range = finite_values("low_stress_range", low_stress_range)
+        if low_stress_range.shape != (2,) or np.any(low_stress_range <= 0):
+            raise ValueError("low_stress_range requires two positive endpoints")
+
         # High stress range calculation
         high_stress_cycles = self.sn_curve.get_allowable_cycles(high_stress)
 
@@ -634,13 +652,12 @@ class FatigueAnalysisEngine:
         low_stress_results = []
 
         for low_stress in low_stress_values:
-            if low_stress > 0:
-                cycles = self.sn_curve.get_allowable_cycles(low_stress)
-                low_stress_results.append({
-                    'stress': float(low_stress),
-                    'cycles': float(cycles),
-                    'is_finite': np.isfinite(cycles)
-                })
+            cycles = self.sn_curve.get_allowable_cycles(low_stress)
+            low_stress_results.append({
+                'stress': float(low_stress),
+                'cycles': float(cycles),
+                'is_finite': np.isfinite(cycles)
+            })
 
         results = {
             'high_stress_analysis': {
@@ -666,8 +683,9 @@ class FatigueAnalysisEngine:
 
         # Check stress data
         stress_arr = np.asarray(stress)
-        if len(stress_arr) < 10:
-            validation.add_error("Stress time series too short (minimum 10 points)")
+        if stress_arr.ndim != 1 or len(stress_arr) < 10:
+            validation.add_error("Stress time series requires at least 10 points in one dimension")
+            return validation
 
         if not np.all(np.isfinite(stress_arr)):
             validation.add_error("Stress time series contains NaN or infinite values")
@@ -675,16 +693,16 @@ class FatigueAnalysisEngine:
         # Check time vector if provided
         if time is not None:
             time_arr = np.asarray(time)
-            if len(time_arr) != len(stress_arr):
+            if time_arr.shape != stress_arr.shape:
                 validation.add_error("Time vector length must match stress data length")
 
-            if not np.all(np.diff(time_arr) > 0):
-                validation.add_warning("Time vector is not strictly increasing")
+            elif not np.all(np.diff(time_arr) > 0):
+                validation.add_error("Time vector is not strictly increasing")
 
         # Check mean stress if provided
         if mean_stress is not None:
             mean_arr = np.asarray(mean_stress)
-            if len(mean_arr) != len(stress_arr):
+            if mean_arr.shape != stress_arr.shape:
                 validation.add_error("Mean stress length must match stress data length")
 
         # Engineering checks
@@ -703,6 +721,10 @@ class FatigueAnalysisEngine:
         """Validate PSD input data"""
         validation = FatigueValidationResults()
 
+        if (frequency.ndim != 1 or frequency.dtype.kind not in "iuf"
+                or len(frequency) < 2 or psd.ndim != 1):
+            validation.add_error("PSD and frequency need at least two bins in one dimension")
+            return validation
         if len(psd) != len(frequency):
             validation.add_error("PSD and frequency arrays must have same length")
 
@@ -744,9 +766,7 @@ class FatigueAnalysisEngine:
                 'max_range': float(cycles['range'].max()),
                 'min_range': float(cycles['range'].min()),
                 'mean_range': float(np.average(cycles['range'], weights=cycles['count'])),
-                'most_damaging_range': float(
-                    cycles.loc[cycles['range'].idxmax(), 'range']
-                ) if len(cycles) > 0 else 0.0
+                'most_damaging_range': None,
             }
 
         # Damage distribution
@@ -756,14 +776,14 @@ class FatigueAnalysisEngine:
                 damages = [c['damage_increment'] for c in contributions]
                 stress_ranges = [c['stress_range'] for c in contributions]
 
+                governing_range = float(stress_ranges[np.argmax(damages)])
+                stats['cycle_statistics']['most_damaging_range'] = governing_range
                 stats['damage_distribution'] = {
                     'max_contribution': float(np.max(damages)),
                     'top_10_percent_contribution': float(
                         np.sum(sorted(damages, reverse=True)[:max(1, len(damages)//10)])
                     ),
-                    'most_damaging_stress': float(
-                        stress_ranges[np.argmax(damages)]
-                    ) if damages else 0.0
+                    'most_damaging_stress': governing_range,
                 }
 
         return stats
@@ -784,13 +804,7 @@ class FatigueAnalysisEngine:
 
         # Check safety factor
         safety_factor = damage_result.get('safety_factor', np.inf)
-        if not within_limit(self.config.safety_factor_target, safety_factor):
-            validation.add_error(
-                f"Safety factor {_shown(safety_factor, 2, (self.config.safety_factor_target,))}"
-                f" below target {self.config.safety_factor_target}"
-            )
-        elif safety_factor < self.config.safety_factor_target * 1.5:
-            validation.add_warning("Safety factor close to minimum acceptable level")
+        self._check_safety_factor(validation, safety_factor)
 
         # Check stress levels
         if len(cycles) > 0:
@@ -813,7 +827,9 @@ class FatigueAnalysisEngine:
                 )
 
         # Add recommendations
-        if total_damage < 0.1:
+        if not validation.is_valid:
+            validation.add_recommendation("Review the failed safety factor before acceptance")
+        elif total_damage < 0.1:
             validation.add_recommendation("Structure in good condition - maintain regular inspection schedule")
         elif total_damage < 0.5:
             validation.add_recommendation("Consider increased inspection frequency")
@@ -821,6 +837,15 @@ class FatigueAnalysisEngine:
             validation.add_recommendation("Detailed structural assessment recommended")
 
         return validation
+
+    def _check_safety_factor(self, validation, safety_factor):
+        target = _positive("safety_factor_target", self.config.safety_factor_target)
+        if not within_limit(target, safety_factor):
+            validation.add_error(
+                f"Safety factor {_shown(safety_factor, 2, (target,))} below target {target}"
+            )
+        elif safety_factor < target * 1.5:
+            validation.add_warning("Safety factor close to minimum acceptable level")
 
     def _perform_frequency_validation(self,
                                     psd: np.ndarray,
@@ -854,7 +879,7 @@ class FatigueAnalysisEngine:
             return 0.0
 
         mean = np.mean(data)
-        std = np.std(data, ddof=1)
+        std = np.std(data)
         if std == 0:
             return 0.0
 
@@ -867,7 +892,7 @@ class FatigueAnalysisEngine:
             return 0.0
 
         mean = np.mean(data)
-        std = np.std(data, ddof=1)
+        std = np.std(data)
         if std == 0:
             return 0.0
 
@@ -964,6 +989,9 @@ class FatigueAnalysisEngine:
         # Engineering Assessment
         if missing:
             assessment = "NOT EVALUATED - total damage is missing"
+        elif total_damage < 0.1 and (_is_missing(safety_factor)
+                                     or not within_limit(config.safety_factor_target, safety_factor)):
+            assessment = "FAIL - Required safety factor not demonstrated"
         elif total_damage < 0.1:
             assessment = "ACCEPTABLE - Low damage, structure is safe"
         elif total_damage < 0.5:
@@ -1089,7 +1117,6 @@ def quick_frequency_domain_analysis(stress_psd: np.ndarray,
     AnalysisResults
         Analysis results
     """
-    require_inputs(duration=(duration, 'positive'))  # #5364
     config = FatigueAnalysisConfig(
         sn_standard=sn_standard,
         sn_curve_class=sn_curve_class,
