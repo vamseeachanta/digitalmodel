@@ -218,7 +218,8 @@ def static_dynamic_joint_rotation(D: float, t: float, t_top: float, L1: float, L
                                   steps: Sequence[float],
                                   counts: Sequence[int] = DEFAULT_COUNTS,
                                   max_iterations: int = 500,
-                                  riser_stiffness: float | None = None) -> NonLinearJointResult:
+                                  riser_stiffness: float | None = None,
+                                  pre_run_joint_stiffness: float | None = None) -> NonLinearJointResult:
     """Pseudo-static plus dynamic split for a non-linear joint stiffness.
 
     ``k_0`` is the constant joint stiffness of the global analysis that gave
@@ -226,19 +227,25 @@ def static_dynamic_joint_rotation(D: float, t: float, t_top: float, L1: float, L
     ``theta_d``. ``(rotations, stiffnesses)`` is the joint secant stiffness
     table, ascending in rotation; the interpolation raises ``ValueError``
     outside it. ``K`` comes from a 10 deg pre-run of
-    :func:`stress_joint_profile` with ``k_0`` unless ``riser_stiffness`` is
-    given. The issue #7829 golden ``K`` (117.414945 and 243.976105 kNm/deg)
-    is not reproduced by that pre-run (6e-5 relative difference); the
-    workbook's pre-run joint stiffness is not established.
+    :func:`stress_joint_profile` with joint stiffness
+    ``pre_run_joint_stiffness`` (default ``k_0``) unless ``riser_stiffness``
+    is given. The issue #7829 golden ``K`` (117.414945 and 243.976105
+    kNm/deg) is reproduced to 2e-8 with a pre-run joint stiffness of 24 and
+    77 kNm/deg; with ``k_0`` it differs by 6e-5. Those two values were found
+    by inverting the pre-run; the workbook input that holds them is not
+    established.
     """
     if len(rotations) != len(stiffnesses) or len(rotations) < 2:
         raise ValueError("the stiffness table needs at least two matching points")
     if any(b <= a for a, b in zip(rotations, rotations[1:])):
         raise ValueError("table rotations must be strictly ascending")
     geom = dict(D=D, t=t, t_top=t_top, L1=L1, L=L, k=k, E=E, T=T, steps=steps, counts=counts)
+    k_pre = k_0 if pre_run_joint_stiffness is None else pre_run_joint_stiffness
+    if not k_pre > 0.0:
+        raise ValueError("pre_run_joint_stiffness must be positive")
     big_k = riser_stiffness
     if big_k is None:
-        big_k = stress_joint_profile(**geom, k_fj=k_0,
+        big_k = stress_joint_profile(**geom, k_fj=k_pre,
                                      theta=_PRE_RUN_ROTATION).stress_joint_stiffness
     k_s = stiffnesses[-1]
     th_s = theta_s * rotation_correction_factor(k_0, big_k, k_s)
