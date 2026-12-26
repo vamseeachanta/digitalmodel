@@ -10,17 +10,17 @@ with Fy for steel parts other than booms taken as not greater than 0.72 Fu.
 bearing and tear-out limits.
 
 This function implements that superseded August 2014 consolidated text only.
-From the 1 July 2016 edition onwards (read in the official ABS Rule Manager)
-2-2/Table 1 has one Sc column with no crane-class split: pin-connected
-members (net area) 0.45, shear on the effective area 0.40, bearing on pins in
-holes 0.90, and notes 3 (0.68 Fy) and 4 (0.23 Fu) are gone. The 2016 2-2/5.5
+In the 1 July 2016 edition, 2-2/Table 1 uses one Sc column for all
+crane classes. The factors are 0.45 for net tension at the pin, 0.40 for
+shear on the effective area and 0.90 for pin bearing. Notes 3 and 4
+no longer apply. The 2016 2-2/5.5
 applies the 0.72 Fu cap only to steels with Fy not above 355 N/mm2. The
-current edition keeps the 2016 Table 1 (dated 1 July 2022); its 5.5 (dated
+later Table 1 (1 July 2022) uses the same factors. Section 5.5 (dated
 1 August 2024) instead caps Fy at 0.80 Fu only for Fy above 355 N/mm2, and
-its 5.1 allows up to 33 % more for seismic or extreme-wind cases. The 2014
-values are mostly lower than the current ones (Fy 355, Fu 490: bearing
+section 5.1 allows up to 33 % more for seismic or extreme-wind cases. The 2014
+values are mostly lower than the later ones (Fy 355, Fu 490: bearing
 239.904 against 319.5 MPa), but the tear-out value is not: for Fy 235,
-Fu 420 the 2014 note 4 gives 0.23*420 = 96.6 MPa where the current shear
+Fu 420 the 2014 note 4 gives 0.23*420 = 96.6 MPa where the later shear
 allowable is 0.40*235 = 94.0 MPa.
 
 Mapping onto the checks of ``assessment.assess_padeye``:
@@ -33,15 +33,17 @@ Mapping onto the checks of ``assessment.assess_padeye``:
 - weld_direct_shear: the guide gives no weld allowable, so it stays None and
   the weld check is NOT_EVALUATED.
 
-The design Fy (2-2/5.5) is used wherever Fy appears. One Fy is taken for
-both pin and plate: if the pin steel is weaker than the plate, pass the lower
-grade. Whether crane-structure
-allowables apply to a given padeye is the caller's decision (2-3/9 lists eye
-plates among crane primary structural members); ``abs_compliance`` stays
-NOT_EVALUATED in the assessment.
+Both pin and plate use the same design Fy (2-2/5.5). The caller determines
+whether crane allowables apply to the padeye (see 2-3/9 for eye plates).
+``abs_compliance`` stays NOT_EVALUATED in the assessment.
 """
 
 from __future__ import annotations
+
+import sys
+from fractions import Fraction
+
+import numpy as np
 
 from digitalmodel.common import validate as _v
 from digitalmodel.lifting_lug.assessment import PadeyeAllowables, StressLimit
@@ -64,13 +66,27 @@ def abs_lifting_appliance_allowables(
     (specified minimum yield and tensile strength), with tensile >= yield;
     ``crane_class`` is exactly one of ``CRANE_CLASSES``. Booleans, None,
     text, complex, masked, NaN, infinite and date/time values are refused.
+    For different pin and plate grades, use the lower of each strength
+    separately. A lower yield does not imply a lower tensile strength.
+    Subnormal strengths are refused because scaling can lose precision.
     """
     fy = _v.positive("yield_mpa", yield_mpa)
     fu = _v.positive("tensile_mpa", tensile_mpa)
-    if fu < fy:
-        raise ValueError(f"tensile_mpa ({fu}) must not be below yield_mpa ({fy})")
+    if fy < sys.float_info.min:
+        raise ValueError("yield_mpa is too small for reliable stress limits")
+    below_yield = fu < fy
+    if fu == fy:
+        # Float conversion can hide a reversed pair of exact strengths.
+        # item() unwraps zero-dimensional arrays and fixed-width integers.
+        fy_exact, fu_exact = (
+            Fraction(*np.asarray(value).item().as_integer_ratio())
+            for value in (yield_mpa, tensile_mpa)
+        )
+        below_yield = fu_exact < fy_exact
+    if below_yield:
+        raise ValueError("tensile_mpa must not be below yield_mpa")
     if not isinstance(crane_class, str):
-        raise TypeError(f"crane_class must be text, got {crane_class!r}")
+        raise TypeError("crane_class must be text")
     if crane_class not in _NET_TENSION_SC:
         raise ValueError(f"crane_class must be one of {CRANE_CLASSES}, got {crane_class!r}")
     label, sc = _NET_TENSION_SC[crane_class]

@@ -130,3 +130,37 @@ def test_every_source_says_the_2014_text_is_superseded():
     import digitalmodel.lifting_lug.abs_lifting_allowables as mod
     assert "assumed to be the same" not in mod.__doc__
     assert "superseded" in mod.__doc__
+
+
+@pytest.mark.parametrize(
+    "fy, fu",
+    [
+        (355, Decimal("354.99999999999999999")),
+        (Fraction(355) + Fraction(1, 10**17), 355),
+        (np.array(2**53 + 1), np.int64(2**53)),
+    ],
+)
+def test_refuses_tensile_below_yield_even_when_floats_tie(fy, fu):
+    assert float(fy) == float(fu)
+    with pytest.raises(ValueError, match="tensile_mpa"):
+        abs_lifting_appliance_allowables(fy, fu, "heavy_lift")
+
+
+@pytest.mark.parametrize("fy", [5e-324, 1e-323])
+def test_refuses_yield_that_loses_precision_in_net_tension(fy):
+    # At two float quanta, 0.33 Fy rounds up from 0.66 to one quantum.
+    with pytest.raises(ValueError, match="yield_mpa"):
+        abs_lifting_appliance_allowables(fy, 490, "shipboard_offshore")
+
+
+def test_names_crane_class_even_for_an_unprintable_integer():
+    with pytest.raises(TypeError, match="crane_class"):
+        abs_lifting_appliance_allowables(355, 490, 10**5000)
+
+
+def test_mixed_grades_do_not_credit_pin_tensile_strength_to_plate():
+    # A 250/500 pin has lower yield but higher tensile strength than a
+    # 355/420 plate. Note 4 gives 0.23 * 420 = 96.6 MPa for the plate.
+    assert "lower of each strength" in abs_lifting_appliance_allowables.__doc__
+    a = abs_lifting_appliance_allowables(min(250, 355), min(500, 420), "heavy_lift")
+    assert a.shear_tearout.allowable_mpa == pytest.approx(96.6)
