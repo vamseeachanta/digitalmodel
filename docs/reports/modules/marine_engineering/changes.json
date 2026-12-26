@@ -13,5 +13,10 @@
     "change": "Rebinds the reviewed source revision to main commit 3dc49777 (the merge of #7952), which holds the bound bytes. Revision B named a21ee9dc, where the spread-mooring screen still had its revision A bytes. No reported value changes. F2 stays open.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Adds calm_buoy_fatigue: a synthetic constant-amplitude tension history on 84 mm studless chain worked by hand (H6), and probes of the input refusals F3 to F5 fixed by #8289. Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value changes. F2 stays open for the other sub-packages.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

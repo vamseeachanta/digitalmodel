@@ -1,0 +1,192 @@
+description: Rigid whole-system mass properties, centre of buoyancy and mooring geometry of the NREL 5
+  MW turbine on the MIT/NREL tension-leg platform, read or derived from the OpenFAST regression-test inputs.
+reference_commit: dd5feaaaa500ba7283140107806300d551cff0a7
+retrieved: '2026-12-26'
+extraction: scripts/fowt/extract_mit_nrel_tlp_system_data.py
+source_sha256:
+  glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn.dat: 72006a300d175a748a87cd044cbf2afc18d5145a77235dd90d7dac91a973f22e
+  glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn_Tower.dat: f16110d74875e2df43c4f0d6ff019f5ed66b90ad88c2bd58654c6159072b726e
+  glue-codes/openfast/5MW_Baseline/NRELOffshrBsline5MW_Blade.dat: 615b5352843f118e85c02616f8a0ae401e34c1df07d6dd3ed6f77bdd3d4198b5
+  glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_HydroDyn.dat: 88d808ad35afd527fdc2cf1e078e32b7e46826c6792329f3d9b410130aaa1683
+  glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_MAP.dat: c48bad0f7a5871fd5abe253319971fa68fe98673f11c549b09d210c1616c6ea0
+system:
+  mass:
+    value: 9297476.721517915
+    unit: kg
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  center_of_gravity:
+    value:
+    - -0.01533211787551426
+    - 0.0
+    - -32.77668964942488
+    unit: m
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  inertia_cg:
+    value:
+    - - 8334140635.33786
+      - 0.0
+      - 17822355.81707438
+    - - 0.0
+      - 8319034449.175377
+      - 0.0
+    - - 17822355.81707438
+      - 0.0
+      - 386521347.68044454
+    unit: kg m^2
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  components:
+  - name: platform including ballast
+    mass: 8600410.0
+    centre:
+    - 0.0
+    - 0.0
+    - -40.612
+    inertia:
+    - - 571624000.0
+      - 0
+      - 0
+    - - 0
+      - 571624000.0
+      - 0
+    - - 0
+      - 0
+      - 361408000.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn.dat;
+      PtfmMass, PtfmCMxt, PtfmCMyt, PtfmCMzt, PtfmRIner, PtfmPIner, PtfmYIner; products of inertia not
+      given; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: tower
+    mass: 347460.2316
+    centre:
+    - 0.0
+    - 0.0
+    - 38.06575982852134
+    inertia:
+    - - 217628528.01319277
+      - 0
+      - 0
+    - - 0
+      - 217628528.01319277
+      - 0
+    - - 0
+      - 0
+      - 0.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn_Tower.dat;
+      AdjTwMa x HtFract,TMassDen integrated between TowerBsHt and TowerHt; torsional inertia neglected;
+      commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: nacelle
+    mass: 240000.0
+    centre:
+    - 1.9
+    - 0.0
+    - 89.35
+    inertia:
+    - - 1741490.0
+      - 0
+      - 0
+    - - 0
+      - 1741490.0
+      - 0
+    - - 0
+      - 0
+      - 1741490.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn.dat;
+      NacMass,NacCMxn,NacCMzn,NacYIner; Izz about the nacelle centre from NacYIner by the parallel-axis
+      theorem; Ixx and Iyy are not given and are assumed equal to Izz; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: rotor (hub and three blades)
+    mass: 109606.48991791577
+    centre:
+    - -5.460899345352782
+    - 0.0
+    - 90.04032678537449
+    inertia:
+    - - 38478043.84292657
+      - 0
+      - 0
+    - - 0
+      - 19239021.921463285
+      - 0
+    - - 0
+      - 0
+      - 19239021.921463285
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn.dat;
+      HubMass,HubIner,OverHang,Twr2Shft,ShftTilt,PreCone,TipRad,HubRad; blade BMassDen x AdjBlMs integrated;
+      transverse inertia taken as half the polar inertia (three-blade rotor); tilt rotation of the tensor
+      neglected; commit dd5feaaaa500ba7283140107806300d551cff0a7
+center_of_buoyancy:
+  value:
+  - 0.0
+  - 0.0
+  - -23.945000000000004
+  unit: m
+  source: 'OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_HydroDyn.dat;
+    derived: centroid of the member cylinder below SWL (MEMBER JOINTS, CYLINDRICAL MEMBER CROSS-SECTION
+    PROPERTIES and MEMBERS tables); member volume 12186.5206 m^3, against PtfmVol0 12179.6 m^3; commit
+    dd5feaaaa500ba7283140107806300d551cff0a7'
+fairleads:
+  value:
+  - - 27.0
+    - 0.0
+    - -47.89
+  - - 27.0
+    - 0.0
+    - -47.89
+  - - 1.6532731788489269e-15
+    - 27.0
+    - -47.89
+  - - 1.6532731788489269e-15
+    - 27.0
+    - -47.89
+  - - -27.0
+    - 3.3065463576978537e-15
+    - -47.89
+  - - -27.0
+    - 3.3065463576978537e-15
+    - -47.89
+  - - -4.95981953654678e-15
+    - -27.0
+    - -47.89
+  - - -4.95981953654678e-15
+    - -27.0
+    - -47.89
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_MAP.dat;
+    node 2 (Vessel) of line 1, rotated about z by 'repeat' to azimuths 0, 0, 90, 90, 180, 180, 270, 270
+    degree (two tendons at each azimuth); commit dd5feaaaa500ba7283140107806300d551cff0a7
+anchors:
+  value:
+  - - 27.0
+    - 0.0
+    - -200.0
+  - - 27.0
+    - 0.0
+    - -200.0
+  - - 1.6532731788489269e-15
+    - 27.0
+    - -200.0
+  - - 1.6532731788489269e-15
+    - 27.0
+    - -200.0
+  - - -27.0
+    - 3.3065463576978537e-15
+    - -200.0
+  - - -27.0
+    - 3.3065463576978537e-15
+    - -200.0
+  - - -4.95981953654678e-15
+    - -27.0
+    - -200.0
+  - - -4.95981953654678e-15
+    - -27.0
+    - -200.0
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_MAP.dat;
+    node 1 (fix) of line 1 at 'depth' (WtrDpth 200 m), rotated to azimuths 0, 0, 90, 90, 180, 180, 270,
+    270 degree; commit dd5feaaaa500ba7283140107806300d551cff0a7
+hull_length:
+  value: 18.0
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/NRELOffshrBsline5MW_MIT_NREL_TLP_HydroDyn.dat;
+    member diameter (PropD of set 1), used as the nominal VesselType length; commit dd5feaaaa500ba7283140107806300d551cff0a7

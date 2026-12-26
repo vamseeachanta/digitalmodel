@@ -34,7 +34,9 @@ Document layout (schema ``digitalmodel.collapse_result/1``)::
 Every section is optional, but at least one must be present. An absent
 section, and a pile section without capacities, is listed in
 ``not_evaluated`` with a note; it is never read as a pass. Unknown keys are
-refused so that a misspelt section is not silently dropped. JSON ``NaN`` and
+refused so that a misspelt section is not silently dropped. A key repeated
+within one JSON object (a section, a curve field or an id) is refused, so that
+an earlier value is not silently replaced by a later one. JSON ``NaN`` and
 ``Infinity`` constants are refused. Value checks are those of each summary.
 
 CSV form: ``collapse_document_from_csv`` turns one long-form CSV with the
@@ -109,6 +111,22 @@ class CollapseResultSummary:
 
 def _refuse_constant(name: str) -> float:
     raise ValueError(f"JSON constant {name} is not a finite number")
+
+
+def _refuse_repeated_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """``object_pairs_hook`` for ``json.loads``: build the object, refusing a repeated key.
+
+    Domain: the (key, value) pairs of one JSON object as the JSON parser gives
+    them; keys are always ``str``. Values are not checked here; each summary
+    checks its own (``digitalmodel.common.validate`` or ``_screening``).
+    """
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"JSON key {key!r} is repeated in one object; "
+                             "each section, field and id may appear once")
+        obj[key] = value
+    return obj
 
 
 CSV_HEADER = ("section", "id", "value")
@@ -204,7 +222,8 @@ def _load(source: Mapping[str, object] | str | PathLike[str]) -> Mapping[str, ob
     if Path(source).suffix.lower() == ".csv":
         return collapse_document_from_csv(source)
     text = Path(source).read_text(encoding="utf-8")
-    doc = json.loads(text, parse_constant=_refuse_constant)
+    doc = json.loads(text, parse_constant=_refuse_constant,
+                     object_pairs_hook=_refuse_repeated_keys)
     if not isinstance(doc, Mapping):
         raise ValueError("a collapse-result document must be a JSON object")
     return doc

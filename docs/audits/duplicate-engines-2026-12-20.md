@@ -219,4 +219,33 @@ Table 9. The four thickness-correction members, run on 50 thicknesses from 5 mm 
 
 Table 10. Spectral fatigue members compared on 50 cases (10 stress PSDs with irregularity factor α2 from 0.56 to 0.997, times the slopes 3, 3.5, 4, 4.38 and 5 with log10(a) 12.164). The two-slope check uses 5 RMS stresses from 0.5 MPa to 200 MPa.
 
-All members of each method agree to floating-point precision, so no member is corrected. Wirsching-Light has one member, `fatigue.spectral_fatigue.wirsching_light_damage`, so it has no comparison. Test: `tests/structural/test_duplicate_engines_spectral_fatigue.py`. It also checks that neither wide-band method exceeds the narrow-band damage. Families D6 (S-N fitting), D7 (critical plane) and D8 (plotting) are still to be compared.
+All members of each method agree to floating-point precision, so no member is corrected. Wirsching-Light has one member, `fatigue.spectral_fatigue.wirsching_light_damage`, so it has no comparison. Test: `tests/structural/test_duplicate_engines_spectral_fatigue.py`. It also checks that neither wide-band method exceeds the narrow-band damage. Families D7 (critical plane) and D8 (plotting) are still to be compared; D6 is below.
+
+## Miner sum (#5433, family D2 of #4949)
+
+| Member | S-N curve object | Largest relative difference |
+|---|---|---|
+| `fatigue.damage.miner_damage` (reference) | pyLife `WoehlerCurve`, knee at (N0, S0) | 0 |
+| `fatigue.histogram_rebin.histogram_damage` (k = 0.5) | (log a1, m1, log a2, m2) | 7.8e-15 |
+| `structural.fatigue.damage_accumulation.LinearDamageAccumulation` | `PowerLawSNCurve`, `BilinearSNCurve`, `analysis.MultislopeSNCurve` | 6.7e-15 |
+| `fatigue.fatg.fatg_sea_state_damage` | one slope, nine block-heading bins | below 1e-9 |
+| `fatigue.fatigue_margin.rainflow_miner_damage` (no mean correction) | one slope, its own rainflow cycles | below 1e-9 |
+
+Table 11. Linear Miner sums compared on 50 cases: 10 stress-range histograms (1 to 40 bins, 0.5 MPa to 400 MPa, several straddling the knee) times 5 curves: single slopes m = 3, 4 and 5 with log a 12.164, and the DNV-RP-C203 (October 2011) Table 2-1 two-slope curves D and F in air. FATG and the rainflow member run on 3 and 2 slopes against their own bins. The FATG and rainflow members agree within the test tolerance of 1e-9. With the same curve all members agree, so no member is corrected.
+
+Two curve conventions differ, and each states its own. `PowerLawSNCurve` with one slope caps life at `cutoff_cycles` (default 1e7) above the fatigue limit; with the default cap the damage in these cases is up to 6.7e4 times the uncapped sum, on the side of shorter life. `BilinearSNCurve` places the slope change at `transition_cycles`; with 1e7 in place of the knee N0 (1.0023e7 for curve D) the damage is up to 9.5e-7 relative higher, also on the side of shorter life. The comparison passes N0 and an infinite cap. `ModifiedMinersRule` and `NonlinearDamageAccumulation` are not linear sums and are not in this family. Test: `tests/structural/test_duplicate_engines_miner_sum.py`.
+
+## S-N fitting (#5433, family D6 of #4949)
+
+| Member | Method | Largest relative difference in m and log a |
+|---|---|---|
+| `structural.fatigue.sn_curves.SNDataFitting.fit_power_law` (reference) | least squares on every row | 0 |
+| `fatigue.woehler_fitting._fallback_log_regression` | least squares on the failures | below 1e-9 |
+| `fatigue.woehler_fitting.fit_woehler_curve`, `method="elementary"` | pyLife `Elementary`, finite zone | below 1e-9 |
+| `fatigue.fatlas_benchmark.fit_sn` | maximum likelihood, run-outs right-censored | below 1e-6 (optimiser tolerance) |
+
+Table 12. S-N fitting members compared on 50 failure-only data sets: 5 generating curves (m 3 with log a 12.164 and 11.855, m 3.5 with 13.0, m 4 with 13.5, m 5 with 15.606) times 10 seeds of `generate_test_data`, run-outs dropped. Each data set has 16 failures. With normal scatter in log life and no censoring, maximizing the likelihood minimizes the sum of squared residuals. All four slopes and intercepts agree. For failure-only data pyLife 2.3.0 reports SD = 0 but evaluates ND at 0.1 MPa (`Elementary._transition_cycles`). The comparison recovers log a as log10(ND) + m log10(0.1) in that case.
+
+When the cycles spanned more than 100 times, `fit_power_law` set the fatigue limit to the 10th-percentile test stress, below which `PowerLawSNCurve` gives infinite life. Every row of that function is a failure, so the limit fell above stresses where specimens failed: in 31 of the 50 data sets the limit was 70 MPa while two specimens each failed at 60 MPa, and those 62 failed specimens had infinite fitted life (unsafe). The fatigue limit is now 0.0: failure-only data do not establish one. The function also refuses NaN, infinite, zero or negative, boolean, complex, time and text entries, missing or duplicate columns and a single stress level (stresses within 1e-9 relative count as one). The fit requires decreasing life with increasing stress. A horizontal line has no unique inverse, and constant lives leave R² undefined. The fitted curve must give finite positive life at every test stress before the cycle cap. No caller in `src/` or `examples/` uses it, so no published number changes.
+
+One difference of method stays, and each member states it. `fit_power_law` does not recognise run-outs. On the 50 data sets with their 4 run-outs each counted as failures, its uncapped log-linear prediction at the highest test stress is 0.033 to 0.056 in log10 N longer than the censored `fit_sn` fit (unsafe), and at the lowest test stress 0.11 to 0.19 shorter. Its docstring now says to give failures only or use `fit_sn`. pyLife `MaxLikeFull` (`method="maxlike"`) is not in this comparison. Test: `tests/structural/test_duplicate_engines_sn_fitting.py`.
