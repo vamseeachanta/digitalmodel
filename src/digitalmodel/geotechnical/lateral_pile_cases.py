@@ -36,9 +36,11 @@ import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
@@ -601,23 +603,85 @@ def _api_clay_table_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[fl
     return tuple(curves)
 
 
+def _checked_spec(spec: Mapping[str, Any]) -> tuple[dict[str, Any], float, float, float, float]:
+    """Check every numeric input of a case spec with ``digitalmodel.common.validate``.
+
+    Returns the merged numerics and the length, EI, head shear and head moment
+    as floats. Booleans, NaN, infinities, None, text, complex, datetime and
+    timedelta values (``np.timedelta64`` included) and masked entries are refused.
+    """
+    geometry, load, soil = spec["geometry"], spec["load_case"], spec["soil"]
+    numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
+    length = validate.positive("geometry.embedded_length_m", geometry["embedded_length_m"])
+    ei = validate.positive("geometry.ei_kn_m2", geometry["ei_kn_m2"])
+    if "diameter_m" in geometry:
+        validate.positive("geometry.diameter_m", geometry["diameter_m"])
+    if "head_shear_kn" not in load:
+        raise KeyError("load_case.head_shear_kn is required; no default")
+    shear = validate.finite("load_case.head_shear_kn", load["head_shear_kn"])
+    moment = validate.finite("load_case.head_moment_kn_m", load.get("head_moment_kn_m", 0.0))
+    if not isinstance(load.get("cyclic", False), (bool, np.bool_)):
+        raise TypeError(f"load_case.cyclic must be a boolean, got {load['cyclic']!r}")
+    if "modulus_kn_m2" in soil:
+        validate.positive("soil.modulus_kn_m2", soil["modulus_kn_m2"])
+    for index, layer in enumerate(soil.get("layers", ())):
+        for key, value in layer.items():
+            validate.finite(f"soil.layers.{index}.{key}", value)
+    # Counts: whole numbers; the upper bound is the exact-integer range of a float.
+    for key, low in (("nodes", 5), ("max_iterations", 1), ("grid_points", 1)):
+        count = validate.in_range(f"numerics.{key}", numerics[key], low, 2**53)
+        if not count.is_integer():
+            raise ValueError(f"numerics.{key} must be a whole number, got {numerics[key]!r}")
+        numerics[key] = int(count)
+    for key in ("displacement_tolerance_m", "force_tolerance_kn", "grid_first_m"):
+        numerics[key] = validate.positive(f"numerics.{key}", numerics[key])
+    numerics["relaxation"] = validate.in_range(
+        "numerics.relaxation", numerics["relaxation"], 0.0, 1.0, low_inclusive=False)
+    numerics["grid_ratio"] = validate.positive("numerics.grid_ratio", numerics["grid_ratio"])
+    if numerics["grid_ratio"] <= 1.0:
+        raise ValueError(f"numerics.grid_ratio must exceed 1, got {numerics['grid_ratio']!r}")
+    numerics["pisa_normalized_displacements"] = validate.finite_values(
+        "numerics.pisa_normalized_displacements",
+        numerics["pisa_normalized_displacements"]).tolist()
+    return numerics, length, ei, shear, moment
+
+
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Solve one case spec; return head response, peak moment and equilibrium.
 
-    For every method the result carries the head rotation (second-order
-    one-sided difference, rad) and the displacement and bending-moment
-    profiles at the solver nodes (``depths_m``, ``displacement_profile_m``,
-    ``moment_profile_kn_m``; the moment is zero at the free head and toe).
+    For every method the result carries the head rotation and the displacement
+    and bending-moment profiles at the solver nodes (``depths_m``,
+    ``displacement_profile_m``, ``moment_profile_kn_m``).
+
+    Sign convention: z is downward from the mudline and y is positive in the
+    direction of positive head shear. The profile moment is EI y'' (central
+    difference at interior nodes), so it is positive under positive head shear.
+    A positive ``head_moment_kn_m`` is conjugate to +dy/dz and gives negative
+    moments; an eccentric load H at height e above the mudline is
+    ``head_moment_kn_m = -H e``. The end values are the natural boundary
+    conditions: EI y''(0) = -M at the head, and EI y''(L) = -M_b at the toe,
+    where M_b is ``base_moment_kn_m`` of the PISA base moment spring (0 for a
+    free toe, every other method). ``max_moment_kn_m`` is the largest |moment|
+    over all nodes, the head and toe included.
+
+    ``head_rotation_rad`` is the head value: dy/dz at z = 0 from the
+    second-order one-sided difference. The PISA ``element_rotation_rad[0]`` is
+    the first-order rotation of the first element, at its midpoint z = h/2.
+
+    Accepted inputs, checked with ``digitalmodel.common.validate``:
+    ``embedded_length_m``, ``ei_kn_m2`` and ``diameter_m`` (when given) finite
+    and positive; ``head_shear_kn`` finite (required) and ``head_moment_kn_m``
+    finite (0 when absent); ``cyclic`` a boolean; ``modulus_kn_m2`` finite and
+    positive; every layer field finite (each method checks its own range);
+    ``nodes`` a whole number >= 5, ``max_iterations`` and ``grid_points`` whole
+    numbers >= 1, tolerances and ``grid_first_m`` positive, ``grid_ratio`` > 1,
+    ``relaxation`` in (0, 1], ``pisa_normalized_displacements`` finite values.
     """
-    numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
-    geometry, load = spec["geometry"], spec["load_case"]
-    length = float(geometry["embedded_length_m"])
-    nodes = int(numerics["nodes"])
-    if not math.isfinite(length) or length <= 0:
-        raise ValueError("embedded_length_m must be positive and finite")
+    numerics, length, ei, shear, head_moment = _checked_spec(spec)
+    geometry = spec["geometry"]
+    nodes = numerics["nodes"]
     depths = tuple(length * i / (nodes - 1) for i in range(nodes))
     curves = _curves(spec, depths, numerics)
-    ei = float(geometry["ei_kn_m2"])
     method = spec["soil"]["method"]
     pisa = method in _PISA_INPUTS
     components = spec["soil"].get("pisa_components", "all") if pisa else None
@@ -634,17 +698,20 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
                      "base_shear_spring": base_shear, "base_moment_spring": base_moment}
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
-        head_shear_kn=float(load["head_shear_kn"]),
-        head_moment_kn_m=float(load.get("head_moment_kn_m", 0.0)),
-        displacement_tolerance_m=float(numerics["displacement_tolerance_m"]),
-        force_tolerance_kn=float(numerics["force_tolerance_kn"]),
-        max_iterations=int(numerics["max_iterations"]),
-        relaxation=float(numerics["relaxation"]),
+        head_shear_kn=shear,
+        head_moment_kn_m=head_moment,
+        displacement_tolerance_m=numerics["displacement_tolerance_m"],
+        force_tolerance_kn=numerics["force_tolerance_kn"],
+        max_iterations=numerics["max_iterations"],
+        relaxation=numerics["relaxation"],
         **extra,
     )
     y, h = result.displacements_m, depths[1]
-    moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
-                       for i in range(1, nodes - 1)] + [0.0]
+    # End values are the natural boundary conditions EI y''(0) = -M and
+    # EI y''(L) = -M_b (0.0 - x keeps an unloaded end at +0.0).
+    moments = ([0.0 - head_moment]
+               + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2 for i in range(1, nodes - 1)]
+               + [0.0 - result.base_moment_kn_m])
     peak = max(range(nodes), key=lambda i: abs(moments[i]))
     # Second-order one-sided difference at the head (positive y in the load
     # direction, z downward): rotation dy/dz in rad.
