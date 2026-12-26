@@ -545,7 +545,6 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
-    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -560,12 +559,18 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
-        "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([csf_gap] if case["geometry"].get("coatings")
-           or inp.concrete_stiffness_factor > 0 else []),
+        "gaps": _case_gaps(case, inp),
         "method": case["method"],
     }
+
+
+def _case_gaps(case: dict[str, Any], inp: PipeSpanInput) -> list[str]:
+    """Gaps shared by every screen of a case: soil, ULS and coating stiffness."""
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
+    return ([case["soil"]["dynamic_stiffness"],
+             f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+            + ([csf_gap] if case["geometry"].get("coatings")
+               or inp.concrete_stiffness_factor > 0 else []))
 
 
 _FATIGUE_GAPS = (
@@ -660,7 +665,7 @@ def fatigue_screen_case(
         "exposure_damage": per_year * exposure_years,
         "utilisation": per_year * exposure_years / eta,
         "meets_fatigue_criterion": bool(eta * life >= exposure_years),
-        "gaps": [case["soil"]["dynamic_stiffness"], *_FATIGUE_GAPS],
+        "gaps": [*_case_gaps(case, inp), *_FATIGUE_GAPS],
         "method": f"{STANDARD} Sec. 2.4.1 criterion, Sec. 2.6.2 damage with gamma_f on "
                   "the natural frequency (Table 2-3), Sec. 4 response models",
     }

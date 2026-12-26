@@ -120,3 +120,19 @@ def test_case_is_not_changed():
     before = copy.deepcopy(case)
     _screen(case)
     assert case == before
+
+
+def test_coating_and_csf_gaps_are_carried_as_in_evaluate_case():
+    coated = expand_cases(
+        pipes=[{"name": "p1", "od_m": OD, "wt_m": WT,
+                "coatings": [{"name": "concrete", "thickness_m": 0.05,
+                              "density_kgm3": 3040.0}]}],
+        span_lengths_m=[40.0], gaps_m=[0.5], current_velocities_ms=[0.6])[0]
+    stiff = copy.deepcopy(coated)
+    stiff["geometry"]["concrete_stiffness_factor"] = 0.3
+    for case in (coated, stiff):
+        gaps = _screen(case)["gaps"]
+        for gap in evaluate_case(case)["gaps"]:
+            assert gap in gaps
+    assert "field-joint bending stress" in " ".join(_screen(stiff)["gaps"])
+    assert "Sec. 6.2" not in " ".join(_screen(_case())["gaps"])
