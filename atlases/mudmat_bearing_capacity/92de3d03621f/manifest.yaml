@@ -1,4 +1,4 @@
-atlas_id: 13237555048c
+atlas_id: 92de3d03621f
 basename: mudmat_bearing_capacity
 physics: utilization_threshold
 response: governing_utilisation
@@ -26,12 +26,12 @@ validation:
   passes: true
 provenance:
   basename: mudmat_bearing_capacity
-  code_version: ed125fb36
+  code_version: c9b801846
   standards:
   - id: DNV-RP-C212
     edition: 2021-09
   response_kwargs: {}
   workflow_id: mudmat-bearing-capacity
-  content_fingerprint: 13237555048c3ed6bf5d5ce81ac74073f4990d8340f080e2ad47cd9f1ad6da5c
+  content_fingerprint: 92de3d03621f58f8fcaf6128160c5183b262d8ab55f29e48e05ff546f0145f2f
   input_template_sha256: 896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d
   content_fingerprint_scheme: ast-v2
