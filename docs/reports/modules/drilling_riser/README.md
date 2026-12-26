@@ -37,7 +37,8 @@ collapse pressure, F39; a utilisation overflow raised OverflowError, F40; a
 boolean, text or missing cycles to failure and an infinite damage, F41;
 unchecked tensioner counts, densities and factors, F35; unchecked shedding
 inputs, F36; a riser string with a NaN, infinite or boolean length or a NaN or
-negative depth or height, F42; an infinite tension budget, F43) and eleven open findings. The other drilling_riser modules are not covered yet.
+negative depth or height, F42; an infinite tension budget, F43; unchecked joint
+properties, F44; a NaN current-profile depth or ratio, F45) and nine open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

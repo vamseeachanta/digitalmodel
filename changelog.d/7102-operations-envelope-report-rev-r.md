@@ -1,0 +1,1 @@
+- Make `drilling_riser.operations_envelope.JointType` refuse a NaN, infinite, negative or boolean property and a wall of half the diameter or more, and `CurrentProfileShape` refuse a NaN or infinite depth or ratio, with `ValueError`; the drilling_riser module report records both as revision R (F44, F45, part of #7102).
