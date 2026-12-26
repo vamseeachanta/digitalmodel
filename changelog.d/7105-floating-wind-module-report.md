@@ -1,0 +1,1 @@
+- `floating_wind`: module report for the LCOE/TOTEX economics core with a closed-form worked example, the packaged base case and a discount-rate sweep; the economics inputs refuse a boolean turbine count or design life, which `True` turned into one turbine or a one-year life, and non-finite numbers, which gave a NaN or infinite LCOE (#7105).

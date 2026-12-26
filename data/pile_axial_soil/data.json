@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "database": "pile_axial_soil",
+  "description": "Clay profiles for pile axial capacity cases (API RP 2GEO main text method). Each parameter names a row of data/geotechnical/geotech_database.yaml; values and units are resolved from that row and its source. The submerged unit weight is given by the caller with its source where no row holds it.",
+  "soils": [
+    {
+      "id": "gom_generic_nc_clay",
+      "description": "Generic normally consolidated deepwater clay profile, Gulf of Mexico: su at the mudline and its gradient with depth",
+      "parameters": {
+        "su_mudline_pa": "P30",
+        "su_gradient_pa_per_m": "P31"
+      },
+      "not_established": {
+        "submerged_unit_weight": "source S03 rows give no unit weight for this profile; the caller gives it with its source",
+        "depth_limit": "the rows state no depth below which the linear su law stops holding"
+      }
+    },
+    {
+      "id": "onsoy_soft_clay_unit_ii",
+      "description": "NGTS Onsøy soft clay research site, Norway, Unit II clay; su from triaxial compression at 2-5 m only",
+      "parameters": {
+        "total_unit_weight_n_per_m3": "P02",
+        "su_pa": "P11"
+      },
+      "not_established": {
+        "su_mudline_pa": "row P11 gives one su for 2-5 m; no row gives su at the mudline",
+        "su_gradient_pa_per_m": "row P12 gives an su ratio below 5 m, not a gradient; a linear su law over the pile is not established"
+      }
+    }
+  ]
+}

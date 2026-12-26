@@ -1,0 +1,1 @@
+- `geotechnical`: module report revision B adds `piles` (clay, Table 1 sand and mixed profiles) with a hand-checked clay over sand worked example and a dense-sand sweep; `tip_resistance` refuses a negative or non-finite diameter (D = -1 m gave +78.540 kN), a negative or non-finite unit bearing and a negative or non-finite shaft friction (NaN returned the plugged tip) (#7103).

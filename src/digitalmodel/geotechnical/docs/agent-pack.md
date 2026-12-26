@@ -415,6 +415,7 @@ rg -n 'default|unit|kPa|kN|degrees|mm|density|cache|write_text|json.dumps' src/d
 | Date | Change reference | Lesson / evidence | Pack change | Shared-log reference |
 | --- | --- | --- | --- | --- |
 | 2026-10-16 | Initial pack revision 0 | Separate geometrical hand checks, formula replays and attributed worked examples; summed component agreement does not qualify source coefficients. [tests/geotechnical/test_mudmat_eccentricity.py:L44-L56] [tests/geotechnical/test_pile_capacity_dark_intel.py:L5-L19] | Sections 3–6 distinguish execution evidence and normative qualification | Pending maintainer registration; issue pending (5) |
+| 2026-12-25 | #7103 report revision G, F22 | A NaN read only inside a comparison passes the gate it is meant to close: `sand_state` gated Dr on `ic >= 1.6`, so a NaN Ic returned Dr as EVALUATED. Check each gating input for finiteness before the comparison. [tests/geotechnical/test_sand_state_ic_7103.py] | `sand_state` refuses a non-finite Ic | none |
 
 ## 8. Ownership
 

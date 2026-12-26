@@ -1,0 +1,170 @@
+{
+  "b_sweep": [
+    {
+      "b": 0.0,
+      "days_to_limit_after_plateau": 2158.555971204856,
+      "eur_bbl": 23616666.66666667
+    },
+    {
+      "b": 0.25,
+      "days_to_limit_after_plateau": 3036.2852813624463,
+      "eur_bbl": 27237412.914874334
+    },
+    {
+      "b": 0.5,
+      "days_to_limit_after_plateau": 4419.13952783518,
+      "eur_bbl": 32404624.04158057
+    },
+    {
+      "b": 0.75,
+      "days_to_limit_after_plateau": 6641.741773274858,
+      "eur_bbl": 39978828.68692982
+    },
+    {
+      "b": 1.0,
+      "days_to_limit_after_plateau": 10277.777777777785,
+      "eur_bbl": 51371119.42409711
+    }
+  ],
+  "field_periods": [
+    {
+      "associated_gas_scf": 7360000000.0,
+      "cumulative_oil_bbl": 9200000.0,
+      "end_day": 365.0,
+      "gas_cap_scf": 0.0,
+      "oil_bbl": 9200000.0,
+      "oil_rate_bbl_per_day": 25205.479452054795,
+      "solution_gas_scf": 4600000000.0,
+      "start_day": 0.0,
+      "water_bbl": 985788.5106624243,
+      "watercut_fraction": 0.09678077545302523
+    },
+    {
+      "associated_gas_scf": 10974856200.843752,
+      "cumulative_oil_bbl": 22918570.25105469,
+      "end_day": 730.0,
+      "gas_cap_scf": 1668153560.7166953,
+      "oil_bbl": 13718570.25105469,
+      "oil_rate_bbl_per_day": 37585.1239754923,
+      "solution_gas_scf": 6859285125.527345,
+      "start_day": 365.0,
+      "water_bbl": 3703685.5295307953,
+      "watercut_fraction": 0.21258358137859523
+    },
+    {
+      "associated_gas_scf": 7952012808.161995,
+      "cumulative_oil_bbl": 32858586.261257183,
+      "end_day": 1095.0,
+      "gas_cap_scf": 1389879930.5035167,
+      "oil_bbl": 9940016.010202494,
+      "oil_rate_bbl_per_day": 27232.920575897242,
+      "solution_gas_scf": 4970008005.101247,
+      "start_day": 730.0,
+      "water_bbl": 4898363.401506578,
+      "watercut_fraction": 0.3301144461666241
+    },
+    {
+      "associated_gas_scf": 5693753945.029012,
+      "cumulative_oil_bbl": 39975778.69254345,
+      "end_day": 1460.0,
+      "gas_cap_scf": 1158026614.9997044,
+      "oil_bbl": 7117192.431286264,
+      "oil_rate_bbl_per_day": 19499.157345989766,
+      "solution_gas_scf": 3558596215.643132,
+      "start_day": 1095.0,
+      "water_bbl": 5046725.4559410885,
+      "watercut_fraction": 0.4148930881258555
+    },
+    {
+      "associated_gas_scf": 4278630587.8563285,
+      "cumulative_oil_bbl": 45324066.92736386,
+      "end_day": 1825.0,
+      "gas_cap_scf": 964849992.8780603,
+      "oil_bbl": 5348288.234820411,
+      "oil_rate_bbl_per_day": 14652.844478960029,
+      "solution_gas_scf": 2674144117.4102054,
+      "start_day": 1460.0,
+      "water_bbl": 4877002.154325111,
+      "watercut_fraction": 0.47695488037212197
+    }
+  ],
+  "inputs": {
+    "analog_rates": [
+      [
+        1.0,
+        2.0,
+        4.0,
+        3.0
+      ],
+      [
+        10.0,
+        5.0,
+        2.0
+      ]
+    ],
+    "associated_gor": 800.0,
+    "gas_cap": {
+      "b": 0.0,
+      "decline_per_day": 0.0005,
+      "rate": 5000000.0,
+      "start_day": 365.0
+    },
+    "period_ends_days": [
+      365.0,
+      730.0,
+      1095.0,
+      1460.0,
+      1825.0
+    ],
+    "second_well_start_day": 180.0,
+    "solution_gor": 500.0,
+    "sweep_b": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "type_curve_peak": 100.0,
+    "watercut_knots": [
+      [
+        0.0,
+        0.05
+      ],
+      [
+        80000000.0,
+        0.85
+      ]
+    ],
+    "well": {
+      "b": 0.5,
+      "decline_per_day": 0.0012,
+      "limit": 1500.0,
+      "plateau_days": 365.0,
+      "plateau_rate": 20000.0,
+      "ramp_days": 90.0
+    }
+  },
+  "reserves": {
+    "one_p_bbl": 1826545.8465205366,
+    "produced_bbl": 23238419.3194292,
+    "three_p_bbl": 23575783.809800997,
+    "two_p_bbl": 9166204.722151369
+  },
+  "type_curve": {
+    "rates": [
+      100.0,
+      80.0,
+      96.0
+    ]
+  },
+  "worked": {
+    "days_to_limit_after_plateau": 4419.13952783518,
+    "eur_bbl": 32404624.04158057,
+    "plateau_bbl": 7300000.0,
+    "ramp_bbl": 900000.0,
+    "rate_after_limit": 0.0,
+    "rate_day_1000": 11357.64133590849,
+    "tail_bbl": 24204624.04158057
+  }
+}

@@ -1,5 +1,242 @@
 {
+  "buckling": {
+    "accept": {
+      "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+      "capacity_retained_fraction": 0.5377777777777779,
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+      "remaining_thickness_mm": 8.8,
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "ACCEPT",
+      "utilization": 0.6380844420386732
+    },
+    "combined": {
+      "cases": [
+        {
+          "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+          "capacity_retained_fraction": 0.5377777777777779,
+          "code_qualified": false,
+          "element_id": "plate",
+          "gamma_m": 1.15,
+          "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+          "remaining_thickness_mm": 8.8,
+          "sigma_x_mpa": 50.0,
+          "source": "[H] synthetic",
+          "status": "ACCEPT",
+          "utilization": 0.6380844420386732
+        },
+        {
+          "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+          "capacity_retained_fraction": 0.5377777777777779,
+          "code_qualified": false,
+          "element_id": "plate",
+          "gamma_m": 1.15,
+          "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+          "remaining_thickness_mm": 8.8,
+          "sigma_x_mpa": 90.0,
+          "source": "[H] synthetic",
+          "status": "RENEW",
+          "utilization": 1.1485519956696117
+        }
+      ],
+      "status": "RENEW"
+    },
+    "inelastic_nominal": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Nominal or measured inelastic capacity lacks primary citations and independent benchmarks",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    },
+    "limit_stress_mpa": 78.35953473532518,
+    "overall_with_accept": "NOT_EVALUATED",
+    "renew": {
+      "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
+      "capacity_retained_fraction": 0.5377777777777779,
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, stiffener wastage and transverse compression not evaluated",
+      "remaining_thickness_mm": 8.8,
+      "sigma_x_mpa": 90.0,
+      "source": "[H] synthetic",
+      "status": "RENEW",
+      "utilization": 1.1485519956696117
+    },
+    "shear": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Shear capacity and interaction lack primary citations and independent benchmarks",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    },
+    "transverse": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Existing plate solver does not evaluate transverse compression",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
+    }
+  },
+  "csv": {
+    "elements": [
+      {
+        "as_built_mm": 12.0,
+        "corrosion_mm": 3.0,
+        "id": "plate",
+        "measured_mm": 9.0,
+        "uncertainty_mm": 0.2,
+        "voluntary_mm": 1.0
+      }
+    ],
+    "imported_element": {
+      "allowable_margin_mm": 4.0,
+      "as_built_mm": 12.0,
+      "diminution_mm": 3.0,
+      "id": "plate",
+      "lower_bound_mm": 8.8,
+      "measured_mm": 9.0,
+      "monitor_boundary_mm": 8.5,
+      "renewal_margin_mm": 0.8,
+      "renewal_mm": 8.0,
+      "status": "ACCEPT",
+      "uncertainty_mm": 0.2
+    },
+    "provenance": {
+      "record_count": 1,
+      "schema": "hull-wastage-elements/v1",
+      "sha256": "1074a4138fcfa84e287309f8725da40343f1b9b565ca84c6135fcc70683a99af",
+      "units": "mm"
+    },
+    "refusals": {
+      "comma_decimal": "CSV row 2 field measured_mm: finite decimal number required; dot decimal separator only",
+      "duplicate_id": "CSV row 3 field id: nonempty unique identifier without surrounding whitespace required",
+      "inch_header": "CSV row 1 field header: exact csr column names required",
+      "whitespace_id": "CSV row 3 field id: nonempty unique identifier without surrounding whitespace required"
+    },
+    "text": "id,as_built_mm,measured_mm,uncertainty_mm,corrosion_mm,voluntary_mm\nplate,12.000,9.000,0.200,3.000,1.000\n"
+  },
+  "global": {
+    "accept": {
+      "age_applicability": {
+        "age_years": 15.0,
+        "applicable": true,
+        "basis": "CSR Ch13 Sec2 [2.2.1] covers special surveys over 10 years of age.",
+        "special_survey": true,
+        "status": "AGE_THRESHOLD_MET"
+      },
+      "failed_checks": [],
+      "gross": {
+        "area_m2": 0.044,
+        "inertia_m4": 0.031166999416666667,
+        "neutral_axis_m": 0.7500000000000001,
+        "sm_deck_m3": 0.024933599533333333,
+        "sm_keel_m3": 0.041555999222222216
+      },
+      "measured": {
+        "area_m2": 0.0412,
+        "inertia_m4": 0.029183606515083334,
+        "neutral_axis_m": 0.75,
+        "sm_deck_m3": 0.023346885212066668,
+        "sm_keel_m3": 0.03891147535344445
+      },
+      "modulus_fraction": 0.9,
+      "modulus_ratios": {
+        "sm_deck_m3": 0.9363624045078043,
+        "sm_keel_m3": 0.9363624045078045
+      },
+      "na_area_m2": 0.0103,
+      "na_corrosion_fraction": 0.5,
+      "na_required_m2": 0.0095,
+      "source": "[H] synthetic section; fractions as the module states CSR Ch13 Sec2 [2.2.2]",
+      "status": "ACCEPT"
+    },
+    "accept_local_status": "ACCEPT",
+    "consumed_section": {
+      "consumed_members": [
+        "bottom",
+        "deck",
+        "web"
+      ],
+      "reason": "Section contains a fully consumed member",
+      "status": "RENEW"
+    },
+    "full_depth_web_refusal": "deck zone must match geometry above or crossing the 0.9D line",
+    "incomplete_section": {
+      "reason": "Contributing section completeness must be confirmed",
+      "status": "NOT_EVALUATED"
+    },
+    "percentage_family": {
+      "reason": "Percentage-family global criteria are not established",
+      "status": "NOT_EVALUATED"
+    },
+    "renew": {
+      "age_applicability": {
+        "age_years": 15.0,
+        "applicable": true,
+        "basis": "CSR Ch13 Sec2 [2.2.1] covers special surveys over 10 years of age.",
+        "special_survey": true,
+        "status": "AGE_THRESHOLD_MET"
+      },
+      "failed_checks": [
+        "deck_modulus",
+        "bottom_modulus",
+        "neutral_axis_area"
+      ],
+      "gross": {
+        "area_m2": 0.044,
+        "inertia_m4": 0.031166999416666667,
+        "neutral_axis_m": 0.7500000000000001,
+        "sm_deck_m3": 0.024933599533333333,
+        "sm_keel_m3": 0.041555999222222216
+      },
+      "measured": {
+        "area_m2": 0.0352,
+        "inertia_m4": 0.024933503701333334,
+        "neutral_axis_m": 0.75,
+        "sm_deck_m3": 0.019946802961066667,
+        "sm_keel_m3": 0.03324467160177778
+      },
+      "modulus_fraction": 0.9,
+      "modulus_ratios": {
+        "sm_deck_m3": 0.7999969252092985,
+        "sm_keel_m3": 0.7999969252092985
+      },
+      "na_area_m2": 0.0088,
+      "na_corrosion_fraction": 0.5,
+      "na_required_m2": 0.0095,
+      "source": "[H] synthetic section; fractions as the module states CSR Ch13 Sec2 [2.2.2]",
+      "status": "RENEW"
+    },
+    "renew_local_status": "ACCEPT"
+  },
   "inputs": {
+    "buckling": {
+      "gamma_m": 1.15,
+      "length_mm": 2400.0,
+      "low_yield_mpa": 235.0,
+      "material": {
+        "density": 7850.0,
+        "poissons_ratio": 0.3,
+        "ultimate_strength": 490.0,
+        "yield_strength": 355.0,
+        "youngs_modulus": 206000.0
+      },
+      "sigma_x_accept_mpa": 50.0,
+      "sigma_x_renew_mpa": 90.0,
+      "sigma_y_mpa": 10.0,
+      "tau_mpa": 5.0,
+      "width_mm": 800.0
+    },
     "csr": {
       "as_built_mm": 12.0,
       "corrosion_mm": 3.0,
@@ -7,6 +244,97 @@
       "reserve_mm": 0.5,
       "uncertainty_mm": 0.2,
       "voluntary_mm": 1.0
+    },
+    "global": {
+      "accept_measured_mm": 10.5,
+      "age_years": 15.0,
+      "depth_m": 2.0,
+      "members": [
+        [
+          "bottom",
+          "bottom",
+          "horizontal",
+          2.0,
+          0.0
+        ],
+        [
+          "deck",
+          "deck",
+          "horizontal",
+          1.0,
+          2.0
+        ],
+        [
+          "web",
+          "neutral_axis",
+          "vertical",
+          1.0,
+          1.0
+        ]
+      ],
+      "modulus_fraction": 0.9,
+      "na_corrosion_fraction": 0.5,
+      "renew_measured_mm": 9.0,
+      "special_survey": true
+    },
+    "pitting": {
+      "cells": {
+        "adjacent_at_limit": [
+          [
+            1,
+            1,
+            8.9
+          ],
+          [
+            1,
+            2,
+            8.9
+          ]
+        ],
+        "deep_pit": [
+          [
+            1,
+            1,
+            7.9
+          ]
+        ],
+        "diagonal_at_limit": [
+          [
+            0,
+            0,
+            8.9
+          ],
+          [
+            1,
+            1,
+            8.9
+          ]
+        ],
+        "scattered": [
+          [
+            1,
+            1,
+            8.9
+          ],
+          [
+            2,
+            3,
+            9.0
+          ]
+        ]
+      },
+      "columns": 5,
+      "over_nominal_mm": 14.0,
+      "pit_threshold_fraction": 0.9,
+      "representative_mm": 10.0,
+      "rows": 4,
+      "scattered_limit_fraction": 0.1
+    },
+    "stiffened": {
+      "short_length_mm": 700.0,
+      "sigma_x_accept_mpa": 50.0,
+      "sigma_x_renew_mpa": 90.0,
+      "web_height_mm": 150.0
     },
     "sweep_measured_mm": [
       7.0,
@@ -24,6 +352,127 @@
       "renewal_mm": 7.0,
       "substantial_fraction": 0.75,
       "uncertainty_mm": 0.1
+    }
+  },
+  "pitting": {
+    "cases": {
+      "adjacent_at_limit": {
+        "intensity_class": "AT_OR_ABOVE_LIMIT",
+        "intensity_percent": 10.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 1,
+        "pitted_cells": 2,
+        "reason": "At or above the selected scattered-pitting limit. Obtain survey review.",
+        "status": "NOT_EVALUATED",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "deep_pit": {
+        "intensity_class": "SCATTERED",
+        "intensity_percent": 5.0,
+        "lower_bound_mm": 7.7,
+        "minimum_mm": 7.9,
+        "pit_count": 1,
+        "pitted_cells": 1,
+        "status": "RENEW",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "diagonal_at_limit": {
+        "intensity_class": "AT_OR_ABOVE_LIMIT",
+        "intensity_percent": 10.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 2,
+        "pitted_cells": 2,
+        "reason": "At or above the selected scattered-pitting limit. Obtain survey review.",
+        "status": "NOT_EVALUATED",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      },
+      "scattered": {
+        "intensity_class": "SCATTERED",
+        "intensity_percent": 5.0,
+        "lower_bound_mm": 8.7,
+        "minimum_mm": 8.9,
+        "pit_count": 1,
+        "pitted_cells": 1,
+        "status": "ACCEPT",
+        "threshold_mm": 9.0,
+        "total_cells": 20
+      }
+    },
+    "missing_grid": {
+      "missing_grids": [
+        "q"
+      ],
+      "status": "NOT_EVALUATED"
+    },
+    "over_nominal": {
+      "buckling": "NOT_EVALUATED",
+      "local": "ACCEPT",
+      "pitting": "ACCEPT"
+    }
+  },
+  "stiffened": {
+    "accept": {
+      "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
+      "capacity_retained_fraction": 0.6549091975675454,
+      "code_qualified": false,
+      "column_utilization": 0.6687942689423242,
+      "element_id": "plate",
+      "flange_element_id": null,
+      "flange_thickness_mm": 0.0,
+      "gamma_m": 1.15,
+      "governing_mode": "column",
+      "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure.",
+      "plate_utilization": 0.6380844420386732,
+      "remaining_thickness_mm": 8.8,
+      "section_area_mm2": 8360.0,
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "ACCEPT",
+      "torsional_utilization": 0.198584205941797,
+      "utilization": 0.6687942689423242,
+      "web_element_id": "web",
+      "web_thickness_mm": 8.8
+    },
+    "consumed_web": {
+      "reason": "Panel contains a fully consumed member",
+      "status": "RENEW"
+    },
+    "flatbar_flange_refusal": "flatbar cannot have a flange",
+    "renew": {
+      "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
+      "capacity_retained_fraction": 0.6549091975675454,
+      "code_qualified": false,
+      "column_utilization": 1.2038296840961835,
+      "element_id": "plate",
+      "flange_element_id": null,
+      "flange_thickness_mm": 0.0,
+      "gamma_m": 1.15,
+      "governing_mode": "column",
+      "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure.",
+      "plate_utilization": 1.1485519956696117,
+      "remaining_thickness_mm": 8.8,
+      "section_area_mm2": 8360.0,
+      "sigma_x_mpa": 90.0,
+      "source": "[H] synthetic",
+      "status": "RENEW",
+      "torsional_utilization": 0.5058417926686442,
+      "utilization": 1.2038296840961835,
+      "web_element_id": "web",
+      "web_thickness_mm": 8.8
+    },
+    "short_span": {
+      "code_qualified": false,
+      "element_id": "plate",
+      "gamma_m": 1.15,
+      "reason": "Panel span must be at least the stiffener spacing",
+      "sigma_x_mpa": 50.0,
+      "source": "[H] synthetic",
+      "status": "NOT_EVALUATED"
     }
   },
   "sweep": [
@@ -126,5 +575,48 @@
       "status": "MONITOR",
       "uncertainty_mm": 0.1
     }
+  },
+  "workflow": {
+    "bad_date_refusal": "issue date must be an ISO date string, YYYY-MM-DD",
+    "bad_date_wrote_files": false,
+    "both_inputs_refusal": "Supply either elements or elements_csv, never both",
+    "configured_issue": {
+      "date": "2026-12-25",
+      "note": "Re-issue with a configured revision.",
+      "revision": "G"
+    },
+    "configured_row": true,
+    "configured_runs_identical": true,
+    "element_status": "ACCEPT",
+    "escaped_id": {
+      "escaped": true,
+      "raw": false
+    },
+    "files": [
+      "hull-wastage.html",
+      "hull-wastage.json"
+    ],
+    "html_has_verdict": true,
+    "html_sections": [
+      "Summary",
+      "Representative thickness measurements",
+      "Hull girder",
+      "Buckling",
+      "Pitting intensity",
+      "Method and basis",
+      "CSR input deviations",
+      "Way forward",
+      "Limitations",
+      "Sources and selected basis",
+      "Revision history"
+    ],
+    "lower_bound_mm": 8.8,
+    "reissue_left_files_unchanged": true,
+    "reissue_refusal": "Use a fresh output directory to retain previous analysis revisions",
+    "revision_row_dated": true,
+    "revision_rows": 1,
+    "saved_equals_assess": true,
+    "status": "NOT_EVALUATED",
+    "verdict": "NOT_EVALUATED"
   }
 }

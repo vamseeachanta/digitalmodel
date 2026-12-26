@@ -19,6 +19,7 @@ from typing import Dict, List, Optional
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -173,6 +174,10 @@ class SLayConfig(BaseModel):
                 f"got {w:.3f} N/m (buoyant or neutral pipe is unsupported)"
             )
 
+    def _tension_newtons(self) -> float:
+        """Lay tension in N; refuse a kN value that overflows to inf (#6913)."""
+        return validate.positive("lay_tension in N", self.lay_tension * 1000.0)
+
     def calculate_sagbend_stress(self) -> Dict[str, float]:
         """Estimate sagbend bending stress.
 
@@ -183,9 +188,13 @@ class SLayConfig(BaseModel):
 
         Returns:
             Dict with sagbend results, unrounded; round in the report (#6423).
+
+        Raises:
+            ValueError: If the submerged weight is not positive, or the
+                tension in N or the sagbend radius is not finite.
         """
         w = self.pipe.submerged_weight_per_m  # N/m
-        T = self.lay_tension * 1000.0  # N
+        T = self._tension_newtons()  # N
         theta = math.radians(self.departure_angle)
         D = self.pipe.outer_diameter
         E = self.pipe.youngs_modulus
@@ -196,7 +205,7 @@ class SLayConfig(BaseModel):
         H = T * math.cos(theta)
 
         # Sagbend radius
-        R_sag = H / w
+        R_sag = validate.positive("sagbend radius in m", H / w)
 
         bending_strain = D / (2.0 * R_sag)
         bending_stress = E * bending_strain
@@ -227,9 +236,11 @@ class SLayConfig(BaseModel):
             is None.
 
         Raises:
-            ValueError: If the submerged weight is not positive.
+            ValueError: If the submerged weight is not positive or the
+                tension in N is not finite.
         """
         self._require_positive_submerged_weight()
+        T = self._tension_newtons()
         depths = np.arange(50, min(self.water_depth * 1.5, 500) + 1, 25)
         table = []
 
@@ -237,7 +248,6 @@ class SLayConfig(BaseModel):
             # Target sagbend radius: R_sag >= D / (2 * strain_limit)
             R_min = self.pipe.outer_diameter / (2.0 * self.strain_limit_sagbend)
             w = self.pipe.submerged_weight_per_m
-            T = self.lay_tension * 1000.0
 
             # H_required = w * R_min
             H_req = w * R_min
