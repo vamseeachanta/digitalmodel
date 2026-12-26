@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catenary riser module report: static catenary and effective weight</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Catenary riser module report: static catenary and effective weight</h1>
+<p>Effective weight per length and the inextensible static catenary of a suspended riser; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic unit riser (OD 508.000 mm, wall 25.000 mm, steel 7850, contents 850 and water 1025 kg/m³), the public API gives an effective weight of 2257.021972 N/m [S]. At H = 500 kN in 1000 m of water the static catenary has a suspended arc of 1201.275 m, a span of 529.928 m, a top tension of 2757.022 kN and a top angle of 10.4487° from vertical [S]. These agree with the closed forms in section 5 to 1e-9 relative; stored values are rounded to 10 significant figures. They also agree with the module's own engineering-basis worksheet to its six published decimals [B]. The buoyancy-module balance reproduces the basis example, -3680.94717 N/m [B, S].</p>
+<p>The review found no defect that changes a result. It records six findings: a redundant result field, a touchdown-angle check that cannot pass for a positive minimum, uncited library properties, standard names without implemented clauses, and two model limits (section 8). The model is static, inextensible and without bending stiffness or current. No code acceptance check is made. This report covers the static path only; section 9 lists the rest of the package.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the simple catenary and effective weight path (simple_catenary.py, effective_weight.py, models.py): code review, the engineering-basis unit riser worked by hand, a horizontal-tension sweep, the top-tension and geometry solution routes and the buoyancy-module balance. The review found no defect that changes a result; six findings are recorded without a change in method. Stored results are rounded to 10 significant figures so that the rebuild does not depend on the numpy build.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/catenary_riser</code> analyses simple and lazy-wave catenary risers and writes reports and OrcaFlex inputs [S]. This report covers the effective weight per length (<code>RiserConfiguration</code>, <code>EffectiveWeightCalculator</code>, <code>BuoyancyModule</code>) and the simple static catenary (<code>SimpleCatenaryAnalyzer</code>) [S]. It also covers the three solution routes (given H, given top tension, given suspended span), a horizontal-tension sweep and the design-limit check.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The riser is the unit riser of the module's <a href="../../../../src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md">engineering basis</a> hand worksheet [B]. All values are synthetic, not a product or project.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Outside diameter; wall</td><td>508.000; 25.000</td><td>mm</td><td>[B]</td></tr>
+<tr><td>Riser length</td><td>3000.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Steel; contents; water density</td><td>7850; 850; 1025</td><td>kg/m³</td><td>[B]</td></tr>
+<tr><td>Gravity</td><td>9.81</td><td>m/s²</td><td>[B] compatibility value (E4)</td></tr>
+<tr><td>Water depth; horizontal tension</td><td>1000.0; 500.0</td><td>m; kN</td><td>[B]</td></tr>
+<tr><td>Module OD; coated riser diameter; foam density</td><td>1.000; 0.300; 500</td><td>m; m; kg/m³</td><td>[B] E4 example</td></tr>
+<tr><td>Limits: top tension; touchdown angle; curvature</td><td>3000; 5.0; 0.01</td><td>kN; °; 1/m</td><td>[H] illustration only, not code limits</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Effective weight per length w = g [ρ<sub>s</sub> A<sub>s</sub> + ρ<sub>c</sub> A<sub>c</sub> + ρ<sub>i</sub> A<sub>i</sub> − ρ<sub>w</sub> A<sub>e</sub>], with A<sub>e</sub> the full outer disk including coating: a sealed, filled, fully immersed riser [S]. Static catenary with a horizontal tangent at touchdown (E1 to E3): a = H / w, s = √(z (z + 2a)), x = a acosh(1 + z / a), T<sub>top</sub> = H + w z, top angle from vertical = atan2(H, w s), touchdown curvature 1 / a [B, S]. Given the top tension, H = T<sub>top</sub> − w z. Given the span, the solver bisects E1 on a, up to the length bound a ≤ (L² − z²) / (2z) [B, S]. Buoyancy module (E4): g [ρ<sub>f</sub> A<sub>f</sub> + ρ<sub>coat</sub> A<sub>coat</sub> − ρ<sub>w</sub> A<sub>d</sub>] per length, negative when upward [B, S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>MaterialProperties</code></td><td>Name; Young&#x27;s modulus [MPa]; Poisson&#x27;s ratio; density [kg/m³]; optional yield and tensile strength [MPa].</td><td>Validated material record. [S]</td></tr><tr><td><code>FluidProperties</code></td><td>Name; density [kg/m³]; optional viscosity [m²/s] and bulk modulus [MPa].</td><td>Validated fluid record. [S]</td></tr><tr><td><code>RiserConfiguration</code></td><td>OD, wall, length [m]; material; internal and external fluid; optional coating [m, kg/m³]; depth and offset [m]; gravity [m/s²].</td><td>Areas [m²] and steel, coating, contents, buoyancy and effective weight per length [N/m]. [S]</td></tr><tr><td><code>BuoyancyModule</code></td><td>Length, OD, start [m]; foam density [kg/m³]; optional outer coating.</td><td>buoyancy_force_per_length() [N/m], negative when upward (E4). [S]</td></tr><tr><td><code>EffectiveWeightCalculator</code></td><td>Optional gravity override [m/s²]; a RiserConfiguration; optional BuoyancyModule.</td><td>EffectiveWeightResult with components and net effective weight [N/m]. [S]</td></tr><tr><td><code>EffectiveWeightResult</code></td><td>-</td><td>Component weights, effective, dry and submerged weight [N/m]; module force [N/m] when given. [S]</td></tr><tr><td><code>SimpleCatenaryAnalyzer</code></td><td>A RiserConfiguration and one of H [N], top tension [N] or suspended span [m]; depth [m].</td><td>CatenaryRiserResult; tension and angle along the arc; design-limit checks. [S]</td></tr><tr><td><code>CatenaryRiserResult</code></td><td>-</td><td>Span, arc and grounded length [m]; H, top and touchdown tension [N]; angles [°]; touchdown curvature [1/m]; converged flag. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names covered by this report (all in the package <code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>ID = 0.508 − 2 × 0.025 = 0.458 m. A<sub>s</sub> = π (0.508² − 0.458²) / 4 = 0.037934731 m²; A<sub>i</sub> = π × 0.458² / 4 = 0.164748260 m²; A<sub>e</sub> = π × 0.508² / 4 = 0.202682992 m². Weights at g = 9.81: steel 0.037934731 × 7850 × 9.81 = 2921.296755 N/m; contents 1373.753369 N/m; displaced water 2038.028152 N/m; w = 2257.021972 N/m [H].</p>
+<p>a = 500000 / 2257.021972 = 221.530852 m. s = √(1000 × (1000 + 443.061704)) = 1201.275032 m. x = 221.530852 × acosh(1 + 1000 / 221.530852) = 529.928323 m. T<sub>top</sub> = 500000 + 2257.021972 × 1000 = 2 757 021.972 N. Top angle = atan2(500000, 2257.021972 × 1201.275032) = 10.448701° from vertical. Touchdown curvature 1 / a = 0.004514 1/m [H]. Grounded length 3000 − 1201.275 = 1798.725 m.</p>
+<p>Module: π (1.0² − 0.3²) / 4 × (500 − 1025) × 9.81 = 0.714712 × (−525) × 9.81 = −3680.947 N/m [H].</p>
+<table><thead><tr><th>Component</th><th>Weight [N/m]</th></tr></thead><tbody><tr><td>Steel</td><td>2921.296755</td></tr><tr><td>Coating</td><td>0.000000</td></tr><tr><td>Contents</td><td>1373.753369</td></tr><tr><td>Buoyancy (displaced water)</td><td>2038.028152</td></tr><tr><td>Effective weight</td><td>2257.021972</td></tr><tr><td>Dry weight</td><td>4295.050124</td></tr></tbody></table>
+<p class="caption">Table 4. Effective weight breakdown from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_catenary_riser_module_report.py</code> repeats the closed forms on the committed <a href="results.json">results.json</a> and on a fresh API call. It checks the engineering-basis worksheet values and the E4 example, shows that a 0.1 % error in the top tension fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. The comparators are closed-form hand arithmetic and the module's own published worksheet, which uses the same equations. The existing suite also holds an independent static-equilibrium check: <code>tests/subsea/catenary_riser/independent_static_equilibrium.py</code> integrates dx/dV and dz/dV by Simpson rule without the hyperbolic shape formulas, and <code>test_static_reconciliation.py</code> compares it with the solver. No cross-solver or measured comparison is made in this report.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Case</th><th>H [kN]</th><th>a [m]</th><th>Span x [m]</th><th>Arc s [m]</th><th>Top tension [kN]</th><th>Top angle from vertical [°]</th><th>Touchdown curvature [1/m]</th></tr></thead><tbody><tr><td>Given H</td><td>500.000</td><td>221.531</td><td>529.928</td><td>1201.275</td><td>2757.022</td><td>10.4487</td><td>0.004514</td></tr><tr><td>Given top tension</td><td>500.000</td><td>221.531</td><td>529.928</td><td>1201.275</td><td>2757.022</td><td>10.4487</td><td>0.004514</td></tr><tr><td>Given span (bisection)</td><td>500.000</td><td>221.531</td><td>529.928</td><td>1201.275</td><td>2757.022</td><td>10.4487</td><td>0.004514</td></tr></tbody></table>
+<p class="caption">Table 5. The three solution routes on the worked example. The bisection route stops at a relative span tolerance of 1e-6.</p>
+<table><thead><tr><th>Case</th><th>H [kN]</th><th>a [m]</th><th>Span x [m]</th><th>Arc s [m]</th><th>Top tension [kN]</th><th>Top angle from vertical [°]</th><th>Touchdown curvature [1/m]</th></tr></thead><tbody><tr><td>H = 250 kN</td><td>250.000</td><td>110.765</td><td>331.858</td><td>1105.229</td><td>2507.022</td><td>5.7230</td><td>0.009028</td></tr><tr><td>H = 500 kN</td><td>500.000</td><td>221.531</td><td>529.928</td><td>1201.275</td><td>2757.022</td><td>10.4487</td><td>0.004514</td></tr><tr><td>H = 1000 kN</td><td>1000.000</td><td>443.062</td><td>819.449</td><td>1373.362</td><td>3257.022</td><td>17.8803</td><td>0.002257</td></tr><tr><td>H = 2000 kN</td><td>2000.000</td><td>886.123</td><td>1230.085</td><td>1665.007</td><td>4257.022</td><td>28.0221</td><td>0.001129</td></tr></tbody></table>
+<p class="caption">Table 6. Horizontal-tension sweep at 1000 m depth.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Suspended span against horizontal tension"><polyline points="70.0,132.2 256.7,109.7 443.3,76.7 630.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="132.2" r="4" fill="var(--brand)"/><circle cx="256.7" cy="109.7" r="4" fill="var(--brand)"/><circle cx="443.3" cy="76.7" r="4" fill="var(--brand)"/><circle cx="630.0" cy="30.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="45" y="195">H = 250 kN</text><text x="560" y="195">H = 2000 kN</text><text x="300" y="205">log scale</text><text x="75" y="25">span x = 1230 m</text></svg><figcaption>Figure 1. Suspended span x against horizontal tension H from the public API [S].</figcaption></figure>
+<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody><tr><td><code>top_tension_ok</code></td><td>pass</td></tr><tr><td><code>touchdown_angle_ok</code></td><td>fail</td></tr><tr><td><code>curvature_ok</code></td><td>pass</td></tr><tr><td><code>all_pass</code></td><td>fail</td></tr></tbody></table>
+<p class="caption">Table 7. <code>check_design_limits</code> on the worked example with the illustrative limits of Table 2. The touchdown-angle check fails by construction (F2).</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> <code>EffectiveWeightResult.effective_weight</code> and <code>total_submerged_weight</code> are the same quantity, computed twice [S]. One field should be documented as an alias or removed in a later version.</li>
+<li><b>F2, open.</b> The simple catenary has a horizontal tangent at touchdown, so <code>touchdown_angle</code> is always 0°. <code>check_design_limits(min_touchdown_angle=...)</code> therefore fails for any positive minimum and gives no information for this model [S]. It should be refused or documented for the simple catenary.</li>
+<li><b>F3, open.</b> The library steels give yield and tensile strength of 448/531 MPa (X65) and 483/565 MPa (X70), equal to 65/77 and 70/82 ksi. No API 5L edition or table is cited in the module, so the source is not established. These values do not enter the static path.</li>
+<li><b>F4, open.</b> The fluid library densities (seawater 1025, oil 850, mud 1200, air 1.225 kg/m³) carry no cited source [S]. Callers should supply project values. The worked example uses its own records.</li>
+<li><b>F5, open.</b> The module docstrings name DNV-OS-F201 and API RP 1111, but neither file implements a clause of either. The path computes weight and static geometry only [S].</li>
+<li><b>F6, open.</b> Gravity defaults to 9.81 m/s², 0.034 % above standard gravity 9.80665 m/s² [G]. The basis records this as a compatibility value [B].</li>
+<li>NOT_EVALUATED: axial elasticity, bending stiffness, current and wave loads, dynamics, VIV, fatigue, seabed friction and trenching, the touchdown boundary layer, pressure effects on effective tension, and any code utilisation.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 is recommended to be fixed first: the simple catenary should refuse <code>min_touchdown_angle</code>, or the check should move to the lazy-wave path, where a non-zero angle exists. F3 and F4 need a cited edition, or the library values should be relabelled as examples. Follow-up reports are recommended for the rest of the package: lazy_wave (LazyWaveAnalyzer, LazyWaveConfiguration, LazyWaveResult, quarantined); scr_fatigue; a01_catenary; planning; qualification; report; workflow; cli; RiserType and FluidType; the material and fluid libraries (STEEL_API_5L_X65, STEEL_API_5L_X70, RISER_MATERIALS, get_material, SEAWATER, PRODUCTION_OIL, DRILLING_MUD, AIR, FLUIDS, get_fluid).</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the simple catenary and effective weight path (simple_catenary.py, effective_weight.py, models.py): code review, the engineering-basis unit riser worked by hand, a horizontal-tension sweep, the top-tension and geometry solution routes and the buoyancy-module balance. The review found no defect that changes a result; six findings are recorded without a change in method. Stored results are rounded to 10 significant figures so that the rebuild does not depend on the numpy build.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[B] <a href="../../../../src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md">Module engineering basis</a>, E1 to E4 and the unit-riser hand worksheet. It cites the public sources of each equation.</li>
+<li>[G] <a href="https://physics.nist.gov/cgi-bin/cuu/Value?gn">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
+<li>[H] The arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/catenary_riser/__init__.py</code>; SHA-256: <code>34ca653e5145489b5c681c881619412192299ad32c8c38761c4a99e25d9c3424</code></li><li><code>src/digitalmodel/subsea/catenary_riser/models.py</code>; SHA-256: <code>9718da48d415e5f3de15542836ac9840ade1117373877dd9b3319d12d674f4b8</code></li><li><code>src/digitalmodel/subsea/catenary_riser/simple_catenary.py</code>; SHA-256: <code>a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9</code></li><li><code>src/digitalmodel/subsea/catenary_riser/effective_weight.py</code>; SHA-256: <code>0d3171e978c15085ccd99a889874ce6de42206a4f20ca3bd38f8dd609d52e33b</code></li><li><code>src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md</code>; SHA-256: <code>139d87461baa8dda019eed375454781bffbfb1485e94a93e1aa8102161ad3fac</code></li><li><code>scripts/reports/build_catenary_riser_module_report.py</code>; SHA-256: <code>2add2047819ba0fe8ce53ed8e5d499d7f312084119646a632b8dec9b6a300680</code></li><li><code>tests/reporting/test_catenary_riser_module_report.py</code>; SHA-256: <code>f1e2707d8f235e09a31778dc5770ede1bbbbf328d8bb965c20e46b3fd60a8bab</code></li><li><code>tests/subsea/catenary_riser/test_weight_component_hand_checks.py</code>; SHA-256: <code>4459a0d7a08e035d4c4ba4c3d37ac07f4863aade2e6a2c7cc7e73544524c019c</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"effective_weight": {"buoyancy": 2038.028152, "coating_weight": 0.0, "contents_weight": 1373.753369, "effective_weight": 2257.021972, "steel_weight": 2921.296755, "total_dry_weight": 4295.050124, "total_submerged_weight": 2257.021972}, "from_geometry": {"arc_length": 1201.275084, "catenary_parameter": 221.5309143, "converged": true, "grounded_length": 1798.724916, "horizontal_offset": 529.9284207, "horizontal_tension": 500000.1411, "max_curvature": 0.00451404267, "top_angle": 10.44870304, "top_tension": 2757022.113, "touchdown_angle": 0.0, "touchdown_tension": 500000.1411}, "from_top_tension": {"arc_length": 1201.275032, "catenary_parameter": 221.5308518, "converged": true, "grounded_length": 1798.724968, "horizontal_offset": 529.9283232, "horizontal_tension": 500000.0, "max_curvature": 0.004514043944, "top_angle": 10.4487006, "top_tension": 2757021.972, "touchdown_angle": 0.0, "touchdown_tension": 500000.0}, "inputs": {"contents_density": 850.0, "gravity": 9.81, "horizontal_tension": 500000.0, "length": 3000.0, "limits": {"max_curvature": 0.01, "max_top_tension": 3000000.0, "min_touchdown_angle": 5.0}, "module": {"foam_density": 500.0, "outer_diameter": 1.0, "riser_coated_diameter": 0.3}, "outer_diameter": 0.508, "steel_density": 7850.0, "sweep_horizontal_tension": [250000.0, 500000.0, 1000000.0, 2000000.0], "wall_thickness": 0.025, "water_density": 1025.0, "water_depth": 1000.0}, "limit_checks": {"all_pass": false, "curvature_ok": true, "top_tension_ok": true, "touchdown_angle_ok": false}, "module_force": -3680.947171, "tension_sweep": [{"arc_length": 1105.228869, "catenary_parameter": 110.7654259, "converged": true, "grounded_length": 1894.771131, "horizontal_offset": 331.8578447, "horizontal_tension": 250000.0, "max_curvature": 0.009028087888, "top_angle": 5.723041759, "top_tension": 2507021.972, "touchdown_angle": 0.0, "touchdown_tension": 250000.0}, {"arc_length": 1201.275032, "catenary_parameter": 221.5308518, "converged": true, "grounded_length": 1798.724968, "horizontal_offset": 529.9283232, "horizontal_tension": 500000.0, "max_curvature": 0.004514043944, "top_angle": 10.4487006, "top_tension": 2757021.972, "touchdown_angle": 0.0, "touchdown_tension": 500000.0}, {"arc_length": 1373.362082, "catenary_parameter": 443.0617036, "converged": true, "grounded_length": 1626.637918, "horizontal_offset": 819.4488909, "horizontal_tension": 1000000.0, "max_curvature": 0.002257021972, "top_angle": 17.88027145, "top_tension": 3257021.972, "touchdown_angle": 0.0, "touchdown_tension": 1000000.0}, {"arc_length": 1665.006551, "catenary_parameter": 886.1234072, "converged": true, "grounded_length": 1334.993449, "horizontal_offset": 1230.085414, "horizontal_tension": 2000000.0, "max_curvature": 0.001128510986, "top_angle": 28.02209364, "top_tension": 4257021.972, "touchdown_angle": 0.0, "touchdown_tension": 2000000.0}], "worked": {"arc_length": 1201.275032, "catenary_parameter": 221.5308518, "converged": true, "grounded_length": 1798.724968, "horizontal_offset": 529.9283232, "horizontal_tension": 500000.0, "max_curvature": 0.004514043944, "top_angle": 10.4487006, "top_tension": 2757021.972, "touchdown_angle": 0.0, "touchdown_tension": 500000.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the simple catenary and effective weight path (simple_catenary.py, effective_weight.py, models.py): code review, the engineering-basis unit riser worked by hand, a horizontal-tension sweep, the top-tension and geometry solution routes and the buoyancy-module balance. The review found no defect that changes a result; six findings are recorded without a change in method. Stored results are rounded to 10 significant figures so that the rebuild does not depend on the numpy build.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

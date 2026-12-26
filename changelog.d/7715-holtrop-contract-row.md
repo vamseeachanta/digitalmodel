@@ -1,0 +1,1 @@
+- Contract row pins `hull_resistance_holtrop` for the aceengineer.com Deckhand port (part of #7715).

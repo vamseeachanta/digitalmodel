@@ -1,0 +1,1 @@
+- Simplified sea-water density equation of state with depth profile and trapezoid depth averaging (#7738).

@@ -56,7 +56,8 @@ DATASETS = (
 CITATION_FIXTURES = Path(__file__).resolve().parents[1] / "citations" / "fixtures"
 
 # Per edition: fixture directory, file prefix, {table number: file id}, table
-# label prefix. 2005 shares the 2010/2011 fixtures (identical tables).
+# label prefix. 2005 shares the 2010/2011 fixtures (assumed identical tables;
+# the prints are not compared table by table, #4276 U2).
 _2010 = (
     "2005-with-2008-amendments",
     "dnv-rp-b401-2005-with-2008-amendments-table-",
@@ -82,8 +83,8 @@ EDITION_FIXTURES: dict[str, tuple[str, str, dict[int, str], str]] = {
 EDITIONS: list[Edition] = ["2005", "2010", "2017", "2021"]
 AMBIENT_ANODE_EDITIONS: list[Edition] = ["2005", "2010", "2017"]
 EXPECTED = {
-    "2005": ("2011", tbl.B401_WIKI_PATH, "verified-2005-tables"),
-    "2010": ("2011", tbl.B401_WIKI_PATH, "verified-2010-tables"),
+    "2005": ("2011", tbl.B401_WIKI_PATH, "shared-2005-2010-tables"),
+    "2010": ("2011", tbl.B401_WIKI_PATH, "shared-2005-2010-tables"),
     "2017": ("2017-06", tbl.B401_WIKI_PATH_2017, "verified-2017-tables"),
     "2021": ("2021-05", tbl.B401_WIKI_PATH_2021, "verified-2021-tables"),
 }
@@ -788,11 +789,11 @@ def test_climate_and_depth_helpers_feed_the_lookup():
 @pytest.mark.parametrize(
     ("edition", "expected"),
     [
-        ("2005", "verified-2005-tables"),
-        ("2005-2008", "verified-2005-tables"),
-        ("2010", "verified-2010-tables"),
-        ("2011", "verified-2010-tables"),
-        ("dnv-rp-b401-2011", "verified-2010-tables"),
+        ("2005", "shared-2005-2010-tables"),
+        ("2005-2008", "shared-2005-2010-tables"),
+        ("2010", "shared-2005-2010-tables"),
+        ("2011", "shared-2005-2010-tables"),
+        ("dnv-rp-b401-2011", "shared-2005-2010-tables"),
         ("2017", "verified-2017-tables"),
         ("DNVGL-RP-B401-2017", "verified-2017-tables"),
         ("2021", "verified-2021-tables"),
@@ -802,6 +803,24 @@ def test_climate_and_depth_helpers_feed_the_lookup():
 def test_edition_provenance(edition, expected):
     assert tbl.edition_provenance(edition) == expected
     assert "inherited" not in expected
+
+
+def test_2005_and_2010_provenance_does_not_claim_per_edition_verification():
+    """#4276 U2: the 2005 and 2010 tokens read one fixture family.
+
+    The shared CSVs are one text-layer extraction recorded as
+    provisional-unverified in the dataset PROVENANCE.md, so neither token
+    may carry a ``verified-<edition>`` flag, and the module docstrings may
+    not say every edition was checked against its own print.
+    """
+    assert EDITION_FIXTURES["2005"] is EDITION_FIXTURES["2010"]
+    for edition in ("2005", "2010"):
+        flag = tbl.edition_provenance(edition)
+        assert not flag.startswith("verified"), flag
+        assert flag == "shared-2005-2010-tables"
+    assert tbl.edition_provenance("2005") == tbl.edition_provenance("2010")
+    assert "All four editions are verified" not in tbl.__doc__
+    assert "every supported edition's tables are" not in tbl.edition_provenance.__doc__
 
 
 def test_edition_provenance_rejects_unknown_edition():

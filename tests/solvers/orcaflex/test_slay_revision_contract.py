@@ -106,6 +106,33 @@ def test_conformity_is_separate_from_design_acceptance():
     assert "concrete" in str(criteria["overbend_strain_limit"]).lower()
 
 
+S1_LABEL = "1.10 factor is maintainer-adopted"
+S1_NOT_STANDARD = "not derived from a published standard"
+
+
+def test_conformity_factor_basis_is_recorded():
+    """#2625 item 1: the S1 1.10 factor is labelled maintainer-adopted."""
+    s1 = json.loads((CAMPAIGN / "criteria.json").read_text(encoding="utf-8"))[
+        "criteria"]["stinger_conformity"]
+    assert "maintainer-adopted" in s1["factor_basis"]
+    assert S1_NOT_STANDARD in s1["factor_basis"]
+    # The limit is unchanged: 1.10 * 0.762 / (2 * 150) = 0.002794.
+    assert math.isclose(s1["numeric_limit"], 1.10 * 0.762 / 300, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("name", ["analysis.html", "table-b-references.md"])
+def test_documents_label_the_conformity_factor(name):
+    text = " ".join((CAMPAIGN / name).read_text(encoding="utf-8").split())
+    assert S1_LABEL in text and S1_NOT_STANDARD in text
+
+
+def test_probe_docstring_labels_the_conformity_factor():
+    import inspect
+    from digitalmodel.solvers.orcaflex.modular_generator import slay_probe
+    doc = " ".join(inspect.getdoc(slay_probe.evaluate_static_acceptance).split())
+    assert S1_LABEL in doc and S1_NOT_STANDARD in doc
+
+
 def test_anchor_span_probes_are_retired():
     from digitalmodel.solvers.orcaflex.modular_generator import slay_probe
     assert not hasattr(slay_probe, "prepare_anchor_span_probe")

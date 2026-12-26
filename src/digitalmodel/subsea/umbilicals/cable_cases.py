@@ -19,7 +19,18 @@ Not established in this slice (see #7296): bending stiffness and minimum
 bend radius (no value was read for any family, catalogue ``limits``); lazy-wave
 buoyancy modules and bend stiffeners; umbilical cross-sections; current, wave
 and vessel-motion loads; axial elasticity (the stored EA is not used); the
-seabed (touchdown is a point); a solver writer.
+seabed (touchdown is a point).
+
+``reconcile_reference_cable`` sets the 630 mm2 reference cable of
+Janocha et al. (2024) between the two COREWIND sets on outer diameter and
+weight in air, the only properties both sources print.
+
+``to_modular_spec`` writes one case as an OrcaFlex modular-generator
+``ProjectInputSpec`` dictionary (m, te, kN): the cable from a host at mean
+water level to a seabed anchor, laid along the closed-form catenary plus a
+caller-chosen length on the seabed. Bending and torsional stiffness, the
+hydrodynamic coefficients and the seabed are caller inputs; see
+``MODULAR_BRIDGE_GAPS``.
 """
 
 from __future__ import annotations
@@ -62,11 +73,7 @@ def _schema_path(catalogue: Path) -> Path:
     return catalogue.with_name(catalogue.name.replace(".yaml", ".schema.json"))
 
 
-def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
-    """Return the dynamic cable property sets in SI units, each with its source.
-
-    Raises ValueError when the catalogue fails its schema or a unit differs.
-    """
+def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
     catalogue = Path(catalogue)
     data = yaml.safe_load(catalogue.read_text(encoding="utf-8"))
     schema = json.loads(_schema_path(catalogue).read_text(encoding="utf-8"))
@@ -74,6 +81,15 @@ def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[s
         jsonschema.validate(data, schema)
     except jsonschema.ValidationError as exc:
         raise ValueError(f"power cable catalogue fails its schema: {exc.message}") from None
+    return data
+
+
+def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Return the dynamic cable property sets in SI units, each with its source.
+
+    Raises ValueError when the catalogue fails its schema or a unit differs.
+    """
+    data = _load_catalogue(catalogue)
     sources = {source["id"]: source["source"] for source in data["sources"]}
     rows = []
     for item in data["dynamic_cable_66kv"]["property_sets"]:
@@ -96,6 +112,84 @@ def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[s
             "source": f"{title} ({year}), {item['locator']}",
         })
     return rows
+
+
+# Properties one source holds and the other does not, so no comparison is made.
+_ONE_SIDED = {
+    "weight_in_seawater": "COREWIND D3.1 only; the reference cable prints no submerged weight",
+    "axial_stiffness": "COREWIND D3.1 only; the reference cable prints no axial stiffness",
+    "terminated_axial_working_load_limit":
+        "COREWIND D3.1 only; the reference cable gives a conductor plastic-limit tension, "
+        "a different quantity",
+    "torsional_stiffness": "reference cable only; COREWIND D3.1 Table 3.3-2 prints none",
+    "minimum_bend_radius": "reference cable only (derived from its curvature limit); "
+                           "COREWIND D3.1 Table 3.3-2 prints none",
+    "bending_stiffness": "neither source prints a number",
+}
+
+
+def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Compare the 66 kV reference cable with the COREWIND 66 kV dynamic sets.
+
+    The reference cable (Janocha et al. 2024, a cross-section model, 630 mm2)
+    is set between the two COREWIND D3.1 indicative sets (150 and 800 mm2) on
+    the two properties both sources print: outer diameter and weight in air.
+    The weight in N/m is converted to mass per metre with standard gravity.
+    ``interpolated`` is a straight line in conductor area between the two
+    sets, an assumption of this comparison; ``difference_pct`` is the
+    reference value against that line.
+
+    Raises ValueError when the reference conductor lies outside the two sets
+    or a unit differs from the catalogue's.
+    """
+    data = _load_catalogue(catalogue)
+    sets = sorted(dynamic_cable_sets(catalogue), key=lambda row: row["conductor_mm2"])
+    low, high = sets[0], sets[-1]
+    ref = data["reference_cable_66kv"]
+    size = ref["conductor_mm2"]
+    if not low["conductor_mm2"] <= size <= high["conductor_mm2"]:
+        raise ValueError(
+            f"reference conductor {size} mm2 lies outside the COREWIND sets "
+            f"({low['conductor_mm2']} to {high['conductor_mm2']} mm2); {NOT_ESTABLISHED}"
+        )
+    props = ref["properties"]
+    expected = {"outer_diameter": "mm", "weight_in_air": "N/m"}
+    for name, unit in expected.items():
+        if props[name]["unit"] != unit:
+            raise ValueError(f"reference {name} must be in {unit}, not {props[name]['unit']}")
+    reference = {
+        "outer_diameter_m": props["outer_diameter"]["value"] * 1e-3,
+        "mass_in_air_kg_m": props["weight_in_air"]["value"] / GRAVITY_M_S2,
+    }
+    fraction = (size - low["conductor_mm2"]) / (high["conductor_mm2"] - low["conductor_mm2"])
+    compared = {}
+    for key, value in reference.items():
+        a, b = low[key], high[key]
+        line = a + fraction * (b - a)
+        compared[key] = {
+            "reference": value,
+            "bracket": [a, b],
+            "interpolated": line,
+            "difference_pct": 100.0 * (value - line) / line,
+            "within_bracket": min(a, b) <= value <= max(a, b),
+        }
+    sources = {source["id"]: source["source"] for source in data["sources"]}
+    corewind = data["dynamic_cable_66kv"]["descriptor"]
+    return {
+        "reference_conductor_mm2": size,
+        "bracket_conductor_mm2": [low["conductor_mm2"], high["conductor_mm2"]],
+        "interpolation_fraction": fraction,
+        "properties": compared,
+        "not_compared": {name: f"{NOT_ESTABLISHED}: {why}" for name, why in _ONE_SIDED.items()},
+        "basis": ("straight-line interpolation in conductor area between the two COREWIND "
+                  "sets, an assumption of this comparison and not a source value; the "
+                  "reference cable is a finite element cross-section model, the COREWIND "
+                  "sets are indicative designs, so a difference is not an error in either"),
+        "sources": {
+            "corewind": f"{sources[corewind['source_id']]}, {corewind['locator']}",
+            "reference": f"{sources[ref['source_id']]}, {ref['locator']}",
+        },
+    }
 
 
 def _numbers(name: str, values: Any) -> list[float]:
@@ -187,4 +281,122 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "within_wll": within_limit(ratio, 1.0),
         "gaps": list(_GAPS),
         "method": case["method"],
+    }
+
+
+BRIDGE_KEYS = ("seawater_density_kg_m3", "bending_stiffness_kn_m2", "torsional_stiffness_kn_m2",
+               "poisson_ratio", "drag_coefficient", "added_mass_coefficient", "segment_length_m",
+               "seabed_length_m", "seabed_normal_stiffness_kn_m_m2",
+               "seabed_shear_stiffness_kn_m_m2", "seabed_lateral_friction",
+               "seabed_axial_friction")
+
+MODULAR_BRIDGE_GAPS = (
+    f"{NOT_ESTABLISHED}: bending stiffness; the writer takes a caller value, not cable data",
+    "the line mass keeps the source mass in seawater; the source mass in air is not carried "
+    "(a solid circle of the source OD does not reconcile the two, see modular_mass_note)",
+    "static equilibrium is not run (no OrcaFlex licence); the catenary only sets the "
+    "starting length and the anchor position",
+    f"{NOT_ESTABLISHED}: current, wave and vessel-motion loads; zero current is written",
+)
+
+
+def modular_mass_note(case: dict[str, Any], *, seawater_density_kg_m3: float) -> dict[str, float]:
+    """Line mass the writer uses against the source mass in air (kg/m).
+
+    OrcaFlex takes one mass per length and one OD; the line mass is
+    ``m_sw + rho_w pi OD^2 / 4`` so that the submerged mass equals the
+    source's mass in seawater. ``implied_displaced_density_kg_m3`` is
+    ``(m_air - m_sw) / (pi OD^2 / 4)``.
+    """
+    od = case["geometry"]["outer_diameter_m"]
+    area = math.pi / 4.0 * od**2
+    m_air = case["material"]["mass_in_air_kg_m"]
+    m_sw = case["material"]["mass_in_seawater_kg_m"]
+    return {"line_mass_kg_m": m_sw + seawater_density_kg_m3 * area,
+            "source_mass_in_air_kg_m": m_air,
+            "implied_displaced_density_kg_m3": (m_air - m_sw) / area}
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one free-hanging cable case as a modular-generator spec dict.
+
+    The hang-off is at the host origin at mean water level; End B is an
+    anchor on the seabed at the catenary span plus ``seabed_length_m``; the
+    line length is the suspended length plus ``seabed_length_m``. End A
+    declination is 180 deg less the top angle from vertical.
+
+    Args:
+        case: A case from :func:`expand_cases`.
+        bridge: Every key of ``BRIDGE_KEYS`` (seawater density kg/m3,
+            stiffnesses kN.m2, segment and seabed lengths m, seabed stiffness
+            kN/m/m2, friction coefficients). No value is defaulted.
+    """
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    for key in BRIDGE_KEYS:
+        value = bridge[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+    for key in ("seawater_density_kg_m3", "segment_length_m"):
+        if bridge[key] <= 0:
+            raise ValueError(f"{key} must be positive")
+    result = evaluate_case(case)
+    depth = case["environment"]["water_depth_m"]
+    od = case["geometry"]["outer_diameter_m"]
+    rho_w = float(bridge["seawater_density_kg_m3"])
+    mass = modular_mass_note(case, seawater_density_kg_m3=rho_w)["line_mass_kg_m"]
+    seabed = float(bridge["seabed_length_m"])
+    length = result["suspended_length_m"] + seabed
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": "Free-hanging 66 kV dynamic power cable",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "Dynamic power cable cases (#7296)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": depth, "density": rho_w / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": bridge["seabed_normal_stiffness_kn_m_m2"],
+                                     "shear": bridge["seabed_shear_stiffness_kn_m_m2"]}},
+            "current": {"speed": 0, "direction": 0},
+            "wind": {"speed": 0, "direction": 0},
+        },
+        "riser": {
+            "vessel": {"name": "Host", "type_name": "Vessel Type1",
+                       "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0]},
+            "line_types": [{
+                "name": f"cable_{case['geometry']['conductor_mm2']}mm2",
+                "description": f"{case['geometry']['cable']}; {case['material']['source']}",
+                "outer_diameter": od, "inner_diameter": 0,
+                "mass_per_length": mass / 1000.0,
+                "bending_stiffness": bridge["bending_stiffness_kn_m2"],
+                "axial_stiffness": case["material"]["axial_stiffness_n"] / 1000.0,
+                "torsional_stiffness": bridge["torsional_stiffness_kn_m2"],
+                "poisson_ratio": bridge["poisson_ratio"],
+                "drag_coefficient": bridge["drag_coefficient"],
+                "added_mass_coefficient": bridge["added_mass_coefficient"],
+                "seabed_lateral_friction": bridge["seabed_lateral_friction"],
+                "seabed_axial_friction": bridge["seabed_axial_friction"],
+            }],
+            "lines": [{
+                "name": "Cable",
+                "configuration": "free_hanging",
+                "end_a": {"type": "vessel", "name": "Host", "position": [0.0, 0.0, 0.0],
+                          "declination": 180.0 - result["top_angle_from_vertical_deg"],
+                          "azimuth": 0},
+                "end_b": {"type": "anchor",
+                          "position": [result["horizontal_span_m"] + seabed, 0.0, 0.0],
+                          "declination": 90, "azimuth": 0},
+                "sections": [{"line_type": f"cable_{case['geometry']['conductor_mm2']}mm2",
+                              "length": length,
+                              "segment_length": min(float(bridge["segment_length_m"]), length)}],
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+                "lay_azimuth": 180,
+            }],
+        },
     }

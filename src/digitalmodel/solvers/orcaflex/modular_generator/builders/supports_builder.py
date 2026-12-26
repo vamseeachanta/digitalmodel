@@ -46,6 +46,7 @@ class SupportsBuilder(BaseBuilder):
         """
         support_types = []
         support_type_names = []
+        geometries = {g.name: g for g in getattr(self.spec.equipment, "support_types", None) or []}
 
         # Default support type 1 - larger diameter for main supports
         support_type1 = {
@@ -74,15 +75,41 @@ class SupportsBuilder(BaseBuilder):
 
         # Define every other support type that the vessel and roller builders
         # reference, with the default roller support properties
-        for name in self._referenced_support_types():
+        for name in [*self._referenced_support_types(), *geometries]:
             if name and name not in support_type_names:
                 support_types.append({**support_type2, "Name": name})
                 support_type_names.append(name)
+
+        # Support types given a geometry in the spec replace the flat default
+        # shape; stiffness stays at the default (#7300)
+        support_types = [self._with_geometry(entry, geometries.get(entry["Name"]))
+                         for entry in support_types]
 
         # Register support type names for cross-builder reference
         self._register_entity("support_type_names", support_type_names)
 
         return {"SupportTypes": support_types}
+
+    @staticmethod
+    def _with_geometry(entry: dict[str, Any], geometry: Any) -> dict[str, Any]:
+        if geometry is None:
+            return entry
+        out = {k: v for k, v in entry.items() if k != "FlatSupportLength"}
+        out["Geometry"] = geometry.geometry
+        out["Diameter"] = geometry.diameter
+        keys = {
+            "Flat": {"FlatSupportLength": geometry.flat_length},
+            "U shaped": {"USupportHorizontalLength": geometry.horizontal_length,
+                         "USupportVerticalLength": geometry.vertical_length},
+            "V shaped": {"VSupportLength": geometry.length,
+                         "VSupportAngle": geometry.angle},
+        }[geometry.geometry]
+        # Keep Pen (if any) last, after the geometry keys
+        pen = out.pop("Pen", None)
+        out.update(keys)
+        if pen is not None:
+            out["Pen"] = pen
+        return out
 
     def _referenced_support_types(self) -> list[str]:
         """Support type names used by rollers, roller stations and the stinger."""

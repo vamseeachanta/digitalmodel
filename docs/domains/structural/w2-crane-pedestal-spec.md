@@ -19,10 +19,16 @@ client data). A test keeps the committed file equal to the generated text.
 
 Step 5 gives the ABS allowable stress `F = Fy Sc` (2-2/5.5, `Sc` from 2-2/5.3
 Table 1; for steps 1 and 3 use `von_mises` and `shear`) and the pedestal factor
-`PF` (2-2/5.15) that multiplies the live-load reactions before steps 1 to 3.
-The hold-down bolt load of 2-2/5.13.3, `Pb = 4M/(ND) - V/N`, is the step 2
-bolt tension with the vertical load as a negative axial force; its limit there
-is the minimum specified ultimate tensile strength of the bolt.
+`PF` (2-2/5.15). `PF` multiplies the live-load reactions for steps 1 and 3 only
+(pedestal, foundation and supporting structure); it is not applied to the step 2
+bolts. The step 2 hold-down bolt check of 2-2/5.13.3 sets its own loads: `M` and
+`V` are calculated from the loads of 2-2/5.1 with 3.75 times the vertical design
+load (2-2/7, 2-2/9 or 2-2/11), not from the `PF`-scaled reactions. The bolt load
+`Pb = 4M/(ND) - V/N` is then the step 2 bolt tension with `V` as a negative axial
+force, and its limit is on bolt tensile stress (`Pb` / area <= Fu, the minimum
+specified ultimate tensile strength of the bolt material). This spec takes the
+tensile stress area `As` (assumed, because 2-2/5.13.3 does not name the area), so
+`Pb` <= Fu As; on the nominal bolt area the limit would be about 1.3 times higher.
 
 Not yet established: the flange bolt shear capacity (2-2/5.11 refers to AISC or
 other recognized standards, not checked here), the pedestal factor of shipboard

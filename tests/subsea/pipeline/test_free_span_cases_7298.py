@@ -27,7 +27,7 @@ PIPES = [
 
 def test_catalogue_loads_with_shared_citation_contract():
     rows = catalogues.load_free_span(DIRECTORY)
-    assert len(rows) == 6
+    assert len(rows) == 20
     assert {row["status"] for row in rows} == {"cited"}
     schema = json.loads((DIRECTORY / "schema.json").read_text(encoding="utf-8"))
     reference = json.loads((ROOT / "data/line_pipe/schema.json").read_text(encoding="utf-8"))
@@ -40,11 +40,12 @@ def test_catalogue_loads_with_shared_citation_contract():
 
 def test_catalogue_spot_values_match_f105_2006_tables():
     """DNV-RP-F105 (February 2006): Table 2-1 gamma_IL = gamma_CF = 1.4; Table 2-2
-    gamma_on,IL = 1.1, gamma_on,CF = 1.2, gamma_k = 1.15 (normal), gamma_s = 1.3."""
-    factors = factors_from_catalogue("normal", DIRECTORY)
+    gamma_on,IL = 1.1, gamma_on,CF = 1.2, gamma_k = 1.15 (normal), gamma_s = 1.3,
+    eta = 0.5 (normal)."""
+    factors = factors_from_catalogue("normal", DIRECTORY, include_eta=True)
     assert {k: v["value"] for k, v in factors.items()} == {
         "gamma_IL": 1.4, "gamma_CF": 1.4, "gamma_on_IL": 1.1,
-        "gamma_on_CF": 1.2, "gamma_k": 1.15, "gamma_s": 1.3,
+        "gamma_on_CF": 1.2, "gamma_k": 1.15, "gamma_s": 1.3, "eta": 0.5,
     }
     assert factors["gamma_k"]["source"] == "DNV-RP-F105 (2006) Table 2-2, safety class normal"
     assert factors["gamma_IL"]["source"].startswith("DNV-RP-F105 (2006) Table 2-1")
@@ -57,10 +58,37 @@ def test_catalogue_agrees_with_engine_defaults():
         assert getattr(defaults, name) == factors[name]["value"]
 
 
-@pytest.mark.parametrize("safety_class", ["low", "high"])
-def test_other_safety_classes_are_not_established(safety_class):
+@pytest.mark.parametrize(("safety_class", "gamma_k", "eta"),
+                         [("low", 1.0, 1.0), ("high", 1.30, 0.25)])
+def test_low_and_high_safety_classes_match_f105_2006_table_2_2(safety_class, gamma_k, eta):
+    """DNV-RP-F105 (February 2006) Table 2-2, page 18: gamma_k = 1.0 (low), 1.15
+    (normal), 1.30 (high); gamma_s = 1.3, gamma_on,IL = 1.1 and gamma_on,CF = 1.2
+    span all three safety classes. Table 2-1 gamma_IL = gamma_CF = 1.4."""
+    factors = factors_from_catalogue(safety_class, DIRECTORY, include_eta=True)
+    assert {k: v["value"] for k, v in factors.items()} == {
+        "gamma_IL": 1.4, "gamma_CF": 1.4, "gamma_on_IL": 1.1,
+        "gamma_on_CF": 1.2, "gamma_k": gamma_k, "gamma_s": 1.3, "eta": eta,
+    }
+    assert factors["gamma_k"]["source"] == (
+        f"DNV-RP-F105 (2006) Table 2-2, safety class {safety_class}")
+    assert factors["gamma_on_CF"]["source"] == "DNV-RP-F105 (2006) Table 2-2"
+
+
+def test_gamma_k_rises_with_safety_class():
+    values = [factors_from_catalogue(c, DIRECTORY)["gamma_k"]["value"]
+              for c in ("low", "normal", "high")]
+    assert values == [1.0, 1.15, 1.30]
+
+
+def test_table_2_2_citation_carries_page_locator():
+    sources = yaml.safe_load((DIRECTORY / "sources.yml").read_text(encoding="utf-8"))
+    citation = sources["citations"]["dnv-rp-f105-2006-table-2-2"]
+    assert citation["page"] == "p. 18 (Sec. 2.6.2)"
+
+
+def test_unknown_safety_class_is_not_established():
     with pytest.raises(ValueError, match=NOT_ESTABLISHED):
-        factors_from_catalogue(safety_class, DIRECTORY)
+        factors_from_catalogue("medium", DIRECTORY)
 
 
 def test_catalogue_refuses_a_factor_below_one(tmp_path):
@@ -99,7 +127,7 @@ def test_worked_matrix_case_count_and_neutral_keys():
 def test_neutral_case_carries_cited_factors():
     case = _matrix()[0]
     assert case["criteria"]["gamma_on_IL"] == {
-        "value": 1.1, "source": "DNV-RP-F105 (2006) Table 2-2, safety class normal"}
+        "value": 1.1, "source": "DNV-RP-F105 (2006) Table 2-2"}
     assert case["environment"]["water_depth_m"] == 100.0
     assert case["geometry"]["seabed_gap_m"] == 0.1
 

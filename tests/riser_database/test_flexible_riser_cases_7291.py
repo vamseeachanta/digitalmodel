@@ -33,11 +33,12 @@ WAVES = [{"name": "source", "height_m": 6.0, "period_s": 7.0},
 
 @pytest.fixture(scope="module")
 def rows():
-    # The untethered A01 rows; the A02 lazy-S row is tested below and the A01
-    # pliant-wave row in test_flexible_riser_pliant_wave_7291.py.
+    # The untethered A01 rows; the A02 lazy-S row is tested below, the A01
+    # pliant-wave rows in test_flexible_riser_pliant_wave_7291.py and
+    # test_flexible_riser_pliant_wave_detailed_7291.py.
     return [row for row in load_flexible_rows(DATABASE_DIR)
             if row["citation"]["catalogue_number"] == "A01"
-            and row["configuration"] != "pliant_wave"]
+            and row["configuration"] not in ("pliant_wave", "pliant_wave_detailed")]
 
 
 def test_three_cited_configurations(rows):

@@ -201,12 +201,17 @@ def _segment_row(section: dict) -> dict:
     count = length_m / segment_length_m, taken exactly on the decimal text of
     each value; a non-integer quotient is NOT_EVALUATED, never rounded. Nodes
     per component = count + 1 (end nodes shared with neighbours).
+
+    Domain: length_m and segment_length_m are each None (or absent) or a
+    finite real >= 0, checked with validate.non_negative, so a boolean, NaN,
+    complex, timedelta, datetime, masked or text value is refused. None or
+    zero is reported as missing.
     """
-    length = section["properties"]["length_m"]
-    segment = section["properties"]["segment_length_m"]
+    length = section["properties"].get("length_m")
+    segment = section["properties"].get("segment_length_m")
     missing = [name for name, value in (("length_m", length),
                                         ("segment_length_m", segment))
-               if value is None or value == 0]
+               if value is None or validate.non_negative(name, value) == 0]
     count, reason = None, None
     if not missing:
         quotient = (Fraction(str(validate.positive("length_m", length)))
@@ -226,11 +231,29 @@ def _segment_row(section: dict) -> dict:
 
 
 def _discretisation_table(sections, digest):
+    """C.5 table for sections from _section_row, ordered top to bottom.
+
+    Domain: each length_m and segment_length_m is None (or absent) or a finite
+    real >= 0 (validate.non_negative in _segment_row); None or zero leaves its
+    interfaces NOT_EVALUATED. For two positive lengths both quotients, b/a and
+    a/b, must be finite and positive, as in C.2 (_transition) and the
+    refinement step factor. This refuses overflow (inf), full underflow (0.0)
+    and the partial underflow that would report a rounded subnormal ratio
+    (3e-24 / 1e300 = 3e-324 exactly, returned as 4.94e-324): any ratio below
+    1 / 1.797e308 (about 5.6e-309) has an overflowing reciprocal. A kept
+    subnormal ratio is at least 5.6e-309, where the float spacing of
+    4.94e-324 bounds the relative rounding error by about 4.4e-16.
+    """
     rows = [_segment_row(section) for section in sections]
     interfaces = []
     for upper, lower in zip(rows, rows[1:]):
         a, b = upper["segment_length_m"], lower["segment_length_m"]
-        ratio = b / a if a and b else None
+        ratio = None
+        if a and b:
+            a = validate.positive("upper segment_length_m", a)
+            b = validate.positive("lower segment_length_m", b)
+            ratio = validate.positive("segment length ratio", b / a)
+            validate.positive("segment length ratio upper over lower", a / b)
         interfaces.append({
             "upper_component_id": upper["component_id"],
             "lower_component_id": lower["component_id"],

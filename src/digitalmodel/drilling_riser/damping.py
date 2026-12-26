@@ -46,8 +46,22 @@ def structural_damping_ratio(
     -------
     float
         Structural damping ratio [-] (fraction of critical).
+
+    Raises
+    ------
+    ValueError
+        For a material or joint type that the table does not hold.
     """
-    return DAMPING_RATIOS[material][joint_type]
+    if material not in DAMPING_RATIOS:
+        raise ValueError(
+            f"material must be one of {sorted(DAMPING_RATIOS)}, got {material!r}"
+        )
+    joints = DAMPING_RATIOS[material]
+    if joint_type not in joints:
+        raise ValueError(
+            f"joint_type must be one of {sorted(joints)} for {material}, got {joint_type!r}"
+        )
+    return joints[joint_type]
 
 
 def rayleigh_damping_coefficients(
@@ -74,7 +88,8 @@ def rayleigh_damping_coefficients(
     Returns
     -------
     tuple[float, float]
-        (alpha, beta) — mass-proportional and stiffness-proportional coefficients.
+        (alpha, beta) — mass-proportional coefficient alpha [1/s] and
+        stiffness-proportional coefficient beta [s].
     """
     _v.positive("omega_1", omega_1)
     _v.positive("omega_2", omega_2)
@@ -97,9 +112,9 @@ def modal_damping_equivalent(
     Parameters
     ----------
     mass_proportional : float
-        Alpha coefficient (mass-proportional) [-].
+        Alpha coefficient (mass-proportional) [1/s].
     stiffness_proportional : float
-        Beta coefficient (stiffness-proportional) [-].
+        Beta coefficient (stiffness-proportional) [s].
     freq_hz : float
         Natural frequency [Hz].
 
