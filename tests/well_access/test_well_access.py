@@ -779,3 +779,40 @@ def test_recovery_table_accepts_numpy_integer_and_float_values():
     # 75,200,000 / 1e6 = 75.20; 9.4e6 / 1e6 = 9.40
     assert "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |" in text
     assert "P: 2.00\n" in text
+
+
+class TestAccessMultiplierGuard:
+    """#7860 F1: an invalid m_access or type key must be refused, not read as full access."""
+
+    @staticmethod
+    def _lwi():
+        # 10 wells x 0.2 per well-year x 10 years = 20 events demanded.
+        return InterventionType(
+            "light_well_intervention", [AgeBandRate(0, 10, 0.2)],
+            duration_days=8.0, resource_class="lwi_vessel",
+        )
+
+    @staticmethod
+    def _program():
+        return WellProgram(10, 10, AccessClass.SUBSEA_HUB_SPOKE)
+
+    @pytest.mark.parametrize(
+        "m", [float("nan"), np.float64("nan"), float("inf"), -float("inf"), 1.5, -0.2, True, "0.6"]
+    )
+    def test_rejects_invalid_multiplier(self, m):
+        with pytest.raises(ValueError, match="light_well_intervention"):
+            expected_events(self._program(), [self._lwi()], {"light_well_intervention": m})
+
+    def test_rejects_unknown_type_key(self):
+        with pytest.raises(ValueError, match="light_well_interventions"):
+            expected_events(self._program(), [self._lwi()], {"light_well_interventions": 0.6})
+
+    @pytest.mark.parametrize("m, deferred", [(0.6, 8.0), (np.float64(0.5), 10.0), (0, 20.0), (1, 0.0)])
+    def test_valid_multiplier_unchanged(self, m, deferred):
+        # deferred = 20 x (1 - m)
+        (event,) = expected_events(self._program(), [self._lwi()], {"light_well_intervention": m})
+        assert (event.demand, event.deferred) == (20.0, pytest.approx(deferred))
+
+    def test_missing_type_still_defaults_to_full_access(self):
+        (event,) = expected_events(self._program(), [self._lwi()], {})
+        assert (event.realized, event.deferred) == (20.0, 0.0)

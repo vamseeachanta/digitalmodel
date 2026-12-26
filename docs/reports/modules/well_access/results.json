@@ -34,9 +34,9 @@
       "field_uptime": 0.9423
     }
   },
-  "f1_deferred_misspelt_key": 0.0,
-  "f1_deferred_multiplier_1p5": 0.0,
-  "f1_deferred_nan_multiplier": 0.0,
+  "f1_refusal_misspelt_key": "access_multiplier has unknown intervention types ['light_well_interventions']; known types are ['light_well_intervention']",
+  "f1_refusal_multiplier_1p5": "access_multiplier['light_well_intervention'] must be a finite number in [0, 1], got 1.5",
+  "f1_refusal_nan_multiplier": "access_multiplier['light_well_intervention'] must be a finite number in [0, 1], got nan",
   "f2_negative_duration_demand_days": -192.0,
   "f3_dry_tree_mob_days_shared_pools": 580.0,
   "inputs": {
