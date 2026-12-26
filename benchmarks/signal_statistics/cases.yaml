@@ -27,7 +27,7 @@
 #
 # Test records: a sinusoid with k whole cycles in N samples sits exactly on
 # DFT bin k, so its DFT is closed form (X_k = -j A N / 2 for A sin, A N / 2 for
-# A cos, zero elsewhere, for an interior bin 0 < k < N/2; at DC and, for even N,
+# A cos, with a conjugate at N-k, for 0 < k < N/2; at DC and, for even N,
 # at the Nyquist bin k = N/2, A cos gives X_k = A N) and there is no leakage.
 #
 # Parseval for the DFT (hand derivation from the NumPy DFT definition
@@ -146,8 +146,8 @@ cases:
     ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions); one-sided PSD G_k = 2|X_k|^2/(N fs), scipy.signal.periodogram 'density' scaling (V**2/Hz)
   hand_calculation: >-
     Mean square of A sin = A^2 / 2 = 2.0 m2, so sum(G_k) df = 2.0 m2 for a
-    one-sided PSD. The 'power' column is |X_k|^2 2/N = 2048 at bin 40; times
-    df = 100/1024 gives 200, i.e. fs x the mean square.
+    one-sided PSD. At bin 40 the power density is 2 x 1024^2 / (1024 x 100)
+    = 20.48 m2/Hz. Multiplying by df = 100/1024 Hz gives 2.0 m2.
 
 - id: fft-parseval-power-1hz
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
@@ -288,7 +288,7 @@ cases:
     type: textbook
     ref: Harris, Proc. IEEE 66(1) (1978) 51-83, Sec. IV and Table I (coherent gain of the Hann window 0.50)
   hand_calculation: >-
-    The 'magnitude' column uses the 2/N amplitude scaling of compute_spectrum.
+    The windowed amplitude uses the sum of the window weights.
     With a window, |X_k| = A sum(w)/2, so the amplitude is 2|X_k|/sum(w); for the
     periodic Hann window sum(w) = N/2 (mean 0.5, the coherent gain), so a
     2/N scaling without dividing by the coherent gain returns A/2 = 1.0 m.
@@ -345,7 +345,7 @@ cases:
   source:
     type: textbook
     ref: Oppenheim & Schafer (2010), Eq. 8.11-8.12
-  hand_calculation: As spec-roundtrip-odd, even N (Nyquist coefficient kept in attrs).
+  hand_calculation: As spec-roundtrip-odd, even N (Nyquist coefficient in row 64).
 
 - id: spec-bandpass-inverse
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.filter_spectrum
@@ -365,13 +365,15 @@ cases:
   inputs: {fs: 100.0, N: 2000, f1: 10.0, f2: 10.5, a2: 0.8, threshold: 0.1, min_distance: 1.0}
   expected: {n_peaks: 1}
   tolerance: {abs: 0.0}
-  units: {fs: Hz, N: "-", f1: Hz, f2: Hz, a2: "-", threshold: m2, min_distance: Hz, n_peaks: "-"}
+  units: {fs: Hz, N: "-", f1: Hz, f2: Hz, a2: "-", threshold: m2/Hz, min_distance: Hz, n_peaks: "-"}
   source:
     type: hand_calculation
     ref: The method's documented contract (min_distance is 'Minimum frequency distance between peaks'); scipy.signal.find_peaks 'distance' is in samples
   hand_calculation: >-
     Peaks at 10.0 and 10.5 Hz are 0.5 Hz apart, less than min_distance = 1.0 Hz,
-    so only the higher (10 Hz) remains: 1 peak. In bins: 1.0 Hz / 0.05 Hz = 20.
+    so only the higher (10 Hz) remains. A 1.0 Hz separation takes 20 bins
+    at 0.05 Hz per bin. The two peak densities are 1^2/(2 x 0.05) = 10 and
+    0.8^2/(2 x 0.05) = 6.4 m2/Hz, both above 0.1 m2/Hz.
 
 - id: spec-find-peaks-separated
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.find_peaks
@@ -379,7 +381,7 @@ cases:
   inputs: {fs: 100.0, N: 2000, f1: 10.0, f2: 15.0, a2: 0.8, threshold: 0.1, min_distance: 1.0}
   expected: {n_peaks: 2}
   tolerance: {abs: 0.0}
-  units: {fs: Hz, N: "-", f1: Hz, f2: Hz, a2: "-", threshold: m2, min_distance: Hz, n_peaks: "-"}
+  units: {fs: Hz, N: "-", f1: Hz, f2: Hz, a2: "-", threshold: m2/Hz, min_distance: Hz, n_peaks: "-"}
   source:
     type: hand_calculation
     ref: As spec-find-peaks-min-distance-hz

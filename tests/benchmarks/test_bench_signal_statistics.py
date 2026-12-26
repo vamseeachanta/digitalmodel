@@ -2,9 +2,7 @@
 benchmarks/signal_statistics/cases.yaml.
 
 Each case runs through the public API (benchmarks/signal_statistics/run.py) and is
-compared with a textbook, standard, published or hand-checked value. A case
-that disagrees is a finding with an open benchmark-gap issue; it is marked
-xfail (strict) here until the module is fixed, so a fix shows up as XPASS.
+compared with a textbook, standard, published or hand-checked value.
 """
 
 from __future__ import annotations
@@ -27,14 +25,6 @@ _spec.loader.exec_module(run)
 
 CASES = run.load_cases()
 
-# Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "fft-parseval-power-100hz": "#6000: FFT power integrates to fs x mean square (200 for 2.0 m2)",
-    "fft-psd-parseval-100hz": "#6000: compute_psd(method='fft') is not a density (2048 for 20.48 m2/Hz)",
-    "fft-parseval-nyquist-bin": "#6002: even-length FFT spectrum drops the Nyquist bin (no bin 32 for 64 m2/Hz and 1.0 m2)",
-    "wfft-hann-amplitude": "#6003: window_averaged_fft omits the Hann coherent gain (1.0 for 2.0 m)",
-}
-
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
 # Topics the benchmark must keep covering (case id prefix -> minimum count).
@@ -46,14 +36,7 @@ MODULES = {"digitalmodel.signal_processing.": 50, "digitalmodel.uncertainty.": 1
            "digitalmodel.motion_forecast.": 20}
 
 
-def _param(case):
-    marks = []
-    if case["id"] in KNOWN_GAPS:
-        marks.append(pytest.mark.xfail(reason=KNOWN_GAPS[case["id"]], strict=True))
-    return pytest.param(case, id=case["id"], marks=marks)
-
-
-@pytest.mark.parametrize("case", [_param(c) for c in CASES])
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_case_matches_reference(case):
     result = run.run_case(case)
     failures = [
@@ -91,18 +74,13 @@ def test_scored_case_count_in_range():
     assert 40 <= len(scored) <= 100
 
 
-def test_known_gaps_name_existing_cases():
-    ids = {c["id"] for c in CASES}
-    assert set(KNOWN_GAPS) <= ids
-
-
 def test_runner_prints_pass_count():
     out = io.StringIO()
     results = run.run(CASES)
     passed = run.report(results, out=out)
     scored = [c for c in CASES if not c.get("assumed")]
     assert f"{passed}/{len(scored)} cases pass" in out.getvalue()
-    assert passed == len(scored) - len(KNOWN_GAPS)
+    assert passed == len(scored) == 90
 
 
 def test_assumed_case_is_reported_but_not_scored():
@@ -115,7 +93,7 @@ def test_assumed_case_is_reported_but_not_scored():
     assert "assumed, not scored" in out.getvalue()
 
 
-def test_refusal_adapter_reports_a_return():
+def test_refusal_adapter_reports_type_errors():
     out = run._refusal({"target": "math:sqrt", "kwargs": {}})
     assert out == {"outcome": "TypeError"}
     out = run._refusal({"target": "builtins:abs", "kwargs": {}})
@@ -167,7 +145,7 @@ class _FakeAnalyzer:
     compute_spectrum = compute_psd
 
 
-def _psd_frame(power_k, psd_k, n=512, fs=100.0, k=40, psd_dtype=float):
+def _psd_frame(power_k, psd_k, n=513, fs=100.0, k=40, psd_dtype=float):
     import numpy as np
     import pandas as pd
 
@@ -310,7 +288,7 @@ def test_psd_frequency_grid_accepts_rounding(fake_analyzer):
     import numpy as np
 
     frame = _psd_frame(power_k=2048.0, psd_k=20.48)
-    frame["frequency"] = np.fft.rfftfreq(1024, d=1 / 100.0)[:512]
+    frame["frequency"] = np.fft.rfftfreq(1024, d=1 / 100.0)
     fake_analyzer.frame = frame
     assert run.run_case(_psd_case())["passes"]
 
@@ -424,3 +402,159 @@ def test_negative_check_keeps_nan_failing(fake_analyzer):
     frame.loc[41, "psd"] = float("nan")
     fake_analyzer.frame = frame
     assert np.isnan(run._spectrum(_psd_case()["inputs"])["mean_square"])
+
+
+def test_empty_expectations_cannot_pass():
+    assert not run.run([dict(_psd_case(), expected={})])[0]["passes"]
+
+
+@pytest.mark.parametrize("data", ["cases: []", "cases: [{id: bad, assumed: 'false'}]"])
+def test_strict_rejects_empty_or_mistyped_manifest(tmp_path, data):
+    path = tmp_path / "cases.yaml"
+    path.write_text(data, encoding="utf-8")
+    with pytest.raises(SystemExit) as error:
+        run.main(["--cases", str(path), "--strict"])
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("actual, expected", [
+    (1, True), (np.bool_(True), 1), (np.complex128(1 + 2j), 1),
+])
+def test_comparison_does_not_coerce_types(actual, expected):
+    assert not run._within(actual, expected, {"abs": 0})[0]
+
+
+@pytest.mark.parametrize("tol", [{"abs": True}, {"rel": np.inf}, {"abs": 1, "rel": -1},
+                                 {"abs": 1, "rel": np.nan}])
+def test_invalid_tolerance_cannot_pass(tol):
+    case = dict(_psd_case(), tolerance=tol)
+    assert not run.run([case])[0]["passes"]
+
+
+def test_tolerance_includes_exact_limit():
+    for tol in ({"abs": 0.25}, {"rel": 0.125}):
+        assert run._within(2.25, 2, tol)[0]
+        assert not run._within(np.nextafter(2.25, np.inf), 2, tol)[0]
+
+
+def test_refusal_must_come_from_target():
+    case = _case("mf-wavenumber-nan-refused")
+    # An invalid array fails during setup, before wavenumber can refuse anything.
+    inputs = dict(case["inputs"], kwargs={"omega": {"array": ["bad"]}})
+    assert not run.run([dict(case, inputs=inputs)])[0]["passes"]
+    assert run._refusal({"target": "builtins:dict", "kwargs": {}}) == {"outcome": "returned"}
+
+
+@pytest.mark.parametrize("case_id, key, invalid", [
+    ("fft-zero-record", "A", False),
+    ("fft-zero-record", "N", 1.5),
+    ("fft-parseval-power-100hz", "k", 1.5),
+    ("wfft-boxcar-amplitude", "window_function", False),
+    ("spec-roundtrip-odd", "seed", 1.5),
+    ("spec-bandpass-inverse", "low", -1),
+    ("spec-find-peaks-min-distance-hz", "f1", -1),
+    ("filt-butter-lowpass-cutoff", "order", True),
+    ("filt-lowpass-single-pass-at-cutoff", "zero_phase", None),
+    ("filt-fft-lowpass", "k_keep", -1),
+    ("ts-sine-moments", "k", -1),
+    ("uq-lhs-one-per-stratum-10", "seed", False),
+    ("mf-jonswap-bin-variance", "n_bins", 1.5),
+    ("mf-jonswap-calm-sea", "hs", False),
+])
+def test_invalid_adapter_inputs_cannot_score(case_id, key, invalid):
+    case = _case(case_id)
+    inputs = dict(case["inputs"], **{key: invalid})
+    assert not run.run([dict(case, inputs=inputs)])[0]["passes"]
+
+
+@pytest.mark.parametrize("u, n", [([False, 0.75], 2), (["0.1", "0.75"], 2), ([], 0)])
+def test_lhs_requires_real_samples_and_positive_count(u, n):
+    with pytest.raises((ValueError, TypeError)):
+        run._strata_with_one_sample(u, n)
+
+
+@pytest.mark.parametrize("n", [41, 512])
+def test_psd_rejects_truncated_grid_even_with_correct_integral(fake_analyzer, n):
+    fake_analyzer.frame = _psd_frame(power_k=0, psd_k=20.48, n=n)
+    assert not run.run([_psd_case()])[0]["passes"]
+
+
+def test_welch_checks_every_frequency(fake_analyzer):
+    frame = _psd_frame(5.12, 0, n=129, fs=400)
+    frame.loc[41, "frequency"] = np.nan
+    fake_analyzer.frame = frame
+    # 5.12 x 100/256 = 2 and the peak is at 15.625 Hz even on this broken grid.
+    assert not run.run([_case("psd-welch-parseval-sine")])[0]["passes"]
+
+
+@pytest.mark.parametrize("dtype", [bool, np.int64, complex])
+def test_zero_record_rejects_invalid_or_overflowing_density(fake_analyzer, dtype):
+    frame = _psd_frame(0, 0, n=9, fs=640, k=0)
+    frame["power"] = np.zeros(9, dtype=dtype)
+    if dtype is np.int64:
+        # Sum is 2**64, which wraps to zero in a signed integer reduction.
+        frame.loc[1:4, "power"] = 2**62
+    if dtype is complex:
+        frame.loc[1, "power"] = 1j
+    fake_analyzer.frame = frame
+    assert not run.run([_case("fft-zero-record")])[0]["passes"]
+
+
+def test_peak_threshold_has_fft_density_units():
+    for case in CASES:
+        if case.get("adapter") == "spectrum_peaks":
+            assert case["units"]["threshold"] == "m2/Hz"
+
+
+def test_jonswap_normalisation_uses_increasing_frequencies(monkeypatch):
+    from digitalmodel.motion_forecast import wave_source
+
+    original = wave_source.jonswap_spectrum
+
+    def checked(omega, *args):
+        # The normalising trapezoidal integral needs positive frequency increments.
+        assert np.all(np.diff(omega) > 0)
+        return original(omega, *args)
+
+    monkeypatch.setattr(wave_source, "jonswap_spectrum", checked)
+    assert run.run_case(_case("mf-jonswap-shape-above-peak"))["passes"]
+
+
+def test_psd_frequency_tolerance_boundary(fake_analyzer):
+    frame = _psd_frame(0, 20.48, n=513)
+    frame.loc[0, "frequency"] = 1e-12 * 100
+    fake_analyzer.frame = frame
+    assert run.run_case(_psd_case())["passes"]
+    frame.loc[0, "frequency"] = np.nextafter(frame.loc[0, "frequency"], np.inf)
+    assert not run.run([_psd_case()])[0]["passes"]
+
+
+def test_integer_comparison_preserves_units_above_float_precision():
+    assert not run._within(2**53 + 1, 2**53, {"abs": 0})[0]
+
+
+def test_unknown_adapter_input_is_not_ignored():
+    case = _psd_case()
+    typo = dict(case, inputs=dict(case["inputs"], npersegg=16),
+                units=dict(case["units"], npersegg="-"))
+    assert not run.run([typo])[0]["passes"]
+
+
+def test_missing_sample_cannot_impersonate_nan_refusal():
+    case = _case("mf-directional-nan-refused")
+    kwargs = dict(case["inputs"]["kwargs"], headings={"array": [0.0, None]})
+    assert not run.run([dict(case, inputs=dict(case["inputs"], kwargs=kwargs))])[0]["passes"]
+
+
+def test_nan_power_cannot_identify_the_peak(fake_analyzer):
+    frame = _psd_frame(np.nan, 0)
+    frame.loc[40, ["magnitude", "phase"]] = [2.0, -np.pi / 2]
+    fake_analyzer.frame = frame
+    assert not run.run([_case("fft-sine-amplitude-phase-k40")])[0]["passes"]
+
+
+def test_boolean_dc_magnitude_is_not_zero(fake_analyzer):
+    frame = _psd_frame(0, 0, n=9, fs=640, k=0)
+    frame["magnitude"] = False
+    fake_analyzer.frame = frame
+    assert not run.run([_case("fft-zero-record")])[0]["passes"]

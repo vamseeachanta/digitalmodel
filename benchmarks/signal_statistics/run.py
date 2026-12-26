@@ -42,6 +42,7 @@ import argparse
 import importlib
 import math
 import sys
+from functools import wraps
 from pathlib import Path
 from typing import Any, Callable
 
@@ -76,7 +77,11 @@ def _build(value: Any) -> Any:
         if "attr" in value:
             return getattr(_build(value["of"]), value["attr"])
         if "array" in value:
-            return np.asarray(value["array"], dtype=float)
+            # Casting None to float would silently create the NaN under test.
+            data = np.asarray(value["array"], dtype=object)
+            if not all(_real(x) for x in data.flat):
+                raise ValueError("array elements must be real numbers")
+            return data.astype(float)
         if "numpy" in value:
             return getattr(np, value["numpy"])(value["value"])
         if "linspace" in value:
@@ -117,10 +122,54 @@ def _extract(result: Any, path: str) -> Any:
 ADAPTERS: dict[str, tuple[Callable[[dict], dict], dict]] = {}
 
 
+def _integer(value: Any, minimum: int) -> bool:
+    return (isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.timedelta64))
+            and value >= minimum)
+
+
+def _real(value: Any) -> bool:
+    return (isinstance(value, (int, float, np.integer, np.floating))
+            and not isinstance(value, (bool, np.timedelta64)))
+
+
+def _check_inputs(inp: dict) -> None:
+    """Validate synthetic records before int(), NumPy or SciPy can coerce their inputs."""
+    for key, value in inp.items():
+        if key in {"method", "shape", "window", "window_function", "filter_type",
+                   "btype", "direction", "detrend"}:
+            valid = isinstance(value, str) and value.strip()
+        elif key == "zero_phase":
+            valid = isinstance(value, (bool, np.bool_))
+        elif key == "signal":
+            valid = len(value) and all(_real(x) and math.isfinite(x) for x in value)
+        elif key in {"N", "n_bins", "n_samples", "window_size", "nperseg", "order"}:
+            valid = _integer(value, 1)
+        elif key in {"seed", "k", "k_keep", "k_drop"}:
+            valid = _integer(value, 0)
+            if valid and key != "seed":
+                valid = value <= inp.get("window_size", inp["N"]) // 2
+        else:
+            valid = _real(value) and math.isfinite(value)
+            if valid and key in {"fs", "tp", "gamma", "min_distance"}:
+                valid = value > 0
+            if valid and key in {"low", "high", "f1", "f2", "f_signal", "f_eval"}:
+                valid = 0 <= value <= inp["fs"] / 2
+            if valid and key == "overlap":
+                valid = 0 <= value < 1
+        if not valid:
+            raise ValueError(f"invalid adapter input {key}")
+
+
 def adapter(name: str, units: dict[str, str]):
     def register(fn):
-        ADAPTERS[name] = (fn, units)
-        return fn
+        @wraps(fn)
+        def checked(inp):
+            if name != "refusal":  # the target itself must see deliberately invalid inputs
+                _check_inputs(inp)
+            return fn(inp)
+
+        ADAPTERS[name] = (checked, units)
+        return checked
     return register
 
 
@@ -164,23 +213,10 @@ _FFT_GRID_METHODS = ("fft", "psd_fft", "periodogram")
 def _spectrum(inp: dict) -> dict:
     """SpectralAnalyzer.compute_spectrum / compute_psd on a test record.
 
-    mean_square = sum(G) * df, the Parseval integral of a one-sided PSD
-    (df = fs / N for the FFT, the returned bin spacing otherwise). G is the
-    ``psd`` column for ``compute_psd`` (method ``psd_fft``) and ``power``
-    otherwise, so the PSD case scores the density the method returns, not the
-    raw FFT power. A PSD result without a ``psd`` column raises KeyError. The
-    sum keeps NaN (``skipna=False``), so one missing bin makes the integral
-    nonfinite and the case fails. For the FFT methods (fft, psd_fft,
-    periodogram) bin k is read by position, so the frequency column must be
-    the real-FFT grid k fs / N (``scipy.fft.rfftfreq``) to rounding; a shifted,
-    rescaled or NaN grid raises ValueError. More than N//2 + 1 rows (a
-    two-sided spectrum, whose mirror bins would be integrated) raises
-    ValueError, and so does a requested bin k that is not returned. Fewer rows
-    (an even record without its Nyquist endpoint) are allowed here; the
-    Nyquist case scores that bin's density directly. A negative value in the
-    scored density column raises ValueError before the sum, since it would
-    cancel energy in other bins; NaN is left to the sum (comparisons with NaN
-    are false) so it still makes the integral nonfinite.
+    Check the complete one-sided grid before reading bins by position or
+    integrating. Welch uses the segment length. The density is the psd
+    column for compute_psd and power otherwise. Sum in floating point to
+    avoid integer wraparound and propagate NaNs to the comparison.
     """
     from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
 
@@ -196,34 +232,37 @@ def _spectrum(inp: dict) -> dict:
         s = sa.compute_psd(x, method="fft", **kwargs)
     else:
         s = sa.compute_spectrum(x, **kwargs)
-    freq = s["frequency"].to_numpy(dtype=float)
-    if method in _FFT_GRID_METHODS:
-        n = len(x)
-        if len(freq) > n // 2 + 1:
-            raise ValueError(f"{len(freq)} bins exceed the one-sided length N//2 + 1 = "
-                             f"{n // 2 + 1}; bins above Nyquist would be integrated")
-        df = fs / n
-        grid = np.arange(len(freq)) * df
-        if not np.allclose(freq, grid, rtol=1e-12, atol=1e-12 * fs):
-            raise ValueError("frequency column is not the real-FFT grid k fs / N; "
-                             "positional bins would read the wrong frequency")
-    else:
-        df = freq[1] - freq[0]
-    density = s["psd"] if method == "psd_fft" else s["power"]
-    if (density.to_numpy(dtype=float) < 0).any():
-        raise ValueError("negative power or density: squared FFT moduli scaled by "
-                         "positive factors cannot be negative, and a negative bin "
-                         "would cancel energy in the Parseval sum")
-    out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum(skipna=False) * df),
-           "f_peak": float(freq[int(np.argmax(density.to_numpy()))]), "n_bins": len(s)}
+    n = len(x)
+    if method == "welch":
+        n = min(n, inp.get("nperseg", 256))
+    if len(s) != n // 2 + 1:
+        raise ValueError(f"expected {n // 2 + 1} one-sided bins, got {len(s)}")
+    df = fs / n
+    freq = s["frequency"].to_numpy()
+    if freq.dtype.kind not in "iuf" or not np.allclose(
+        freq, np.arange(len(s)) * df, rtol=1e-12, atol=1e-12 * fs
+    ):
+        raise ValueError("frequency column is not the real-FFT grid k fs / N")
+    density = s["psd" if method == "psd_fft" else "power"].to_numpy()
+    if density.dtype.kind not in "iuf" or (density < 0).any():
+        raise ValueError("power or density must be real and nonnegative")
+    if s["magnitude"].dtype.kind not in "iuf":
+        raise ValueError("magnitude must be real")
+    # argmax can select a NaN as the highest peak even on a case that
+    # does not score the integral.
+    peak = float(freq[np.argmax(density)]) if np.isfinite(density).all() else math.nan
+    out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum(dtype=float) * df),
+           "f_peak": peak, "n_bins": len(s)}
     if "k" in inp and method in _FFT_GRID_METHODS:
         kk = int(inp["k"])
         if not 0 <= kk < len(s):
             raise ValueError(f"bin k = {kk} is not among the {len(s)} returned bins")
         out["amp_k"] = float(s["magnitude"].iloc[kk])
         if method != "periodogram":
+            if s["phase"].dtype.kind not in "iuf":
+                raise ValueError("phase must be real")
             out["phase_k_deg"] = math.degrees(float(s["phase"].iloc[kk]))
-        out["psd_k"] = float(density.iloc[kk])
+        out["psd_k"] = float(density[kk])
     return out
 
 
@@ -302,7 +341,7 @@ def _spectrum_roundtrip(inp: dict) -> dict:
     return {"max_error": float(np.max(np.abs(sa.inverse_transform(s) - target)))}
 
 
-_PEAKS_UNITS = {"fs": "Hz", "N": "-", "f1": "Hz", "f2": "Hz", "a2": "-", "threshold": "m2",
+_PEAKS_UNITS = {"fs": "Hz", "N": "-", "f1": "Hz", "f2": "Hz", "a2": "-", "threshold": "m2/Hz",
                 "min_distance": "Hz", "n_peaks": "-"}
 
 
@@ -456,8 +495,12 @@ def _strata_with_one_sample(u: np.ndarray, n: int) -> int:
     n values long raises ValueError (an LHS design has n points), so extra
     invalid rows cannot be dropped silently; the runner reports it as a failure.
     """
-    u = np.asarray(u, dtype=float)
-    if u.shape != (int(n),):
+    if not _integer(n, 1):
+        raise ValueError("LHS sample count must be a positive integer")
+    if not isinstance(u, np.ndarray) and not all(_real(x) for x in u):
+        raise ValueError("LHS samples must be real numbers")
+    u = np.asarray(u)
+    if u.dtype.kind not in "iuf" or u.shape != (int(n),):
         raise ValueError(f"LHS column has shape {u.shape}, expected ({int(n)},)")
     # Compare with the boundaries i/n directly: floor(u * n) can round a value
     # just below a boundary up into the next stratum (0.8999999999999999 * 10 = 9.0).
@@ -485,10 +528,11 @@ def _jonswap(inp: dict) -> dict:
     edges = np.linspace(0.4 * wp, 3.2 * wp, n + 1)
     omega = 0.5 * (edges[:-1] + edges[1:])
     s = bin_spectrum(omega, np.diff(edges), inp["hs"], inp["tp"], inp["gamma"])
-    shape = jonswap_spectrum(np.array([wp, 1.2 * wp, 0.8 * wp]), inp["hs"], inp["tp"], inp["gamma"])
+    below, peak, above = jonswap_spectrum(
+        np.array([0.8 * wp, wp, 1.2 * wp]), inp["hs"], inp["tp"], inp["gamma"])
     out = {"m0_bins": float(np.sum(s * np.diff(edges)))}
-    if shape[1] > 0:
-        out.update({"ratio_above": float(shape[0] / shape[1]), "ratio_below": float(shape[0] / shape[2])})
+    if above > 0 and below > 0:
+        out.update({"ratio_above": float(peak / above), "ratio_below": float(peak / below)})
     return out
 
 
@@ -501,12 +545,13 @@ def _refusal(inp: dict) -> dict:
 
     For a method, ``instance`` builds the object and ``target`` names the method.
     """
+    if "instance" in inp:
+        func = getattr(_build(inp["instance"]), inp["target"])
+    else:
+        func = _resolve(inp["target"])
+    kwargs = {k: _build(v) for k, v in inp["kwargs"].items()}
     try:
-        if "instance" in inp:
-            func = getattr(_build(inp["instance"]), inp["target"])
-        else:
-            func = _resolve(inp["target"])
-        func(**{k: _build(v) for k, v in inp["kwargs"].items()})
+        func(**kwargs)
     except Exception as exc:  # the class of the refusal is the result
         return {"outcome": type(exc).__name__}
     return {"outcome": "returned"}
@@ -516,14 +561,19 @@ def _refusal(inp: dict) -> dict:
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
-    if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
-        return actual == expected, None
-    if actual is None or isinstance(actual, (str, bool)):
+    if isinstance(expected, (bool, str)) or expected is None:
+        return isinstance(actual, type(expected)) and actual == expected, None
+    if not _real(actual) or not _real(expected):
         return False, None
-    actual = float(actual)
-    if not math.isfinite(actual):
-        return False, math.inf
-    error = actual - expected
+    if any(not _real(t) or not math.isfinite(t) or t < 0 for t in tol.values()):
+        return False, None
+    if isinstance(actual, (int, np.integer)) and isinstance(expected, (int, np.integer)):
+        error = int(actual) - int(expected)
+        expected = int(expected)
+    else:
+        if not math.isfinite(actual) or not math.isfinite(expected):
+            return False, math.inf
+        error = float(actual) - expected
     rel = abs(error) / abs(expected) if expected else (math.inf if error else 0.0)
     limit_ok = False
     if "abs" in tol and abs(error) <= tol["abs"]:
@@ -547,7 +597,9 @@ def _check_units(case: dict) -> None:
         keys |= set(case.get("inputs", {}))
         _, declared = ADAPTERS[case["adapter"]]
         for key in keys:
-            if key in units and key in declared and units[key] != declared[key]:
+            if key not in declared:
+                raise ValueError(f"unknown adapter field {key!r}")
+            if key in units and units[key] != declared[key]:
                 raise ValueError(f"unit of {key!r} is {units[key]!r}; adapter takes {declared[key]!r}")
     else:
         keys |= set(case.get("kwargs", {}))
@@ -574,6 +626,8 @@ def _no_numeric_strings(value: Any, where: str) -> None:
 
 def run_case(case: dict) -> dict:
     """Run one case; return its outputs, comparison rows and verdict."""
+    if not case.get("expected"):
+        raise ValueError("expected must name at least one output")
     _check_units(case)
     for key in ("args", "kwargs", "inputs", "expected", "instance"):
         _no_numeric_strings(case.get(key), key)
@@ -609,6 +663,10 @@ def run_case(case: dict) -> dict:
 def load_cases(path: Path = DEFAULT_CASES) -> list[dict]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cases = data["cases"]
+    if not cases:
+        raise ValueError("empty case list")
+    if any(not isinstance(c.get("assumed", False), bool) for c in cases):
+        raise ValueError("assumed must be a boolean")
     ids = [c["id"] for c in cases]
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
@@ -659,7 +717,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--id", action="append", help="run only these case ids")
     parser.add_argument("--strict", action="store_true", help="exit 1 if any case fails")
     args = parser.parse_args(argv)
-    cases = load_cases(args.cases)
+    try:
+        cases = load_cases(args.cases)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.id:
         known = {c["id"] for c in cases}
         unknown = [i for i in args.id if i not in known]
