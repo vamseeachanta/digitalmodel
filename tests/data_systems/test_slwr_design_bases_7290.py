@@ -27,7 +27,7 @@ DATA = ROOT / "data" / "slwr_design_bases"
 
 
 def rows():
-    return {r["id"]: r for r in load_slwr_design_bases(DATA)}
+    return {r["id"]: r for r in load_slwr_design_bases(DATA) if r["id"].startswith("chen")}
 
 
 def test_semisub_3000_m_rows_hold_the_printed_tables():

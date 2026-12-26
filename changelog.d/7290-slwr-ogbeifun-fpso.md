@@ -1,0 +1,1 @@
+- `data/slwr_design_bases` adds four FPSO-hosted SLWR rows at 1500 m and the Table 5 design space from Ogbeifun et al. (2021), CC BY 3.0 (#7290).

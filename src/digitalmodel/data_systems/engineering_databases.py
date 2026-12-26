@@ -485,12 +485,27 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
     cannot confirm is ``null`` with a ``gaps`` entry, not corrected.
     """
     parts = [row["pipe"], *(row["buoys"] or [])]
-    if any(part["id_m"] >= part["od_m"] for part in parts):
+    if any(part["id_m"] is not None and part["od_m"] is not None
+           and part["id_m"] >= part["od_m"] for part in parts):
         raise CatalogueValidationError("ID must be less than OD")
     for key in ("current_speed_range_m_s", "current_direction_range_deg"):
+        if row[key] is None:  # not studied; the row's gaps say so
+            continue
         low, high = row[key]
         if low > high:
             raise CatalogueValidationError(f"{key} range must be given low to high")
+    wave = row.get("lazy_wave")
+    if wave is not None:
+        # The hog bend (sag elevation plus arch height) must lie below the sea surface.
+        if wave["sag_bend_elevation_m"] + wave["arch_height_m"] >= row["water_depth_m"]:
+            raise CatalogueValidationError("hog bend elevation must be below the water depth")
+        # A lazy wave needs a net-buoyant section: negative apparent mass ratio.
+        if wave["apparent_mass_ratio"] >= 0:
+            raise CatalogueValidationError("apparent mass ratio must be negative for a lazy wave")
+    for key, values in (row.get("design_space") or {}).items():
+        if any(b <= a for a, b in zip(values, values[1:])) and \
+                any(b >= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"design_space {key} must be strictly monotonic")
 
 
 def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
