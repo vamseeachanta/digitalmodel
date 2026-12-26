@@ -130,6 +130,14 @@ def test_three_lines_at_120_degree_from_the_map_input(system):
     assert azimuths == pytest.approx([0.0, 120.0, 240.0], abs=1e-9)
 
 
+@pytest.mark.parametrize("endpoints", ["anchors", "fairleads"])
+def test_missing_line_endpoint_is_refused(sources, endpoints):
+    basis, data = copy.deepcopy(sources)
+    basis["mooring"][endpoints]["value"].pop(0)
+    with pytest.raises(ValueError, match=endpoints):
+        build_oc3_spec(basis, data)
+
+
 def test_spec_carries_the_sources(spec, system):
     hull = spec["fowt"]["hull"]
     assert hull["name"] == "OC3-Hywind" and hull["length"] == 9.4
@@ -147,6 +155,23 @@ def test_source_note_states_the_yaw_spring_departure(spec):
     note = spec["fowt"]["source_note"]
     assert "9.834e+07 N m/rad, is not modelled" in note
     assert "not established" in note and "dd5feaa" in note
+
+
+def test_finite_period_radiation_symmetry_is_disclosed(spec):
+    note = spec["fowt"]["source_note"]
+    row = spec["fowt"]["hull"]["radiation"][1]
+    assert row["period"] == 1.25664
+    assert row["added_mass"][1][1] == pytest.approx(1.025 * 7550.665)
+    assert "assumed symmetry for both A and B" in note
+    assert "22 = 11, 44 = 55, 24 = -15" in note
+
+
+def test_extracted_wave_loads_are_omitted(spec, sources):
+    _, data = sources
+    headings = data["hydrodynamics"]["wave_excitation_by_heading_nondimensional"]["value"]
+    assert len(headings) == 7 and all(len(row["value"]) == 100 for row in headings)
+    assert "Spar.3 is extracted" in spec["fowt"]["source_note"]
+    assert "omits first-order wave loads" in spec["fowt"]["source_note"]
 
 
 def test_spec_validates_and_generates(spec, tmp_path):

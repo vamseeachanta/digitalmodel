@@ -1,0 +1,175 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand-calculation oracle and delivery-integrity checks for the report (#7107)."""
+
+import cmath
+import hashlib
+import importlib.util
+import json
+import math
+import statistics
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_motion_forecast_module_report.py"
+REPORT = ROOT / "docs/reports/modules/motion_forecast"
+ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
+G = 9.80665
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("motion_forecast_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def close(actual, expected, rel=1e-12):
+    assert actual == pytest.approx(expected, rel=rel, abs=1e-12)
+
+
+def assert_oracle(data):
+    i = data["inputs"]
+    assert (i["amplitude_m"], i["period_s"], i["asset_location_m"]) == (0.5, 10.0, [50.0, 0.0])
+    assert (i["horizon_s"], i["dt_s"]) == (60.0, 0.2)
+    w = 2.0 * math.pi / 10.0
+    k = w * w / G
+    close(data["omega_rad_s"], w)
+    close(data["wavenumber_deep_per_m"], k)
+    kh = data["wavenumber_finite_depth_per_m"]
+    assert G * kh * math.tanh(kh * 20.0) == pytest.approx(w * w, rel=1e-9)
+    assert data["wavenumber_finite_depth_per_m"] > k  # finite depth shortens the wave
+    # Fixture RAO at 10 s, 0 deg: heave 0.80 at 30 deg, pitch 1.5 deg/m at 90 deg.
+    close(data["rao_heave"]["amplitude"], 0.80)
+    close(data["rao_heave"]["phase_deg"], 30.0)
+    close(data["rao_pitch"]["amplitude_deg_per_m"], 1.5)
+    close(data["rao_pitch"]["phase_deg"], 90.0)
+    # Propagated 50 m down-wave: phase -k x 50.
+    close(data["heave_at_t0_m"], 0.5 * 0.80 * math.cos(-k * 50.0 + math.radians(30.0)), rel=1e-9)
+    close(data["pitch_at_t0_deg"], 0.5 * 1.5 * math.cos(-k * 50.0 + math.radians(90.0)), rel=1e-9)
+    c = data["criterion"]
+    assert (c["key"], c["caution"], c["limit"], c["poi_offset_m"]) == ("crane_lift", 0.35, 0.5, [55.0, 0.0, 0.0])
+    # Crane tip: z = heave - 55 x pitch (rad); velocity amplitude w |Z|.
+    Z = 0.5 * (0.80 * cmath.exp(1j * math.radians(30.0)) - 55.0 * math.radians(1.5) * 1j)
+    v_amp = w * abs(Z)
+    close(v_amp, 0.392559, rel=2e-6)
+    assert 0.35 < v_amp < 0.50
+    # Sampled peak: at most the amplitude, at least the central-difference factor less one
+    # sample of phase (2 pi dt / T = 0.126 rad, cos 0.992).
+    peak = data["crane_tip_velocity_peak_ms"]
+    assert v_amp * 0.99737 * math.cos(w * 0.2) <= peak <= v_amp
+    psi = cmath.phase(Z) - k * 50.0
+    t_caution = (-math.pi + math.asin(0.35 / v_amp) - psi) / w
+    close(t_caution, 1.5202, rel=1e-4)
+    d = data["decision"]
+    assert d["state_now"] == "GO" and d["lead_time_to_no_go_s"] is None
+    assert t_caution <= d["lead_time_to_caution_s"] <= t_caution + 0.2  # first sample after
+    assert d["n_samples"] == 301
+    # Check the endpoint against both the exact sinusoid and the three-point stencil.
+    close(abs(v_amp * math.sin(psi)), 0.05698, rel=1e-3)
+    z = [abs(Z) * math.cos(psi + w * j * 0.2) for j in range(3)]
+    first = abs((-3 * z[0] + 4 * z[1] - z[2]) / 0.4)
+    close(d["current_value_ms"], first)
+    close(data["crane_tip_velocity_at_t0_ms"], abs(v_amp * math.sin(psi)), rel=0.01)
+    assert "outside the RAO grid" in data["rao_refusals"]["heading"]
+    assert "outside the RAO grid" in data["rao_refusals"]["period"]
+    sweep = {p["amplitude_m"]: p for p in data["amplitude_sweep"]}
+    assert list(sweep) == [0.25, 0.4, 0.5, 0.6, 0.65, 0.8]
+    angles = [w * j / 5 - 50 * k for j in range(301)]
+    heave = [0.4 * math.cos(angle + math.pi / 6) for angle in angles]
+    close(data["heave_significant_m"], 2 * statistics.pstdev(heave))
+    tip = [h - 55 * math.radians(0.75) * math.cos(angle + math.pi / 2)
+           for h, angle in zip(heave, angles)]
+    speeds = [first] + [abs(b - a) / 0.4 for a, b in zip(tip, tip[2:])]
+    speeds.append(abs(3 * tip[-1] - 4 * tip[-2] + tip[-3]) / 0.4)
+    close(peak, max(speeds))
+    for a, p in sweep.items():
+        assert p["state_now"] == "GO"
+        for field, level in (("lead_time_to_caution_s", 0.35), ("lead_time_to_no_go_s", 0.5)):
+            crossing = next((j / 5 for j, v in enumerate(speeds) if v * a / 0.5 > level), None)
+            if crossing is None:
+                assert p[field] is None
+            else:
+                close(p[field], crossing)
+        # Linear in amplitude; NO-GO is reached only above a = 0.5 / (v_amp / 0.5) = 0.637 m.
+        close(p["peak_velocity_ms"], peak * a / 0.5, rel=1e-9)
+        assert (p["lead_time_to_no_go_s"] is None) == (a < 0.5 / (v_amp / 0.5))
+        assert (p["lead_time_to_caution_s"] is None) == (p["peak_velocity_ms"] <= 0.35)
+
+
+def test_committed_results_match_hand_calculation():
+    assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_hand_calculation():
+    assert_oracle(builder().calculate())
+
+
+def test_wrong_value_fails_oracle():
+    data = builder().calculate()
+    data["heave_at_t0_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_rebuild_is_byte_identical(tmp_path):
+    builder().build(tmp_path)
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
+
+
+def test_manifest_binds_artifacts_and_sources():
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    for name, digest in manifest["artifacts"].items():
+        assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
+    for path, digest in manifest["sources"].items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_report_has_ten_sections_and_revision_table():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for k in range(1, 11):
+        assert f'id="s{k}"' in text
+    assert "F8, fixed" in text and "0.05747 m/s" in text
+    assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_loop_oracle(data):
+    """Hand values for the measured-motion loop (revision C, #7107).
+
+    Two records of 11 samples: heave residual +0.5 m in one and -0.25 m in the
+    other, yaw unrecorded (NaN) in both. Pooled bias (11 x 0.5 - 11 x 0.25) / 22
+    = 0.125 m; pooled RMSE sqrt((0.25 + 0.0625) / 2) = 0.395285 m. States
+    GO GO MARGINAL NO_GO GO GO GO MARGINAL: GO alone 5 / 8 = 0.625 operable with
+    a longest run of 3; GO + MARGINAL 7 / 8 = 0.875 with a longest run of 4.
+    """
+    s = data["loop"]
+    assert s["heave"]["n_samples"] == 22
+    assert s["heave"]["bias_m"] == pytest.approx(0.125, rel=1e-12)
+    assert s["heave"]["rmse_m"] == pytest.approx(math.sqrt(0.15625), rel=1e-12)
+    assert s["heave"]["correlation_median"] is None  # constant residual series
+    assert s["yaw"] == {"n_samples": 0, "rmse": None, "bias": None,
+                        "correlation_median": None}
+    assert s["states"] == ["GO", "GO", "MARGINAL", "NO_GO", "GO", "GO", "GO", "MARGINAL"]
+    assert (s["go_only"]["operable_fraction"], s["go_only"]["longest_operable_run"]) == (0.625, 3)
+    assert (s["with_marginal"]["operable_fraction"], s["with_marginal"]["longest_operable_run"]) == (0.875, 4)
+    assert "DecisionState" in s["text_state_refusal"]
+    assert "n_bins" in s["zero_bins_refusal"]
+
+
+def test_committed_loop_results_match_hand_calculation():
+    assert_loop_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_loop_hand_calculation():
+    assert_loop_oracle(builder().calculate())
+
+
+def test_wrong_loop_value_fails_oracle():
+    data = builder().calculate()
+    data["loop"]["heave"]["rmse_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_loop_oracle(data)
