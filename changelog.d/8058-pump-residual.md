@@ -1,0 +1,1 @@
+- Liquid cooling loop screen: series segments are reported and flagged in transitional flow, and a pump point with no crossing at the Re 2300 friction jump is not established (part of #8058).
