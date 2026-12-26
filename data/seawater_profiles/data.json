@@ -1,0 +1,729 @@
+{
+  "schema_version": 1,
+  "database": "seawater_profiles",
+  "units": {
+    "sea_pressure_dbar": "dbar",
+    "depth_m": "m below surface",
+    "temperature_c": "degC (in situ, ITS-90)",
+    "absolute_salinity_g_kg": "g/kg",
+    "density_kg_m3": "kg/m3 (in situ)"
+  },
+  "records": [
+    {
+      "id": "western-north-pacific",
+      "status": "cited",
+      "citation_id": "gsw-3-6-23",
+      "column": 1,
+      "latitude_deg_n": 11.0,
+      "longitude_deg_e": 142,
+      "levels": [
+        {
+          "sea_pressure_dbar": 0,
+          "depth_m": 0.0,
+          "temperature_c": 27.962,
+          "absolute_salinity_g_kg": 34.468236,
+          "density_kg_m3": 1021.886611
+        },
+        {
+          "sea_pressure_dbar": 10,
+          "depth_m": 9.942928,
+          "temperature_c": 27.963,
+          "absolute_salinity_g_kg": 34.498127,
+          "density_kg_m3": 1021.951547
+        },
+        {
+          "sea_pressure_dbar": 20,
+          "depth_m": 19.885372,
+          "temperature_c": 27.916,
+          "absolute_salinity_g_kg": 34.506638,
+          "density_kg_m3": 1022.016145
+        },
+        {
+          "sea_pressure_dbar": 30,
+          "depth_m": 29.827334,
+          "temperature_c": 27.924,
+          "absolute_salinity_g_kg": 34.538681,
+          "density_kg_m3": 1022.08039
+        },
+        {
+          "sea_pressure_dbar": 40,
+          "depth_m": 39.768814,
+          "temperature_c": 27.862,
+          "absolute_salinity_g_kg": 34.539778,
+          "density_kg_m3": 1022.144312
+        },
+        {
+          "sea_pressure_dbar": 50,
+          "depth_m": 49.709811,
+          "temperature_c": 27.774,
+          "absolute_salinity_g_kg": 34.537494,
+          "density_kg_m3": 1022.214141
+        },
+        {
+          "sea_pressure_dbar": 76,
+          "depth_m": 75.554147,
+          "temperature_c": 26.944,
+          "absolute_salinity_g_kg": 34.736095,
+          "density_kg_m3": 1022.741986
+        },
+        {
+          "sea_pressure_dbar": 101,
+          "depth_m": 100.401399,
+          "temperature_c": 25.479,
+          "absolute_salinity_g_kg": 34.989117,
+          "density_kg_m3": 1023.499581
+        },
+        {
+          "sea_pressure_dbar": 126,
+          "depth_m": 125.245641,
+          "temperature_c": 23.407,
+          "absolute_salinity_g_kg": 35.120439,
+          "density_kg_m3": 1024.330021
+        },
+        {
+          "sea_pressure_dbar": 151,
+          "depth_m": 150.086876,
+          "temperature_c": 20.672,
+          "absolute_salinity_g_kg": 35.119316,
+          "density_kg_m3": 1025.209579
+        },
+        {
+          "sea_pressure_dbar": 176,
+          "depth_m": 174.925107,
+          "temperature_c": 18.178,
+          "absolute_salinity_g_kg": 34.986878,
+          "density_kg_m3": 1025.868593
+        },
+        {
+          "sea_pressure_dbar": 202,
+          "depth_m": 200.753683,
+          "temperature_c": 15.892,
+          "absolute_salinity_g_kg": 34.835184,
+          "density_kg_m3": 1026.416382
+        },
+        {
+          "sea_pressure_dbar": 252,
+          "depth_m": 250.414903,
+          "temperature_c": 12.037,
+          "absolute_salinity_g_kg": 34.607558,
+          "density_kg_m3": 1027.283117
+        },
+        {
+          "sea_pressure_dbar": 303,
+          "depth_m": 301.057006,
+          "temperature_c": 10.301,
+          "absolute_salinity_g_kg": 34.595764,
+          "density_kg_m3": 1027.826503
+        },
+        {
+          "sea_pressure_dbar": 353,
+          "depth_m": 350.694045,
+          "temperature_c": 9.2869,
+          "absolute_salinity_g_kg": 34.621963,
+          "density_kg_m3": 1028.24831
+        },
+        {
+          "sea_pressure_dbar": 404,
+          "depth_m": 401.31152,
+          "temperature_c": 8.4331,
+          "absolute_salinity_g_kg": 34.648148,
+          "density_kg_m3": 1028.640273
+        },
+        {
+          "sea_pressure_dbar": 505,
+          "depth_m": 501.517378,
+          "temperature_c": 7.2761,
+          "absolute_salinity_g_kg": 34.659201,
+          "density_kg_m3": 1029.287668
+        },
+        {
+          "sea_pressure_dbar": 606,
+          "depth_m": 601.67473,
+          "temperature_c": 6.5238,
+          "absolute_salinity_g_kg": 34.668315,
+          "density_kg_m3": 1029.865316
+        },
+        {
+          "sea_pressure_dbar": 707,
+          "depth_m": 701.783728,
+          "temperature_c": 5.9079,
+          "absolute_salinity_g_kg": 34.682145,
+          "density_kg_m3": 1030.423786
+        },
+        {
+          "sea_pressure_dbar": 808,
+          "depth_m": 801.844523,
+          "temperature_c": 5.3902,
+          "absolute_salinity_g_kg": 34.694066,
+          "density_kg_m3": 1030.964989
+        },
+        {
+          "sea_pressure_dbar": 909,
+          "depth_m": 901.857264,
+          "temperature_c": 4.9176,
+          "absolute_salinity_g_kg": 34.705237,
+          "density_kg_m3": 1031.498032
+        },
+        {
+          "sea_pressure_dbar": 1010,
+          "depth_m": 1001.822102,
+          "temperature_c": 4.4726,
+          "absolute_salinity_g_kg": 34.716453,
+          "density_kg_m3": 1032.026263
+        },
+        {
+          "sea_pressure_dbar": 1111,
+          "depth_m": 1101.739186,
+          "temperature_c": 4.063,
+          "absolute_salinity_g_kg": 34.728451,
+          "density_kg_m3": 1032.549456
+        },
+        {
+          "sea_pressure_dbar": 1213,
+          "depth_m": 1202.597235,
+          "temperature_c": 3.694,
+          "absolute_salinity_g_kg": 34.739426,
+          "density_kg_m3": 1033.070304
+        },
+        {
+          "sea_pressure_dbar": 1314,
+          "depth_m": 1302.418788,
+          "temperature_c": 3.3856,
+          "absolute_salinity_g_kg": 34.751385,
+          "density_kg_m3": 1033.578905
+        },
+        {
+          "sea_pressure_dbar": 1416,
+          "depth_m": 1403.180661,
+          "temperature_c": 3.096,
+          "absolute_salinity_g_kg": 34.760046,
+          "density_kg_m3": 1034.086547
+        },
+        {
+          "sea_pressure_dbar": 1517,
+          "depth_m": 1502.907281,
+          "temperature_c": 2.8636,
+          "absolute_salinity_g_kg": 34.769473,
+          "density_kg_m3": 1034.582446
+        },
+        {
+          "sea_pressure_dbar": 1771,
+          "depth_m": 1753.497473,
+          "temperature_c": 2.439,
+          "absolute_salinity_g_kg": 34.789569,
+          "density_kg_m3": 1035.804209
+        },
+        {
+          "sea_pressure_dbar": 2025,
+          "depth_m": 2003.792669,
+          "temperature_c": 2.1178,
+          "absolute_salinity_g_kg": 34.808164,
+          "density_kg_m3": 1037.008209
+        },
+        {
+          "sea_pressure_dbar": 2279,
+          "depth_m": 2253.795177,
+          "temperature_c": 1.9233,
+          "absolute_salinity_g_kg": 34.822036,
+          "density_kg_m3": 1038.187883
+        },
+        {
+          "sea_pressure_dbar": 2534,
+          "depth_m": 2504.489837,
+          "temperature_c": 1.7713,
+          "absolute_salinity_g_kg": 34.832277,
+          "density_kg_m3": 1039.358962
+        },
+        {
+          "sea_pressure_dbar": 2789,
+          "depth_m": 2754.894107,
+          "temperature_c": 1.6731,
+          "absolute_salinity_g_kg": 34.840039,
+          "density_kg_m3": 1040.515611
+        },
+        {
+          "sea_pressure_dbar": 3045,
+          "depth_m": 3005.990551,
+          "temperature_c": 1.6031,
+          "absolute_salinity_g_kg": 34.846455,
+          "density_kg_m3": 1041.666231
+        },
+        {
+          "sea_pressure_dbar": 3300,
+          "depth_m": 3255.819746,
+          "temperature_c": 1.5568,
+          "absolute_salinity_g_kg": 34.85125,
+          "density_kg_m3": 1042.802026
+        },
+        {
+          "sea_pressure_dbar": 3556,
+          "depth_m": 3506.343398,
+          "temperature_c": 1.5086,
+          "absolute_salinity_g_kg": 34.856641,
+          "density_kg_m3": 1043.937359
+        },
+        {
+          "sea_pressure_dbar": 3812,
+          "depth_m": 3756.583472,
+          "temperature_c": 1.4837,
+          "absolute_salinity_g_kg": 34.859092,
+          "density_kg_m3": 1045.060879
+        },
+        {
+          "sea_pressure_dbar": 4069,
+          "depth_m": 4007.51805,
+          "temperature_c": 1.4601,
+          "absolute_salinity_g_kg": 34.855962,
+          "density_kg_m3": 1046.17839
+        },
+        {
+          "sea_pressure_dbar": 4325,
+          "depth_m": 4257.196551,
+          "temperature_c": 1.4459,
+          "absolute_salinity_g_kg": 34.854364,
+          "density_kg_m3": 1047.285238
+        },
+        {
+          "sea_pressure_dbar": 4583,
+          "depth_m": 4508.545477,
+          "temperature_c": 1.4599,
+          "absolute_salinity_g_kg": 34.858872,
+          "density_kg_m3": 1048.394206
+        },
+        {
+          "sea_pressure_dbar": 4840,
+          "depth_m": 4758.642735,
+          "temperature_c": 1.462,
+          "absolute_salinity_g_kg": 34.860133,
+          "density_kg_m3": 1049.492469
+        },
+        {
+          "sea_pressure_dbar": 5098,
+          "depth_m": 5009.436802,
+          "temperature_c": 1.4753,
+          "absolute_salinity_g_kg": 34.86377,
+          "density_kg_m3": 1050.588543
+        },
+        {
+          "sea_pressure_dbar": 5355,
+          "depth_m": 5258.985698,
+          "temperature_c": 1.5064,
+          "absolute_salinity_g_kg": 34.871655,
+          "density_kg_m3": 1051.673856
+        },
+        {
+          "sea_pressure_dbar": 5614,
+          "depth_m": 5510.203015,
+          "temperature_c": 1.5306,
+          "absolute_salinity_g_kg": 34.877445,
+          "density_kg_m3": 1052.761129
+        },
+        {
+          "sea_pressure_dbar": 5872,
+          "depth_m": 5760.179457,
+          "temperature_c": 1.5642,
+          "absolute_salinity_g_kg": 34.885521,
+          "density_kg_m3": 1053.837715
+        },
+        {
+          "sea_pressure_dbar": 6131,
+          "depth_m": 6010.85496,
+          "temperature_c": 1.5998,
+          "absolute_salinity_g_kg": 34.893911,
+          "density_kg_m3": 1054.911996
+        }
+      ]
+    },
+    {
+      "id": "central-north-pacific",
+      "status": "cited",
+      "citation_id": "gsw-3-6-23",
+      "column": 2,
+      "latitude_deg_n": 9.5,
+      "longitude_deg_e": 183,
+      "levels": [
+        {
+          "sea_pressure_dbar": 0,
+          "depth_m": 0.0,
+          "temperature_c": 27.294,
+          "absolute_salinity_g_kg": 34.556978,
+          "density_kg_m3": 1022.169346
+        },
+        {
+          "sea_pressure_dbar": 10,
+          "depth_m": 9.943409,
+          "temperature_c": 27.233,
+          "absolute_salinity_g_kg": 34.56089,
+          "density_kg_m3": 1022.234828
+        },
+        {
+          "sea_pressure_dbar": 20,
+          "depth_m": 19.886335,
+          "temperature_c": 27.303,
+          "absolute_salinity_g_kg": 34.620557,
+          "density_kg_m3": 1022.299959
+        },
+        {
+          "sea_pressure_dbar": 30,
+          "depth_m": 29.828778,
+          "temperature_c": 27.26,
+          "absolute_salinity_g_kg": 34.631235,
+          "density_kg_m3": 1022.364719
+        },
+        {
+          "sea_pressure_dbar": 40,
+          "depth_m": 39.770739,
+          "temperature_c": 27.289,
+          "absolute_salinity_g_kg": 34.672381,
+          "density_kg_m3": 1022.429124
+        },
+        {
+          "sea_pressure_dbar": 50,
+          "depth_m": 49.712217,
+          "temperature_c": 26.972,
+          "absolute_salinity_g_kg": 34.65724,
+          "density_kg_m3": 1022.562368
+        },
+        {
+          "sea_pressure_dbar": 76,
+          "depth_m": 75.557804,
+          "temperature_c": 24.853,
+          "absolute_salinity_g_kg": 34.93862,
+          "density_kg_m3": 1023.545836
+        },
+        {
+          "sea_pressure_dbar": 101,
+          "depth_m": 100.406258,
+          "temperature_c": 21.934,
+          "absolute_salinity_g_kg": 35.144704,
+          "density_kg_m3": 1024.663134
+        },
+        {
+          "sea_pressure_dbar": 126,
+          "depth_m": 125.251703,
+          "temperature_c": 18.818,
+          "absolute_salinity_g_kg": 34.973046,
+          "density_kg_m3": 1025.47762
+        },
+        {
+          "sea_pressure_dbar": 151,
+          "depth_m": 150.094141,
+          "temperature_c": 15.032,
+          "absolute_salinity_g_kg": 34.746662,
+          "density_kg_m3": 1026.317559
+        },
+        {
+          "sea_pressure_dbar": 176,
+          "depth_m": 174.933574,
+          "temperature_c": 12.969,
+          "absolute_salinity_g_kg": 34.706959,
+          "density_kg_m3": 1026.835462
+        },
+        {
+          "sea_pressure_dbar": 202,
+          "depth_m": 200.7634,
+          "temperature_c": 11.516,
+          "absolute_salinity_g_kg": 34.746984,
+          "density_kg_m3": 1027.266926
+        },
+        {
+          "sea_pressure_dbar": 252,
+          "depth_m": 250.427024,
+          "temperature_c": 10.436,
+          "absolute_salinity_g_kg": 34.808135,
+          "density_kg_m3": 1027.737525
+        },
+        {
+          "sea_pressure_dbar": 303,
+          "depth_m": 301.071578,
+          "temperature_c": 9.8867,
+          "absolute_salinity_g_kg": 34.823643,
+          "density_kg_m3": 1028.076245
+        },
+        {
+          "sea_pressure_dbar": 353,
+          "depth_m": 350.711019,
+          "temperature_c": 9.4574,
+          "absolute_salinity_g_kg": 34.81651,
+          "density_kg_m3": 1028.370213
+        },
+        {
+          "sea_pressure_dbar": 404,
+          "depth_m": 401.330944,
+          "temperature_c": 9.016,
+          "absolute_salinity_g_kg": 34.803754,
+          "density_kg_m3": 1028.665095
+        },
+        {
+          "sea_pressure_dbar": 505,
+          "depth_m": 501.541651,
+          "temperature_c": 8.0635,
+          "absolute_salinity_g_kg": 34.758987,
+          "density_kg_m3": 1029.242532
+        },
+        {
+          "sea_pressure_dbar": 606,
+          "depth_m": 601.703851,
+          "temperature_c": 7.1498,
+          "absolute_salinity_g_kg": 34.730682,
+          "density_kg_m3": 1029.820413
+        },
+        {
+          "sea_pressure_dbar": 707,
+          "depth_m": 701.817694,
+          "temperature_c": 6.3144,
+          "absolute_salinity_g_kg": 34.714357,
+          "density_kg_m3": 1030.390413
+        },
+        {
+          "sea_pressure_dbar": 808,
+          "depth_m": 801.883331,
+          "temperature_c": 5.6965,
+          "absolute_salinity_g_kg": 34.713745,
+          "density_kg_m3": 1030.937423
+        },
+        {
+          "sea_pressure_dbar": 909,
+          "depth_m": 901.900912,
+          "temperature_c": 5.195,
+          "absolute_salinity_g_kg": 34.718724,
+          "density_kg_m3": 1031.470484
+        },
+        {
+          "sea_pressure_dbar": 1010,
+          "depth_m": 1001.870588,
+          "temperature_c": 4.6911,
+          "absolute_salinity_g_kg": 34.724354,
+          "density_kg_m3": 1032.003036
+        },
+        {
+          "sea_pressure_dbar": 1111,
+          "depth_m": 1101.792507,
+          "temperature_c": 4.3593,
+          "absolute_salinity_g_kg": 34.733962,
+          "density_kg_m3": 1032.514361
+        },
+        {
+          "sea_pressure_dbar": 1213,
+          "depth_m": 1202.655436,
+          "temperature_c": 4.0281,
+          "absolute_salinity_g_kg": 34.743034,
+          "density_kg_m3": 1033.029137
+        },
+        {
+          "sea_pressure_dbar": 1314,
+          "depth_m": 1302.481819,
+          "temperature_c": 3.6966,
+          "absolute_salinity_g_kg": 34.753017,
+          "density_kg_m3": 1033.539545
+        },
+        {
+          "sea_pressure_dbar": 1416,
+          "depth_m": 1403.248569,
+          "temperature_c": 3.375,
+          "absolute_salinity_g_kg": 34.762488,
+          "density_kg_m3": 1034.052226
+        },
+        {
+          "sea_pressure_dbar": 1517,
+          "depth_m": 1502.980014,
+          "temperature_c": 3.0666,
+          "absolute_salinity_g_kg": 34.772235,
+          "density_kg_m3": 1034.558333
+        },
+        {
+          "sea_pressure_dbar": 1771,
+          "depth_m": 1753.58233,
+          "temperature_c": 2.6237,
+          "absolute_salinity_g_kg": 34.793514,
+          "density_kg_m3": 1035.783089
+        },
+        {
+          "sea_pressure_dbar": 2025,
+          "depth_m": 2003.889636,
+          "temperature_c": 2.1957,
+          "absolute_salinity_g_kg": 34.814211,
+          "density_kg_m3": 1037.002542
+        },
+        {
+          "sea_pressure_dbar": 2279,
+          "depth_m": 2253.90424,
+          "temperature_c": 2.036,
+          "absolute_salinity_g_kg": 34.825476,
+          "density_kg_m3": 1038.175038
+        },
+        {
+          "sea_pressure_dbar": 2534,
+          "depth_m": 2504.611027,
+          "temperature_c": 1.8655,
+          "absolute_salinity_g_kg": 34.837375,
+          "density_kg_m3": 1039.34952
+        },
+        {
+          "sea_pressure_dbar": 2789,
+          "depth_m": 2755.02741,
+          "temperature_c": 1.7597,
+          "absolute_salinity_g_kg": 34.844716,
+          "density_kg_m3": 1040.50647
+        },
+        {
+          "sea_pressure_dbar": 3045,
+          "depth_m": 3006.136,
+          "temperature_c": 1.6633,
+          "absolute_salinity_g_kg": 34.852444,
+          "density_kg_m3": 1041.661672
+        },
+        {
+          "sea_pressure_dbar": 3300,
+          "depth_m": 3255.977279,
+          "temperature_c": 1.5843,
+          "absolute_salinity_g_kg": 34.858008,
+          "density_kg_m3": 1042.802899
+        },
+        {
+          "sea_pressure_dbar": 3556,
+          "depth_m": 3506.513048,
+          "temperature_c": 1.5116,
+          "absolute_salinity_g_kg": 34.862494,
+          "density_kg_m3": 1043.941383
+        },
+        {
+          "sea_pressure_dbar": 3812,
+          "depth_m": 3756.765225,
+          "temperature_c": 1.436,
+          "absolute_salinity_g_kg": 34.867276,
+          "density_kg_m3": 1045.075246
+        },
+        {
+          "sea_pressure_dbar": 4069,
+          "depth_m": 4007.711938,
+          "temperature_c": 1.3714,
+          "absolute_salinity_g_kg": 34.87074,
+          "density_kg_m3": 1046.205228
+        },
+        {
+          "sea_pressure_dbar": 4325,
+          "depth_m": 4257.402513,
+          "temperature_c": 1.318,
+          "absolute_salinity_g_kg": 34.873334,
+          "density_kg_m3": 1047.322807
+        },
+        {
+          "sea_pressure_dbar": 4583,
+          "depth_m": 4508.763592,
+          "temperature_c": 1.3016,
+          "absolute_salinity_g_kg": 34.8708,
+          "density_kg_m3": 1048.432738
+        },
+        {
+          "sea_pressure_dbar": 4840,
+          "depth_m": 4758.872943,
+          "temperature_c": 1.2959,
+          "absolute_salinity_g_kg": 34.870282,
+          "density_kg_m3": 1049.532003
+        },
+        {
+          "sea_pressure_dbar": 5098,
+          "depth_m": 5009.679136,
+          "temperature_c": 1.2974,
+          "absolute_salinity_g_kg": 34.871064,
+          "density_kg_m3": 1050.629148
+        },
+        {
+          "sea_pressure_dbar": 5355,
+          "depth_m": 5259.240097,
+          "temperature_c": 1.3189,
+          "absolute_salinity_g_kg": 34.876541,
+          "density_kg_m3": 1051.715575
+        },
+        {
+          "sea_pressure_dbar": 5614,
+          "depth_m": 5510.469559,
+          "temperature_c": 1.3508,
+          "absolute_salinity_g_kg": 34.88446,
+          "density_kg_m3": 1052.803905
+        },
+        {
+          "sea_pressure_dbar": 5872,
+          "depth_m": 5760.458085,
+          "temperature_c": 1.3845,
+          "absolute_salinity_g_kg": 34.892626,
+          "density_kg_m3": 1053.881529
+        },
+        {
+          "sea_pressure_dbar": 6131,
+          "depth_m": 6011.145705,
+          "temperature_c": 1.4157,
+          "absolute_salinity_g_kg": 34.89984,
+          "density_kg_m3": 1054.956863
+        }
+      ]
+    },
+    {
+      "id": "baltic-sea",
+      "status": "cited",
+      "citation_id": "gsw-3-6-23",
+      "column": 3,
+      "latitude_deg_n": 59.0,
+      "longitude_deg_e": 20,
+      "levels": [
+        {
+          "sea_pressure_dbar": 0,
+          "depth_m": 0.0,
+          "temperature_c": 10.046,
+          "absolute_salinity_g_kg": 6.669904,
+          "density_kg_m3": 1004.881704
+        },
+        {
+          "sea_pressure_dbar": 10,
+          "depth_m": 9.90629,
+          "temperature_c": 9.1279,
+          "absolute_salinity_g_kg": 6.773781,
+          "density_kg_m3": 1005.101281
+        },
+        {
+          "sea_pressure_dbar": 20,
+          "depth_m": 19.812099,
+          "temperature_c": 7.0541,
+          "absolute_salinity_g_kg": 6.912953,
+          "density_kg_m3": 1005.425132
+        },
+        {
+          "sea_pressure_dbar": 30,
+          "depth_m": 29.717428,
+          "temperature_c": 4.9541,
+          "absolute_salinity_g_kg": 7.137521,
+          "density_kg_m3": 1005.761214
+        },
+        {
+          "sea_pressure_dbar": 40,
+          "depth_m": 39.622276,
+          "temperature_c": 3.7451,
+          "absolute_salinity_g_kg": 7.366105,
+          "density_kg_m3": 1006.027159
+        },
+        {
+          "sea_pressure_dbar": 50,
+          "depth_m": 49.526643,
+          "temperature_c": 3.1235,
+          "absolute_salinity_g_kg": 7.586221,
+          "density_kg_m3": 1006.261562
+        },
+        {
+          "sea_pressure_dbar": 76,
+          "depth_m": 75.27575,
+          "temperature_c": 3.82,
+          "absolute_salinity_g_kg": 9.167624,
+          "density_kg_m3": 1007.624588
+        },
+        {
+          "sea_pressure_dbar": 101,
+          "depth_m": 100.031447,
+          "temperature_c": 4.4118,
+          "absolute_salinity_g_kg": 10.389468,
+          "density_kg_m3": 1008.687812
+        }
+      ]
+    }
+  ]
+}

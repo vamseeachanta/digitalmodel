@@ -1,0 +1,1 @@
+- Added three GSW-Python v3.6.23 seawater reference profiles with 98 depth levels, exact lookups and solver-neutral cases. Seawater and marine growth lookups now reject non-numeric and non-finite inputs (#7314).

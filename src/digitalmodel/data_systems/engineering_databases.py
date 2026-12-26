@@ -30,7 +30,7 @@ DATABASES = frozenset(
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
-        "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
+        "seabed_roughness", "seawater_properties", "seawater_profiles", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients", "f109_soil_friction",
         "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
     }
@@ -168,6 +168,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_pipe_soil_stiffness_row(row, citation)
     elif database == "seawater_properties":
         _check_seawater_row(row, citation)
+    elif database == "seawater_profiles":
+        _check_seawater_profile(row)
     elif database == "marine_growth":
         if not row["latitude_min_deg"] < row["latitude_max_deg"]:
             raise CatalogueValidationError("latitude band must have min below max")
@@ -260,6 +262,35 @@ def _check_pipe_soil_stiffness_row(row: dict[str, Any], citation: dict[str, Any]
 def _half_last_digit(value: float, significant: int) -> float:
     """Half a unit in the last place of ``value`` printed to ``significant`` figures."""
     return 0.5 * 10.0 ** (math.floor(math.log10(abs(value))) - significant + 1)
+
+
+def _check_seawater_profile(row: dict[str, Any]) -> None:
+    # GSW-Python v3.6.23, gsw_cv_v3_0.npz. Column numbers are one-based.
+    casts = {
+        "western-north-pacific": (1, 11, 142, 45),
+        "central-north-pacific": (2, 9.5, 183, 45),
+        "baltic-sea": (3, 59, 20, 8),
+    }
+    levels = row["levels"]
+    if (row["column"], row["latitude_deg_n"], row["longitude_deg_e"], len(levels)) != casts[row["id"]]:
+        raise CatalogueValidationError("profile location or level count disagrees with GSW cast")
+    # p_chck_cast in dbar. A different monotone sequence would silently
+    # associate temperature and salinity with unsupported pressures.
+    pressures = [
+        0, 10, 20, 30, 40, 50, 76, 101, 126, 151, 176, 202, 252, 303, 353,
+        404, 505, 606, 707, 808, 909, 1010, 1111, 1213, 1314, 1416, 1517,
+        1771, 2025, 2279, 2534, 2789, 3045, 3300, 3556, 3812, 4069, 4325,
+        4583, 4840, 5098, 5355, 5614, 5872, 6131,
+    ]
+    if [level["sea_pressure_dbar"] for level in levels] != pressures[:len(levels)]:
+        raise CatalogueValidationError("sea_pressure_dbar disagrees with GSW cast")
+    if levels[0]["depth_m"] != 0:
+        raise CatalogueValidationError("profile must start at the surface")
+    # These three casts have strictly increasing in-situ density.
+    for upper, lower in zip(levels, levels[1:]):
+        for field in ("depth_m", "density_kg_m3"):
+            if lower[field] <= upper[field]:
+                raise CatalogueValidationError(f"{field} must increase down the GSW cast")
 
 
 def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
@@ -933,6 +964,11 @@ def load_seawater_properties(
     if len({row[fixed] for row in rows}) != 1:
         raise CatalogueValidationError(f"{table} rows share {label}")
     return rows
+
+
+def load_seawater_profiles(directory: str | Path) -> list[dict[str, Any]]:
+    """Load GSW-Python v3.6.23 check casts with positive-down depths in metres."""
+    return load_database("seawater_profiles", directory)
 
 
 def load_marine_growth(

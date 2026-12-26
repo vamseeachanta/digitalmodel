@@ -76,6 +76,7 @@ INPUTS = (
     ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
     ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
     ("Metocean", "data/seawater_properties/data.json", "records", "seawater property rows"),
+    ("Metocean", "data/seawater_profiles/data.json", "records", "seawater reference profiles"),
     ("Metocean", "data/marine_growth/data.json", "records", "marine growth zones"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
@@ -634,7 +635,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |",
              "| 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |",
              "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
-             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |", "",
+             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
+             "| 44 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

@@ -15,8 +15,11 @@ salinities at temperatures other than 15 degC, are ``not established``.
 
 ``seawater_environment_cases`` expands temperatures and water depths into
 solver-neutral case specs with an ``environment.water`` block. The water
-properties are uniform over the depth; a temperature or salinity profile with
-depth is not established in this catalogue.
+properties are uniform over the depth.
+
+For depth-varying water, use ``seawater_profile_at`` or ``seawater_profile_cases``.
+These are GSW-Python v3.6.23 reference casts, separate from the ITTC tables.
+Site suitability and viscosity for these casts are not established.
 
 ``marine_growth_at`` returns the DNV-RP-C205 (2010) Sec. 6.7.4.2 thickness and
 density, given there for lack of site-specific data (after NORSOK N-003), for
@@ -26,16 +29,20 @@ shared band edge at 59 deg N are ``not established``.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from itertools import product
 from pathlib import Path
+from sys import float_info
 from typing import Any
 
 from digitalmodel.data_systems.engineering_databases import (
     load_marine_growth,
     load_seawater_properties,
+    load_seawater_profiles,
 )
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "seawater_properties"
+DEFAULT_PROFILES = DEFAULT_CATALOGUE.parent / "seawater_profiles"
 DEFAULT_MARINE_GROWTH_CATALOGUE = DEFAULT_CATALOGUE.parent / "marine_growth"
 MARINE_GROWTH_SOURCE = "DNV-RP-C205 (2010) Sec. 6.7.4.2"
 NOT_ESTABLISHED = "not established"
@@ -47,6 +54,17 @@ _FIELDS = (
     "temperature_c", "absolute_salinity_g_kg", "density_kg_m3",
     "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s", "vapour_pressure_mpa",
 )
+
+
+def _number(name: str, value: float) -> None:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not -float_info.max <= value <= float_info.max):
+        raise ValueError(f"{name} must be a finite number")
+
+
+def _axis(name: str, values: list) -> None:
+    if not isinstance(values, (list, tuple)) or not values:
+        raise ValueError(f"{name} must be a non-empty sequence")
 
 
 def _tag(value: float) -> str:
@@ -61,9 +79,10 @@ def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE)
     Raises:
         ValueError: The temperature is not a tabulated row (not established).
     """
+    _number("temperature_c", temperature_c)
     for table in _TEMPERATURE_TABLES:
         for row in load_seawater_properties(directory, table=table):
-            if row["temperature_c"] == float(temperature_c):
+            if row["temperature_c"] == temperature_c:
                 return row
     raise ValueError(
         f"seawater properties at {temperature_c} degC: {NOT_ESTABLISHED} in "
@@ -80,8 +99,9 @@ def seawater_at_salinity(
     Raises:
         ValueError: The salinity is not a tabulated row (not established).
     """
+    _number("absolute_salinity_g_kg", absolute_salinity_g_kg)
     for row in load_seawater_properties(directory, table="Table 4"):
-        if row["absolute_salinity_g_kg"] == float(absolute_salinity_g_kg):
+        if row["absolute_salinity_g_kg"] == absolute_salinity_g_kg:
             return row
     raise ValueError(
         f"seawater properties at {absolute_salinity_g_kg} g/kg: {NOT_ESTABLISHED} in "
@@ -105,8 +125,12 @@ def seawater_environment_cases(
     distinct depths (for example 100.1 and 100.4 m) give distinct IDs; a
     matrix whose IDs repeat (a repeated input) is refused.
     """
-    if any(depth <= 0 for depth in water_depths_m):
-        raise ValueError("water depth must be positive")
+    _axis("temperatures_c", temperatures_c)
+    _axis("water_depths_m", water_depths_m)
+    for depth in water_depths_m:
+        _number("water_depths_m", depth)
+        if depth <= 0:
+            raise ValueError("water depth must be positive")
     cases = []
     for temperature, depth in product(temperatures_c, water_depths_m):
         row = seawater_at(temperature, directory)
@@ -136,6 +160,8 @@ def marine_growth_at(
     Raises:
         ValueError: No single row holds the point (not established).
     """
+    _number("latitude_deg", latitude_deg)
+    _number("elevation_m", elevation_m)
     rows = load_marine_growth(directory)
     band_top: dict[tuple[float, float], float] = {}
     for row in rows:
@@ -158,3 +184,61 @@ def marine_growth_at(
             "+2 m down to the seabed)"
         )
     return matches[0]
+
+
+def _cast(rows: list[dict[str, Any]], region: str) -> dict[str, Any]:
+    if isinstance(region, str):
+        for row in rows:
+            if region == row["id"]:
+                return row
+    raise ValueError(f"region {NOT_ESTABLISHED} in data/seawater_profiles")
+
+
+def seawater_profile_at(
+    region: str, depth_m: float, directory: str | Path = DEFAULT_PROFILES
+) -> dict[str, Any]:
+    """Return the cited GSW level at an exact catalogue depth (m below surface).
+
+    Region IDs label reference casts. No interpolation or extrapolation.
+    Depth = -z_from_p, density = rho_t_exact (TEOS-10, 2010, Eq. 3.32.3 and §2.8).
+    """
+    _number("depth_m", depth_m)
+    cast = _cast(load_seawater_profiles(directory), region)
+    for level in cast.pop("levels"):
+        if level["depth_m"] == depth_m:
+            return {**cast, **level, "site_applicability": NOT_ESTABLISHED}
+    raise ValueError(f"depth_m {NOT_ESTABLISHED} for {region}")
+
+
+def seawater_profile_cases(
+    regions: list[str], end_pressures_dbar: list[float], directory: str | Path = DEFAULT_PROFILES
+) -> list[dict[str, Any]]:
+    """Expand regions × last sea pressures into YAML-ready environment cases.
+
+    Retain all levels from the surface to the specified positive pressure.
+    A common pressure gives different depths in different casts. These are
+    profile limits. Seabed depth and site suitability are not established.
+    """
+    _axis("regions", regions)
+    _axis("end_pressures_dbar", end_pressures_dbar)
+    rows = load_seawater_profiles(directory)
+    cases = []
+    seen = set()
+    for region, pressure in product(regions, end_pressures_dbar):
+        cast = _cast(rows, region)
+        _number("end_pressures_dbar", pressure)
+        levels = cast["levels"]
+        for index, level in enumerate(levels):
+            if pressure > 0 and level["sea_pressure_dbar"] == pressure:
+                break
+        else:
+            raise ValueError(f"end_pressures_dbar {NOT_ESTABLISHED} for {region}")
+        case_id = f"sw-{region}-p{_tag(pressure)}"
+        if case_id in seen:
+            raise ValueError("regions and end pressures must not repeat")
+        seen.add(case_id)
+        water = deepcopy({**cast, "levels": levels[:index + 1]})
+        water["profile_end_depth_m"] = level["depth_m"]
+        water["site_applicability"] = NOT_ESTABLISHED
+        cases.append({"case_id": case_id, "environment": {"water": water}})
+    return cases

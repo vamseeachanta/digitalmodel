@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GSW-Python v3.6.23 regional reference profiles",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "units", "records"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "seawater_profiles"},
+    "units": {
+      "const": {
+        "sea_pressure_dbar": "dbar",
+        "depth_m": "m below surface",
+        "temperature_c": "degC (in situ, ITS-90)",
+        "absolute_salinity_g_kg": "g/kg",
+        "density_kg_m3": "kg/m3 (in situ)"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "column", "latitude_deg_n", "longitude_deg_e", "levels"],
+        "properties": {
+          "id": {"enum": ["western-north-pacific", "central-north-pacific", "baltic-sea"]},
+          "status": {"const": "cited"},
+          "citation_id": {"const": "gsw-3-6-23"},
+          "column": {"type": "integer", "minimum": 1, "maximum": 3},
+          "latitude_deg_n": {"type": "number", "minimum": -90, "maximum": 90},
+          "longitude_deg_e": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
+          "levels": {"type": "array", "items": {"$ref": "#/$defs/level"}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "level": {
+      "description": "Bounds are the extrema of the three rounded reference casts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["depth_m", "sea_pressure_dbar", "temperature_c", "absolute_salinity_g_kg", "density_kg_m3"],
+      "properties": {
+        "depth_m": {"type": "number", "minimum": 0, "maximum": 6011.145705},
+        "sea_pressure_dbar": {"type": "integer", "minimum": 0, "maximum": 6131},
+        "temperature_c": {"type": "number", "minimum": 1.2959, "maximum": 27.963},
+        "absolute_salinity_g_kg": {"type": "number", "minimum": 6.669904, "maximum": 35.144704},
+        "density_kg_m3": {"type": "number", "minimum": 1004.881704, "maximum": 1054.956863}
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "publisher", "url", "catalogue_number", "revision", "date", "retrieved",
+                   "page", "table", "source_class", "licence", "reuse_terms"],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"},
+        "publisher": {"$ref": "#/$defs/text"},
+        "url": {"const": "https://github.com/TEOS-10/GSW-Python/blob/v3.6.23/gsw/tests/gsw_cv_v3_0.npz"},
+        "catalogue_number": {"const": "gsw_cv_v3_0"},
+        "revision": {"const": "GSW-Python v3.6.23"},
+        "date": {"type": "string", "format": "date"},
+        "retrieved": {"type": "string", "format": "date"},
+        "page": {"$ref": "#/$defs/text"},
+        "table": {"$ref": "#/$defs/text"},
+        "source_class": {"const": "public_dataset"},
+        "licence": {"$ref": "#/$defs/text"},
+        "reuse_terms": {"$ref": "#/$defs/text"}
+      }
+    },
+    "text": {"type": "string", "pattern": "\\S"},
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "citation_schema", "citations"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "citations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gsw-3-6-23"],
+          "properties": {"gsw-3-6-23": {"$ref": "#/$defs/citation"}}
+        }
+      }
+    }
+  }
+}

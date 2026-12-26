@@ -1360,3 +1360,12 @@ def test_anchor_implemented_row_without_source_id_stops_generation(builder, inpu
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="drag_embedment has no source"):
         builder.build_register(inputs)
+
+
+def test_seawater_profile_register_counts_casts_not_levels(builder):
+    path = "data/seawater_profiles/data.json"
+    profiles = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    row, = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert row["category"] == "Metocean"
+    assert row["count"] == len(profiles) == 3
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
