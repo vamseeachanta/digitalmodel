@@ -55,9 +55,9 @@ summarized below. Computer-aided design is abbreviated as CAD.</p>
 <p>Geometry is read from Drawing Exchange Format (DXF) modelspace,
 stereolithography (STL) meshes and Wavefront object (OBJ) meshes.
 Drawing (DWG) input is accepted through an external DXF converter interface.</p>
-<p>STEP solids and IGES surfaces are deferred. ISO 10303 exchange files are referred
-to as STEP; Initial Graphics Exchange Specification files are referred to as IGES.
-No geometry kernel or licensed solver is used.</p>
+<p>The optional <code>cad</code> extra triangulates STEP and IGES faces through
+Open CASCADE. Supply missing length units explicitly. The reader refuses
+contradictory units and mixed STEP length contexts.</p>
 </section>
 <section id="basis">
 <h2>3. Basis and criteria</h2>
@@ -104,8 +104,8 @@ materials and groups are omitted. The source-unit decision records whether the
 basis is the file, the caller or both. The meshio STL decoder deduplicates
 exact-coordinate corners into shared point indices before unit conversion;
 source corner numbering is not preserved. Face vertex order and winding are
-retained. No tolerance-based welding, triangulation or healing is performed by
-this interface. Two-facet ASCII and binary regressions check that six corners
+retained. The STL and OBJ readers perform no tolerance-based welding,
+triangulation or healing. Two-facet ASCII and binary regressions check that six corners
 with one repeated position produce five points and one shared index.</p>
 </section>
 <section id="formats">
@@ -113,6 +113,7 @@ with one repeated position produce five points and one shared index.</p>
 <p>Supported primitives are bounded explicitly. Unlisted DXF modelspace entities
 cause the read to fail without returning a partial drawing.</p>
 <ul>
+<li>STEP and IGES: triangulated faces. IGES model scale must be one.</li>
 <li>DXF: points, lines, straight lightweight and legacy polylines, and triangular or quadrilateral faces.</li>
 <li>DXF exclusions: arcs, bulges, width, thickness, fitted curves, polygon meshes,
 polyfaces, blocks, annotations and other unlisted entities. Paperspace is outside scope.</li>
@@ -170,7 +171,7 @@ the scope of each result.</p>
 <li>Unit definitions are sourced; expected coordinate products are independently calculated.</li>
 <li>Unsupported geometry and conflicting units are refused.</li>
 <li>No real drawing, converter or solver is used in the synthetic examples.</li>
-<li>Deferred kernel formats and downstream geometric criteria are stated.</li>
+<li>Kernel limitations and downstream geometric criteria are stated.</li>
 </ul>
 <details><summary>Change panel</summary><ul id="changes"></ul>
 <noscript>This revision documents exact-coordinate STL deduplication and shared connectivity tests for ASCII and binary input.</noscript></details>
@@ -194,8 +195,8 @@ the scope of each result.</p>
 </section>
 <section id="further">
 <h2>10. Further development</h2>
-<p>Kernel-backed STEP solids and IGES surfaces are required before those formats
-are accepted. Independent reference shapes and unit tests are required for each adapter.</p>
+<p>Synthetic box and plane checks cover STEP winding and IGES unit conversion.
+Curved-surface fidelity and mesh convergence are not established.</p>
 <p>Curved drawing entities, block expansion, assembly metadata and converter
 fidelity checks remain separate extensions. Analysis-specific geometric criteria
 are supplied by downstream consumers.</p>

@@ -1,0 +1,1 @@
+- Add corroded pipe pressure and ratio tables for B31G, Modified B31G and DNV-RP-F101. Flag interpolation across grades and through-wall defects (#6430).
