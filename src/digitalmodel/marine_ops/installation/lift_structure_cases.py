@@ -63,9 +63,9 @@ Limits:
 - A user-specified wave-component train (F07) is carried by type, component
   count and direction only; its components stay in the source file, so a
   case built on the ``source`` sea state cannot be rerun from the case alone.
-- The F07 child buoys for trapped water and for the axial added mass once
-  the cap reaches the surface are not read; the suction anchor row is the
-  dry stack only.
+- The F07 child buoys (trapped water, top-cap axial added mass) are held in
+  ``child_buoys`` as the example's inputs; the hand checks leave them out,
+  and how their forces scale with immersion is not established.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import yaml
 from jsonschema import Draft202012Validator
@@ -182,6 +182,9 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     ``slam_buoy_name`` names a child buoy that carries the slam area, as in
     the F01 lowered cone; without it the slam area is ``None``. A spar buoy
     adds its ``cylinders`` and the lumped equivalents of the module docstring.
+    The lumped buoys connected to the structure, other than the slam buoy,
+    are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
+    mass), te converted to kg; the key is absent when there are none.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -374,7 +377,9 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
 
 
 def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
-                                  parent_depth_m: float | None = None) -> dict[str, Any]:
+                                  parent_depth_m: float | None = None,
+                                  surface_elevation_m: Callable[[float, float], float] | None = None,
+                                  ) -> dict[str, Any]:
     """Added mass, drag and slam sums over the lumped parts of an assembly (#7305).
 
     With ``parent_depth_m`` omitted every part is fully submerged (proportion
@@ -389,6 +394,17 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     25 Dec 2026). The centre of volume of a child is its ``CentreOfVolume``
     turned by its ``InitialAttitude`` and added to its ``InitialPosition``.
     The slam sums are inputs, not loads, and are not scaled.
+
+    ``surface_elevation_m`` (needs ``parent_depth_m``) gives the water
+    surface as an elevation eta(x, y) above still water, m, up positive, at
+    the horizontal position (x, y) in the parent axes. Each lumped part's
+    depth is then ``parent_depth_m - z_c + eta(x_c, y_c)`` at its centre of
+    volume (x_c, y_c, z_c), after the lumped-buoy rule on "the depth of the
+    specified centre of volume below the surface" (Orcina, "6D buoy theory:
+    Overview", "Proportion wet", retrieved 25 Dec 2026). The surface is the
+    caller's snapshot: no wave kinematics, and the depth is measured
+    vertically, not normal to the tangent plane of a sloped surface.
+    ``surface_elevation_by_part`` gives eta at each lumped part.
 
     The parts are the parent buoy and its lumped child buoys (one level, as
     in :func:`assembly_totals`). Spar children are excluded and named in
@@ -448,6 +464,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
             or not math.isfinite(parent_depth_m)):
         raise ValueError(f"parent_depth_m must be a finite number, got {parent_depth_m!r}")
+    if surface_elevation_m is not None:
+        if parent_depth_m is None:
+            raise ValueError("surface_elevation_m needs parent_depth_m")
+        if not callable(surface_elevation_m):
+            raise ValueError(f"surface_elevation_m must be callable eta(x, y), got {surface_elevation_m!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
@@ -459,6 +480,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     parts = [parent, *children]
     rho = float(env["Density"]) * 1000.0
     wet_by_part: dict[str, float] | None = None if parent_depth_m is None else {}
+    eta_by_part: dict[str, float] | None = None if surface_elevation_m is None else {}
     added = [[0.0] * 3 for _ in range(3)]
     cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
@@ -500,8 +522,15 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         centre = own_centre if b is parent else _turned_offset(
             _floats(b["InitialPosition"]), attitude, own_centre)
         if wet_by_part is not None:
+            eta = 0.0
+            if surface_elevation_m is not None:
+                eta = surface_elevation_m(centre[0], centre[1])
+                if isinstance(eta, bool) or not isinstance(eta, (int, float)) or not math.isfinite(eta):
+                    raise ValueError(f"surface_elevation_m at {b['Name']!r} must return a finite "
+                                     f"number, got {eta!r}")
+                eta_by_part[b["Name"]] = float(eta)
             wet = lumped_proportion_wet({"id": b["Name"], "height_m": float(b["Height"])},
-                                        float(parent_depth_m) - centre[2])
+                                        float(parent_depth_m) - centre[2] + float(eta))
             wet_by_part[b["Name"]] = wet
         # Centre of wetted volume: (1 - PW) h/2 below the centre of volume.
         load_point = [centre[0], centre[1],
@@ -530,7 +559,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     not_established = [
         "partial submergence: the proportion wet scaling of each part is not applied "
         "(give parent_depth_m)" if parent_depth_m is None else
-        "wave-surface elevation at the parts: the surface is taken flat and static",
+        "wave-surface elevation at the parts: the surface is taken flat and static"
+        if surface_elevation_m is None else
+        "surface given as a static snapshot eta(x, y): vertical depth below it, not normal "
+        "to the tangent plane of a sloped surface; no wave kinematics",
         "rotational added inertia of the parts and shielding between parts",
     ]
     if spars:
@@ -548,6 +580,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "turned_lumped_parts": turned,
         "parent_depth_m": parent_depth_m,
         "proportion_wet_by_part": wet_by_part,
+        "surface_elevation_by_part": eta_by_part,
         "water_density_kg_m3": rho,
         "added_mass_tensor_kg": added,
         "added_mass_kg": [added[axis][axis] for axis in range(3)],
