@@ -3,6 +3,7 @@
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 
@@ -361,3 +362,37 @@ def test_tapered_hub_rating_against_published_stress_response(case):
             assert result["conditions"][condition][name] == pytest.approx(stress * ratio, rel=0.001)
     assert result["screening_status"] == "pass"
     assert result["governing_check"] == "seating.average_HT"
+
+
+def _table_2_7_1_diameter_factors(K):
+    # ASME VIII-1 (2019) Fig 2-7.1 closed forms, written out independently of
+    # factors.py so that the input checks cannot change a valid result.
+    from math import log10
+
+    k2 = K * K
+    numerator = k2 * (1 + 8.55246 * log10(K)) - 1
+    return {
+        "K": K,
+        "T": numerator / ((1.04720 + 1.9448 * k2) * (K - 1)),
+        "U": numerator / (1.36136 * (k2 - 1) * (K - 1)),
+        "Y": (0.66845 + 5.71690 * k2 * log10(K) / (k2 - 1)) / (K - 1),
+        "Z": (k2 + 1) / (k2 - 1),
+    }
+
+
+@pytest.mark.parametrize("K", [1.000001, 22.0 / 16.0, 23.5 / 18.25, 2, 5.0, 1e6,
+                               np.float64(1.5), np.int64(3)])
+def test_diameter_factors_unchanged_for_valid_ratio(K):
+    from digitalmodel.structural.flange_analysis.factors import flange_factors
+
+    assert flange_factors(K) == _table_2_7_1_diameter_factors(K)
+
+
+@pytest.mark.parametrize("K", [1, 1.0, 0.5, 0, -2.0, float("nan"), float("inf"),
+                               float("-inf"), np.float64("nan"), True, False,
+                               np.bool_(True), pytest.param(10**400, id="int-beyond-float")])
+def test_diameter_factors_refuse_ratio_outside_k_above_one(K):
+    from digitalmodel.structural.flange_analysis.factors import flange_factors
+
+    with pytest.raises(ValueError, match=r"^K must "):
+        flange_factors(K)

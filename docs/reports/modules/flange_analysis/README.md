@@ -2,8 +2,8 @@
 
 [index.html](index.html) inventories the public API of
 `src/digitalmodel/structural/flange_analysis`, works the PVEng (2008) integral
-flange by hand and against its published values, and records fix F1 and open
-findings F2 to F4. Material qualification, leakage and physical validation are
+flange by hand and against its published values, and records fixes F1 and F5
+and open findings F2 to F4. Material qualification, leakage and physical validation are
 `NOT_EVALUATED`.
 
 ## Rebuild
