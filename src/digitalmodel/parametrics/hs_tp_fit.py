@@ -53,8 +53,13 @@ directional distribution of extremes is not established by it.
 with a log-normal tail joined there: ``Hs(u) = eta exp(s (Phi^-1(u) - Phi^-1(p)))``,
 eta the Weibull quantile at p. The slope s is the least-squares fit through
 the origin of ``ln(record quantile / eta)`` on ``Phi^-1(u) - Phi^-1(p)`` at
-u = 0.005, 0.010, ... below p. The distribution function is continuous at eta;
-the density is not. A log-normal lower body joined to a Weibull upper tail is
+u = 0.005, 0.010, ... below p (``lower_tail_slope="record"``, the default).
+The distribution function is continuous at eta; the density is not, and
+``lower_tail.density_ratio_at_join`` gives the tail density just below eta
+over the Weibull density just above it. ``lower_tail_slope="density"`` sets
+instead ``s = phi(Phi^-1(p)) / (eta f_W(eta))``, f_W the Weibull density, so
+the density is continuous at eta too; the tail is then not fitted to the
+record quantiles below p. A log-normal lower body joined to a Weibull upper tail is
 the hybrid form of Haver (1985), Applied Ocean Research 7(2), 85-92; the
 anchored slope fit is this module's own and not from that paper. With p = 0.5
 the 1 % quantile of the NDBC 44008 and 42002 2019-2023 fits moves from +25.5 %
@@ -84,6 +89,8 @@ METHOD = (
 MIN_BINS = 3
 MU_EXPONENT_MIN = 1e-3  # keeps h**a2 defined and monotone
 TAIL_STEP = 0.005  # probability step of the record quantiles the lower-tail slope is fitted to
+TAIL_SLOPES = {"record": "least squares on the record quantiles below the join",
+               "density": "density continuous with the Weibull at the join"}
 
 
 def _mu(h, a0, a1, a2):
@@ -112,7 +119,7 @@ def _pairs(hs: Sequence[float], tp: Sequence[float]) -> tuple[np.ndarray, np.nda
 def fit_hs_tp_joint_model(
     hs: Sequence[float], tp: Sequence[float], *, hs_path: str, tp_path: str,
     bin_width_m: float = 0.5, min_bin_count: int = 50, hs_method: str = "mm",
-    lower_tail_join_probability: float | None = None,
+    lower_tail_join_probability: float | None = None, lower_tail_slope: str = "record",
 ) -> dict[str, Any]:
     """Fit the joint model to paired Hs [m] and Tp [s] samples.
 
@@ -121,11 +128,14 @@ def fit_hs_tp_joint_model(
     ``diagnostics`` holds the pair count, the method, the bins used (mean Hs,
     count, mean and standard deviation of ln Tp) and the Hs range of the fit.
     Fewer than three bins with ``min_bin_count`` pairs are refused.
-    ``lower_tail_join_probability`` adds ``model.hs.lower_tail`` (see the
+    ``lower_tail_join_probability`` adds ``model.hs.lower_tail``, with its
+    slope from ``lower_tail_slope`` (``"record"`` or ``"density"``; see the
     module docstring).
     """
     h, t = _pairs(hs, tp)
     join = lower_tail_join_probability
+    if not isinstance(lower_tail_slope, str) or lower_tail_slope not in TAIL_SLOPES:
+        raise CaseSpecError(f"lower_tail_slope must be one of {sorted(TAIL_SLOPES)}")
     if join is not None and (isinstance(join, bool) or not isinstance(join, (int, float))
                              or not math.isfinite(join) or not 2 * TAIL_STEP <= join < 1.0):
         raise CaseSpecError(f"lower_tail_join_probability must be a number in "
@@ -184,7 +194,7 @@ def fit_hs_tp_joint_model(
                         "sigma": [float(v) for v in b]},
     }
     if join is not None:
-        model["hs"]["lower_tail"] = _lower_tail(h, model["hs"], float(join))
+        model["hs"]["lower_tail"] = _lower_tail(h, model["hs"], float(join), lower_tail_slope)
     hs_range = [float(h.min()), float(h.max())]
     for value in hs_range:
         if _sigma(value, *b) <= 0:
@@ -206,34 +216,55 @@ def fit_hs_tp_joint_model(
         "bins": bins, "hs_range_m": hs_range,
         "conditional_fit_hs_range_m": [float(x.min()), float(x.max())],
         "lower_tail_join_probability": None if join is None else float(join),
+        "lower_tail_slope": None if join is None else lower_tail_slope,
         "not_established": [
             "extreme values: the body fit is not an extreme-value analysis",
             "wave direction and season: the fit pools all directions and months",
             "Tp beyond the binned Hs range: mu and sigma are extrapolated there",
-        ] + ([] if join is None else [
-            "Hs density at the join: the log-normal tail and the Weibull meet in "
-            "value, not in slope, so the density jumps there"]),
+        ] + ([] if join is None else _tail_gaps(model["hs"]["lower_tail"])),
     }}
 
 
-def _lower_tail(h: np.ndarray, weibull: dict[str, float], join: float) -> dict[str, Any]:
+def _tail_gaps(tail: dict[str, Any]) -> list[str]:
+    if tail["slope_basis"] == "density":
+        return ["Hs lower-tail quantiles: the slope makes the density continuous at the "
+                "join and is not fitted to the record below it; the density's slope "
+                "is not continuous there"]
+    return [f"Hs density at the join: the log-normal tail and the Weibull meet in "
+            f"value, not in slope, so the density jumps there (tail over Weibull "
+            f"{tail['density_ratio_at_join']:.3f})"]
+
+
+def _lower_tail(h: np.ndarray, weibull: dict[str, float], join: float,
+                basis: str = "record") -> dict[str, Any]:
     from statistics import NormalDist
 
     nd = NormalDist()
-    eta = weibull["location"] + weibull["scale"] * (-math.log1p(-join)) ** (1.0 / weibull["shape"])
+    k, scale = weibull["shape"], weibull["scale"]
+    eta = weibull["location"] + scale * (-math.log1p(-join)) ** (1.0 / k)
     if not eta > 0:
         raise CaseSpecError(f"the Weibull quantile at {join:g} is not positive")
-    us = [TAIL_STEP * k for k in range(1, math.ceil(join / TAIL_STEP))
-          if TAIL_STEP * k < join]
-    z = np.array([nd.inv_cdf(u) - nd.inv_cdf(join) for u in us])
-    y = np.log(np.quantile(h, us) / eta)
-    slope = float(np.dot(z, y) / np.dot(z, z))
+    # Weibull density just above the join; standard normal density at Phi^-1(p).
+    t = (eta - weibull["location"]) / scale
+    weibull_density = (k / scale) * t ** (k - 1) * (1.0 - join)
+    normal_density = nd.pdf(nd.inv_cdf(join))
+    if basis == "density":
+        slope = normal_density / (eta * weibull_density)
+        fit = "sigma_ln = phi(Phi^-1(p)) / (join_hs_m f_W(join_hs_m)): density continuous"
+    else:
+        us = [TAIL_STEP * i for i in range(1, math.ceil(join / TAIL_STEP))
+              if TAIL_STEP * i < join]
+        z = np.array([nd.inv_cdf(u) - nd.inv_cdf(join) for u in us])
+        y = np.log(np.quantile(h, us) / eta)
+        slope = float(np.dot(z, y) / np.dot(z, z))
+        fit = (f"least squares through the join on record quantiles u = "
+               f"{TAIL_STEP:g} .. {us[-1]:g} step {TAIL_STEP:g}")
     if not (math.isfinite(slope) and slope > 0):
         raise CaseSpecError(f"lower-tail slope {slope:g} is not positive")
     return {"distribution": "lognormal_joined", "join_probability": join,
-            "join_hs_m": float(eta), "sigma_ln": slope,
-            "fit": f"least squares through the join on record quantiles u = "
-                   f"{TAIL_STEP:g} .. {us[-1]:g} step {TAIL_STEP:g}"}
+            "join_hs_m": float(eta), "sigma_ln": float(slope), "slope_basis": basis,
+            "density_ratio_at_join": float(normal_density / (slope * eta) / weibull_density),
+            "fit": fit}
 
 
 def _months(months: Sequence[int] | None) -> list[int] | None:
@@ -285,7 +316,8 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                      months: Sequence[int] | None = None,
                      direction_path: str | Path | None = None,
                      sectors: Sequence[float] | None = None,
-                     lower_tail_join_probability: float | None = None) -> dict[str, Any]:
+                     lower_tail_join_probability: float | None = None,
+                     lower_tail_slope: str = "record") -> dict[str, Any]:
     """Fit the joint model to an hourly record read by ``wave_scatter.read_hourly``.
 
     Hours missing Hs or Tp are skipped; ``diagnostics.source`` names the file.
@@ -327,7 +359,8 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
     fit = fit_hs_tp_joint_model(hs, tp, hs_path=hs_path, tp_path=tp_path,
                                 bin_width_m=bin_width_m, min_bin_count=min_bin_count,
                                 hs_method=hs_method,
-                                lower_tail_join_probability=lower_tail_join_probability)
+                                lower_tail_join_probability=lower_tail_join_probability,
+                                lower_tail_slope=lower_tail_slope)
     diag = fit["diagnostics"]
     diag.update(source=Path(path).as_posix(), hours_in_file=len(rows),
                 n_pairs_all_months=len(every), months=season or list(range(1, 13)))
@@ -383,7 +416,8 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
                          hs_method: str = "mm",
                          months: Sequence[int] | None = None,
                          sectors: Sequence[float] | None = None,
-                         lower_tail_join_probability: float | None = None) -> dict[str, Any]:
+                         lower_tail_join_probability: float | None = None,
+                         lower_tail_slope: str = "record") -> dict[str, Any]:
     """Fit the joint model to the held hourly series of a ``data/wave_scatter`` row.
 
     ``diagnostics`` also names the row, its ``citation_id`` and its
@@ -412,7 +446,8 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
                            tp_path=tp_path, bin_width_m=bin_width_m,
                            min_bin_count=min_bin_count, hs_method=hs_method,
                            months=months, direction_path=direction_path, sectors=sectors,
-                           lower_tail_join_probability=lower_tail_join_probability)
+                           lower_tail_join_probability=lower_tail_join_probability,
+                           lower_tail_slope=lower_tail_slope)
     diag = fit["diagnostics"]
     if diag["n_pairs_all_months"] != row["record"]["valid_hours"]:
         raise CaseSpecError(f"{row_id}: {diag['n_pairs_all_months']} pairs in the series, "
