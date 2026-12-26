@@ -34,7 +34,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values, non_negative
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.seismic.sdof import integrate_sdof
 
 STANDARD_GRAVITY_M_S2 = 9.80665  # CGPM (1901) conventional value
@@ -73,7 +73,8 @@ def elastic_response_spectrum(
         ValueError: Empty or nonpositive periods, a time step coarser than
             T/10 for any period, or any input integrate_sdof rejects.
     """
-    periods = np.array(periods_s, dtype=float, copy=True).ravel()
+    periods = finite_values("periods_s", periods_s).astype(float).ravel()
+    damping_ratio = non_negative("damping_ratio", damping_ratio)
     if periods.size == 0:
         raise ValueError("periods_s must contain at least one period")
     if not np.all(np.isfinite(periods)) or np.any(periods <= 0.0):
@@ -141,22 +142,31 @@ def intensity_measures(
     gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
 ) -> IntensityMeasures:
     """PGA, Arias intensity, CAV and D5-95 of one record (module docstring)."""
-    time = np.asarray(time_s, dtype=float)
-    acc = np.asarray(ground_acceleration_m_s2, dtype=float)
+    time = finite_values("time_s", time_s).astype(float)
+    acc = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2).astype(float)
     if time.ndim != 1 or acc.shape != time.shape or time.size < 2:
         raise ValueError("time_s and ground_acceleration_m_s2 must be 1-D, same length, >= 2")
     if not (np.all(np.isfinite(time)) and np.all(np.isfinite(acc))):
         raise ValueError("time_s and ground_acceleration_m_s2 must be finite")
     if np.any(np.diff(time) <= 0.0):
         raise ValueError("time_s must be strictly increasing")
-    if not np.isfinite(gravity_m_s2) or gravity_m_s2 <= 0.0:
-        raise ValueError("gravity_m_s2 must be positive and finite")
+    gravity = positive("gravity_m_s2", gravity_m_s2)
     dt = np.diff(time)
-    squared = acc * acc
+    absolute = np.abs(acc)
+    peak = float(absolute.max())
+    # Square the record scaled by its peak, so that the Husid curve neither
+    # overflows nor underflows; the scale returns in the Arias intensity only.
+    scaled = absolute / peak if peak > 0.0 else absolute
+    squared = scaled * scaled
     husid = np.concatenate([[0.0], np.cumsum(0.5 * (squared[1:] + squared[:-1]) * dt)])
     total = husid[-1]
-    arias = np.pi / (2.0 * gravity_m_s2) * total
-    absolute = np.abs(acc)
+    with np.errstate(over="ignore"):
+        arias = np.pi / (2.0 * gravity) * total * peak * peak
+    if not np.isfinite(arias):
+        raise ValueError(
+            "Arias intensity exceeds the floating-point range; check the "
+            "acceleration units (m/s²)"
+        )
     cav = float(np.sum(0.5 * (absolute[1:] + absolute[:-1]) * dt))
     if total > 0.0:
         fraction = husid / total
@@ -164,7 +174,7 @@ def intensity_measures(
     else:
         duration = 0.0
     return IntensityMeasures(
-        pga_m_s2=float(absolute.max()),
+        pga_m_s2=peak,
         arias_intensity_m_s=float(arias),
         cav_m_s=cav,
         significant_duration_5_95_s=duration,
