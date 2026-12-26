@@ -1,0 +1,1 @@
+- Process piping converts NumPy scalars before hydrotest, suction and line calculations (#6166). It preserves integer pressure and head differences, rejects durations and lossy floating-point conversions, and refuses unrepresentable suction margins and line pressure terms.

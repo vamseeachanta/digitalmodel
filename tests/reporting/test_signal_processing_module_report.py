@@ -91,6 +91,15 @@ def assert_oracle(data):
         assert row["amplitude"] == pytest.approx(hand, rel=1e-12)
         assert row["amplitude"] == pytest.approx(dft[row["bin"]][0], rel=1e-9)
         assert row["psd"] == pytest.approx(dft[row["bin"]][1], rel=1e-9)
+    # The constant term of the least-squares line makes residuals sum to zero.
+    assert data["fft"]["linear_detrend_dc"] == 0.0
+    # Fit the line analytically about the sample midpoint, then evaluate
+    # the 5 Hz bin by direct DFT, independent of SciPy's least-squares fit.
+    t = [k - (n - 1) / 2 for k in range(n)]
+    slope = math.fsum(u * v for u, v in zip(t, x)) / math.fsum(u * u for u in t)
+    residual = [v - i["dc"] - slope * u for u, v in zip(t, x)]
+    amplitude = dft_amplitude_psd(residual, fs)[5][0]
+    assert data["fft"]["linear_detrend_sine_amplitude"] == round(amplitude, 14)
     assert data["fft"]["spectrum_mean_square"] == pytest.approx(4.375, rel=1e-12)
     assert data["fft"]["nyquist_hz"] == 32.0 and data["fft"]["n_bins"] == 33
 

@@ -134,3 +134,61 @@ def test_missing_verdict_cannot_be_rendered_as_a_decision():
     data["codes"][0]["verdict"] = None
     with pytest.raises(ValueError, match="verdict"):
         report.render(data)
+
+
+NORSOK, J101_LOW, J101_HIGH = ("NORSOK M-001 Rev. 4 (2004)", "DNV-OS-J101 (2007), lower bound 0.3 mm/yr",
+                               "DNV-OS-J101 (2007), upper bound 0.5 mm/yr")
+
+
+def splash_hand(life_yr, coating="thin"):
+    """Hand allowances as the adapter's docstring states the rules (mm).
+
+    NORSOK M-001 4.3.4: (life - X) x 0.4 with X 5 yr (thin) or 10 yr (thick), at
+    least 5 mm for a thin coating; DNV-OS-J101 Sec. 11 B200: 0.3 and 0.5 mm/yr
+    over the life (coating credit 0).
+    """
+    x = 5.0 if coating == "thin" else 10.0
+    norsok = (life_yr - x) * 0.4
+    if coating == "thin":
+        norsok = max(norsok, 5.0)
+    return {NORSOK: norsok, J101_LOW: 0.3 * life_yr, J101_HIGH: 0.5 * life_yr}
+
+
+def assert_splash_oracle(data):
+    s = data["splash"]
+    assert s["inputs"] == {"design_life_yr": 25.0, "coating": "thin", "provided_allowance_mm": 8.0}
+    assert s["chosen_code"] == NORSOK
+    rows = {r["code"]: r for r in s["codes"]}
+    hand = splash_hand(25.0)
+    assert hand == {NORSOK: 8.0, J101_LOW: 7.5, J101_HIGH: 12.5}
+    for code, value in hand.items():
+        close(rows[code]["value"], value)
+    assert [rows[c]["verdict"] for c in (NORSOK, J101_LOW, J101_HIGH)] == [True, True, False]  # 8 mm
+    close(rows[J101_LOW]["ratio_to_chosen"], 7.5 / 8.0)
+    close(rows[J101_HIGH]["ratio_to_chosen"], 12.5 / 8.0)
+    assert rows[J101_HIGH]["main_cause"] == "splash-zone corrosion rate"
+    close(s["spread_ratio"], 12.5 / 7.5)
+    assert s["most_onerous_code"] == J101_HIGH
+    assert s["verdict_changes"] is True and s["codes_with_another_verdict"] == [J101_HIGH]
+    for p in s["sweep"]:
+        for code, value in splash_hand(p["design_life_yr"], p["coating"]).items():
+            close(p["allowance_mm"][code], value)
+    thick = {p["design_life_yr"]: p for p in s["thick_below_threshold"]}
+    assert set(thick) == {15.0, 17.5}
+    for p in thick.values():
+        assert "cannot run this case" in p["refusal"]
+
+
+def test_committed_splash_results_match_hand_calculation():
+    assert_splash_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_splash_hand_calculation():
+    assert_splash_oracle(builder().calculate())
+
+
+def test_wrong_splash_value_fails_oracle():
+    data = builder().calculate()
+    data["splash"]["codes"][2]["value"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_splash_oracle(data)
