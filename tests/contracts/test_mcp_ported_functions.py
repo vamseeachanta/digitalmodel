@@ -648,6 +648,31 @@ def _fault_current_point_to_point(fn):
     return result
 
 
+def _stiff_over_soft_clay_screen(fn):
+    # Issue #7713 tool example: 12 m spudcan, 3 m crust of 80 kPa over 15 kPa, 30000 kN preload.
+    result = fn(diameter_m=12.0, crust_thickness_m=3.0, su_crust_kpa=80.0, su_soft_kpa=15.0,
+                soft_bottom_m=24.0, crust_weight_kn_m3=7.0, soft_weight_kn_m3=6.0, preload_kn=30000.0)
+    area_m2 = math.pi * 12.0**2 / 4.0
+    # Cylindrical punching at the seabed: N su_soft + 3 su_crust t / D, N = 6.05 and 6.34.
+    assert math.isclose(result["peak_load_kn"], (6.05 * 15.0 + 3.0 * 80.0 * 3.0 / 12.0) * area_m2,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["methods"]["punching_6.34"]["peak_load_kn"],
+                        (6.34 * 15.0 + 60.0) * area_m2, rel_tol=REL_TOL)
+    assert result["governing_method"] == "punching_6.05"
+    assert result["punch_through_flag"] is True
+    return result
+
+
+def _zheng_2016_peak_screen(fn):
+    # Issue #7713 tool example: Lee et al. (2022) Table 2 test T1 geometry, 36 kPa over 14 kPa, t / D = 1.
+    result = fn(diameter_m=12.0, crust_thickness_m=12.0, su_crust_kpa=36.0, su_soft_kpa=14.0)
+    assert math.isclose(result["peak_load_kn"], result["q_peak_kpa"] * math.pi * 12.0**2 / 4.0,
+                        rel_tol=REL_TOL)
+    assert result["normalised_inputs"] == {"strength_ratio": 14.0 / 36.0, "thickness_ratio": 1.0,
+                                           "gradient_ratio": 0.0}
+    return result
+
+
 def _alpha_method_capacity(fn):
     # Issue #7316 tool example of pile_axial_capacity_clay: open-ended 1 m pile, wall 25 mm, 30 m in
     # Su 60 kPa clay with sigma_v' 150 kPa.
