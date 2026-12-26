@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "58e684aea71b77027cdaf16c94922a2ce5af08ef58f2d5546e2a4295cf60aa2c",
     "changes.json": "3cf50fe985be25efd75bbdec79bab8c1dc0ed21253339af3165ea828cd015ae6",
-    "index.html": "74d4a4be605a65876f2e98b7485ff8e98de87142e1f29a5032bd4f59f7505d76",
+    "index.html": "c22deec6ad3660cde72bfd7e0dc4bc2a70ab697249812bd6d513b57e012f871c",
     "results.json": "74927f8377867bde115907514ea74a365fa24ff657818fd639807855197375d9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_apps_module_report.py",
-  "generator_sha256": "467161e50a3d651b1bb7acb9d2c500df64a039998ed37cdc13e80a596f70eb6e",
+  "generator_sha256": "5143e808d557b567fc836368155ff404bd460d1bc4587959021aaf8d5a855dd7",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -22,7 +22,7 @@
     "src/digitalmodel/structural/fatigue_apps/rainflow_counter.py": "447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81",
     "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "2b87101631611c114502ef3a45b787e2f6b60c0703b9aa2917eb42c97d441ca1",
     "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "435bf74d1ec70ed72c0c8a9a1515e0490cb4fc5e292d0397b08cd76a2abc5c1a",
-    "tests/reporting/test_fatigue_apps_module_report.py": "d8686b040c2b557db42a20b2a79e47fd9129b9cf40f6090da2aa52fe0910071b",
+    "tests/reporting/test_fatigue_apps_module_report.py": "4a3086fd20a3c0c64374687804efb311075bde5b9b1a2ac2c0777e42757feb51",
     "tests/structural/fatigue_apps/test_load_scaling.py": "2ede43dfd5cca9ee39f7b67ec1c9466ce6524907add9ad7dfd55d2f8daa99ca5",
     "tests/structural/fatigue_apps/test_review_fixes_3322.py": "283d4cd3b7cc6a2d7ba593f3aff7d051da9a27ed7fc4f2a856ae7e65160f3bd5",
     "tests/structural/fatigue_apps/test_scf_extrapolation_units_6750.py": "bdc46a1fbcd3216cbfa166f9adff68ab775c27509a34540ac697cbaa5e8d9a24"
