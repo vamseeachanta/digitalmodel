@@ -1,0 +1,198 @@
+"""Commissioning script and energization readiness (issue #8066).
+
+The checklist content is generated from the process structure named in the
+issue: the ASHRAE Guideline 0 commissioning process (pre-design through
+occupancy and operations), ASHRAE Guideline 1.1 for HVAC&R technical
+requirements, the NETA acceptance-testing categories (visual and mechanical
+inspection, then electrical tests) and the NFPA 70E electrically safe work
+condition. Every generated item carries the source it came from; no standard
+text is reproduced.
+
+These tests assert the structure and the gate logic, which is what the
+functions decide. They do not assert a numerical result: nothing here is a
+calculation.
+"""
+
+import json
+
+import pytest
+
+from digitalmodel.power.datacenter.commissioning import (
+    PHASES,
+    SYSTEM_TYPES,
+    commissioning_script_generator,
+    energization_readiness_check,
+)
+
+
+def _chw():
+    return commissioning_script_generator(
+        equipment_list=[
+            {"tag": "CH-1", "type": "chiller", "quantity": 2},
+            {"tag": "CHWP-1", "type": "pump"},
+            {"tag": "CT-1", "type": "cooling_tower"},
+        ],
+        system_type="chilled_water_plant",
+        phase="construction",
+    )
+
+
+def _swgr():
+    return commissioning_script_generator(
+        equipment_list=[
+            {"tag": "SWGR-A", "type": "switchgear"},
+            {"tag": "XFMR-A", "type": "transformer"},
+        ],
+        system_type="electrical_distribution",
+        phase="construction",
+    )
+
+
+def test_chilled_water_plant_script_items_are_all_traced_to_a_source():
+    r = _chw()
+    items = r["prefunctional_checklist"] + r["functional_tests"]
+    assert items
+    for item in items:
+        assert item["source"] in r["method_references"]
+        assert item["equipment_tag"]
+        assert item["pass_criteria"]
+    # ASHRAE Guideline 1.1 governs the HVAC&R functional testing
+    assert any("Guideline 1.1" in i["source"] for i in r["functional_tests"])
+
+
+def test_switchgear_lineup_uses_the_electrical_sources():
+    r = _swgr()
+    sources = {i["source"] for i in r["prefunctional_checklist"] + r["functional_tests"]}
+    assert any("NETA" in s for s in sources)
+    assert any("NFPA 70E" in s for s in sources)
+    assert not any("Guideline 1.1" in s for s in sources)
+
+
+def test_every_equipment_tag_appears_and_quantity_is_expanded():
+    r = _chw()
+    tags = {i["equipment_tag"] for i in r["prefunctional_checklist"]}
+    assert {"CH-1-1", "CH-1-2", "CHWP-1", "CT-1"} <= tags
+
+
+def test_witness_and_hold_points_and_trend_logs_are_returned():
+    r = _chw()
+    assert r["hold_points"], "a hold point is required before energization or fill"
+    assert all(h["before"] for h in r["hold_points"])
+    assert any(w["witness"] == "owner" for w in r["witness_points"])
+    assert any("chilled water supply temperature" in t["point"] for t in r["trend_logs"])
+    assert all(t["minimum_duration_hours"] >= 24 for t in r["trend_logs"])
+
+
+def test_phase_before_construction_gives_planning_items_and_no_functional_tests():
+    r = commissioning_script_generator(
+        equipment_list=[{"tag": "CH-1", "type": "chiller"}],
+        system_type="chilled_water_plant",
+        phase="design",
+    )
+    assert r["functional_tests"] == []
+    assert r["prefunctional_checklist"] == []
+    assert r["design_phase_deliverables"]
+    assert any("Guideline 0" in d["source"] for d in r["design_phase_deliverables"])
+
+
+def test_script_is_json_safe_with_an_empty_review_block():
+    r = _chw()
+    json.dumps(r, allow_nan=False)
+    assert r["review"] == {}
+    assert "sign-off" not in json.dumps(r).lower() or r["is_signoff"] is False
+    assert r["is_signoff"] is False
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(equipment_list=[], system_type="chilled_water_plant", phase="construction"),
+        dict(equipment_list=[{"type": "chiller"}], system_type="chilled_water_plant", phase="construction"),
+        dict(equipment_list=[{"tag": "X", "type": "unknown_thing"}], system_type="chilled_water_plant", phase="construction"),
+        dict(equipment_list=[{"tag": "X", "type": "chiller"}], system_type="not_a_system", phase="construction"),
+        dict(equipment_list=[{"tag": "X", "type": "chiller"}], system_type="chilled_water_plant", phase="not_a_phase"),
+        dict(equipment_list=[{"tag": "X", "type": "chiller", "quantity": 0}], system_type="chilled_water_plant", phase="construction"),
+    ],
+)
+def test_bad_script_inputs_refused(bad):
+    with pytest.raises(ValueError):
+        commissioning_script_generator(**bad)
+
+
+def test_phases_and_system_types_are_published():
+    assert "construction" in PHASES and "occupancy_operations" in PHASES
+    assert "chilled_water_plant" in SYSTEM_TYPES and "electrical_distribution" in SYSTEM_TYPES
+
+
+def _ready(**kw):
+    args = dict(
+        equipment_type="switchgear",
+        test_records_present=["visual_and_mechanical_inspection", "insulation_resistance",
+                              "protective_device_test", "ground_resistance"],
+        grounding_resistance_ohm=3.0,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    args.update(kw)
+    return energization_readiness_check(**args)
+
+
+def test_complete_records_give_a_ready_verdict():
+    r = _ready()
+    assert r["ready"] is True
+    assert r["gaps"] == []
+    json.dumps(r, allow_nan=False)
+    assert r["review"] == {}
+
+
+def test_missing_ground_resistance_record_names_that_gap():
+    r = _ready(test_records_present=["visual_and_mechanical_inspection",
+                                     "insulation_resistance", "protective_device_test"],
+               grounding_resistance_ohm=None)
+    assert r["ready"] is False
+    gaps = " ".join(g["gap"] for g in r["gaps"])
+    assert "ground_resistance" in gaps
+    assert any("ground resistance measurement" in g["gap"] for g in r["gaps"])
+    assert all(g["source"] in r["method_references"] for g in r["gaps"])
+
+
+def test_high_ground_resistance_is_a_gap_against_the_stated_threshold():
+    r = _ready(grounding_resistance_ohm=30.0)
+    assert r["ready"] is False
+    assert any("5 ohm" in g["gap"] for g in r["gaps"])
+    assert r["ground_resistance_threshold_ohm"] == 5.0
+    assert any("not established" in n for n in r["not_established"])
+
+
+def test_unset_protection_and_missing_as_builts_are_separate_gaps():
+    r = _ready(protection_settings_set=False, as_builts=False)
+    assert r["ready"] is False
+    assert len(r["gaps"]) == 2
+
+
+def test_a_mechanical_equipment_type_uses_its_own_record_set():
+    r = energization_readiness_check(
+        equipment_type="chiller",
+        test_records_present=["visual_and_mechanical_inspection", "motor_insulation_resistance",
+                              "rotation_check", "safety_interlock_test"],
+        grounding_resistance_ohm=2.0,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    assert r["ready"] is True
+    assert "protective_device_test" not in r["required_records"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(equipment_type="unknown_thing"),
+        dict(test_records_present="insulation_resistance"),
+        dict(test_records_present=["not_a_record"]),
+        dict(grounding_resistance_ohm=-1.0),
+        dict(protection_settings_set="yes"),
+    ],
+)
+def test_bad_readiness_inputs_refused(bad):
+    with pytest.raises(ValueError):
+        _ready(**bad)
