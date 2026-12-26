@@ -1,0 +1,1 @@
+- `assembly_totals` names the lines with an end on the assembly (F01: Frame 1 to Frame 30) in `lines_not_summed` and in `not_established`, and checks its inputs with `digitalmodel.common.validate` (#7675 after-merge read).

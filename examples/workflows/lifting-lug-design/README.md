@@ -33,7 +33,7 @@ The cited POU clause assumes no spreader bars and a sling angle at least 30 degr
 | `DNVGL-ST-N001` | `static_load_kN` at this padeye, `static_hook_load_t`, `location`, `skew_load_factor` | `padeye_use`: `single_lift`, `multiple_lifts` or `pin_rotates` | Table 16-1 dynamic factor, 1.30 consequence, 1.3 load |
 | `DNV 2.7-3` | `gross_mass_t`, `operational_class`; with 2 to 4 slings also `num_slings`, `skew_load_factor`, `most_loaded_share`, `sling_angle_deg` | — | Table 3-4 design factor; 1.4 for one lift point, 1.2 otherwise |
 
-Cheek plates need `cheek_plate_radius_mm` in the two DNV checks. Neither DNV check covers out-of-plane load, cheek-plate welds or combined stress below the hole, which both codes require.
+Cheek plates need `cheek_plate_radius_mm` in the two DNV checks. The AISC check counts each cheek plate over that radius in the net-section and tear-out areas; without it, it counts them at `outer_radius_mm` and adds a warning. Neither DNV check covers out-of-plane load, cheek-plate welds or combined stress below the hole, which both codes require.
 
 For one padeye carrying 50 t offshore (40 mm plate, 100 mm radius, 60 mm hole, 58 mm pin, 345 MPa yield):
 

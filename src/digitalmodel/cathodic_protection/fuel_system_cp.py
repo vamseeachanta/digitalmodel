@@ -190,6 +190,10 @@ def design_rectifier(
 
     Voltage = I * (R_groundbed + R_structure + R_cable), with 20% safety margin.
     """
+    # #6299: refuse NaN as design_ground_bed already does.
+    _v.non_negative("total_current_a", total_current_a)
+    _v.non_negative("structure_resistance_ohm", structure_resistance_ohm)
+    _v.non_negative("cable_resistance_ohm", cable_resistance_ohm)
     total_resistance = (
         ground_bed.ground_bed_resistance_ohm
         + structure_resistance_ohm

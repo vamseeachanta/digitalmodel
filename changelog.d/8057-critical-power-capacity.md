@@ -1,0 +1,1 @@
+- Critical power capacity and redundancy screen: usable kW per path, worst single failure, concurrent maintainability (#8057).

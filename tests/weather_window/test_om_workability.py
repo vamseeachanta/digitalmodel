@@ -136,3 +136,69 @@ def test_optional_limits_accept_none_and_numpy_ints():
     assert lim.hs_max_m == 2.0 and lim.tp_max_s is None and lim.wind_max_ms is None
     with pytest.raises(ValueError, match="tp_max_s"):
         AccessLimits("x", 1.0, 1.0, tp_max_s=math.nan)
+
+
+# --- window persistence and alpha factor (#5947, second slice) -----------------------------
+# Hand case: 8 samples at 3 h. CTV workable (Hs <= 1.5 m, wind <= 12 m/s) in rows
+# 1 1 0 1 1 1 1 0 -> windows of 6 h and 12 h. A 9 h task fits only the 12 h window:
+# usable 12 / 24 h = 50 %. With alpha 0.8 the Hs limit is 1.2 m, so Hs 1.4 m fails:
+# windows 6 h and 9 h, and the 9 h window still fits (equality): 9 / 24 = 37.5 %.
+from digitalmodel.weather_window.om_workability import access_windows, workable_hours  # noqa: E402
+
+LONG = pd.DataFrame({"hs_m": [1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.4, 3.0],
+                     "wind_speed_ms": [5.0] * 8})
+
+
+def test_windows_hand_case():
+    win = access_windows(LONG, CTV, time_step_hours=3.0, task_hours=9.0)
+    assert win["windows_hours"] == [6.0, 12.0]
+    assert win["window_count"] == 2 and win["longest_window_hours"] == 12.0
+    assert win["usable_window_count"] == 1
+    assert win["usable_window_pct"] == pytest.approx(50.0)
+    # the fraction alone (6 of 8 rows) does not see that only one window fits
+    assert access_workability(LONG, CTV) == pytest.approx(0.75)
+
+
+def test_alpha_scales_the_hs_limit_only():
+    win = access_windows(LONG, CTV, time_step_hours=3.0, task_hours=9.0, alpha=0.8)
+    assert win["windows_hours"] == [6.0, 9.0]
+    assert win["usable_window_count"] == 1
+    assert win["usable_window_pct"] == pytest.approx(37.5)
+    assert access_workability(LONG, CTV, alpha=0.8) == pytest.approx(5 / 8)
+    windy = LONG.assign(wind_speed_ms=[12.0] * 8)  # wind at its limit stays workable
+    # alpha 0.7: Hs limit 1.05 m; the 12 m/s wind limit is not scaled
+    assert workable_hours(windy, CTV, alpha=0.7).tolist() == [True, True, False, True, True,
+                                                              True, False, False]
+
+
+def test_missing_reading_ends_a_window():
+    gap = LONG.assign(hs_m=[1.0, 1.0, 1.0, float("nan"), 1.0, 1.0, 1.0, 1.0])
+    win = access_windows(gap, CTV, time_step_hours=3.0, task_hours=12.0)
+    assert win["windows_hours"] == [9.0, 12.0] and win["usable_window_count"] == 1
+
+
+def test_tradeoff_adds_window_columns_only_with_a_time_step():
+    plain = om_tradeoff(LONG, [CTV], task_hours=9.0)
+    assert "usable_window_pct" not in plain.columns
+    table = om_tradeoff(LONG, [CTV], task_hours=9.0, time_step_hours=3.0, alpha=0.8)
+    row = table.iloc[0]
+    assert row["usable_window_pct"] == pytest.approx(37.5)
+    assert row["workability_pct"] == pytest.approx(62.5)
+    assert row["longest_window_hours"] == 9.0
+
+
+@pytest.mark.parametrize("alpha", [0.0, -0.5, 1.2, float("nan"), True])
+def test_alpha_out_of_range_refused(alpha):
+    with pytest.raises((ValueError, TypeError)):
+        access_windows(LONG, CTV, time_step_hours=3.0, task_hours=9.0, alpha=alpha)
+
+
+@pytest.mark.parametrize("step", [0.0, -3.0, float("nan")])
+def test_bad_time_step_refused(step):
+    with pytest.raises(ValueError):
+        access_windows(LONG, CTV, time_step_hours=step, task_hours=9.0)
+
+
+def test_numpy_integer_step_and_task():
+    win = access_windows(LONG, CTV, time_step_hours=np.int64(3), task_hours=np.int32(9))
+    assert win["usable_window_pct"] == pytest.approx(50.0)

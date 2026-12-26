@@ -24,6 +24,10 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime
 
+from digitalmodel.marine_ops.marine_analysis.visualization.ocimf_charts import (
+    mirror_port_headings,
+)
+
 
 class OCIMFInteractiveReport:
     """Generate interactive OCIMF analysis report."""
@@ -165,13 +169,9 @@ class OCIMFInteractiveReport:
         for idx, disp in enumerate(displacements):
             data = self.df[self.df['displacement'] == disp].sort_values('heading')
 
-            # Extend 0-180° to 0-360° using symmetry
-            if data['heading'].max() <= 180:
-                mirror_data = data[data['heading'] > 0].copy()
-                mirror_data['heading'] = 360 - mirror_data['heading']
-                mirror_data['CXw'] = data[data['heading'] > 0]['CXw'].values[::-1]
-                mirror_data['CYw'] = -data[data['heading'] > 0]['CYw'].values[::-1]
-                data = pd.concat([data, mirror_data]).sort_values('heading')
+            # Extend 0-180° to 0-360°: CXw symmetric, CYw anti-symmetric (#8591).
+            # A blank cell stays a gap in the plot, as before, not an error.
+            data = mirror_port_headings(data.dropna(subset=["heading", "CXw", "CYw"]))
 
             # CXw polar plot (row 1)
             fig.add_trace(
