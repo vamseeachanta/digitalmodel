@@ -520,6 +520,14 @@ docs/reports/*
 !/docs/reports/modules/plate_capacity/results.json
 !/docs/reports/modules/plate_capacity/manifest.json
 !/docs/reports/modules/plate_capacity/README.md
+# Retain the deterministic subsea/rov module report deliverables (#7988).
+!/docs/reports/modules/rov/
+/docs/reports/modules/rov/*
+!/docs/reports/modules/rov/index.html
+!/docs/reports/modules/rov/changes.json
+!/docs/reports/modules/rov/results.json
+!/docs/reports/modules/rov/manifest.json
+!/docs/reports/modules/rov/README.md
 # Retain the deterministic current_loads module report deliverables (#7986).
 !/docs/reports/modules/current_loads/
 /docs/reports/modules/current_loads/*
@@ -1212,6 +1220,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_rao_tabulation_module_report.py
 !/scripts/reports/build_flange_analysis_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
+!/scripts/reports/build_rov_module_report.py
 !/scripts/reports/build_current_loads_module_report.py
 !/scripts/reports/build_marine_engineering_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
