@@ -32,8 +32,8 @@ def test_tension_case_spec_names_the_load_direction():
 
 
 def test_tension_capacity_is_shaft_friction_without_end_bearing():
-    # API RP 2A-WSD 21st ed. Sec. 6.4.1: the pullout capacity should not exceed
-    # Qf, the total skin friction. Dense sand, Table 1: f = min(0.46 * 10 z, 96) kPa.
+    # API RP 2A-WSD 21st ed. Sec. 6.5, shaft-only pullout screen.
+    # Dense sand, Table 1: f = min(0.46 * 10 z, 96) kPa.
     result = evaluate_case(_case(SAND, "tension"), catalogue_directory=DIRECTORY)
     depths = [i + 0.5 for i in range(20)]  # mid-depth on every slice (#7332 read)
     shaft = math.fsum(min(0.46 * 10.0 * z, 96.0) * math.pi * 1.0 for z in depths)
@@ -41,7 +41,7 @@ def test_tension_capacity_is_shaft_friction_without_end_bearing():
     assert result["skin_friction_kn"] == pytest.approx(shaft, rel=1e-12)
     assert result["total_capacity_kn"] == pytest.approx(shaft, rel=1e-12)
     assert result["load_direction"] == "tension"
-    assert any("6.4.1" in source for source in result["sources"])
+    assert any("Sec. 6.5" in source for source in result["sources"])
 
 
 @pytest.mark.parametrize("profile", [SAND, CLAY])

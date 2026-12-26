@@ -29,10 +29,9 @@ the capacity, which depends on effective stress only.
 
 Tension (``load_direction="tension"``): the static axial pullout capacity is
 taken as Qf, the total shaft friction of the same profile, with no end bearing.
-API RP 2A-WSD 21st ed. Sec. 6.4.1 states that the pullout capacity should not
-exceed Qf, so the value is the upper bound of that clause. The unit friction is
-the compression value; for sand that follows Sec. 6.4.3, where K = 0.8 holds for
-both tension and compression of open-ended unplugged pipe piles. Not established:
+This is the upper bound used for the API RP 2A-WSD 21st ed. Sec. 6.5 screen.
+The calculation uses compression unit friction. The Sec. 6.4.3 sand value
+K = 0.8 applies to open-ended pipe piles driven unplugged. Not established:
 the matching API RP 2GEO (2011) clause locator, any reduction of unit friction in
 tension, and the submerged pile and plug weight, which are not added.
 
@@ -83,8 +82,8 @@ MAX_SLICE_FRACTION = 0.1
 
 API_METHOD = "API RP 2GEO (2011) Sec. 8.1.2 to 8.1.4"
 
-TENSION_SOURCE = ("API RP 2A-WSD 21st ed. Sec. 6.4.1 (pullout capacity not above Qf, "
-                  "the total skin friction) and Sec. 6.4.3 (K = 0.8 in tension and compression)")
+TENSION_SOURCE = ("API RP 2A-WSD 21st ed. Sec. 6.5 (pullout, shaft limit Qf) and "
+                  "Sec. 6.4.3 (sand, K = 0.8 for open-ended pipe piles driven unplugged)")
 TENSION_GAPS = (
     "API RP 2GEO (2011) clause locator for the pullout limit: not established",
     "reduction of unit shaft friction in tension: not established, compression value used",
@@ -421,7 +420,7 @@ def evaluate_case(
     """Static axial capacity (kN) of one case spec, in compression or tension.
 
     A ``static_axial_tension`` case returns the shaft friction Qf as its
-    capacity, with zero end bearing (API RP 2A-WSD 21st ed. Sec. 6.4.1), and
+    capacity, with zero end bearing (API RP 2A-WSD 21st ed. Sec. 6.5), and
     lists its gaps under ``not_established``.
 
     The shaft friction is the sum over mid-depth slices (:func:`_layers`); the

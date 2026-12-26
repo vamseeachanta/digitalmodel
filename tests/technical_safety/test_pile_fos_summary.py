@@ -124,7 +124,7 @@ def _hand_shaft_kn():
 
 
 def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
-    # API RP 2A-WSD 21st ed. Sec. 6.4.1: pullout capacity not above Qf (#3840, #7316).
+    # API RP 2A-WSD 21st ed. Sec. 6.5, shaft-only pullout screen (#3840, #7316).
     cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
     assert round(_hand_shaft_kn(), 2) == 2221.44
     s = summarise_pile_tension_fos({"B1": 1000.0, "B2": 1200.0}, {"B1": cap, "B2": cap},
@@ -136,7 +136,8 @@ def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
     # B2: 2221.44 / 1200 = 1.851 < 2.0; with the 2574.87 kN total it would read 2.146.
     assert s.governing_id == "B2" and s.status == "below_required"
     assert s.governing_fos == pytest.approx(_hand_shaft_kn() / 1200.0, rel=1e-12)
-    assert "no end bearing" in row.capacity_basis and "6.4.1" in row.capacity_basis
+    assert "no end bearing" in row.capacity_basis and "Sec. 6.5" in row.capacity_basis
+    assert "open-ended" in row.capacity_basis and "driven unplugged" in row.capacity_basis
     assert any("pile weight" in g for g in row.not_established)
     assert any("not established" in g for g in row.not_established)
 
@@ -171,7 +172,34 @@ def test_pile_axial_cases_tension_result_is_accepted():
     assert s.rows[0].capacity_kn == pytest.approx(res["skin_friction_kn"], rel=1e-12)
     assert s.rows[0].fos == pytest.approx(res["skin_friction_kn"] / 500.0, rel=1e-12)
     assert s.rows[0].not_established == tuple(res["not_established"])
-    assert "6.4.1" in s.rows[0].capacity_basis
+    assert "Sec. 6.5" in s.rows[0].capacity_basis
+
+
+def test_tension_mapping_rejects_compression_total():
+    case = _tension_case()
+    summary = summarise_pile_tension_fos({"B": 900.0}, {"B": case}, required_fos=2.0,
+                                         required_fos_source=SOURCE)
+    # 20 clay slices give 1587.899 kN on the shaft. The tip adds 353.429 kN.
+    assert summary.governing_fos == pytest.approx(1.764332, abs=1e-6)
+    assert summary.status == "below_required"
+    case["total_capacity_kn"] = _tension_case("compression")["total_capacity_kn"]
+    assert case["total_capacity_kn"] / 900 == pytest.approx(2.157031, abs=1e-6)
+    with pytest.raises(ValueError, match="shaft"):
+        summarise_pile_tension_fos({"B": 900.0}, {"B": case}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("key", ["skin_friction_kn", "end_bearing_kn"])
+@pytest.mark.parametrize("bad", ["missing", None, math.nan, False, -1.0])
+def test_tension_mapping_requires_valid_shaft_and_bearing(key, bad):
+    case = _tension_case()
+    if bad == "missing":
+        del case[key]
+    else:
+        case[key] = bad
+    with pytest.raises(ValueError, match="shaft|end bearing"):
+        summarise_pile_tension_fos({"B": 500.0}, {"B": case}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
 
 
 def test_pile_axial_cases_compression_result_is_refused_for_tension():
