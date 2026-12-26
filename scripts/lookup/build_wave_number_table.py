@@ -15,6 +15,7 @@ import argparse
 import json
 import math
 import random
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -74,7 +75,6 @@ PROBES = [
     ("omega 100, depth 1e306 (omega^2 h / g overflows)", _lw, (100.0, 1e306), "refuse"),
     ("omega 1e-200 (omega^2 / g underflows)", _lw, (1e-200, 10.0), "refuse"),
     ("current NaN", apparent_period, (10.0, 50.0, math.nan), "refuse_not_blocked"),
-    # Refused, but by a NumPy message that does not name the current (#6394).
     ("current +inf", apparent_period, (10.0, 50.0, math.inf), "refuse_not_blocked"),
     ("current True", apparent_period, (10.0, 50.0, True), "refuse"),
 ]
@@ -138,7 +138,7 @@ def _timing(tables, n=2000, seed=2211):
 
     def stats(est, ref):
         e = sorted(abs(a / b - 1.0) for a, b in zip(est, ref))
-        return {"median": e[len(e) // 2], "p99": e[int(0.99 * (len(e) - 1))], "max": e[-1]}
+        return {"median": statistics.median(e), "p99": e[int(0.99 * (len(e) - 1))], "max": e[-1]}
 
     cpts, cdir, cest, cratio = [], [], [], []
     while len(cpts) < 500:

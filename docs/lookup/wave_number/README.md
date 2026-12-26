@@ -1,24 +1,15 @@
 # Wave number lookup tables (P14 module 22)
 
-**Answer.** 383,969 cells in four tables. The wave number function that the
-Deckhand tool `wave_number` ports
-(`hydrodynamics.diffraction.long_wave_limits.wavenumber`) and the current solve
-(`wave_loads.theory.apparent_period`) keep every invariant in every cell. The
-worst dispersion residual is 8.0e-16 without current and 6.9e-14 with current.
-The repository has seven other dispersion solvers. Three of them break the
-1e-9 residual at long periods, all through an absolute stopping tolerance:
-`solve_dispersion` (and `wind_energy.waves.wave_number`, which calls it),
-capytaine screening and `forward_speed.wave_number`. That gives 425 breaks, in
-issues #6389, #6390 and #6391. Unusual-input probes found #6392 (NaN or
-ZeroDivisionError outside floating-point range), #6393 (booleans read as
-numbers), #6394 (`apparent_period` reports a NaN current as blocking) and #6395
-(`motion_forecast` reads a NaN, zero or negative depth as deep water). The
-Deckhand tool matches the table at 18 cells to within 3.3e-16 and gives the
-same regime label in all 18.
+**All 383,969 cells pass the declared checks.** The largest relative
+dispersion residual is 9.0e-16 in still water and 6.95e-14 on a uniform
+current. All eight solvers meet the 1e-9 limit on the comparison grid.
+The 425 failures in the original sweep disappeared after the fixes below.
+The 18 recorded Deckhand cases agree on all seven compared quantities
+and the depth regime.
 
-Build: `python scripts/lookup/build_wave_number_table.py` (about 45 s). Tables
-go to `reports/lookup/wave_number/` (CSV, Parquet, meta JSON; not in git). The
-numbers in this file are in [`summary.json`](summary.json).
+Run `python scripts/lookup/build_wave_number_table.py` to rebuild
+[`summary.json`](summary.json) and the CSV, Parquet and metadata files in
+`reports/lookup/wave_number/`. Build and lookup times depend on the host.
 
 ## What each table is
 
@@ -29,8 +20,9 @@ numbers in this file are in [`summary.json`](summary.json).
 | `current` | current U -3 to +3 m/s (66), T 0.5 to 30 s (82), h 1 to 3,000 m (22) | `wave_loads.theory.apparent_period`, uniform current | 119,064 |
 | `solvers` | the base T and h grid (86 by 82) | the eight solvers listed below | 7,052 |
 
-The T and h ranges are the input limits of the Deckhand tool. The module
-accepts any omega > 0 and depth > 0, including `math.inf` for deep water. The
+The dispersion axes span the recorded Deckhand limits. The underlying
+`wavenumber` solver also accepts infinite depth for deep water. It requires
+finite normal values for omega²/g, omega² h/g at finite depth, and k. The
 current table uses wind-sea and swell periods. Its current range of 3 m/s
 either way is our choice, because the module states none.
 
@@ -62,13 +54,14 @@ boundary.
   (median) and 6.7e-3 (max) of a direct call, so do not use it for k.
 - **Current.** `lookup_current(current, universal, U, T, h)` takes the
   still-water k from `universal` and divides it by the interpolated
-  L / L_still. Over 500 random unblocked points it is within 3.0e-4 (median),
-  8.9e-3 (p99) and 1.8e-2 (max). Interpolating k itself gives 2.9e-3, 2.7e-2
-  and 6.8e-2. Near blocking `result.flag_boundary` is `["blocked"]`; call
-  `apparent_period` there. A direct call takes about 130 microseconds.
-- A direct `dispersion_cell` call takes 2 to 3 microseconds, and a `universal`
-  lookup about 10. The tables exist for review, plots and the invariant
-  record, not for speed.
+  L / L_still. Over 500 trusted, unblocked samples the relative errors are
+  2.95e-4 (median), 8.87e-3 (p99) and 1.83e-2 (max). Interpolating k itself
+  gives 2.93e-3, 2.73e-2 and 6.77e-2. Both experiments use seed 2211.
+- Check `result.trusted` before using a lookup. A clamped universal coordinate
+  appears in `outside_grid` even on a current lookup. A cell spanning the
+  blocking boundary has `"blocked"` in `flag_boundary`. Use `current_cell`
+  there. If a discrete search misses a propagating root, the cell raises
+  `ValueError` when the peak frequency contradicts the reported block.
 
 ## Invariants
 
@@ -76,10 +69,9 @@ On every cell of `dispersion`:
 
 1. no NaN in k, L, c, kh, L/L0, L/Ls, residual;
 2. k falls as T rises (fixed h), with no tolerance;
-3. k falls as h rises (fixed T), and L rises with h. Both allow 2 ulp: in deep
-   water k no longer depends on h, and the solve returns omega^2 / g to within
-   2 ulp. With no allowance, 4,675 deep-water neighbour pairs would break the
-   check by 1 or 2 ulp;
+3. k falls as h rises (fixed T), and L rises with h. Both allow relative
+   roundoff of 2 × 2^-52. Without this allowance, 4,675 k comparisons and
+   4,262 L comparisons reverse in deep water.
 4. L rises with T;
 5. residual |omega^2 - g k tanh(k h)| <= 1e-9 omega^2;
 6. 0 < L/L0 <= 1 and 0 < L/Ls <= 1: a wave in finite depth is shorter than
@@ -90,11 +82,14 @@ On every cell of `dispersion`:
    1 as s grows;
 9. **shallow-water limit:** L/Ls >= sqrt(1 - s/3) where s < 3. With x = k h,
    x tanh x = s and x coth x <= 1 + x^2/3, so x^2 <= s / (1 - s/3). The bound
-   tends to 1 as s falls.
+   tends to 1 as s falls. To see the coth inequality, differentiate
+   (1 + x²/3) sinh x - x cosh x. Its derivative is x(x cosh x - sinh x)/3,
+   non-negative for x >= 0 since the bracket starts at zero and has
+   derivative x sinh x.
 
 Bounds 8 and 9 use only the inputs. At the ends of the depth range: at
-h = 12,000 m and T <= 60 s, 1 - L/L0 is at most 4.4e-12. At h = 0.01 m and
-T >= 10 s, 1 - L/Ls is at most 6.7e-5 (about s/6).
+h = 12,000 m and T <= 60 s, 1 - L/L0 peaks at 4.42e-12. At h = 0.01 m and
+T >= 10 s, 1 - L/Ls peaks at 6.71e-5 (about s/6).
 
 `universal` has the same residual and limit bounds, with kh rising, L/L0
 rising and L/Ls falling as s rises. At s = 1e-12, L/Ls = 1 - 1.7e-13. At
@@ -112,41 +107,34 @@ s = 1e7, L/L0 = 1.
    largest value for U < 0 is g / (4 |U|). A wave with U < -g / (4 omega) is
    therefore always blocked, at any depth, because tanh < 1 only lowers that
    largest value. Where the blocking wave number g / (4 U^2) is deep
-   (k h >= 10), a wave with U > -g / (4 omega) is never blocked.
+   (k h >= 10), the check allows a relative margin of 1e-6 on the
+   unblocked side and 1e-9 on the blocked side. For a reported block
+   with a weaker opposing current, the cell also checks the finite-depth
+   peak of sqrt(g k tanh(k h)) + k U. In q = |U| sqrt(k/g), only 0 < q < 1
+   can give positive frequency.
 
 `solvers`: every solver's k is finite and meets its own relation
 |omega^2 - g k tanh(k h)| <= 1e-9 omega^2. That means g = 9.81 for `wave_tank`
 and `forward_speed`, as their docstrings state, and 9.80665 for the others.
 
-## Breaks and issues
+## Solver and input checks
 
-| Solver | Breaking cells | Worst residual (T, h) | Where | Issue |
-|---|---|---|---|---|
-| `subsea.pipeline.free_span.wave_velocity.solve_dispersion` (default tol 1e-8) | 184 | 8.1e-6 (90,000 s, 0.016 m) | T >= 1,585 s, h <= 40 m | #6389 |
-| `wind_energy.waves.wave_number` (calls the above) | 184 | 8.1e-6 | same | #6389 |
-| `hydrodynamics.capytaine.screening.finite_depth_wave_number` | 22 | 2.3e-8 (86,400 s, 12,000 m) | T >= 31,623 s, h >= 500 m | #6390 |
-| `hydrodynamics.parametric_hull_analysis.forward_speed.wave_number` | 35 | 7.1e-8 (79,433 s, 6,000 m) | T >= 19,953 s, h >= 158 m | #6391 |
-| `long_wave_limits.wavenumber`, `wave_loads.theory.wave_number` (tol 1e-13), `wave_tank.dispersion_wavenumber`, `motion_forecast.reconstruct.wavenumber` | 0 | 5.6e-16, 5.4e-16, 5.4e-16, 1.0e-10 | | |
+Each solver passed 7,052 comparisons. The largest residual was 1.00e-10
+for `motion_forecast.reconstruct.wavenumber`. The remaining seven were
+below 1.1e-15. The original sweep at `a218f3e1` used absolute stopping
+tolerances that lost relative accuracy at long periods.
 
-All three breaks have the same cause: a stopping test that is absolute in k or
-in k h, which becomes loose where k is small. Wind-sea and swell periods are
-not affected. At the worst `solve_dispersion` cell, k is 4.1e-6 (relative) off
-the exact root.
+| Solver | Original failures | Original maximum | Fix |
+|---|---|---|---|
+| `solve_dispersion` and its `wind_energy` caller | 184 each | 8.14e-6 | #6389, #6537 |
+| Capytaine screening | 22 | 2.31e-8 | #6390, #6578 |
+| `forward_speed.wave_number` | 35 | 7.15e-8 | #6391, #6592 |
 
-Unusual inputs to `long_wave_limits.wavenumber` (the `probes` list in
-`summary.json`):
-
-- refused with `ValueError`: NaN, zero, negative and infinite omega; NaN, zero
-  and negative depth; NaN gravity;
-- accepted as documented: `math.inf` depth (deep water), and NumPy integer and
-  float32 inputs;
-- not refused: `True` as omega, depth or gravity is read as 1 (#6393); omega =
-  1e160 or omega^2 h / g past overflow gives NaN; omega = 1e-200 raises
-  ZeroDivisionError (#6392).
-
-In `apparent_period`, a NaN current is reported as blocking and `True` is read
-as 1 m/s (#6394, #6393). The table's own cell functions and `lookup_wave` and
-`lookup_current` refuse NaN, infinite, zero, negative and boolean inputs.
+All 19 input probes in `summary.json` gave the expected outcome. The
+underlying solvers now reject out-of-range wave numbers (#6392), booleans
+(#6393), non-finite current (#6394) and invalid forecast depths (#6395).
+The table functions require finite real coordinates. T, h and g are
+positive. Current and log10 s may be negative or zero.
 
 ## Hand checks
 
@@ -171,7 +159,7 @@ The largest relative difference is 1.5e-10.
 - H4 is the transitional-depth case of Coastal Engineering Manual Example
   Problem II-1-1 (T = 10 s, d = 3 m). The manual prints d/L = 0.05641 and
   L = 53.2 m with g = 9.8 and table interpolation. The table gives h/L = 0.05645
-  and L = 53.146 m, which agree to the precision of the printed value.
+  and L = 53.146 m. The differences are 0.067% and 0.10%.
 - H5, deep water: k = omega^2 / g = 1.579137 / 9.80665 = 0.16102713. Here
   1/tanh(s) - 1 = 2.1e-14, so L/L0 = 1 - 2.07e-14, and the table gives the
   same.
@@ -193,25 +181,24 @@ repeat T 10 s, h 20 m at g = 9.7 and 9.9 m/s2. The answers are in
 `tests/lookup/data/wave_number_deckhand_cells.json`, and the test compares
 them with a direct call.
 
-- k, L, c, kh, h/L, L/L0 and L/Ls agree to within 3.3e-16 (relative). k is
-  bit-identical in 16 of the 18 cells and 1 ulp off in the other 2.
-- The depth regime label agrees in all 18 cells.
-- The tool refuses booleans and non-finite input through its JSON schema, and
-  its range ends far inside the floating-point limits of #6392.
-- One call through the MCP connector (T 8 s, h 10 m) returned the same k,
-  0.08864112882243125.
+- The recorded k, L, c, kh, h/L, L/L0 and L/Ls match the rebuilt values
+  exactly in all 18 cases. All 18 regime labels agree.
+- At T = 8 s and h = 10 m, k = 0.08864112882243125 rad/m.
 
 ## Sources (values only)
 
-| Value | Source 1 | Source 2 | Status |
-|---|---|---|---|
-| omega^2 = g k tanh(k h); L0 = g T^2 / (2 pi) | USACE Coastal Engineering Manual EM 1110-2-1100 Part II-1 (2002), Eq. II-1-8 to II-1-15 | Bosboom and Stive, *Coastal Dynamics* (TU Delft Open), Appendix A | confirmed |
-| deep h/L > 1/2 (kh > pi), shallow h/L < 1/20 (kh < pi/10) | CEM Part II-1, Table II-1-1 | Bosboom and Stive, Appendix A | confirmed |
-| shallow-water celerity sqrt(g h) | CEM Part II-1, Eq. II-1-18 | the limit tanh kh = kh, Bosboom and Stive, Appendix A | confirmed |
-| g = 9.80665 m/s2 | BIPM, 3rd CGPM (1901), Resolution 2 (980.665 cm/s2) | NIST CODATA listing (exact) | confirmed |
-| deep-water blocking at U/C0 = -1/4 (U = -g / (4 omega)) | derived above | one secondary statement (Chawla and Kirby experiments, ICCE paper) | assumed |
-| CEM Example II-1-1, d/L = 0.05641 | CEM Part II-1, pp. II-1-10 to 11 | none | assumed (used only as a check) |
-
-The official USACE PDF refused automated download (HTTP 403). The CEM values
-were read from a mirror of that public-domain manual and agree with the TU
-Delft text.
+- The [TU Delft Coastal Codebook, 2a](https://github.com/Coastal-Dynamics/CoastalCodebook/blob/e521910fa5958585637424047733b814289b759a/notebooks/2a_pre_knowledge_waves.ipynb)
+  confirms the dispersion relation, both wavelength limits and the 1/2
+  and 1/20 cutoffs from Bosboom and Stive, *Coastal Dynamics*, Appendix A.
+- The [NOAA WAVEWATCH III manual](https://github.com/NOAA-EMC/WW3/blob/9fd3c70ae764da870bbe413d886e204c13a9cd26/manual/eqs/intro.tex#L33-L38)
+  confirms the intrinsic dispersion and Doppler equations. Maximising
+  the deep-water frequency above gives U/C0 = -1/4. Independent confirmation
+  from the cited Chawla and Kirby experiment is not established.
+- The NIST CODATA 2022 dataset distributed with SciPy gives standard
+  gravity 9.80665 m/s² exactly. The original 1901 CGPM resolution was
+  not independently checked.
+- The original checks cited USACE Coastal Engineering Manual EM 1110-2-1100
+  (2002), Part II-1, equations II-1-8 through II-1-15 and II-1-18,
+  Table II-1-1 and Example II-1-1. The official edition was unavailable
+  for this review. The exact clause references and printed H4 values
+  are not independently established.

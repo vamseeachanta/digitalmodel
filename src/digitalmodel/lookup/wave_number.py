@@ -62,6 +62,7 @@ from typing import Mapping, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.long_wave_limits import wavenumber
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import LookupResult, Table, lookup, sweep
@@ -148,18 +149,21 @@ def dispersion_cell(T: float, h: float, g: float = G) -> dict:
     omega = TWO_PI / T
     k = wavenumber(omega, h, g)
     L = TWO_PI / k
+    # Form dimensionless ratios directly when the dimensional limits overflow.
+    s = _finite("omega^2 h / g", omega * omega * h / g)
+    kh = _finite("kh", k * h)
     L0 = g * T * T / TWO_PI
     Ls = T * math.sqrt(g * h)
-    h_over_L = h / L
+    h_over_L = _finite("h/L", h / L)
     return {
         "k": k,
         "L": L,
         "c": L / T,
-        "kh": k * h,
-        "s": omega * omega * h / g,
+        "kh": kh,
+        "s": s,
         "h_over_L": h_over_L,
-        "L_over_L0": L / L0,
-        "L_over_Ls": L / Ls,
+        "L_over_L0": L / L0 if 0 < L0 < math.inf else s / kh,
+        "L_over_Ls": L / Ls if 0 < Ls < math.inf else math.sqrt(s) / kh,
         "log10_k": math.log10(k),
         "residual": _residual(omega, k, h, g),
         # The Deckhand tool's regime labels (h/L > 1/2 deep, h/L < 1/20 shallow).
@@ -174,7 +178,10 @@ def universal_cell(log10_s: float) -> dict:
     Solved at h = 1 m and g = G with ``omega = sqrt(s g)``; the module solves
     ``x tanh x = s`` for ``x = k h`` whatever h and g are.
     """
-    s = 10.0 ** float(log10_s)
+    try:
+        s = 10.0 ** _finite("log10_s", log10_s, positive=False)
+    except OverflowError as exc:
+        raise ValueError("log10_s is outside the floating-point range") from exc
     omega = math.sqrt(s * G)
     kh = wavenumber(omega, 1.0, G)
     return {
@@ -187,27 +194,54 @@ def universal_cell(log10_s: float) -> dict:
     }
 
 
+def _blocking_possible(U: float, omega: float, h: float) -> bool:
+    """Check a reported block without solving for k. U is opposing."""
+    if -U >= G / (4 * omega):
+        return True
+    # Maximise sqrt(g k tanh(k h)) + U k. With q = |U| sqrt(k/g)
+    # the frequency is non-positive for q >= 1. Scale by |U|/g.
+    from scipy.optimize import minimize_scalar
+
+    def deficit(q):
+        kh = (G / -U) * h / -U * q * q
+        return q * q - q * math.sqrt(math.tanh(kh))
+
+    peak = minimize_scalar(deficit, bounds=(0, 1), method="bounded", options={"xatol": 1e-12})
+    return peak.success and -peak.fun <= omega * (-U / G)
+
+
 def current_cell(U: float, T: float, h: float) -> dict:
     """One cell of ``current``: current (m/s, + following), period (s), depth (m).
 
     ``T`` is the period at a fixed point (absolute period), as in the module.
     A non-finite or boolean current, and a bad period or depth, are refused.
+    A failed solve that contradicts the peak frequency raises ValueError.
     """
-    if isinstance(U, (bool, np.bool_)) or not math.isfinite(float(U)):
-        raise ValueError(f"U must be a finite number, got {U!r}")
-    U, T, h = float(U), _finite("T", T), _finite("h", h)
+    U = _finite("U", U, positive=False)
+    T, h = _finite("T", T), _finite("h", h)
     omega = TWO_PI / T
-    k_still = _wave_loads_k(T, h)
+    _finite("omega^2", omega * omega)
+    k_still = _finite("k_still", _wave_loads_k(T, h))
     nan = math.nan
     try:
         T_app, k, vi = apparent_period(T, h, U)
+    except ArithmeticError as exc:
+        raise ValueError("U, T or h outside the current solver's numeric range") from exc
     except ValueError as exc:
         if "block" not in str(exc):
             raise
+        # The solver scans discrete wave numbers and can miss a narrow pair
+        # of roots. A following current cannot block a wave either.
+        if U >= 0 or not _blocking_possible(U, omega, h):
+            raise ValueError("current solver could not resolve the blocking boundary") from exc
         return {"k": nan, "L": nan, "T_app": nan, "sigma": nan, "k_still": k_still,
                 "L_over_L_still": nan, "residual": nan, "sigma_error": nan,
                 "blocked": True}
-    sigma = TWO_PI / T_app
+    sigma = _finite("sigma", TWO_PI / T_app)
+    _finite("sigma^2", sigma * sigma)
+    residual = _residual(sigma, k, h, G)
+    if not residual <= RESIDUAL_TOL:
+        raise ValueError("U, T or h outside the current solver's resolved range")
     return {
         "k": k,
         "L": TWO_PI / k,
@@ -215,7 +249,7 @@ def current_cell(U: float, T: float, h: float) -> dict:
         "sigma": sigma,
         "k_still": k_still,
         "L_over_L_still": k_still / k,
-        "residual": abs(sigma * sigma - G * k * math.tanh(k * h)) / (sigma * sigma),
+        "residual": residual,
         "sigma_error": abs(sigma - (omega - k * vi)) / omega,
         "blocked": False,
     }
@@ -260,7 +294,7 @@ SOLVERS = (
     "forward_speed",  # hydrodynamics.parametric_hull_analysis.forward_speed.wave_number (g 9.81)
 )
 _SOLVER_FUNCS: dict = {}
-# The issue that explains each solver's residual breaks in the ``solvers`` table:
+# Historical residual breaks in the original sweep (fixed on main):
 # an absolute stopping tolerance, which is loose where k (or k h) is small.
 SOLVER_BREAK_ISSUES = {
     "solve_dispersion": 6389,  # tol 1e-8 on the Newton step in k h
@@ -275,10 +309,11 @@ def solvers_cell(T: float, h: float) -> dict:
 
     A solver that raises gives NaN and its name in ``errors``.
     """
+    T, h = _finite("T", T), _finite("h", h)
     if not _SOLVER_FUNCS:
         _SOLVER_FUNCS.update(_import_solvers())
-    T, h = float(T), float(h)
     omega = TWO_PI / T
+    _finite("omega^2", omega * omega)
     row, errors = {}, []
     for name in SOLVERS:
         g, func = _SOLVER_FUNCS[name]
@@ -295,14 +330,28 @@ def solvers_cell(T: float, h: float) -> dict:
 
 
 def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
-    over = dict(overrides or {})
+    over = _overrides("grid", overrides, _TABLE_AXES[name])
 
     def default(a):
         if name == "current" and a in ("T", "h"):
             return AXES[f"{a}_current"]
         return AXES[a]
 
-    return {a: list(over.get(a, default(a))) for a in _TABLE_AXES[name]}
+    grid = {}
+    for a in _TABLE_AXES[name]:
+        values = over.get(a, default(a))
+        if isinstance(values, (str, bytes)) or not hasattr(values, "__iter__"):
+            raise ValueError(f"{a} needs a sequence of coordinates")
+        grid[a] = [_finite(a, v, positive=a in ("T", "h")) for v in values]
+    return grid
+
+
+def _overrides(label, values, keys):
+    if values is None:
+        return {}
+    if not isinstance(values, Mapping) or set(values) - set(keys):
+        raise ValueError(f"{label} must map names from {keys} to overrides")
+    return values
 
 
 _UNITS = {
@@ -337,6 +386,14 @@ def build_table(
         raise ValueError(f"name must be one of {TABLES}, got {name!r}")
     if max_cells is None:
         max_cells = MAX_CELLS[name]
+    if (isinstance(max_cells, (bool, np.timedelta64))
+            or not isinstance(max_cells, (int, np.integer)) or max_cells < 1):
+        raise ValueError("max_cells must be a positive integer")
+    if not isinstance(refine, (bool, np.bool_)):
+        raise ValueError("refine must be boolean")
+    ratio_tol = _finite("ratio_tol", ratio_tol, positive=False)
+    if ratio_tol < 0:
+        raise ValueError("ratio_tol must be non-negative")
     g = _grid(name, grid)
     extra = {}
     if name == "dispersion":
@@ -368,8 +425,9 @@ def build_all(refine: bool = True, max_cells: Optional[Mapping[str, int]] = None
               grid: Optional[Mapping[str, Mapping[str, Sequence[float]]]] = None) -> dict:
     """All four tables, keyed by name. ``grid`` maps a table name to its axis overrides."""
     caps = dict(MAX_CELLS)
-    caps.update(max_cells or {})
-    return {name: build_table(name, (grid or {}).get(name), refine=refine, max_cells=caps[name])
+    caps.update(_overrides("max_cells", max_cells, TABLES))
+    grid = _overrides("grid", grid, TABLES)
+    return {name: build_table(name, grid.get(name), refine=refine, max_cells=caps[name])
             for name in TABLES}
 
 
@@ -404,7 +462,7 @@ def _deep_blocking(r) -> bool:
     u_block = -G / (4.0 * TWO_PI / T)
     if U < u_block * (1.0 + 1e-9):
         return bool(r["blocked"])  # more opposing than deep-water blocking: blocked
-    if G / (4.0 * U * U) * h >= 10.0 and U > u_block * (1.0 - 1e-6):
+    if U > u_block * (1.0 - 1e-6) and abs(U) <= math.sqrt(G / 40.0 * h):
         return not r["blocked"]  # blocking wave number deep: not blocked
     return True
 
@@ -440,8 +498,12 @@ def invariants(name: str) -> list:
         ]
     if name == "current":
         def residual_ok(r):
-            return r["blocked"] or (r["residual"] <= RESIDUAL_TOL
-                                    and r["sigma_error"] <= 1e-12 and r["sigma"] > 0)
+            values = ("k", "L", "T_app", "sigma", "L_over_L_still", "residual", "sigma_error")
+            if r["blocked"]:
+                return all(math.isnan(r[key]) for key in values)
+            return (all(math.isfinite(r[key]) for key in values)
+                    and 0 <= r["residual"] <= RESIDUAL_TOL
+                    and 0 <= r["sigma_error"] <= 1e-12 and r["sigma"] > 0)
 
         def period_ok(r):
             if r["blocked"]:
@@ -497,13 +559,11 @@ class _FlagMonotone(Monotone):
                 del r[self.output]
 
 
-def _finite(name: str, value) -> float:
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v <= 0.0:
-        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
-    return v
+def _finite(name: str, value, *, positive: bool = True) -> float:
+    try:
+        return validate.positive(name, value) if positive else validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def lookup_wave(table: Table, T: float, h: float, g: float = G) -> dict:
@@ -514,7 +574,7 @@ def lookup_wave(table: Table, T: float, h: float, g: float = G) -> dict:
     ``L`` (m), ``kh``, ``s`` and the :class:`LookupResult`. NumPy scalars are
     accepted; NaN, infinite, zero, negative and boolean inputs are refused.
     """
-    if table.meta.get("table") != "universal":
+    if not isinstance(table, Table) or table.meta.get("table") != "universal":
         raise ValueError("lookup_wave needs the 'universal' table")
     T, h, g = _finite("T", T), _finite("h", h), _finite("g", g)
     omega = TWO_PI / T
@@ -523,8 +583,8 @@ def lookup_wave(table: Table, T: float, h: float, g: float = G) -> dict:
         raise ValueError(f"omega^2 h / g = {s!r} is outside the floating-point range")
     res: LookupResult = lookup(table, {"log10_s": math.log10(s)}, ["log10_kh"])
     kh = 10.0 ** res.values["log10_kh"]
-    k = kh / h
-    return {"k": k, "L": TWO_PI / k, "kh": kh, "s": s, "result": res}
+    k = _finite("k", kh / h)
+    return {"k": k, "L": _finite("L", TWO_PI / k), "kh": kh, "s": s, "result": res}
 
 
 def lookup_current(current: Table, universal: Table, U: float, T: float, h: float) -> dict:
@@ -535,12 +595,15 @@ def lookup_current(current: Table, universal: Table, U: float, T: float, h: floa
     ``L`` and the :class:`LookupResult` of the current table; check its
     ``flag_boundary`` (a cell next to blocking) and ``outside_grid``.
     """
-    if current.meta.get("table") != "current":
+    if not isinstance(current, Table) or current.meta.get("table") != "current":
         raise ValueError("lookup_current needs the 'current' table")
-    if isinstance(U, (bool, np.bool_)) or not math.isfinite(float(U)):
-        raise ValueError(f"U must be a finite number, got {U!r}")
+    U = _finite("U", U, positive=False)
     still = lookup_wave(universal, T, h)
-    res: LookupResult = lookup(current, {"U": float(U), "T": float(T), "h": float(h)},
+    res: LookupResult = lookup(current, {"U": U, "T": float(T), "h": float(h)},
                                ["L_over_L_still"])
-    k = still["k"] / res.values["L_over_L_still"]
-    return {"k": k, "L": TWO_PI / k, "result": res}
+    res.outside_grid.extend(still["result"].outside_grid)
+    if res.nan_outputs:
+        return {"k": math.nan, "L": math.nan, "result": res}
+    ratio = _finite("L_over_L_still", res.values["L_over_L_still"])
+    k = _finite("k", still["k"] / ratio)
+    return {"k": k, "L": _finite("L", TWO_PI / k), "result": res}

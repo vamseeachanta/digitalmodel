@@ -54,14 +54,9 @@ def test_small_current_table_holds_blocked_cells():
     assert all(math.isnan(r["k"]) for r in blocked)
 
 
-def test_every_solver_break_has_a_known_cause():
-    # Breaks come only from the absolute stopping tolerances of #6389-#6391. The
-    # test stays green once those solvers are fixed.
-    report = check(_small("solvers"), wn.invariants("solvers"))
-    for v in report.violations:
-        solver = v.invariant.split(":")[0]
-        assert solver in wn.SOLVER_BREAK_ISSUES, (v.invariant, v.cells, v.detail)
+def test_every_solver_meets_the_residual_limit():
     t = _small("solvers")
+    assert check(t, wn.invariants("solvers")).ok
     assert all(r["errors"] == "" for r in t)
     for r in t:
         for s in ("long_wave_limits", "wave_loads", "wave_tank", "motion_forecast"):
@@ -235,41 +230,28 @@ def test_numpy_scalars_give_the_float_result():
     assert wn.current_cell(np.int64(1), np.int64(5), np.int64(3000)) == wn.current_cell(1.0, 5.0, 3000.0)
 
 
-def _refused_or(func, args, allowed):
-    """True when ``func(*args)`` raises ValueError or returns a value ``allowed`` accepts."""
-    try:
-        return allowed(func(*args))
-    except ValueError:
-        return True
-
-
 @pytest.mark.parametrize("flag", [True, np.bool_(True)])
-def test_boolean_input_is_refused_or_known_6393(flag):
-    # Known cause #6393: a boolean is read as 1. Any other result is a new fault.
-    assert _refused_or(wavenumber, (flag, 10.0), lambda k: k == wavenumber(1.0, 10.0))
-    assert _refused_or(wavenumber, (1.0, flag), lambda k: k == wavenumber(1.0, 1.0))
-    assert _refused_or(apparent_period, (10.0, 50.0, flag),
-                       lambda r: r == apparent_period(10.0, 50.0, 1.0))
+def test_boolean_input_is_refused(flag):
+    for args in ((flag, 10.0), (1.0, flag), (1.0, 10.0, flag)):
+        with pytest.raises(ValueError):
+            wavenumber(*args)
+    with pytest.raises(ValueError):
+        apparent_period(10.0, 50.0, flag)
 
 
-def test_floating_range_is_refused_or_known_6392():
-    # Known cause #6392: NaN past overflow, ZeroDivisionError past underflow.
-    assert _refused_or(wavenumber, (1e160, 10.0), lambda k: math.isnan(k))
-    assert _refused_or(wavenumber, (100.0, 1e306), lambda k: math.isnan(k))
-    try:
-        wavenumber(1e-200, 10.0)
-    except (ValueError, ZeroDivisionError):
-        pass
-    # The tool's range is far inside: no cell of the table is near either end.
+def test_floating_range_is_refused():
+    for args in ((1e160, 10.0), (100.0, 1e306), (1e-200, 10.0)):
+        with pytest.raises(ValueError):
+            wavenumber(*args)
     assert math.isfinite(wavenumber(2 * math.pi / 90000.0, 0.01))
     assert math.isfinite(wavenumber(2 * math.pi / 0.1, 12000.0))
 
 
 def test_non_finite_current_is_refused():
-    # NaN is refused, but as "blocking" (#6394); either message is a ValueError.
     for bad in (math.nan, math.inf, -math.inf):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="current") as exc:
             apparent_period(10.0, 50.0, bad)
+        assert "block" not in str(exc.value)
 
 
 def test_build_table_refuses_an_unknown_name():
@@ -296,3 +278,104 @@ def test_summary_matches_a_rebuild():
     assert doc["violations_solvers_table"] == sum(e["cells"] for e in breaks.values())
     assert all(p["as_expected"] or p["issue"] for p in doc["probes"])
     assert all(h["within"] for h in doc["hand_checks"])
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), np.array(True), "1", "", [], 10**400,
+                                math.nan, math.inf])
+def test_numeric_inputs_are_checked_before_conversion(bad):
+    uni, cur = _small("universal"), _small("current")
+    for f, args, start in (
+        (wn.universal_cell, [0], 0), (wn.solvers_cell, [10, 10], 0),
+        (wn.dispersion_cell, [10, 10, wn.G], 0), (wn.current_cell, [0, 10, 10], 0),
+        (wn.lookup_wave, [uni, 10, 10, wn.G], 1), (wn.lookup_current, [cur, uni, 0, 10, 10], 2),
+    ):
+        for i in range(start, len(args)):
+            with pytest.raises(ValueError):
+                f(*args[:i], bad, *args[i + 1:])
+    with pytest.raises(ValueError, match="log10_s"):
+        wn.build_table("universal", {"log10_s": [bad]}, refine=False)
+
+
+@pytest.mark.parametrize("bad", [0, -1])
+def test_solver_grid_needs_positive_period_and_depth(bad):
+    with pytest.raises(ValueError, match="T"):
+        wn.solvers_cell(bad, 10)
+    with pytest.raises(ValueError, match="h"):
+        wn.solvers_cell(10, bad)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"max_cells": True}, {"max_cells": math.nan}, {"max_cells": 1.5},
+    {"refine": "False"}, {"ratio_tol": math.nan}, {"ratio_tol": True}, {"ratio_tol": -1},
+    {"grid": {"unknown": [1]}}, {"grid": {"log10_s": "1"}},
+])
+def test_grid_controls_cannot_silently_change_the_sweep(kwargs):
+    kwargs.setdefault("grid", {"log10_s": [0]})
+    with pytest.raises(ValueError):
+        wn.build_table("universal", **kwargs)
+
+
+def test_build_all_rejects_misspelled_table():
+    with pytest.raises(ValueError, match="grid"):
+        wn.build_all(grid={**SMALL, "currents": {}}, refine=False)
+
+
+def test_clamped_still_water_is_untrusted_on_current():
+    narrow = wn.build_table("universal", {"log10_s": [3, 4]}, refine=False)
+    result = wn.lookup_current(_small("current"), narrow, 0, 10, 20)["result"]
+    assert not result.trusted and result.outside_grid == ["log10_s"]
+
+
+def test_wave_range_errors_are_explicit():
+    # L/Ls = sqrt(s)/kh and L/L0 = s/kh even if g*h or g*T*T overflows.
+    for T, h in ((10, 1e308), (1e154, 10)):
+        r = wn.dispersion_cell(T, h)
+        assert r["L_over_Ls"] == pytest.approx(math.sqrt(r["s"]) / r["kh"], rel=1e-14, abs=0)
+        assert r["L_over_L0"] == pytest.approx(r["s"] / r["kh"], rel=1e-14, abs=0)
+    with pytest.raises(ValueError, match="log10_s"):
+        wn.universal_cell(309)
+    with pytest.raises(ValueError):
+        wn.lookup_wave(_small("universal"), 1, 1e-320)
+
+
+@pytest.mark.parametrize("U,T,h", [(1e16, 10, 10), (1e10, 10, 10), (0, 1e-160, 10)])
+def test_unresolved_current_is_not_a_physical_result(U, T, h):
+    with pytest.raises(ValueError):
+        wn.current_cell(U, T, h)
+
+
+def test_current_refuses_false_blocking_near_deep_limit():
+    # The maximum of sqrt(g*k) + U*k exceeds omega here, but the solver's
+    # discrete search can miss both roots. Never report this as blocked.
+    limit = -wn.G * 4 / (8 * math.pi)
+    assert wn.current_cell(limit, 4, 3000)["blocked"]
+    with pytest.raises(ValueError, match="blocking"):
+        wn.current_cell(limit * (1 - 1e-5), 4, 3000)
+
+
+def test_current_invariants_refuse_missing_unblocked_k():
+    table = _small("current")
+    _row(table, {"U": 1, "T": 10, "h": 20})["k"] = math.nan
+    assert not check(table, wn.invariants("current")).ok
+
+
+def test_summary_reflects_merged_solver_fixes():
+    doc = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    assert doc["violations_total"] == 0
+    assert all(p["as_expected"] for p in doc["probes"])
+
+
+def test_finite_depth_blocking_needs_no_propagating_root():
+    # At this trial k the absolute frequency is above omega. Since it starts
+    # at zero, continuity guarantees a smaller propagating root.
+    U, k = -1.59494357, 1.483372
+    assert math.sqrt(wn.G * k * math.tanh(k)) + U * k > math.tau / 5
+    with pytest.raises(ValueError, match="blocking"):
+        wn.current_cell(U, 5, 1)
+
+
+def test_current_error_median_uses_both_middle_samples():
+    # Independent trilinear interpolation and bisection, seed 2211, 500 cases.
+    timing = json.loads(SUMMARY.read_text(encoding="utf-8"))["timing"]
+    assert timing["rel_error_k_current_table_via_ratio"]["median"] == pytest.approx(
+        0.000294633032457, rel=1e-8, abs=0)

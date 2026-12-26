@@ -3,12 +3,12 @@
  "residual_tol": 1e-09,
  "cells_refined_total": 383969,
  "cells_base_total": 22405,
- "violations_total": 425,
+ "violations_total": 0,
  "violations_module_tables": 0,
- "violations_solvers_table": 425,
+ "violations_solvers_table": 0,
  "build_seconds": {
-  "base": 6.414838599972427,
-  "refined": 32.569832400011364
+  "base": 8.58676988100001,
+  "refined": 50.92539737499999
  },
  "tables": {
   "dispersion": {
@@ -58,13 +58,13 @@
     "violations": {},
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 58283768,
-     "meta": 22604,
-     "parquet": 18191888
+     "csv": 58353508,
+     "meta": 21551,
+     "parquet": 18202347
     },
     "deep_cells": 82911,
     "shallow_cells": 124382,
-    "max_residual": 8.029996874079402e-16
+    "max_residual": 8.999128876959774e-16
    }
   },
   "universal": {
@@ -103,11 +103,11 @@
     "violations": {},
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 952484,
-     "meta": 148109,
-     "parquet": 446777
+     "csv": 955531,
+     "meta": 139997,
+     "parquet": 448162
     },
-    "max_residual": 4.881345526041475e-16
+    "max_residual": 7.185914572014085e-16
    }
   },
   "current": {
@@ -156,9 +156,9 @@
     "violations": {},
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 18990724,
-     "meta": 3494,
-     "parquet": 4718779
+     "csv": 19000654,
+     "meta": 3276,
+     "parquet": 4723824
     },
     "blocked_cells": 22910,
     "max_residual": 6.945406684235492e-14
@@ -172,12 +172,7 @@
      "h": 82
     },
     "cells": 7052,
-    "violations": {
-     "solve_dispersion: residual <= 1e-09": 184,
-     "wind_energy: residual <= 1e-09": 184,
-     "capytaine_screening: residual <= 1e-09": 22,
-     "forward_speed: residual <= 1e-09": 35
-    }
+    "violations": {}
    },
    "refined": {
     "axes": {
@@ -208,77 +203,42 @@
      "motion_forecast: residual <= 1e-09": 7052,
      "forward_speed: residual <= 1e-09": 7052
     },
-    "violations": {
-     "solve_dispersion: residual <= 1e-09": 184,
-     "wind_energy: residual <= 1e-09": 184,
-     "capytaine_screening: residual <= 1e-09": 22,
-     "forward_speed: residual <= 1e-09": 35
-    },
-    "violating_cells": 237,
+    "violations": {},
+    "violating_cells": 0,
     "file_bytes": {
-     "csv": 2096759,
-     "meta": 3065,
-     "parquet": 592937
+     "csv": 2061577,
+     "meta": 2844,
+     "parquet": 531873
     },
     "breaks_by_solver": {
      "long_wave_limits": {
       "cells": 0,
-      "max_residual": 5.624463871394157e-16,
+      "max_residual": 7.0305694351248245e-16,
       "issue": null
      },
      "wave_loads": {
       "cells": 0,
-      "max_residual": 5.399477326175865e-16,
+      "max_residual": 6.591158845429521e-16,
       "issue": null
      },
      "solve_dispersion": {
-      "cells": 184,
-      "max_residual": 8.14317879718141e-06,
-      "issue": 6389,
-      "T_min_s": 1584.89,
-      "h_range_m": [
-       0.01,
-       40.0
-      ],
-      "worst_cell": {
-       "T": 90000.0,
-       "h": 0.0158489,
-       "residual": 8.14317879718141e-06
-      }
+      "cells": 0,
+      "max_residual": 5.561290275831159e-16,
+      "issue": null
      },
      "wind_energy": {
-      "cells": 184,
-      "max_residual": 8.14317879718141e-06,
-      "issue": 6389,
-      "T_min_s": 1584.89,
-      "h_range_m": [
-       0.01,
-       40.0
-      ],
-      "worst_cell": {
-       "T": 90000.0,
-       "h": 0.0158489,
-       "residual": 8.14317879718141e-06
-      }
+      "cells": 0,
+      "max_residual": 5.561290275831159e-16,
+      "issue": null
      },
      "capytaine_screening": {
-      "cells": 22,
-      "max_residual": 2.3121860576882322e-08,
-      "issue": 6390,
-      "T_min_s": 31622.8,
-      "h_range_m": [
-       500.0,
-       12000.0
-      ],
-      "worst_cell": {
-       "T": 86400.0,
-       "h": 12000.0,
-       "residual": 2.3121860576882322e-08
-      }
+      "cells": 0,
+      "max_residual": 1.0201439290964635e-15,
+      "issue": null
      },
      "wave_tank": {
       "cells": 0,
-      "max_residual": 5.399477326175865e-16,
+      "max_residual": 6.559953774382307e-16,
       "issue": null
      },
      "motion_forecast": {
@@ -287,19 +247,9 @@
       "issue": null
      },
      "forward_speed": {
-      "cells": 35,
-      "max_residual": 7.146949332646654e-08,
-      "issue": 6391,
-      "T_min_s": 19952.6,
-      "h_range_m": [
-       158.489,
-       12000.0
-      ],
-      "worst_cell": {
-       "T": 79432.8,
-       "h": 6000.0,
-       "residual": 7.146949332646654e-08
-      }
+      "cells": 0,
+      "max_residual": 6.865800624260446e-16,
+      "issue": null
      }
     }
    }
@@ -317,29 +267,29 @@
  },
  "timing": {
   "points": 2000,
-  "dispersion_lookup_us": 25.78644998720847,
-  "universal_lookup_us": 10.887849988648668,
-  "direct_call_us": 2.737150003667921,
+  "dispersion_lookup_us": 30.282688499994492,
+  "universal_lookup_us": 20.060404999981074,
+  "direct_call_us": 14.393250000011903,
   "rel_error_k_dispersion_table_log10_k": {
-   "median": 0.00013221237228955296,
+   "median": 0.00013207409558102512,
    "p99": 0.006491868045262583,
    "max": 0.0066961796086819625
   },
   "rel_error_k_universal_table": {
-   "median": 1.606665911424443e-10,
+   "median": 1.604740784699743e-10,
    "p99": 9.849732407474221e-08,
-   "max": 1.1835695068462826e-07
+   "max": 1.1835695046258365e-07
   },
   "current_points_trusted_not_blocked": 500,
   "rel_error_k_current_table": {
-   "median": 0.002939063159678623,
+   "median": 0.0029336284632783816,
    "p99": 0.027326459141041592,
-   "max": 0.06772836564427909
+   "max": 0.06772836564427931
   },
   "rel_error_k_current_table_via_ratio": {
-   "median": 0.00029832247933803124,
-   "p99": 0.008865067273330807,
-   "max": 0.018288419071652573
+   "median": 0.00029463303245758077,
+   "p99": 0.008865067273330363,
+   "max": 0.018288419071652795
   }
  },
  "deckhand": {
@@ -349,13 +299,13 @@
   "cells_checked": 18,
   "regimes_agree": 18,
   "max_rel_diff": {
-   "k": 2.220446049250313e-16,
-   "L": 2.220446049250313e-16,
-   "c": 2.220446049250313e-16,
-   "kh": 2.220446049250313e-16,
-   "h_over_L": 2.220446049250313e-16,
-   "L_over_L0": 3.3306690738754696e-16,
-   "L_over_Ls": 2.220446049250313e-16
+   "k": 0.0,
+   "L": 0.0,
+   "c": 0.0,
+   "kh": 0.0,
+   "h_over_L": 0.0,
+   "L_over_L0": 0.0,
+   "L_over_Ls": 0.0
   },
   "cells": [
    {
@@ -391,10 +341,10 @@
      "g": 9.80665
     },
     "tool_k": 0.08864112882243125,
-    "table_k": 0.08864112882243126,
+    "table_k": 0.08864112882243125,
     "tool_regime": "intermediate",
     "table_regime": "intermediate",
-    "max_rel_diff": 3.3306690738754696e-16,
+    "max_rel_diff": 0.0,
     "regime_agrees": true
    },
    {
@@ -456,10 +406,10 @@
      "g": 9.80665
     },
     "tool_k": 1.5492591910462195,
-    "table_k": 1.5492591910462197,
+    "table_k": 1.5492591910462195,
     "tool_regime": "intermediate",
     "table_regime": "intermediate",
-    "max_rel_diff": 2.220446049250313e-16,
+    "max_rel_diff": 0.0,
     "regime_agrees": true
    },
    {
@@ -630,7 +580,7 @@
    },
    "output": "k",
    "hand": 0.08864112882,
-   "table_value": 0.08864112882243126,
+   "table_value": 0.08864112882243125,
    "rel_diff": 2.7428059823364492e-11,
    "within": true
   },
@@ -643,8 +593,8 @@
    },
    "output": "L",
    "hand": 70.88340808,
-   "table_value": 70.88340808211348,
-   "rel_diff": 2.981637159393813e-11,
+   "table_value": 70.88340808211349,
+   "rel_diff": 2.9816593638543054e-11,
    "within": true
   },
   {
@@ -882,7 +832,7 @@
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "finite",
    "got": "finite",
-   "detail": "0.05273871231075402",
+   "detail": "0.052738712310754034",
    "as_expected": true,
    "issue": null
   },
@@ -890,71 +840,71 @@
    "probe": "omega True",
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "refuse",
-   "got": "finite",
-   "detail": "0.12161136643620571",
-   "as_expected": false,
-   "issue": 6393
+   "got": "refuse",
+   "detail": "ValueError('frequency omega must be a number, not a boolean, got True')",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "depth True",
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "refuse",
-   "got": "finite",
-   "detail": "0.3248596389073319",
-   "as_expected": false,
-   "issue": 6393
+   "got": "refuse",
+   "detail": "ValueError('water depth must be a number, not a boolean, got True')",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "gravity True",
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "refuse",
-   "got": "finite",
-   "detail": "1.000000004122307",
-   "as_expected": false,
-   "issue": 6393
+   "got": "refuse",
+   "detail": "ValueError('gravity must be a number, not a boolean, got True')",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "omega 1e160 (omega^2 overflows)",
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "refuse",
-   "got": "non-finite",
-   "detail": "nan",
-   "as_expected": false,
-   "issue": 6392
+   "got": "refuse",
+   "detail": "ValueError('omega^2 / g = inf 1/m is outside the floating-point range (omega=1e+160 rad/s, gravity=9.80665 m/s^2)')",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "omega 100, depth 1e306 (omega^2 h / g overflows)",
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "refuse",
-   "got": "non-finite",
-   "detail": "nan",
-   "as_expected": false,
-   "issue": 6392
+   "got": "refuse",
+   "detail": "ValueError('omega^2 h / g = inf is outside the floating-point range (omega=100.0 rad/s, depth=1e+306 m, gravity=9.80665 ",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "omega 1e-200 (omega^2 / g underflows)",
    "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
    "expected": "refuse",
-   "got": "raises ZeroDivisionError",
-   "detail": "ZeroDivisionError('float division by zero')",
-   "as_expected": false,
-   "issue": 6392
+   "got": "refuse",
+   "detail": "ValueError('omega^2 / g = 0.0 1/m is outside the floating-point range (omega=1e-200 rad/s, gravity=9.80665 m/s^2)')",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "current NaN",
    "function": "digitalmodel.wave_loads.theory.apparent_period",
    "expected": "refuse_not_blocked",
-   "got": "refuse_blocked",
-   "detail": "ValueError('current opposes the wave strongly enough to block it')",
-   "as_expected": false,
-   "issue": 6394
+   "got": "refuse",
+   "detail": "ValueError('current must be finite, got nan')",
+   "as_expected": true,
+   "issue": null
   },
   {
    "probe": "current +inf",
    "function": "digitalmodel.wave_loads.theory.apparent_period",
    "expected": "refuse_not_blocked",
    "got": "refuse",
-   "detail": "ValueError('Geometric sequence cannot include zero')",
+   "detail": "ValueError('current must be finite, got inf')",
    "as_expected": true,
    "issue": null
   },
@@ -962,10 +912,10 @@
    "probe": "current True",
    "function": "digitalmodel.wave_loads.theory.apparent_period",
    "expected": "refuse",
-   "got": "finite",
-   "detail": "(10.63208134816638, 0.03735377965694544, 1.0)",
-   "as_expected": false,
-   "issue": 6393
+   "got": "refuse",
+   "detail": "ValueError('current must be a finite number, not bool')",
+   "as_expected": true,
+   "issue": null
   }
  ]
 }
