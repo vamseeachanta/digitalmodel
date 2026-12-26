@@ -93,6 +93,7 @@ Table 1. Register revision history.
 | Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
 | Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 8 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/seabed_roughness/data.json` | json | 8 | seabed roughness records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/f109_peak_load_coefficients/data.json` | json | 22 | peak load coefficient rows | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
