@@ -65,3 +65,29 @@ def test_sq_on_edges():
 def test_sq_numpy_int32_friction_angle():
     sq = _drained(2.0, 3.0, np.int32(32)).shape_factors["sq"]
     assert sq == pytest.approx(1.416579, abs=1e-6)
+
+
+def _undrained(width, length):
+    return mudmat_bearing_capacity(
+        width_b_m=width,
+        length_l_m=length,
+        embedment_depth_m=0.0,
+        condition="undrained",
+        submerged_unit_weight_kn_m3=8.0,
+        vertical_load_kn=100.0,
+        undrained_shear_strength_kpa=10.0,
+    )
+
+
+@pytest.mark.parametrize("result", [
+    pytest.param(lambda: _drained(2.0, 3.0, 32.0), id="drained"),
+    pytest.param(lambda: _drained(2.0, 3.0, np.int32(32)), id="drained-int32"),
+    pytest.param(lambda: _undrained(2.0, 2.0), id="undrained"),
+])
+def test_result_standard_names_vesic_shape_factors(result):
+    # Issue #8204 item 4: the result label no longer credits the drained sq
+    # and sgamma to Brinch Hansen (1970); the label is the same for every
+    # condition because it describes the whole module's factor set.
+    label = "DNV-RP-C212 / Brinch Hansen (1970); drained sq, sgamma: Vesic (1973)"
+    assert result().standard == label
+    assert mudmat.STANDARD == label
