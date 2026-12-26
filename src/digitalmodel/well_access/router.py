@@ -170,8 +170,11 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     life = positive("field_life_years", wp_cfg["field_life_years"])
     if not life.is_integer():
         raise ValueError("field_life_years must be a whole number of years")
+    wells = positive("n_wells", wp_cfg["n_wells"])
+    if not wells.is_integer():
+        raise ValueError("n_wells must be a whole number of wells")
     well_program = WellProgram(
-        n_wells=int(wp_cfg["n_wells"]),
+        n_wells=int(wells),
         field_life_years=int(life),
         access_class=AccessClass(str(wp_cfg["access_class"])),
         first_production_year=int(wp_cfg.get("first_production_year", 0)),
