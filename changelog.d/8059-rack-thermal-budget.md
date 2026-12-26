@@ -1,1 +1,1 @@
-- Add a rack thermal budget and loss-of-cooling transient screen for liquid plus air cooling (part of #8059).
+- Add `digitalmodel.thermal.rack_thermal_budget`: rack liquid and air heat split, coolant return temperature, required CFM with the 1.08 coefficient derived, ASHRAE TC 9.9 class check and loss-of-cooling time to trip (part of #8059).
