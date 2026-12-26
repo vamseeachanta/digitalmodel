@@ -11,8 +11,10 @@ See migration guide: docs/migration/signal_analysis_migration.md
 
 # Standard library imports
 import array
+import collections.abc
 import logging
 import math
+import numbers
 import os
 import warnings
 
@@ -44,6 +46,104 @@ _cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.inte
 colorama_init()
 dm = DataManagement()
 viz_templates = VisualizationTemplates()
+
+
+def _is_integer_sample(v):
+    # Python bool is an Integral; NumPy bool is not, so name it here.
+    return isinstance(v, (numbers.Integral, np.bool_))
+
+
+# Inputs that already carry a dtype; everything else is materialized as a list.
+_ARRAY_TYPES = (
+    np.ndarray,
+    pd.Series,
+    pd.Index,
+    pd.DataFrame,
+    pd.api.extensions.ExtensionArray,
+)
+
+
+def _cycle_samples(time_series):
+    """Return the samples rainflow should count, or raise ValueError.
+
+    Integer and boolean samples become Python ints so that ranges stay exact:
+    a float cast rounds 2**53 + 1 to 2**53, and NumPy integer arithmetic wraps
+    on overflow. Any input that is not a NumPy or pandas array (a list,
+    tuple, deque, range, iterator, ...) becomes a list, and a list of ints is
+    checked element by element before NumPy sees it, because np.asarray
+    infers float64 for ints that span the int64 boundary. Floats narrower
+    than float64 are widened to float64, because rainflow multiplies
+    successive differences and sums neighbours, which underflow or overflow
+    in float16 and lose digits in float32.
+    Complex samples are refused before any cast, because a cast to float
+    discards the imaginary part and with it any NaN or infinity held there.
+    Text, bytes, mappings and sets are refused before that list() call:
+    bytes iterate as character codes, a mapping iterates its keys and drops
+    its values, a set has no sample order, and an empty string would pass
+    the integer check vacuously.
+    """
+    if isinstance(time_series, (str, bytes, bytearray)):
+        raise ValueError(
+            "time_series must be a sequence of real numbers, not text or bytes"
+        )
+    if isinstance(time_series, (collections.abc.Mapping, collections.abc.Set)):
+        raise ValueError(
+            "time_series must be an ordered sequence of samples, "
+            f"not a {type(time_series).__name__}"
+        )
+    if not isinstance(time_series, _ARRAY_TYPES):
+        # Any other sequence or iterator (deque, range, array.array, ...)
+        # becomes a list, so the integer check below runs before NumPy
+        # infers a dtype.
+        time_series = list(time_series)
+    if isinstance(time_series, list) and all(
+        _is_integer_sample(v) for v in time_series
+    ):
+        return [int(v) for v in time_series]
+    raw = np.asarray(time_series)
+    if raw.ndim != 1:
+        raise ValueError(
+            f"time_series must be a 1-D sequence (got {raw.ndim} dimensions)"
+        )
+    kind = raw.dtype.kind
+    if kind in "iub":
+        return [int(v) for v in raw.tolist()]
+    if kind == "c":
+        raise ValueError("time_series must hold real numbers, not complex values")
+    if kind == "f":
+        finite = np.isfinite(raw)
+        samples = raw.astype(np.promote_types(raw.dtype, np.float64), copy=False)
+    else:
+        finite = np.empty(raw.shape, dtype=bool)
+        samples = []
+        for i, v in enumerate(raw):
+            if isinstance(v, (complex, np.complexfloating)):
+                raise ValueError(
+                    "time_series must hold real numbers, not complex values"
+                )
+            if isinstance(v, (str, bytes)):
+                raise ValueError(
+                    f"time_series must hold real numbers (got {v!r} at index {i})"
+                )
+            if _is_integer_sample(v):
+                finite[i] = True
+                samples.append(int(v))
+                continue
+            if isinstance(v, np.floating) and v.dtype.itemsize < 8:
+                v = float(v)
+            samples.append(v)
+            try:
+                finite[i] = math.isfinite(float(v))
+            except (TypeError, ValueError):
+                # None or pd.NA: a missing sample.
+                finite[i] = False
+    if not finite.all():
+        bad = np.flatnonzero(~finite)
+        raise ValueError(
+            "time_series must not contain NaN or infinite values "
+            f"(first at index {int(bad[0])})"
+        )
+    return samples
 
 
 class TimeSeriesComponents:
@@ -651,18 +751,9 @@ class TimeSeriesComponents:
         """
         logging.debug("Rainflow count from time series ... BEGIN")
 
-        # A NaN sample silently drops every range that crosses it (#5966), so
-        # refuse non-finite input as fatigue.rainflow_count does.
-        if hasattr(time_series, "__len__"):
-            values = np.asarray(time_series, dtype=float)
-        else:
-            values = np.fromiter(time_series, dtype=float)
-        if not np.all(np.isfinite(values)):
-            bad = np.flatnonzero(~np.isfinite(values))
-            raise ValueError(
-                "time_series must not contain NaN or infinite values "
-                f"(first at index {int(bad[0])})"
-            )
+        # A NaN sample corrupts the ranges that cross it (#5966), so refuse
+        # non-finite input as fatigue.rainflow_count does.
+        values = _cycle_samples(time_series)
 
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
         df = pd.DataFrame(rainflow.extract_cycles(values), columns=df_columns)
