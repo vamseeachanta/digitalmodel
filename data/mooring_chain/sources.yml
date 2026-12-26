@@ -5,24 +5,13 @@
 # Different value locators require separate citation entries.
 # Quote ISO dates; retain public reuse terms and the exact page or table.
 # Licensed standards: numerical values with clause and table locators only, never their text.
-# Not established in this catalogue (#7303): breaking-load coefficients for R3,
-# R3S, R4S, R5 and R6 (the repository's router values 0.0223, 0.0249, 0.0304 and
-# 0.0320 carry no edition or clause; docs/domains/orcaflex/generator-standards.md,
-# chain-breaking-load, NOT_EVALUATED); R6 proof load; cited diameter ranges.
+# Not established in this catalogue (#7303): R6 breaking and proof loads; a
+# diameter range stated as a limit of the formulae. mooring_chain_cases accepts
+# 74 to 210 mm, the sizes DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C2, p. 22
+# tabulates; a row's diameter_range_mm, where given, narrows it.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:
-  dnvgl-os-e302-2018-table-1:
-    title: "Offshore mooring chain"
-    publisher: "DNV GL"
-    url: null
-    catalogue_number: "DNVGL-OS-E302"
-    revision: "July 2018 (day not stated; the date field gives the month)"
-    date: "2018-07-01"
-    page: "p. 30"
-    table: "Table 1, R4 break test load coefficient"
-    source_class: "standard_values"
-    reuse_terms: "Licensed standard; numerical value with table locator only, no text reproduced. Value as worked in llm-wiki engineering-standards concept page mooring-fatigue-and-code-variation, Method step 3 (R4, 84 mm, 7,208 kN)."
   api-spec-2f-1997-p6:
     title: "Specification for Mooring Chain"
     publisher: "American Petroleum Institute"
@@ -37,14 +26,14 @@ citations:
   dnv-os-e302-2008-table-c1:
     title: "Offshore Mooring Chain"
     publisher: "Det Norske Veritas"
-    url: null
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2008-10/Os-E302.pdf"
     catalogue_number: "DNV-OS-E302"
     revision: "October 2008, amended October 2009 (day not stated; the date field gives the month)"
     date: "2008-10-01"
     page: "Ch.2 Sec.2, p. 22"
-    table: "Table C1, proof test load coefficients by grade and construction"
+    table: "Table C1, proof and breaking test load coefficients by grade and construction"
     source_class: "standard_values"
-    reuse_terms: "Licensed standard; numerical values with table locator only, no text reproduced. Values as transcribed and checked on the page image in src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py CHAIN_PROOF_COEFFICIENTS."
+    reuse_terms: "Standard; the publisher serves this edition as a free PDF. Numerical values with table locator only, no text reproduced. Proof and breaking load coefficients read from the publisher's PDF (October 2008 edition), Table C1 on p. 22; the same values appear in chain_db_client.py CHAIN_PROOF_COEFFICIENTS and in the router's breaking-load coefficients."
   orcina-chain-mass:
     title: "OrcaFlex help: Chain; Chain: Mechanical properties"
     publisher: "Orcina Ltd"

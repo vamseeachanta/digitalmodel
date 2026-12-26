@@ -21,10 +21,20 @@ import math
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+import numpy as np
 
-def _positive(*values: float) -> None:
-    if any(not math.isfinite(value) or value <= 0 for value in values):
-        raise ValueError("values must be finite and positive")
+from digitalmodel.common.validate import finite, positive
+
+
+def _text(name: str, value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be text, got {value!r}")
+    return value
+
+
+def _meets(value: float, limit: float) -> bool:
+    """Count a value within a relative 1e-9 of the limit as meeting it."""
+    return value >= limit or math.isclose(value, limit, rel_tol=1e-9)
 
 
 @dataclass(frozen=True)
@@ -45,30 +55,51 @@ class TreeEntry:
     source: str
 
     def __post_init__(self) -> None:
-        """Reject incomplete dimensions, invalid topology and missing sources."""
-        if not self.key or self.configuration not in ("single-bore", "dual-bore"):
-            raise ValueError("key and a supported configuration are required")
-        if self.orientation not in ("horizontal", "vertical"):
+        """Reject incomplete dimensions, invalid topology and missing sources.
+
+        Domain: text key (not blank), configuration, orientation and source;
+        positive finite real bores, rating, envelope and dry mass; finite real
+        wet mass and temperature limits (lower <= upper); an integer valve
+        count of at least one. NumPy real scalars are stored as Python numbers.
+        Booleans, None, complex, masked, dates, times (np.timedelta64 too)
+        and text numbers are refused.
+        """
+        if not _text("key", self.key).strip():
+            raise ValueError("key must not be blank")
+        if _text("configuration", self.configuration) not in ("single-bore", "dual-bore"):
+            raise ValueError("unsupported configuration")
+        if _text("orientation", self.orientation) not in ("horizontal", "vertical"):
             raise ValueError("unsupported orientation")
         if (self.annulus_bore_m is None) != (self.configuration == "single-bore"):
             raise ValueError("configuration and annulus bore disagree")
-        if self.annulus_bore_m is not None:
-            _positive(self.annulus_bore_m)
-        if len(self.envelope_m) != 3 or len(self.temperature_range_c) != 2:
+        envelope, temperatures = tuple(self.envelope_m), tuple(self.temperature_range_c)
+        if len(envelope) != 3 or len(temperatures) != 2:
             raise ValueError("three envelope and two temperature values required")
-        _positive(self.production_bore_m, self.rwp_pa, self.dry_mass_kg,
-                  *self.envelope_m)
-        if not math.isfinite(self.wet_mass_kg):
-            raise ValueError("wet mass must be finite")
-        if any(not math.isfinite(t) for t in self.temperature_range_c):
-            raise ValueError("temperature limits must be finite")
-        if self.temperature_range_c[0] > self.temperature_range_c[1]:
+        values = {
+            "production_bore_m": positive("production_bore_m", self.production_bore_m),
+            "annulus_bore_m": None if self.annulus_bore_m is None
+            else positive("annulus_bore_m", self.annulus_bore_m),
+            "rwp_pa": positive("rwp_pa", self.rwp_pa),
+            "envelope_m": tuple(positive(f"envelope_m[{i}]", v) for i, v in enumerate(envelope)),
+            "dry_mass_kg": positive("dry_mass_kg", self.dry_mass_kg),
+            "wet_mass_kg": finite("wet_mass_kg", self.wet_mass_kg),
+            "temperature_range_c": tuple(finite(f"temperature_range_c[{i}]", v)
+                                         for i, v in enumerate(temperatures)),
+        }
+        if values["temperature_range_c"][0] > values["temperature_range_c"][1]:
             raise ValueError("temperature limits are reversed")
-        if type(self.valve_count) is not int or self.valve_count < 1:
-            raise ValueError("valve_count must be a positive integer")
-        locator = urlsplit(self.source)
+        count = self.valve_count
+        if isinstance(count, (bool, np.bool_, np.timedelta64)) or not isinstance(
+            count, (int, np.integer)):
+            raise TypeError(f"valve_count must be an integer, got {count!r}")
+        if count < 1:
+            raise ValueError("valve_count must be at least one")
+        values["valve_count"] = int(count)
+        locator = urlsplit(_text("source", self.source))
         if locator.scheme != "https" or not locator.hostname or locator.username:
             raise ValueError("a public HTTPS source is required")
+        for name, value in values.items():
+            object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -80,6 +111,8 @@ class TreeCatalog:
     def __post_init__(self) -> None:
         """Freeze the input collection and reject duplicate keys."""
         object.__setattr__(self, "entries", tuple(self.entries))
+        if not all(isinstance(entry, TreeEntry) for entry in self.entries):
+            raise TypeError("entries must be TreeEntry records")
         if len({entry.key for entry in self.entries}) != len(self.entries):
             raise ValueError("duplicate tree key")
 
@@ -91,11 +124,16 @@ class TreeCatalog:
         raise KeyError(key)
 
     def select(self, orientation: str, bore_m: float, pressure_pa: float) -> tuple[TreeEntry, ...]:
-        """Select by orientation and minimum production bore and pressure."""
-        _positive(bore_m, pressure_pa)
-        if orientation not in ("horizontal", "vertical"):
+        """Select by orientation and minimum production bore and pressure.
+
+        Domain: orientation text; positive finite real bore (m) and pressure
+        (Pa). An entry within a relative 1e-9 of a limit counts as meeting it.
+        """
+        bore = positive("bore_m", bore_m)
+        pressure = positive("pressure_pa", pressure_pa)
+        if _text("orientation", orientation) not in ("horizontal", "vertical"):
             raise ValueError("unsupported orientation")
         return tuple(entry for entry in self.entries
                      if entry.orientation == orientation
-                     and entry.production_bore_m >= bore_m
-                     and entry.rwp_pa >= pressure_pa)
+                     and _meets(entry.production_bore_m, bore)
+                     and _meets(entry.rwp_pa, pressure))

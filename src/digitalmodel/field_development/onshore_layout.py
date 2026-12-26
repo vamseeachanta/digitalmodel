@@ -1,5 +1,5 @@
 # ABOUTME: Onshore field-development tracer — YAML layout + terrain routing + screening + plot.
-# ABOUTME: Issue #1508 (tracer slice of epic #1507). Synthetic DEM stands in for USGS 3DEP.
+# ABOUTME: Issue #1508 (tracer slice of epic #1507). Terrain: synthetic, CSV grid or DEM file (3DEP).
 """
 digitalmodel.field_development.onshore_layout
 ==============================================
@@ -34,8 +34,9 @@ Scope honesty
 -------------
 Screening-grade only: straight-line routing (no obstacle avoidance, no
 least-cost path), single-phase incompressible pressure drop (no multiphase
-flow assurance), synthetic terrain. Each of those is a follow-on workstream
-of epic #1507, not this tracer.
+flow assurance), DEM georeferencing not read (the config gives the
+extents). Each of those is a follow-on workstream of epic #1507, not this
+tracer.
 
 Usage
 -----
@@ -147,10 +148,14 @@ def _build_csv_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
 _ASC_HEADER_KEYS = ("ncols", "nrows", "xllcorner", "xllcenter", "yllcorner",
                     "yllcenter", "cellsize", "nodata_value")
 _GDAL_NODATA_TAG = 42113  # GeoTIFF ASCII tag written by GDAL and Esri services
+_ASC_DEFAULT_NODATA = -9999.0  # Esri ASCII raster format: NODATA_value optional, default -9999
 
 
-def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, Optional[float]]:
-    """Return (rows as stored, NODATA_value) from an ESRI ASCII grid (.asc)."""
+def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, np.ndarray, float]:
+    """Return (rows as stored, NODATA mask, NODATA_value) from an ESRI ASCII grid (.asc).
+
+    Esri's format: ``NODATA_value`` is optional, default -9999.
+    """
     tokens = path.read_text(encoding="utf-8").split()
     header: dict[str, str] = {}
     while len(tokens) >= 2 and tokens[0].lower() in _ASC_HEADER_KEYS:
@@ -164,26 +169,42 @@ def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, Optional[float]]:
         raise ValueError(f"{path.name}: expected {ncols * nrows} cells, got {len(tokens)}")
     try:
         cells = np.array([float(t) for t in tokens]).reshape(nrows, ncols)
-        nodata = float(header["nodata_value"]) if "nodata_value" in header else None
+        nodata = float(header.get("nodata_value", _ASC_DEFAULT_NODATA))
     except ValueError as exc:
         raise ValueError(f"{path.name}: malformed value ({exc})") from exc
-    return cells, nodata
+    return cells, cells == nodata, nodata
 
 
-def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[float]]:
-    """Return (rows as stored, GDAL_NODATA) from a single-band (Geo)TIFF."""
+def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[np.ndarray], Optional[float]]:
+    """Return (rows as stored, NODATA mask, GDAL_NODATA) from a single-band (Geo)TIFF.
+
+    The NODATA test is made in the band's own type before widening, as GDAL
+    does (a Float32 pixel is NODATA when it equals float32(nodata)): a value
+    such as -99999.9 is not exact in float32, so a float64 test misses it.
+    A bilevel (mode "1") or palette (mode "P") band is refused: it holds
+    booleans or colour indices, not elevations.
+    """
     from PIL import Image
 
     with Image.open(path) as img:
         if len(img.getbands()) != 1:
             raise ValueError(f"{path.name}: expected one band, got {img.getbands()}")
-        cells = np.asarray(img, dtype=float)
+        if img.mode in ("1", "P"):
+            raise ValueError(f"{path.name}: band mode {img.mode!r} holds no elevations")
+        raw = np.asarray(img)
         tag = img.tag_v2.get(_GDAL_NODATA_TAG) if hasattr(img, "tag_v2") else None
     try:
         nodata = float(str(tag).strip("\x00 ")) if tag is not None else None
     except ValueError as exc:
         raise ValueError(f"{path.name}: malformed GDAL_NODATA {tag!r}") from exc
-    return cells, nodata
+    if nodata is None:
+        hit = None
+    elif raw.dtype.kind == "f":
+        with np.errstate(over="ignore"):
+            hit = raw == raw.dtype.type(nodata)
+    else:
+        hit = raw == nodata  # an integer band: exact in float64
+    return raw.astype(float), hit, nodata
 
 
 _DEM_READERS = {".asc": _read_esri_ascii_grid, ".tif": _read_tiff_band, ".tiff": _read_tiff_band}
@@ -198,7 +219,11 @@ def _build_dem_file_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid
     (the file's georeferencing is not read). Rows are taken north-up, as DEM
     files store them: the first stored row is ``y_max_m``. Accepted: a
     ``.asc``/``.tif``/``.tiff`` path, at least 2 x 2 posts, every post finite
-    and not NODATA, finite real extents with max above min.
+    and not NODATA (.asc: the header value, default -9999; .tif: GDAL_NODATA,
+    matched in the band's own type), finite real extents with max above min.
+    Refused: any other path type, booleans, NaN/inf posts or extents, None,
+    complex, time values, masked extents, malformed text, bilevel or palette
+    TIFF bands. Float64 TIFFs cannot be opened by Pillow and are refused.
     """
     if not isinstance(spec.get("path"), (str, Path)):
         raise ValueError(f"terrain.path must be a file path, got {spec.get('path')!r}")
@@ -208,9 +233,9 @@ def _build_dem_file_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid
     reader = _DEM_READERS.get(path.suffix.lower())
     if reader is None:
         raise ValueError(f"terrain.path suffix must be one of {sorted(_DEM_READERS)}, got {path.name}")
-    cells, nodata = reader(path)
-    if nodata is not None and np.any(cells == nodata):
-        count = int(np.sum(cells == nodata))
+    cells, hit, nodata = reader(path)
+    if hit is not None and np.any(hit):
+        count = int(np.sum(hit))
         raise ValueError(f"{path.name}: {count} cell(s) hold NODATA_value {nodata}; fill or clip them")
     z = finite_values(f"terrain {path.name} elevations", np.flipud(cells))
     ny, nx = z.shape

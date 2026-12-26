@@ -25,6 +25,18 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 
+def _dtype_identity(dtype: Any) -> Any:
+    """``str(dtype)``, except a categorical dtype adds its categories and order.
+
+    A categorical dtype prints as "category" whatever its category set, so
+    equal values with different categories, or ordered and unordered, shared
+    one identity (#2313). Other dtypes keep ``str()`` so their digests do not move.
+    """
+    if isinstance(dtype, pd.CategoricalDtype):
+        return {"__category__": dtype.categories, "ordered": bool(dtype.ordered)}
+    return str(dtype)
+
+
 def _json_identity(o: Any) -> Any:
     """JSON stand-in for values json cannot encode.
 
@@ -33,19 +45,23 @@ def _json_identity(o: Any) -> Any:
     them because it rounds to 8 digits and elides arrays over 1000 items, so
     distinct arrays shared one identity (#2313). Object arrays are encoded item
     by item, with dict items made encodable by ``_item_identity``. pandas objects are encoded as dtype, names, index and values for
-    the same reason: their ``str()`` rounds floats and elides rows. Any other
+    the same reason: their ``str()`` rounds floats and elides rows. A
+    categorical dtype also carries its categories and order (``_dtype_identity``),
+    and a bare ``pd.Categorical`` is encoded as its dtype and codes. Any other
     value keeps the earlier ``str()`` encoding.
     """
     if isinstance(o, pd.Index):
-        return {"__index__": str(o.dtype), "names": list(o.names), "values": o.to_numpy()}
+        return {"__index__": _dtype_identity(o.dtype), "names": list(o.names), "values": o.to_numpy()}
     if isinstance(o, pd.Series):
-        return {"__series__": str(o.dtype), "name": o.name, "index": o.index,
+        return {"__series__": _dtype_identity(o.dtype), "name": o.name, "index": o.index,
                 "values": o.to_numpy()}
     if isinstance(o, pd.DataFrame):
         # The index is encoded once for the frame, not again for each column.
         return {"__dataframe__": o.columns, "index": o.index,
-                "dtypes": [str(t) for t in o.dtypes],
+                "dtypes": [_dtype_identity(t) for t in o.dtypes],
                 "data": [o.iloc[:, i].to_numpy() for i in range(o.shape[1])]}
+    if isinstance(o, pd.Categorical):
+        return {"__categorical__": _dtype_identity(o.dtype), "codes": o.codes}
     if isinstance(o, np.ma.MaskedArray):
         return {"__masked__": np.ma.getdata(o), "mask": np.ma.getmaskarray(o)}
     if isinstance(o, (np.ndarray, np.generic)):

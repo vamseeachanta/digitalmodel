@@ -16,7 +16,9 @@ moment of area, mass per length and bending stiffness of one section
 specs (geometry, materials, environment, soil, load case). The sea states are
 the caller's inputs; the catalogue holds no site metocean data.
 
-Not covered: the OC4 jacket and other designs, tower properties, soil and
+The OC4 jacket is a space frame and lives in ``jacket_frames``.
+
+Not covered: other designs, tower properties, soil and
 pile-soil springs (``not established`` in every case) and an OrcaFlex writer:
 the modular generator has no builder for a fixed support yet.
 """
