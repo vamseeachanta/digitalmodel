@@ -1,0 +1,1 @@
+- All 90 cases in the new `benchmarks/signal_statistics` benchmark pass. They cover FFT and PSD scaling, filters, time-series statistics, rainflow damage, uncertainty and motion forecasts. Run `python benchmarks/signal_statistics/run.py --strict` to check the results.
