@@ -168,7 +168,7 @@ class TestSignalAnalysisIntegration:
         # Generate noisy signal
         fs = 500  # Hz
         duration = 5  # seconds
-        t = np.linspace(0, duration, int(fs * duration))
+        t = np.arange(fs * duration) / fs
         
         # Clean signal at 10 Hz
         clean = np.sin(2 * np.pi * 10 * t)
@@ -222,7 +222,7 @@ class TestSignalAnalysisIntegration:
         # the 10 Hz amplitude stays within 1 % of 1 and the 50 Hz (input 0.5) and
         # 150 Hz (input 0.2) amplitudes drop below 1e-3. A filter that passed the
         # signal through unchanged would leave 0.5 and 0.2.
-        core = slice(500, 2000)  # 3 s away from the filtfilt edges
+        core = slice(500, 2000)  # central 3 s, excluding 1 s at each end
         for f_hz, low, high in ((10, 0.99, 1.01), (50, 0.0, 1e-3), (150, 0.0, 1e-3)):
             amp = 2 * abs(np.mean(filtered_bp[core] * np.exp(-2j * np.pi * f_hz * t[core])))
             assert low <= amp <= high, (f_hz, amp)
@@ -274,8 +274,9 @@ class TestSignalAnalysisIntegration:
         # window, 2 sin(2 pi 10 n / 256), sits at 10 x 0.390625 = 3.90625 Hz.
         tone = 2 * np.sin(2 * np.pi * 10 * np.arange(1024) / 256)
         tone_fft = adapter.window_average_fft(cfg, tone, time_step)
-        spacing = tone_fft['fft_freq'].diff().dropna().to_numpy()
-        assert spacing == pytest.approx(np.full(spacing.size, 0.390625), rel=1e-12)
+        # A real 256-point window has 129 bins including DC and Nyquist.
+        np.testing.assert_allclose(tone_fft['fft_freq'], np.arange(129) * 0.390625, rtol=1e-12)
+        assert np.isfinite(tone_fft['power']).all()
         peak = tone_fft['power'].idxmax()
         assert tone_fft.loc[peak, 'fft_freq'] == pytest.approx(3.90625, rel=1e-12)
         

@@ -1,6 +1,6 @@
 """Offline checks of NOAAClient._find_nearest_buoy.
 
-The only earlier test (tests/workflows/integration/test_metocean_streaming.py::
+The live integration test (tests/workflows/integration/test_metocean_streaming.py::
 test_nearest_buoy_selection) is in a module skipped unless RUN_LIVE_METOCEAN=1,
 although it makes no network call, and it accepted any of the nine table ids,
 so a method that returned the farthest buoy also passed.
@@ -40,4 +40,3 @@ def test_point_off_texas_returns_corpus_christi():
     # (26.5 N, 96.0 W): by great-circle distance (R = 6371.0088 km) 42020 is
     # 82.5 km away and the next, 42019, 166.6 km.
     assert NOAAClient()._find_nearest_buoy({"lat": 26.5, "lon": -96.0}) == "42020"
-

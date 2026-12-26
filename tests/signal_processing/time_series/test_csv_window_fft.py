@@ -54,8 +54,8 @@ def test_csv_window_fft_peak(tmp_path):
     obj.save_fft_results = keep
     obj.window_averaged_fft(cfg)
     spectrum = saved["g1"]["fft"]
-    assert len(spectrum) == 98
-    assert spectrum["fft_freq"].min() == pytest.approx(2.0, rel=1e-12)
+    np.testing.assert_array_equal(spectrum["fft_freq"], np.arange(2, 100))
+    assert np.isfinite(spectrum["power"]).all()
     peak = spectrum["power"].idxmax()
     assert spectrum.loc[peak, "fft_freq"] == pytest.approx(16.0, rel=1e-12)
     assert spectrum.loc[peak, "power"] == pytest.approx(147456.0, rel=1e-9)

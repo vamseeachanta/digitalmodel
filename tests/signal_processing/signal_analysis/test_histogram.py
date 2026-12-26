@@ -39,8 +39,8 @@ def test_histogram_with_given_range():
 def test_histogram_range_from_dataset():
     df = BasicStatistics().get_histograms(DATASET, {"bins": 5})
     assert df["frequency"].tolist() == EXPECTED
-    assert df["start_value"].iloc[0] == 0.0
-    assert df["end_value"].iloc[-1] == 5.0
+    assert df["start_value"].tolist() == [0, 1, 2, 3, 4]
+    assert df["end_value"].tolist() == [1, 2, 3, 4, 5]
 
 
 @pytest.mark.parametrize("dtype", [np.int32, np.int64])

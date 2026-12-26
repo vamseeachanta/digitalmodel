@@ -176,10 +176,14 @@ class TestMTLookupGenerator:
         s_p = smys * 3.141592653589793 / 4 * (D**2 - Di**2) / 1e3
         assert m_p == pytest.approx(608.599, rel=1e-6)
         assert s_p == pytest.approx(7579.47, rel=1e-6)
-        assert df["moment_kNm"].max() == pytest.approx(m_p, rel=1e-9)
-        assert df["tension_kN"].max() == pytest.approx(s_p, rel=1e-9)
-        # 10 equal steps from 0: the second moment value is M_p / 9.
-        assert sorted(df["moment_kNm"].unique())[1] == pytest.approx(m_p / 9, rel=1e-9)
+        # Ten points span nine equal intervals. A maximum alone skips NaNs.
+        points = df.sort_values(["moment_kNm", "tension_kN"])
+        assert points["moment_kNm"].tolist() == pytest.approx(
+            [i * m_p / 9 for i in range(10) for _ in range(10)], rel=1e-9
+        )
+        assert points["tension_kN"].tolist() == pytest.approx(
+            [j * s_p / 9 for j in range(10)] * 10, rel=1e-9
+        )
 
     def test_generate_allowable_is_boolean(self):
         config = make_config()

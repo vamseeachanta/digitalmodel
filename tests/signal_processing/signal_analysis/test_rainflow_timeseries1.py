@@ -9,16 +9,12 @@ ranges and made its only assertion inside an ``if`` whose other branch was
    total (the counts quoted in iamlikeme/rainflow issue 4; the same counts
    are used in test_rainflow_astm.py).
 2. A 141-sample tension record whose rainflow half cycles were exported from
-   OrcaFlex (37 half cycles). Every OrcaFlex half cycle must be found in
-   count_cycles' result to 1e-6. count_cycles also returns two half cycles
-   that the OrcaFlex list does not hold (ranges 0.254 and 656.3); the
-   OrcaFlex treatment of those two is not confirmed, so the test does not
-   assert them.
+   OrcaFlex (37 half cycles). The two end segments supply another two
+   half cycles. How the export handles endpoints is not established.
 """
 
-from collections import Counter
-
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.signal_processing.time_series.time_series_components import (
@@ -26,12 +22,20 @@ from digitalmodel.signal_processing.time_series.time_series_components import (
 )
 
 
-
 def _half_cycles(df):
-    out = []
-    for rng, count in zip(df["range"], df["count"]):
-        out += [round(float(rng), 6)] * int(round(count / 0.5))
-    return out
+    # These non-flat records have one row per extracted half or full cycle.
+    ranges = df["range"].to_numpy()
+    counts = df["count"].to_numpy()
+    assert ranges.size and ranges.dtype.kind in "iuf"
+    assert np.all(np.isfinite(ranges) & (ranges > 0))
+    assert counts.dtype.kind in "iuf" and np.isin(counts, [0.5, 1.0]).all()
+    return np.repeat(ranges, (2 * counts).astype(int))
+
+
+@pytest.mark.parametrize("count", [0.4, 0.6, 1.1, True, 0, -1, np.nan, None, "1", "", 1e100])
+def test_half_cycles_rejects_invalid_counts(count):
+    with pytest.raises(AssertionError):
+        _half_cycles(pd.DataFrame({"range": [3.0], "count": [count]}))
 
 
 def test_astm_e1049_example_counts():
@@ -238,7 +242,8 @@ def test_rainflow_for_timeseries():
     ]
 
     df, _ = TimeSeriesComponents({"fft": {}}).count_cycles(timeseries_data)
-    found = Counter(_half_cycles(df))
-    expected = Counter(round(x, 6) for x in orcaflex_rainflow_half_cycles_result)
-    missing = expected - found
-    assert not missing, f"OrcaFlex half cycles not counted: {sorted(missing.elements())}"
+    # First sample to first minimum, then last maximum to last sample.
+    # The respective drops are 0.25375094 and 656.32720279.
+    residuals = [timeseries_data[0] - timeseries_data[4], timeseries_data[136] - timeseries_data[140]]
+    expected = sorted(orcaflex_rainflow_half_cycles_result + residuals)
+    assert sorted(_half_cycles(df)) == pytest.approx(expected, abs=1e-6, rel=0)

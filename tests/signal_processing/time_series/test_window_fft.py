@@ -34,7 +34,8 @@ def test_window_average_is_the_mean_of_the_window_powers():
     signal = np.asarray(signal_dict["time_trace"])
     spectrum = signal_dict["fft"]
     assert len(signal) == 1000
-    assert spectrum["fft_freq"].iloc[1] == pytest.approx(0.1, rel=1e-12)
+    np.testing.assert_allclose(spectrum["fft_freq"], np.arange(250) * 0.1, rtol=1e-12)
+    assert np.isfinite(spectrum["power"]).all()
     peak = spectrum["power"].iloc[1:].idxmax()
     assert spectrum.loc[peak, "fft_freq"] == pytest.approx(0.2, rel=1e-12)
     windows = [np.fft.fft(signal[k * 500 : (k + 1) * 500])[2] for k in range(2)]
