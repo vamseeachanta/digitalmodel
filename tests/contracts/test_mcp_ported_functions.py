@@ -320,6 +320,11 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
+def _plane_stress_state(fn):
+    # Issue aceengineer-website#649 check case 2: 80, 20 and 40 MPa give sigma_1 = 50 + sqrt(30^2 + 40^2) = 100 MPa.
+    return fn(80.0, 20.0, 40.0)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
