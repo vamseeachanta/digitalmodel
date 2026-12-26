@@ -5,6 +5,17 @@ Published values: Rausand, System Reliability Theory, Chapter 4 slides
 slide 29, MTTF of a 2oo3 structure of identical components = 5 / (6 lambda).
 The 0.972 value is the hand evaluation of slide 12 at p = 0.9, n = 3, k = 2:
 3 p^2 - 2 p^3 = 2.43 - 1.458 = 0.972.
+
+RePyability v0.21, repairable systems guide, "Blocks of identical units"
+(lines 1298-1325) and "Junctions" (lines 421-443, rate convention 31-35).
+https://github.com/derrynknife/RePyability/blob/v0.21/docs/guide/repairable.md
+
+Hours, 500 kW per unit and 1000 kW demand are assumed, as are
+independent repairs and perfect junctions. Header reliability is not established
+and is excluded. Site failure rates are not established.
+Compare within half a unit of the last printed digit and separately with the
+exact fractions calculated by hand using US Army TM 5-698-1 (19 Jan 2007), para 4-5a(3)-(4),
+Eqs. 4-1 and 4-2, p. 4-8.
 """
 
 from __future__ import annotations
@@ -99,7 +110,8 @@ def test_comparison_table_shows_what_each_step_buys():
 
 
 def test_missing_reliability_data_is_not_established():
-    r = cooling_redundancy_screen(7500.0, [_chillers("N+1", mtbf=None, mttr=None)])
+    stage = {"name": "chillers", "unit_capacity_kw": 2500.0, "configuration": "N+1"}
+    r = cooling_redundancy_screen(7500.0, [stage])
     sub = r["subsystems"][0]
     assert sub["units_installed"] == 4
     assert sub["availability"] is None
@@ -130,3 +142,125 @@ def test_invalid_inputs_raise():
         cooling_redundancy_screen(100.0, [_chillers("N+7x")])
     with pytest.raises(ValueError):
         koon_availability(3, 4, 0.9)
+
+
+def _stage(mtbf=100, mttr=10):
+    return dict(unit_capacity_kw=500, configuration={"n": 3, "k": 2},
+                mtbf_h=mtbf, mttr_h=mttr)
+
+
+def test_repairable_filters():
+    # Rates 0.01 and 0.1 give mean up/down times of 100 and 10 h.
+    # Failure needs two or three down: Q = (3*10 + 1) / 11^3.
+    result = cooling_redundancy_screen(1000, [_stage()], header="ring")
+    row = result["subsystems"][0]
+    assert row["unit_availability"] == pytest.approx(10 / 11, abs=1e-15)
+    assert row["availability"] == pytest.approx(0.9767, abs=5e-5)
+    assert result["availability"] == pytest.approx(1300 / 1331, abs=1e-15)
+    assert result["downtime_h_per_yr"] == pytest.approx(8760 * 31 / 1331, abs=1e-11)
+    assert row["installed_capacity_kw"] == 1500
+    assert row["concurrently_maintainable"] is True
+    assert result["header_availability"] is None
+    assert any("RePyability v0.21" in ref for ref in result["references"])
+
+
+def test_two_repairable_votes_in_series():
+    # Failure/repair rates (0.1, 1) and (0.02, 0.5) give p = 10/11 and 25/26.
+    # Second vote: (25^3 + 3*25^2)/26^3 = 4375/4394.
+    result = cooling_redundancy_screen(1000, [_stage(10, 1), _stage(50, 2)])
+    assert result["subsystems"][1]["availability"] == pytest.approx(4375 / 4394, abs=1e-15)
+    assert result["availability"] == pytest.approx(0.9725, abs=5e-5)
+    assert result["availability"] == pytest.approx(218750 / 224939, abs=1e-15)
+    assert result["downtime_h_per_yr"] == pytest.approx(8760 * 6189 / 224939, abs=1e-11)
+    assert result["concurrently_maintainable"] is False  # single header
+
+
+def test_load_just_above_two_units_cannot_lose_a_unit():
+    load = math.nextafter(1000, math.inf)
+    with pytest.raises(ValueError, match="cannot carry"):
+        cooling_redundancy_screen(load, [_stage()], header="ring")
+    stage = dict(_stage(), configuration={"n": 3})
+    result = cooling_redundancy_screen(load, [stage], header="ring")
+    assert result["subsystems"][0]["units_required"] == 3
+    assert result["concurrently_maintainable"] is False
+    assert result["single_points_of_failure"]
+
+
+def test_positive_load_always_needs_a_unit():
+    assert units_for_configuration(1e-12, 500, "N") == (1, 1, 1)
+
+
+@pytest.mark.parametrize("bad", [None, True, False, "1", math.nan, math.inf, 0, -1])
+def test_invalid_screen_numbers(bad):
+    for key in ("unit_capacity_kw", "mtbf_h", "mttr_h"):
+        with pytest.raises((TypeError, ValueError)):
+            cooling_redundancy_screen(1000, [dict(_stage(), **{key: bad})])
+    with pytest.raises((TypeError, ValueError)):
+        cooling_redundancy_screen(bad, [_stage()])
+    with pytest.raises((TypeError, ValueError)):
+        cooling_redundancy_screen(1000, [_stage()], "ring", bad, 1)
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", math.nan, math.inf, 0, -1, 1.5, 10**20])
+def test_invalid_unit_counts(bad):
+    for n, k in ((bad, 1), (3, bad)):
+        with pytest.raises((TypeError, ValueError)):
+            units_for_configuration(500, 500, {"n": n, "k": k})
+
+
+@pytest.mark.parametrize("bad", [None, True, False, "1", math.nan, math.inf, -0.1, 1.1])
+def test_invalid_unit_probability(bad):
+    with pytest.raises((TypeError, ValueError)):
+        koon_availability(3, 2, bad)
+
+
+def test_unrepresentable_results_refused():
+    with pytest.raises(ValueError):
+        cooling_redundancy_screen(1e308, [dict(_stage(), unit_capacity_kw=1e308)])
+    with pytest.raises(ValueError):
+        koon_failure_frequency(1, 1, 1e-320, 1e-320)
+    with pytest.raises(ValueError):
+        unit_availability(1e300, 1e-300)
+
+
+def test_rare_outages_do_not_round_to_zero_downtime():
+    # Assumed MTBF 999999 h, MTTR 1 h. At least 3 down in 2-of-4:
+    # Q = 4 * 0.999999 * 10^-18 + 10^-24.
+    stage = dict(_stage(999999, 1), configuration="N+2")
+    result = cooling_redundancy_screen(1000, [stage])
+    assert result["downtime_h_per_yr"] == pytest.approx(8760 * 3.999997e-18, rel=1e-12, abs=0)
+    assert any("rounds to one" in warning for warning in result["warnings"])
+
+
+def test_explicit_null_times_are_not_omitted_fields():
+    with pytest.raises((ValueError, TypeError)):
+        cooling_redundancy_screen(1000, [_stage(None, None)])
+
+
+def test_two_trains_and_ring_downtime():
+    # At p=10/11 each train needs both units. Either train suffices.
+    # Q_trains = (21/121)^2 and Q_header = (1/11)^2.
+    stage = dict(_stage(), configuration="2N")
+    result = cooling_redundancy_screen(1000, [stage], "ring", 100, 10)
+    assert result["header_availability"] == pytest.approx(120 / 121, abs=1e-15)
+    expected = (14641 - 441) / 14641 * 120 / 121
+    assert result["availability"] == pytest.approx(expected, abs=1e-15)
+    assert result["downtime_h_per_yr"] == pytest.approx(8760 * (1 - expected), abs=1e-11)
+
+
+@pytest.mark.parametrize("stages", ["stage", [None], [True], [123], {"name": "pumps"}])
+def test_subsystems_must_be_a_sequence_of_mappings(stages):
+    with pytest.raises(ValueError, match="subsystem"):
+        cooling_redundancy_screen(1000, stages)
+
+
+def test_large_finite_equal_mean_times():
+    # The mean cycle overflows binary64, but the probability is exactly 1/2.
+    assert unit_availability(1e308, 1e308) == 0.5
+
+
+def test_capacity_and_comparison_count_limit():
+    assert units_for_configuration(0.07, 0.01, "N") == (7, 7, 1)
+    assert units_for_configuration(1022, 1, "N+2") == (1024, 1022, 1)
+    with pytest.raises(ValueError, match="1024"):
+        units_for_configuration(1023, 1, "N+2")
