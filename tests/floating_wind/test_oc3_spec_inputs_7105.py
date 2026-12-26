@@ -1,11 +1,11 @@
-"""F45 and F46 (#7105 module report): the OC3 spar builder refuses inputs it cannot use.
+"""F46 and F47 (#7105 module report): the OC3 spar builder refuses inputs it cannot use.
 
 Before the fix, ``member_quadratic_damping`` multiplied whatever it was given. A NaN
 or infinite water density, drag coefficient, member diameter or joint elevation gave
 NaN or infinite damping; a negative density, coefficient or diameter gave negative
 (energy-adding) damping; ``True`` was read as a density of 1 t/m^3 or a Cd of 1; and
-a zero density gave zero damping (F45). ``_linear_terms`` passed a negative or NaN
-diagonal AddBLin entry, and a NaN yaw spring, into the hull spec (F46). The packaged
+a zero density gave zero damping (F46). ``_linear_terms`` passed a negative or NaN
+diagonal AddBLin entry, and a NaN yaw spring, into the hull spec (F47). The packaged
 OC3 inputs build as before.
 """
 
@@ -57,7 +57,7 @@ def test_member_diameter_is_finite_and_positive(sources, diameter):
 def test_member_joint_coordinates_are_finite(sources, z):
     _, data = copy.deepcopy(sources)
     data["hydrodynamics"]["member_joints"]["value"][0][3] = z
-    with pytest.raises(ValueError, match="member joint 1 coordinates must be finite numbers"):
+    with pytest.raises(ValueError, match="member joint 1 z must be a finite number"):
         member_quadratic_damping(data, 1.025)
 
 
@@ -94,7 +94,7 @@ def test_packaged_inputs_build_as_before(sources):
 
 @pytest.mark.parametrize("value", [NAN, -1.0e5])
 def test_iti_barge_builder_shares_the_linear_damping_refusal(value):
-    """F46 covers the ITI barge builder too: it takes AddBLin through the same _linear_terms."""
+    """F47 covers the ITI barge builder too: it takes AddBLin through the same _linear_terms."""
     from digitalmodel.floating_wind import iti_barge_orcaflex_spec as barge
 
     basis, data = copy.deepcopy(barge.load_sources())
@@ -108,3 +108,83 @@ def test_iti_barge_packaged_inputs_still_build():
 
     spec = barge.build_iti_barge_spec(*barge.load_sources())
     assert len(spec["fowt"]["hull"]["other_linear_damping"]) == 6
+
+
+@pytest.mark.parametrize("rho", [True, None, "1025", [], 10**400])
+def test_source_density_checked_before_unit_conversion(sources, rho):
+    basis, data = copy.deepcopy(sources)
+    basis["environment"]["water_density"]["value"] = rho
+    with pytest.raises(ValueError, match="water_density"):
+        build_oc3_spec(basis, data)
+
+
+@pytest.mark.parametrize("rho", [1e308, 10**400, math.ulp(0.0)])
+def test_density_cannot_overflow_or_erase_drag(sources, rho):
+    with pytest.raises(ValueError, match="water_density|damping"):
+        member_quadratic_damping(sources[1], rho)
+
+
+@pytest.mark.parametrize(("field", "index", "value"), [
+    ("member_property_sets", 1, 1e308),
+    ("member_joints", 3, -1e100),
+    ("member_joints", 3, 10**400),
+    ("member_joints", 3, -12.0),  # zero length
+    ("member_joints", 0, True),
+    ("member_joints", 0, 2),  # duplicate
+    ("members", 1, True),
+    ("members", 2, 99),
+])
+def test_invalid_member_geometry_cannot_produce_damping(sources, field, index, value):
+    _, data = copy.deepcopy(sources)
+    data["hydrodynamics"][field]["value"][0][index] = value
+    with pytest.raises(ValueError, match="member|damping"):
+        member_quadratic_damping(data, 1.025)
+
+
+@pytest.mark.parametrize("field", ["member_property_sets", "member_joints", "members"])
+def test_empty_member_table_is_not_zero_drag(sources, field):
+    _, data = copy.deepcopy(sources)
+    data["hydrodynamics"][field]["value"] = []
+    with pytest.raises(ValueError, match=field):
+        member_quadratic_damping(data, 1.025)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("SimplCd", 1e308), ("SimplCdMG", False), ("SimplAxCd", False),
+    ("SimplCdMG", NAN), ("SimplAxCd", -1),
+])
+def test_invalid_coefficients_even_when_drag_omitted(sources, field, value):
+    _, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["member_simple_coefficients"]["value"][field] = value
+    with pytest.raises(ValueError, match="Simpl|damping"):
+        member_quadratic_damping(data, 1.025, axial_drag="omit", marine_growth_depths=0)
+
+
+@pytest.mark.parametrize("depths", [False, NAN, -1, "0", [], 0.5])
+def test_growth_depth_count_must_be_a_nonnegative_integer(sources, depths):
+    with pytest.raises(ValueError, match="marine_growth_depths"):
+        member_quadratic_damping(sources[1], 1.025, marine_growth_depths=depths)
+
+
+@pytest.mark.parametrize("field", ["additional_linear_damping", "additional_linear_stiffness"])
+@pytest.mark.parametrize("fault", ["boolean", "extra", "short", "overflow"])
+def test_linear_matrix_is_six_by_six_with_numeric_entries(sources, field, fault):
+    basis, data = copy.deepcopy(sources)
+    matrix = data["hydrodynamics"][field]["value"]
+    if fault == "boolean":
+        matrix[0][1] = False
+    elif fault == "extra":
+        matrix[0].append(1.0)
+    elif fault == "short":
+        matrix.pop()
+    else:
+        matrix[5][5] = 10**400
+    with pytest.raises(ValueError, match="Add[BC]Lin"):
+        build_oc3_spec(basis, data)
+
+
+def test_positive_damping_cannot_disappear_in_unit_conversion(sources):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["additional_linear_damping"]["value"][0][0] = math.ulp(0.0)
+    with pytest.raises(ValueError, match="AddBLin"):
+        build_oc3_spec(basis, data)

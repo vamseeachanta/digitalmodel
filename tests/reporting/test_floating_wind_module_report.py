@@ -85,6 +85,9 @@ def assert_revision_b(data):
         assert deck[key] == pytest.approx(value, rel=5e-3), key
     assert data["f6_boolean_count"].startswith("ValidationError")
     assert data["f7_boolean_reduction"].startswith("ValidationError")
+    # Revision AD (#7324 after-merge read): NumPy booleans are refused too.
+    for key in ("f7_numpy_boolean_reduction", "f7_numpy_boolean_opex_fraction"):
+        assert data[key].startswith("ValidationError"), key
     assert_revision_c(data)
 
 
@@ -1017,8 +1020,60 @@ def test_report_records_revision_ab_platform_builder():
     assert "Revision AB records F44" in readme
 
 
-def test_report_records_revision_ac_oc3_member_drag():
-    """Revision AC: OC3 member drag against a closed-form hand integral (H31), F45 and F46."""
+def test_report_records_revision_ac_mass_basis_disposition():
+    """Revision AC: the F45 iea15_mass_basis sentence follows its own flags (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    mb = data["mass_basis_disposition"]
+    packaged = mb["packaged"]
+    assert packaged["deviation"] > 0.0
+    assert not packaged["draft_at_model_mass_within_tolerance"]
+    assert packaged["draft_at_published_mass_within_tolerance"]
+    assert "outside the 0.05 m draft tolerance" in packaged["disposition"]
+    equal = mb["f45_published_equal_to_model"]
+    assert equal["published_system_mass"] == packaged["system_mass"]
+    assert not equal["draft_at_published_mass_within_tolerance"]
+    assert "also outside it" in equal["disposition"]
+    above = mb["f45_published_one_percent_above_model"]
+    assert above["deviation"] < 0.0
+    assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AC"].startswith("Fixes F45")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AC</td>" in text
+    assert "F45, fixed (revision AC)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AC fixes F45" in readme
+
+
+def test_report_records_revision_ad_numpy_boolean_reliability():
+    """Revision AD: F7 completed, NumPy booleans refused (#7324 after-merge read)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for key, field in (("f7_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_opex_fraction", "failure_related_opex_fraction")):
+        assert data[key].startswith(
+            f"ValidationError: Value error, {field} must be a real scalar"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AD"].startswith("Completes F7")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AD</td>" in text
+    assert "Revision AD checks all three coefficients" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AD completes F7" in readme
+    assert "zero-dimensional numeric arrays" in by_letter["AD"]
+    # Packaged case per kW. Discount 25 years of escalating OPEX and flat energy.
+    annuity = (1 - 1.06**-25) / 0.06
+    opex_factor = (1 - (1.03 / 1.06)**25) / 0.03
+    for reduction, fraction in ((1.0, 0.93), (0.5, 1.0)):
+        cost = 7854 + 140 * (1 - reduction * fraction) * opex_factor + 250 / 1.06**25
+        energy = 4.38 * (1 + 0.033 * reduction / 0.967) * annuity
+        assert f"${cost / energy:.2f}/MWh" in text
+
+
+def test_report_records_revision_ae_oc3_member_drag():
+    """Revision AE: OC3 member drag against a closed-form hand integral (H31), F46 and F47."""
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     oc3 = data["oc3_spec"]
     # H31: 0.5 rho Cd int D dz and 0.5 rho Cd int D |z|^3 dz over the three members,
@@ -1029,17 +1084,20 @@ def test_report_records_revision_ac_oc3_member_drag():
     taper = 5.05 * (12.0**4 - 4.0**4) / 4.0 + 0.3625 * (12.0**5 - 4.0**5) / 5.0
     inertia = 9.4 * (120.0**4 - 12.0**4) / 4.0 + taper + 6.5 * 4.0**4 / 4.0
     assert oc3["water_density_te_m3"] == 1.025 and oc3["cd"] == 0.6
-    assert oc3["quadratic_damping"][0] == pytest.approx(k * area, rel=1e-12)
-    assert oc3["quadratic_damping"][4] == pytest.approx(k * inertia, rel=1e-12)
+    assert oc3["quadratic_damping"] == pytest.approx(
+        [k * area, k * area, 0.0, k * inertia, k * inertia, 0.0], rel=1e-12, abs=0.0)
     assert oc3["linear_damping"] == [100.0, 100.0, 130.0, 0.0, 0.0, 13000.0]
-    for key in ("f45_nan_density", "f45_negative_cd", "f45_zero_diameter", "f46_negative_damping"):
+    for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AC"
+    assert changes[-1]["revision"] == "AE"
     assert changes[-1]["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "<td>AC</td>" in text
-    assert "F45, fixed (revision AC)" in text and "F46, fixed (revision AC)" in text
+    assert "<td>AE</td>" in text
+    assert "F46, fixed (revision AE)" in text and "F47, fixed (revision AE)" in text
     assert "[H31]" in text
+    assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-1]["change"]
+    assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
-    assert "Revision AC adds the OC3 spar builder" in readme
+    assert "Revision AE adds the OC3 spar builder" in readme

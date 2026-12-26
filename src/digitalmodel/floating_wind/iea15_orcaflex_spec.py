@@ -40,6 +40,21 @@ def load_sources(folder: Path = FOLDER) -> tuple[dict, dict]:
     return basis, data
 
 
+def _finite(value: Any, name: str, *, lower: float | None = None, strict: bool = False) -> float:
+    """Return ``value`` as a float; refuse booleans, non-numbers and non-finite values,
+    and values below ``lower`` (or equal to it when ``strict``)."""
+    bound = "" if lower is None else f" {'>' if strict else '>='} {lower:g}"
+    try:
+        valid = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} is outside the finite float range") from exc
+    if not valid:
+        raise ValueError(f"{name} must be a finite number{bound}; got {value!r}")
+    if lower is not None and (value <= lower if strict else value < lower):
+        raise ValueError(f"{name} must be a finite number{bound}; got {value!r}")
+    return float(value)
+
+
 def _v(node: dict) -> Any:
     return node["value"]
 
@@ -132,7 +147,8 @@ def build_spec(basis: dict, data: dict, *, thrust_kN: float | None = None,
     mooring = basis["mooring"]
     turbine = data.get("turbine", {})
     hydro = data["hydrodynamics"]
-    rho = _v(env["water_density"]) / 1000.0
+    # Check the source before division can turn True into 0.001 t/m^3.
+    rho = _finite(_v(env["water_density"]), "water_density", lower=0.0, strict=True) / 1000.0
     g = ORCAFLEX_GRAVITY
     hst = _v(hydro["hydrostatic_stiffness_nondimensional"])
     block = [[rho * g * hst[i][j] for j in (2, 3, 4)] for i in (2, 3, 4)]

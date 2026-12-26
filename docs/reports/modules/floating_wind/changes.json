@@ -140,8 +140,18 @@
     "revision": "AB"
   },
   {
-    "change": "Adds the OC3 spar builder oc3_orcaflex_spec: the member drag damping against a closed-form hand integral (H31) and two fixed defects. F45: member_quadratic_damping gave NaN, infinite or negative damping for a NaN, infinite or negative water density, drag coefficient, diameter or joint elevation, and read True as 1. F46: _linear_terms passed a negative or NaN AddBLin diagonal and a NaN yaw spring into the hull spec. Each is now refused with ValueError; the packaged OC3 inputs build as before.",
+    "change": "Fixes F45 in iea15_mass_basis: the disposition sentence printed 'outside the 0.05 m draft tolerance', 'inside it', 'above' and 'sinks' whatever the computed heaves and mass deviation were. The words now follow the signs and the two tolerance flags; the packaged IEA 15 MW sentence is unchanged.",
     "date": "2026-12-26",
     "revision": "AC"
+  },
+  {
+    "change": "Completes F7. Revision B rejected Python booleans, but NumPy booleans still became 1.0. The reduction controls the failure rate. The OPEX fraction controls the share of cost affected by that reduction. ReliabilityScenario now checks all three coefficients on creation, assignment and use. It accepts zero-dimensional numeric arrays and refuses booleans, numeric text and non-scalar arrays.",
+    "date": "2026-12-26",
+    "revision": "AD"
+  },
+  {
+    "change": "Adds the OC3 spar builder oc3_orcaflex_spec and its member drag integral (H31). F46 covers invalid density, drag coefficients and member geometry. Joint elevations may be negative. F47 covers invalid AddBLin and AddCLin entries. The builders reject invalid inputs with ValueError and retain the packaged results.",
+    "date": "2026-12-26",
+    "revision": "AE"
   }
 ]

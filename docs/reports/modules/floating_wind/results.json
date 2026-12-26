@@ -254,7 +254,10 @@
   "f1_numpy_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got array(True, dtype=object)",
   "f1_numpy_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got True",
-  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "f7_all_opex_half_reduction": 159.92687000309053,
+  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
+  "f7_numpy_boolean_opex_fraction": "ValidationError: Value error, failure_related_opex_fraction must be a real scalar, got array(True)",
+  "f7_numpy_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
   "flexible_body": {
     "centre_m": [
       3.0,
@@ -669,6 +672,31 @@
       ]
     }
   },
+  "mass_basis_disposition": {
+    "f45_published_equal_to_model": {
+      "deviation": 0.0,
+      "disposition": "The model's system mass is 0.00 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.382 m, also outside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_published_mass_within_tolerance": false,
+      "published_system_mass": 20266852.231247578
+    },
+    "f45_published_one_percent_above_model": {
+      "deviation": -0.00990099009901002,
+      "disposition": "The model's system mass is 0.99 % below Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.822 m, also outside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_published_mass_within_tolerance": false,
+      "published_system_mass": 20469520.753560055
+    },
+    "packaged": {
+      "deviation": 0.008652378004657235,
+      "disposition": "The model's system mass is 0.87 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, inside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_model_mass_within_tolerance": false,
+      "draft_at_published_mass_within_tolerance": true,
+      "draft_tolerance": 0.05,
+      "published_system_mass": 20093000.0,
+      "still_water_heave": -0.381673004,
+      "still_water_heave_at_published_mass": -0.003986895,
+      "system_mass": 20266852.231247578
+    }
+  },
   "natural": {
     "f39_zero_iterations": "ValueError: iterations must be a positive integer, got 0",
     "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive (-3.30378)",
@@ -720,10 +748,10 @@
   },
   "oc3_spec": {
     "cd": 0.6,
-    "f45_nan_density": "ValueError: water_density_te_m3 must be a finite number > 0; got nan",
-    "f45_negative_cd": "ValueError: SimplCd must be a finite number >= 0; got -0.6",
-    "f45_zero_diameter": "ValueError: member property set 1 diameter must be a finite number > 0; got 0.0",
-    "f46_negative_damping": "ValueError: AddBLin[1,1] must be a finite number >= 0; got -100000.0",
+    "f46_nan_density": "ValueError: water_density_te_m3 must be a finite number > 0; got nan",
+    "f46_negative_cd": "ValueError: SimplCd must be a finite number >= 0; got -0.6",
+    "f46_zero_diameter": "ValueError: member property set 1 diameter must be a finite number > 0; got 0.0",
+    "f47_negative_damping": "ValueError: AddBLin[1,1] must be a finite number >= 0; got -100000.0",
     "linear_damping": [
       100.0,
       100.0,

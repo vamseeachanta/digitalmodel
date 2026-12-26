@@ -6,7 +6,10 @@ the public OrcaFlex example B01 "Drilling riser" (Orcina, OrcaFlex 11.5e),
 whose converted copy is held in ``docs/domains/orcaflex/examples/modular/B01/``.
 Every number equals the example value times its unit factor
 (``SOURCE_FIELDS``); a test reads the example back so the two cannot drift.
-The example uses OrcaFlex SI units: m, te, kN and kPa.
+The example uses OrcaFlex SI units: m, te, kN and kPa. The row's
+``source_environment`` also holds the Dean stream wave's
+``wave_stream_function_order`` (B01: 5), which ``base_case_spec`` carries as
+``environment.wave.stream_function_order``.
 
 ``effective_mass_per_length`` is a closed-form hand check of the riser's
 effective (apparent) mass per metre, steel plus internal mud less displaced
@@ -103,6 +106,8 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "source_environment.wave_period_s": (_ENV, ("Environment", "WaveTrains", 0, "WavePeriod"), 1.0),
     "source_environment.wave_direction_deg": (
         _ENV, ("Environment", "WaveTrains", 0, "WaveDirection"), 1.0),
+    "source_environment.wave_stream_function_order": (
+        _ENV, ("Environment", "WaveTrains", 0, "WaveStreamFunctionOrder"), 1.0),
     "source_environment.current_reference_speed_m_s": (_ENV, ("Environment", "RefCurrentSpeed"), 1.0),
     "source_environment.current_reference_direction_deg": (
         _ENV, ("Environment", "RefCurrentDirection"), 1.0),
@@ -234,6 +239,10 @@ def load_stackups(directory: str | Path = DATABASE_DIR, *,
         for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
             if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
                 raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")
+        env = row["source_environment"]
+        if "wave_stream_function_order" in env and env["wave_theory"] != "dean_stream":
+            raise CatalogueValidationError(
+                "a wave stream function order applies to a dean_stream wave only")
     return rows
 
 
@@ -360,7 +369,9 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
             "water_depth_m": row["water_depth_m"],
             "seawater_density_kg_per_m3": row["seawater_density_kg_m3"],
             "wave": {"type": env["wave_theory"], "height_m": env["wave_height_m"],
-                     "period_s": env["wave_period_s"], "heading_deg": env["wave_direction_deg"]},
+                     "period_s": env["wave_period_s"], "heading_deg": env["wave_direction_deg"],
+                     **({"stream_function_order": env["wave_stream_function_order"]}
+                        if "wave_stream_function_order" in env else {})},
             "current": {"reference_speed_m_per_s": env["current_reference_speed_m_s"],
                         "reference_direction_deg": env["current_reference_direction_deg"],
                         "profile_depth_m_factor_rotation_deg": [
