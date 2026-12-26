@@ -1266,6 +1266,7 @@ cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,irr_per_period
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,irr_annual,null,null,,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,rates_per_period.0,0.1,0.09999999999999942,-5.829e-15,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,rates_per_period.1,0.2,0.20000000000000018,8.327e-16,abs=1e-12 rel=1e-09,match,confirmed
+cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,rates_per_period.2,absent,absent,,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,payback_periods,1,1,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,payback_falls_below_zero_again_at,2,2,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,npv,0.18903591682420995,0.18903591682420995,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
@@ -1273,16 +1274,19 @@ cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,irr_per_per
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,irr_annual,null,null,,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,rates_per_period.0,0.1,0.09999999999999942,-5.829e-15,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,rates_per_period.1,0.2,0.20000000000000062,3.053e-15,abs=1e-12 rel=1e-09,match,confirmed
+cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,rates_per_period.2,absent,absent,,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,payback_periods,1,1,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,direct,payback_falls_below_zero_again_at,2,2,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,mcp,irr_per_period,null,null,,rel=1e-07,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,mcp,rates_per_period.0,-0.8702012474847411,-0.8702012474847411,-0.000e+00,rel=1e-07,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,mcp,rates_per_period.1,0.0886,0.08859833852775556,-1.875e-05,abs=5e-05,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,mcp,rates_per_period.2,0.7095595276861835,0.7095595276861837,3.129e-16,rel=1e-07,match,confirmed
+cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,mcp,rates_per_period.3,absent,absent,,rel=1e-07,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,direct,irr_per_period,null,null,,rel=1e-07,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,direct,rates_per_period.0,-0.8702012474847411,-0.8702012474847411,-0.000e+00,rel=1e-07,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,direct,rates_per_period.1,0.0886,0.08859833852775534,-1.875e-05,abs=5e-05,match,confirmed
 cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,direct,rates_per_period.2,0.7095595276861835,0.7095595276861841,9.388e-16,rel=1e-07,match,confirmed
+cash_flow_value,unusual_numpy_irr_two_nonnegative_roots,unusual,direct,rates_per_period.3,absent,absent,,rel=1e-07,match,confirmed
 cash_flow_value,typical_monthly_effective_rate,typical,mcp,discount_rate_per_period,0.009488792934583046,0.009488792934583046,0.000e+00,rel=1e-09,match,confirmed
 cash_flow_value,typical_monthly_effective_rate,typical,mcp,npv,16.23643906409393,16.236439064094327,2.451e-14,rel=1e-09,match,confirmed
 cash_flow_value,typical_monthly_effective_rate,typical,mcp,irr_per_period,0.012043456781418826,0.012043456781418937,9.218e-15,rel=1e-09,match,confirmed
@@ -1306,11 +1310,13 @@ cash_flow_value,limit_payback_cumulative_exactly_zero,limit,direct,payback_perio
 cash_flow_value,limit_payback_cumulative_exactly_zero,limit,direct,payback_years,2.0,2.0,0.000e+00,abs=1e-09 rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,mcp,npv,-0.008264462809917439,-0.008264462809917328,-1.343e-14,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,mcp,irr_per_period,0.0,0,,abs=1e-06,match,confirmed
+cash_flow_value,limit_double_root_one_rate,limit,mcp,rates_per_period.0,0.0,0,,abs=1e-06,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,mcp,rates_per_period.1,absent,absent,,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,mcp,payback_periods,1,1,0.000e+00,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,mcp,payback_falls_below_zero_again_at,null,null,,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,direct,npv,-0.008264462809917439,-0.008264462809917328,-1.343e-14,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,direct,irr_per_period,0.0,0.0,,abs=1e-06,match,confirmed
+cash_flow_value,limit_double_root_one_rate,limit,direct,rates_per_period.0,0.0,0.0,,abs=1e-06,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,direct,rates_per_period.1,absent,absent,,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,direct,payback_periods,1,1,0.000e+00,rel=1e-09,match,confirmed
 cash_flow_value,limit_double_root_one_rate,limit,direct,payback_falls_below_zero_again_at,null,null,,rel=1e-09,match,confirmed
@@ -1826,11 +1832,11 @@ decline_and_eur,typical_exponential_24_months_leap_year,typical,mcp,remaining_bb
 decline_and_eur,typical_exponential_24_months_leap_year,typical,mcp,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,typical_exponential_24_months_leap_year,typical,mcp,months_to_economic_limit,142,142,0.000e+00,rel=1e-09,match,confirmed
 decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,initial_rate_qi_bopd,2500.0,2500.0,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,nominal_decline_di_per_year,0.3,0.29999999999999993,-1.850e-16,rel=1e-09,match,confirmed
+decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,nominal_decline_di_per_year,0.3,0.2999999999999999,-3.701e-16,rel=1e-09,match,confirmed
 decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,r_squared,1.0,1.0,0.000e+00,abs=1e-09,match,confirmed
-decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,eur_bbl,3034100.3792631975,3034100.3792631924,-1.688e-15,rel=1e-09,match,confirmed
+decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,eur_bbl,3034100.3792631975,3034100.3792631933,-1.381e-15,rel=1e-09,match,confirmed
 decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,produced_in_history_bbl,1391272.6212705462,1391272.6212705462,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,remaining_bbl,1642827.7579926513,1642827.7579926464,-2.976e-15,rel=1e-09,match,confirmed
+decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,remaining_bbl,1642827.7579926513,1642827.757992647,-2.693e-15,rel=1e-09,match,confirmed
 decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,typical_exponential_24_months_leap_year,typical,direct,months_to_economic_limit,142,142,0.000e+00,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,mcp,initial_rate_qi_bopd,1200.0,1199.9999999999993,-5.684e-16,rel=1e-09,match,confirmed
@@ -1841,12 +1847,12 @@ decline_and_eur,typical_harmonic_36_months,typical,mcp,produced_in_history_bbl,6
 decline_and_eur,typical_harmonic_36_months,typical,mcp,remaining_bbl,1252942.5044378815,1252942.5044378801,-1.115e-15,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,mcp,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,mcp,months_to_economic_limit,591,591,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,typical_harmonic_36_months,typical,direct,initial_rate_qi_bopd,1200.0,1199.9999999999998,-1.895e-16,rel=1e-09,match,confirmed
-decline_and_eur,typical_harmonic_36_months,typical,direct,nominal_decline_di_per_year,0.9,0.8999999999999996,-4.934e-16,rel=1e-09,match,confirmed
+decline_and_eur,typical_harmonic_36_months,typical,direct,initial_rate_qi_bopd,1200.0,1200.0,0.000e+00,rel=1e-09,match,confirmed
+decline_and_eur,typical_harmonic_36_months,typical,direct,nominal_decline_di_per_year,0.9,0.8999999999999998,-2.467e-16,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,direct,r_squared,1.0,1.0,0.000e+00,abs=1e-09,match,confirmed
-decline_and_eur,typical_harmonic_36_months,typical,direct,eur_bbl,1903761.3392752432,1903761.3392752423,-4.892e-16,rel=1e-09,match,confirmed
+decline_and_eur,typical_harmonic_36_months,typical,direct,eur_bbl,1903761.3392752432,1903761.3392752418,-7.338e-16,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,direct,produced_in_history_bbl,650818.8348373618,650818.8348373618,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,typical_harmonic_36_months,typical,direct,remaining_bbl,1252942.5044378815,1252942.5044378804,-9.291e-16,rel=1e-09,match,confirmed
+decline_and_eur,typical_harmonic_36_months,typical,direct,remaining_bbl,1252942.5044378815,1252942.5044378801,-1.115e-15,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,direct,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_36_months,typical,direct,months_to_economic_limit,591,591,0.000e+00,rel=1e-09,match,confirmed
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,mcp,initial_rate_qi_bopd,1504.698347278143,1504.6983472781428,-1.511e-16,rel=1e-08,match,confirmed
@@ -1857,8 +1863,8 @@ decline_and_eur,typical_harmonic_least_squares_noisy,typical,mcp,produced_in_his
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,mcp,remaining_bbl,1326415.012676171,1326415.0126761703,-5.266e-16,rel=1e-08,match,confirmed
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,mcp,economic_limit_reached,True,True,,rel=1e-08,match,confirmed
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,mcp,months_to_economic_limit,186,186,0.000e+00,rel=1e-08,match,confirmed
-decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,initial_rate_qi_bopd,1504.698347278143,1504.6983472781428,-1.511e-16,rel=1e-08,match,confirmed
-decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,nominal_decline_di_per_year,0.8469498693601277,0.8469498693601273,-5.243e-16,rel=1e-08,match,confirmed
+decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,initial_rate_qi_bopd,1504.698347278143,1504.698347278143,0.000e+00,rel=1e-08,match,confirmed
+decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,nominal_decline_di_per_year,0.8469498693601277,0.8469498693601274,-3.933e-16,rel=1e-08,match,confirmed
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,r_squared,0.9990273253046265,0.9990273253046265,0.000e+00,rel=1e-08,match,confirmed
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,eur_bbl,1784030.012676171,1784030.0126761708,-1.305e-16,rel=1e-08,match,confirmed
 decline_and_eur,typical_harmonic_least_squares_noisy,typical,direct,produced_in_history_bbl,457615.0,457615.0,0.000e+00,rel=1e-08,match,confirmed
@@ -1874,11 +1880,11 @@ decline_and_eur,limit_forecast_cap_before_economic_limit,limit,mcp,remaining_bbl
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,mcp,economic_limit_reached,False,False,,rel=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,mcp,months_to_economic_limit,null,null,,rel=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,initial_rate_qi_bopd,800.0,800.0,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,nominal_decline_di_per_year,0.2,0.19999999999999984,-8.327e-16,rel=1e-09,match,confirmed
+decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,nominal_decline_di_per_year,0.2,0.1999999999999998,-1.110e-15,rel=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,r_squared,1.0,1.0,0.000e+00,abs=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,eur_bbl,417253.4004314126,417253.40043141274,2.790e-16,rel=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,produced_in_history_bbl,183540.5944451072,183540.5944451072,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,remaining_bbl,233712.80598630538,233712.8059863055,4.981e-16,rel=1e-09,match,confirmed
+decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,remaining_bbl,233712.80598630538,233712.80598630555,7.472e-16,rel=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,economic_limit_reached,False,False,,rel=1e-09,match,confirmed
 decline_and_eur,limit_forecast_cap_before_economic_limit,limit,direct,months_to_economic_limit,null,null,,rel=1e-09,match,confirmed
 decline_and_eur,limit_history_already_below_economic_limit,limit,mcp,initial_rate_qi_bopd,300.0,299.99999999999994,-1.895e-16,abs=1e-09 rel=1e-09,match,confirmed
@@ -1922,16 +1928,16 @@ decline_and_eur,unusual_shut_in_month_left_out,unusual,mcp,eur_bbl,828973.552017
 decline_and_eur,unusual_shut_in_month_left_out,unusual,mcp,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,unusual_shut_in_month_left_out,unusual,mcp,months_to_economic_limit,96,96,0.000e+00,rel=1e-09,match,confirmed
 decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,initial_rate_qi_bopd,950.0,950.0,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,nominal_decline_di_per_year,0.4,0.39999999999999997,-1.388e-16,rel=1e-09,match,confirmed
+decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,nominal_decline_di_per_year,0.4,0.3999999999999999,-2.776e-16,rel=1e-09,match,confirmed
 decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,r_squared,1.0,1.0,0.000e+00,abs=1e-09,match,confirmed
 decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,produced_in_history_bbl,180956.5589373636,180956.5589373636,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,remaining_bbl,648016.9930797387,648016.9930797386,-1.796e-16,rel=1e-09,match,confirmed
-decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,eur_bbl,828973.5520171023,828973.5520171021,-1.404e-16,rel=1e-09,match,confirmed
+decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,remaining_bbl,648016.9930797387,648016.9930797387,0.000e+00,rel=1e-09,match,confirmed
+decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,eur_bbl,828973.5520171023,828973.5520171023,0.000e+00,rel=1e-09,match,confirmed
 decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,unusual_shut_in_month_left_out,unusual,direct,months_to_economic_limit,96,96,0.000e+00,rel=1e-09,match,confirmed
 decline_and_eur,unusual_five_positive_months_refused,unusual,mcp,refusal,refused: at least 6 months must have a rate above zero,Input refused. at least 6 months must have a rate above zero. Correct the inputs named above and call again.,,,refused,confirmed
 decline_and_eur,unusual_five_positive_months_refused,unusual,direct,initial_rate_qi_bopd,640.0,639.9999999999998,-3.553e-16,rel=1e-09,match,confirmed
-decline_and_eur,unusual_five_positive_months_refused,unusual,direct,nominal_decline_di_per_year,1.5,1.4999999999999982,-1.184e-15,rel=1e-09,match,confirmed
+decline_and_eur,unusual_five_positive_months_refused,unusual,direct,nominal_decline_di_per_year,1.5,1.4999999999999984,-1.036e-15,rel=1e-09,match,confirmed
 decline_and_eur,unusual_flat_history_refused,unusual,mcp,refusal,"refused: the rates are constant, so there is no decline to fit","Input refused. the rates are constant, so there is no decline to fit. Correct the inputs named above and call again.",,,refused,confirmed
 decline_and_eur,unusual_flat_history_refused,unusual,direct,initial_rate_qi_bopd,500.0,500.0,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
 decline_and_eur,unusual_flat_history_refused,unusual,direct,nominal_decline_di_per_year,0.0,0.0,,abs=1e-12 rel=1e-09,match,confirmed
@@ -1941,11 +1947,11 @@ decline_and_eur,unusual_rising_rates_refused,unusual,direct,raises,"ValueError: 
 decline_and_eur,unusual_hyperbolic_not_offered_refused,unusual,mcp,refusal,"refused: model: must be one of ""exponential"", ""harmonic""","Input refused. model: must be one of ""exponential"", ""harmonic"", received ""hyperbolic"". Use one of these values.",,,refused,confirmed
 decline_and_eur,unusual_nan_rate_direct,unusual,direct,raises,ValueError: Fit requires finite rates,ValueError: Fit requires finite rates; NaN or inf is not a shut-in,,,raised,confirmed
 decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,initial_rate_qi_bopd,2500.0,2500.0,0.000e+00,rel=1e-09,match,confirmed
-decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,nominal_decline_di_per_year,0.3,0.29999999999999993,-1.850e-16,rel=1e-09,match,confirmed
+decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,nominal_decline_di_per_year,0.3,0.2999999999999999,-3.701e-16,rel=1e-09,match,confirmed
 decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,r_squared,1.0,1.0,0.000e+00,abs=1e-09,match,confirmed
-decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,eur_bbl,3034100.3792631975,3034100.379263193,-1.535e-15,rel=1e-09,match,confirmed
+decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,eur_bbl,3034100.3792631975,3034100.3792631933,-1.381e-15,rel=1e-09,match,confirmed
 decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,produced_in_history_bbl,1391272.6212705462,1391272.6212705465,1.674e-16,rel=1e-09,match,confirmed
-decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,remaining_bbl,1642827.7579926513,1642827.7579926464,-2.976e-15,rel=1e-09,match,confirmed
+decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,remaining_bbl,1642827.7579926513,1642827.757992647,-2.693e-15,rel=1e-09,match,confirmed
 decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,economic_limit_reached,True,True,,rel=1e-09,match,confirmed
 decline_and_eur,unusual_numpy_inputs_direct,unusual,direct,months_to_economic_limit,142,142,0.000e+00,rel=1e-09,match,confirmed
 wind_lcoe,published_nrel_land_based,typical,mcp,lcoe_usd_per_mwh,42,41.64717348927876,-8.401e-03,abs=0.5,match,assumed

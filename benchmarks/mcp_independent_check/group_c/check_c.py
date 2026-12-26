@@ -209,7 +209,7 @@ def lookup(obj, path):
     for key in path.split("."):
         if isinstance(obj, list) and key.isdigit() and int(key) < len(obj):
             obj = obj[int(key)]
-        elif isinstance(obj, dict) and key in obj:
+        elif isinstance(obj, dict) and not key.isdigit() and key in obj:
             obj = obj[key]
         else:
             return ABSENT

@@ -6,7 +6,7 @@ checked against values worked out without the tool.
 **165 of 167 cases pass on 11 tools, with 0 unchecked.** All 143 live cases matched the capture
 from 23 December 2026 (service revision `c6f946f9`). The ported functions passed 151 of 153 direct
 checks. Both failures involve NumPy integers in the pinned economics package.
-[Results by field](results.csv) contains 1,987 records.
+[Results by field](results.csv) contains 1,993 records.
 
 | Tool | Cases | Live (mcp) | Ported function (direct) | Schema only | Assumed |
 |---|---:|---:|---:|---:|---:|
@@ -78,13 +78,19 @@ check of the tool's stated units and defaults against the function signature.
 
 ## Independent arithmetic check
 
-The recalculation covered 1,566 numeric rows. Cross-checks used OpenPile (`utils/misc.py`)
+The recalculation covered 1,568 numeric rows. Cross-checks used OpenPile (`utils/misc.py`)
 for clay shaft friction and unit tip resistance, geofound (`capacity_brinch_hansen_1970`) for
 bearing factors and deep embedment, CRAN pipenostics (`dnvpf`) for pressure, py_fatigue
 (`calc_pm`) for damage, NumPy Financial 1.0.0 for NPV and IRR, Python's inclusive quantiles
 for deciles, CRAN aRpsDCA for rate laws and NREL SSC (`cmod_lcoefcr.cpp`) for fixed-charge LCOE.
 At 2° the calculated Nγ is 0.0103013, which rounds to 0.01. The four-year IRR is −2.12448%,
 which rounds to −2.1%.
+
+For cash flows of −1, 2 and −1, the discounted sum is −(1 − x)² with x = 1/(1 + i).
+The repeated root gives exactly one rate of 0%. Both channels check the first rate and
+the absence of a second. The two- and three-root cases also check for extra rates.
+For corrosion, `dnvpf` confirms the pressure equation but excludes d/t = 0.85.
+The equality case checks the inclusive limit used by the captured service and the port.
 
 Case status records the original sourcing. Independent confirmation of the licensed clauses,
 pile plugging, the full mudmat correction set, anode geometry and constants, S-N tables,

@@ -296,8 +296,25 @@ def test_small_angle_bearing_factor_cannot_be_zero():
         assert next(row[-1] for row in rows if row[0] == "bearing_factors.ngamma") == verdict
 
 
-@pytest.mark.parametrize("rates", [None, [], {}, False, "absent"])
+@pytest.mark.parametrize("rates", [None, [], {}, False, "absent", {"0": 0.28095}])
 def test_missing_second_rate_requires_a_list_with_one_root(rates):
     case = _case("cash_flow_value", "published_numpy_irr_28_percent")
     item = {"result": {"irr_per_period": 0.28095, "rates_per_period": rates}}
     assert RUNNER.case_state(RUNNER.mcp_rows(case, item)) == "fail"
+
+
+@pytest.mark.parametrize("case_id, rates", [
+    ("limit_double_root_one_rate", []),
+    ("limit_double_root_one_rate", [0.01]),
+    ("nonlinear_two_positive_roots_no_irr", [0.1, 0.2, 0.3]),
+    ("unusual_numpy_irr_two_nonnegative_roots", [-0.8702012475, 0.0885983385, 0.7095595277, 1]),
+])
+def test_irr_root_list_must_be_complete_on_both_channels(case_id, rates):
+    tool = "cash_flow_value"
+    case = _case(tool, case_id)
+    capture = json.loads((GROUP_C / "capture" / f"{tool}.json").read_text(encoding="utf-8"))
+    original = capture["replies"][case_id]["result"]
+    for result, expected_state in [(original, "pass"), (dict(original, rates_per_period=rates), "fail")]:
+        module = SimpleNamespace(direct=lambda _, r=result: r, DIRECT_FIELDS=MODULES[tool].DIRECT_FIELDS)
+        assert RUNNER.case_state(RUNNER.mcp_rows(case, {"result": result})) == expected_state
+        assert RUNNER.case_state(RUNNER.direct_rows(module, case)) == expected_state

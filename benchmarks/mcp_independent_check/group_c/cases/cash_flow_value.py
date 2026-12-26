@@ -37,6 +37,7 @@ DIRECT_FIELDS = {
     "rates_per_period.0",
     "rates_per_period.1",
     "rates_per_period.2",
+    "rates_per_period.3",
 }
 
 
@@ -76,6 +77,7 @@ UNITS = {
     "rates_per_period.0": "fraction per period",
     "rates_per_period.1": "fraction per period",
     "rates_per_period.2": "fraction per period",
+    "rates_per_period.3": "fraction per period",
     "payback_status": "-",
     "payback_periods": "periods",
     "payback_years": "years",
@@ -197,6 +199,7 @@ CASES = [
             "irr_annual": None,
             "rates_per_period.0": 0.1,
             "rates_per_period.1": 0.2,
+            "rates_per_period.2": "absent",
             "payback_periods": 1,
             "payback_falls_below_zero_again_at": 2,
         },
@@ -217,6 +220,7 @@ CASES = [
             "rates_per_period.0": root([-5, 10.5, 1, -8, 1], -0.95, -0.5),
             "rates_per_period.1": 0.0886,
             "rates_per_period.2": root([-5, 10.5, 1, -8, 1], 0.5, 1.0),
+            "rates_per_period.3": "absent",
         },
         tol={"rel": 1e-7},
         field_tol={"rates_per_period.1": {"abs": 5e-5}},
@@ -271,6 +275,7 @@ CASES = [
         expected={
             "npv": -1 + 2 / 1.1 - 1 / 1.21,
             "irr_per_period": 0.0,
+            "rates_per_period.0": 0.0,
             "rates_per_period.1": "absent",
             "payback_periods": 1,
             "payback_falls_below_zero_again_at": None,
