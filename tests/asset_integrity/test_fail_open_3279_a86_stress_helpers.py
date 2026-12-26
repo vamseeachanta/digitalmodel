@@ -3,10 +3,11 @@ a supplied moment, axial or torsional stress with zero.
 
 The helpers in ``OtherMethodsTobeIncorporated`` do not include those stress
 components. A non-zero supplied value is refused instead of being replaced by
-zero; an absent or zero value keeps the earlier result.
+zero. The minimum wall must satisfy its own hoop-stress limit.
 """
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -39,7 +40,7 @@ def test_a86_supplied_moment_or_axial_stress_is_refused(helper, component):
         helper(_data(**{component: 100}))
 
 
-@pytest.mark.parametrize("helper", EQUIVALENT)
+@pytest.mark.parametrize("helper", ALL)
 def test_a86_supplied_torsional_stress_is_refused(helper):
     with pytest.raises(NotImplementedError, match="Stress_Torsion"):
         helper(_data(Stress_Torsion=100))
@@ -73,8 +74,8 @@ def test_a86_equivalent_values_unchanged_without_components(helper):
 
 
 @pytest.mark.parametrize("helper", ALL)
-def test_a86_d_over_t_exactly_30_takes_the_d_over_t_30_branch(helper):
-    # D = 30 * t sits on the limit and takes the D/t >= 30 branch, although
+def test_a86_nominal_d_over_t_roundoff_does_not_shorten_the_wall(helper):
+    # The required wall is thin even though the nominal ratio rounds down:
     # 30 * 0.03 / 0.03 is 29.999999999999996 in floating point.
     out = helper(_data(D=30 * 0.03, t=0.03, Pi=np.int32(1)))
     key = [k for k in out if k.startswith("MinimumWallThickness")][0]
@@ -128,3 +129,62 @@ def test_a86_zero_hoop_allowance_is_refused(helper):
     with pytest.raises(ValueError, match="hoop"):
         helper(data)
     assert data == original
+
+
+@pytest.mark.parametrize("helper", ALL)
+def test_a86_nonzero_component_below_float_range_is_refused(helper):
+    data = _data(Stress_Moment=Decimal("1e-400"))
+    with pytest.raises(NotImplementedError, match="Stress_Moment"):
+        helper(data)
+    assert data["Stress_Moment"] == Decimal("1e-400")
+
+
+@pytest.mark.parametrize("helper", ALL)
+@pytest.mark.parametrize("overrides", [
+    {"Condition": np.array(["Restrained"])},
+    {"F": 1.01}, {"WeldFactor": 1.01}, {"T": 1.01},
+    {"t": 50}, {"t": 51}, {"Po": 2}, {"Pi": 400},
+    {"Alpha": 1e308, "T1": 1}, {"Pi": 5e-324},
+    {"S": 5e-324, "Alpha": 0.01, "T1": 1, "Pi": 0.1},
+])
+def test_a86_invalid_domain_or_result_leaves_input_unchanged(helper, overrides):
+    data = _data(**overrides)
+    original = dict(data)
+    with pytest.raises(ValueError):
+        helper(data)
+    assert data == original
+
+
+@pytest.mark.parametrize("helper", ALL)
+def test_a86_equal_pressures_need_no_pressure_wall(helper):
+    out = helper(_data(Po=1))
+    assert next(v for k, v in out.items() if k.startswith("MinimumWall")) == 0
+
+
+@pytest.mark.parametrize("helper", EQUIVALENT)
+def test_a86_large_equivalent_stress_keeps_the_legacy_solution(helper):
+    # Scale every pressure and stress in the audit probe by 1e200.
+    # The wall stays sqrt(2) * (1 - 0.3**2) in the same length units.
+    out = helper(_data(S=1e202, Pi=1e200))
+    assert out["MinimumWallThickness_Equivalent"] == pytest.approx(1.2869343417595165)
+
+
+@pytest.mark.parametrize("helper", LONGITUDINAL)
+@pytest.mark.parametrize("pressure, nominal, expected", [
+    (10, 4, 3.0), (20, 1, 300 / 53),
+])
+def test_a86_wall_meets_its_own_hoop_limit(helper, pressure, nominal, expected):
+    # Modified Barlow (#5376), D=100, H=50/0.3. At P=10 the thin
+    # solution is 3.000. At P=20 the thick solution is 2000/(2H+20).
+    out = helper(_data(t=nominal, Pi=pressure))
+    wall = out["MinimumWallThickness_Longitudinal"]
+    assert wall == pytest.approx(expected)
+    diameter = 100 if 100 / wall >= 30 else 100 - wall
+    assert pressure * diameter / (2 * wall) == pytest.approx(50 / 0.3)
+
+
+@pytest.mark.parametrize("helper", LONGITUDINAL)
+def test_a86_required_wall_on_transition_is_thin(helper):
+    # H=45/0.3=150, P=10, D=30. The thin wall is exactly 1.000.
+    out = helper(_data(S=90, D=30, t=2, Pi=10))
+    assert out["MinimumWallThickness_Longitudinal"] == pytest.approx(1.0)

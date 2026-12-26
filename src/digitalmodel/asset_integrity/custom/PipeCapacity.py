@@ -11,7 +11,10 @@ from digitalmodel.structural.pipe_capacity.api_std_2rd import (
     APIStd2RDCollapseInverse,
     resolve_pressure_value,
 )
-from digitalmodel.structural.pipe_capacity.burst_regime import required_wall_in_its_regime
+from digitalmodel.structural.pipe_capacity.burst_regime import (
+    barlow_required_wall,
+    required_wall_in_its_regime,
+)
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
 from digitalmodel.common import validate
 from digitalmodel.units import Q_
@@ -524,54 +527,61 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         return minimum_thickness
 
 
-_POSITIVE_STRESS_INPUTS = ('D', 't', 'S', 'F', 'WeldFactor', 'T', 'E')
+def _restrained_stress_inputs(data):
+    """Check the legacy restrained-pipe inputs (#3279 A86) before any write.
 
-
-def _restrained_stress_inputs(data, omitted_components):
-    """Checked inputs of the legacy restrained-pipe stress helpers (#3279 A86).
-
-    Accepted domain: Condition is "Restrained"; D, t, S, F, WeldFactor, T and
-    E are finite and positive; Alpha, Pi and Po are finite and nonnegative;
-    T1 and T2 are finite; Poissionsratio is in (0, 0.5]. Each component in
-    ``omitted_components`` is not part of these helpers: it may be absent or
-    exactly zero, and any other value is refused rather than replaced by zero.
+    Use consistent length, stress and temperature units. The wall must leave
+    a bore, pressure loading must be internal or balanced, and the design,
+    weld and temperature factors must be in (0, 1]. Only absent or exactly
+    zero moment, axial and torsional stresses are supported. E and S are
+    positive, Alpha and both pressures nonnegative, Poissionsratio in
+    (0, 0.5]. Positive T1 - T2 gives compressive thermal stress.
     """
-    if data['Condition'] != "Restrained":
+    if not isinstance(data['Condition'], str) or data['Condition'] != "Restrained":
         raise ValueError(
             f"Condition must be 'Restrained', got {data['Condition']!r}")
-    for name in omitted_components:
-        if name in data and validate.finite(name, data[name]) != 0:
-            raise NotImplementedError(
-                f"{name} is not included in this helper; a supplied "
-                f"{data[name]!r} would be replaced by zero")
+    for name in ('Stress_Moment', 'Stress_Axial', 'Stress_Torsion'):
+        if name in data:
+            validate.finite(name, data[name])
+            # A nonzero Decimal or extended scalar may round to float zero.
+            if data[name] != 0:
+                raise NotImplementedError(f"{name} is not included in this helper")
+
     values = {name: validate.positive(name, data[name])
-              for name in _POSITIVE_STRESS_INPUTS}
+              for name in ('D', 't', 'S', 'E')}
+    if values['t'] >= values['D'] / 2:
+        raise ValueError("t must be below D/2")
+    for name in ('F', 'WeldFactor', 'T'):
+        values[name] = validate.in_range(name, data[name], 0, 1, low_inclusive=False)
     values.update({name: validate.non_negative(name, data[name])
                    for name in ('Alpha', 'Pi', 'Po')})
+    if values['Pi'] < values['Po']:
+        raise ValueError("Pi must be at least Po for an internal pressure wall")
     values.update({name: validate.finite(name, data[name])
                    for name in ('T1', 'T2')})
     values['Poissionsratio'] = validate.in_range(
         'Poissionsratio', data['Poissionsratio'], 0, 0.5, low_inclusive=False)
+    values['limit'] = validate.positive(
+        "factored stress", values['S'] * values['F'] * values['WeldFactor'] * values['T'])
     return values
 
 
 def _restrained_minimum_wall(v, stress_hoop):
-    """Minimum wall for a hoop-stress allowance; D/t == 30 counts as 30."""
-    if not stress_hoop > 0:
-        raise ValueError(
-            f"no positive hoop stress allowance is left, got {stress_hoop!r}")
+    """Use the required wall's own D/t regime, including the jump at 30 (#5376)."""
+    hoop = validate.positive("hoop stress allowance", stress_hoop)
     pressure = v['Pi'] - v['Po']
-    ratio = v['D'] / v['t']
-    if ratio >= 30 or math.isclose(ratio, 30, rel_tol=1e-9):
-        return pressure * v['D'] / (2 * stress_hoop)
-    return pressure * v['D'] / (2 * stress_hoop + pressure)
+    if pressure == 0:
+        return 0.0
+    # Scale both stresses by the allowance to avoid overflowing 2 * hoop.
+    ratio = validate.positive("pressure / hoop stress", pressure / hoop)
+    wall = barlow_required_wall(v['D'], 1.0, 30, ratio)
+    return validate.positive("minimum wall", wall)
 
 
 def _restrained_longitudinal(data):
-    v = _restrained_stress_inputs(data, ('Stress_Moment', 'Stress_Axial'))
+    v = _restrained_stress_inputs(data)
     stress_elongation = -v['E'] * v['Alpha'] * (v['T1'] - v['T2'])
-    stress_longitudinal = v['S'] * v['F'] * v['WeldFactor'] * v['T']
-    # Moment and axial stresses are not included; only zero is accepted.
+    stress_longitudinal = v['limit']
     stress_hoop = (stress_longitudinal - stress_elongation) / v['Poissionsratio']
     data.update({
         "MinimumWallThickness_Longitudinal": _restrained_minimum_wall(v, stress_hoop),
@@ -582,13 +592,12 @@ def _restrained_longitudinal(data):
 
 
 def _restrained_equivalent(data):
-    v = _restrained_stress_inputs(
-        data, ('Stress_Moment', 'Stress_Axial', 'Stress_Torsion'))
+    v = _restrained_stress_inputs(data)
     stress_elongation = -v['E'] * v['Alpha'] * (v['T1'] - v['T2'])
-    stress_equivalent = v['S'] * v['F'] * v['WeldFactor'] * v['T']
+    stress_equivalent = v['limit']
     nu = v['Poissionsratio']
-    # Moment, axial and torsional stresses are not included; only zero is accepted.
-    stress_hoop = ((-1 * math.sqrt(stress_equivalent**2 / 2) / (nu - 1))
+    # Legacy expression. Avoid squaring a large equivalent stress.
+    stress_hoop = (stress_equivalent * math.sqrt(0.5) / (1 - nu)
                    - stress_elongation) / (1 + nu)
     data.update({
         "MinimumWallThickness_Equivalent": _restrained_minimum_wall(v, stress_hoop),
