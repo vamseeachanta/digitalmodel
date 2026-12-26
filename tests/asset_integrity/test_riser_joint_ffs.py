@@ -1,7 +1,7 @@
 """Drilling-riser joint FFS — envelopes, collapse depth, placement, rollup (#1292).
 
 Physics legs are compositions of golden-tested engines; these tests pin the
-composition behavior and run the real-inspection fixtures end to end.
+composition behavior and run the synthetic riser-inspection fixtures end to end.
 """
 
 import math
@@ -28,7 +28,7 @@ from digitalmodel.asset_integrity.riser_joint_ffs import (
     place_joint,
 )
 
-DATA = Path(__file__).parent / "test_data" / "real_inspection"
+DATA = Path(__file__).parent / "test_data" / "synthetic_riser_inspection"
 
 # Nominal geometry of the inspected section.
 OD, WT, GRADE, P_DESIGN = 21.25, 0.875, "X80", 500.0
@@ -167,7 +167,7 @@ def test_collapse_pressure_interaction_hand_value():
 
 def test_acceptable_depth_monotone_in_wall():
     d_nominal = acceptable_water_depth_ft(OD, WT, GRADE)
-    d_corroded = acceptable_water_depth_ft(OD, 15.02 / 25.4, GRADE)
+    d_corroded = acceptable_water_depth_ft(OD, 15.38 / 25.4, GRADE)
     assert d_corroded < d_nominal
     # fully-evacuated criterion qualifies the nominal wall to ~5,900 ft; a
     # mud-filled basis (lower differential head) reaches farther
@@ -180,7 +180,7 @@ def test_acceptable_depth_monotone_in_wall():
 
 
 # ---------------------------------------------------------------------------
-# Placement + fleet rollup on the real register
+# Placement + fleet rollup on the synthetic register
 # ---------------------------------------------------------------------------
 def _register():
     return pd.read_csv(DATA / "gml_results_register.csv")
@@ -191,14 +191,14 @@ def test_place_severe_vs_mild_joint():
     main = reg[reg["component"] == "Line A"].groupby("joint_id")["min_life_years"].min()
     kw = dict(od_in=OD, grade=GRADE, campaign_water_depth_ft=5_000.0,
               campaign_years=3.0)
-    severe = place_joint("J01", main["J01"], 15.02 / 25.4, **kw)
+    severe = place_joint("J01", main["J01"], 15.38 / 25.4, **kw)
     mild = place_joint("J03", main["J03"], 21.0 / 25.4, **kw)
     # severe joint: life fits only mid, but its thinnest wall is not
     # collapse-qualified even at 50% campaign depth -> repair
     assert severe.eligible_zones == []
     assert severe.verdict == "REPAIR"
     assert "50% campaign depth" in severe.reason
-    # mild joint (31.5 yr) qualifies everywhere including high-fatigue bands
+    # mild joint (about 29 yr) qualifies everywhere including high-fatigue bands
     assert mild.verdict == "ACCEPT"
     assert mild.eligible_zones == ["bottom", "mid", "top"]
 
@@ -211,7 +211,7 @@ def test_degraded_joint_restricted_to_mid_string():
     assert p.eligible_zones == ["mid"]  # low-fatigue band only
 
 
-def test_fleet_rollup_on_real_register():
+def test_fleet_rollup_on_synthetic_register():
     roll = fleet_rollup(_register(), component="Line A",
                         campaign_years=3.0, n_campaigns=4)
     assert roll["n_joints"] == 26
@@ -222,5 +222,6 @@ def test_fleet_rollup_on_real_register():
     assert fits == sorted(fits, reverse=True)
     assert all(x["fit_joints"] + x["repair_joints"] == 26 for x in c)
     assert all(x["high_fatigue_qualified"] <= x["fit_joints"] for x in c)
-    # the register has repairs by campaign 1 (worst joint: 3.46 yr < 3x margin)
+    # campaign 1 has no repairs, but not every joint keeps the high-fatigue margin
+    # (13 of 26 qualify)
     assert c[0]["high_fatigue_qualified"] < 26

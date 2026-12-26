@@ -173,7 +173,7 @@ def test_operability_monitor_missing_values_read_not_evaluated():
 # --- riser-joint acceptance explorer -----------------------------------------
 def _riser_html(mutate=None):
     build = _load(RISER)
-    page = (REPO / "docs/api/ffs/riser-joint-acceptance-explorer.html").read_text(encoding="utf-8")
+    page = build.render()  # no explorer page is committed since 25 Dec 2026
     data = json.loads(re.search(r"const DATA = (.*?);\n", page).group(1))
     if mutate:
         mutate(data)
@@ -204,8 +204,8 @@ def test_riser_joint_panel_without_reason_or_zone_and_wall_digits():
     shown = _verdict(_riser_html(no_reason))
     assert "eligible zones: none" in shown  # main: "eligible zones: —"
     assert "—" not in shown
-    assert "measured min wall 15.020 mm" in shown  # register rule 7; main: 15.02 mm
-    assert "<td>3.46 yr</td>" in shown and "2,132.1 ft" in shown
+    assert "measured min wall 15.380 mm" in shown  # register rule 7: three decimals
+    assert "<td>4.32 yr</td>" in shown and "2,278.7 ft" in shown
 
 
 @needs_node

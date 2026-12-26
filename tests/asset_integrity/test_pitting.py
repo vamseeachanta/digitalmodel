@@ -13,8 +13,8 @@ Validation labelling (repo convention, see test_ffs_published_examples.py):
 * Synthetic-grid tests are derivation-anchored: every asserted number follows
   from the documented closed forms (pit counting, thickness averages, the
   Part 5 Level 2 RSF/Folias equations already validated elsewhere).
-* Real-fixture tests are REGRESSION-ANCHOR: they lock the current output of
-  this implementation on the anonymized real UT scan to catch silent drift.
+* Riser-scan fixture tests are REGRESSION-ANCHOR: they lock the current output of
+  this implementation on the seeded synthetic riser UT scan to catch silent drift.
   They are NOT claims of agreement with an external authority.
 """
 
@@ -37,8 +37,8 @@ from digitalmodel.asset_integrity.assessment.pitting import (
     screen_pitting_level1,
 )
 
-DATA = Path(__file__).parent / "test_data" / "real_inspection"
-REAL_GRID = DATA / "ut_grid_scan-a_window_fullres.csv"
+DATA = Path(__file__).parent / "test_data" / "synthetic_riser_inspection"
+SCAN_GRID = DATA / "ut_grid_scan-a_window_fullres.csv"
 
 NOMINAL = 0.500  # inches, synthetic grids
 
@@ -365,48 +365,48 @@ class TestCoordinatorPitting:
 
 
 # ===========================================================================
-# Real anonymized inspection fixture (REGRESSION-ANCHOR — locks the current
-# implementation's output on a real pit-morphology scan; not an external
-# validation)
+# Synthetic riser-scan fixture (REGRESSION-ANCHOR: locks the current
+# implementation's output on a seeded synthetic pit-field scan written by
+# scripts/ffs/generate_synthetic_riser_scans.py; not an external validation)
 # ===========================================================================
 
 
-NOMINAL_OD_REAL = 21.25
-NOMINAL_WT_REAL = 0.875  # 22.225 mm
+NOMINAL_OD_SCAN = 21.25
+NOMINAL_WT_SCAN = 0.875  # 22.225 mm
 
 
-class TestRealFixtureIntegration:
+class TestSyntheticRiserFixtureIntegration:
     @pytest.fixture(scope="class")
-    def real_grid(self):
-        return GridParser.from_csv(str(REAL_GRID), input_units="mm")
+    def scan_grid(self):
+        return GridParser.from_csv(str(SCAN_GRID), input_units="mm")
 
-    def test_characterize_real_scan(self, real_grid):
-        char = characterize_pit_field(real_grid, NOMINAL_WT_REAL)
-        # REGRESSION-ANCHOR: current data reduction of the real severe scan
-        # (11 isolated pits over 29 037 readings, deepest ~32 % of WT, on a
-        # background whose median sits at ~98.6 % of nominal)
-        assert char.pit_count == 11
-        assert char.pitted_cell_count == 48
-        assert char.pitted_cell_fraction == pytest.approx(48 / 29037, rel=1e-9)
-        assert char.max_pit_depth_ratio == pytest.approx(0.3240, abs=1e-3)
-        assert char.avg_pit_depth_ratio == pytest.approx(0.2574, abs=1e-3)
-        assert char.background_median_in / NOMINAL_WT_REAL == pytest.approx(
-            0.9861, abs=1e-3
+    def test_characterize_synthetic_scan(self, scan_grid):
+        char = characterize_pit_field(scan_grid, NOMINAL_WT_SCAN)
+        # REGRESSION-ANCHOR: current data reduction of the synthetic severe
+        # scan (9 isolated pits over 31 229 readings, deepest ~31 % of WT, on a
+        # background whose median sits at ~98.9 % of nominal)
+        assert char.pit_count == 9
+        assert char.pitted_cell_count == 33
+        assert char.pitted_cell_fraction == pytest.approx(33 / 31229, rel=1e-9)
+        assert char.max_pit_depth_ratio == pytest.approx(0.3080, abs=1e-3)
+        assert char.avg_pit_depth_ratio == pytest.approx(0.1486, abs=1e-3)
+        assert char.background_median_in / NOMINAL_WT_SCAN == pytest.approx(
+            0.9887, abs=1e-3
         )
-        # physical sanity: deepest reading matches the fixture register (~15.0 mm)
-        assert char.t_min_pit_in == pytest.approx(15.02 / 25.4, abs=0.02)
+        # physical sanity: deepest pit reading of the generated scan (~15.4 mm)
+        assert char.t_min_pit_in == pytest.approx(15.38 / 25.4, abs=0.02)
 
-    def test_assess_real_scan_as_pitting(self, real_grid):
+    def test_assess_synthetic_scan_as_pitting(self, scan_grid):
         component = FFSComponent(
             component_id="scan-a",
             design_code="B31.8",
-            nominal_od_in=NOMINAL_OD_REAL,
-            nominal_wt_in=NOMINAL_WT_REAL,
+            nominal_od_in=NOMINAL_OD_SCAN,
+            nominal_wt_in=NOMINAL_WT_SCAN,
             design_pressure_psi=500.0,
             smys_psi=80_000.0,
             corrosion_rate_in_per_yr=0.25 / 25.4,
         )
-        res = assess_component(component, real_grid, force_type="PITTING")
+        res = assess_component(component, scan_grid, force_type="PITTING")
         assert res.assessment_type == "PITTING"
         assert "equivalent local thin area" in res.level2["assessment_basis"]
         # REGRESSION-ANCHOR: at 500 psi the code t_min is small, so the
@@ -421,22 +421,22 @@ class TestRealFixtureIntegration:
         assert "pitting.row_spacing_assumed" in res.applicability.flags
         assert res.verdict == "ESCALATE"
         assert res.level1["pitting_screen"]["verdict"] == "ACCEPT"
-        assert res.details["pitting_characterization"]["pit_count"] == 11
+        assert res.details["pitting_characterization"]["pit_count"] == 9
 
-    def test_real_severe_scan_auto_routes_to_pitting(self, real_grid):
+    def test_synthetic_severe_scan_auto_routes_to_pitting(self, scan_grid):
         # REGRESSION-ANCHOR: the severe worst-zone scan is textbook pit
-        # morphology (11 sharp separated minima, ~0.17 % of cells, background
-        # median ~98.6 % of nominal) — the heuristic detects it.
+        # morphology (9 sharp separated minima, ~0.11 % of cells, background
+        # median ~98.9 % of nominal): the heuristic detects it.
         route = FFSRouter.classify(
-            real_grid,
-            nominal_od_in=NOMINAL_OD_REAL,
-            nominal_wt_in=NOMINAL_WT_REAL,
+            scan_grid,
+            nominal_od_in=NOMINAL_OD_SCAN,
+            nominal_wt_in=NOMINAL_WT_SCAN,
         )
         assert route["assessment_type"] == "PITTING"
         assert route["pitting"]["detected"] is True
-        assert route["pitting"]["pit_count"] == 11
+        assert route["pitting"]["pit_count"] == 9
 
-    def test_real_mild_scan_stays_lml(self):
+    def test_synthetic_mild_scan_stays_lml(self):
         # Opt-in safety: the mild scan has only 2 sub-threshold components —
         # below the pit-count floor — so its default classification is
         # unchanged by the pitting heuristic.
@@ -444,7 +444,7 @@ class TestRealFixtureIntegration:
             str(DATA / "ut_grid_scan-c_ds8.csv"), input_units="mm"
         )
         route = FFSRouter.classify(
-            grid, nominal_od_in=NOMINAL_OD_REAL, nominal_wt_in=NOMINAL_WT_REAL
+            grid, nominal_od_in=NOMINAL_OD_SCAN, nominal_wt_in=NOMINAL_WT_SCAN
         )
         assert route["assessment_type"] == "LML"
         assert route["pitting"]["detected"] is False

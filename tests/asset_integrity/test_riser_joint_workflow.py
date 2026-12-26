@@ -22,18 +22,19 @@ def run_report(tmp_path):
     return RiserJointFFSWorkflow().router(cfg)["riser_joint_ffs"]
 
 
-def test_public_report_uses_neutral_inspection_metadata(tmp_path):
+def test_public_report_states_synthetic_data(tmp_path):
     result = run_report(tmp_path)
     provenance = result["provenance"]
-    assert provenance["inspection_epoch"] == "inspection date withheld"
+    assert provenance["inspection_epoch"] == "synthetic inspection"
+    assert provenance["anonymized"] is False
     statement = provenance["anonymization_statement"]
-    assert "anonymized inspection excerpts" in statement
+    assert "No value is a field measurement" in statement
     report = Path(result["report_html"]).read_text(encoding="utf-8")
     title = re.search(r"<title>(.*?)</title>", report).group(1)
     date = re.search(r"<strong>Date:</strong> (.*?)</p>", report).group(1)
-    assert title == "FFS Assessment Report — Riser fleet — inspection date withheld"
-    assert date == "inspection date withheld"
-    assert "anonymized inspection excerpts" in report
+    assert title == "FFS Assessment Report — Riser fleet — synthetic inspection"
+    assert date == "synthetic inspection"
+    assert "No value is a field measurement" in report
     record = (
         ROOT
         / "docs/domains/asset-integrity"
@@ -42,9 +43,38 @@ def test_public_report_uses_neutral_inspection_metadata(tmp_path):
     fixture_paragraph = record.split("The example references ", 1)[1].split("\n\n", 1)[
         0
     ]
-    assert "anonymized inspection excerpts" in fixture_paragraph
+    assert "synthetic inspection fixtures" in fixture_paragraph
+    assert "no value is a field measurement" in fixture_paragraph
     for metadata in (statement, title, date, fixture_paragraph):
         assert not re.search(r"\b(?:19|20)\d{2}\b", metadata)
+    assert "measured fleet" not in report
+    assert "no independent qualification of any fleet" in report
+
+
+def test_validation_record_matches_report_verdicts_and_grid_origin(tmp_path):
+    """Table 3 states each grid's reported verdict; scan A grids are separate draws."""
+    result = run_report(tmp_path)
+    report = Path(result["report_html"]).read_text(encoding="utf-8")
+    record = (
+        ROOT / "docs/domains/asset-integrity" / "riser-joint-ffs-validation-2026-10-10.md"
+    ).read_text(encoding="utf-8")
+    assert "same scan" not in record
+    assert "two independently generated grids, both assigned to scan A (J01)" in " ".join(
+        record.split()
+    )
+    rows = {
+        line.split("|")[1].strip(): line.split("|")[4].strip()
+        for line in record.splitlines()
+        if line.startswith("| Scan ")
+    }
+    for grid, csv in (("Scan B ds8", "scan-b"), ("Scan C ds8", "scan-c")):
+        cell = re.search(
+            rf"<td>ut_grid_scan-{csv[-1]}_ds8.csv</td>(?:<td>[^<]*</td>){{3}}<td>(\w+)</td>",
+            report,
+        ).group(1)
+        assert cell == "NOT_EVALUATED"
+        assert rows[grid].startswith("NOT_EVALUATED (incomplete coverage")
+        assert "measured stations only: RESTRICTED" in rows[grid]
 
 
 def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):
@@ -53,7 +83,8 @@ def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):
     assert len(result["placements"]) == 4  # one placement assessment per scan
     report = Path(result["report_html"]).read_text(encoding="utf-8")
     assert report == (EXAMPLE.parent / "report.html").read_text(encoding="utf-8")
-    assert "Provenance" in report and "anonymized" in report
+    assert "Provenance" in report and "synthetic" in report.lower()
+    assert "anonymi" not in report.lower()
     assert "API 579-1/ASME FFS-1 2021 Edition criteria are applied" not in report
     assert len(result["provenance"]["sources"]) == 6  # grids, register, README
     for source in result["provenance"]["sources"]:
@@ -116,7 +147,7 @@ def test_catalog_does_not_deny_existing_composition_record():
 
     cat = catalog.load()
     text = catalog.render_markdown(cat)
-    assert "workflow (real C-scan fixtures; bounded composition validation)" in text
+    assert "workflow (synthetic C-scan fixtures; bounded composition validation)" in text
     counts = cat.summary()
     assert f"{counts['live']} of {counts['total']} rows are `live` today." in text
     # Exercise the original zero-live wording even after a sibling becomes live.
@@ -176,7 +207,7 @@ def test_unselected_register_rows_cannot_inflate_fleet(tmp_path, field, value):
     cfg = yaml.safe_load(EXAMPLE.read_text())
     spec = cfg["riser_joint_ffs"]["report"]
     register = pd.read_csv(EXAMPLE.parent / spec["register_csv"])
-    assert register.iloc[0]["joint_id"] == "J08"  # not one of the four grids
+    assert register.iloc[0]["joint_id"] not in {"J01", "J02", "J03"}  # no grid
     register.loc[0, field] = value
     path = tmp_path / "register.csv"
     register.to_csv(path, index=False)
@@ -307,7 +338,7 @@ def test_hash_bound_report_sources_preserve_bytes_under_autocrlf(tmp_path):
     paths = [Path(".gitattributes"), EXAMPLE.parent.relative_to(ROOT) / "report.html"]
     paths += [
         p.relative_to(ROOT)
-        for p in (ROOT / "tests/asset_integrity/test_data/real_inspection").iterdir()
+        for p in (ROOT / "tests/asset_integrity/test_data/synthetic_riser_inspection").iterdir()
         if p.is_file()
     ]
     expected = {str(p): (ROOT / p).read_bytes() for p in paths}

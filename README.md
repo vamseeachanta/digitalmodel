@@ -445,10 +445,6 @@ flowchart LR
     sp54 --> ap54_1
     ap54_2["docs/reports/pipeline-ffs-assessment.manifest.json<br/>committed"]
     sp54 --> ap54_2
-    p26["docs/api/ffs/riser-joint-acceptance-explorer.html<br/>registered generator"]
-    p26 --> pages
-    sp26["scripts/ffs/build_riser_joint_explorer.py<br/>src/digitalmodel/asset_integrity/riser_joint_ffs.py"]
-    sp26 --> p26
   end
   subgraph g_hydro["hydro"]
     p27["docs/api/hydro/ocimf-coefficient-explorer.html<br/>external input or non-reproducible copy"]
@@ -620,8 +616,6 @@ flowchart LR
     c0 --> p25
     c1["ffs-field-dashboard"]
     c1 --> p24
-    c2["riser-joint-acceptance"]
-    c2 --> p26
     c3["buckling-plate"]
     c3 --> p2
     c4["buckling-panel"]

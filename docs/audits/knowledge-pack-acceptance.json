@@ -3965,7 +3965,7 @@
         "tests/asset_integrity/test_pyintegrity_bs7910_riser-sys-a_2500ft_buoy_jt.py",
         "tests/asset_integrity/test_pyintegrity_gml_lml_api579.py",
         "tests/asset_integrity/test_rbi_screening.py",
-        "tests/asset_integrity/test_real_inspection_fixtures.py",
+        "tests/asset_integrity/test_synthetic_riser_scan_fixtures.py",
         "tests/asset_integrity/test_rerate_wiring.py",
         "tests/asset_integrity/test_riser_joint_ffs.py",
         "tests/asset_integrity/test_riser_joint_workflow.py",

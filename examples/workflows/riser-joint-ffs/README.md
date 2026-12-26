@@ -6,12 +6,14 @@ Run from the repository root in an environment with the project dependencies:
 PYTHONPATH=src uv run python -c 'from digitalmodel.engine import engine; engine(inputfile="examples/workflows/riser-joint-ffs/input.yml")'
 ```
 
-The registered offline workflow reads four existing anonymized C-scan grids in
-place, plus the GML register and its provenance README. It returns start/end
+The registered offline workflow reads four SYNTHETIC C-scan grids in place,
+plus the GML register and the fixture README. All are written by the seeded
+generator `scripts/ffs/generate_synthetic_riser_scans.py`; no value is a field
+measurement. It returns start/end
 acceptance envelopes, measured-minimum-wall collapse limits, four scan placement
 assessments and a life-based roll-up of 26 unique Line A (main tube) joints. The
-two scan A grids do not add an inventory joint. No licensed tables or private originals
-are required at runtime.
+two scan A grids do not add an inventory joint. No licensed tables are required
+at runtime.
 
 Outputs are `results/riser-joint-ffs.html` and `results/riser-joint-ffs.json`.
 The HTML is rendered through the FFSReport shell and includes source SHA-256

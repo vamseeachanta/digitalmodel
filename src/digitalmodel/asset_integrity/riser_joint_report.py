@@ -35,7 +35,7 @@ RECORDS = (
     "docs/domains/asset-integrity/riser-joint-ffs-validation-2026-10-10.md",
 )
 LIMITS = (
-    "Screening composition only; no independent qualification of the measured fleet. "
+    "Screening composition only; no independent qualification of any fleet. "
     "Base-metal envelopes use nominal wall and idealized longitudinal metal loss, "
     "not pit morphology extracted from the grids. Weld envelopes assume Barlow hoop "
     "membrane stress, zero bending and the engine's default Charpy correlation; "
@@ -312,7 +312,7 @@ class RiserJointReport(FFSReport):
             f"<p>{LIMITS}</p>",
             _table(["Input", "Value"], spec.items()),
             "<h2>Provenance</h2>",
-            "<p>Anonymization statement supplied by the example: "
+            "<p>Data statement supplied by the example: "
             + html.escape(str(result["provenance"]["anonymization_statement"]))
             + "</p>",
             _table(

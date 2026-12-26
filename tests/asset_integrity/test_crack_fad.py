@@ -6,8 +6,8 @@ Anchors, per repo validation convention:
   ``asset_integrity/common/fad.py``, over the whole Lr grid); Newman-Raju
   limiting coefficient 1.04/sqrt(Q) for the shallow semicircular flaw
   (Newman & Raju 1981); Annex J Charpy correlation closed form.
-- REGRESSION-ANCHOR: verdict cases on the real (anonymized) flaw-register
-  dimensions from the 0151-derived fixtures.
+- REGRESSION-ANCHOR: verdict cases on the synthetic flaw-register
+  dimensions from the seeded synthetic riser-inspection fixtures.
 """
 
 import math
@@ -27,7 +27,7 @@ from digitalmodel.asset_integrity.assessment.crack_fad import (
 
 # X-80 in SI
 SY, SU, E = 551.6, 620.5, 207_000.0
-T_RISER = 22.225  # the real fleet's nominal main-tube wall (mm)
+T_RISER = 22.225  # nominal main-tube wall of the synthetic riser fixtures (mm)
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_charpy_correlation_annex_j_value():
 
 
 # ---------------------------------------------------------------------------
-# Level-2 assessment — real flaw-register dimensions (REGRESSION-ANCHOR)
+# Level-2 assessment — synthetic flaw-register dimensions (REGRESSION-ANCHOR)
 # ---------------------------------------------------------------------------
 def _assess(a, length, sigma_m=150.0, sigma_b=30.0, kmat=100.0):  # noqa: D103
     return assess_crack_like_flaw(
@@ -130,10 +130,10 @@ def _assess(a, length, sigma_m=150.0, sigma_b=30.0, kmat=100.0):  # noqa: D103
     )
 
 
-def test_real_register_flaw_is_acceptable():
-    """The 23 mm x 2 mm external surface flaw from the real register, on the
-    riser weld at operational stress with tested toughness: inside the FAD."""
-    r = _assess(a=2.0, length=23.0)
+def test_register_flaw_is_acceptable():
+    """The 18 mm x 1.6 mm external surface flaw of the synthetic flaw register,
+    on the riser weld at operational stress with tested toughness: inside the FAD."""
+    r = _assess(a=1.6, length=18.0)
     assert isinstance(r, CrackFlawAssessment)
     assert r.acceptable
     assert r.kr < r.f_lr
