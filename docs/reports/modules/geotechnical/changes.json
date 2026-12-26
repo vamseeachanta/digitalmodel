@@ -123,5 +123,10 @@
     "change": "Adds slope_profile (validate_profile, the SI preflight before the optional xslope solver) on the synthetic two-layer profile of the preflight example: canonical names, defaults and layer thicknesses of 12, 12, 2 and 2 m at the ground vertices and 8 m below, by hand. Fix F49: an integer too large for a float raised OverflowError. Fix F50: layers or circles of None, or a layer or circle that is not a mapping, raised TypeError or AttributeError; each is now ValueError. Fix F51: a NumPy integer was refused while a NumPy float was accepted; both are now read as numbers and a NumPy boolean is still refused.",
     "date": "2026-12-26",
     "revision": "Y"
+  },
+  {
+    "change": "Fix F3: alpha_method_capacity_multilayer raised Python's unpacking error for a layer tuple of the wrong length; it now raises ValueError naming the layer. Fix F8: axial_capacity raised a bare KeyError for a layer without su_kpa (clay), sigma_v_kpa, thickness_m or type, and TypeError for a layer that is not a mapping; each is now ValueError naming the 1-based layer. No computed value changes.",
+    "date": "2026-12-26",
+    "revision": "Z"
   }
 ]
