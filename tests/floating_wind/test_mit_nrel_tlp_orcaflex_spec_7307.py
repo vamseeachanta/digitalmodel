@@ -16,9 +16,9 @@ Comparators, none importing the extraction script:
 - the eight MAP tendons against the printed node coordinates and the repeat
   angles 270 180 90 0 270 180 90;
 - vertical balance by hand: eight elastic bars (EA, unstretched length, wet
-  weight) against buoyancy minus weight. The catenary check of
-  ``fowt_static_checks`` does not converge for a vertical tendon (zero
-  horizontal span), so it is not used here.
+  weight) against buoyancy minus weight. The still-water solve of
+  ``fowt_static_checks`` is checked against the same balance in
+  test_fowt_vertical_tendon_7307.py.
 """
 from __future__ import annotations
 
