@@ -339,20 +339,18 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
-def _energy_tech_screen(fn):
-    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
-    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
-
-
-def _ppa_vs_grid_cost_screen(fn):
-    # Issue #8068 tool example: 3-year contract, 50 USD/MWh at 2 %, four hours.
+def _chilled_water_plant_screen(fn):
+    # Issue #8043 tool example: 1 MW, 7 to 13 degC, 350 kW chillers N+1, f = 0.02 on a 200 m main.
     result = fn(
-        50.0, 3, 2.0, [10, 10, 10, 10], "synthetic region",
-        carbon_free_shape_mwh=[0, 5, 10, 20], discount_rate=0.07,
-        grid_price_per_mwh=55.0, emission_factor_t_per_mwh=0.4,
+        it_load_kw=1000.0, supply_c=7.0, return_c=13.0, chiller_capacity_kw=350.0,
+        redundancy="N+1", pump_capacity_m3_s=0.025, velocity_limit_m_s=2.0,
+        candidate_bores_m=[0.15, 0.2, 0.25],
+        main={"length_m": 200.0, "friction_factor": 0.02, "minor_loss_k": 10.0},
+        fixed_head_m=15.0, pump_efficiency=0.75,
     )
-    assert math.isclose(result["match_pct"], 62.5, rel_tol=REL_TOL)
-    assert math.isclose(result["avoided_tco2e"], 10.0, rel_tol=REL_TOL)
+    assert (result["chillers"]["required"], result["chillers"]["installed"]) == (3, 4)
+    assert result["main"]["bore_m"] == 0.2
+    assert math.isclose(result["pump_power"]["shaft_power_w"], 9063.457146974608, rel_tol=REL_TOL)
     return result
 
 def _buried_pipe_cover_screen(fn):
@@ -373,6 +371,33 @@ def _buried_pipe_cover_screen(fn):
         flotation_safety_factor=1.0,
         required_download_n_per_m=6000,
     )
+
+
+def _tolerance_stackup_1d(fn):
+    # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
+    chain = [
+        {"name": "housing", "nominal": 30.5, "tol": 0.2},
+        {"name": "spacer", "nominal": 10, "tol": 0.1, "direction": -1},
+        {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
+    ]
+    return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
+
+
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
+
+
+def _ppa_vs_grid_cost_screen(fn):
+    # Issue #8068 tool example: 3-year contract, 50 USD/MWh at 2 %, four hours.
+    result = fn(
+        50.0, 3, 2.0, [10, 10, 10, 10], "synthetic region",
+        carbon_free_shape_mwh=[0, 5, 10, 20], discount_rate=0.07,
+        grid_price_per_mwh=55.0, emission_factor_t_per_mwh=0.4,
+    )
+    assert math.isclose(result["match_pct"], 62.5, rel_tol=REL_TOL)
+    assert math.isclose(result["avoided_tco2e"], 10.0, rel_tol=REL_TOL)
+    return result
 
 
 CALLS = {
