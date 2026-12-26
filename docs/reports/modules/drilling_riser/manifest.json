@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "352b65de2a6764d53eef2fc12ebb125d35ab28b4db205467022d661d5bcb20c6",
-    "changes.json": "3eb198a73bb02cd3b5bc606bf4c8c6bf06ef1ea3432da7d5f3381ac2f670c481",
-    "index.html": "b29bc0c1946a339048941980310e710c09c2f67b1fcbe3a9370ac225b48b0dae",
+    "changes.json": "7db9ae6e7646cd47cfc967d5a908988fdfa1300faaa9b14be7e0bdc13a9a55fc",
+    "index.html": "50dbe4bfe3f766fe61608ae0d49c6a9b53a3d098e62c5315d4cbe10067a6db11",
     "results.json": "6b27708574d509b48d17262bcf9174d2f85ec9af3c09741c51ed439eed1dda00"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_drilling_riser_module_report.py": "4a745d1da3cf50926bc7d41aaa42a52c40398d7081a206c8c49a3363468d15fa",
+    "scripts/reports/build_drilling_riser_module_report.py": "5a2614579945aedd59d13959838982233987ff0507212b7556b20915bb267c75",
     "src/digitalmodel/drilling_riser/__init__.py": "b477e24c214543804427d326851ea449bfa37f9147bca3352d08cbf3742509f0",
     "src/digitalmodel/drilling_riser/assembly.py": "340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d",
     "src/digitalmodel/drilling_riser/conductor_capacity.py": "38fb226245aeefe46f2ed6d2dd711a281aeb8554cb0f53a55b2ae71eeee00a95",
@@ -54,6 +54,6 @@
     "tests/drilling_riser/test_section_report_7102.py": "7bc8ab8f35b32faaf70a16ba31274f0fe757db05e90bfefe262026d18a123efa",
     "tests/drilling_riser/test_tension_chain_counts_7102.py": "d03bd4c7ff227b82be371a41c4130dea531a79b61ea840341a5e6f09bcf7b87e",
     "tests/drilling_riser/test_tool_passage_report_7102.py": "3471b78466fcabd53770150d6c4bbcd6fde25d2bc37f92d7e08ed176159bc9d7",
-    "tests/reporting/test_drilling_riser_module_report.py": "4c4cf523324406a0aa535e35a70173bdd31ae8aa036d623a662cae6d5b85a42b"
+    "tests/reporting/test_drilling_riser_module_report.py": "aff7d8fa4452fc4f8c2247691ac9c28cb115431575ebbd2ffbd551f771cdc12d"
   }
 }

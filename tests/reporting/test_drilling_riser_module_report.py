@@ -609,6 +609,12 @@ def test_report_records_revision_o_and_f32_f34():
         assert marker in text
 
 
+@pytest.mark.parametrize("claim", ["no public index lists", "no public record confirms"])
+def test_report_limits_source_claims_to_the_review(claim):
+    for name in ("changes.json", "index.html"):
+        assert claim not in (REPORT / name).read_text(encoding="utf-8")
+
+
 def test_report_f19_marks_not_public_and_identity_as_assumed():
     """Revision S: 'not public' and the DeepStar test identity are assumptions."""
     text = (REPORT / "index.html").read_text(encoding="utf-8")
@@ -629,9 +635,11 @@ def test_report_f19_marks_not_public_and_identity_as_assumed():
     table3 = item("<td><code>damping.DAMPING_RATIOS</code></td>", "</tr>")
     for part in (f19, f31, rev_i, table3):
         assert "assumed not public" in part, part[:80]
+    assert "link is not established" in f19
     assert "ISOPE 2012" in f19
     assert "assumed to be the test the document number cites" in f19
     s9 = text[text.index('id="s9"'):text.index('id="s10"')]
+    assert "each ratio" in s9 and "buoyant" in s9
     assert "ISOPE 2012" in s9 and "F19" in s9
     assert "assumed to be the test the document number cites" in s9
     assert "assumed to be the cited one" in rev_i
@@ -639,7 +647,11 @@ def test_report_f19_marks_not_public_and_identity_as_assumed():
     url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
     assert f'<a href="{url}">' in ref
     assert "assumed to be the test the document number cites" in ref
-    (rev_s,) = [c for c in json.loads(changes) if c["revision"] == "S"]
+    history = json.loads(changes)
+    (rev_i_entry,) = [c for c in history if c["revision"] == "I"]
+    assert "assumed not public" in rev_i_entry["change"]
+    (rev_s,) = [c for c in history if c["revision"] == "S"]
+    assert "assumed not public" in rev_s["change"]
     assert "assumed to be the test the document number cites" in rev_s["change"]
     assert "<td>S</td>" in text
 
