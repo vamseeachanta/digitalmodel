@@ -9,6 +9,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
+from digitalmodel.common import validate as _v
+
 from .riser_tensioner import RiserTensioner, validate_tensioners  # noqa: F401
 
 
@@ -237,12 +239,27 @@ class EndStiffnessTable(BaseModel):
     Attributes:
         name: Variable-data source name.
         angle: Deflection angles (deg), strictly increasing from 0.
-        moment: Restoring moments (kN.m), one per angle, 0 at angle 0.
+        moment: Restoring moments (kN.m), one per angle, 0 at angle 0, none negative.
+
+    Both lists take finite, nonnegative real numbers; booleans, text, None,
+    masked, complex and time values are refused.
     """
 
     name: str = Field(..., min_length=1, description="Variable-data source name")
     angle: list[float] = Field(..., min_length=2, description="Deflection angle (deg)")
     moment: list[float] = Field(..., min_length=2, description="Restoring moment (kN.m)")
+
+    @field_validator("angle", "moment", mode="before")
+    @classmethod
+    def validate_numbers(cls, values, info) -> list[float]:
+        """Every entry is a finite, nonnegative real number."""
+        if not isinstance(values, (list, tuple)):
+            raise ValueError(f"end stiffness table {info.field_name} must be a list")
+        try:
+            return [_v.non_negative(f"end stiffness table {info.field_name}[{i}]", v)
+                    for i, v in enumerate(values)]
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_table(self) -> "EndStiffnessTable":
@@ -542,6 +559,26 @@ class RiserBuoy(BaseModel):
         drag_area: Drag area per buoy axis [x, y, z] (m2).
         drag_coefficient: Drag force coefficient per axis [x, y, z].
         added_mass_coefficient: Added mass coefficient per axis [x, y, z].
+        drag_area_moment: Optional drag area moment per buoy axis [x, y, z]
+            (m5). Emitted as ``DragAreaMoment`` only when given.
+        drag_moment_coefficient: Optional drag moment coefficient per axis.
+        hydrodynamic_inertia: Optional hydrodynamic inertia per axis
+            (te.m2), on which the added inertia coefficients act.
+        added_inertia_coefficient: Optional added inertia coefficient per axis.
+        unit_damping_force: Optional ``UnitDampingForce`` per buoy axis
+            (kN per m/s, OrcaFlex SI units).
+        unit_damping_moment: Optional ``UnitDampingMoment`` per buoy axis
+            (kN.m per rad/s, OrcaFlex SI units).
+        slam_area: Optional ``LumpedBuoySlamArea`` (m2).
+        slam_force_data_entry: Optional ``LumpedBuoySlamForceDataEntry``.
+        slam_force_data_exit: Optional ``LumpedBuoySlamForceDataExit``.
+        seabed_friction_coefficient: Optional ``SeabedFrictionCoefficient``.
+        damping_relative_to: Optional ``DampingRelativeTo``, the frame of the
+            unit damping: ``"Earth"`` or ``"Fluid"``.
+
+    The moment, damping, damping frame, slam and seabed friction fields are optional so that
+    existing specs emit the same rows; a buoy that does not give them gets the
+    OrcaFlex defaults for those data, which this generator does not state.
     """
 
     # Non-finite values would be copied unchanged into the OrcaFlex model.
@@ -560,20 +597,49 @@ class RiserBuoy(BaseModel):
     drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
     drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")
     added_mass_coefficient: list[float] = Field(..., description="Ca [x, y, z]")
+    drag_area_moment: list[float] | None = Field(
+        default=None, description="Drag area moment [x, y, z] (m5)")
+    drag_moment_coefficient: list[float] | None = Field(
+        default=None, description="Drag moment coefficient [x, y, z]")
+    hydrodynamic_inertia: list[float] | None = Field(
+        default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
+    added_inertia_coefficient: list[float] | None = Field(
+        default=None, description="Added inertia coefficient [x, y, z]")
+    unit_damping_force: list[float] | None = Field(
+        default=None, description="Unit damping force [x, y, z] (kN per m/s)")
+    unit_damping_moment: list[float] | None = Field(
+        default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
+    slam_area: float | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: float | None = Field(
+        default=None, ge=0, description="Slam force data, entry")
+    slam_force_data_exit: float | None = Field(
+        default=None, ge=0, description="Slam force data, exit")
+    seabed_friction_coefficient: float | None = Field(
+        default=None, ge=0, description="Seabed friction coefficient")
+    damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
+        default=None, description="Frame of the unit damping (DampingRelativeTo)")
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",
         "centre_of_volume", "drag_area", "drag_coefficient", "added_mass_coefficient",
+        "drag_area_moment", "drag_moment_coefficient", "hydrodynamic_inertia",
+        "added_inertia_coefficient", "unit_damping_force", "unit_damping_moment",
     )
     @classmethod
-    def validate_vector3(cls, v: list[float]) -> list[float]:
+    def validate_vector3(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return v
         _require_finite(v)
         return _vector3(v)
 
     @field_validator("moments_of_inertia", "drag_area", "drag_coefficient",
-                     "added_mass_coefficient")
+                     "added_mass_coefficient", "drag_area_moment", "drag_moment_coefficient",
+                     "hydrodynamic_inertia", "added_inertia_coefficient",
+                     "unit_damping_force", "unit_damping_moment")
     @classmethod
-    def validate_non_negative(cls, v: list[float]) -> list[float]:
+    def validate_non_negative(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return v
         _require_finite(v)
         if any(c < 0 for c in v):
             raise ValueError(f"Components must be >= 0, got {v}")
