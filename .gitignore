@@ -546,6 +546,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# uncertainty module report (#7114)
+!/docs/reports/modules/uncertainty/
+/docs/reports/modules/uncertainty/*
+!/docs/reports/modules/uncertainty/README.md
+!/docs/reports/modules/uncertainty/index.html
+!/docs/reports/modules/uncertainty/changes.json
+!/docs/reports/modules/uncertainty/results.json
+!/docs/reports/modules/uncertainty/manifest.json
 # corrosion_allowance module report (#7122)
 !/docs/reports/modules/corrosion_allowance/
 /docs/reports/modules/corrosion_allowance/*
@@ -1189,6 +1197,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_geotechnical_module_report.py
 !/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_uncertainty_module_report.py
 !/scripts/reports/build_corrosion_allowance_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
