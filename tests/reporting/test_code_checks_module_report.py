@@ -31,6 +31,8 @@ def close(actual, expected):
 
 def check_course(row, diameter, gravity, k, floor):
     """API 650 11th, 5.6.3.2 with the synthetic case and Table 5-2a inputs."""
+    assert type(k) is int and 0 <= k < 8
+    assert floor == (6 if diameter < 36 else 8)  # Floors in these reference rows.
     head = 18 - 2.4 * k
     load = 4.9 * diameter * (head - 0.3)
     design, test = load * gravity / 173 + 1.5, load / 195
@@ -174,3 +176,10 @@ def test_wrong_diameter_result_fails_oracle(field):
     data["diameter_sweep"][-1][field] = True
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+@pytest.mark.parametrize("index, floor", [(False, 6), (0, math.nan), (0, -1)])
+def test_course_check_rejects_invalid_reference(index, floor):
+    row = builder().calculate()["worked"]["courses"][0]
+    with pytest.raises(AssertionError):
+        check_course(row, 30, 0.9, index, floor)
