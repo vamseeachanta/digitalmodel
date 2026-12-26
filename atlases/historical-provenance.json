@@ -14721,6 +14721,78 @@
       }
     },
     {
+      "manifest": "atlases/inspection_planning/e5edf1eea989/manifest.yaml",
+      "workflow_id": "inspection-planning",
+      "recorded_code_version": "50b711656",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "e5edf1eea9893682961059c3d68a1ac60be024829f8e3a5a5de067a2b5246043",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "remaining_life_years",
+          "axes": [
+            {
+              "name": "corrosion_rate_mm_yr",
+              "scale": "linear",
+              "grid": [
+                0.1,
+                0.3,
+                0.5,
+                0.7,
+                0.9
+              ]
+            },
+            {
+              "name": "current_wall_thickness_mm",
+              "scale": "linear",
+              "grid": [
+                8,
+                10,
+                12,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "API-510",
+            "edition": "2014"
+          },
+          {
+            "id": "API-570",
+            "edition": "2016"
+          },
+          {
+            "id": "API-653",
+            "edition": "2014"
+          }
+        ],
+        "input": "examples/workflows/inspection-planning/input.yml",
+        "response_sources": [
+          "src/digitalmodel/asset_integrity/inspection_planning.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/inspection-planning.yaml": "58b25dbbff7fc7e3ef5ad54ad3ef3e9bb3f5abac3d34c783fa3b1b9ce22baac1",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
+        "src/digitalmodel/asset_integrity/inspection_planning.py": "d89ec7493ae6c16e81566efb7188b04a68132a124e3c4122679c5e7190ddcecb"
+      },
+      "artifacts": {
+        "atlases/inspection_planning/e5edf1eea989/manifest.yaml": "f47476492855d05d77ff8632dc6bb1fe6f68910c91e32c38ee7befeaab951797",
+        "atlases/inspection_planning/e5edf1eea989/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
+        "atlases/inspection_planning/e5edf1eea989/surrogate.json": "eebafffcb63303aec562126cf6fcd4f57b0638abdfaa4dfed8f625b221fc9cb6",
+        "atlases/inspection_planning/e5edf1eea989/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
+      }
+    },
+    {
       "manifest": "atlases/spectral_fatigue/8bae6eeb28be/manifest.yaml",
       "workflow_id": "spectral-fatigue",
       "recorded_code_version": "05db244fa",
