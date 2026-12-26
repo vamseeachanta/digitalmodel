@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
+REVISION = "bedd9be73f52ac124ebb287881fd6b3129226c31"
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
 D, T, C, F = 0.324, 0.018, 0.001, 0.125
@@ -188,9 +188,9 @@ def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
     assert manifest["reviewed_source_revision"] == REVISION
-    # #6168 round 2: the revision is a historical baseline; the source digests
-    # identify the calculation source, which adds revision D (#6112).
-    assert manifest["reviewed_source_revision_role"] == "historical baseline"
+    # #8557: the revision is a commit of main holding the calculation source,
+    # revision D (#6112) included.
+    assert manifest["reviewed_source_revision_role"] == "holds the bound package sources"
     assert "#6112" in manifest["calculation_source"]
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
@@ -275,8 +275,9 @@ def test_report_links_and_required_sections():
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
     changes = json.loads((REPORT / "changes.json").read_text())
-    assert changes[-1]["revision"] == "D" and "#6112" in changes[-1]["change"]
-    assert "historical baseline" in page
+    assert changes[-2]["revision"] == "D" and "#6112" in changes[-2]["change"]
+    assert changes[-1]["revision"] == "E" and "#8557" in changes[-1]["change"]
+    assert "a commit of main that holds the files hashed" in page
     assert "Public package source at reviewed revision" not in page
 
 

@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics and fire-water pump redundancy",
     package=PACKAGE,
-    reviewed_revision="11a7187b28ed5410d590042e4085fa35d3d6c3b5",
+    reviewed_revision="10df1fdbfc64f7bcb5b74fe636da6d57e8b2c427",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -54,7 +54,11 @@ SPEC = kit.ReportSpec(
               "of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D's "
               "reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). "
               "The reviewed revision is the fix commit of the pull request; it is to be rebound to the "
-              "merge commit on main. No earlier reported value changes."}],
+              "merge commit on main. No earlier reported value changes."},
+             {"revision": "F", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 10df1fdb (the merge of #8422), which "
+              "holds the bound bytes. Revision E named 11a7187b, a pull request branch commit the squash "
+              "merge left out of main (#8557). No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and records\n"

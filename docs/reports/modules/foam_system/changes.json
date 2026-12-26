@@ -23,5 +23,10 @@
     "change": "Works pump_redundancy on a synthetic four-system set against hand calculation H6 and fixes F7: common-mode identifiers that differ only in case or spacing (gen-1, Gen-1) were judged independent, so two systems on one generator were both counted (3 instead of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D's reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 10df1fdb (the merge of #8422), which holds the bound bytes. Revision E named 11a7187b, a pull request branch commit the squash merge left out of main (#8557). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
