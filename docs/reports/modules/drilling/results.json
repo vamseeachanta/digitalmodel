@@ -1,8 +1,9 @@
 {
   "annulus_below_mudline_bbl": 688.4472992826,
   "bottom_hole_psi": 14040.0,
+  "f1_shoe_broken_down": true,
   "f1_shoe_fg_below_mw_psi": -780.0,
-  "f2_negative_pore_psi": -1040.0,
+  "f2_overbalance_refusal": "ValueError: dMW_ob (12.0) must be less than MW (10.0)",
   "governing_case": "full_evacuation",
   "influx_volume_bbl": 22.94824330942,
   "inputs": {
@@ -27,5 +28,6 @@
   "masp_shoe_psi": 1560.0,
   "mud_column_holds_well": true,
   "mudline_differential_psi": 1196.0,
+  "shoe_broken_down": false,
   "shut_in_surface_psi": -208.0
 }

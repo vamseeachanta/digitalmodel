@@ -50,9 +50,12 @@ def assert_hand_values(data):
     # H4: annular volumes, exact 144 in²/ft² and 5.615 ft³/bbl.
     assert data["influx_volume_bbl"] == pytest.approx(annulus(HI), rel=1e-12)
     assert data["annulus_below_mudline_bbl"] == pytest.approx(annulus(TD - WD), rel=1e-12)
-    # Open findings: signed shoe value and negative pore pressure are returned unflagged.
+    assert data["shoe_broken_down"] is False
+    # F1 (fixed, revision B): the signed shoe value is kept and flagged.
     assert data["f1_shoe_fg_below_mw_psi"] == pytest.approx(G * SHOE * (13.0 - MW), **EXACT)
-    assert data["f2_negative_pore_psi"] == pytest.approx(G * (10.0 - 12.0) * 10000.0, **EXACT)
+    assert data["f1_shoe_broken_down"] is True
+    # F2 (fixed, revision B): an overbalance of MW or more is refused.
+    assert data["f2_overbalance_refusal"].startswith("ValueError: dMW_ob")
 
 
 def test_public_functions_match_hand_values(tmp_path):
