@@ -1,0 +1,1 @@
+- Pipe flexibility and wall thickness screen: B31.3 304.1.2 wall, free thermal growth, guided-cantilever leg length, anchor force (#8064).
