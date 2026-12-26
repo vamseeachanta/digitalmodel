@@ -8,7 +8,8 @@ pressure. ``epw_weather_bins`` hands the result to
 EPW layout (EnergyPlus Auxiliary Programs, "Weather Converter Program", EPW
 data dictionary): eight header lines, the first ``LOCATION`` (city, state,
 country, source, WMO, latitude, longitude, time zone, elevation) and the eighth
-``DATA PERIODS``; then one row per hour with fields 1-based 7 dry bulb [degC],
+``DATA PERIODS``, whose third field is the records per hour (a file that is
+not hourly, 1, is refused, since each row counts as one bin hour); then one row per hour with fields 1-based 7 dry bulb [degC],
 8 dew point [degC], 9 relative humidity [%], 10 station pressure [Pa]. The
 missing-value codes are 99.9 (dry bulb, dew point), 999 (RH) and 999999
 (pressure); a row holding one is rejected, not filled.
@@ -164,6 +165,16 @@ def read_epw(source: Union[str, PathLike]) -> dict:
     ):
         raise ValueError(
             "EPW text must hold eight header lines ending with DATA PERIODS, then hourly rows"
+        )
+    periods = lines[_HEADER_LINES - 1].split(",")
+    try:
+        per_hour = int(periods[2])
+    except (IndexError, ValueError):
+        raise ValueError("EPW DATA PERIODS line must give the records per hour (field 3)") from None
+    if per_hour != 1:
+        raise ValueError(
+            f"EPW DATA PERIODS gives {per_hour} records per hour; only hourly files (1) "
+            "are read, since each row counts as one hour in the bins"
         )
     head = lines[0].split(",")
     if head[0].strip().upper() != "LOCATION" or len(head) < 10:
