@@ -1260,3 +1260,44 @@ def test_record_with_unresolved_citation_id_stops_generation(builder, inputs):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-citation"):
         builder.build_register(inputs)
+
+
+# #7320: the anchor holding-capacity method rows are a Soil register row; every established row's
+# source_id resolves in sources.yml and the one without a source is the not-established method.
+def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
+    path = "data/anchors/data.json"
+    methods = json.loads((ROOT / path).read_text(encoding="utf-8"))["methods"]
+    sources = yaml.safe_load((ROOT / "data/anchors/sources.yml").read_text(encoding="utf-8"))["sources"]
+    established = [m for m in methods if m["status"] == "implemented"]
+    assert {m["source_id"] for m in established} <= set(sources)
+    assert [m["id"] for m in methods if m["source_id"] is None] == ["dynamically_installed"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "methods"
+    # Drag embedment (NAVFAC SP-2209), suction caisson (DNV-RP-E303), plate (DNV-RP-E302),
+    # plus dynamically installed, not established.
+    assert row["count"] == len(methods) == 4
+    assert len(established) == 3
+    assert row["unit"] == "anchor method rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "source_id per established row resolved in sources.yml"
+
+
+def test_anchor_unresolved_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/anchors/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_id"] = "missing-source"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-source"):
+        builder.build_register(inputs)
+
+
+def test_anchor_implemented_row_without_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/anchors/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_id"] = None
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="drag_embedment has no source"):
+        builder.build_register(inputs)

@@ -1,0 +1,1 @@
+- Count the anchor holding-capacity method rows (`data/anchors/`, #7320) (4 method rows, 3 with a source) as a Soil row of the riser input-database register (revision 37); a `source_id` missing from `sources.yml`, or an implemented row without one, stops generation. `data/anchors/` now selects the specialized and subsea checks.
