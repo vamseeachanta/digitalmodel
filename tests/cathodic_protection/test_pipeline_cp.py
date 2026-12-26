@@ -265,3 +265,17 @@ def test_holiday_detection_voltage_numpy_scalars():
     )
     with pytest.raises(ValueError, match="coating_thickness_mm must be finite"):
         holiday_detection_voltage(np.float64("nan"), "FBE")
+
+
+def test_spacing_large_capacity_and_tiny_demand():
+    # Two 2000 m pitches. The sum of the outputs need not fit a float.
+    result = anode_spacing(4000, 1, 1e308)
+    assert (result.number_of_anodes, result.current_per_anode_A) == (2, 0.5)
+    with pytest.raises(ValueError, match="current_per_anode"):
+        anode_spacing(4000, math.ulp(0.0), 1)
+
+
+@pytest.mark.parametrize("bad", [True, None, "1", [], 10**400], ids=["bool", "none", "text", "empty", "huge"])
+def test_spacing_rejects_unusable_scalars_by_name(bad):
+    with pytest.raises(ValueError, match="current_demand_A"):
+        anode_spacing(300, bad, 0.5)

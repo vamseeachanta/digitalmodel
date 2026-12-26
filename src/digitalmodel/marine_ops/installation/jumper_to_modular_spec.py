@@ -214,9 +214,15 @@ def _lift_geometry(lift: dict, corners: list[tuple[float, float, float]]):
     End positions are local to the vessel. Spline points are global, so apply
     the initial heading and translation once. See the installation README.
     """
+    def finite(value):
+        try:
+            return type(value) in (int, float) and math.isfinite(value)
+        except OverflowError:
+            return False
+
     def xyz(values, field):
         if not isinstance(values, list) or len(values) != 3 or not all(
-            type(x) in (int, float) and math.isfinite(x) for x in values
+            finite(x) for x in values
         ):
             raise ValueError(f"lift {field} requires three finite coordinates")
         return values
@@ -228,7 +234,13 @@ def _lift_geometry(lift: dict, corners: list[tuple[float, float, float]]):
         if (not isinstance(item, dict) or not isinstance(item.get("name"), str)
                 or not item["name"].strip()):
             raise ValueError("lift vessel and vessel_type require names")
-        if "Name" in (item.get("properties") or {}):
+        properties = item.get("properties", {})
+        if not isinstance(properties, dict):
+            raise ValueError("lift properties must be a mapping")
+        for fields, key in ((item, "length"), (properties, "Length")):
+            if key in fields and (not finite(fields[key]) or fields[key] <= 0):
+                raise ValueError("lift vessel length must be finite and positive")
+        if "Name" in properties:
             raise ValueError("lift names must use the typed name field")
     if vessel["name"].strip().casefold() in {"fixed", "free", "anchored"}:
         raise ValueError("lift vessel name conflicts with a connection keyword")
@@ -245,6 +257,11 @@ def _lift_geometry(lift: dict, corners: list[tuple[float, float, float]]):
     local = [(ax + x, ay + y, az + z) for x, y, z in corners]
     c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
     world = [(x0 + c * x - s * y, y0 + s * x + c * y, z0 + z) for x, y, z in local]
+    for points in (local, world):
+        if not all(finite(v) for point in points for v in point):
+            raise ValueError("lift coordinates must remain finite after translation")
+        if any(a == b for a, b in zip(points, points[1:])):
+            raise ValueError("lift coordinates collapse adjacent spline points")
     return local[0], local[-1], world
 
 

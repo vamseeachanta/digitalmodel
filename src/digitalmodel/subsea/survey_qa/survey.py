@@ -4,11 +4,10 @@ from dataclasses import dataclass
 from math import fsum, hypot, radians, tan
 from statistics import fmean
 
+from digitalmodel.common import validate
+
 from .patch_test import (
     ReciprocalSwaths,
-    _finite,
-    _positive,
-    _values,
     correct_roll,
     estimate_latency,
     estimate_pitch,
@@ -28,6 +27,33 @@ _TVU = {
 }
 
 
+def _finite(value, name):
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _positive(value, name):
+    value = _finite(value, name)
+    if value <= 0:
+        raise ValueError(f"{name} must be positive")
+    return value
+
+
+def _values(values, name):
+    if not isinstance(values, (tuple, list)) or not values:
+        raise ValueError(f"missing {name} observations")
+    return tuple(_finite(v, name) for v in values)
+
+
+def _speeds(values):
+    speeds = _values(values, "speeds")
+    if len(speeds) != 2 or not speeds[0] > speeds[1] > 0:
+        raise ValueError("provide two positive distinct speeds, faster first")
+    return speeds
+
+
 @dataclass(frozen=True)
 class Acquisition:
     """Metadata already applied to the synthetic observations, in a common clock."""
@@ -40,16 +66,13 @@ class Acquisition:
     roll_site_slope: float
 
     def validate(self) -> None:
-        if not self.sensor_offset_m or len(self.sensor_offset_m) != 3:
+        if len(_values(self.sensor_offset_m, "sensor offsets")) != 3:
             raise ValueError("sensor offsets require x, y and z")
-        _values(self.sensor_offset_m, "sensor offsets")
-        if not self.sound_speed_m_s:
-            raise ValueError("missing sound speed profile")
-        for speed in self.sound_speed_m_s:
-            _positive(speed, "sound speed")
-        if not self.ping_s or not self.navigation_s or len(self.ping_s) < 2:
-            raise ValueError("missing time stamps")
+        if min(_values(self.sound_speed_m_s, "sound speed")) <= 0:
+            raise ValueError("sound speed must be positive")
         times = _values(self.ping_s, "ping time")
+        if len(times) < 2:
+            raise ValueError("missing time stamps")
         if any(a >= b for a, b in zip(times, times[1:])):
             raise ValueError("time stamps must increase strictly")
         if times != _values(self.navigation_s, "navigation time"):
@@ -126,40 +149,45 @@ def synthetic_survey(
     Optional noise is a deterministic vertical perturbation to the forward
     flat swath. The survey carries observations only, without the input biases.
     """
+    if not isinstance(acquisition, Acquisition):
+        raise ValueError("missing acquisition metadata")
     acquisition.validate()
     depth = _positive(depth_m, "depth")
-    fast, slow = (_positive(v, "speed") for v in speeds_m_s)
-    if fast <= slow:
-        raise ValueError("provide two distinct speeds, faster first")
+    fast, slow = _speeds(speeds_m_s)
     latency = _finite(latency_s, "latency")
     pitch = _tangent(pitch_deg, "pitch")
     roll = _tangent(roll_deg, "roll")
     yaw = _tangent(yaw_deg, "yaw")
     flat = synthetic_roll_swaths(
-        across_m, depth_m=depth, roll_deg=roll_deg, forward_noise_m=noise_m
+        _values(across_m, "across_m"), depth_m=depth, roll_deg=roll_deg,
+        forward_noise_m=None if noise_m is None else _values(noise_m, "noise_m"),
     )
     left, right = min(flat.across_track_m), max(flat.across_track_m)
     if not left < 0 < right:
         raise ValueError("parallel lines must straddle the target")
     samples = []
-    for time in acquisition.ping_s:
-        x = fast * (time - acquisition.ping_s[0])
-        z = _positive(depth + acquisition.slope * x, "slope depth")
+    times = _values(acquisition.ping_s, "ping time")
+    for time in times:
+        x = fast * (time - times[0])
+        z = _positive(depth + float(acquisition.slope) * x, "slope depth")
         samples.append(
             SlopeSample(
                 z,
-                x + fast * latency + z * pitch,
-                x + slow * latency + z * pitch,
-                x - fast * latency - z * pitch,
+                _finite(x + fast * latency + z * pitch, "fast_x_m"),
+                _finite(x + slow * latency + z * pitch, "slow_x_m"),
+                _finite(x - fast * latency - z * pitch, "reverse_x_m"),
             )
         )
+
+    if samples[0].depth_m == samples[-1].depth_m:
+        raise ValueError("slope observations must span distinct depths")
 
     def target(y: float) -> Feature:
         # Point at x=0. Roll biases the measured depth, while true depth
         # sets the pitch lever. Both parallel passes run at the fast speed.
         return Feature(
             y,
-            fast * latency + depth * pitch - y * yaw,
+            _finite(fast * latency + depth * pitch - y * yaw, "feature x_m"),
             _positive(depth + y * roll, "feature depth"),
         )
 
@@ -179,18 +207,38 @@ def calibrate(survey: Survey, *, order: str) -> PatchResult:
     Overlap is a relative diagnostic. Total survey uncertainty and S-44
     compliance are not established by a repeatability comparison.
     """
+    if not isinstance(survey, Survey) or not isinstance(survey.acquisition, Acquisition):
+        raise ValueError("survey requires acquisition metadata")
     survey.acquisition.validate()
-    if order not in _TVU:
+    if not isinstance(order, str) or order not in _TVU:
         raise ValueError("choose S-44 order Exclusive, Special, 1a, 1b or 2")
     depth = _positive(survey.depth_m, "depth")
-    fast, slow = survey.speeds_m_s
+    fast, slow = _speeds(survey.speeds_m_s)
     rows = survey.slope_samples
-    if len(rows) != len(survey.acquisition.ping_s):
+    if not isinstance(rows, (tuple, list)) or len(rows) != len(survey.acquisition.ping_s):
         raise ValueError("one slope observation required per ping")
+    for row in rows:
+        if not isinstance(row, SlopeSample):
+            raise ValueError("invalid slope observation")
+        _positive(row.depth_m, "slope depth")
+        _finite(row.fast_x_m, "fast_x_m")
+        _finite(row.slow_x_m, "slow_x_m")
+        _finite(row.reverse_x_m, "reverse_x_m")
     if len({row.depth_m for row in rows}) < 2:
         raise ValueError("slope observations must span distinct depths")
-    for row in rows:
-        _positive(row.depth_m, "slope depth")
+    if not isinstance(survey.flat, ReciprocalSwaths):
+        raise ValueError("missing flat swaths")
+    if not isinstance(survey.targets, (tuple, list)) or len(survey.targets) != 2:
+        raise ValueError("two target observations required")
+    for point in survey.targets:
+        if not isinstance(point, Feature):
+            raise ValueError("invalid target observation")
+        _positive(point.depth_m, "feature depth")
+        _finite(point.x_m, "feature x_m")
+        _finite(point.y_m, "feature y_m")
+    first, second = survey.targets
+    if not min(first.y_m, second.y_m) < 0 < max(first.y_m, second.y_m):
+        raise ValueError("parallel lines must straddle the target")
     latency = estimate_latency(
         fmean(row.fast_x_m - row.slow_x_m for row in rows),
         first_speed_m_s=fast,
@@ -203,20 +251,19 @@ def calibrate(survey: Survey, *, order: str) -> PatchResult:
     )
     roll = estimate_roll(survey.flat).roll_deg
     corrected = correct_roll(survey.flat, roll)
-    p, r = tan(radians(pitch)), tan(radians(roll))
+    p, r = _tangent(pitch, "pitch"), _tangent(roll, "roll")
 
     def point_x(point: Feature) -> float:
         z = _positive(point.depth_m - point.y_m * r, "corrected feature depth")
         return point.x_m - fast * latency - z * p
 
-    first, second = survey.targets
     yaw = estimate_yaw(
         point_x(first) - point_x(second),
         first_across_track_m=first.y_m,
         second_across_track_m=second.y_m,
     )
     # Remove the fitted yaw term from both along-track positions.
-    h = tan(radians(yaw))
+    h = _tangent(yaw, "yaw")
     mismatch = abs(
         fsum((point_x(first), first.y_m * h, -point_x(second), -second.y_m * h))
     )

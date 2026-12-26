@@ -71,6 +71,7 @@ performed on STL or OBJ input.
 The supported geometry is bounded explicitly. An unsupported DXF modelspace
 entity causes the complete read to fail; no partial drawing is returned.
 
+- STEP and IGES: triangulated faces. IGES model scale must be one.
 - DXF: POINT, LINE, straight LWPOLYLINE, straight two-dimensional or
   three-dimensional POLYLINE, and triangular or quadrilateral 3DFACE entities.
 - DXF exclusions: bulge arcs, width, thickness, fitted polylines, polygon meshes,
@@ -162,7 +163,7 @@ fidelity, design suitability and source authenticity are NOT_EVALUATED.
 
 The pre-flight checklist covers explicit unit basis, independent expected
 coordinates, refusal of unsupported geometry, optional dependencies, retained
-converter evidence and documented deferred formats. The synthetic triangle
+converter evidence and documented kernel limitations. The synthetic triangle
 schematic and comment controls are included in the accompanying HTML guide.
 
 ## 9.2 Sources and companion artifacts

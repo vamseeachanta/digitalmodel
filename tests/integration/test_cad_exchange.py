@@ -108,3 +108,34 @@ def test_iges_name_must_agree_with_flag(tmp_path):
     path.write_text(path.read_text().replace(",1.,2,2HMM,", ",1.,1,2HMM,"))
     with pytest.raises(UnitsError, match="conflict"):
         read_cad(path)
+
+
+def test_iges_transfer_in_metres_does_not_scale_twice(tmp_path):
+    from OCP.Interface import Interface_Static
+
+    path = surface(tmp_path / "plane.igs")
+    previous = Interface_Static.CVal_s("xstep.cascade.unit")
+    try:
+        assert Interface_Static.SetCVal_s("xstep.cascade.unit", "M")
+        # The long edge is two international inches in any kernel unit.
+        assert max(x for x, _, _ in read_cad(path).points) == pytest.approx(0.0508)
+    finally:
+        Interface_Static.SetCVal_s("xstep.cascade.unit", previous)
+
+
+@pytest.mark.parametrize("scale", ["0.", "2."])
+def test_iges_refuses_unsupported_model_scale(tmp_path, scale):
+    path = surface(tmp_path / "scaled.igs")
+    path.write_text(path.read_text().replace(",1.,2,2HMM,", f",{scale},2,2HMM,"))
+    with pytest.raises(UnitsError, match="scale"):
+        read_cad(path)
+
+
+@pytest.mark.parametrize("scale", [True, False, 0.0, -1.0])
+def test_triangulation_cannot_collapse_or_reflect_the_shape(scale):
+    from digitalmodel.cad.exchange import _triangulate
+    from digitalmodel.cad.units import resolve_units
+
+    shape = BRepPrimAPI_MakeBox(1, 2, 3).Shape()
+    with pytest.raises(UnitsError, match="scale"):
+        _triangulate(shape, scale, resolve_units("mm", None), "step")

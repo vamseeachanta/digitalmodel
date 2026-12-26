@@ -19,8 +19,8 @@ describes reciprocal flat-bottom lines for roll, reciprocal slope lines for
 pitch, same-direction lines at different speeds for timing, and parallel offset
 lines with overlapping outer swaths for yaw. The equations here are derived
 from those geometries under the stated planar assumptions; they are not formulas
-quoted from the manual. No recommended depth, slope, speed or acceptance value
-is embedded in the package.
+quoted from the manual. The geometry equations set no operational depth, slope or speed limits.
+The coupled example below uses a separate depth uncertainty reference.
 
 ```text
 Roll: common across-track frame, positive depth down
@@ -73,6 +73,7 @@ Minimising
 than an empirical coefficient. The fit RMS is the square root of the mean
 squared residual about that line. It measures model fit, not survey accuracy;
 two distinct points determine a line exactly without providing redundancy.
+Nearly equal speeds or lever arms amplify measurement noise.
 `correct_roll` removes the opposing angular terms and preserves datum offsets.
 
 ## Coupled example

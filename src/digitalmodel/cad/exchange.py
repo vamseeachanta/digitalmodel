@@ -89,6 +89,9 @@ def _iges_units(
     reader, path: Path, supplied: LengthUnit | None
 ) -> tuple[UnitDecision, float]:
     section = reader.IGESModel().GlobalSection()
+    # Transfer does not apply the IGES model-space scale (Global 13).
+    if section.Scale() != 1.0:
+        raise UnitsError("Only an IGES model scale of 1 is supported")
     name = section.UnitName()
     declared = _unit(name.ToCString()) if name else None
     flag = _iges_flag(path)
@@ -108,9 +111,9 @@ def _iges_units(
         declared = flags[flag]
     # Undo OCCT's file-to-system conversion, including its implicit inch
     # default, before applying the verified declaration or caller unit once.
-    return resolve_units(
-        declared, supplied
-    ), section.CascadeUnit() / section.UnitValue()
+    # OCCT IGESData_GlobalSection::UnitValue already divides the file
+    # unit by CascadeUnit, including when the transfer unit is metres.
+    return resolve_units(declared, supplied), 1.0 / section.UnitValue()
 
 
 def _triangulate(
@@ -124,6 +127,12 @@ def _triangulate(
     from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
 
+    from digitalmodel.common.validate import positive
+
+    try:
+        scale = positive("exchange scale", scale)
+    except (ValueError, TypeError) as exc:
+        raise UnitsError(str(exc)) from exc
     if (
         shape.IsNull()
         or not BRepMesh_IncrementalMesh(shape, IMeshTools_Parameters()).IsDone()

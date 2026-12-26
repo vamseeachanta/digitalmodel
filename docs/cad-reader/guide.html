@@ -104,8 +104,8 @@ materials and groups are omitted. The source-unit decision records whether the
 basis is the file, the caller or both. The meshio STL decoder deduplicates
 exact-coordinate corners into shared point indices before unit conversion;
 source corner numbering is not preserved. Face vertex order and winding are
-retained. No tolerance-based welding, triangulation or healing is performed by
-this interface. Two-facet ASCII and binary regressions check that six corners
+retained. The STL and OBJ readers perform no tolerance-based welding,
+triangulation or healing. Two-facet ASCII and binary regressions check that six corners
 with one repeated position produce five points and one shared index.</p>
 </section>
 <section id="formats">
@@ -113,6 +113,7 @@ with one repeated position produce five points and one shared index.</p>
 <p>Supported primitives are bounded explicitly. Unlisted DXF modelspace entities
 cause the read to fail without returning a partial drawing.</p>
 <ul>
+<li>STEP and IGES: triangulated faces. IGES model scale must be one.</li>
 <li>DXF: points, lines, straight lightweight and legacy polylines, and triangular or quadrilateral faces.</li>
 <li>DXF exclusions: arcs, bulges, width, thickness, fitted curves, polygon meshes,
 polyfaces, blocks, annotations and other unlisted entities. Paperspace is outside scope.</li>
@@ -170,7 +171,7 @@ the scope of each result.</p>
 <li>Unit definitions are sourced; expected coordinate products are independently calculated.</li>
 <li>Unsupported geometry and conflicting units are refused.</li>
 <li>No real drawing, converter or solver is used in the synthetic examples.</li>
-<li>Deferred kernel formats and downstream geometric criteria are stated.</li>
+<li>Kernel limitations and downstream geometric criteria are stated.</li>
 </ul>
 <details><summary>Change panel</summary><ul id="changes"></ul>
 <noscript>This revision documents exact-coordinate STL deduplication and shared connectivity tests for ASCII and binary input.</noscript></details>

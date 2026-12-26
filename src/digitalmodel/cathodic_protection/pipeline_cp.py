@@ -16,6 +16,7 @@ References
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from enum import Enum
 from fractions import Fraction
@@ -193,34 +194,37 @@ def anode_spacing(
         pitch limits the count below ``ceil(demand / output)``: a spacing
         constraint cannot make ``N * output < demand`` adequate (#4276 item 32).
     """
-    for name, value in (
-        ("pipeline_length_m", pipeline_length_m),
-        ("anode_current_output_A", anode_current_output_A),
-        ("min_spacing_m", min_spacing_m),
-        ("max_spacing_m", max_spacing_m),
-    ):
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
-    if not math.isfinite(current_demand_A) or current_demand_A < 0:
-        raise ValueError("current_demand_A must be finite and non-negative")
-    if min_spacing_m > max_spacing_m:
+    # Validate without widening single-precision inputs before taking their
+    # decimal representations. See review #4346.
+    def quantity(name, value, *, allow_zero=False):
+        try:
+            if allow_zero:
+                _v.non_negative(name, value)
+            else:
+                _v.positive(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        return Fraction(str(value))
+
+    length = quantity("pipeline_length_m", pipeline_length_m)
+    demand = quantity("current_demand_A", current_demand_A, allow_zero=True)
+    output = quantity("anode_current_output_A", anode_current_output_A)
+    lower = quantity("min_spacing_m", min_spacing_m)
+    upper = quantity("max_spacing_m", max_spacing_m)
+    if lower > upper:
         raise ValueError("min_spacing_m cannot exceed max_spacing_m")
 
-    # Like calculate_anode_spacing, tile L with whole pitches. Use the
-    # supplied scalar's decimal precision before widening (review #4346).
-    length = Fraction(str(pipeline_length_m))
-    demand = Fraction(str(current_demand_A))
-    output = Fraction(str(anode_current_output_A))
     required = math.ceil(demand / output)
-    minimum = math.ceil(length / Fraction(str(max_spacing_m)))
+    minimum = math.ceil(length / upper)
     # A single anode has no neighbour to constrain its minimum separation.
-    maximum = max(1, math.floor(length / Fraction(str(min_spacing_m))))
+    maximum = max(1, math.floor(length / lower))
     if minimum > maximum:
         raise ValueError("infeasible: no integer count satisfies both spacing bounds")
     count = min(max(required, minimum), maximum)
     # Only the capacity comparison uses the common rounding allowance.
     # Applying a tolerance before ceil could remove a required anode.
-    capacity = float(count * output)
+    # Surplus capacity can exceed float range. All demands fit a float.
+    capacity = float(min(count * output, sys.float_info.max))
     if not within_limit(float(demand), capacity) or (
         required > count and float(demand) > math.nextafter(capacity, math.inf)
     ):
@@ -228,10 +232,13 @@ def anode_spacing(
             f"infeasible: {count} anodes supply {capacity!r} A, "
             f"below the {current_demand_A} A demand ({required} anodes needed)"
         )
+    current = demand / count
+    if 0 < current < math.ulp(0.0):
+        raise ValueError("current_per_anode_A is too small to represent")
     return AnodeSpacingResult(
         anode_spacing_m=float(length / count),
         number_of_anodes=count,
-        current_per_anode_A=float(demand / count),
+        current_per_anode_A=float(current),
     )
 
 

@@ -106,3 +106,51 @@ def test_no_implicit_order_or_unsuitable_geometry(metadata):
         example(metadata, across_m=(0, 1))
     with pytest.raises(ValueError, match="speeds"):
         example(metadata, speeds_m_s=(4, 4))
+
+
+@pytest.mark.parametrize("bad", [True, "1"])
+def test_observations_must_be_numbers(metadata, bad):
+    with pytest.raises(ValueError, match="sound speed"):
+        replace(metadata, sound_speed_m_s=(bad,)).validate()
+    with pytest.raises(ValueError, match="pitch"):
+        example(metadata, pitch_deg=bad)
+    with pytest.raises(ValueError, match="noise"):
+        example(metadata, noise_m=(0, bad, 0))
+    with pytest.raises(ValueError, match="across"):
+        example(metadata, across_m=(-10, bad, 10))
+
+
+@pytest.mark.parametrize("field", ["fast_x_m", "slow_x_m", "reverse_x_m"])
+def test_replay_checks_coordinates_before_subtraction(metadata, field):
+    survey = example(metadata)
+    row, *rest = survey.slope_samples
+    rows = (replace(row, **{field: True}), *rest)
+    with pytest.raises(ValueError, match=field):
+        calibrate(replace(survey, slope_samples=rows), order="2")
+
+
+def test_replay_requires_the_generation_geometry(metadata):
+    survey = example(metadata)
+    left, right = survey.targets
+    for changes in (
+        dict(speeds_m_s=(2, 4)),
+        dict(targets=(replace(left, y_m=1), right)),
+        dict(targets=(replace(left, depth_m=0), right)),
+        dict(targets=(replace(left, x_m=True), right)),
+    ):
+        with pytest.raises(ValueError):
+            calibrate(replace(survey, **changes), order="2")
+
+
+def test_survey_rejects_unrepresentable_observations(metadata):
+    with pytest.raises(ValueError, match="finite"):
+        example(metadata, latency_s=1e308)
+    with pytest.raises(ValueError, match="distinct depths"):
+        example(metadata, depth_m=1e308)
+
+
+def test_replay_refuses_singular_fitted_angles(metadata):
+    survey = example(metadata)
+    first, second = survey.targets
+    with pytest.raises(ValueError, match="yaw"):
+        calibrate(replace(survey, targets=(replace(first, x_m=1e308), second)), order="1a")

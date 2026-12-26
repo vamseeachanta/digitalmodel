@@ -256,3 +256,31 @@ def test_incomplete_lift_never_falls_back_to_fixed_hubs(tmp_path, lift, error):
     path.write_text(yaml.safe_dump({"metadata": {}, "environment": {}, "pipe": {}, "lift": lift}))
     with pytest.raises(ValueError, match=error):
         build_modular_spec(path)
+
+
+@pytest.mark.parametrize("bad", [True, "80", 0, -1, float("nan"), float("inf")])
+def test_lift_refuses_invalid_vessel_length(tmp_path, lift, bad):
+    lift["vessel_type"]["length"] = bad
+    path = tmp_path / "lift.yml"
+    path.write_text(yaml.safe_dump(dict(metadata={}, environment={}, pipe={}, lift=lift)))
+    with pytest.raises(ValueError, match="length"):
+        build_modular_spec(path)
+
+
+@pytest.mark.parametrize("value", [1e308, 10**400], ids=["float", "int"])
+def test_lift_refuses_unrepresentable_translation(tmp_path, lift, value):
+    lift["end_a_m"][2] = value
+    lift["vessel"]["initial_position"][2] = value
+    path = tmp_path / "lift.yml"
+    path.write_text(yaml.safe_dump(dict(metadata={}, environment={}, pipe={}, lift=lift)))
+    with pytest.raises(ValueError, match="lift"):
+        build_modular_spec(path)
+
+
+def test_lift_translation_must_preserve_profile(tmp_path, lift):
+    # At this origin a 34.704 m displacement rounds to zero.
+    lift["end_a_m"][0] = 1e308
+    path = tmp_path / "lift.yml"
+    path.write_text(yaml.safe_dump(dict(metadata={}, environment={}, pipe={}, lift=lift)))
+    with pytest.raises(ValueError, match="collapse"):
+        build_modular_spec(path)
