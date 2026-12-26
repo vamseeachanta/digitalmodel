@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, a synthetic launch-and-recovery, scatter, interface, tool-selection and campaign-planning example worked by hand, and an alpha sweep. seastate_operability accepted an infinite Hs limit and reported every finite sea state operable; it now refuses non-finite inputs. scatter_operability returned a NaN percentage for a NaN or infinite weight and now refuses it, and it counts a cell at the limit with the same 1e-9 relative tie rule as the single-sea-state check.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

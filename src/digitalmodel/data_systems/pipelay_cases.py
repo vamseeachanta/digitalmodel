@@ -38,7 +38,9 @@ modular-generator S-lay spec (vessel; the pipeline grade and coating are caller 
 where the catalogue holds them: the E01 simple-geometry support path and the
 E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
 (``schema/pipeline.py``) from a row's pipe and line sections, with the grade and
-corrosion coating supplied by the caller.
+corrosion coating supplied by the caller. ``slider_line_types`` gives the E02
+and E03 tensioner slider line types (General category, from the source
+``05_line_types.yml``); ``slay_pipeline`` does not write their sections.
 """
 
 from __future__ import annotations
@@ -135,6 +137,7 @@ def load_pipelay_installation(
             if {s["support_type"] for s in row["support_path"]["supports"]} - set(names):
                 raise CatalogueValidationError("support path names a support type the row lacks")
         _check_line_sections(row["line_sections"], row["line_length_m"])
+        _check_slider_line_types(row)
         result.append({**row, "contents_method": method, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -149,6 +152,21 @@ def _check_line_sections(sections: list[dict[str, Any]], line_length: float) -> 
     if not math.isclose(sum(s["length_m"] for s in sections), line_length,
                         rel_tol=1e-12, abs_tol=1e-9):
         raise CatalogueValidationError("line sections must sum to the line length")
+
+
+def _check_slider_line_types(row: dict[str, Any]) -> None:
+    """A slider section (given by segment count) names a slider line type, and back."""
+    sliders = [t["name"] for t in row["slider_line_types"]]
+    if len(sliders) != len(set(sliders)):
+        raise CatalogueValidationError("slider line type names must be unique within a row")
+    used = {s["line_type"] for s in row["line_sections"] if s["number_of_segments"] is not None}
+    if used != set(sliders):
+        raise CatalogueValidationError(
+            "slider sections and slider line types disagree: each section given by segment "
+            "count needs its slider line type, and each slider line type a section")
+    for slider in row["slider_line_types"]:
+        if slider["inner_diameter_m"] >= slider["outer_diameter_m"]:
+            raise CatalogueValidationError("slider inner diameter must be below outer diameter")
 
 
 def _check_support_path(path: dict[str, Any], stinger: dict[str, Any]) -> None:
@@ -293,10 +311,11 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     station would be lost or the straight supports differ in type or offset.
     Stations the generator adds are listed in ``notes``.
 
-    Not carried: the support type's geometry (held in the row's
-    ``support_types``; the generator defines the named type with its default
-    flat properties), and the direction of the
-    z offset (the generator applies it vertically). Equivalence of the
+    ``support_types`` gives the geometry of the roller support types as
+    ``equipment.support_types`` entries (``support_type_blocks``). Not carried:
+    the support stiffness (the generator writes its defaults; the source unit
+    basis is not established) and the direction of the z offset (the generator
+    applies it vertically). Equivalence of the
     generated model with the source model is not established by this block.
 
     Raises:
@@ -356,12 +375,42 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
         "origin_position": [origin[0] - straight, origin[1], origin[2]],
         "origin_orientation": [180, 0, 0],
     }
-    notes.append("support type geometry is not carried: the generator defines "
-                 f"{first['support_type']!r} with its default flat properties; the "
-                 "source geometry is in the row's support_types")
+    used = {s["support_type"] for s in on_curve}
+    blocks = [b for b in support_type_blocks(row_id, directory) if b["name"] in used]
+    notes.append("support stiffness is not carried: the generator writes its default "
+                 "normal and shear stiffness; the unit basis of the source values is "
+                 "not established")
     notes.append("z offsets are applied vertically by the generator; the source "
                  "offset direction is not checked here")
-    return {"stinger": block, "notes": notes, "source": _source(row)}
+    return {"stinger": block, "support_types": blocks, "notes": notes,
+            "source": _source(row)}
+
+
+def support_type_blocks(row_id: str,
+                        directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Modular-generator ``equipment.support_types`` entries of a row (#7300).
+
+    Each catalogue ``support_types`` entry becomes ``name``, ``geometry``,
+    ``diameter`` and the geometry's lengths (``flat_length``;
+    ``horizontal_length`` and ``vertical_length``; ``length`` and ``angle``),
+    in the source units (m, deg).
+    """
+    blocks = []
+    for support in pipelay_row(row_id, directory)["support_types"]:
+        block = {"name": support["name"], "geometry": support["geometry"],
+                 "diameter": support["diameter_m"]}
+        if support["geometry"] == "Flat":
+            block["flat_length"] = support["length_m"]
+        elif support["geometry"] == "U shaped":
+            block["horizontal_length"] = support["horizontal_length_m"]
+            block["vertical_length"] = support["vertical_length_m"]
+        elif support["geometry"] == "V shaped":
+            block["length"] = support["length_m"]
+            block["angle"] = support["angle_deg"]
+        else:
+            raise ValueError(f"support geometry {support['geometry']!r} is not written")
+        blocks.append(block)
+    return blocks
 
 
 def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
@@ -386,6 +435,21 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
         "source": _source(row),
     }
 
+
+
+def slider_line_types(row_id: str,
+                      directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Tensioner slider line types of a row's ``Pipe`` line sections.
+
+    Each entry is the source OrcaFlex General-category line type of a slider
+    section (one segment) in m, kg and N: OD and ID, mass per metre, EI, EA, GJ,
+    Poisson ratio, normal and axial drag and added-mass coefficients and seabed
+    lateral friction. The source leaves the y entries of EI, Ca and Cd blank.
+    Rows without a slider section give an empty list. ``slay_pipeline`` does not
+    write these sections; the generator's pipeline schema has no line type other
+    than the pipe.
+    """
+    return [dict(t) for t in pipelay_row(row_id, directory)["slider_line_types"]]
 
 
 def slay_pipeline(

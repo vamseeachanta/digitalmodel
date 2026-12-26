@@ -520,6 +520,14 @@ docs/reports/*
 !/docs/reports/modules/plate_capacity/results.json
 !/docs/reports/modules/plate_capacity/manifest.json
 !/docs/reports/modules/plate_capacity/README.md
+# Retain the deterministic subsea/rov module report deliverables (#7988).
+!/docs/reports/modules/rov/
+/docs/reports/modules/rov/*
+!/docs/reports/modules/rov/index.html
+!/docs/reports/modules/rov/changes.json
+!/docs/reports/modules/rov/results.json
+!/docs/reports/modules/rov/manifest.json
+!/docs/reports/modules/rov/README.md
 # Retain the deterministic current_loads module report deliverables (#7986).
 !/docs/reports/modules/current_loads/
 /docs/reports/modules/current_loads/*
@@ -546,6 +554,22 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# uncertainty module report (#7114)
+!/docs/reports/modules/uncertainty/
+/docs/reports/modules/uncertainty/*
+!/docs/reports/modules/uncertainty/README.md
+!/docs/reports/modules/uncertainty/index.html
+!/docs/reports/modules/uncertainty/changes.json
+!/docs/reports/modules/uncertainty/results.json
+!/docs/reports/modules/uncertainty/manifest.json
+# corrosion_allowance module report (#7122)
+!/docs/reports/modules/corrosion_allowance/
+/docs/reports/modules/corrosion_allowance/*
+!/docs/reports/modules/corrosion_allowance/README.md
+!/docs/reports/modules/corrosion_allowance/index.html
+!/docs/reports/modules/corrosion_allowance/changes.json
+!/docs/reports/modules/corrosion_allowance/results.json
+!/docs/reports/modules/corrosion_allowance/manifest.json
 # process_piping module report (#7112)
 !/docs/reports/modules/process_piping/
 /docs/reports/modules/process_piping/*
@@ -732,6 +756,14 @@ docs/reports/*
 !/docs/reports/modules/viv_analysis/changes.json
 !/docs/reports/modules/viv_analysis/results.json
 !/docs/reports/modules/viv_analysis/manifest.json
+# NDE module report (#7997)
+!/docs/reports/modules/nde/
+/docs/reports/modules/nde/*
+!/docs/reports/modules/nde/README.md
+!/docs/reports/modules/nde/index.html
+!/docs/reports/modules/nde/changes.json
+!/docs/reports/modules/nde/results.json
+!/docs/reports/modules/nde/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -799,6 +831,14 @@ docs/reports/*
 !/docs/reports/modules/on_bottom_stability/results.json
 !/docs/reports/modules/on_bottom_stability/manifest.json
 
+# tank_gauging module report (#7998)
+!/docs/reports/modules/tank_gauging/
+/docs/reports/modules/tank_gauging/*
+!/docs/reports/modules/tank_gauging/README.md
+!/docs/reports/modules/tank_gauging/index.html
+!/docs/reports/modules/tank_gauging/changes.json
+!/docs/reports/modules/tank_gauging/results.json
+!/docs/reports/modules/tank_gauging/manifest.json
 # installation_pamphlet module report (#7992)
 !/docs/reports/modules/installation_pamphlet/
 /docs/reports/modules/installation_pamphlet/*
@@ -1162,6 +1202,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_tank_gauging_module_report.py
 !/scripts/reports/build_control_systems_module_report.py
 !/scripts/reports/build_intervention_module_report.py
 !/scripts/reports/build_riser_bom_module_report.py
@@ -1169,6 +1210,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_jumper_installation_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
+!/scripts/reports/build_nde_module_report.py
 !/scripts/reports/build_w2w_gangway_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_safety_case_module_report.py
@@ -1181,6 +1223,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_geotechnical_module_report.py
 !/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_uncertainty_module_report.py
+!/scripts/reports/build_corrosion_allowance_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
@@ -1194,6 +1238,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_rao_tabulation_module_report.py
 !/scripts/reports/build_flange_analysis_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
+!/scripts/reports/build_rov_module_report.py
 !/scripts/reports/build_current_loads_module_report.py
 !/scripts/reports/build_marine_engineering_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
