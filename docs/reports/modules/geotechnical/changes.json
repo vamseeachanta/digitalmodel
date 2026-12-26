@@ -45,7 +45,7 @@
     "revision": "I"
   },
   {
-    "change": "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman and Sumer 2016): API inventory, the published worked example of pages 29 to 31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), current alone (Se = 0.6 D) and waves alone (the fit reduces to S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect.",
+    "change": "Adds pipeline_scour (equilibrium scour below a pipe on sand, Larsen, Fuhrman and Sumer 2016): API inventory, the published worked example of pages 29 to 31 (D 0.3 m, Uc 0.43 m/s, Um 0.86 m/s, T 10 s; printed F 0.80 and Se 0.14 m), current alone (Se = 0.6 D) and waves alone (the fit reduces to S/D = 0.1003 KC^0.5). Open finding F25: the wave factor F jumps at the branch edges m = 0.4 and m = 0.7 of the source fit. The checks found no code defect. In an after-merge follow-up, the equations, the case table and the example were read in the peer-reviewed author version on DTU Orbit, and the report names the page of each.",
     "date": "2026-12-25",
     "revision": "J"
   },
