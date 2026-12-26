@@ -13644,7 +13644,7 @@
         "examples/workflows/free-span-f105/input.yml": "8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b",
         "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "3dca02b6ce4600ddde9a75ab2cfb0f05e44f1c97f05d6858d1e578b4e30528cb",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "8bc8d4c33c93cead1cae3ac07776b5eee36f97572fece14243e93b41686f6379",
-        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "6de45fb871b655dff27d8770a452785d20e7c95d5935044fa25c79b43941d4a8",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "9c2c1d3e286f3846c3434b8273fbf10ca3793e8c037272d72605370599058dc3",
         "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "690f275701a4e267c6bb6e41c6409a6b9a5466bc8d10d815cc14243af3e77c04",
         "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "7374a72501776e7b058e40edc3a38d127f8db260103eecb78ab67f003c76ea85",
         "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py": "5e639755ba4c9d61e0c2096a3b5473616a38870984c7644f40564bf40d3e180d",
@@ -13721,7 +13721,7 @@
         "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "b260ed1cf27402a97f1a420c01614b04baea4cb4d1869ee578cf343019d00e5f",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "8bc8d4c33c93cead1cae3ac07776b5eee36f97572fece14243e93b41686f6379",
-        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "6de45fb871b655dff27d8770a452785d20e7c95d5935044fa25c79b43941d4a8",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "9c2c1d3e286f3846c3434b8273fbf10ca3793e8c037272d72605370599058dc3",
         "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "690f275701a4e267c6bb6e41c6409a6b9a5466bc8d10d815cc14243af3e77c04",
         "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "7374a72501776e7b058e40edc3a38d127f8db260103eecb78ab67f003c76ea85"
       },
@@ -14652,6 +14652,72 @@
         "atlases/fpso_mooring_full/b767e4ef0c3b/grid.parquet": "528ad14a323cab5c442ad4fe0ea359dc013cde5977a66474e72aa499ee3ff54e",
         "atlases/fpso_mooring_full/b767e4ef0c3b/surrogate.json": "42c6596c5b7cae33c6db94477917e1bf62145da3acd4278b5388961b181ed0f6",
         "atlases/fpso_mooring_full/b767e4ef0c3b/validation.json": "4e49d04882e8da6e8b4a92f632b1a885789f99a676051c562adb37e208bbae1b"
+      }
+    },
+    {
+      "manifest": "atlases/mudmat_bearing_capacity/70d5ff44b7b9/manifest.yaml",
+      "workflow_id": "mudmat-bearing-capacity",
+      "recorded_code_version": "3db34e600",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "70d5ff44b7b93db6f228b7646c36cebed9304b5054a32cab106d05b3f89b93e8",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "vertical_load_kN",
+              "scale": "linear",
+              "grid": [
+                1500,
+                2000,
+                2500,
+                3000,
+                3500
+              ]
+            },
+            {
+              "name": "undrained_shear_strength_kpa",
+              "scale": "linear",
+              "grid": [
+                12,
+                16,
+                20,
+                24,
+                28
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-C212",
+            "edition": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/mudmat-bearing-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/mudmat.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/mudmat-bearing-capacity.yaml": "45209609655c9ee3b60f26c4530c869a0544db87ae26a14ee3e3b2d1dfaeea7f",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
+        "src/digitalmodel/geotechnical/mudmat.py": "373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/mudmat_bearing_capacity/70d5ff44b7b9/manifest.yaml": "429131520a11129d094ad9df3323cb59523c612fa2798e2abd2cdf388142970e",
+        "atlases/mudmat_bearing_capacity/70d5ff44b7b9/grid.parquet": "017dc2fef297f01d11f8dfe192a479fdc05894796a139542ed1a51890943e54a",
+        "atlases/mudmat_bearing_capacity/70d5ff44b7b9/surrogate.json": "5151e60ff362b775fe444f65387c4c95ed50c5eebbd278e999890fde80386bcd",
+        "atlases/mudmat_bearing_capacity/70d5ff44b7b9/validation.json": "d0bedceb2f34b6d25222c6743e192dc44ab6d56869a445e571c2b69ac70b1c9f"
       }
     }
   ]

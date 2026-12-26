@@ -525,6 +525,7 @@ def test_wrong_revision_k_value_fails_oracle():
 
 def test_report_records_revision_k():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "ignored unknown keys" in text
     for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
                    "Table 5g.", "[H18]", "<td>K</td>"):
         assert marker in text
@@ -610,6 +611,8 @@ def test_wrong_revision_o_value_fails_oracle():
 
 def test_report_records_revision_o():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    # Institutional source check in docs/benchmarks/catenary_closed_form/README.md.
+    assert "NREL/TP-500-41958, Sec. 2.5" in text
     for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
         assert marker in text
 
@@ -752,6 +755,22 @@ def test_api_replay_revision_r():
     assert_revision_r(builder().calculate())
 
 
+@pytest.mark.parametrize("bad", [math.nan, 0.5])
+def test_report_checks_raw_k12_before_rounding(monkeypatch, bad):
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    stiffness = fs.mooring_stiffness
+
+    def corrupted(*args, **kwargs):
+        k = stiffness(*args, **kwargs)
+        k[0, 1] = bad  # H25 gives zero, with tolerance 0.141692 N/m.
+        return k
+
+    monkeypatch.setattr(fs, "mooring_stiffness", corrupted)
+    with pytest.raises(ValueError, match="H25"):
+        builder().calculate_spread_stiffness()
+
+
 def test_wrong_revision_r_value_fails_oracle():
     data = builder().calculate()
     data["spread_stiffness"]["k_matrix"][5][5] /= 2.0  # yaw without the anchor-radius factor
@@ -761,6 +780,8 @@ def test_wrong_revision_r_value_fails_oracle():
 
 def test_report_records_revision_r():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "an all-zero integer <code>q0</code>" in text
+    assert "an all-zero integer q0" in (REPORT / "changes.json").read_text(encoding="utf-8")
     for marker in ("<b>F37, fixed (revision R).</b>", "[H25]", "Table 5k.", "<td>R</td>"):
         assert marker in text
 
