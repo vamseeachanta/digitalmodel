@@ -526,8 +526,8 @@ class SpectralAnalyzer:
         if len(peak_indices) < 2:
             return peak_indices
 
-        f = [freq[i] for i in peak_indices]
-        order = np.argsort(-power[peak_indices], kind="stable")
+        # Stable descending order without negating unsigned power values.
+        order = sorted(peak_indices, key=power.__getitem__, reverse=True)
         # Python float arithmetic keeps integer comparisons exact and
         # permits a subnormal cutoff even under NumPy's strict error mode.
         cutoff = min_distance * (1.0 - 8 * math.ulp(1.0))
@@ -541,14 +541,14 @@ class SpectralAnalyzer:
         kept_freqs: list = []
         kept: list = []
         for i in order:
-            pos = bisect.bisect_left(kept_freqs, f[i])
-            if pos > 0 and too_close(f[i], kept_freqs[pos - 1]):
+            pos = bisect.bisect_left(kept_freqs, freq[i])
+            if pos > 0 and too_close(freq[i], kept_freqs[pos - 1]):
                 continue
-            if pos < len(kept_freqs) and too_close(f[i], kept_freqs[pos]):
+            if pos < len(kept_freqs) and too_close(freq[i], kept_freqs[pos]):
                 continue
-            kept_freqs.insert(pos, f[i])
+            kept_freqs.insert(pos, freq[i])
             kept.append(i)
-        return np.sort(peak_indices[np.asarray(kept, dtype=int)])
+        return np.sort(kept)
     
     def filter_spectrum(self, spectrum: Optional[pd.DataFrame] = None,
                        filter_type: str = 'bandpass',

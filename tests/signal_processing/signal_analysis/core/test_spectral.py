@@ -725,6 +725,12 @@ class TestFindPeaks:
         with pytest.raises(ValueError, match="n_peaks"):
             SpectralAnalyzer().find_peaks(self._nonuniform_spectrum(), n_peaks=-1)
 
+    def test_min_distance_unsigned_arrow_power_keeps_stronger_peak(self):
+        s = pd.DataFrame({"frequency": np.arange(5),
+                          "power": pd.array([0, 1, 0, 2, 0], dtype="uint64[pyarrow]")})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=3)
+        assert peaks["frequency"].tolist() == [3]
+
     def test_peak_limit_keeps_lower_indices_on_equal_power(self):
         s = pd.DataFrame({"frequency": np.arange(45), "power": [0, 1, 0, 2] * 11 + [0]})
         peaks = SpectralAnalyzer().find_peaks(s, min_distance=1, n_peaks=5)
