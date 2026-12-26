@@ -240,6 +240,8 @@ def router(cfg: dict) -> dict:
             "reserve_concentrate_l": concentrate.reserve_concentrate_l,
             "total_concentrate_l": concentrate.total_concentrate_l,
             "injection_rate_lpm": concentrate.injection_rate_lpm,
+            "concentrate_area": concentrate.concentrate_area,
+            "warnings": list(concentrate.warnings),
         },
         "proportioner_result": None
         if prop_result is None
