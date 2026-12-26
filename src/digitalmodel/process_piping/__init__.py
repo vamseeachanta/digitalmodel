@@ -25,6 +25,14 @@ from .npsh import (
     total_dynamic_head,
 )
 from .hydraulics import Pipe, network_system_curve, solve_network
+from .pipe_flexibility import (
+    FlexibilityCase,
+    allowable_displacement_stress_range,
+    guided_cantilever_leg,
+    mawp_from_wall,
+    pipe_flexibility_screen,
+    screen_flexibility,
+)
 
 __all__ = [
     "PressureDesign",
@@ -56,4 +64,10 @@ __all__ = [
     "Pipe",
     "solve_network",
     "network_system_curve",
+    "FlexibilityCase",
+    "allowable_displacement_stress_range",
+    "guided_cantilever_leg",
+    "mawp_from_wall",
+    "pipe_flexibility_screen",
+    "screen_flexibility",
 ]
