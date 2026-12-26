@@ -7,6 +7,8 @@
 #
 # Fields:
 #   path        import path; a method is written Class.method
+#   call        optional; the reference call's name when two functions share a
+#               last name (default: the function's last name)
 #   tool        MCP tool name; tool_file is the website file that names it
 #   parameters  parameter names in order, as inspect.signature reports them
 #   output      the result checked against ``expected`` (attribute, key or
@@ -343,3 +345,150 @@ functions:
     output: half_band
     expected: 0.30000000000000004
     source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
+
+  # Insert new entries below in alphabetical order by reference call name.
+  - path: digitalmodel.tug.rom31_speed_thrust.ahead_thrust_at_speed
+    tool: tug_rom31_speed_thrust
+    tool_file: mcp-server/tools/tug-rom31-speed-thrust.js
+    parameters: [propeller, speed_fraction, bollard_pull_t]
+    output: thrust_t
+    expected: 27.713139418254762
+    source: website parity, tug_rom31_speed_thrust "Fixed pitch, 30 t bollard pull, 25 % speed" (the tool example, tests/parity/mcp-parity/tug_rom31_speed_thrust.json first case); by hand, curve 1 reads 99.7 % at zero speed and 92.1 % at 25 % speed, 30 x 92.1 / 99.7 = 27.713 t (ROM 3.1-99 Figure 5.05, p. 154, digitised values in digitalmodel.tug.rom31_speed_thrust)
+
+  - path: digitalmodel.power.protection.arc_flash.arc_flash_incident_energy_lee
+    tool: arc_flash_incident_energy_lee
+    tool_file: mcp-server/tools/arc-flash-incident-energy-lee.js
+    parameters: [system_voltage_kv, bolted_fault_current_ka, clearing_time_s, working_distance_mm, boundary_energy_cal_per_cm2]
+    output: incident_energy_j_per_cm2
+    expected: 176.76493686320705
+    source: website parity, arc_flash_incident_energy_lee "hand-worked case of digitalmodel test_arc_flash_lee_8056.py (the tool example)" (digitalmodel 48796ee8); by hand, Ralph Lee (1982) E = 2.142e6 x 34.5 kV x 20 kA x 0.1 s / 914.4^2 mm2 = 176.765 J/cm2 (42.248 cal/cm2 at 4.184 J/cal); the call also checks the boundary sqrt(2.142e6 x 34.5 x 20 x 0.1 / 5.0208) = 5425.60 mm at 1.2 cal/cm2, and that 34.5 kV lies outside the IEEE 1584-2018 voltage range (digitalmodel#8056)
+
+  - path: digitalmodel.geotechnical.seabed_nonlinear_soil.bearing_factor
+    tool: seabed_penetration_resistance
+    tool_file: mcp-server/tools/seabed-penetration-resistance.js
+    parameters: [z_over_d, a, b]
+    output: return
+    expected: 3.3740479511420944
+    source: website parity, seabed_penetration_resistance "soft clay at the branch edge z/D = 0.1, the tool example" (aceengineer-website#651, digitalmodel 71aa4269); by hand, z = 0.05 m, D = 0.5 m, su0 = 1 kPa, rho = 1.5 kPa/m, a = 6, b = 0.25, Kmax = 200 (Randolph and Quiggin 2009, OMAE2009-79259, Eqs 1, 3, 4; digitalmodel#7322); Nc = 6 x 0.1^0.25 = 3.374048
+
+  - path: digitalmodel.tug.rom31_bollard_pull.bollard_pull_from_brake_power
+    tool: tug_rom31_bollard_pull
+    tool_file: mcp-server/tools/tug-rom31-bollard-pull.js
+    parameters: [brake_power_kw, propeller]
+    output: mid
+    expected: 15.75
+    source: hand, the tool example; 1103.248125 kW = 1500 CV at 1 CV = 735.49875 W, fixed pitch in the 500-2000 CV band, K_PF mid 10.5, T_PF = 10.5 x 1500 / 1000 = 15.75 t (ROM 3.1-99 5.4.4, p. 159; tests/tug/test_rom31_bollard_pull_7718.py::test_fixed_pitch_1500_cv; aceengineer-website tests/parity/mcp-parity/tug_rom31_bollard_pull.json first case, bollard_pull_t_mid)
+
+  - path: digitalmodel.specialized.manufacturing.dfm_check.cad_feature_feasibility_check
+    tool: cad_feature_feasibility_check
+    tool_file: mcp-server/tools/cad-feature-feasibility-check.js
+    parameters: [features, process]
+    output: limit
+    expected: 6.0
+    source: website parity, cad_feature_feasibility_check "Synthetic sheet-metal bracket, 1.5 mm stock (the tool example)" (aceengineer-website#641, tests/parity/mcp-parity/cad_feature_feasibility_check.json first case, violations[1].limit); by hand, the Protolabs sheet-metal minimum flange length is 4 x stock thickness = 4 x 1.5 = 6.0 mm
+
+  - path: digitalmodel.economics.energy_tech_screen.energy_tech_screen
+    tool: energy_tech_screen
+    tool_file: mcp-server/tools/energy-tech-screen.js
+    parameters: [technology, capacity_factor, capex_usd_per_kw, fixed_om_usd_per_kw_yr, variable_om_usd_per_mwh, fuel_usd_per_mwh, wacc, life_years, trl, cost_basis, capacity_factor_range, wacc_range]
+    output: lcoe_usd_per_mwh
+    expected: 30.706165385591092
+    source: website parity, energy_tech_screen "Synthetic hand-check plant, 1000 USD/kW, CF 0.40, 7 % over 30 years (the tool example)" (aceengineer-website#637, digitalmodel adc01c81); by hand, CRF = 0.07 x 1.07^30 / (1.07^30 - 1) = 0.0805864, energy 0.40 x 8760 / 1000 = 3.504 MWh/kW-yr, capital 1000 x 0.0805864 / 3.504 = 22.9984, fixed O&M 20 / 3.504 = 5.7078, variable O&M 2, fuel 0, LCOE 30.7062 USD/MWh (synthetic inputs, no cost data; digitalmodel#8068)
+
+  - path: digitalmodel.structural.equipment_support.equipment_support_load_screen
+    tool: equipment_support_load_screen
+    tool_file: mcp-server/tools/equipment-support-load-screen.js
+    parameters: [equipment_weight_kn, footprint_m, span_m, sds, importance_factor, wind_speed_ms, attachment_height_ratio, ap, rp, cg_height_m, catalog_path, kz, kd, cf, projected_area_m2, kzt, ke, gust_factor, fy_ksi, shortlist_count]
+    output: beam_moment_knm
+    expected: 53.25
+    source: hand, the tool example; 100 kN skid with a 2 m x 1.5 m footprint on two 4 m beams, SDS 1.0 g, ap 1.0, Rp 2.5, Ip 1.0 at grade, CG 1 m. Fp = max(0.4 x 100 / 2.5, 0.3 x 100) = 30 kN (ASCE 7-16 Eq. 13.3-3); 12.4.2.3 (5) per beam P = 1.14 x 100 / 2 + 0.7 x 30 x 1 / 1.5 = 71 kN, M = P (2 L - a) / 8 = 71 x 6 / 8 = 53.25 kN m (the governing entry of the result; aceengineer-website#666, digitalmodel#8061)
+
+  - path: digitalmodel.power.generator_sizing.generator_sizing_screen
+    tool: generator_sizing_screen
+    tool_file: mcp-server/tools/generator-sizing-screen.js
+    parameters: [load_profile_kw, step_load_kw, motor_starting_kva, power_factor, altitude_m, ambient_temp_c, redundancy, unit_rating_kw, altitude_derate_pct_per_100m, derate_above_altitude_m, temp_derate_pct_per_c, derate_above_temp_c, xd_subtransient_pu]
+    output: required_rated_kw
+    expected: 2048.364153627311
+    source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
+
+  - path: digitalmodel.geotechnical.seabed_nonlinear_soil.initial_penetration_curve
+    tool: seabed_penetration_resistance
+    tool_file: mcp-server/tools/seabed-penetration-resistance.js
+    parameters: [penetrations_m, contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m, a, b, k_max]
+    output: return
+    expected: 1.7271912130846434
+    source: website parity, seabed_penetration_resistance "soft clay at the branch edge z/D = 0.1, the tool example" (aceengineer-website#651, digitalmodel 71aa4269); by hand, z = 0.05 m, D = 0.5 m, su0 = 1 kPa, rho = 1.5 kPa/m, a = 6, b = 0.25, Kmax = 200 (Randolph and Quiggin 2009, OMAE2009-79259, Eqs 1, 3, 4; digitalmodel#7322); zeta = 0.05 x 200 / 0.5 = 20, P = 20/21 x 1.813551 = 1.727191 kN/m; the call also checks the secant stiffness P/z = 34.54382 kPa
+
+  - path: digitalmodel.structural.stress.plane_stress.plane_stress_state
+    tool: plane_stress_state
+    tool_file: mcp-server/tools/plane-stress-state.js
+    parameters: [sigma_x_mpa, sigma_y_mpa, tau_xy_mpa, angle_deg, allowable_mpa]
+    output: sigma_1_mpa
+    expected: 100.0
+    source: hand, aceengineer-website#649 check case 2; sigma_x 80, sigma_y 20 and tau_xy 40 MPa give c = 50 and R = sqrt(30^2 + 40^2) = 50, so sigma_1 = 100 MPa (Lord et al., Strength of Materials, Sec. 12.3; aceengineer-website#657 tests/parity/mcp-parity/plane_stress_state.json, digitalmodel d9d15b76)
+
+  - path: digitalmodel.power.datacenter.critical_power_capacity.power_path_availability
+    tool: power_path_availability
+    tool_file: mcp-server/tools/power-path-availability.js
+    parameters: [unit_ratings, forced_outage_rates, load_kw, n_plus_k]
+    output: loss_of_load_probability
+    expected: 0.001184
+    source: hand, the tool example; three 600 kW units at q = 0.02 carrying 1000 kW lose the load when two or more are out, so LOLP = 3 x 0.02^2 x 0.98 + 0.02^3 = 0.001176 + 0.000008 = 0.001184 (engine from #8074; aceengineer-website#646 tests/parity/mcp-parity/power_path_availability.json first case)
+
+  - path: digitalmodel.economics.ppa_vs_grid_screen.ppa_vs_grid_cost_screen
+    tool: ppa_vs_grid_cost_screen
+    tool_file: mcp-server/tools/ppa-vs-grid-cost-screen.js
+    parameters: [contract_price_per_mwh, term_years, escalation_pct, load_shape_mwh, region, carbon_free_shape_mwh, discount_rate, grid_price_per_mwh, grid_escalation_pct, emission_factor_t_per_mwh, price_basis, emission_basis]
+    output: levelised_contract_usd_per_mwh
+    expected: 50.96114964695636
+    source: website parity, ppa_vs_grid_cost_screen "Synthetic 3-year contract, 50 USD/MWh at 2 %, 7 %, four hours (the tool example)" (aceengineer-website#642, digitalmodel e71b505f); by hand, prices 50, 51, 52.02 USD/MWh discounted at 7 % give 133.738 / 2.624316 = 50.9611 USD/MWh; the call also checks the hourly match, min(load, carbon-free) by hour = 0 + 5 + 10 + 10 = 25 of 40 MWh = 62.5 %, and 25 x 0.4 = 10 t CO2e (synthetic inputs, no price or emission data; digitalmodel#8068)
+
+  - path: digitalmodel.tug.rom31_beam_coefficients.beam_coefficients
+    call: rom31_beam_coefficients
+    tool: tug_rom31_beam_coefficients
+    tool_file: mcp-server/tools/tug-rom31-beam-coefficients.js
+    parameters: [wind_lateral_area_m2, ship_length_overall_m, superstructure, loading, current_transverse_factor, length_between_perpendiculars_m, beam_m, draft_m, wind_form_factor, friction_coefficient, cg_forward_of_midships_m]
+    output: lateral_coefficient
+    expected: 1.011298590931846
+    source: website parity, tug_rom31_beam_coefficients "UFC Figure 4-5 destroyer windage on the Figure 4-11 FFG-7 hull, deep water, CG not given (the tool example)" (aceengineer-website tests/parity/mcp-parity/tug_rom31_beam_coefficients.json first case, cur_cy); the current lateral coefficient is C_CT 1.00 in deep water (ROM 3.1-99 Table 4.2, p. 133-135) plus the Table 4.3 friction part 0.011299 at the default C_r 0.004 (p. 135-136) (digitalmodel#7718)
+
+  - path: digitalmodel.geotechnical.lateral_pile_cases.run_lateral_pile_case
+    tool: lateral_pile_response
+    tool_file: mcp-server/tools/lateral-pile-response.js
+    parameters: [spec]
+    output: max_moment_kn_m
+    expected: 276.2803928966495
+    source: website parity, lateral_pile_response "Soft clay, 1 m pile, 30 m, 100 kN at the mudline (the tool example)" (aceengineer-website tests/parity/mcp-parity/lateral_pile_response.json first case, generated from digitalmodel a815437f; scripts/mcp-parity/adapters/lateral_pile_response.py builds the spec). Engine output of the Matlock (1970) soft-clay p-y solution at the default numerics; a closed form is not established for this case, and the reference call also checks head displacement 0.005521512 m and the force and moment balances below 1e-3
+
+  - path: digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation
+    tool: suction_caisson_installation
+    tool_file: mcp-server/tools/suction-caisson-installation.js
+    parameters: [diameter_m, wall_thickness_m, penetration_m, su_dss_avg_kpa, su_tip_avg_kpa, alpha, nc_tip, nc_heave, submerged_unit_weight_kn_m3, submerged_weight_kn, self_weight_penetration_m]
+    output: required_underpressure_kpa
+    expected: 142.2372299819373
+    source: website parity, suction_caisson_installation "Synthetic 5 m caisson at 10 m, the engine hand case (the tool example)" (aceengineer-website#638, digitalmodel adc01c81); by hand, DNV-RP-E303 (2005) Eqs. (A-1) and (A-2), Q = (99.5 x 0.5 x 20 + 0.124375 x (7.5 x 30 + 6 x 10)) pi = 1030.446875 pi kN, required = (Q - 500)/(6.125625 pi) = 142.2372 kPa (tests/geotechnical/test_suction_caisson_installation_7318.py::test_hand_worked_case; digitalmodel#7318)
+
+  - path: digitalmodel.tug.push_alongside.tug_push_alongside
+    tool: tug_push_alongside
+    tool_file: mcp-server/tools/tug-push-alongside.js
+    parameters: [ship_length_m, wind_speed_m_s, wind_lateral_area_m2, wind_lateral_coefficient, wind_yaw_moment_coefficient, current_speed_m_s, current_lateral_area_m2, current_lateral_coefficient, current_yaw_moment_coefficient, tug_forward_position_m, tug_aft_position_m, tug_bollard_pull_tf, push_fraction_of_bollard_pull, tugs_forward, tugs_aft, air_density_kg_per_m3, water_density_kg_per_m3]
+    output: push_required_tf
+    expected: 47.71405117955673
+    source: website parity, tug_push_alongside "generic 200 m ship ... (the tool example)" (aceengineer-website tests/parity/mcp-parity/tug_push_alongside.json first case, push_required_forward_tf); by hand, wind 0.5 x 1.222 x 20^2 x 3000 x 0.9 = 659.88 kN, current 0.5 x 1025 x 0.5^2 x 2000 x 0.6 = 153.75 kN, F = 813.63 kN, M = 0.5 x 1.222 x 20^2 x 3000 x 200 x 0.05 = 7332 kN m, forward push (M + 60 F) / 120 = 467.915 kN = 47.714 tf at 1 tf = 9.80665 kN (digitalmodel#7718; the coefficients are caller inputs, their published values not established)
+
+  - path: digitalmodel.tug.ufc_beam_coefficients.beam_coefficients
+    call: ufc_beam_coefficients
+    tool: tug_beam_coefficients
+    tool_file: mcp-server/tools/tug-beam-coefficients.js
+    parameters: [wind_ship_type, wind_yaw_row, current_hull, water_depth_m, superstructure_height_m, hull_height_m, superstructure_area_m2, hull_area_m2, longitudinal_area_m2, waterline_length_m, beam_m, draft_m, midship_coefficient, displaced_volume_m3, cg_forward_of_midships_m]
+    output: lateral_coefficient
+    expected: 1.0502145937827743
+    source: website parity, tug_beam_coefficients "UFC 4-159-03 Figure 4-5 destroyer above water and Figure 4-11 FFG-7 in 15 m (the tool example)" (aceengineer-website tests/parity/mcp-parity/tug_beam_coefficients.json first case, cur_cy); engine output of the UFC 4-159-03 current lateral coefficient at T/d 0.2926, the published curve values not re-read here (digitalmodel#7718)
+
+  - path: digitalmodel.geotechnical.seabed_nonlinear_soil.ultimate_penetration_resistance_kn_per_m
+    tool: seabed_penetration_resistance
+    tool_file: mcp-server/tools/seabed-penetration-resistance.js
+    parameters: [penetration_m, contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m, a, b]
+    output: return
+    expected: 1.8135507737388756
+    source: website parity, seabed_penetration_resistance "soft clay at the branch edge z/D = 0.1, the tool example" (aceengineer-website#651, digitalmodel 71aa4269); by hand, z = 0.05 m, D = 0.5 m, su0 = 1 kPa, rho = 1.5 kPa/m, a = 6, b = 0.25, Kmax = 200 (Randolph and Quiggin 2009, OMAE2009-79259, Eqs 1, 3, 4; digitalmodel#7322); Pu = 3.374048 x (1 + 1.5 x 0.05) x 0.5 = 1.813551 kN/m

@@ -39,7 +39,7 @@ def resolve(path: str):
 
 
 # ---------------------------------------------------------------------------
-# Reference calls, one per table entry, keyed by the function's last name.
+# Reference calls, one per table entry, keyed by call or the function's last name.
 # Inputs are the cases cited in the table's ``source`` field.
 # ---------------------------------------------------------------------------
 
@@ -383,6 +383,164 @@ def _tolerance_stackup_1d(fn):
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
+# Insert new entries below in alphabetical order by reference call name.
+
+
+def _ahead_thrust_at_speed(fn):
+    # Tool example: fixed pitch, 30 t bollard pull, 25 % speed.
+    return fn(propeller="fixed_pitch", speed_fraction=0.25, bollard_pull_t=30.0)
+
+
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
+
+
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _bollard_pull_from_brake_power(fn):
+    # Tool example: 1500 CV (1103.248125 kW) fixed-pitch tug; the ROM 3.1-99 range is pinned.
+    return fn(brake_power_kw=1103.248125, propeller="fixed_pitch")["bollard_pull_t"]
+
+
+def _cad_feature_feasibility_check(fn):
+    # Tool example: 1.5 mm sheet-metal bracket; violation 1 is the 5 mm flange
+    # against the minimum flange length of 4 x stock thickness.
+    features = [
+        {"type": "hole", "diameter": 1.0, "thickness": 1.5, "edge_distance": 4.0},
+        {"type": "flange", "length": 5.0, "thickness": 1.5},
+        {"type": "tab", "width": 4.0, "length": 12.0, "thickness": 1.5},
+    ]
+    violation = fn(features, "sheet_metal")["violations"][1]
+    assert violation["rule"] == "flange_length_min"
+    return violation
+
+
+
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
+
+
+def _equipment_support_load_screen(fn):
+    # Tool example: 100 kN skid on two 4 m beams 1.5 m apart, SDS 1.0 g at grade; the governing entry is pinned.
+    catalog = Path(__file__).resolve().parents[2] / "data" / "aisc_shapes.yaml"
+    return fn(
+        100.0, (2.0, 1.5), 4.0, 1.0, 1.0, 0.0, 0.0, ap=1.0, rp=2.5, cg_height_m=1.0, catalog_path=catalog,
+    )["governing"]
+
+
+def _generator_sizing_screen(fn):
+    # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
+    result = fn(
+        [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
+        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
+    )
+    assert (result["units_running"], result["units_total"]) == (3, 4)
+    assert math.isclose(result["voltage_dip_pct"], 100.0 * 165.0 / 3915.0, rel_tol=REL_TOL)
+    return result
+
+
+def _initial_penetration_curve(fn):
+    curve = fn(penetrations_m=[0.05], k_max=200.0, **_SEABED)
+    resistance = float(curve["resistance_kn_per_m"][0])
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), resistance / 0.05, rel_tol=REL_TOL)
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), 34.54382426169287, rel_tol=REL_TOL)
+    return resistance
+
+
+def _plane_stress_state(fn):
+    # Issue aceengineer-website#649 check case 2: 80, 20 and 40 MPa give sigma_1 = 50 + sqrt(30^2 + 40^2) = 100 MPa.
+    return fn(80.0, 20.0, 40.0)
+
+
+def _power_path_availability(fn):
+    # Tool example: three 600 kW units at q = 0.02 carrying 1000 kW, N+1.
+    return fn([600.0, 600.0, 600.0], [0.02, 0.02, 0.02], 1000.0, n_plus_k=1)
+
+
+def _ppa_vs_grid_cost_screen(fn):
+    # Issue #8068 tool example: 3-year contract, 50 USD/MWh at 2 %, four hours.
+    result = fn(
+        50.0, 3, 2.0, [10, 10, 10, 10], "synthetic region",
+        carbon_free_shape_mwh=[0, 5, 10, 20], discount_rate=0.07,
+        grid_price_per_mwh=55.0, emission_factor_t_per_mwh=0.4,
+    )
+    assert math.isclose(result["match_pct"], 62.5, rel_tol=REL_TOL)
+    assert math.isclose(result["avoided_tco2e"], 10.0, rel_tol=REL_TOL)
+    return result
+
+
+def _rom31_beam_coefficients(fn):
+    # Tool example: the same ship by ROM 3.1-99 Tables 4.1 to 4.3, deep water (C_CT 1.00), CG not given.
+    return fn(
+        wind_lateral_area_m2=2239.0, ship_length_overall_m=135.6, superstructure="centred", loading="full_load",
+        current_transverse_factor=1.0, length_between_perpendiculars_m=124.36, beam_m=11.58, draft_m=4.389,
+    )["current"]
+
+
+def _run_lateral_pile_case(fn):
+    # Tool example (digitalmodel#7317): 1 m pile, 30 m embedded, EI 2e6 kN m2, 100 kN at the mudline,
+    # one Matlock (1970) soft-clay layer su 20 kPa, gamma' 6 kN/m3, eps50 0.02, J 0.5.
+    result = fn(
+        {
+            "geometry": {"diameter_m": 1.0, "embedded_length_m": 30.0, "ei_kn_m2": 2.0e6},
+            "soil": {
+                "method": "matlock_1970_soft_clay",
+                "layers": [
+                    {"top_m": 0.0, "bottom_m": 30.0, "su_kpa": 20.0, "effective_unit_weight_kn_m3": 6.0,
+                     "eps50": 0.02, "j": 0.5}
+                ],
+            },
+            "load_case": {"head_shear_kn": 100.0, "head_moment_kn_m": 0.0, "cyclic": False},
+        }
+    )
+    assert math.isclose(result["head_displacement_m"], 0.005521512137519518, rel_tol=REL_TOL)
+    assert abs(result["force_balance_kn"]) < 1e-3 and abs(result["moment_balance_kn_m"]) < 1e-3
+    return result
+
+
+def _suction_caisson_installation(fn):
+    # Tool example and engine hand case: 5 m caisson, 0.025 m wall, 10 m penetration.
+    return fn(5.0, 0.025, 10.0, 20.0, 30.0, 0.5, 7.5, 9.0, 6.0, 500.0)
+
+
+def _tug_push_alongside(fn):
+    # Tool example (digitalmodel#7718): 200 m ship, 20 m/s wind, 0.5 m/s current, tugs 60 m
+    # forward and aft of midships, 50 tf bollard pull at 0.8 push. The forward position is pinned.
+    return fn(
+        ship_length_m=200.0, wind_speed_m_s=20.0, wind_lateral_area_m2=3000.0, wind_lateral_coefficient=0.9,
+        wind_yaw_moment_coefficient=0.05, current_speed_m_s=0.5, current_lateral_area_m2=2000.0,
+        current_lateral_coefficient=0.6, current_yaw_moment_coefficient=0.0, tug_forward_position_m=60.0,
+        tug_aft_position_m=-60.0, tug_bollard_pull_tf=50.0, push_fraction_of_bollard_pull=0.8,
+    )["positions"]["forward"]
+
+
+def _ufc_beam_coefficients(fn):
+    # Tool example: UFC 4-159-03 Figure 4-5 destroyer windage, Figure 4-11 FFG-7 hull in 15 m.
+    return fn(
+        wind_ship_type="typical", wind_yaw_row="others_midships_superstructure", current_hull="series_60",
+        water_depth_m=15.0, superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
+        hull_area_m2=1036.1, longitudinal_area_m2=2239.0, waterline_length_m=124.36, beam_m=11.58,
+        draft_m=4.389, midship_coefficient=0.78, displaced_volume_m3=3555.7,
+    )["current"]
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -391,7 +549,8 @@ CALLS = {
 
 
 def _id(entry):
-    return entry["path"].rsplit(".", 1)[1]
+    # ``call`` names the reference call when two ported functions share a last name.
+    return entry.get("call", entry["path"].rsplit(".", 1)[1])
 
 
 def _output(result, output):

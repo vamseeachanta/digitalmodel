@@ -1,0 +1,1 @@
+- `tests/contracts/mcp_ported_functions.yaml` pins `cad_feature_feasibility_check`, ported by the Deckhand tool of the same name: the tool example's flange violation on 1.5 mm stock, limit 4 x 1.5 = 6.0 mm (#8063).
