@@ -12,6 +12,7 @@ from digitalmodel.power.commissioning import (
     TestResult,
     TestResultsValidator,
 )
+from digitalmodel.power.commissioning.test_sequence_validator import _ohms
 
 # FAT-001 is "R >= 100 MOhm"; FAT-002 is "No breakdown" (not a resistance criterion).
 # SAT-001 is "R >= 1 MOhm per km" (needs cable length, so advisory); SAT-002 is "R <= 1 Ohm".
@@ -129,6 +130,58 @@ def test_scaling_does_not_depend_on_the_callers_decimal_context():
     with decimal.localcontext() as ctx:
         ctx.prec = 3
         assert _counts(_FAT, _result("FAT-001", "99.99 MOhm"))[:2] == (0, 1)
+
+
+def test_clamping_cannot_interrupt_an_exact_limit_check():
+    # SI Brochure, 9th edition, Table 7. 1e2 MOhm = 100,000,000 Ohm.
+    with decimal.localcontext() as ctx:
+        ctx.clamp = 1
+        ctx.traps[decimal.Clamped] = True
+        result = _result("FAT-001", "1e2 MOhm")
+        assert _counts(_FAT, result) == (1, 0, [])
+        assert _FAT.generate_punch_list([result]) == []
+
+
+@pytest.mark.parametrize("trap", [False, True])
+@pytest.mark.parametrize("number", ["1e-1000000000000000000", "10e-1000000000000000000"])
+def test_below_decimal_exponent_range_cannot_pass_maximum(trap, number):
+    with decimal.localcontext() as ctx:
+        ctx.traps[decimal.Subnormal] = trap
+        result = _result("SAT-002", f"{number} Ohm")
+        passed, failed, errors = _counts(_SAT, result)
+        assert (passed, failed) == (0, 1)
+        assert "out of range" in errors[0]
+        (item,) = _SAT.generate_punch_list([result])
+        assert item.severity == "critical"
+
+
+def test_minimum_decimal_exponent_is_inclusive():
+    result = _result("SAT-002", "1.0e-999999999999999999 Ohm")
+    assert _counts(_SAT, result) == (1, 0, [])
+
+
+@pytest.mark.parametrize("number", [True, False])
+def test_ohms_refuses_boolean_as_number(number):
+    with pytest.raises(ValueError, match="actual_value"):
+        _ohms("actual_value", number, "Ohm")
+
+
+@pytest.mark.parametrize("status", ["pass", "fail", "not_run"])
+def test_oversized_integer_reading_keeps_counts_and_punch_items(status):
+    result = _result("FAT-001", 10**5000, status)
+    summary = _FAT.validate([result])
+    failed = int(status != "not_run")
+    assert (summary["passed"], summary["failed"], summary["not_run"]) == (0, failed, 5 - failed)
+    assert "actual_value must be text" in summary["errors"][0]
+    assert [i.severity for i in _FAT.generate_punch_list([result])] == ["critical"] * failed
+
+
+def test_oversized_integer_status_is_reported():
+    result = _result("FAT-001", "100 MOhm", 10**5000)
+    passed, failed, errors = _counts(_FAT, result)
+    assert (passed, failed) == (0, 0)
+    assert "unknown status" in errors[0]
+    assert _FAT.generate_punch_list([result]) == []
 
 
 @pytest.mark.parametrize("limit", ["-1e-400 Ohm", "1e-999999999999999999999 Ohm"])

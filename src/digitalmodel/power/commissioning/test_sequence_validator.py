@@ -182,23 +182,39 @@ _RESISTANCE_CRITERION = re.compile(rf"R (>=|<=) ({_NUMBER}) {_UNIT}")
 _RESISTANCE_READING = re.compile(rf"\s*({_NUMBER}) ?{_UNIT}\s*")
 
 
+def _display(value: object, *, quoted: bool = True) -> str:
+    """Keep diagnostics and punch items usable beyond Python's integer digit limit."""
+    try:
+        return repr(value) if quoted else str(value)
+    except ValueError:
+        return f"<{type(value).__name__}>"
+
+
 def _ohms(name: str, number: str, unit: str) -> Decimal:
     """Return a finite, nonnegative resistance in ohms, scaled to the unit without rounding.
 
     The default Decimal context rounds a product to 28 digits, which would put a
     29-digit reading just below a limit onto the limit; the widest context keeps it exact.
     The sign is checked on the Decimal too, since a float check rounds -1e-400 to -0.0.
-    An exponent past the C decimal limit (19 or more digits) is refused as out of range.
+    Both the written exponent and the normalized value must be in range.
     """
+    if not isinstance(number, str):
+        raise ValueError(f"{name} must be numeric text")
     try:
         value = Decimal(number)
     except InvalidOperation as exc:
         raise ValueError(f"{name} is out of range, got {number!r}") from exc
+    # Decimal can store a subnormal, and a leading 10 can mask an excessive
+    # negative exponent on normalization. MAX_EMAX consists entirely of nines.
+    exponent = number.lower().partition("e")[2].lstrip("+-0")
+    if len(exponent) > len(str(MAX_EMAX)) or value.adjusted() < MIN_EMIN:
+        raise ValueError(f"{name} is out of range, got {number!r}")
     validate.non_negative(name, value)
     if value < 0:
         raise ValueError(f"{name} must be finite and nonnegative, got {number!r}")
     with localcontext() as ctx:
         ctx.prec, ctx.Emax, ctx.Emin = MAX_PREC, MAX_EMAX, MIN_EMIN
+        ctx.clamp = 0
         return value * _OHMS_PER_UNIT[unit]
 
 
@@ -220,16 +236,17 @@ class TestResultsValidator:
         reading (e.g. None from a short CSV row) is then only reported as an error.
         """
         if not isinstance(r.status, str) or r.status not in _STATUSES:
-            return None, f"Step {r.step_id}: unknown status {r.status!r}", False
-        text = isinstance(r.actual_value, str)
+            return None, f"Step {r.step_id}: unknown status {_display(r.status)}", False
         criteria = step.acceptance_criteria
         criterion = _RESISTANCE_CRITERION.fullmatch(criteria) if isinstance(criteria, str) else None
-        if r.status != "pass" or criterion is None:
-            error = None if text else f"Step {r.step_id}: actual_value must be text, got {r.actual_value!r}"
+        if not isinstance(r.actual_value, str):
+            error = f"Step {r.step_id}: actual_value must be text, got {_display(r.actual_value)}"
+            if r.status == "pass" and criterion is not None:
+                return "fail", f"{error} for {criteria!r}", True
             return r.status, error, False
+        if r.status != "pass" or criterion is None:
+            return r.status, None, False
         try:
-            if not text:
-                raise ValueError(f"actual_value must be text, got {r.actual_value!r}")
             reading = _RESISTANCE_READING.fullmatch(r.actual_value)
             if reading is None:
                 raise ValueError(f"reading must be '<number> <unit>', got {r.actual_value!r}")
@@ -308,7 +325,7 @@ class TestResultsValidator:
             status, _, overridden = self._assess(step, r)
             if status != "fail":
                 continue
-            description = f"{step.description}: {r.actual_value}"
+            description = f"{step.description}: {_display(r.actual_value, quoted=False)}"
             if overridden:
                 description += f" (criterion: {step.acceptance_criteria})"
             punch_items.append(
