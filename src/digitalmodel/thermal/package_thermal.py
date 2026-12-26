@@ -37,8 +37,8 @@ Warpage (thin-layer beam theory):
   bi-metal formula (S. Timoshenko, "Analysis of bi-metal thermostats",
   J. Opt. Soc. Am. 11(3), 1925, pp. 233-255, eq. for 1/rho); the test checks
   it to 1e-9.
-* The moduli are used as given: pass E for a beam or E / (1 - nu) for a
-  biaxially bent plate; the choice is the caller's.
+* For perfect-bond warpage, pass E for a beam or E / (1 - nu) for
+  equibiaxial bending. The die-edge strip uses E and omits biaxial coupling.
 * The warpage over a span is the sagitta of a circular arc of that curvature,
   R - sqrt(R^2 - (L/2)^2), over the die diagonal and the substrate diagonal.
   By default every layer covers the span. With ``die_layers=n`` the top n
@@ -48,7 +48,7 @@ Warpage (thin-layer beam theory):
   Deflection and slope are continuous at the edge. It is a strip along the
   diagonal from the same beam theory; the curvature is assumed uniform up to
   the die edge. For a single die layer on one substrate layer, use
-  ``package_die_edge_screen`` to resolve shear transfer across a compliant bond.
+  ``package_die_edge_screen`` to estimate strip shear across a compliant bond.
 * Warpage limits by package size (JEDEC JESD22-B112 and related documents)
   are not built in: the values are not established in this module. A caller
   limit ``warpage_limit_um`` is compared when given.
@@ -430,14 +430,17 @@ def package_die_edge_screen(
     edge_shear_limit_mpa: float,
     warpage_limit_um: float,
 ) -> dict[str, Any]:
-    """Two-layer die-edge shear and diagonal bow under a uniform thermal change.
+    """Estimate diagonal strip shear and bow under a uniform thermal change.
 
     Give substrate then die, uniaxial Young's moduli, and effective bond
     stiffness per area (shear modulus / bond thickness). A centred die and
     a thin, linear slip interface are assumed. See thermal/README.md §1–2
     for the force balance, assumed small-strain bounds and hand check.
-    Both limits are caller criteria. The larger of the compliant and
-    perfect-bond substrate bows governs the warpage comparison.
+    The shear value and margin apply only to the strip. It omits biaxial
+    stress from Poisson coupling and corner concentrations. Either strip
+    shear or the larger of the compliant and perfect-bond substrate bows
+    can exceed a caller limit. Otherwise the status is "not established"
+    because the strip cannot bound peak die shear.
     """
     die = _dims("die_dims_mm", die_dims_mm)
     sub = _dims("substrate_dims_mm", substrate_dims_mm)
@@ -489,14 +492,16 @@ def package_die_edge_screen(
         raise ValueError("die-edge response outside the float range")
     governing = max(bonded_um, sub_um)
     shear_margin = shear_limit - shear
+    shear_status = "exceeds limit" if shear_margin < 0 else "not established"
     bow_margin = bow_limit - governing
     return {
         "tool": "package_die_edge_screen",
-        "status": "exceeds limit" if shear_margin < 0 or bow_margin < 0 else "within caller limits",
+        "status": "exceeds limit" if bow_margin < 0 else shear_status,
         "screening_notice": "Screening result. Verify with a qualified engineer before use.",
         "transfer_length_mm": _v.positive("transfer_length_mm", transfer_mm),
         "cte_mismatch_strain": abs(mismatch),
         "centre_curvature_1_m": centre_k,
+        "edge_shear_status": shear_status,
         "edge_shear_mpa": shear,
         "edge_shear_limit_mpa": shear_limit,
         "edge_shear_margin_mpa": shear_margin,
@@ -506,7 +511,8 @@ def package_die_edge_screen(
         "governing_warpage_um": governing,
         "warpage_limit_um": bow_limit,
         "warpage_margin_um": bow_margin,
-        "basis": "Caller limits on peak shear magnitude and larger substrate bow. "
+        "basis": "Caller limits on diagonal strip shear and the larger substrate bow. "
+                 "A nonnegative strip margin cannot establish peak die shear. "
                  "Assumed linear shear spring and small rotations along the diagonal.",
         "references": [
             "thermal/README.md, die-edge screen v1 §1 (assumed shear transfer model)",
@@ -516,7 +522,8 @@ def package_die_edge_screen(
         ],
         "not_established": [
             "JEDEC JESD22-B112 edition, clause and size limits",
-            "peel, corner stress, yielding and temperature-dependent bond properties",
+            "peak die shear including biaxial stress from Poisson coupling and corner concentrations",
+            "peel, yielding and temperature-dependent bond properties",
         ],
         "review": {},
     }

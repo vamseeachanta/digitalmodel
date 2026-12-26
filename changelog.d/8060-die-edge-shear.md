@@ -1,1 +1,1 @@
-- `thermal.package_thermal.package_die_edge_screen` estimates peak shear and bow for a die on a compliant bond. It checks caller limits on shear and the larger of the compliant and perfect-bond substrate bows (#8060).
+- `thermal.package_thermal.package_die_edge_screen` flags exceedances of caller limits on diagonal strip shear and the larger of the compliant and perfect-bond substrate bows. Otherwise the result is `not established` because the strip omits biaxial stress and corner concentrations (#8060).
