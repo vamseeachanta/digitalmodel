@@ -1,17 +1,17 @@
 """Padeye design-space study: five failure mechanisms per design, the governing one marked.
 
 One allowable-stress basis is used for every mechanism, AISC ASD (9th edition,
-June 1989), so that designs can be compared with one another. Its clauses were
-not read from an official copy for this module (the publisher's PDF refused
-download), so every factor below is marked assumed:
+June 1989). The clauses and factors below are assumed. Code compliance is
+not established. This comparison uses geometric areas without effective-width
+or detailing checks for pin-connected members.
 
 | Mechanism | Stress | Allowable | Clause (assumed) |
 |---|---|---|---|
 | bearing | ``P / (D_pin t_total)`` | ``0.90 Fy`` | J8, bearing on pins |
 | tear_out | ``P / (2 sum(n_i (a_i - D_h/2) t_i))`` | ``0.40 Fy`` | F4, shear |
 | net_tension | ``P / sum(n_i (w_i - D_h) t_i)`` | ``0.45 Fy`` | D3.1, pin-connected net area |
-| cheek_weld | ``P t_c / t_total`` over ``2 pi R_c a / sqrt(2)`` | ``0.30 F_EXX`` | J2.5, fillet weld shear |
-| out_of_plane | ``fa / 0.60 Fy + fb / 0.75 Fy`` at the base | 1 | H2-1, D1 and F2.1 |
+| cheek_weld | ``P t_c / t_total`` over ``2 pi R_c weld_leg_mm / sqrt(2)`` | ``0.30 F_EXX`` | J2.5, fillet weld shear |
+| out_of_plane | ``fa / (0.60 Fy) + fb / (0.75 Fy)`` at the base | 1 | H2-1, D1 and F2.1 |
 
 ``t_total = t + 2 t_c``. The main plate has edge distance ``a`` (hole centre
 to the loaded edge) and width ``w`` across the hole; a cheek plate is a disc of
@@ -21,7 +21,9 @@ and ``fb = f_side P h / (L t^2 / 6)``, where ``f_side`` is the out-of-plane
 force as a fraction of the design load ``P`` and ``h`` its lever above the
 base. Every utilisation is stress over allowable and so is linear in ``P``.
 Results are nominal stresses; pin bending, contact peaks and ovalisation are
-not included.
+not included. The hole is centred across the width. The full ring weld has
+equal legs on the cheek and main plate. The fit check covers the specified
+width, edge and height only. Screening result. Verify with a qualified engineer before use.
 """
 
 from __future__ import annotations
@@ -59,6 +61,8 @@ class PadeyeDesign:
 def _geometry(design: PadeyeDesign) -> dict[str, float]:
     if not isinstance(design, PadeyeDesign):
         raise TypeError(f"design must be a PadeyeDesign, got {type(design).__name__}")
+    if not isinstance(design.name, str) or not design.name.strip():
+        raise ValueError("design.name must be a nonempty string")
     positive = {f.name for f in fields(PadeyeDesign)[1:8]}
     g = {f.name: (_v.positive if f.name in positive else _v.non_negative)(
         f.name, getattr(design, f.name)) for f in fields(PadeyeDesign)[1:]}
@@ -67,8 +71,19 @@ def _geometry(design: PadeyeDesign) -> dict[str, float]:
         raise ValueError("pin_diameter_mm must not exceed hole_diameter_mm")
     if g["edge_distance_mm"] <= r or g["width_mm"] <= g["hole_diameter_mm"]:
         raise ValueError("edge_distance_mm and width_mm must leave a ligament past the hole")
-    if g["cheek_thickness_mm"] > 0.0 and (g["cheek_radius_mm"] <= r or g["weld_leg_mm"] <= 0.0):
-        raise ValueError("cheek_radius_mm must exceed the hole radius and weld_leg_mm be positive")
+    if g["hole_height_mm"] <= r:
+        raise ValueError("hole_height_mm must leave a ligament above the base")
+    if g["cheek_thickness_mm"] > 0:
+        leg = g["weld_leg_mm"]
+        if g["cheek_radius_mm"] <= r or leg <= 0:
+            raise ValueError("cheek_radius_mm must exceed the hole radius and weld_leg_mm be positive")
+        if leg > g["cheek_thickness_mm"]:
+            raise ValueError("weld_leg_mm must fit on cheek_thickness_mm")
+        if g["cheek_radius_mm"] + leg > min(
+            g["edge_distance_mm"], g["width_mm"] / 2, g["hole_height_mm"]
+        ):
+            raise ValueError("cheek_radius_mm plus weld_leg_mm must fit within edge_distance_mm, "
+                             "half width_mm and hole_height_mm")
     return g
 
 
@@ -84,7 +99,8 @@ def mechanism_utilisations(design: PadeyeDesign, design_load_kn: float, yield_mp
     finite Python or NumPy number: booleans, None, text, complex, NaN, inf and
     time values are refused. Without cheeks ``cheek_weld`` is None. The
     governing mechanism is chosen from the utilisations at 1 N, so it is the
-    same at every load, zero included.
+    same at every load, zero included. A calculation outside the finite
+    range of the section properties or utilisations raises ValueError.
     """
     g = _geometry(design)
     p = 1000.0 * _v.non_negative("design_load_kn", design_load_kn)  # N
@@ -96,36 +112,49 @@ def mechanism_utilisations(design: PadeyeDesign, design_load_kn: float, yield_mp
     shear_area = 2.0 * ((g["edge_distance_mm"] - d_h / 2.0) * t + 2.0 * (rc - d_h / 2.0) * tc)
     net_area = (g["width_mm"] - d_h) * t + 2.0 * (2.0 * rc - d_h) * tc
     base, h = g["base_length_mm"], g["hole_height_mm"]
-    unit = {  # utilisation per newton: the governing mechanism does not depend on P
-        "bearing": 1.0 / (g["pin_diameter_mm"] * total) / (_BEARING * fy),
-        "tear_out": 1.0 / shear_area / (_SHEAR * fy),
-        "net_tension": 1.0 / net_area / (_NET * fy),
-        "cheek_weld": None if tc == 0.0 else (tc / total) / (
-            2.0 * math.pi * rc * g["weld_leg_mm"] / math.sqrt(2.0)) / (_WELD * fexx),
-        "out_of_plane": 1.0 / (base * t) / (_TENSION * fy)
-        + side * h / (base * t * t / 6.0) / (_WEAK_BENDING * fy),
-    }
+    modulus = _v.positive("base section modulus", base * t * t / 6.0)
+    # Rank at unit load even when the applied load is zero.
+    try:
+        unit = {
+            "bearing": 1.0 / (g["pin_diameter_mm"] * total) / (_BEARING * fy),
+            "tear_out": 1.0 / shear_area / (_SHEAR * fy),
+            "net_tension": 1.0 / net_area / (_NET * fy),
+            "cheek_weld": None if tc == 0.0 else (tc / total) / (
+                2.0 * math.pi * rc * g["weld_leg_mm"] / math.sqrt(2.0)) / (_WELD * fexx),
+            "out_of_plane": 1.0 / (base * t) / (_TENSION * fy)
+            + side * h / modulus / (_WEAK_BENDING * fy),
+        }
+    except ZeroDivisionError as exc:
+        raise ValueError("section area or allowable stress underflows to zero") from exc
+    for name, value in unit.items():
+        if value is not None:
+            _v.positive(f"{name} utilisation per newton", value)
     governing = max((k for k in MECHANISMS if unit[k] is not None), key=lambda k: unit[k])
-    util = {k: None if u is None else p * u for k, u in unit.items()}
+    util = {k: None if u is None else _v.finite(f"{k} utilisation", p * u) for k, u in unit.items()}
     return {**util, "governing": governing}
 
 
 # Sample set for one design load (1000 kN, Fy 355 MPa, F_EXX 482 MPa, 5 % side
-# force): each design varies one feature so that a different mechanism governs.
+# force): each synthetic design has a different governing mechanism.
 SAMPLE_DESIGNS = (
-    PadeyeDesign("D1 small pin", 50.0, 54.0, 50.0, 160.0, 300.0, 400.0, 150.0),
+    PadeyeDesign("D1 small pin", 50.0, 52.0, 50.0, 160.0, 300.0, 400.0, 150.0),
     PadeyeDesign("D2 short edge", 80.0, 84.0, 50.0, 100.0, 260.0, 400.0, 150.0),
     PadeyeDesign("D3 narrow plate", 80.0, 84.0, 50.0, 160.0, 180.0, 400.0, 150.0),
     PadeyeDesign("D4 small cheek weld", 80.0, 84.0, 30.0, 110.0, 220.0, 400.0, 150.0,
                  20.0, 90.0, 4.0),
     PadeyeDesign("D5 thin tall plate", 80.0, 84.0, 25.0, 110.0, 220.0, 300.0, 250.0,
-                 25.0, 100.0, 12.0),
+                 25.0, 100.0, 10.0),
 )
 
 
 def governing_table(designs, design_load_kn: float, yield_mpa: float, electrode_mpa: float,
                     *, side_fraction: float = 0.05) -> list[dict]:
-    """One row per design: its name, each mechanism's utilisation and the governing one."""
-    return [{"design": d.name, **mechanism_utilisations(d, design_load_kn, yield_mpa,
-                                                        electrode_mpa, side_fraction=side_fraction)}
-            for d in designs]
+    """Return one row per named design. Supply at least one design."""
+    rows = []
+    for design in designs:
+        result = mechanism_utilisations(design, design_load_kn, yield_mpa, electrode_mpa,
+                                        side_fraction=side_fraction)
+        rows.append({"design": design.name, **result})
+    if not rows:
+        raise ValueError("designs must contain at least one PadeyeDesign")
+    return rows

@@ -107,3 +107,54 @@ def test_governing_mechanism_does_not_depend_on_load(load):
     if load == 0:
         assert all(r[k] == 0.0 for r in rows for k in MECHANISMS if r[k] is not None)
     assert mechanism_utilisations(D4, load, FY, FEXX)["governing"] == "cheek_weld"
+
+
+def test_samples_vary_pin_clearance_and_fit_the_ring_weld():
+    assert len({d.hole_diameter_mm - d.pin_diameter_mm for d in SAMPLE_DESIGNS}) > 1
+    for d in (D4, D5):
+        assert d.cheek_radius_mm + d.weld_leg_mm <= min(
+            d.edge_distance_mm, d.width_mm / 2, d.hole_height_mm
+        )
+
+
+def test_revised_samples_by_hand():
+    # D1 has two 134 mm shear paths and 248 mm net width. D5 has three
+    # equally thick layers and a 10 mm leg on a 100 mm radius.
+    first, last = governing_table([D1, D5], LOAD, FY, FEXX)
+    assert first["tear_out"] == pytest.approx(1e6 / (13400 * 142))
+    assert first["net_tension"] == pytest.approx(1e6 / (12400 * 159.75))
+    assert last["cheek_weld"] == pytest.approx(1e6 / (3 * math.sqrt(2) * math.pi * 1000 * 144.6))
+
+
+@pytest.mark.parametrize("design, field", [
+    (replace(D1, hole_height_mm=D1.hole_diameter_mm / 2), "hole_height_mm"),
+    (replace(D4, edge_distance_mm=93), "edge_distance_mm"),
+    (replace(D4, width_mm=187), "width_mm"),
+    (replace(D4, hole_height_mm=93), "hole_height_mm"),
+    (replace(D4, weld_leg_mm=21, edge_distance_mm=120, width_mm=240), "cheek_thickness_mm"),
+    (replace(D5, weld_leg_mm=12), "weld_leg_mm"),
+])
+def test_hole_and_full_ring_weld_must_fit(design, field):
+    with pytest.raises(ValueError, match=field):
+        mechanism_utilisations(design, LOAD, FY, FEXX)
+
+
+@pytest.mark.parametrize("designs", [[], "", [None], [replace(D1, name=None)], [replace(D1, name=" ")]])
+def test_table_requires_named_designs(designs):
+    with pytest.raises((TypeError, ValueError), match="design|name"):
+        governing_table(designs, LOAD, FY, FEXX)
+
+
+@pytest.mark.parametrize("design, load, fy, electrode", [
+    (D1, 1e308, FY, FEXX),
+    (D1, LOAD, 5e-324, FEXX),
+    (D4, LOAD, FY, 5e-324),
+    (replace(D1, pin_diameter_mm=5e-324), 0, FY, FEXX),
+    (replace(D1, plate_thickness_mm=5e-324), LOAD, FY, FEXX),
+    (replace(D1, plate_thickness_mm=1e200), LOAD, FY, FEXX),
+    (replace(D1, width_mm=1e308), LOAD, FY, FEXX),
+    (replace(D1, pin_diameter_mm=1e-300), 1e20, FY, FEXX),
+])
+def test_unrepresentable_stresses_are_refused(design, load, fy, electrode):
+    with pytest.raises(ValueError):
+        mechanism_utilisations(design, load, fy, electrode)
