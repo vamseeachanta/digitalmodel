@@ -31,6 +31,9 @@ from scipy.linalg import eig
 from scipy.optimize import fsolve
 
 KILO = 1000.0
+# Span, as a fraction of the line length, below which a line is solved as a
+# vertical elastic bar; fsolve stalls on the catenary for a span of 1e-11 m.
+_VERTICAL_SPAN = 1.0e-6
 
 
 # --------------------------------------------------------------- catenary
@@ -81,11 +84,38 @@ def _check_number(name: str, value) -> None:
 
 def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
                    guess: tuple[float, float] | None = None) -> tuple[float, float]:
-    """Return fairlead (H, V) in N for a horizontal span and vertical rise (m)."""
+    """Return fairlead (H, V) in N for a horizontal span and vertical rise (m).
+
+    A span below ``1e-6 L`` (a vertical tendon) is an elastic bar: stretched length
+    ``L + (V L - w L^2 / 2) / EA`` equals the rise, so ``H = 0`` and
+    ``V = EA (rise - L) / L + w L / 2``, with ``H`` from the near-vertical
+    limit ``span = H (ln(V / Va) / w + L / EA)``. A vertical line whose anchor end
+    would carry less than zero tension (slack) is refused. A taut line whose
+    chord is longer than ``length`` starts from the bar tension along the
+    chord, which lets a near-vertical tendon converge.
+    """
     for name, value in (("span", span), ("rise", rise), ("length", length), ("w", w), ("ea", ea)):
         _check_number(name, value)
+    chord = math.hypot(span, rise)
+    if 0.0 <= span < _VERTICAL_SPAN * length:
+        for name, value in (("rise", rise), ("length", length), ("w", w), ("ea", ea)):
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0, got {value}")
+        v = ea * (rise - length) / length + 0.5 * w * length
+        va = v - w * length
+        if va <= 0.0:
+            raise ValueError(
+                f"vertical line is slack: anchor-end tension {va:.6g} N <= 0 "
+                f"for rise {rise} m and length {length} m; a slack tendon is not modelled")
+        # Near vertical, asinh(V/H) = ln(2V/H) to (H/V)^2, so the span is
+        # H (ln(V/Va) / w + L / EA); V is the bar tension to the same order.
+        return span / (math.log(v / va) / w + length / ea), v
     if guess is None:
-        guess = (max(w * span * 0.5, 1.0e3), w * min(length, rise * 2.0))
+        if chord > length:
+            bar = ea * (chord - length) / length + 0.5 * w * length
+            guess = (bar * span / chord, bar * rise / chord + 0.5 * w * length)
+        else:
+            guess = (max(w * span * 0.5, 1.0e3), w * min(length, rise * 2.0))
 
     def residual(p):
         h, v = abs(p[0]) + 1e-6, abs(p[1])
@@ -195,7 +225,8 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
                 f"line from anchor {anchor[2] - model.seabed_z:.3f} m above the seabed "
                 "reaches the grounded branch; seabed contact below an elevated "
                 "anchor is not modelled")
-        force = np.array([*(h * horizontal / span), -v])
+        direction = horizontal / span if span > 0.0 else np.zeros(2)
+        force = np.array([*(h * direction), -v])
         arm = fair - q[:3]
         total[:3] += force
         total[3:] += np.cross(arm, force)
