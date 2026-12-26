@@ -64,10 +64,26 @@ def _check_diameters(outer_diameter: float, inner_diameter: float) -> None:
         )
 
 
+def _finite_result(name: str, compute) -> float:
+    """Value of ``compute()``; refuse a float overflow with ValueError (#7102 F8).
+
+    Finite inputs whose powers or products exceed the float range raised
+    OverflowError or returned inf; both are refused here.
+    """
+    try:
+        value = compute()
+    except OverflowError:
+        value = math.inf
+    if not math.isfinite(value):
+        raise ValueError(f"{name} does not fit in a float for these inputs")
+    return value
+
+
 def cross_sectional_area(outer_diameter: float, inner_diameter: float) -> float:
     """Steel area of a hollow circular section: A = pi/4 (OD^2 - ID^2)."""
     _check_diameters(outer_diameter, inner_diameter)
-    return math.pi / 4.0 * (outer_diameter**2 - inner_diameter**2)
+    return _finite_result(
+        "area", lambda: math.pi / 4.0 * (outer_diameter**2 - inner_diameter**2))
 
 
 def moment_of_inertia(outer_diameter: float, inner_diameter: float) -> float:
@@ -76,7 +92,8 @@ def moment_of_inertia(outer_diameter: float, inner_diameter: float) -> float:
     I = pi/64 (OD^4 - ID^4).
     """
     _check_diameters(outer_diameter, inner_diameter)
-    return math.pi / 64.0 * (outer_diameter**4 - inner_diameter**4)
+    return _finite_result(
+        "moment_of_inertia", lambda: math.pi / 64.0 * (outer_diameter**4 - inner_diameter**4))
 
 
 def polar_moment_of_inertia(outer_diameter: float, inner_diameter: float) -> float:
@@ -117,16 +134,16 @@ def section_properties(
     """
     area = cross_sectional_area(outer_diameter, inner_diameter)
     inertia = moment_of_inertia(outer_diameter, inner_diameter)
-    polar = 2.0 * inertia
+    polar = _finite_result("polar_moment", lambda: 2.0 * inertia)
     g = shear_modulus(youngs_modulus, poisson_ratio)
     return SectionProperties(
         area=area,
         moment_of_inertia=inertia,
         polar_moment=polar,
         shear_modulus=g,
-        axial_stiffness=youngs_modulus * area,
-        bending_stiffness=youngs_modulus * inertia,
-        torsional_stiffness=g * polar,
+        axial_stiffness=_finite_result("axial_stiffness", lambda: youngs_modulus * area),
+        bending_stiffness=_finite_result("bending_stiffness", lambda: youngs_modulus * inertia),
+        torsional_stiffness=_finite_result("torsional_stiffness", lambda: g * polar),
     )
 
 

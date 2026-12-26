@@ -14,6 +14,9 @@ MAXIMUM = "ImplicitVariableMaxTimeStep"
 MODE = "ImplicitUseVariableTimeStep"
 METHOD = "DynamicsSolutionMethod"
 RELEVANT = {MAXIMUM, MODE, METHOD}
+# Path edge for a complex mapping key: its content is not an assignment in the
+# parent mapping, so it never inherits that mapping's section (issue 2090).
+KEY_EDGE = object()
 
 
 def _key(node):
@@ -37,7 +40,7 @@ def _inventory(root, max_visits):
             mappings.append((node, path))
             for key, value in reversed(node.value):
                 stack.append((value, path + (_key(key),), ancestors))
-                stack.append((key, path, ancestors))
+                stack.append((key, path + (KEY_EDGE,), ancestors))
         elif isinstance(node, SequenceNode):
             for value in reversed(node.value):
                 stack.append((value, path + (None,), ancestors))
@@ -224,7 +227,7 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
                 issues.append(("error", f"Invalid property '{name}' — this property does not exist in OrcaFlex",
                                name, key.start_mark.line + 1))
         placement = "general" if path == ("General",) else "unknown"
-        if path and path[0] in sections and placement != "general":
+        if path and path[0] in sections and placement != "general" and KEY_EDGE not in path:
             placement = "wrong"
         ambiguous = _ambiguous(node, counts) or duplicate_general
         issues.extend(_mapping_issues(node, placement, ambiguous))

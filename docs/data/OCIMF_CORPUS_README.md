@@ -40,7 +40,7 @@ prefix). The resolver detects layout — standalone knowledge-base repos use
 and joins accordingly.
 
 Routing rule: `codes-standards-data-routing` (workspace-hub
-`.claude/rules/codes-standards-data-routing.md`, not public).
+workspace-hub `.claude/rules/codes-standards-data-routing.md`, not public).
 
 ## Canonical sources
 
@@ -101,7 +101,7 @@ This mismatch is the scope of the `OCIMFExcelAdapter` ingestion path tracked at
 
 ## Citation contract
 
-Per `.claude/rules/calc-citation-contract.md`:
+Per workspace-hub `.claude/rules/calc-citation-contract.md`:
 - Any standards-derived constant from OCIMF MEG3/MEG4 emitted by a calc module
   must produce a `Citation` sidecar binding to a wiki standards page.
 - Target wiki pages: `wiki/standards/ocimf-meg3.md` and

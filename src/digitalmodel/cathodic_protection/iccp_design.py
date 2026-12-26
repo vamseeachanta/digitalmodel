@@ -171,8 +171,15 @@ ICCP_ANODE_RECORDS: dict[AnodeMaterial, IccpAnodeMaterialRecord] = {
         consumption_rate={
             IccpEnvironment.FRESHWATER: _pv(0.15, "kg/(A*yr)", SRC_GCP_HSCI, "freshwater row"),
             IccpEnvironment.SEAWATER: _pv(0.50, "kg/(A*yr)", SRC_GCP_HSCI, "saltwater row"),
-            IccpEnvironment.SOIL: _pv(
-                0.30, "kg/(A*yr)", SRC_GCP_HSCI, "soil row; TP16 s.1.2 quotes ~1 lb/A-yr (0.45)"
+            # #6024: DoD manuals give ~1 lb/A-yr; the GCP soil row (0.30) is the low end.
+            IccpEnvironment.SOIL: _pv_range(
+                0.30,
+                1.0 * LB_TO_KG,
+                "high",
+                "kg/(A*yr)",
+                SRC_DOD_TP16,
+                "s.1.3.4: ~1 lb/A-yr (also s.1.2; MIL-HDBK-1004/10 s.4.2.7); "
+                "GCP datasheet soil row 0.30 is the low end",
             ),
         },
         max_current_density={
@@ -253,7 +260,9 @@ ICCP_ANODE_RECORDS: dict[AnodeMaterial, IccpAnodeMaterialRecord] = {
                 "high",
                 "kg/(A*yr)",
                 SRC_CPC_MMO,
-                "0.5-4.0 mg/A/yr depending on CP application conditions",
+                "0.5-4.0 mg/A/yr depending on CP application conditions "
+                "(UFC 3-570-06 B-2.14.1.1 gives up to 5 mg in coke breeze, fresh water "
+                "and sea mud; single source, 4.0 kept as assumed, #6024)",
             )
         ),
         max_current_density={
@@ -298,12 +307,13 @@ ICCP_ANODE_RECORDS: dict[AnodeMaterial, IccpAnodeMaterialRecord] = {
 }
 
 DEFAULT_UTILISATION_FACTOR = _pv_range(
-    0.80,
+    0.50,
     0.85,
     "low",
     "dimensionless",
     SRC_DOD_TP16,
-    "s.5 worked examples: 'usually 85%' in one, U = 0.8 in two others; "
+    "s.5 worked examples: 'usually 85%' in one, U = 0.8 in two, anode efficiency "
+    "E = 0.50 (assumed) in four others, as in MIL-HDBK-1004/10 and TM 5-811-7 (#6024); "
     "the lower (life-shortening) value is used",
 )
 
@@ -610,7 +620,7 @@ def iccp_anode_life(
       ``rho * pi d^2/4 * L`` from the cited density for HSCI only).
       Graphite requires measured mass: TP-16 Table 1 p2 is a maximum density.
       Here u is the utilisation
-      factor (default 0.80, the low end of TP-16's 0.80-0.85) and C the cited consumption rate
+      factor (default 0.50, the low end of TP-16's 0.50-0.85) and C the cited consumption rate
       (``consumption_rate_kg_A_yr`` overrides it, e.g. with a supplier value).
     * Coated, dimensionally stable anodes (MMO, Pt/Ti, Pt/Nb):
       ``life = N * w * A / (C * I)``, with w the active coating loading

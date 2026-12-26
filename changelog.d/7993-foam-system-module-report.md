@@ -1,0 +1,1 @@
+- Add the `foam_system` module report with a worked example, its one-command builder and rebuild test (#7993).

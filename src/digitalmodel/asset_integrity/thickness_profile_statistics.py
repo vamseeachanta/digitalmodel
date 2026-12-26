@@ -22,6 +22,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+from digitalmodel.common.validate import real
 from digitalmodel.units import ureg
 
 
@@ -34,11 +35,16 @@ class ThicknessReadings:
     def __post_init__(self) -> None:
         if not isinstance(self.thicknesses_m, tuple) or len(self.thicknesses_m) < 2:
             raise ValueError('at least two thickness readings in a tuple are required')
+        readings = []
         for value in self.thicknesses_m:
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            try:
+                number = real('thickness reading', value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError('thickness readings must be finite positive numbers') from exc
+            if not math.isfinite(number) or number <= 0:
                 raise ValueError('thickness readings must be finite positive numbers')
-            if not math.isfinite(value) or value <= 0:
-                raise ValueError('thickness readings must be finite positive numbers')
+            readings.append(number)
+        object.__setattr__(self, 'thicknesses_m', tuple(readings))
 
 
 @dataclass(frozen=True)

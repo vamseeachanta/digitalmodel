@@ -29,6 +29,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import finite
 from digitalmodel.corrosion_allowance.sources import load_register
 
 ZONES = ("splash", "submerged_cp", "submerged_free", "internal")
@@ -104,11 +105,18 @@ class AllowanceRow:
 
 def allowance_from_rate(rate_mm_per_yr: float, design_life_yr: float, coating_credit_yr: float = 0.0) -> float:
     """Allowance = rate x (design life - coating credit), in mm; credit capped at the life."""
+    values = []
     for name, v in (("rate_mm_per_yr", rate_mm_per_yr), ("design_life_yr", design_life_yr),
                     ("coating_credit_yr", coating_credit_yr)):
-        if not math.isfinite(v) or v < 0.0:
+        try:
+            x = finite(name, v)  # refuses bool: a YAML flag in a rate field is a config error
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if x < 0.0:
             raise ValueError(f"{name} must be finite and >= 0")
-    return rate_mm_per_yr * max(design_life_yr - coating_credit_yr, 0.0)
+        values.append(x)
+    rate, life, credit = values
+    return rate * max(life - credit, 0.0)
 
 
 def bases_for(zone: str, service: str) -> tuple[AllowanceBasis, ...]:
@@ -218,21 +226,32 @@ def reference_spread(design_life_yr: float | None = None, wall_mm: float | None 
     return out
 
 
-def spread_summary(rows: list[SpreadRow]) -> dict[str, float]:
-    """Splash-zone spread over the rows that give a number, and step ratios."""
+def spread_summary(rows: list[SpreadRow]) -> dict[str, float | None]:
+    """Splash-zone spread over the rows that give a number, and step ratios.
+
+    A ratio is ``None`` when a term is not held (NORSOK thick coating at or
+    below 17.5 years has no transcribed minimum) or its denominator is zero
+    (every rate row is 0 mm at a zero design life).
+    """
     splash = {(r.row.service, r.row.basis.key, r.row.basis.coating): r.row.allowance_mm
               for r in rows if r.row.zone == "splash" and r.row.allowance_mm is not None}
     values = list(splash.values())
-    thin = splash[("structure", "norsok.splash.rate", "thin")]
-    thick = splash[("structure", "norsok.splash.rate", "thick")]
-    j_low = splash[("structure", "j101.rate.splash_low", "")]
-    j_high = splash[("structure", "j101.rate.splash_high", "")]
+    if not values:
+        raise ValueError("no splash-zone row gives an allowance")
+
+    def ratio(num: float | None, den: float | None) -> float | None:
+        return None if num is None or den is None or den == 0.0 else num / den
+
+    thin = splash.get(("structure", "norsok.splash.rate", "thin"))
+    thick = splash.get(("structure", "norsok.splash.rate", "thick"))
+    j_low = splash.get(("structure", "j101.rate.splash_low", ""))
+    j_high = splash.get(("structure", "j101.rate.splash_high", ""))
     return {
         "splash_min_mm": min(values),
         "splash_max_mm": max(values),
-        "splash_ratio": max(values) / min(values),
-        "norsok_thin_over_thick": thin / thick,
-        "j101_high_over_low": j_high / j_low,
+        "splash_ratio": ratio(max(values), min(values)),
+        "norsok_thin_over_thick": ratio(thin, thick),
+        "j101_high_over_low": ratio(j_high, j_low),
     }
 
 

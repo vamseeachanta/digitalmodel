@@ -1,0 +1,31 @@
+# Row citation contract: schema.json#/$defs/citation defines every field.
+# Each data row references a key below through citation_id. The row's
+# source_dir holds the converted example; SOURCE_FIELDS in
+# src/digitalmodel/riser_database/drilling_riser_stackups.py names the key and
+# unit factor of every number, and a test reads the example back so the two
+# cannot drift.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  orcina-b01-drilling-riser:
+    title: "B01 Drilling riser (OrcaFlex example, drilling systems)"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/"
+    catalogue_number: "B01"
+    revision: "OrcaFlex 11.5e model file, converted to modular YAML on 2026-01-18"
+    date: "2025-08-20"
+    page: "includes/03_environment.yml, 05_line_types.yml, 06_vessels.yml, 07_lines.yml, 11_links.yml"
+    table: "LineTypes 24\" RISER, Slip Joint, Choke and Kill, Drill Pipe; Lines Riser, Riser Slip Joint, Choke, Kill; Links Tens_AFT, Tens_FWD, Tens_STBD, Tens_PORT; Environment"
+    source_class: "public_example_model"
+    reuse_terms: "Numerical values only, read from the converted copy already held at docs/domains/orcaflex/examples/modular/B01/B01 Drilling riser; Orcina publishes no licence for its example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence); no Orcina file is added"
+  orcina-b06-running-bop:
+    title: "B06 Running BOP (OrcaFlex example, drilling systems)"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/"
+    catalogue_number: "B06"
+    revision: "OrcaFlex 11.5e model file, converted to modular YAML on 2026-01-18"
+    date: "2025-08-20"
+    page: "includes/03_environment.yml, 08_buoys.yml"
+    table: "6DBuoys BOP (Mass, MomentsOfInertia, CentreOfMass, Cylinders); Environment (WaterDepth, Density)"
+    source_class: "public_example_model"
+    reuse_terms: "Numerical values only, read from the converted copy already held at docs/domains/orcaflex/examples/modular/B06/B06 Running BOP; Orcina publishes no licence for its example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence); no Orcina file is added"

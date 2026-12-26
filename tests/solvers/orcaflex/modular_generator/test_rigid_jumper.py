@@ -10,7 +10,11 @@ import pytest
 import yaml
 
 from digitalmodel.marine_ops.installation import rigid_jumper_statics as statics
-from digitalmodel.marine_ops.installation.rigid_jumper import JumperReference, generate
+from digitalmodel.marine_ops.installation.rigid_jumper import (
+    JumperReference,
+    generate,
+    starting_guess_lines,
+)
 from digitalmodel.marine_ops.installation.rigid_jumper_inputs import (
     COATED, DEFAULT_INPUT, PHASES, ROUTES, extract_inputs, read_inputs, source_path,
     write_inputs,
@@ -133,6 +137,15 @@ def test_deep_case_generation_and_load_comparison(tmp_path):
     assert result["results"]["vertical_support_kn"]["generated"] == pytest.approx(182.099987)
 
 
+def test_only_rigging_shapes_are_starting_guesses():
+    # #6574: the payload shape stays under the #2514 gate. Rigging shapes are
+    # native starting guesses (ends on other objects, stretched crane wire).
+    guesses = starting_guess_lines(JumperReference("plet_to_plem", "DZ_AHCoff"))
+    assert "JumperLine" not in guesses
+    assert guesses == {"Cranewire#1", "Cranewire#2", "Connector1", "Connector2",
+                       *(f"Sling#{i}" for i in range(1, 7))}
+
+
 def test_payload_loads():
     # Source lengths differ. SZ is initially in air, DZ fully submerged.
     for route, phase in product(ROUTES, PHASES):
@@ -192,3 +205,36 @@ def test_native_comparison_checks_both_solves(monkeypatch, outcome):
     else:
         with pytest.raises(SimulationStateError if outcome == "unstable" else ValueError):
             statics.compare_statics(source, master)
+
+
+@pytest.mark.parametrize("line,row,column,table", [
+    ("Sling#1", 1, 0, "StartingShapeX, StartingShapeY, StartingShapeZ"),
+    ("Sling#1", 1, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+    # Second read of #6774: these Free ends sit on lines that also carry an
+    # arc-length finding, which used to mask the NaN and publish.
+    ("Connector1", 0, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+    ("Cranewire#2", 0, 3, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+    ("Cranewire#2", 1, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+])
+def test_named_rigging_line_with_nan_still_blocks(monkeypatch, tmp_path, line, row, column,
+                                                  table):
+    # After-merge read of #6616: a named rigging line skips only the geometry
+    # screen. A NaN node or connection coordinate stays a refusal, even when
+    # the same line also has a geometry finding.
+    from digitalmodel.solvers.orcaflex.modular_generator import ModelValidationError
+
+    ref = JumperReference("plet_to_plem", "DZ_AHCoff")
+    cases = JumperReference.cases
+
+    def poisoned(self, depths=None, hs=None):
+        for name, spec in cases(self, depths, hs):
+            data = spec.model_dump()
+            target, = [item for item in data["generic"]["lines"] if item["name"] == line]
+            key, = [k for k in target["properties"] if k.startswith(table)]
+            target["properties"][key][row][column] = float("nan")
+            yield name, type(spec).model_validate(data)
+
+    monkeypatch.setattr(JumperReference, "cases", poisoned)
+    assert line in starting_guess_lines(ref)
+    with pytest.raises(ModelValidationError, match=f"{line}.*finite"):
+        generate(ref, tmp_path)
