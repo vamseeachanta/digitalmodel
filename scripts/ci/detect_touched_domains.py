@@ -86,6 +86,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/riser_tensioners/", ("infrastructure-core", "subsea")),
     ("data/scr_configurations/", ("infrastructure-core", "subsea")),
     ("data/scr_design_bases/", ("infrastructure-core", "subsea")),
+    ("data/scr_field_installations/", ("infrastructure-core", "subsea")),
     ("data/scr_touchdown_soil/", ("infrastructure-core", "subsea")),
     ("data/pipelay_installation/", ("infrastructure-core", "subsea")),
     ("data/line_pipe/", ("infrastructure-core", "subsea")),
@@ -115,6 +116,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/wave_scatter/", ("infrastructure-core", "subsea")),
     # Read by marine_ops/installation/lift_structure_cases.py (marine-ops-other) and counted by the register (subsea), #7305.
     ("data/subsea_lift_structures/", ("marine-ops-other", "subsea")),
+    # Read by marine_ops/floating_hosts.py and counted by the register (subsea), #7304.
+    ("data/floating_hosts/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),

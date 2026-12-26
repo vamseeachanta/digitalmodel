@@ -93,6 +93,30 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_well_barriers_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_signal_processing_module_report.py": (
+        "renders the signal-processing core rainflow and spectral analysis under "
+        "docs/reports/modules/signal_processing, not docs/api; "
+        "tests/reporting/test_signal_processing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_viv_analysis_module_report.py": (
+        "renders the VIV analysis vortex shedding core analysis under "
+        "docs/reports/modules/viv_analysis, not docs/api; "
+        "tests/reporting/test_viv_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_riser_results_module_report.py": (
+        "renders the riser results exchange analysis under "
+        "docs/reports/modules/riser_results, not docs/api; "
+        "tests/reporting/test_riser_results_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_jumper_installation_module_report.py": (
+        "renders the jumper installation load-screen analysis under "
+        "docs/reports/modules/jumper_installation, not docs/api; "
+        "tests/reporting/test_jumper_installation_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "

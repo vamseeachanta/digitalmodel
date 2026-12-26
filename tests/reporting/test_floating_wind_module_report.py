@@ -652,3 +652,209 @@ def test_report_records_revision_p():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision P).</b>", "[H23]", "<td>P</td>"):
         assert marker in text
+
+
+def assert_revision_q(data):
+    """H24: still-water heave of the moored hull from the hand heave balance."""
+    sq = data["still_water"]
+    mass = (1025.0 * 9.80665 * 1.0e4 - 3 * 5.0e5 + 3.0e6 * 2.0) / 9.80665
+    assert sq["mass_kg"] == pytest.approx(mass, abs=1e-5)
+    assert sq["heave_m"] == pytest.approx(-2.0, abs=1e-8)
+    assert abs(sq["surge_m"]) <= 1e-8
+    assert abs(sq["pitch_deg"]) <= 1e-8
+    assert sq["line_h_n"] == pytest.approx([1.0e6] * 3, rel=1e-8)
+    assert sq["line_v_n"] == pytest.approx([5.0e5] * 3, rel=1e-8)
+    for key in ("f36_zero_steps", "f36_repeated_free"):
+        assert sq[key].startswith("ValueError:"), key
+
+
+def test_committed_revision_q_matches_hand_values():
+    assert_revision_q(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_q():
+    assert_revision_q(builder().calculate())
+
+
+def test_wrong_revision_q_value_fails_oracle():
+    data = builder().calculate()
+    data["still_water"]["heave_m"] = -1.5  # the heave without the line weight
+    with pytest.raises(AssertionError):
+        assert_revision_q(data)
+
+
+def test_report_records_revision_q():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F36, fixed (revision Q).</b>", "[H24]", "<td>Q</td>"):
+        assert marker in text
+
+
+def assert_revision_r(data):
+    """H25: full 6x6 stiffness of the spread from the closed-form line linearisation.
+
+    Stored rounded to 0.1 N/m or N m/rad, so each entry is compared within 1e-6
+    of its block's diagonal scale plus the 0.05 rounding.
+    """
+    import numpy as np
+
+    k = np.array(data["spread_stiffness"]["k_matrix"])
+    r = 0.5
+    root = math.sqrt(1.0 + r * r)
+    w, length, ea, h, v, rf, zf = 1000.0, 800.0, 5.0e8, 1.0e6, 5.0e5, 10.0, -15.0
+    dx_dh = math.asinh(r) / w - r / (w * root) + length / ea
+    dx_dv = -1.0 / w + 1.0 / (w * root)
+    dz_dh = (root - 1.0 - r * r / root) / w
+    dz_dv = r / (w * root) + v / (ea * w)
+    det = dx_dh * dz_dv - dx_dv * dz_dh
+    g = np.array([[dz_dv, -dx_dv], [-dz_dh, dx_dh]]) / det
+    span = 300.0 + 1000.0 * math.asinh(0.5) + 1.6
+
+    def skew(a):
+        return np.array([[0.0, -a[2], a[1]], [a[2], 0.0, -a[0]], [-a[1], a[0], 0.0]])
+
+    e_z = np.array([0.0, 0.0, 1.0])
+    hand = np.zeros((6, 6))
+    for a in np.radians([0.0, 120.0, 240.0]):
+        u = np.array([math.cos(a), math.sin(a), 0.0])
+        arm = np.array([rf * math.cos(a), rf * math.sin(a), zf])
+        transverse = np.diag([1.0, 1.0, 0.0]) - np.outer(u, u)
+        d_h = -g[0, 0] * u + g[0, 1] * e_z
+        d_v = -g[1, 0] * u + g[1, 1] * e_z
+        k_line = -(np.outer(u, d_h) - (h / span) * transverse - np.outer(e_z, d_v))
+        hand[:3, :3] += k_line
+        hand[:3, 3:] += -k_line @ skew(arm)
+        hand[3:, :3] += skew(arm) @ k_line
+        hand[3:, 3:] += -(skew(arm) @ k_line @ skew(arm) + skew(h * u - v * e_z) @ skew(arm))
+    assert 3.0 * g[1, 1] == pytest.approx(22202.673, abs=1e-3)
+    assert 3.0 * h * rf * (rf + span) / span == pytest.approx(30383233.863, abs=1e-3)
+    k_t, k_w = hand[0, 0], hand[3, 3]
+    scale = np.array([[k_t, math.sqrt(k_t * k_w)], [math.sqrt(k_t * k_w), k_w]])
+    for bi in range(2):
+        for bj in range(2):
+            block = (slice(3 * bi, 3 * bi + 3), slice(3 * bj, 3 * bj + 3))
+            assert np.max(np.abs(k[block] - hand[block])) <= 1e-6 * scale[bi, bj] + 0.05
+    sr = data["spread_stiffness"]
+    assert sr["int_q0_k33_n_per_m"] == pytest.approx(3.0 * g[1, 1], abs=0.05)
+    for key in ("f37_boolean_q0", "f37_short_q0", "f37_nan_q0"):
+        assert sr[key].startswith("ValueError: q0"), key
+
+
+def test_committed_revision_r_matches_hand_values():
+    assert_revision_r(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_r():
+    assert_revision_r(builder().calculate())
+
+
+def test_wrong_revision_r_value_fails_oracle():
+    data = builder().calculate()
+    data["spread_stiffness"]["k_matrix"][5][5] /= 2.0  # yaw without the anchor-radius factor
+    with pytest.raises(AssertionError):
+        assert_revision_r(data)
+
+
+def test_report_records_revision_r():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision R).</b>", "[H25]", "Table 5k.", "<td>R</td>"):
+        assert marker in text
+
+
+def assert_revision_s(data):
+    """H26: surge offset of the spread under 200 kN, from the independent bisection solve."""
+    th = data["thrust"]
+    assert th["surge_m"] == pytest.approx(1.464947, abs=1e-5)
+    assert th["mooring_fx_n"] == pytest.approx(-2.0e5, rel=1e-6)
+    assert th["line_h_n"][0] < 1.0e6 < th["line_h_n"][1]
+    assert th["line_h_n"][1] == pytest.approx(th["line_h_n"][2], rel=1e-9)
+    k11 = data["spread"]["k11_n_per_m"]
+    assert th["small_surge_m"] == pytest.approx(1.0e3 / k11, rel=2e-3)
+    for key in ("f38_nan_hub", "f38_boolean_hub"):
+        assert th[key].startswith("ValueError: hub"), key
+
+
+def test_committed_revision_s_matches_hand_values():
+    assert_revision_s(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_s():
+    assert_revision_s(builder().calculate())
+
+
+def test_wrong_revision_s_value_fails_oracle():
+    data = builder().calculate()
+    data["thrust"]["surge_m"] = 2.0e5 / data["spread"]["k11_n_per_m"]  # the linear offset
+    with pytest.raises(AssertionError):
+        assert_revision_s(data)
+
+
+def test_report_records_revision_s():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F38, fixed (revision S).</b>", "[H26]", "<td>S</td>"):
+        assert marker in text
+
+
+def assert_revision_t(data):
+    """H27: surge, heave and pitch of the spread under 200 kN, from the hand Newton solve."""
+    ft = data["free_thrust"]
+    assert ft["surge_m"] == pytest.approx(1.739772, abs=1e-6)
+    assert ft["heave_m"] == pytest.approx(-0.006778, abs=1e-6)
+    assert ft["pitch_rad"] == pytest.approx(0.021725, abs=1e-6)
+    assert ft["mooring_fx_n"] == pytest.approx(-2.0e5 * math.cos(ft["pitch_rad"]), rel=1e-6)
+    # Freeing heave and pitch moves the hull further than the H26 held case.
+    assert ft["surge_m"] > data["thrust"]["surge_m"]
+
+
+def test_committed_revision_t_matches_hand_values():
+    assert_revision_t(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_t():
+    assert_revision_t(builder().calculate())
+
+
+def test_wrong_revision_t_value_fails_oracle():
+    data = builder().calculate()
+    data["free_thrust"]["surge_m"] = data["thrust"]["surge_m"]  # the held-pitch offset
+    with pytest.raises(AssertionError):
+        assert_revision_t(data)
+
+
+def test_report_records_revision_t():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H27]", "<td>T</td>", "Revision T adds"):
+        assert marker in text
+
+
+def assert_revision_u(data):
+    """H28: natural periods of the spread on the synthetic hull, from the closed forms."""
+    nat = data["natural"]["periods_s"]
+    assert nat["surge"] == pytest.approx(65.335495, rel=1e-6)
+    assert nat["heave"] == pytest.approx(49.811293, rel=1e-6)
+    assert nat["pitch"] == pytest.approx(24.052641, rel=1e-6)
+    assert nat["yaw"] == pytest.approx(125.128545, rel=1e-6)
+    # F40: heave and pitch are distinct modes on the stiff hull.
+    f40 = data["natural"]["f40_periods_s"]
+    assert f40["pitch"] < 10.0 < f40["heave"]
+    assert data["natural"]["f39_zero_iterations"].startswith("ValueError: iterations")
+
+
+def test_committed_revision_u_matches_hand_values():
+    assert_revision_u(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_u():
+    assert_revision_u(builder().calculate())
+
+
+def test_wrong_revision_u_value_fails_oracle():
+    data = builder().calculate()
+    data["natural"]["periods_s"]["pitch"] = data["natural"]["periods_s"]["heave"]  # F40 label
+    with pytest.raises(AssertionError):
+        assert_revision_u(data)
+
+
+def test_report_records_revision_u():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H28]", "<td>U</td>", "Revision U adds", "<b>F40, fixed (revision U).</b>"):
+        assert marker in text
