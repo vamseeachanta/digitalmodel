@@ -603,7 +603,7 @@ functions:
     parameters: [case]
     output: bearing_utilisation
     expected: 0.5385783790248201
-    source: 'website parity, mudmat_vhm_capacity "su gradient, two-way moment: the tool example" (tests/parity/mcp-parity/mudmat_vhm_capacity.json first case, digitalmodel 01770013); 6 m x 10 m mudmat at 0 m on clay with su 5 kPa at the mudline rising 1.5 kPa/m, V 800 kN, H 120 kN, M 300 kN m and 200 kN m; the bearing utilisation is the engine''s evaluation of the API RP 2GEO linear-su form (F after Davis and Booker 1973), not a hand value; by hand, the call checks e/B = 300 / 800 / 6 = 0.0625, e_L/L = 200 / 800 / 10 = 0.025 and the sliding utilisation 120 / (5 x 5.25 x 9.5) = 120 / 249.375 = 0.481203 (synthetic case, no site data; digitalmodel#7319)'
+    source: 'website parity, mudmat_vhm_capacity "su gradient, two-way moment: the tool example" (tests/parity/mcp-parity/mudmat_vhm_capacity.json first case, digitalmodel 01770013); 6 m x 10 m mudmat at 0 m on clay with su 5 kPa at the mudline rising 1.5 kPa/m, V 800 kN, H 120 kN, M 300 kN m and 200 kN m; the bearing utilisation, 800 / 1485.392 kN (the vertical capacity in the same parity case), is the engine''s evaluation of the API RP 2GEO linear-su form (F after Davis and Booker 1973), not a hand value; by hand, the call checks e/B = 300 / 800 / 6 = 0.0625, e_L/L = 200 / 800 / 10 = 0.025 and the sliding utilisation 120 / (5 x 5.25 x 9.5) = 120 / 249.375 = 0.481203 (synthetic case, no site data; digitalmodel#7319)'
 
   - path: digitalmodel.geotechnical.mudmat_vhm._capacity
     call: mudmat_vhm_capacity
