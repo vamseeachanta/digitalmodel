@@ -8,8 +8,8 @@ cannot find it and check_reviewed_revision fails there. The revision must be an
 ancestor of main's tip, not of HEAD: on a pull request HEAD is the merge ref, and
 every branch commit of that PR is an ancestor of it, so a HEAD test passes the
 fault. Main's tip is ``refs/remotes/origin/main``, which the PR gate's history
-step fetches; when that ref is absent (a checkout with no origin remote) HEAD is
-used. A local clone should fetch main first: a stale origin/main can make the
+step fetches. The test skips if that ref is absent. A local clone should
+fetch main first. A stale origin/main can make the
 test skip or fail there.
 
 Limit, by design: when a change binds source bytes that main does not hold yet,
@@ -45,13 +45,17 @@ def builder():
 
 
 def main_ref(kit):
-    """Main's tip: origin/main when this checkout has it, else HEAD."""
-    return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
+    """A branch checkout alone cannot establish membership in main."""
+    if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode:
+        pytest.skip("origin/main is unavailable, cannot prove ancestry")
+    return MAIN
 
 
 def holds_bound_bytes(kit, ref, manifest):
     """True when every source the manifest binds has the bound bytes at ``ref``."""
-    for path, digest in manifest["sources"].items():
+    sources = manifest.get("sources")
+    assert isinstance(sources, dict) and sources, "expected nonempty manifest sources"
+    for path, digest in sources.items():
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False
@@ -68,6 +72,9 @@ def check_revision_on_main(kit, manifest, ref):
     revision = manifest.get("reviewed_source_revision")
     assert isinstance(revision, str) and kit.FULL_SHA.fullmatch(revision), \
         f"reviewed revision must be a full lowercase 40-hex SHA, got {revision!r}"
+    # merge-base peels annotated tags, whose objects a no-tags fetch can omit.
+    assert kit._git("cat-file", "-t", revision).stdout.strip() == b"commit", \
+        f"{revision} does not identify a commit object"
     result = kit._git("merge-base", "--is-ancestor", revision, ref)
     assert result.returncode == 0, \
         f"{revision} is not an ancestor of {ref}; name a commit of main that holds the bound bytes"
@@ -87,7 +94,8 @@ def test_reviewed_revision_is_an_ancestor_of_main():
     kit.check_reviewed_revision(module.SPEC, manifest)
 
 
-@pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
+@pytest.mark.parametrize("value", [None, float("nan"), 0, -1, 10**100, True, "", "HEAD",
+                                   "0a046a9", "a" * 39, "a" * 41,
                                    "B50BAC21BAD8353805D587417A5EA1AC9F4DB44E", "b50bac21 "])
 def test_malformed_revision_is_refused(value):
     kit = builder().kit
@@ -101,8 +109,49 @@ def test_missing_revision_is_refused():
         check_revision_on_main(kit, {}, "HEAD")
 
 
-def test_branch_commit_is_refused():
-    """A commit that is not an ancestor of the ref fails: 40 zeros is no commit here."""
+@pytest.mark.parametrize("sources", [{}, None, float("nan"), True, "", "text", 0, -1, 10**100])
+def test_invalid_sources_cannot_prove_a_match(sources):
+    with pytest.raises(AssertionError, match="sources"):
+        holds_bound_bytes(builder().kit, "HEAD", {"sources": sources})
+
+
+def test_unknown_commit_is_refused():
+    with pytest.raises(AssertionError, match="commit object"):
+        check_revision_on_main(builder().kit, {"reviewed_source_revision": "0" * 40}, "HEAD")
+
+
+@pytest.fixture
+def history(tmp_path, monkeypatch):
     kit = builder().kit
+    monkeypatch.setattr(kit, "ROOT", tmp_path)
+
+    def git(*args):
+        result = kit._git("-c", "user.name=Test", "-c", "user.email=test@example.org", *args)
+        result.check_returncode()
+        return result.stdout.decode().strip()
+
+    git("init", "-q", "-b", "feature")
+    git("commit", "--allow-empty", "-qm", "base")
+    return kit, git
+
+
+def test_missing_main_cannot_substitute_branch_head(history):
+    kit, _ = history
+    with pytest.raises(pytest.skip.Exception, match="origin/main"):
+        main_ref(kit)
+
+
+def test_tag_of_main_commit_is_refused(history):
+    kit, git = history
+    git("update-ref", MAIN, "HEAD")
+    git("tag", "-a", "review", "-m", "review")
+    with pytest.raises(AssertionError, match="commit"):
+        check_revision_on_main(kit, {"reviewed_source_revision": git("rev-parse", "review")}, MAIN)
+
+
+def test_branch_commit_is_refused(history):
+    kit, git = history
+    git("update-ref", MAIN, "HEAD")
+    git("commit", "--allow-empty", "-qm", "branch only")
     with pytest.raises(AssertionError, match="not an ancestor"):
-        check_revision_on_main(kit, {"reviewed_source_revision": "0" * 40}, "HEAD")
+        check_revision_on_main(kit, {"reviewed_source_revision": git("rev-parse", "HEAD")}, main_ref(kit))
