@@ -1084,6 +1084,7 @@ tests = [
   "tests/naval_architecture/test_curves_of_form_offsets.py",
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_en400_material_vectors.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
@@ -3641,6 +3642,7 @@ tests = [
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/naval_architecture/test_ballast_transfer_screen.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
   "tests/naval_architecture/test_friction_scaling.py",
@@ -4097,6 +4099,7 @@ tests = [
   "tests/marine_ops/test_envelope_validation.py",
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/orcawave/test_spec_validation.py",
@@ -6857,6 +6860,7 @@ tests = [
   "tests/naval_architecture/test_curves_of_form_offsets.py",
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
   "tests/naval_architecture/test_floating_platform_stability.py",
@@ -6949,6 +6953,7 @@ tests = [
 
 [sources."src/digitalmodel/naval_architecture/tank_gauging/"]
 tests = [
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_tank_calibration.py",
   "tests/naval_architecture/test_tank_contents.py",
   "tests/naval_architecture/test_tank_corrections.py",
