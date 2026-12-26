@@ -1,0 +1,1 @@
+- Marine operation envelopes report missing RAO conventions and the sensitivity of forecast limits to response outside the measured band. They reject invalid numeric inputs and retain criteria supplied by iterators.
