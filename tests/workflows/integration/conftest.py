@@ -410,11 +410,19 @@ def pytest_configure(config):
     )
 
 
+_INTEGRATION_DIR = Path(__file__).resolve().parent
+
+
 def pytest_collection_modifyitems(config, items):
-    """Modify test collection for integration testing."""
+    """Mark the items under this directory only.
+
+    pytest passes every item in the session to this hook, so an unscoped loop
+    also marked tests elsewhere by name and path (#4982).
+    """
     for item in items:
-        if "integration" in str(item.fspath):
-            item.add_marker(pytest.mark.integration)
+        if not Path(item.path).resolve().is_relative_to(_INTEGRATION_DIR):
+            continue
+        item.add_marker(pytest.mark.integration)
 
         if any(keyword in item.name.lower() for keyword in ["stress", "benchmark", "large", "performance"]):
             item.add_marker(pytest.mark.slow)

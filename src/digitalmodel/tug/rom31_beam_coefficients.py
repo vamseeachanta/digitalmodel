@@ -42,6 +42,10 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.tug._inputs import _checked
+
 REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition)"
 
 #: Table 4.1: specific weight of air, t/m3, and gravity, m/s2.
@@ -97,42 +101,41 @@ HOLDING_LOAD_FACTOR = 1.25
 
 
 def _pos(name: str, value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v <= 0:
-        raise ValueError(f"{name} must be positive and finite, got {value!r}")
-    return v
+    """Finite and positive: a Python or NumPy integer or float, also in a 0-d array.
+
+    Other types are refused with ValueError (``tug._inputs._checked``).
+    """
+    return _checked(positive, name, value)
 
 
 def _nonneg(name: str, value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v < 0:
-        raise ValueError(f"{name} must be non-negative and finite, got {value!r}")
-    return v
+    return _checked(non_negative, name, value)
 
 
 def _finite(name: str, value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+    return _checked(finite, name, value)
+
+
+def _in_table(name: str, value, lo: float, hi: float, table: str) -> float:
+    """Positive and within ``lo`` to ``hi``; a value on a limit to 1e-9 relative is on it."""
+    c = _pos(name, value)
+    if not (within_limit(lo, c) and within_limit(c, hi)):
+        raise ValueError(f"{name} must be within {lo} to {hi} ({table}), got {value!r}")
+    return c
 
 
 def _wind_form_factor(value) -> float:
-    c = _pos("wind_form_factor", value)
-    if not WIND_FORM_FACTOR_SIMPLIFIED["min"] <= c <= WIND_FORM_FACTOR_SIMPLIFIED["max"]:
-        raise ValueError(f"wind_form_factor must be within 1.0 to 1.3 (Table 4.1), got {value!r}")
-    return c
+    lo, hi = WIND_FORM_FACTOR_SIMPLIFIED["min"], WIND_FORM_FACTOR_SIMPLIFIED["max"]
+    return _in_table("wind_form_factor", value, lo, hi, "Table 4.1")
 
 
-def _current_factor(value) -> float:
-    c = _pos("current_transverse_factor", value)
-    lo, hi = CURRENT_TRANSVERSE_FACTOR_RANGE
-    if not lo <= c <= hi:
-        raise ValueError(f"current_transverse_factor must be within 1.0 to 6.0 (Table 4.2), got {value!r}")
-    return c
+def _current_factor(value, name: str = "current_transverse_factor") -> float:
+    return _in_table(name, value, *CURRENT_TRANSVERSE_FACTOR_RANGE, "Table 4.2")
+
+
+def _all_finite(what: str, *values: float) -> None:
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(f"{what} is not finite: the inputs overflow a float")
 
 
 def current_transverse_factor(*, water_depth_m: float, draft_m: float) -> dict:
@@ -142,29 +145,31 @@ def current_transverse_factor(*, water_depth_m: float, draft_m: float) -> dict:
     1.2 to 7.0 (status ``digitised``). Beyond 7.0 the Table 4.2 text value for
     deep water, 1.00, is returned (status ``text``). From 1.0 to below 1.2 the
     value is ``None`` (status ``not established``): the graph and the text
-    disagree there. Depth below the draft is rejected.
+    disagree there. Depth below the draft is rejected. A ratio within 1e-9
+    relative of 1.0, 1.2 or 7.0 counts as on that edge.
     """
     h = _pos("water_depth_m", water_depth_m)
     d = _pos("draft_m", draft_m)
     ratio = h / d
-    if ratio < 1.0:
+    if not within_limit(1.0, ratio):
         raise ValueError(f"water depth {h:g} m is less than the draft {d:g} m")
     ref = f"{REFERENCE}: Table 4.2, C_CT graph (p. 134)"
     pts = CURRENT_TRANSVERSE_FACTOR_CURVE
     out = {"depth_draft_ratio": ratio, "references": [ref], "gaps": []}
-    if ratio > pts[-1][0]:
+    if not within_limit(ratio, pts[-1][0]):
         out.update(value=1.0, uncertainty=None, status="text")
         out["gaps"].append("depth/draft beyond 7.0, the end of the graph: the Table 4.2 "
                            "text value 1.00 for deep water is used")
         return out
-    if ratio < pts[0][0]:
+    if not within_limit(pts[0][0], ratio):
         out.update(value=None, uncertainty=None, status="not established")
         out["gaps"].append("depth/draft below 1.2: the Table 4.2 text gives 6.00 at 1.00 but "
                            "the graph reads above 6.4 at 1.07; C_CT is a caller input here")
         return out
+    r = min(max(ratio, pts[0][0]), pts[-1][0])
     for (x0, y0, u0), (x1, y1, u1) in zip(pts, pts[1:]):
-        if x0 <= ratio <= x1:
-            t = (ratio - x0) / (x1 - x0)
+        if x0 <= r <= x1:
+            t = (r - x0) / (x1 - x0)
             out.update(value=y0 + t * (y1 - y0), uncertainty=max(u0, u1), status="digitised")
             return out
     raise AssertionError("unreachable")  # pragma: no cover
@@ -178,12 +183,15 @@ def beam_wind_force_t(*, wind_speed_m_s: float, lateral_area_m2: float,
     a = _nonneg("lateral_area_m2", lateral_area_m2)
     c = _wind_form_factor(form_factor)
     gamma = _pos("specific_weight_t_m3", specific_weight_t_m3)
-    return gamma / (2.0 * GRAVITY_M_S2) * c * v**2 * a
+    force = gamma / (2.0 * GRAVITY_M_S2) * c * (v * v) * a
+    _all_finite("the wind force", force)
+    return force
 
 
 def _friction_area_ratio(lpp: float, b: float, d: float) -> float:
     """Table 4.3 A_TCF over Table 4.2 A_LC: (Lpp + 2D) B / (Lpp D)."""
-    return (lpp + 2.0 * d) * b / (lpp * d)
+    den = lpp * d  # underflows to 0.0 for tiny inputs: the ratio is then not finite
+    return math.inf if den == 0.0 else (lpp + 2.0 * d) * b / den
 
 
 def beam_current_force_t(*, current_speed_m_s: float, length_between_perpendiculars_m: float,
@@ -195,11 +203,12 @@ def beam_current_force_t(*, current_speed_m_s: float, length_between_perpendicul
     lpp = _pos("length_between_perpendiculars_m", length_between_perpendiculars_m)
     b = _pos("beam_m", beam_m)
     d = _pos("draft_m", draft_m)
-    cct = _current_factor(transverse_factor)
+    cct = _current_factor(transverse_factor, "transverse_factor")
     cr = _nonneg("friction_coefficient", friction_coefficient)
-    q = _pos("specific_weight_t_m3", specific_weight_t_m3) / (2.0 * GRAVITY_M_S2) * v**2
+    q = _pos("specific_weight_t_m3", specific_weight_t_m3) / (2.0 * GRAVITY_M_S2) * (v * v)
     pressure = q * cct * lpp * d
     friction = q * cr * (lpp + 2.0 * d) * b
+    _all_finite("the current force", pressure + friction)
     return {"pressure_t": pressure, "friction_t": friction, "total_t": pressure + friction}
 
 
@@ -244,6 +253,7 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
     cy_c = cct + cr * ratio
     cy_c_range = [cct + c * ratio for c in sorted(FRICTION_COEFFICIENT.values())]
     cn_c = cy_c * CURRENT_ECCENTRICITY_AT_BEAM + shift * cy_c
+    _all_finite("a beam coefficient", cn_w, *cn_w_range, cy_c, *cy_c_range, cn_c)
 
     wind_spread = sorted({WIND_FORM_FACTOR_SIMPLIFIED["min"], WIND_FORM_FACTOR_SIMPLIFIED["max"],
                           WIND_TRANSVERSE_FORM_FACTOR_GENERAL})

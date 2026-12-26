@@ -6,7 +6,7 @@ Member capacity checks for combined loading including:
 - Combined axial and bending as a simplified screen (not the EC3 6.3.3 check)
 """
 
-from typing import Dict
+from typing import Optional
 
 from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
@@ -20,6 +20,11 @@ from digitalmodel.codes import EUROCODE_3
 COMBINED_SCREEN_REFERENCE = (
     f"Simplified screen after {EUROCODE_3.label}; "
     "not clauses 6.3.1.2 and 6.3.3"
+)
+# #6740: with buckling curves given, chi follows 6.3.1.2; the sum stays linear.
+COMBINED_CURVE_REFERENCE = (
+    f"Screen after {EUROCODE_3.label}: chi per clause 6.3.1.2, "
+    "linear sum, not the clause 6.3.3 interaction"
 )
 
 
@@ -87,10 +92,23 @@ class MemberCapacityChecker:
         W_pl_z: float,
         N_cr_y: float,
         N_cr_z: float,
-        gamma_m1: float = 1.0
+        gamma_m1: float = 1.0,
+        *,
+        buckling_curve_y: Optional[str] = None,
+        buckling_curve_z: Optional[str] = None,
     ) -> CapacityResult:
         """
         Screen a member under combined axial and bending (simplified).
+
+        With buckling_curve_y and buckling_curve_z (EN 1993-1-1 Table 6.2
+        curve per axis: "a0", "a", "b", "c" or "d") chi is the 6.3.1.2
+        reduction min(chi_y, chi_z), lambda_bar = sqrt(N_Rk / N_cr), and the
+        result carries COMBINED_CURVE_REFERENCE. No slenderness or N / N_cr
+        waiver of buckling is applied (assumed: EN 1993-1-1 6.3.1.2(4) lets
+        buckling be ignored for N / N_cr <= 0.04; that paragraph and threshold
+        are not checked against a published copy). The sum stays linear,
+        without the 6.3.3 interaction factors. Without the curves the Euler screen below
+        is used.
 
         This is not the EN 1993-1-1 member check. chi is the Euler ratio
         min(N_cr / N_Rk, 1), not a 6.3.1.2 buckling curve, and the three
@@ -109,6 +127,8 @@ class MemberCapacityChecker:
             N_cr_y: Critical buckling load y (N)
             N_cr_z: Critical buckling load z (N)
             gamma_m1: Material factor
+            buckling_curve_y, buckling_curve_z: Buckling curves (text); give
+                both or neither.
 
         Accepted inputs: N finite and >= 0 (compression or zero; N = 0 is
         pure bending); M_y and M_z finite, either sign; area, W_pl_y,
@@ -129,8 +149,10 @@ class MemberCapacityChecker:
                 text, timedelta, masked).
             ValueError: an input is NaN, infinite or out of range; N < 0
                 (tension: this screen has no tension-plus-bending check, use
-                check_tension_member); or a design resistance is zero or
-                infinite.
+                check_tension_member); a design resistance is zero or
+                infinite; only one buckling curve is given; or a curve is not
+                one of a0, a, b, c, d (a non-text curve is a TypeError, also
+                when the other curve is None).
         """
         N = _v.finite("N", N)
         M_y = _v.finite("M_y", M_y)
@@ -149,6 +171,12 @@ class MemberCapacityChecker:
                 "not covered by this screen, use check_tension_member with the tension "
                 "as a positive force"
             )
+        for name, curve in (("buckling_curve_y", buckling_curve_y),
+                            ("buckling_curve_z", buckling_curve_z)):
+            if curve is not None and not isinstance(curve, str):
+                raise TypeError(f"{name} must be text (a0, a, b, c or d), got {curve!r}")
+        if (buckling_curve_y is None) != (buckling_curve_z is None):
+            raise ValueError("give both buckling_curve_y and buckling_curve_z, or neither")
         fy = _v.positive("material.yield_strength", self.material.yield_strength)
 
         # Capacities
@@ -157,7 +185,20 @@ class MemberCapacityChecker:
         M_z_Rk = W_pl_z * fy
 
         # Reduction factors
-        chi = min(N_cr_y / N_Rk, N_cr_z / N_Rk, 1.0)
+        details = {}
+        if buckling_curve_y is None:
+            chi = min(N_cr_y / N_Rk, N_cr_z / N_Rk, 1.0)
+            reference = COMBINED_SCREEN_REFERENCE
+        else:
+            column = ColumnBucklingAnalyzer(self.material)
+            lam_y = (N_Rk / N_cr_y) ** 0.5
+            lam_z = (N_Rk / N_cr_z) ** 0.5
+            chi_y = column.reduction_factor(lam_y, str(buckling_curve_y))
+            chi_z = column.reduction_factor(lam_z, str(buckling_curve_z))
+            chi = float(min(chi_y, chi_z))
+            details = {'lambda_bar_y': lam_y, 'lambda_bar_z': lam_z,
+                       'chi_y': float(chi_y), 'chi_z': float(chi_z)}
+            reference = COMBINED_CURVE_REFERENCE
 
         # #6926: a subnormal N_cr or gamma_m1 gave chi = 0 (ZeroDivisionError)
         # or an infinite resistance (utilization 0, PASS).
@@ -185,7 +226,8 @@ class MemberCapacityChecker:
                 'util_N': util_N,
                 'util_My': util_My,
                 'util_Mz': util_Mz,
-                'chi': chi
+                'chi': chi,
+                **details,
             },
-            code_reference=COMBINED_SCREEN_REFERENCE,
+            code_reference=reference,
         )

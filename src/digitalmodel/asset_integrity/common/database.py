@@ -1,6 +1,43 @@
 """Database access utilities for asset integrity data storage."""
 
+import numpy as np
+
 from digitalmodel.infrastructure.utils.odbc import mssql_odbc_url
+
+
+def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
+    """Return the ``statistic`` cells of ``column_df``; a missing cell stays unknown.
+
+    A missing cell (None, NaN or ``pd.NA``) becomes NaN and is recorded in
+    ``unknown`` with its column, start time and reason; it is never filled
+    with zero demand (#3279, A89). With ``as_float``, every other cell must
+    be a finite real number (numeric text is read first); a boolean, complex,
+    date, time span, masked entry, infinity or malformed text is refused.
+    """
+    import pandas as pd
+    from digitalmodel.common.validate import finite
+
+    values = []
+    import dateutil.parser
+
+    for start, item in zip(column_df.StartTime.tolist(), column_df[statistic].tolist()):
+        start = dateutil.parser.parse(start)
+        if item is None or item is pd.NA or (
+                isinstance(item, (float, np.floating)) and np.isnan(item)):
+            unknown.append({"column": column_label, "StartTime": start,
+                            "reason": "{} statistic missing".format(statistic)})
+            values.append(np.nan)
+        elif as_float:
+            name = "{} {} at {}".format(column_label, statistic, start)
+            if isinstance(item, str):
+                try:
+                    item = float(item)
+                except ValueError:
+                    raise ValueError("{} must be a number, got {!r}".format(name, item)) from None
+            values.append(finite(name, item))
+        else:
+            values.append(item)
+    return values
 
 
 def get_db_connection(db_properties):
@@ -726,6 +763,7 @@ class Database():
             statistics_df = self.format_table_statistics_df_for_extreme_events(cfg_setting, temp_df)
             result_df = statistics_df.sort_values(by=cfg_setting['column_name'] + '_' + cfg_setting['statistic'],
                                                   ascending=False).head(cfg_setting['number_of_events']).copy()
+            unknown = list(statistics_df.attrs["unknown_statistics"])
             for quantity_index in range(0, len(cfg_setting['related_quantities'])):
                 cfg_related_quantity = cfg_setting['related_quantities'][quantity_index]
                 table_name = cfg_related_quantity['table_name']
@@ -734,16 +772,21 @@ class Database():
                 quantity_column_name = cfg_related_quantity['column_name'] + '_' + cfg_related_quantity['statistic']
                 if len(temp_df) > 0:
                     statistics_df = self.format_table_statistics_df_for_extreme_events(cfg_related_quantity, temp_df)
-                    for row_index in range(0, len(result_df)):
-                        try:
-                            related_quantity = statistics_df[statistics_df.StartTime == result_df.StartTime.
-                                                             iloc[row_index]][quantity_column_name].iloc[0]
-                        except Exception:
-                            related_quantity = None
-                        temp_array.append(related_quantity)
-                else:
-                    temp_array = [None] * len(result_df)
+                    unknown += [item for item in statistics_df.attrs["unknown_statistics"]
+                                if item["StartTime"] in set(result_df.StartTime)]
+                for start in result_df.StartTime:
+                    match = statistics_df[statistics_df.StartTime == start] if len(temp_df) > 0 else []
+                    if len(match) > 0:
+                        temp_array.append(match[quantity_column_name].iloc[0])
+                    else:
+                        # No row for this event: unknown, with the reason kept.
+                        temp_array.append(None)
+                        unknown.append({"column": quantity_column_name, "StartTime": start,
+                                        "reason": "no {} {} statistic for this event".format(
+                                            cfg_related_quantity['column_name'],
+                                            cfg_related_quantity['statistic'])})
                 result_df[quantity_column_name] = temp_array
+            result_df.attrs["unknown_statistics"] = unknown
             result_df_array.append(result_df)
 
         return result_df_array
@@ -764,6 +807,7 @@ class Database():
             print("Data not defined for formatting table statstics")
             sys.exit()
         statistics_df = pd.DataFrame()
+        unknown = []
         for column_index in range(0, len(statistics_df_column_array)):
             column_name = statistics_df_column_array[column_index]
             if column_name == 'StartTime':
@@ -775,18 +819,17 @@ class Database():
             else:
                 column_df = temp_df[temp_df.ColumnName == statistics_df_column_array[column_index]].sort_values(
                     by=['StartTime'])
-                column_df.fillna(0, inplace=True)
-                column_array = column_df[data_set_cfg['statistic']].to_list()
-                if (len(column_df) > 0) and (column_df.ColumnDataType.iloc[0] == 'float'):
-                    column_array = [float(item) for item in column_array]
-                statistics_df[column_name] = column_array
-
+                as_float = (len(column_df) > 0) and (column_df.ColumnDataType.iloc[0] == 'float')
+                statistics_df[column_name] = _statistic_cells(
+                    column_df, data_set_cfg['statistic'], column_name, as_float, unknown)
+        statistics_df.attrs["unknown_statistics"] = unknown
         return statistics_df
 
     def format_table_statistics_df_for_extreme_events(self, cfg_setting, temp_df):
         import pandas as pd
         statistics_df_column_array = ['StartTime', 'EndTime', cfg_setting['column_name']]
         statistics_df = pd.DataFrame()
+        unknown = []
         for column_index in range(0, len(statistics_df_column_array)):
             column_name = statistics_df_column_array[column_index]
             if column_name in ['StartTime', 'EndTime']:
@@ -798,12 +841,11 @@ class Database():
             else:
                 column_df = temp_df[temp_df.ColumnName == statistics_df_column_array[column_index]].sort_values(
                     by=['StartTime'])
-                column_df.fillna(0, inplace=True)
-                column_array = column_df[cfg_setting['statistic']].tolist()
-                if column_df.ColumnDataType.iloc[0] == 'float':
-                    column_array = [float(item) for item in column_array]
-                statistics_df[column_name + '_' + cfg_setting['statistic']] = column_array
-
+                label = column_name + '_' + cfg_setting['statistic']
+                statistics_df[label] = _statistic_cells(
+                    column_df, cfg_setting['statistic'], label,
+                    column_df.ColumnDataType.iloc[0] == 'float', unknown)
+        statistics_df.attrs["unknown_statistics"] = unknown
         return statistics_df
 
     def get_create_table_sql_code_from_df(self, df, table_name='table_name', file_name='results/filename.txt'):
