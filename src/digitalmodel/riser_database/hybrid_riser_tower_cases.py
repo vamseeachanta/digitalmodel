@@ -20,7 +20,12 @@ Hand checks (closed form, no solver):
   base uplift (net buoyancy less suspended weight) and the uplift ratio.
 
 ``expand_cases`` turns rows x sea states x riser contents densities into
-solver-neutral case specs. Nothing is run in a licensed solver.
+solver-neutral case specs, and ``to_modular_spec`` writes one case as a
+modular-generator ``ProjectInputSpec`` dictionary (m, te, kN): the can as one
+lumped 6D buoy, the support pipe and risers as lines from the can to their
+anchors, the case's wave trains and its power-law current. What the writer
+leaves out is named in ``MODULAR_BRIDGE_GAPS``. Nothing is run in a licensed
+solver.
 
 Limits:
 - The balance leaves out the flexible jumpers hung from the can (catalogued
@@ -45,6 +50,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -334,3 +340,163 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                 "source_dir": row["source_dir"], "gaps": list(row["gaps"])},
                 })
     return cases
+
+
+BRIDGE_KEYS = ("axial_drag_coefficient", "segment_length_m",
+               "end_bending_stiffness_kn_m_per_rad", "seabed_normal_stiffness_kn_m_m2",
+               "seabed_shear_stiffness_kn_m_m2")
+
+MODULAR_BRIDGE_GAPS = (
+    "the stacked spar-buoy cylinders of the can are written as one lumped buoy: total volume, "
+    "height, normal and axial drag areas, one drag and one added-mass coefficient per axis; "
+    "the distribution of drag and added mass along the can and its moments are not carried",
+    "the flexible jumpers hung from the can and the host they run to are not written "
+    "(catalogued separately, #7302); the riser schema needs a vessel, so an unconnected "
+    "vessel with no motion is written at the origin",
+    "normal drag is the row's single (subcritical) value; the example's Reynolds number "
+    "drag table is not carried; axial drag is a caller input",
+    "wave trains carry type, height, period and direction; the example's stream function "
+    "orders are not carried",
+    "end bending stiffness at the can and the anchor is one caller input (the example uses "
+    "infinite stiffness); base foundation and tether are not established",
+    "static equilibrium is not run (no OrcaFlex licence); the can starts at the example's "
+    "initial position",
+)
+
+
+def _bridge(bridge: Any) -> dict[str, float]:
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    b = {k: validate.non_negative(k, bridge[k]) for k in BRIDGE_KEYS if k != "segment_length_m"}
+    b["segment_length_m"] = validate.positive("segment_length_m", bridge["segment_length_m"])
+    return b
+
+
+def _lumped_can(can: dict[str, Any]) -> dict[str, Any]:
+    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2)."""
+    cylinders = can["cylinders"]
+    for key in ("drag_coefficient_normal_axial", "added_mass_coefficient_normal_axial"):
+        if len({tuple(c[key]) for c in cylinders}) != 1:
+            raise ValueError(f"the cylinders differ in {key}: one lumped buoy holds one value "
+                             "per axis")
+    first = cylinders[0]
+    height = sum(c["length_m"] for c in cylinders)
+    normal = sum(c["drag_area_normal_axial_m2"][0] for c in cylinders)
+    axial = sum(c["drag_area_normal_axial_m2"][1] for c in cylinders)
+    cd_n, cd_a = first["drag_coefficient_normal_axial"]
+    ca_n, ca_a = first["added_mass_coefficient_normal_axial"]
+    base = can["stack_base_centre_m"]
+    return {
+        "name": "Top Can", "connection": "Free",
+        "position": list(can["initial_position_m"]),
+        "mass": can["mass_kg"] / 1000.0,
+        "moments_of_inertia": [v / 1000.0 for v in can["moments_of_inertia_kg_m2"]],
+        "centre_of_mass": list(can["centre_of_mass_m"]),
+        "volume": sum(math.pi / 4 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
+                      * c["length_m"] for c in cylinders),
+        "height": height,
+        "centre_of_volume": [base[0], base[1], base[2] + height / 2.0],
+        "drag_area": [normal, normal, axial],
+        "drag_coefficient": [cd_n, cd_n, cd_a],
+        "added_mass_coefficient": [ca_n, ca_n, ca_a],
+    }
+
+
+def _line_type(pipe: dict[str, Any], b: dict[str, float]) -> dict[str, Any]:
+    od, id_ = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
+    e, nu = pipe["youngs_modulus_pa"], pipe["poisson_ratio"]
+    steel = math.pi / 4 * (od**2 - id_**2)
+    ei = e * math.pi / 64 * (od**4 - id_**4)
+    return {
+        "name": pipe["line_type"], "outer_diameter": od, "inner_diameter": id_,
+        "mass_per_length": pipe["steel_density_kg_m3"] * steel / 1000.0,
+        "bending_stiffness": ei / 1000.0, "axial_stiffness": e * steel / 1000.0,
+        "torsional_stiffness": ei / (1.0 + nu) / 1000.0, "poisson_ratio": nu,
+        "drag_coefficient": pipe["normal_drag_coefficient"],
+        "added_mass_coefficient": pipe["normal_added_mass_coefficient"],
+        "axial_drag_coefficient": b["axial_drag_coefficient"],
+    }
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one case of :func:`expand_cases` as a modular-generator spec dict.
+
+    Units out are OrcaFlex units: m, te, kN. Line type mass per length is the
+    steel mass ``rho_s pi (OD^2 - ID^2) / 4``; the contents density is set on
+    each line, so the written weight in water equals
+    :func:`line_submerged_weight_n_m`. ``EA = E A_s``,
+    ``EI = E pi (OD^4 - ID^4) / 64`` and ``GJ = EI / (1 + nu)``.
+
+    Args:
+        case: A case from :func:`expand_cases`.
+        bridge: Every key of ``BRIDGE_KEYS``: line axial drag coefficient,
+            target segment length (m), end bending stiffness at the can and
+            the anchor (kN.m/rad), seabed normal and shear stiffness
+            (kN/m/m2). Each is finite and non-negative, the segment length
+            positive. No value is defaulted.
+
+    Raises:
+        ValueError: A bridge key is missing, unknown or out of range, a base
+            is not on the seabed, or the can's cylinders differ in drag or
+            added-mass coefficients.
+    """
+    b = _bridge(bridge)
+    geometry, env = case["geometry"], case["environment"]
+    pipes = [geometry["tower"], *geometry["risers"]]
+    line_types: dict[str, dict[str, Any]] = {}
+    lines = []
+    for pipe in pipes:
+        if pipe["base_z_relative_to"] != "seabed":
+            raise ValueError(f"{pipe['line_name']}: the base must be anchored on the seabed")
+        lt = _line_type(pipe, b)
+        if line_types.setdefault(lt["name"], lt) != lt:
+            raise ValueError(f"line type {lt['name']!r} has two different property sets")
+        length = pipe["length_m"]
+        stiffness = b["end_bending_stiffness_kn_m_per_rad"]
+        lines.append({
+            "name": pipe["line_name"], "configuration": "free_hanging",
+            "end_a": {"type": "buoy", "name": "Top Can", "position": list(pipe["top_on_can_m"]),
+                      "declination": 180, "bending_stiffness": stiffness},
+            "end_b": {"type": "anchor", "position": list(pipe["base_position_m"]),
+                      "declination": 180, "bending_stiffness": stiffness},
+            "sections": [{"line_type": lt["name"], "length": length,
+                          "segment_length": min(b["segment_length_m"], length)}],
+            "contents": {"density": pipe["contents_density_kg_m3"] / 1000.0},
+            "include_torsion": True,
+        })
+    current = env["current"]
+    if current["profile"] != "power_law":
+        raise ValueError(f"current profile {current['profile']!r} is not written; power_law only")
+    return {
+        "metadata": {"name": case["case_id"], "description": "Hybrid riser tower",
+                     "structure": "riser", "operation": "production",
+                     "project": "Hybrid riser tower cases (#7295)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": env["water_depth_m"], "density": env["water_density_kg_m3"] / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
+                                     "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
+            "waves": {"trains": [{"name": t["name"], "type": t["type"], "height": t["height_m"],
+                                  "period": t["period_s"], "direction": t["direction_deg"]}
+                                 for t in env["wave_trains"]]},
+            "current": {"speed": current["surface_speed_m_s"],
+                        "direction": current["direction_deg"]},
+            "wind": {"speed": 0, "direction": 0},
+            "raw_properties": {"VerticalCurrentVariationMethod": "Power law",
+                               "CurrentSpeedAtSurface": current["surface_speed_m_s"],
+                               "CurrentSpeedAtSeabed": current["seabed_speed_m_s"],
+                               "CurrentExponent": current["exponent"]},
+        },
+        "riser": {
+            "vessel": {"name": "Host", "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0],
+                       "primary_motion": "None", "superimposed_motion": "None",
+                       "included_in_statics": "None"},
+            "line_types": list(line_types.values()),
+            "buoys": [_lumped_can(geometry["buoyancy_can"])],
+            "lines": lines,
+        },
+    }
