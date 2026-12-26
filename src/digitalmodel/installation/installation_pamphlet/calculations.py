@@ -535,34 +535,40 @@ def compute_splashzone_envelope(
     """
     rho = float(SEAWATER_DENSITY)
     hc = structure["hydrodynamic_coefficients"]
-    cs = float(hc["slamming_coefficient_Cs"])
-    cd = float(hc["drag_coefficient_Cd"])
-    ca = float(hc["added_mass_coefficient_Ca"])
-    a_bottom = float(structure["projected_areas"]["bottom_m2"])
+    cs = _v.non_negative("slamming_coefficient_Cs", hc["slamming_coefficient_Cs"])
+    cd = _v.non_negative("drag_coefficient_Cd", hc["drag_coefficient_Cd"])
+    ca = _v.non_negative("added_mass_coefficient_Ca", hc["added_mass_coefficient_Ca"])
+    a_bottom = _v.non_negative("bottom_m2", structure["projected_areas"]["bottom_m2"])
     mp = structure["mass_properties"]
-    volume = float(mp["displaced_volume_m3"])
-    w_sub_n = float(mp["submerged_weight_kn"]) * 1000.0
+    volume = _v.non_negative("displaced_volume_m3", mp["displaced_volume_m3"])
+    w_sub_n = _v.finite("submerged_weight_kn", mp["submerged_weight_kn"]) * 1000.0
 
-    v_low = float(v_lowering_ms)
-    target = w_sub_n / float(snap_daf)  # max allowable upward hydrodynamic force (N)
+    v_low = _v.non_negative("v_lowering_ms", v_lowering_ms)
+    # max allowable upward hydrodynamic force (N)
+    target = w_sub_n / _v.positive("snap_daf", snap_daf)
 
     k_qs = 0.5 * rho * (cs + cd) * a_bottom  # slam+drag coefficient (x v_rel^2)
     k_in = rho * (1.0 + ca) * volume  # inertia coefficient (x acceleration)
+    if k_qs == 0.0 and k_in == 0.0:
+        raise ValueError("structure has no slam, drag or inertia term; Hs limit undefined")
 
+    periods = [_v.positive(f"tp_grid_s[{i}]", t) for i, t in enumerate(tp_grid_s)]
     hs_by_tp: dict[str, float] = {}
     gov_by_tp: dict[str, str] = {}
-    for tp in (float(t) for t in tp_grid_s):
+    for tp in periods:
         c1 = math.pi / tp  # v_w = c1 * Hs
         c2 = 2.0 * math.pi**2 / tp**2  # a_w = c2 * Hs
         # k_qs*(c1*Hs + v_low)^2 + k_in*c2*Hs = target  ->  a*Hs^2 + b*Hs + c = 0
         a = k_qs * c1**2
         b = 2.0 * k_qs * c1 * v_low + k_in * c2
         c = k_qs * v_low**2 - target
-        disc = b * b - 4.0 * a * c
-        if a <= 0.0 or disc < 0.0:
-            hs = 0.0
+        if a == 0.0:
+            # No slam or drag area: the condition is linear, b*Hs + c = 0.
+            hs = max(-c / b, 0.0)
         else:
-            hs = max((-b + math.sqrt(disc)) / (2.0 * a), 0.0)
+            # a > 0 and c <= 0 whenever a root is >= 0, so disc >= 0 there.
+            disc = b * b - 4.0 * a * c
+            hs = max((-b + math.sqrt(disc)) / (2.0 * a), 0.0) if disc >= 0.0 else 0.0
         v_rel = c1 * hs + v_low
         a_w = c2 * hs
         f_slam = 0.5 * rho * cs * a_bottom * v_rel**2

@@ -1014,6 +1014,54 @@
         "water_depth_m": 10.0
       }
     },
+    "lateral_soil_springs": {
+      "clay": {
+        "depth_m": 5.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 8000.0,
+        "empirical_j_one": 0.5,
+        "strain_at_half_strength_one": 0.01,
+        "undrained_strength_pa": 20000.0
+      },
+      "clay_cyclic": {
+        "ratios": [
+          1.0,
+          3.0,
+          9.0,
+          15.0,
+          20.0
+        ],
+        "tail_displacement_m": 1.0,
+        "tail_factor_one": 1.0
+      },
+      "clay_static": {
+        "ratios": [
+          1.0,
+          8.0
+        ],
+        "tail_displacement_m": 0.5,
+        "tail_factor_one": 1.0
+      },
+      "sand": {
+        "c1_one": 3.0,
+        "c2_one": 3.5,
+        "c3_one": 60.0,
+        "depth_m": 1.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 10000.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      },
+      "sand_curve": {
+        "fractions": [
+          0.5,
+          1.0
+        ],
+        "tail_displacement_m": 0.05,
+        "tail_factor_one": 1.0,
+        "target_resistance_fraction_one": 0.9
+      },
+      "tributary_length_m": 2.0
+    },
     "layers": [
       [
         10.0,
@@ -1287,7 +1335,247 @@
         0.6
       ]
     },
+    "tabulated_py_curves": {
+      "depth_m": 6.0,
+      "diameter_m": 1.0,
+      "evaluate_at_m": [
+        0.0,
+        0.01,
+        0.03,
+        0.125,
+        0.2
+      ],
+      "force_curve": {
+        "depth_m": 5.0,
+        "displacement_m": [
+          0.0,
+          0.01,
+          0.05,
+          0.2
+        ],
+        "force_n": [
+          0.0,
+          2000.0,
+          6000.0,
+          5000.0
+        ]
+      },
+      "force_to_round_n": 4001.0,
+      "integration_length_m": 2.0,
+      "line_resistance_n_per_m": 1500.0,
+      "pressure_curves": [
+        {
+          "depth_m": 5.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            3000.0,
+            2500.0
+          ]
+        },
+        {
+          "depth_m": 10.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            5000.0,
+            4000.0
+          ]
+        }
+      ],
+      "quantum_n": 500.0,
+      "sensitivity_ratio": 0.25,
+      "tributary_length_m": 2.0
+    },
     "wall_m": 0.025
+  },
+  "lateral_soil_springs": {
+    "clay_cyclic": [
+      {
+        "displacement_m": -1.0,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.5,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.375,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.225,
+        "force_n": -189000.0
+      },
+      {
+        "displacement_m": -0.07500000000000001,
+        "force_n": -216000.0
+      },
+      {
+        "displacement_m": -0.025,
+        "force_n": -150000.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "force_n": 150000.0
+      },
+      {
+        "displacement_m": 0.07500000000000001,
+        "force_n": 216000.0
+      },
+      {
+        "displacement_m": 0.225,
+        "force_n": 189000.0
+      },
+      {
+        "displacement_m": 0.375,
+        "force_n": 162000.0
+      },
+      {
+        "displacement_m": 0.5,
+        "force_n": 162000.0
+      },
+      {
+        "displacement_m": 1.0,
+        "force_n": 162000.0
+      }
+    ],
+    "clay_static": [
+      {
+        "displacement_m": -0.5,
+        "force_n": -300000.0
+      },
+      {
+        "displacement_m": -0.2,
+        "force_n": -300000.0
+      },
+      {
+        "displacement_m": -0.025,
+        "force_n": -150000.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "force_n": 150000.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 300000.0
+      },
+      {
+        "displacement_m": 0.5,
+        "force_n": 300000.0
+      }
+    ],
+    "clay_transition_depth_m": 6.666666666666667,
+    "clay_ultimate_pressure_pa": 150000.0,
+    "fraction_at_ratio_27": 1.5,
+    "inputs": {
+      "clay": {
+        "depth_m": 5.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 8000.0,
+        "empirical_j_one": 0.5,
+        "strain_at_half_strength_one": 0.01,
+        "undrained_strength_pa": 20000.0
+      },
+      "clay_cyclic": {
+        "ratios": [
+          1.0,
+          3.0,
+          9.0,
+          15.0,
+          20.0
+        ],
+        "tail_displacement_m": 1.0,
+        "tail_factor_one": 1.0
+      },
+      "clay_static": {
+        "ratios": [
+          1.0,
+          8.0
+        ],
+        "tail_displacement_m": 0.5,
+        "tail_factor_one": 1.0
+      },
+      "sand": {
+        "c1_one": 3.0,
+        "c2_one": 3.5,
+        "c3_one": 60.0,
+        "depth_m": 1.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 10000.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      },
+      "sand_curve": {
+        "fractions": [
+          0.5,
+          1.0
+        ],
+        "tail_displacement_m": 0.05,
+        "tail_factor_one": 1.0,
+        "target_resistance_fraction_one": 0.9
+      },
+      "tributary_length_m": 2.0
+    },
+    "refusals": {
+      "SpringPoint displacement 10**400": "ValueError: quantities must be finite",
+      "clay ratios 2.0": "ValueError: positive_displacement_ratios_one must be a list or tuple, got float",
+      "clay_spring_curve on a SandPoint": "ValueError: point must be a ClayPoint, got SandPoint",
+      "sand fractions None": "ValueError: displacement_fractions_one must be a list or tuple, got NoneType",
+      "sand target fraction 1.0": "ValueError: resistance fraction must be less than one",
+      "sand_spring_curve on a ClayPoint": "ValueError: point must be a SandPoint, got ClayPoint",
+      "static clay ratio 9 (beyond y/yc 8)": "ValueError: clay knots exceed the local model range",
+      "symmetric_spring_points positive_points None": "ValueError: positive_points must be a list or tuple, got NoneType",
+      "symmetric_spring_points with (y, F) tuples": "ValueError: positive_points must hold SpringPoint values",
+      "tail at the last knot": "ValueError: tail displacement must exceed the last knot",
+      "tail displacement 10**400": "ValueError: quantities must be finite"
+    },
+    "sand_static": [
+      {
+        "displacement_m": -0.05,
+        "force_n": -257400.0
+      },
+      {
+        "displacement_m": -0.02105273870104005,
+        "force_n": -257400.0
+      },
+      {
+        "displacement_m": -0.010526369350520025,
+        "force_n": -179261.6557941519
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.010526369350520025,
+        "force_n": 179261.6557941519
+      },
+      {
+        "displacement_m": 0.02105273870104005,
+        "force_n": 257400.0
+      },
+      {
+        "displacement_m": 0.05,
+        "force_n": 257400.0
+      }
+    ]
   },
   "legacy_scour": {
     "inputs": {
@@ -2096,6 +2384,134 @@
       144.0,
       200.0,
       120.0
+    ]
+  },
+  "tabulated_py_curves": {
+    "depth_pressure_pa": [
+      0.0,
+      3400.0,
+      2800.0
+    ],
+    "force_evaluations": [
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.01,
+        "force_n": 2000.0
+      },
+      {
+        "displacement_m": 0.03,
+        "force_n": 3999.9999999999995
+      },
+      {
+        "displacement_m": 0.125,
+        "force_n": 5500.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 5000.0
+      }
+    ],
+    "force_from_line_resistance_n": 3000.0,
+    "force_from_pressure_n": 4000.0,
+    "inputs": {
+      "depth_m": 6.0,
+      "diameter_m": 1.0,
+      "evaluate_at_m": [
+        0.0,
+        0.01,
+        0.03,
+        0.125,
+        0.2
+      ],
+      "force_curve": {
+        "depth_m": 5.0,
+        "displacement_m": [
+          0.0,
+          0.01,
+          0.05,
+          0.2
+        ],
+        "force_n": [
+          0.0,
+          2000.0,
+          6000.0,
+          5000.0
+        ]
+      },
+      "force_to_round_n": 4001.0,
+      "integration_length_m": 2.0,
+      "line_resistance_n_per_m": 1500.0,
+      "pressure_curves": [
+        {
+          "depth_m": 5.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            3000.0,
+            2500.0
+          ]
+        },
+        {
+          "depth_m": 10.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            5000.0,
+            4000.0
+          ]
+        }
+      ],
+      "quantum_n": 500.0,
+      "sensitivity_ratio": 0.25,
+      "tributary_length_m": 2.0
+    },
+    "pressure_from_force_pa": 1999.9999999999998,
+    "refusals": {
+      "ForceCurve displacement_m 5.0": "ValueError: displacement_m must be an array of numbers",
+      "ForceCurve force_n None": "ValueError: force_n must be an array of numbers",
+      "PressureCurve pressure_pa 1": "ValueError: pressure_pa must be an array of numbers",
+      "force_curve depth True": "ValueError: depth_m must be finite and >= 0.0",
+      "interpolate_depth curves None": "ValueError: curves must be an array of numbers",
+      "interpolate_depth with a number in the curves": "ValueError: each of curves must be a PressureCurve",
+      "interpolate_force at 0.3 m (outside the table)": "ValueError: interpolation coordinate is outside the supplied range",
+      "interpolate_force on a PressureCurve": "ValueError: curve must be a ForceCurve",
+      "pressure_from_force geometry None": "ValueError: geometry must be a SpringGeometry",
+      "symmetric spring without a (0, 0) origin": "ValueError: a symmetric spring requires an explicit (0, 0) origin",
+      "symmetric_spring_points geometry (1, 2)": "ValueError: geometry must be a SpringGeometry"
+    },
+    "rounded_force_n": 4500.0,
+    "springs": [
+      {
+        "displacement_m": -0.2,
+        "force_n": -7000.0
+      },
+      {
+        "displacement_m": -0.05,
+        "force_n": -8500.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.05,
+        "force_n": 8500.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 7000.0
+      }
     ]
   },
   "worked": {
