@@ -1094,8 +1094,8 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert len(rows) == 1
     row = rows[0]
     assert row["category"] == "Pipeline on-bottom stability"
-    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
-    assert row["count"] == len(records) == 8
+    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety classes low, normal and high: 24 gamma_SC rows.
+    assert row["count"] == len(records) == 24
 
 
 # #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.
@@ -1173,6 +1173,20 @@ def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
     assert row["count"] == len(records) == 22
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7297: the F109 Sec. 3.4.6 soil friction coefficients are a register row too.
+def test_f109_soil_friction_is_registered_and_recounted(builder):
+    path = "data/f109_soil_friction/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # Concrete-coated pipe on sand, clay and rock.
+    assert row["count"] == len(records) == 3
+    assert row["status"] == "populated"
 
 
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
