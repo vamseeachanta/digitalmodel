@@ -30,12 +30,9 @@ CASES = run.load_cases()
 SCORED = [c for c in CASES if not c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #5992, #5997, #5998, #5995 and #6001 were fixed on main (#6166, #6089, #6197,
-# #6256, #6257); their cases now pass.
-KNOWN_GAPS: dict[str, str] = {
-    "mat-en10025-s355-tensile-3-16mm": "#5999: S355 SMTS 510 MPa is the t < 3 mm value; 470 MPa for 3-16 mm",
-    "mat-en10025-s275-tensile-3-16mm": "#5999: S275 SMTS 430 MPa is the t < 3 mm value; 410 MPa for 3-16 mm",
-}
+# #5992, #5997, #5998, #5995, #6001 and #5999 were fixed on main (#6166, #6089,
+# #6197, #6256, #6257, #6121); their cases now pass.
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
