@@ -66,7 +66,7 @@ def test_full_liquid_capture_leaves_zero_air_load():
                             air_cfm_per_rack=500.0)
     assert r["air_kw_per_rack"] == 0.0
     assert r["required_cfm_per_rack"] == 0.0
-    assert r["rack_air_dt_k"] == 0.0
+    assert r["mixed_air_dt_k"] == 0.0
 
 
 def test_air_leg_required_cfm_matches_1_08_rule():
@@ -74,7 +74,8 @@ def test_air_leg_required_cfm_matches_1_08_rule():
     q_btu_h = 20_000.0 / 0.29307107  # W to Btu/h (IT Btu)
     cfm = q_btu_h / (1.08 * 12.0 * 1.8)
     assert r["required_cfm_per_rack"] == pytest.approx(cfm, rel=1e-5)
-    assert r["rack_air_dt_k"] == pytest.approx(12.0 * cfm / 1000.0, rel=1e-5)
+    assert r["mixed_air_dt_k"] == pytest.approx(12.0 * cfm / 1000.0, rel=1e-5)
+    assert r["server_exhaust_temp_c"] == pytest.approx(24.0 + 12.0, abs=1e-9)
     # The servers draw about 2925 CFM; 1000 CFM supplied means recirculation.
     assert cfm == pytest.approx(2924.9, abs=0.5)
     assert r["air_flow_ratio"] == pytest.approx(1000.0 / cfm, rel=1e-5)

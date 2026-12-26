@@ -17,6 +17,11 @@ Method
   0.24 Btu/(lb F). The US rule Q [Btu/h] = 1.08 x CFM x dT [F] follows from
   the same two values and 60 min/h; the module derives the coefficient
   (``STANDARD_AIR_BTU_H_PER_CFM_F``) rather than asserting it.
+* Air leg temperatures: the servers rise by the caller's ``server_air_dt_k``,
+  so ``server_exhaust_temp_c`` is the supply plus that rise. Air the servers do
+  not draw bypasses them and dilutes the return, so the room's mixed return
+  (``mixed_return_temp_c``, rise ``mixed_air_dt_k``) uses all supplied CFM and
+  is at or below the server exhaust. The two are reported separately.
 * Air balance: the server demand CFM against the supplied CFM. After Herrlin's
   Return Temperature Index (ASHRAE Transactions 2007), RTI = demand / supply x
   100 % for a mixed room: above 100 % the servers draw more air than is
@@ -225,11 +230,16 @@ def rack_thermal_budget(
     supplied = None
     if air_cfm_per_rack is not None:
         supplied = _positive("air_cfm_per_rack", air_cfm_per_rack)
-        result["rack_air_dt_k"] = air_w / (air_vol_coeff * supplied)
-        result["air_exhaust_temp_c"] = t_air + result["rack_air_dt_k"]
+        result["mixed_air_dt_k"] = air_w / (air_vol_coeff * supplied)
+        result["mixed_return_temp_c"] = t_air + result["mixed_air_dt_k"]
     else:
-        result["rack_air_dt_k"] = None
-        result["air_exhaust_temp_c"] = None
+        result["mixed_air_dt_k"] = None
+        result["mixed_return_temp_c"] = None
+    # The servers themselves rise by their own dT whatever the room is supplied:
+    # air they do not draw bypasses them and only dilutes the return.
+    result["server_exhaust_temp_c"] = (
+        None if server_air_dt_k is None else t_air + float(server_air_dt_k)
+    )
     if supplied is not None and req_cfm is not None:
         ratio = supplied / req_cfm if req_cfm > 0 else math.inf
         rti = 100.0 * req_cfm / supplied
@@ -261,7 +271,9 @@ def rack_thermal_budget(
                      f"<= {rise:.3f} K")
         else:
             tau = c / ua
-            t_trip = -tau * math.log(1.0 - rise * ua / liquid_w)
+            # log1p keeps the near-adiabatic limit: 1 - x loses every digit of a
+            # tiny x, and the result then falls below the adiabatic time.
+            t_trip = -tau * math.log1p(-rise * ua / liquid_w)
             basis = "lumped capacitance with heat loss: t = -tau ln(1 - (T_trip - T0) UA / P_liq), tau = C/UA"
     else:
         basis = "not established; needs thermal_mass_j_per_k and trip_temp_c"
