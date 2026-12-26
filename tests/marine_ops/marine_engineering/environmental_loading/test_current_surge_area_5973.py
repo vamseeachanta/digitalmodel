@@ -124,3 +124,13 @@ def test_coefficient_guide_area_example():
     result = doctest.testfile(str(guide), module_relative=False, encoding="utf-8")
     assert result.attempted > 0
     assert result.failed == 0
+
+
+def test_module_guide_surge_reference_area():
+    guide = Path(__file__).resolve().parents[4] / "docs/domains/mooring/ocimf_module_readme.md"
+    result = doctest.testfile(str(guide), module_relative=False, encoding="utf-8")
+    assert result.attempted > 0
+    assert result.failed == 0
+    formula = next(line for line in guide.read_text(encoding="utf-8").splitlines()
+                   if line.startswith("Fx_current ="))
+    assert "A_surge" in formula and "A_frontal" not in formula
