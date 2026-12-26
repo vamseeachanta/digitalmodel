@@ -689,8 +689,8 @@
       "draft_at_published_mass_within_tolerance": true,
       "draft_tolerance": 0.05,
       "published_system_mass": 20093000.0,
-      "still_water_heave": -0.38167300353670025,
-      "still_water_heave_at_published_mass": -0.003986895301373743,
+      "still_water_heave": -0.38167300353670086,
+      "still_water_heave_at_published_mass": -0.003986895301373811,
       "system_mass": 20266852.231247578
     }
   },

@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "ba6c03a70b159491e572af0665d07f574ce7b8c24000447411c3868ecd0786fb",
     "changes.json": "0f1bda8f553e62b3b45a951bf4b65abe4bad6c00ed2af3e88461ee7d6b128dd2",
-    "index.html": "7147ef8dbc77a6b7021c06582fdbbb5ac967df7c660bb53a0b70ea649f0e1d0b",
-    "results.json": "9072395de75212b4fec1e146b429274ad70267577f9215e2d51ecb301ba1c15d"
+    "index.html": "5ef22d33921bab7223225777c7ab0109fdc1ff20bcc9c8cd66ca14715f133f97",
+    "results.json": "e3b1aeeb22160472bbcb32bd1e13c3f3f92f4f206e6df913d1655b054e760157"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -20,7 +20,7 @@
     "src/digitalmodel/floating_wind/economics_workflow.py": "e867537f6b4612056a077f8ddc170a7a7a15d1a1e71a298bcf5f7c14264292af",
     "src/digitalmodel/floating_wind/floaters.py": "fb3164c1847c0521b87056c18a96ef479aaf840aee5c4add3b399efed2a76eb5",
     "src/digitalmodel/floating_wind/fowt_flexible_body.py": "99eb6af8e5ed4862903ad6496845e0b508a575ed28020a18edf25c7c22bba536",
-    "src/digitalmodel/floating_wind/fowt_static_checks.py": "839a294a8f56b72519a3df55bcaeb80ddc77254c152bbdf3ba26c6b5040348b6",
+    "src/digitalmodel/floating_wind/fowt_static_checks.py": "90a854a2ad5f26ac93cbb334a568e41f8f41e9b1b15ed4b12696789f6af3ce34",
     "src/digitalmodel/floating_wind/iea15_mass_basis.py": "3b04fc1600c8771983f3a922631a12b85d4264f7061e8544c8c1a88329790e28",
     "src/digitalmodel/floating_wind/platform_cases.py": "10f8eccf1777c2f1e772e19802f81808c877492557606103d2640dc2cc283608",
     "src/digitalmodel/floating_wind/qualification.py": "b0ec1c7ca633a505b77c790af531f10e0bd1b4a97b0fbf7c5c931639f4067aea",

@@ -151,8 +151,10 @@ def assess_weather_window(
 
     if not hs_timeseries:
         raise ValueError("hs_timeseries must be a non-empty list")
-    if required_workability_pct is not None and not 0 <= required_workability_pct <= 100:
-        raise ValueError("required_workability_pct must be in [0, 100]")
+    if required_workability_pct is not None:
+        # A boolean target was read as 1 % or 0 % and could pass the screen (#7123).
+        required_workability_pct = validate.in_range(
+            "required_workability_pct", required_workability_pct, 0, 100)
 
     spans = window_spans(hs_timeseries, hs_limit, time_step_hours)
     windows = [span["duration_hours"] for span in spans]
