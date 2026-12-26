@@ -260,7 +260,9 @@ def load_circ896_wind_matrix() -> list[WindMatrixCell]:
     Speed bins are 1 m/s wide; the bin centre is used (para 2.4.3.1.2).
     The open top bin (>= 25 m/s) is given centre 25.5 m/s (to verify: the
     circular states the rule only for closed bins; every printed entry of
-    that row is 0.0000).
+    that row is 0.0000, so the choice changes no matrix result). See
+    ``REFERENCES["open_top_bin_centre_25p5"]``; the CSV is re-read against
+    the circular in ``data/circ896_matrix_reread.json``.
     """
     text = resources.files("digitalmodel.wind_propulsion").joinpath(
         "data/imo_circ896_global_wind_matrix.csv").read_text(encoding="utf-8")
