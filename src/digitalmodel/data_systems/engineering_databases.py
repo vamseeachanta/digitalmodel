@@ -134,7 +134,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "lateral_buckling":
         pass  # Each value is a positive mode coefficient; the schema enforces it.
     elif database == "free_span":
-        pass  # Each value is a table entry of at least 1.0; the schema enforces it.
+        pass  # eta in (0, 1], other factors at least 1.0, span_type on gamma_f only: schema.
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
