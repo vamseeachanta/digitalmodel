@@ -1,0 +1,1 @@
+- `data/pipe_soil_dynamic_stiffness` and `geotechnical.f105_soil_stiffness`: DNV-RP-F105 (2006) Tables 7-1, 7-2, 7-5 and 7-6 soil classes with CV, CL and KV,S, the soil class from friction angle or undrained shear strength, and the Sec. 7.4.10 simplified KV and KL per unit pipe length (#7315).
