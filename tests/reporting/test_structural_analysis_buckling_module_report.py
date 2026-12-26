@@ -132,14 +132,24 @@ def test_misrounded_hand_step_fails_the_step_check():
         hand_steps(page.replace("= 0.91065.", "= 0.91064."))
 
 
-def test_page_describes_both_combined_routes_6740():
-    """#6740: the page bound to capacity.py names both of its code references."""
+def test_page_describes_all_combined_routes_6740():
+    """#6740: the page bound to capacity.py names all three code references."""
     from digitalmodel.structural.structural_analysis.capacity import (
-        COMBINED_CURVE_REFERENCE, COMBINED_SCREEN_REFERENCE,
+        COMBINED_CURVE_REFERENCE, COMBINED_INTERACTION_REFERENCE, COMBINED_SCREEN_REFERENCE,
     )
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE):
+    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE,
+                  COMBINED_INTERACTION_REFERENCE):
         assert label in page, label
     assert "F4 (open)" not in page
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert any(c["revision"] == "C" and "#6740" in c["change"] for c in changes)
+
+
+def test_combined_inventory_and_axial_limit():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    inventory = page.split('<h2 id="s2">')[1].split('<h2 id="s3">')[0]
+    for option in ("buckling_curve_y", "buckling_curve_z", "interaction", "section",
+                   "C_my", "C_mz", "gamma_m0"):
+        assert option in inventory
+    assert "axial_buckling" in page

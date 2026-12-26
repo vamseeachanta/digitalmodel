@@ -28,9 +28,9 @@ def test_seepage_maps_to_run_seepage():
     assert _causes([_item("Z-1", "seepage", [_ans("q", 1.0)])])["Z-1"] == "not scripted"
 
 
-def test_only_pile_group_retaining_wall_settlement_lack_a_tool():
+def test_only_retaining_wall_and_settlement_lack_a_tool():
     missing = sorted(m for m, tool in gtb.COVERAGE.items() if tool is None)
-    assert missing == ["pile_group", "retaining_wall", "shallow_settlement"]
+    assert missing == ["retaining_wall", "shallow_settlement"]
 
 
 # Point 2: a quantity the case does not produce is reported as missing.
@@ -162,7 +162,8 @@ def test_pile_search_includes_both_endpoints():
 @pytest.mark.parametrize("method, cause", [
     ("seepge", "unknown method: seepge"),
     ("seepage", "not scripted"),
-    ("pile_group", "missing tool"),
+    ("pile_group", "not scripted"),
+    ("retaining_wall", "missing tool"),
 ])
 def test_reused_id_cannot_credit_another_method(method, cause):
     q = gtb.CASES["GT-001"]()["q_ult_psf"]
