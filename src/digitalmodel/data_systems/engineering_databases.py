@@ -29,6 +29,7 @@ DATABASES = frozenset(
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
+        "seabed_roughness",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -137,6 +138,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+    elif database == "seabed_roughness":
+        if citation["table"] != "Table 3-1":
+            raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -381,10 +385,18 @@ PRINTED_SI_REL_TOL = 5e-3
 def _check_scr_design_basis(row: dict[str, Any]) -> None:
     """Checks for a published SCR design-basis row (#7289).
 
-    The SI values equal the imperial primary values times the exact unit
-    definitions; the wall is less than half the OD; the SI values printed in
-    the source agree with them within ``PRINTED_SI_REL_TOL``.
+    Report rows (no ``kind``): the SI values equal the imperial primary
+    values times the exact unit definitions; the wall is less than half the
+    OD; the SI values printed in the source agree with them within
+    ``PRINTED_SI_REL_TOL``. Paper rows (``kind`` ``si_paper_design_basis``)
+    hold SI values as printed and a nominal size, not an OD: the wall in m
+    equals the printed wall in mm times 0.001.
     """
+    if row.get("kind") == "si_paper_design_basis":
+        if not math.isclose(row["wall_thickness_m"], row["wall_thickness_mm"] * 1e-3,
+                            rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
+            raise CatalogueValidationError("wall_thickness_m must equal wall_thickness_mm x 0.001")
+        return
     pairs = (
         ("od_m", "od_in", INCH_M, "inch"),
         ("wall_thickness_m", "wall_thickness_in", INCH_M, "inch"),
@@ -636,6 +648,25 @@ def load_on_bottom_stability(
     return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
 
 
+def load_seabed_roughness(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the seabed roughness catalogue, DNV-RP-F109 Table 3-1 (#7297).
+
+    Rows run from the finest to the coarsest seabed; grain size d50 and
+    roughness z0 must both increase strictly from row to row, as in the table.
+    """
+    rows = load_database("seabed_roughness", directory, allow_synthetic=allow_synthetic)
+    for key in ("grain_size_d50_mm", "roughness_z0_m"):
+        values = [row[key] for row in rows]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"{key} must increase from row to row")
+    seabeds = [row["seabed"] for row in rows]
+    if len(set(seabeds)) != len(seabeds):
+        raise CatalogueValidationError("duplicate seabed class")
+    return rows
+
+
 def load_riser_buoyancy(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -683,9 +714,11 @@ def load_scr_design_bases(
 ) -> list[dict[str, Any]]:
     """Load published SCR case-study design bases from a catalogue directory (#7289).
 
-    Each row holds the host, region, riser type, service, water depth, OD and
-    wall of one published case study, imperial primary values with their SI
-    equivalents, and the SI values as the source printed them;
+    Each report row holds the host, region, riser type, service, water depth,
+    OD and wall of one published case study, imperial primary values with
+    their SI equivalents, and the SI values as the source printed them. Each
+    paper row (``kind`` ``si_paper_design_basis``) holds SI values as printed,
+    a nominal size and no OD;
     ``_check_scr_design_basis`` gives the checks applied. The rows are not
     full model inputs: :func:`digitalmodel.data_systems.scr_cases.cited_design_basis_ranges`
     reads cited parametric ranges from them.

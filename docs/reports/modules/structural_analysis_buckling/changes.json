@@ -3,5 +3,15 @@
     "change": "Initial module report for #3311: API inventory, a synthetic S355 stress point, plate, column, tension member and combined check worked by hand, fixes F1 (unknown EC3 curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and buckling inputs. Behaviour change since revision A (#6927, closes #6926): tension (N < 0) is refused with ValueError, where it used to drop the axial term and could pass; N = 0 is pure bending. No computed value changes for N ≥ 0.",
+    "date": "2026-12-24",
+    "revision": "B"
+  },
+  {
+    "change": "#6740: the combined check takes optional buckling_curve_y and buckling_curve_z. With both, χ = min(χ_y, χ_z) from the EN 1993-1-1 6.3.1.2 curves and the result carries COMBINED_CURVE_REFERENCE (chi per clause 6.3.1.2, linear sum, not the clause 6.3.3 interaction). Without them the Euler-ratio screen and its values are unchanged. F4 is partly closed: the linear sum and the 6.3.3 factors stay open.",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]

@@ -207,3 +207,16 @@ Table 8. Findings left open in the six new groups, with the reason and the evide
 | `structural.fatigue.sn_curves.ThicknessCorrection.apply_thickness_effect` | DNV class exponent, else 0.25 | credit for non-DNV curves | 10 mm, k 0.25: life x1.99 (unsafe); now no credit |
 
 Table 9. The four thickness-correction members, run on 50 thicknesses from 5 mm to 100 mm with k 0.20 and 0.25. With the same exponent all four now give a stress factor of max((t/25)^k, 1), the DNV-RP-C203 (October 2011) Sec. 2.4.3 form. The exponent defaults differ, and each member states its own default. No committed example uses a non-DNV curve below 25 mm, so no published number changes. Test: `tests/structural/test_duplicate_engines_fatigue_spectra.py::test_thickness_correction_members_give_the_same_stress_factor`.
+
+## Spectral fatigue (#5433, family D5 of #4949)
+
+| Method | Members | Largest relative difference |
+|---|---|---|
+| Narrow band, one slope | `fatigue.spectral_fatigue.narrow_band_damage` (reference), `structural.fatigue.frequency_domain.NarrowBandMethod`, `SingleMomentMethod`, `structural.spectral_fatigue.narrow_band_damage` (moments in Hz, N = T/Tz) | 2.3e-15 |
+| Narrow band, DNV-D two slopes | `subsea.viv_analysis.measured_damage.narrow_band_damage_rate` (incomplete gamma functions), `NarrowBandMethod` on the same two-slope curve | 1.3e-14 |
+| Dirlik (1985) | `fatigue.spectral_fatigue.dirlik_damage`, `DirlikMethod` | 1.1e-15 |
+| Benasciutti-Tovo BT2 | `fatigue.spectral_fatigue.benasciutti_tovo_damage`, `TovoBenasciuttiMethod` | 7.2e-16 |
+
+Table 10. Spectral fatigue members compared on 50 cases (10 stress PSDs with irregularity factor α2 from 0.56 to 0.997, times the slopes 3, 3.5, 4, 4.38 and 5 with log10(a) 12.164). The two-slope check uses 5 RMS stresses from 0.5 MPa to 200 MPa.
+
+All members of each method agree to floating-point precision, so no member is corrected. Wirsching-Light has one member, `fatigue.spectral_fatigue.wirsching_light_damage`, so it has no comparison. Test: `tests/structural/test_duplicate_engines_spectral_fatigue.py`. It also checks that neither wide-band method exceeds the narrow-band damage. Families D6 (S-N fitting), D7 (critical plane) and D8 (plotting) are still to be compared.

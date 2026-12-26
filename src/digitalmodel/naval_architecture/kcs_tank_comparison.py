@@ -79,7 +79,8 @@ def _not_established(readback_status: str) -> list:
         "omitted from this bare-hull prediction and reported over the "
         "H82 1+k2 span by kcs_rudder_sensitivity",
         "sinkage and trim: the model was free to heave and pitch; the "
-        "prediction uses the even-keel design waterline",
+        "prediction uses the even-keel design waterline, and "
+        "kcs_attitude_comparison repeats it at the measured attitude",
         "Cstern for KCS: no sourced value; -10, 0 and +10 span the H82 "
         "p. 166 table",
     ]
@@ -90,9 +91,10 @@ def _not_established(readback_status: str) -> list:
     return gaps
 
 
-def _model_hull(scale: float) -> Dict:
-    """Full-scale grid inputs scaled to the model by lengths 1/scale."""
-    h = kcs_holtrop_inputs()["hull_inputs"]
+def _model_hull(scale: float, h: Dict | None = None) -> Dict:
+    """Full-scale inputs ``h`` (default: the even-keel grid) scaled by 1/scale."""
+    if h is None:
+        h = kcs_holtrop_inputs()["hull_inputs"]
     lwl = h["length_waterline_m"] / scale
     beam = h["beam_m"] / scale
     draft = h["draft_m"] / scale
@@ -110,6 +112,38 @@ def _model_hull(scale: float) -> Dict:
     }
 
 
+def _predict_point(hull: Dict, s_hm: float, k1: float, cstern: float,
+                   fr: float, ct_efd: float, tank: Dict) -> Dict:
+    """Model RT and CT of ``hull`` at Froude number ``fr`` (on the tank Lpp)."""
+    rho, nu, s0 = tank["rho_kg_m3"], tank["nu_m2_s"], tank["wetted_surface_m2"]
+    rho_ratio = rho / RHO_SW
+    v = fr * math.sqrt(G * tank["lpp_m"])
+    re = v * hull["lwl"] / nu
+    cf = ittc_1957_cf(re)
+    q = 0.5 * rho * v ** 2
+    rf = q * s_hm * cf
+    rw = hm.wave_resistance(speed_ms=v, cstern=cstern, **hull) * rho_ratio
+    rb = hm.bulbous_bow_resistance(v, hull["abt"], hull["tf"],
+                                   hull["hb"]) * rho_ratio
+    rtr = hm.transom_resistance(v, hull["at"], hull["beam"], hull["cwp"],
+                                hull["lwl"]) * rho_ratio
+    rt = k1 * rf + rw + rb + rtr
+    ct = rt / (q * s0)
+    return {
+        "froude_lpp": fr,
+        "speed_m_s": v,
+        "reynolds_lwl": re,
+        "cf_ittc57": cf,
+        "cw_holtrop_s": rw / (q * s_hm),
+        "cb_bulb_holtrop_s": rb / (q * s_hm),
+        "ctr_holtrop_s": rtr / (q * s_hm),
+        "rt_n": rt,
+        "ct_holtrop": ct,
+        "ct_efd": ct_efd,
+        "percent_difference": 100.0 * (ct - ct_efd) / ct_efd,
+    }
+
+
 def kcs_tank_comparison(
     cstern_values: Sequence[int] = (-10, 0, 10),
 ) -> Dict:
@@ -124,43 +158,16 @@ def kcs_tank_comparison(
         raise ValueError("cstern_values must contain at least one value")
     tank = load_case_2_1()
     scale = KCS_LPP_M / tank["lpp_m"]
-    rho, nu, s0 = tank["rho_kg_m3"], tank["nu_m2_s"], tank["wetted_surface_m2"]
     hull = _model_hull(scale)
     s_hm = hm.wetted_surface_holtrop(hull["lwl"], hull["beam"], hull["draft"],
                                      hull["cb"], hull["cm"], hull["cwp"],
                                      hull["abt"])
-    rho_ratio = rho / RHO_SW
     cases = []
     for cstern in cstern_values:
         k1 = hm.form_factor_k1(hull["lwl"], hull["beam"], hull["draft"],
                                hull["cp"], hull["lcb_pct"], cstern)
-        points = []
-        for fr, ct_efd in tank["points"]:
-            v = fr * math.sqrt(G * tank["lpp_m"])
-            re = v * hull["lwl"] / nu
-            cf = ittc_1957_cf(re)
-            q = 0.5 * rho * v ** 2
-            rf = q * s_hm * cf
-            rw = hm.wave_resistance(speed_ms=v, cstern=cstern, **hull) * rho_ratio
-            rb = hm.bulbous_bow_resistance(v, hull["abt"], hull["tf"],
-                                           hull["hb"]) * rho_ratio
-            rtr = hm.transom_resistance(v, hull["at"], hull["beam"], hull["cwp"],
-                                        hull["lwl"]) * rho_ratio
-            rt = k1 * rf + rw + rb + rtr
-            ct = rt / (q * s0)
-            points.append({
-                "froude_lpp": fr,
-                "speed_m_s": v,
-                "reynolds_lwl": re,
-                "cf_ittc57": cf,
-                "cw_holtrop_s": rw / (q * s_hm),
-                "cb_bulb_holtrop_s": rb / (q * s_hm),
-                "ctr_holtrop_s": rtr / (q * s_hm),
-                "rt_n": rt,
-                "ct_holtrop": ct,
-                "ct_efd": ct_efd,
-                "percent_difference": 100.0 * (ct - ct_efd) / ct_efd,
-            })
+        points = [_predict_point(hull, s_hm, k1, cstern, fr, ct_efd, tank)
+                  for fr, ct_efd in tank["points"]]
         cases.append({
             "stern_shape_cstern": cstern,
             "form_factor_1_plus_k1": k1,

@@ -34,7 +34,13 @@ F31 to F33. Revision Q works the two-layer p-y family assembly by hand and
 fixes F34. Revision R works `liquefaction` on a synthetic three-layer profile
 by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 `gravity_anchor_sliding` on a synthetic deadweight anchor by hand and fixes F37
-(booleans, huge integers and unchecked inputs).
+(booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
+NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
+Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
+Revision V works `tabulated_py_curves` (force and depth interpolation, unit
+conversions and the odd spring table) by hand and fixes F41 and F42.
+Revision W works `lateral_soil_springs` (static and cyclic clay and static
+sand spring tables) by hand and fixes F43 to F45.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:

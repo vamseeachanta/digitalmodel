@@ -55,6 +55,20 @@ def assert_hand_values(data):
     f11 = data["f11_refusals"]
     assert f11["npsha_huge_height"].startswith("ValueError: surface_height_m")
     assert f11["tdh_huge_velocity"].startswith("ValueError: velocity_head_m overflowed")
+    # F12: an overflowing bolt count or bolt-up result is refused with ValueError.
+    bo = data["bolting"]
+    assert bo["f12_huge_bolt_count"] == "ValueError: bolt_count is too large for a float"
+    assert bo["f12_subnormal_gasket_area"].startswith("ValueError: assembly gasket stress overflowed")
+    # F13: an overflowing line-sizing result is refused with ValueError.
+    f13 = data["line_sizing"]["f13_refusals"]
+    assert f13["long_line"].startswith("ValueError: pressure_drop_pa overflowed a float (inf)")
+    assert f13["tiny_flow"].startswith("ValueError: pressure_drop_pa overflowed a float (nan)")
+    # F14: an overflowing or underflowing pressure-design result is refused with ValueError.
+    f14 = data["pressure"]["f14_refusals"]
+    assert f14["huge_pipe"] == "ValueError: outer radius squared overflows a float"
+    assert f14["tiny_pipe"] == "ValueError: outer radius squared underflows a float"
+    assert f14["tiny_design_allowable"] == "ValueError: required test pressure overflows a float"
+    assert f14["underflowing_se"] == "ValueError: allowable_stress_pa: S*E*W underflows a float"
     # H5: 500000 / (1000 g) + 20 + 4.
     tdh = data["tdh"]
     assert tdh["pressure_head_m"] == pytest.approx(500000.0 / (1000.0 * G), **EXACT)
@@ -366,3 +380,14 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_not_evaluated_list_does_not_contradict_the_net1_check():
+    """After-merge read of #7623: H17 checks solve_network on the Net1 loops, so the
+    general NOT_EVALUATED list must not also list the network solver against a
+    published loop example. Net1 publishes inputs only, so what stays open is a
+    comparison with published loop results."""
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "the network solver against a published loop example" not in html
+    assert ("the network solver against published loop results (Net1 is checked "
+            "against an EPANET 2.2 run, H17)") in html
