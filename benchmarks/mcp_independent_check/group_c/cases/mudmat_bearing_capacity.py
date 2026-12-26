@@ -265,7 +265,7 @@ CASES = [
         kind="unusual",
         args=TABLE2,
         expected={"bearing_factors.nc": 5.63, "bearing_factors.nq": 1.20, "bearing_factors.ngamma": 0.01},
-        tol={"abs": 0.01},
+        tol={"abs": 0.005},  # half a unit in the last printed digit
         units=UNITS,
         source="published: " + EM + " Table 4-4, phi 2: Nc 5.63, Nq 1.20, Ngamma (Hansen) 0.01",
         status="confirmed",
@@ -339,7 +339,7 @@ CASES = [
         source=UNDRAINED + DEPTH_INCL + "; tool: k held at 1 for D > B' as it states; function: Brinch Hansen 1970 "
         "k = arctan(D/B') (#6073)",
         status="assumed",
-        note="2 x 5 m at D 3 m > B' 2: k = min(1.5, 1) = 1, dc 1.4 (Hansen's arctan(1.5) = 0.982794 would give 1.393118). "
+        note="2 x 5 m at D 3 m > B' 2: k = min(1.5, 1) = 1, dc 1.4 (Hansen's arctan(1.5) = 0.982794 would give 1.393117). "
         "q = 15 x 5.141593 x 1.08 x 1.4 + 6 x 3 = 116.6113 + 18 = 134.6113 kPa, capacity 1346.113 kN (tool). The function, since main commit 43a1ac1f6 (#6073), uses k = "
         "arctan(1.5) = 0.982794, dc 1.393117: q = 116.0381 + 18 = 134.0381 kPa, capacity 1340.381 kN.",
     ),

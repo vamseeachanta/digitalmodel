@@ -34,6 +34,10 @@ RUNNER = _load_runner()
 MODULES = {tool: RUNNER.load(tool) for tool in RUNNER.TOOLS}
 
 
+class KnownGapError(Exception):
+    """Only the documented failure can satisfy a strict xfail."""
+
+
 def _params(channel):
     for tool, module in MODULES.items():
         for case in module.CASES:
@@ -42,7 +46,7 @@ def _params(channel):
             marks = []
             gap = case.get("known_gap", {}).get(channel)
             if gap:
-                marks.append(pytest.mark.xfail(strict=True, reason=f"known gap {gap}"))
+                marks.append(pytest.mark.xfail(strict=True, raises=KnownGapError, reason=f"known gap {gap}"))
             yield pytest.param(tool, case, id=f"{tool}-{case['id']}", marks=marks)
 
 
@@ -69,6 +73,9 @@ def test_ported_function_matches_independent_value(tool, case):
     rows = RUNNER.direct_rows(MODULES[tool], case)
     if rows[0][-1] == "not run":  # only the optional package itself being absent gives this verdict
         pytest.skip(rows[0][2])
+    if case.get("known_gap", {}).get("direct") and rows[0][-1] == "unexpected raise":
+        if rows[0][2] == case["gap_error"]:
+            raise KnownGapError(rows[0][2])
     bad = [r for r in rows if r[-1] not in RUNNER.PASSING]
     assert not bad, bad
 
@@ -116,7 +123,7 @@ def test_schema_only_rows_are_reported_and_never_counted_as_passes():
 
 def test_zero_bore_pipe_must_raise():
     case = _case("corrosion_capacity", "unusual_diameter_equal_twice_wall_refused")
-    assert case["direct_expected"] == {"raises": "ValueError", "match": "Invalid geometry"}
+    assert case["direct_expected"] == {"raises": "ValueError", "match": "2t < D, else no pipe bore"}
     assert _verdict(lambda a: {"capacity_pressure_psi": 125449.610}, case) == "missed raise"
 
 
@@ -224,3 +231,66 @@ def test_loader_refuses_a_rejection_without_a_reason(tmp_path, monkeypatch, case
     ok = f'dict(id="r", kind="unusual", status="confirmed", source="s", note="n", args={{}}, expected={{"refused": True}}, {good})'
     (tmp_path / "fake_tool.py").write_text(f'TOOL = "fake_tool"\nCASES = [{filler} {ok}]\n', encoding="utf-8")
     assert len(RUNNER.load("fake_tool").CASES) == 7  # the same file with both reasons loads
+
+
+@pytest.mark.parametrize("error", [None, False, "", "Input refused. Wrong field. Received: {reason}"])
+def test_refusal_requires_a_reason_before_the_echo(error):
+    case = _case("pile_axial_capacity_clay", "unusual_wall_half_diameter_refused")
+    if isinstance(error, str):
+        error = error.format(reason=case["refusal_match"])
+    assert RUNNER.mcp_rows(case, {"error": error})[0][-1] not in RUNNER.PASSING
+
+
+def test_refusal_prefix_and_generic_geometry_error_are_insufficient():
+    assert not RUNNER._reason("Input refused.")
+    case = _case("corrosion_capacity", "unusual_diameter_equal_twice_wall_refused")
+    assert _verdict(_boom(ValueError("Invalid geometry: unrelated dimension")), case) == "wrong reason"
+
+
+def test_no_fields_compared_cannot_pass_with_another_channel():
+    module = SimpleNamespace(DIRECT_FIELDS=set(), direct=lambda a: {})
+    case = dict(args={}, expected={"x": 1})
+    for rows in (RUNNER.direct_rows(module, case), RUNNER.mcp_rows(dict(expected={}), {"result": {}})):
+        assert RUNNER.case_state([("match",), *rows]) != "pass"
+
+
+def test_absent_means_no_such_field():
+    case = dict(expected={"rates.1": "absent"})
+    assert RUNNER.mcp_rows(case, {"result": {"rates": [1]}})[0][-1] == "match"
+    assert RUNNER.mcp_rows(case, {"result": {"rates": [1, "absent"]}})[0][-1] == "wrong value"
+
+
+def test_nonfinite_and_non_scalar_numbers_cannot_match():
+    np = pytest.importorskip("numpy")
+    assert not RUNNER.args_match(float("inf"), float("inf"))
+    assert not RUNNER.args_match(1.0, 10**400)
+    for value in (10**400, np.timedelta64(1, "D"), np.timedelta64(1, "ns")):
+        assert RUNNER.compare(1, value, {})[1] == "missing number"
+
+
+@pytest.mark.parametrize("tool, case_id", [
+    ("pile_axial_capacity_clay", "unusual_nan_diameter_direct"),
+    ("decline_and_eur", "unusual_nan_rate_direct"),
+])
+def test_fixed_nan_refusals_are_checked(tool, case_id):
+    case = _case(tool, case_id)
+    assert "direct" not in case.get("known_gap", {})
+    assert RUNNER.direct_rows(MODULES[tool], case)[0][-1] == "raised"
+
+
+def test_known_gap_does_not_hide_an_unrelated_failure(monkeypatch):
+    tool = "cost_escalation_factor"
+    case = _case(tool, "unusual_numpy_integer_inputs_direct")
+    monkeypatch.setattr(MODULES[tool], "direct", _boom(ImportError("missing dependency")))
+    param = next(p for p in _params("direct") if p.values == (tool, case))
+    assert param.marks[0].kwargs.get("raises") is KnownGapError
+    with pytest.raises(AssertionError, match="missing dependency"):
+        test_ported_function_matches_independent_value(tool, case)
+
+
+def test_small_angle_bearing_factor_cannot_be_zero():
+    case = _case("mudmat_bearing_capacity", "unusual_small_friction_angle_table44_phi2")
+    # Hansen N_gamma at 2 degrees, EM 1110-1-1905 Table 4-4 rounded to 0.01.
+    for value, verdict in [(0.010301267891404058, "match"), (0, "wrong value")]:
+        rows = RUNNER.mcp_rows(case, {"result": {"bearing_factors": {"ngamma": value}}})
+        assert next(row[-1] for row in rows if row[0] == "bearing_factors.ngamma") == verdict

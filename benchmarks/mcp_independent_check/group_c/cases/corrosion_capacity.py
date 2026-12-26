@@ -16,8 +16,7 @@ UNITS_AND_DEFAULTS = [
     "result: tool capacity_pressure_psi is the unfactored failure pressure Pf; the function also returns an allowable pressure "
     "with F1 0.9 x F2 0.72 by default, which the tool does not report - agree on Pf",
     "tensile_strength_used_psi (tool) is details['f_u_psi'] of the function - agree",
-    "geometry: the tool requires D > 2t; the function requires only D > t, so it evaluates a wall of half the diameter or more "
-    "- a finding (unusual_diameter_equal_twice_wall_refused, unusual_wall_above_half_diameter_refused)",
+    "geometry: both require D > 2t since main commit 2a4a66105 (#6250)",
 ]
 DIRECT_FIELDS = {"capacity_pressure_psi", "intact_pressure_psi", "d_over_t", "Q", "tensile_strength_used_psi"}
 
@@ -224,7 +223,7 @@ CASES = [
     ),
     dict(
         id="unusual_diameter_equal_twice_wall_refused",
-        direct_expected={"raises": "ValueError", "match": "Invalid geometry"},
+        direct_expected={"raises": "ValueError", "match": "2t < D, else no pipe bore"},
         kind="unusual",
         args=args(1.0, 0.5, 0.1, 2, 70000),
         expected={"refused": True},
@@ -243,7 +242,7 @@ CASES = [
         args=args(1.0, 0.6, 0.1, 2, 70000),
         expected={"refused": True},
         refusal_match="outside_diameter_in must exceed twice wall_thickness_in",
-        direct_expected={"raises": "ValueError", "match": "Invalid geometry"},
+        direct_expected={"raises": "ValueError", "match": "2t < D, else no pipe bore"},
         units={},
         source="closed form: the bore D - 2t must be positive; t > D/2 is not a pipe",
         status="confirmed",

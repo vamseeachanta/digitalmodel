@@ -287,14 +287,10 @@ CASES = [
         args=CLOSED,
         direct_args=dict(CLOSED, outside_diameter_m=float("nan")),
         expected={"raises": "ValueError", "match": "D must be finite"},
-        known_gap={"direct": "digitalmodel#5988"},
         units={},
         source="closed form: a NaN diameter has no capacity; the function should refuse it (it refuses NaN L, Nc, sigma_v and su)",
         status="confirmed",
-        note="NaN must raise, not return NaN capacities. Finding: alpha_method_capacity checks L, Nc and sigma_v "
-        "(pile_capacity.py:74-82) and end_bearing_clay checks su, but nothing checks D; with a stated tip, tip_resistance "
-        "does not either (piles.py:335-341), so the function returns NaN total, shaft and end bearing. The tool refuses "
-        "NaN through its schema (JSON has no NaN).",
+        note="Main commit c9d24fa89 checks diameter before computing capacity (digitalmodel #5988).",
     ),
     dict(
         id="unusual_nan_strength_direct",
@@ -338,7 +334,7 @@ CASES = [
         note="Every input a numpy.int64, with an integer wall: D 3, L 10, t 1, su 200, sigma_v' 50 (plain ints are accepted). "
         "alpha 0.353553, f 70.7107, shaft 6664.324 kN; plugged 12723.450 kN; unplugged 1800 x pi x (9 - 1)/4 = 11309.734 + "
         "70.7107 x pi x 1 x 10 = 2221.441 = 13531.175 kN > plugged: 'plugged', Q = 19387.775 kN. Was a finding "
-        "(digitalmodel #5987): piles._finite refused numpy.int64; main commit 7f27dbf64 (#6200) accepts NumPy integer "
+        "(pile part of digitalmodel #5987): piles._finite refused numpy.int64; main commit 7f27dbf64 (#6200) accepts NumPy integer "
         "and floating scalars, so it now passes. Direct only: the tool's wall limit is 0.25 m, so a JSON integer wall is "
         "out of its range.",
     ),

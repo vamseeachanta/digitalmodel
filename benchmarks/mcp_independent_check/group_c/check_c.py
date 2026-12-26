@@ -61,11 +61,12 @@ PASSING = ("match", "refused", "raised")
 UNCHECKED = ("not run", "schema only")
 OPTIONAL = ("worldenergydata",)  # the only package whose absence leaves rows unchecked
 REPO = HERE.parents[2]
+ABSENT = object()  # A missing field differs from the literal string "absent".
 
 
 def _reason(text):
     """A case-specific reason: a nonempty fragment of the expected message, not just its prefix."""
-    return isinstance(text, str) and len(text.strip()) >= 8
+    return isinstance(text, str) and len(text.strip()) >= 8 and not text.strip().startswith("Input refused")
 
 
 def load(tool):
@@ -81,7 +82,7 @@ def load(tool):
         assert c["status"] in ("confirmed", "assumed"), (tool, c["id"])
         assert c["source"] and c["note"], (tool, c["id"])
         channels = set(c.get("channels", ("mcp", "direct")))
-        assert channels <= {"mcp", "direct"}, (tool, c["id"])
+        assert channels and channels <= {"mcp", "direct"}, (tool, c["id"])
         if c.get("schema_only"):
             assert "direct" not in channels and c["expected"].get("refused"), (tool, c["id"])
         if "direct" in channels and c["expected"].get("refused"):
@@ -196,7 +197,11 @@ def args_match(captured, current, rel=1e-12):
             return False
         if not all(isinstance(x, (int, float)) for x in (captured, current)):
             return False
-        return math.isclose(captured, current, rel_tol=rel, abs_tol=0.0)
+        try:
+            return (math.isfinite(captured) and math.isfinite(current)
+                    and math.isclose(captured, current, rel_tol=rel, abs_tol=0.0))
+        except OverflowError:
+            return False
     return type(captured) is type(current) and captured == current
 
 
@@ -207,11 +212,13 @@ def lookup(obj, path):
         elif isinstance(obj, dict) and key in obj:
             obj = obj[key]
         else:
-            return "absent"
+            return ABSENT
     return obj
 
 
 def show(x):
+    if x is ABSENT:
+        return "absent"
     if x is None:
         return "null"
     if isinstance(x, float):
@@ -221,10 +228,19 @@ def show(x):
 
 def compare(expected, actual, tol):
     """Return (relative difference text, verdict)."""
+    if expected == "absent":
+        return "", "match" if actual is ABSENT else "wrong value"
     if expected is None or isinstance(expected, (bool, str)):
         ok = type(actual) is type(expected) and actual == expected
         return "", "match" if ok else "wrong value"
     if isinstance(actual, bool) or not isinstance(actual, numbers.Real):  # NumPy int32 etc. are Real
+        return "", "missing number"
+    # NumPy durations can be Real and even convert to counts of nanoseconds.
+    if getattr(getattr(actual, "dtype", None), "kind", None) == "m":
+        return "", "missing number"
+    try:
+        actual = float(actual)
+    except (TypeError, ValueError, OverflowError):
         return "", "missing number"
     if not math.isfinite(actual):
         return "", "missing number"
@@ -245,10 +261,10 @@ def mcp_rows(case, item):
     if expected.get("refused"):
         error = item.get("error", "")
         reason = case["refusal_match"]
-        if not error.startswith("Input refused"):
+        if not isinstance(error, str) or not error.startswith("Input refused."):
             verdict = "missed refusal"
         else:
-            verdict = "refused" if reason in error else "wrong reason"
+            verdict = "refused" if reason in error.partition("Received:")[0] else "wrong reason"
         return [("refusal", f"refused: {reason}", error or json.dumps(item.get("result")), "", "",
                  verdict)]
     if "error" in item:
@@ -259,7 +275,7 @@ def mcp_rows(case, item):
         rel, verdict = compare(x, y, case.get("field_tol", {}).get(field, tol))
         rows.append((field, show(x), show(y), rel,
                      tol_text(case.get("field_tol", {}).get(field, tol)), verdict))
-    return rows
+    return rows or [("result", "", "", "", "", "no fields checked")]
 
 
 def missing_optional(exc):
@@ -300,7 +316,7 @@ def direct_rows(module, case):
         ftol = case.get("field_tol", {}).get(field, tol)
         rel, verdict = compare(x, y, ftol)
         rows.append((field, show(x), show(y), rel, tol_text(ftol), verdict))
-    return rows
+    return rows or [("result", "", "", "", "", "no fields checked")]
 
 
 def case_state(rows):

@@ -220,9 +220,9 @@ CASES = [
         f"{SURF_S['low'] * 30:.3f} to {SURF_S['high'] * 30:.3f} USD MM. Quote 250 / 30 = 8.3333 per km, within the span; "
         "against each row: below 4 (9.28+, 10.17, 12.50, 10.51-17.52), within 3, above 3 (4.11-8.20, 4.84, <=8.22). "
         "No development_type, so the register length check has no range. "
-        "Source finding (worldenergydata#2658): the 2.88 row (inst-culzean-subsea7-2015) says the condensate line length "
+        "The captured 2.88 row (corrected upstream in worldenergydata #2676) says the condensate line length "
         "is not stated, but its cited article gives 52 km of gas export line and a 3.6 km condensate pipe-in-pipe. "
-        "150 / 52 = 2.884615 (2.88 x F(2015) 1.162588 = 3.3483 in 2026 money); counting both, 150 / 55.6 = 2.697842. "
+        "150 / 52 = 2.884615 (2.88 x F(2015) 1.162587 = 3.3483 in 2026 money); counting both, 150 / 55.6 = 2.697842. "
         "The capture is kept as received; the expected value follows the register as held. " + NOTE_TOL,
     ),
     dict(
@@ -433,7 +433,7 @@ CASES = [
     ),
     dict(
         id="unusual_capex_quote_without_wells_refused",
-        direct_expected={"raises": "ScopeInputError", "match": "quotes.project_capex needs a positive quantities.we"},
+        direct_expected={"raises": "ScopeInputError", "match": "quotes.project_capex needs a positive quantities.wells"},
         kind="unusual",
         args=dict(development_type="subsea_tieback",
                   quotes={"project_capex": {"value": 900, "currency": "USD", "money_year": 2026}}),
@@ -496,6 +496,7 @@ CASES = [
         note="Same as nonlinear_exactly_five_points_percentiles with the well count a numpy.int64; the result must not "
         "change. Finding: mcp_tool refuses it ('quantities.wells: must be a finite number'), because the schema check "
         "tests isinstance(value, (int, float)), which numpy.int64 fails.",
+        gap_error="ScopeInputError: quantities.wells: must be a finite number",
         known_gap={"direct": "worldenergydata#2654"},
     ),
 ]

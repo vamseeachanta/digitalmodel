@@ -270,6 +270,7 @@ CASES = [
         note="Same as the tool example with every input a numpy.int64; the result must not change. Finding: mcp_tool "
         "refuses it ('amount_usd: must be a number in USD'), because _check_payload tests isinstance(x, (int, float)) "
         "for the amount and isinstance(x, int) for the years, which numpy.int64 fails.",
+        gap_error="McpInputError: amount_usd: must be a number in USD",
         known_gap={"direct": "worldenergydata#2654"},
     ),
 ]
