@@ -278,7 +278,9 @@ def _piecewise_linear(x: float, knots: tuple[tuple[float, float], ...]) -> float
     if not (knots[0][0] <= x <= knots[-1][0]):
         raise ValueError("x_over_l must lie in [0, 1]")
     for (x0, y0), (x1, y1) in zip(knots, knots[1:]):
-        if x <= x1:
+        if x == x1:
+            return y1
+        if x < x1:
             return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
     return knots[-1][1]  # pragma: no cover - unreachable by construction
 
@@ -314,10 +316,10 @@ def wave_shear_force(length_m: float, beam_m: float, block_coefficient: float,
     c = wave_coefficient(length_m)
     cb = rule_block_coefficient(block_coefficient)
     base = 0.30 * c * length_m * beam_m * (cb + 0.7)
-    if not isfinite(base):
-        raise ValueError("beam_m is too large for the wave shear force")
     f1 = shear_distribution_factor_f1(x_over_l, cb)
     f2 = shear_distribution_factor_f2(x_over_l, cb)
+    if not isfinite(base * max(f1, f2)):
+        raise ValueError("beam_m is too large for the wave shear force")
     return WaveShearForce(
         positive_kn=base * f1, negative_kn=-base * f2, f1=f1, f2=f2,
         wave_coefficient=c,

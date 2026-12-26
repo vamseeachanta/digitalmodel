@@ -891,13 +891,15 @@ def rule_wave_loads(
     bm_sag_amid = -0.11 * c * length**2 * beam_m * (cb + 0.7)        # kN·m
     sf_base = 0.30 * c * length * beam_m * (cb + 0.7)                # kN
 
-    if not all(map(isfinite, (bm_hog_amid, bm_sag_amid, sf_base))):
-        raise ValueError("beam_m is too large for the wave loads")
-
     xi = np.clip((x - x[0]) / span, 0.0, 1.0)
     m_factor = np.array([bending_distribution_factor(v) for v in xi])
     f1 = np.array([shear_distribution_factor_f1(v, cb) for v in xi])
     f2 = np.array([shear_distribution_factor_f2(v, cb) for v in xi])
+
+    # F2 can exceed unity for a full hull. Check the peak before scaling.
+    peak_shear = sf_base * float(max(f1.max(), f2.max()))
+    if not all(map(isfinite, (bm_hog_amid, bm_sag_amid, peak_shear))):
+        raise ValueError("beam_m is too large for the wave loads")
 
     return WaveLoads(
         x_m=tuple(float(v) for v in x),
@@ -1096,9 +1098,9 @@ def section_modulus_screen(
     mwv = {"hogging": 0.0, "sagging": 0.0}
     if wave:
         wbm = wave_bending_moment(
-            float(wave.get("length_m", length)),
-            float(wave["beam_m"]),
-            float(wave["block_coefficient"]),
+            wave.get("length_m", length),
+            wave["beam_m"],
+            wave["block_coefficient"],
         )
         mwv = {"hogging": wbm.hogging_kn_m, "sagging": wbm.sagging_kn_m}
 

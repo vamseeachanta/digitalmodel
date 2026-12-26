@@ -105,3 +105,27 @@ def test_rule_length_switch_requires_boolean(flag):
 def test_station_check_refuses_non_numeric_or_missing_loads(bad):
     with pytest.raises(ValueError, match="w_per_m"):
         hgs._check_stations([0, 200], w_per_m=bad)
+
+
+def test_s11_screening_references():
+    root = Path(__file__).resolve().parents[2]
+    for path in ("docs/domains/ship-design/hull-girder-strength-screening.md",
+                 "src/digitalmodel/hull_girder_screening/docs/agent-pack.md"):
+        text = (root / path).read_text(encoding="utf-8")
+        assert "Rev.7" not in text
+        for locator in ("Rev.10", "S11.2.2.1", "S11.2.2.2", "S11.3.1.1"):
+            assert locator in text
+
+
+def test_shear_at_forward_end_is_zero():
+    assert hgst.wave_shear_force(200, 32, 0.8, 1).negative_kn == 0
+
+
+@pytest.mark.parametrize(("func", "args"), [
+    (hgst.wave_shear_force, (200, 1.8e305, 1, 0.8)),
+    (hgs.rule_wave_loads, ([0, 0.8, 1], 6.3e307, 1)),
+])
+def test_shear_overflow_after_distribution(func, args):
+    # At Cb = 1 and x/L = 0.8, F2 = 1.73/1.70 takes a finite base past float max.
+    with pytest.raises(ValueError, match="beam_m"):
+        func(*args)

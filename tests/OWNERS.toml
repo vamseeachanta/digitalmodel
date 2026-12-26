@@ -4720,6 +4720,11 @@ tests = [
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
 ]
 
+[sources."src/digitalmodel/hull_girder_screening/docs/"]
+tests = [
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
+]
+
 [sources."src/digitalmodel/hull_wastage_screen/"]
 tests = [
   "tests/asset_integrity/hull_wastage_screen/",
@@ -6922,6 +6927,7 @@ tests = [
   "tests/naval_architecture/test_vessel_stability_screening_workflow.py",
   "tests/naval_architecture/test_wigley_geometry.py",
   "tests/naval_architecture/test_yaw_moment_sweep.py",
+  "tests/report_pack/test_hull_allowable_report.py",
   "tests/solvers/openfoam/test_calm_water_study_record.py",
   "tests/solvers/openfoam/test_hull_case.py",
   "tests/solvers/openfoam/test_hull_manifest.py",
@@ -6952,6 +6958,7 @@ tests = [
   "tests/naval_architecture/test_tank_contents.py",
   "tests/naval_architecture/test_tank_corrections.py",
   "tests/naval_architecture/test_tank_free_surface.py",
+  "tests/report_pack/test_hull_allowable_report.py",
 ]
 
 [sources."src/digitalmodel/nde/"]
