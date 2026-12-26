@@ -212,10 +212,14 @@ rows:
       Iteration counts are non-negative against a one-sided upper limit; fewer
       iterations is the success, so the signed comparison is the intended one.
   - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
-    line: 85
-    operator: "abs(mean - ref) / max(abs(ref), 1e-12) > .03 (local relative error; also lines 39, 77, 97)"
-    class: gap
-    follow_up: 7055
+    line: 137
+    operator: >-
+      Criterion(operator=relative_error).evaluate(viscous mean, settled reference), limit
+      <= 0.03 with the declared 1e-12 zero-reference floor; also the power-gate drift (< 0.01,
+      line 93), the Phase-1 volume drift (<= 0.005, line 131) and the asymptote agreement
+      (< 0.02, line 152). The pressure wobble band at line 93 (range < 0.02 x |mean|) stays
+      local: a window range against the mean, not a residual from a reference (#7055).
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
     line: 270
     operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"

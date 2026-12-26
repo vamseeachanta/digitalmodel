@@ -1,0 +1,1 @@
+- OpenFOAM warm-start checkpoint checks (power-gate drift, Phase-1 volume drift, R2 viscous error, asymptote agreement) now use the shared `relative_error` operator with unchanged limits and the 1e-12 zero-reference floor recorded; a nonfinite viscous force or volume fraction now aborts the warm start instead of continuing (#7055).
