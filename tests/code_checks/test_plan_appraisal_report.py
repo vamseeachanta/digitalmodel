@@ -490,6 +490,56 @@ def test_signed_leading_dot_is_labelled_as_pyyaml(tmp_path):
     assert "YAML 1.1" not in str(err.value)
 
 
+@pytest.mark.parametrize("value", [
+    "!!int {=: '040'}",
+    "!!float {=: '3_2'}",
+    "!!int {=: '030', =: '050'}",
+    "!!str {=: a, =: b}",
+])  # fmt: skip
+def test_scalar_tag_cannot_hide_a_mapping(tmp_path, value):
+    # PyYAML can take the first '=' value as the entire scalar. Octal 040
+    # would then give 32 MPa and a false pass at 0.816025.
+    path = _yaml_packet(tmp_path, f"internal_pressure: {value}", version=(1, 2))
+    with pytest.raises(ValueError, match=r"case.yaml: !!\w+ requires a scalar at line"):
+        load_packet(path)
+
+
+def test_non_specific_tag_does_not_misstate_pyyaml_reading(tmp_path):
+    path = _yaml_packet(tmp_path, "internal_pressure: ! -.5")
+    with pytest.raises(ValueError, match="non-specific tag") as err:
+        load_packet(path)
+    assert "PyYAML as a number" not in str(err.value)
+
+
+def test_invalid_in_both_readers_is_not_a_disagreement(tmp_path):
+    path = _yaml_packet(tmp_path, "internal_pressure: !!int ''")
+    with pytest.raises(ValueError, match="invalid !!int") as err:
+        load_packet(path)
+    assert "reads differently" not in str(err.value)
+
+
+def test_oversized_tagged_float_reaches_finite_pressure_check(tmp_path):
+    path = _yaml_packet(tmp_path, "internal_pressure: !!float " + "9" * 400)
+    packet = load_packet(path)
+    with pytest.raises(ValueError, match="internal_pressure must be finite"):
+        run_appraisal(packet)
+
+
+def test_overflowing_sexagesimal_float_is_a_packet_error(tmp_path):
+    path = _yaml_packet(tmp_path, "internal_pressure: 1" + ":00" * 180 + ".0")
+    with pytest.raises(ValueError, match="case.yaml: .*at line"):
+        load_packet(path)
+
+
+@pytest.mark.parametrize("bad", [-1, 10**400, np.timedelta64(1, "ns")])
+def test_unusable_ratio_cannot_show_a_pass(bad):
+    result = run_appraisal(PACKET)
+    result["checks"][0]["utilization"] = bad
+    text = appraisal_markdown(result)
+    assert "Code pass: yes" not in text
+    assert "not computed" in _table_rows(text)[0]
+
+
 def test_no_type_name_bool_check_6682():
     # Issue #6682: under NumPy 2 type(np.True_).__name__ is "bool", not
     # "bool_", so a type-name check lets np.True_ through as 1.0. Refuse

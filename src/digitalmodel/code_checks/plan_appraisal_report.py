@@ -3,8 +3,8 @@
 Issue #5945 (follow-up to #5825). ``load_packet`` reads a JSON or YAML packet
 file into the mapping that :func:`run_appraisal` takes. ``appraisal_markdown``
 renders a ``run_appraisal`` result as a Markdown verification report. The
-renderer reports values only; it never decides a pass itself. A missing or
-non-finite utilisation is printed as "not computed", never as a pass, and it
+renderer reports values only; it never decides a pass itself. A missing, negative or
+non-finite check utilisation is printed as "not computed", never as a pass, and it
 withholds every affirmative summary verdict and the governing value. Packet
 files with a repeated key at any mapping level (YAML merge sources included)
 are rejected, because both parsers would otherwise keep only the last value
@@ -137,6 +137,15 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         super().__init__(stream)
         self._checked: set[int] = set()
 
+    def construct_scalar(self, node):
+        # SafeLoader also accepts a mapping's first '=' value as a scalar.
+        # That bypasses both scalar resolution and duplicate-key checks.
+        if not isinstance(node, yaml.ScalarNode):
+            raise _PacketFormatError(
+                f"{_short_tag(node.tag)} requires a scalar at line {node.start_mark.line + 1}"
+            )
+        return super().construct_scalar(node)
+
     def flatten_mapping(self, node):
         # PyYAML calls this on each mapping it constructs and, recursively, on
         # each merge source before copying that source's pairs into the
@@ -202,9 +211,9 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         if node.tag in (_INT_TAG, _FLOAT_TAG) or _core_number(node.value) is not None:
             raise _PacketFormatError(
                 f"number ! {node.value!r} at line "
-                f"{node.start_mark.line + 1} has the non-specific tag '!', which "
-                "YAML 1.2 reads as a string and PyYAML as a number; drop the "
-                "'!' and write a plain decimal, or tag it !!str"
+                f"{node.start_mark.line + 1} has the non-specific tag '!'. "
+                "YAML 1.2 treats it as a string, but readers may resolve it "
+                "as a number. Write a plain decimal or tag it !!str"
             )
 
     def _reject_ambiguous_typed_number(self, node):
@@ -218,11 +227,15 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
                      else yaml.SafeLoader.construct_yaml_float)  # fmt: skip
         try:
             return construct(self, node)
-        except (ValueError, IndexError):
+        except (ValueError, IndexError, OverflowError):
             return None  # PyYAML cannot read it as that type
 
     @staticmethod
     def _reject(node, pyyaml, core, *, typed):
+        if pyyaml is None and core is None:
+            raise _PacketFormatError(
+                f"invalid {_short_tag(node.tag)} at line {node.start_mark.line + 1}"
+            )
         shown = f"{_short_tag(node.tag)} {node.value!r}" if typed else repr(node.value)
         raise _PacketFormatError(
             f"number {shown} at line {node.start_mark.line + 1} reads "
@@ -239,8 +252,10 @@ def _core_typed(text: str, tag: str) -> int | float | None:
             if pattern.fullmatch(text):
                 return convert(text)
         return None
-    if _CORE_FLOAT.fullmatch(text) or _CORE_INF.fullmatch(text) or _CORE_NAN.fullmatch(text):
-        return float(_core_number(text))
+    if _CORE_FLOAT.fullmatch(text):
+        return float(text)
+    if _CORE_INF.fullmatch(text) or _CORE_NAN.fullmatch(text):
+        return _core_number(text)
     return None
 
 
@@ -257,19 +272,24 @@ def _reading(value: Any, node: Any, typed: bool) -> str:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, Real) and not isinstance(value, bool)
+    if not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def _num(value: Any, places: int = 4) -> str:
     if value is None:
         return DASH
-    if not _is_number(value) or not math.isfinite(float(value)):
+    if not _is_number(value):
         return NOT_COMPUTED
     return f"{float(value):.{places}f}"
 
 
 def _available(value: Any) -> bool:
-    return _is_number(value) and math.isfinite(float(value))
+    return _is_number(value) and value >= 0
 
 
 def _ratio(value: Any) -> str:
