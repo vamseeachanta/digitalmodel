@@ -47,8 +47,11 @@ def assert_hand_values(data):
     assert c["reserve_l"] == pytest.approx(1650.0, **EXACT)
     assert c["total_l"] == pytest.approx(3300.0, **EXACT)
     assert c["injection_lpm"] == pytest.approx(102.0, **EXACT)
-    # F4 (open): no hose list gives (1170) x 2 with no hose concentrate.
-    assert c["total_without_hose_list_F4_l"] == pytest.approx(2340.0, **EXACT)
+    # F4 (corrected): no hose list takes the demand's hoses, so the total stays 3300.
+    assert c["total_hose_list_defaulted_F4_l"] == pytest.approx(3300.0, **EXACT)
+    # F5 (corrected): the drill floor governs both flow and volume, so no warning.
+    assert c["concentrate_area_F5"] == "drill floor"
+    assert c["warnings_F5"] == []
     # H3: 3400 / 4000.
     assert data["proportioner"]["utilization_percent"] == pytest.approx(85.0, **EXACT)
     assert data["proportioner"]["ok"] is True

@@ -2,11 +2,13 @@
   "concentrate": {
     "area_l": 1170.0,
     "base_l": 1650.0,
+    "concentrate_area_F5": "drill floor",
     "hose_l": 480.0,
     "injection_lpm": 102.0,
     "reserve_l": 1650.0,
+    "total_hose_list_defaulted_F4_l": 3300.0,
     "total_l": 3300.0,
-    "total_without_hose_list_F4_l": 2340.0
+    "warnings_F5": []
   },
   "darcy_weisbach_headloss_m": 1.343871583202,
   "demand": {
