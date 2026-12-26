@@ -449,6 +449,8 @@ INVENTORY = {
     "base_case": ("-", "The packaged public base case, 15 MW x 33."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a project or a cost estimate.
+OPERATIONAL_CASE = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
+SEVERE_CASE = {"name": "severe", "hs_m": 8.0, "tp_s": 14.0, "steady_load_kN": 2000.0}
 INPUTS = {
     "synthetic": {
         "name": "synthetic_100MW", "turbine_rating_mw": 10.0, "turbine_count": 10, "capacity_factor": 0.4,
@@ -469,8 +471,7 @@ INPUTS = {
     # Revision C. Synthetic spar and sea states, chosen for hand arithmetic; the
     # topside is the module's IEA 15 MW reference (IEA_15MW_RNA).
     "spar": {"diameter": 15.0, "draft": 120.0, "steel_mass_t": 3000.0},
-    "load_cases": [{"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0},
-                   {"name": "severe", "hs_m": 8.0, "tp_s": 14.0, "steady_load_kN": 2000.0}],
+    "load_cases": [dict(OPERATIONAL_CASE), dict(SEVERE_CASE)],
     "criteria": {"mooring_stiffness_kN_per_m": 100.0, "max_offset_m": 30.0},
     # Revision D. Synthetic three-column semi-submersible, chosen for hand
     # arithmetic; the module defaults apply to the steel VCG (0.45 T) and the
@@ -1422,11 +1423,20 @@ def calculate_sweep():
 
 def tradespace_load_case():
     """Revision AE: the one named load case of the trade space, as a mapping."""
-    name = INPUTS["tradespace"]["load_case"]
+    from digitalmodel.floating_wind.screening import LoadCase
+
+    name = INPUTS["tradespace"].get("load_case")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("tradespace load_case must be a nonempty name")
     cases = [c for c in INPUTS["load_cases"] if c["name"] == name]
     if len(cases) != 1:
         raise ValueError(f"tradespace load_case {name!r} must name exactly one of INPUTS['load_cases']")
-    return dict(cases[0])
+    case = cases[0]
+    # The JSON record and the screen must use the same numbers without coercion.
+    for field in ("hs_m", "tp_s", "steady_load_kN"):
+        if type(case.get(field)) not in (int, float):
+            raise ValueError(f"tradespace load_case {field} must be a number")
+    return LoadCase(**case).model_dump()
 
 
 def calculate_tradespace():
@@ -1437,11 +1447,12 @@ def calculate_tradespace():
     from digitalmodel.orcaflex.batch_parametric import ParameterSweep
 
     i, t = INPUTS, INPUTS["tradespace"]
+    case = tradespace_load_case()
     results = screen_concept(
         "spar", i["spar"],
         [ParameterSweep(name="steel_mass_t", values=t["steel_mass_t"]),
          ParameterSweep(name="draft", values=t["draft"])],
-        IEA_15MW_RNA, [LoadCase(**tradespace_load_case())], ScreeningCriteria(**i["criteria"]))
+        IEA_15MW_RNA, [LoadCase(**case)], ScreeningCriteria(**i["criteria"]))
     objectives = [tuple(o) for o in t["objectives"]]
 
     def refused(call):
@@ -1453,7 +1464,7 @@ def calculate_tradespace():
 
     keep = ("case_id", "param_steel_mass_t", "param_draft", "steel_mass_t", "governing_margin", "GM_m")
     return {
-        "load_case": tradespace_load_case(),
+        "load_case": case,
         "records": [{k: r[k] for k in keep} for r in ts.metric_records(results)],
         "governing_checks": [v.governing_check for v in results.variants],
         "front": [r["case_id"] for r in ts.pareto_front(results, objectives)],
@@ -1633,6 +1644,12 @@ def render(data):
     tlp = tl["properties"]
     bg = data["barge"]
     td = data["tradespace"]
+    # The fixed revision C comparison and revision H caption require these cases.
+    cases = i["load_cases"]
+    if (i["tradespace"].get("load_case") != "operational"
+            or td.get("load_case") != OPERATIONAL_CASE
+            or len(cases) != 2 or OPERATIONAL_CASE not in cases or SEVERE_CASE not in cases):
+        raise ValueError("Revision H requires the operational load case and revision C comparison")
     tdc = td["correlation"]
     te = data["tradespace_economics"]
     te_rows = "".join(

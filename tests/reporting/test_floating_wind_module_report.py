@@ -1122,3 +1122,45 @@ def test_tradespace_load_case_must_name_one_case(monkeypatch):
     monkeypatch.setitem(mod.INPUTS["tradespace"], "load_case", "storm")
     with pytest.raises(ValueError, match="storm"):
         mod.tradespace_load_case()
+
+
+def test_tradespace_refuses_duplicate_case():
+    mod = builder()
+    mod.INPUTS["load_cases"].append(dict(OPERATIONAL))
+    with pytest.raises(ValueError, match="exactly one"):
+        mod.tradespace_load_case()
+
+
+@pytest.mark.parametrize("field", ["hs_m", "tp_s", "steady_load_kN"])
+def test_tradespace_refuses_invalid_case_numbers(field):
+    import numpy as np
+
+    mod = builder()
+    case = mod.INPUTS["load_cases"][0]
+    for bad in (np.bool_(True), "10", True, None, math.nan, math.inf, "", -1):
+        case[field] = bad
+        with pytest.raises(ValueError, match=field):
+            mod.tradespace_load_case()
+    case[field] = 0
+    if field == "steady_load_kN":
+        assert mod.tradespace_load_case()[field] == 0
+    else:
+        with pytest.raises(ValueError, match=field):
+            mod.tradespace_load_case()
+
+
+def test_render_refuses_severe_case_under_operational_caption():
+    mod = builder()
+    mod.INPUTS["tradespace"]["load_case"] = "severe"
+    data = mod.calculate()
+    assert data["tradespace"]["load_case"]["tp_s"] == 14.0
+    with pytest.raises(ValueError, match="operational"):
+        mod.render(data)
+
+
+def test_render_refuses_mismatched_tradespace_record():
+    mod = builder()
+    data = mod.calculate()
+    data["tradespace"]["load_case"]["tp_s"] = 14.0
+    with pytest.raises(ValueError, match="operational"):
+        mod.render(data)
