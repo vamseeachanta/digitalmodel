@@ -78,6 +78,69 @@
         "reuse_terms": {"type": "string", "minLength": 1}
       }
     },
+    "reread_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locator", "source_value", "source_unit"],
+      "properties": {
+        "locator": {"type": "string", "minLength": 1},
+        "source_value": {"type": "number", "exclusiveMinimum": 0},
+        "source_unit": {"enum": ["m", "t", "LT"]},
+        "status": {"enum": ["matches", "other quantity"]},
+        "note": {"type": "string", "minLength": 1}
+      }
+    },
+    "reread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "database", "reread_date", "method", "unit_factors_to_si",
+                   "rows", "not_reread"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "database": {"const": "floating_hosts"},
+        "reread_date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "method": {"type": "string", "minLength": 1},
+        "unit_factors_to_si": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["m", "t", "LT"],
+          "properties": {"m": {"const": 1.0}, "t": {"const": 1.0}, "LT": {"const": 1.0160469088}}
+        },
+        "rows": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["citation_id", "revision", "values", "in_source_not_held"],
+            "properties": {
+              "citation_id": {"type": "string", "minLength": 1},
+              "revision": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["oldid", "timestamp", "url"],
+                "properties": {
+                  "oldid": {"type": ["integer", "null"], "minimum": 1},
+                  "timestamp": {"type": ["string", "null"]},
+                  "url": {"type": "string", "pattern": "^https://"}
+                }
+              },
+              "values": {
+                "type": "object",
+                "propertyNames": {"enum": ["loa_m", "beam_m", "depth_m", "draft_m", "displacement_t"]},
+                "additionalProperties": {"allOf": [{"$ref": "#/$defs/reread_value"}, {"required": ["status"]}]}
+              },
+              "in_source_not_held": {
+                "type": "object",
+                "propertyNames": {"enum": ["loa_m", "beam_m", "depth_m", "draft_m", "displacement_t"]},
+                "additionalProperties": {"allOf": [{"$ref": "#/$defs/reread_value"}, {"required": ["note"]}]}
+              },
+              "note": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "not_reread": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}}
+      }
+    },
     "sources": {
       "type": "object",
       "additionalProperties": false,

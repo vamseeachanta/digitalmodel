@@ -1,0 +1,93 @@
+"""Floating hosts (#7304): every held value re-read from its source with a locator.
+
+``data/floating_hosts/reread.json`` records, per row, the source revision read on
+2026-12-26, the infobox or body-text locator of each value, the value and unit as
+printed, and a status. These tests pin the re-read against ``data.json``.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+from digitalmodel.marine_ops.floating_hosts import DIMENSIONS, load_hosts
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data" / "floating_hosts"
+
+
+@pytest.fixture(scope="module")
+def hosts():
+    return {row["id"]: row for row in load_hosts(DATA)}
+
+
+def test_every_row_is_reread_or_names_why_not(hosts):
+    reread = json.loads((DATA / "reread.json").read_text(encoding="utf-8"))
+    assert set(reread["rows"]) | set(reread["not_reread"]) == set(hosts)
+    assert not set(reread["rows"]) & set(reread["not_reread"])
+    assert set(reread["not_reread"]) == {"drill_gustoprd12000_1"}
+
+
+def test_every_held_value_has_a_locator(hosts):
+    for host_id, host in hosts.items():
+        reread = host["reread"]
+        if reread is None:
+            continue
+        held = {name for name in DIMENSIONS if host["principal_dimensions"][name] is not None}
+        assert set(reread["values"]) == held, host_id
+        for entry in reread["values"].values():
+            assert entry["locator"].strip()
+
+
+def test_spot_values_as_printed(hosts):
+    # Wikipedia, SeaRose FPSO, infobox displacement: 187,100 LT (1 LT = 1.0160469088 t).
+    searose = hosts["searose_fpso"]["reread"]["values"]["displacement_t"]
+    assert searose["source_value"] == 187100 and searose["source_unit"] == "LT"
+    assert searose["status"] == "matches"
+    # Wikipedia, FPSO Noble Seillean: the displacement is in the body text, not the infobox.
+    noble = hosts["fpso_noble_seillean"]["reread"]["values"]["displacement_t"]
+    assert noble["locator"].startswith("body text")
+
+
+def test_terra_nova_depth_is_the_infobox_height(hosts):
+    # Wikipedia, Terra Nova FPSO, rev 1335667775: infobox "height" = 91 ft 8 in = 27.94 m.
+    # The infobox gives no "depth"; the held depth_m is the height field.
+    entry = hosts["terra_nova_fpso"]["reread"]["values"]["depth_m"]
+    assert entry["locator"] == "infobox ship/characteristics, height"
+    assert entry["status"] == "other quantity"
+
+
+def test_thunder_horse_beam_is_in_the_source_but_not_held(hosts):
+    # Wikipedia, Thunder Horse PDQ, rev 1366843397: infobox beam = 112 m.
+    row = hosts["thunder_horse_pdq"]
+    assert row["principal_dimensions"]["beam_m"] is None
+    extra = row["reread"]["in_source_not_held"]["beam_m"]
+    assert extra["source_value"] == 112 and extra["source_unit"] == "m"
+
+
+def _copy(tmp_path: Path) -> Path:
+    target = tmp_path / "floating_hosts"
+    shutil.copytree(DATA, target)
+    return target
+
+
+def test_loader_refuses_reread_value_that_differs(tmp_path):
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    reread["rows"]["yavuz_drillship"]["values"]["draft_m"]["source_value"] = 14.8
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="re-read"):
+        load_hosts(target)
+
+
+def test_loader_refuses_held_value_without_reread(tmp_path):
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    del reread["rows"]["fatih_drillship"]["values"]["loa_m"]
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="re-read"):
+        load_hosts(target)
