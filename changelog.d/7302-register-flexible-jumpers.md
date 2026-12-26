@@ -1,0 +1,1 @@
+- Count the flexible jumper catalogue (`data/flexible_jumpers/`, three OrcaFlex A03 jumpers, #7302) as a register row; route the dataset to the subsea gate.
