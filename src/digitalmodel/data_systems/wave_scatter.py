@@ -123,6 +123,7 @@ import csv
 import gzip
 import json
 import math
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -809,9 +810,21 @@ def build_ndbc_44017_2015_2022_record(
     direction table counts the MWD of the same chosen records (``--mwd``
     extract of the same script).
     """
+    for name, value in (("path", path), ("direction_path", direction_path)):
+        if not isinstance(value, (str, Path)) or not value:
+            raise ValueError(f"{name} must be a non-empty file path")
     rows = read_hourly(path)
+    if any((r["hs_m"] is None) != (r["tp_s"] is None) for r in rows):
+        raise ValueError("Hs and Tp must both be present or both be missing")
+    valid = [r for r in rows if r["hs_m"] is not None]
+    if not valid:
+        raise ValueError("no valid Hs and Tp pairs")
+    if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
+            or rows[-1]["time_utc"] != datetime(2022, 12, 31, 23, tzinfo=timezone.utc)):
+        raise ValueError("expected the 2015-2022 UTC record for station 44017")
     direction = direction_distribution(rows, read_hourly_direction(direction_path))
-    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    hours = Counter(r["time_utc"].year for r in valid)
+    peak = max(valid, key=lambda r: r["hs_m"])
     return {
         "id": "ndbc-44017-2015-2022",
         "status": "cited",
@@ -822,19 +835,20 @@ def build_ndbc_44017_2015_2022_record(
         "record": record_summary(rows),
         "hs_edges_m": list(HS_EDGES_M),
         "tp_edges_s": list(TP_EDGES_SWELL_S),
-        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
+        "counts": count_scatter([r["hs_m"] for r in valid], [r["tp_s"] for r in valid],
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
         "not_established": [
             "long-term statistics outside 2015-2022: other years of the buoy are not"
             " counted",
-            "partial years: 2017, 2018, 2019 and 2020 hold 6,416, 7,444, 5,181 and"
-            " 4,669 of 8,760, 8,760, 8,760 and 8,784 hours with both Hs and Tp; 2015,"
-            " 2016, 2021 and 2022 hold 8,494, 8,673, 8,579 and 8,664",
+            f"partial years: 2017, 2018, 2019 and 2020 hold {hours[2017]:,}, {hours[2018]:,},"
+            f" {hours[2019]:,} and {hours[2020]:,} of 8,760, 8,760, 8,760 and 8,784 hours with"
+            f" both Hs and Tp; 2015, 2016, 2021 and 2022 hold {hours[2015]:,}, {hours[2016]:,},"
+            f" {hours[2021]:,} and {hours[2022]:,}",
             "deployment positions during 2015-2022: the stdmet files hold no position;"
             " the station-page position of 26 Dec 2026 is used",
-            "storm extremes and return-period values: the largest hourly Hs, 6.95 m on"
-            " 2017-03-14, is a measured value, not a design extreme",
+            f"storm extremes and return-period values: the largest hourly Hs, {peak['hs_m']:g} m on"
+            f" {peak['time_utc']:%Y-%m-%d}, is a measured value, not a design extreme",
             "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
             " only; no spectral directional data are counted",
         ],

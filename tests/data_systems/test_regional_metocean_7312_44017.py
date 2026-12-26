@@ -16,7 +16,6 @@ from digitalmodel.data_systems.regional_metocean import (
     compute_wind_resource,
     extreme_values,
     load_regional_metocean,
-    operational_cases,
 )
 
 REGION = "us_east_montauk_44017"

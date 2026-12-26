@@ -28,7 +28,11 @@ from digitalmodel.data_systems.regional_metocean import (
     load_regional_metocean,
     operational_cases,
 )
-from digitalmodel.data_systems.wave_scatter import load_wave_scatter, sea_state_cases
+from digitalmodel.data_systems.wave_scatter import (
+    build_ndbc_44017_2015_2022_record,
+    load_wave_scatter,
+    sea_state_cases,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 ROW = "ndbc-44017-2015-2022"
@@ -82,8 +86,6 @@ def test_station_and_basis(row):
 
 
 def test_data_json_rebuilds_from_held_record(row):
-    from digitalmodel.data_systems.wave_scatter import build_ndbc_44017_2015_2022_record
-
     stored = {k: v for k, v in row.items() if k != "citation"}
     assert json.loads(json.dumps(build_ndbc_44017_2015_2022_record())) == stored
 
@@ -117,3 +119,48 @@ def test_region_references_the_44017_scatter(row):
         assert case["load_case"]["region"] == REGION
         assert case["environment"]["wind"]["height_status"].startswith(NOT_ESTABLISHED)
     assert region["not_established"].startswith("current profiles, extremes by return period")
+
+
+@pytest.mark.parametrize("argument", ["path", "direction_path"])
+@pytest.mark.parametrize("value", [True, False, 0, -1, 10**100, None, float("nan"), ""])
+def test_builder_refuses_invalid_paths_before_opening_files(monkeypatch, argument, value):
+    # In particular, open(0) would consume and close standard input.
+    with monkeypatch.context() as patch:
+        patch.setattr("builtins.open", lambda *a, **kw: pytest.fail("unexpected file access"))
+        with pytest.raises(ValueError, match=argument):
+            build_ndbc_44017_2015_2022_record(**{argument: value})
+
+
+def _build_sample(tmp_path, first, last, *, start="2015-01-01T00:00:00Z"):
+    # Synthetic extracts with a gap between the two endpoint hours.
+    end = "2022-12-31T23:00:00Z"
+    waves = tmp_path / "waves.csv"
+    directions = tmp_path / "directions.csv"
+    waves.write_text(f"time_utc,hs_m,tp_s\n{start},{first}\n{end},{last}\n", encoding="utf-8")
+    directions.write_text(f"time_utc,mwd_deg\n{start},\n{end},\n", encoding="utf-8")
+    return build_ndbc_44017_2015_2022_record(waves, directions)
+
+
+@pytest.mark.parametrize("partial", ["NaN,", ",10", "1,"])
+def test_builder_refuses_unpaired_values(tmp_path, partial):
+    with pytest.raises(ValueError, match="Hs and Tp"):
+        _build_sample(tmp_path, partial, "1,5")
+
+
+def test_builder_refuses_all_gaps(tmp_path):
+    with pytest.raises(ValueError, match="valid"):
+        _build_sample(tmp_path, ",", ",")
+
+
+@pytest.mark.parametrize("start", ["2014-12-31T23:00:00Z", "2015-01-01T01:00:00Z"])
+def test_builder_refuses_wrong_period(tmp_path, start):
+    with pytest.raises(ValueError, match="2015-2022"):
+        _build_sample(tmp_path, "1,5", "1,5", start=start)
+
+
+def test_annual_counts_and_peak_follow_the_extract(tmp_path):
+    sample = _build_sample(tmp_path, "0,2", "1.25,5")
+    notes = " ".join(sample["not_established"])
+    assert "2015, 2016, 2021 and 2022 hold 1, 0, 0 and 1" in notes
+    assert "1.25 m on 2022-12-31" in notes
+    assert sample["counts"][0][0] == 1
