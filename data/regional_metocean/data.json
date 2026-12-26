@@ -60,6 +60,7 @@
       "transcribed_region": "Northern/Central North Sea",
       "bounds": {"west_lon_deg": -1.31, "east_lon_deg": -1.31, "north_of_lat_deg": 57.45, "south_of_lat_deg": 57.45},
       "basis": "omni-directional site extremes from the NORA10 hindcast 1958-2009 (waves and wind), as transcribed",
+      "basis_status": "assumed: transcription of 2026-06-18, not confirmed against the source; the return-period headers of Table 3.8 and Table 2.11 and the Sec. 1.1 water depth range were not re-read",
       "citation_id": "hywind_buchan_deep_mdb_rev2",
       "locator": "Table 3.8 (Hs, associated Tp); Table 2.11 (1-hour wind)",
       "applicability": {"wave_min_water_depth_m": 100, "current_min_water_depth_m": 100, "wind_min_water_depth_m": 100, "max_water_depth_m": 140},
@@ -73,7 +74,7 @@
       },
       "scatter_diagrams": [],
       "current_profiles": [],
-      "not_established": "surface current: the transcribed 1-year value (139 cm/s) is a 0-degree sector value, and the omni-directional row of Table 4.9 was not transcribed; the verification note in data/vessels/raw/support__metocean.json reports it as 155/170/180/184 cm/s (1/10/50/100 years), not re-read here; associated Tp at the 1-year and 10-year Hs and the 100-year 1-hour wind (not transcribed); Hmax, crest elevation and gusts; directional and monthly tables (Tables 2.11, 3.9, 3.10, 4.9); Hs-Tp scatter diagram (figure only in the source); current profiles; other North Sea and Norwegian Sea sites; NORSOK N-003 values. The 10-to-100-year Hs step (9.4 to 13.8 m) is as in the source table and should not be read as a smooth extrapolation"
+      "not_established": "surface current: the transcribed 1-year value (139 cm/s) is a 0-degree sector value, and the omni-directional row of Table 4.9 was not transcribed; the verification note in data/vessels/raw/support__metocean.json reports it as 155/170/180/184 cm/s (1/10/50/100 years), not re-read here; associated Tp at the 1-year and 10-year Hs and the 100-year 1-hour wind (not transcribed); Hmax, crest elevation and gusts; directional and monthly tables (Tables 2.11, 3.9, 3.10, 4.9); Hs-Tp scatter diagram (figure only in the source); current profiles; other North Sea and Norwegian Sea sites; NORSOK N-003 values. The 10-to-100-year Hs step (9.4 to 13.8 m) is as transcribed; not confirmed against the source. Per decade of return period, its 50-to-100-year rise is several times the 1-to-10-year and 10-to-50-year rises, which may mean the columns are other return periods; read the headers of Table 3.8 before serving these values as cited"
     },
     {
       "id": "us_east_nantucket_44008",
