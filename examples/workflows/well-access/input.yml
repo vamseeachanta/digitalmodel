@@ -51,17 +51,12 @@ well_access:
       workover: 0.60
       recompletion: 0.45
 
-  # Resource pools. Subsea workovers use a MODU with a long mobilisation lead and
-  # campaign batching; light intervention uses a quicker LWI vessel.
-  resources:
+  # Assumed dry-tree capacity for the primary case, with no mobilisation lead.
+  resources: &dry_pools
     - resource_class: modu
       available_days_per_year: 120.0
-      mobilisation_lead_days: 45.0
-      batch_campaign: true
     - resource_class: lwi_vessel
       available_days_per_year: 200.0
-      mobilisation_lead_days: 10.0
-      batch_campaign: false
 
   # Production-days lost per DEFERRED event (well runs degraded/shut until access).
   deferred_loss_per_event_days: 90.0
@@ -70,6 +65,18 @@ well_access:
   comparison:
     dry_tree_class: dry_tree_tlp
     subsea_class: subsea_hub_spoke
+    resources:
+      dry_tree: *dry_pools
+      # Same assumed capacities, with subsea leads and MODU batching.
+      subsea:
+        - resource_class: modu
+          available_days_per_year: 120.0
+          mobilisation_lead_days: 45.0
+          batch_campaign: true
+        - resource_class: lwi_vessel
+          available_days_per_year: 200.0
+          mobilisation_lead_days: 10.0
+          batch_campaign: false
 
   outputs:
     directory: results/well_access
