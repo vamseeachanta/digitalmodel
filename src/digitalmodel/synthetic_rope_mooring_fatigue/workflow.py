@@ -17,14 +17,13 @@ from __future__ import annotations
 import csv
 import math
 import sys
+from collections.abc import Mapping
 from decimal import Decimal
 from fractions import Fraction
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from digitalmodel.common import validate
-
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
@@ -147,8 +146,8 @@ def _evaluate_line(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     line_id, material, mbl, mean_tension, min_tension_kn, temperature = _line_inputs(line)
     lm = mean_tension / mbl
-    tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
-    creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
+    tn = _tn_curve(line.get("tn_curve", config_tn), f"{line_id} tn_curve")
+    creep = _creep(line.get("creep", config_creep), f"{line_id} creep")
     bins = _tension_bins(line, line_id)
     # The stated mean, not (mean / MBL) * MBL: the round trip can move an exact
     # boundary (MBL 22, mean 15 -> 14.999999999999998) and refuse a valid bin.
@@ -175,8 +174,8 @@ def _evaluate_line(
         dff,
         creep_safety_factor,
     )
-    summary["tn_curve_source"] = "line" if line.get("tn_curve") else "global"
-    summary["creep_source"] = "line" if line.get("creep") else "global"
+    summary["tn_curve_source"] = "line" if "tn_curve" in line else "global"
+    summary["creep_source"] = "line" if "creep" in line else "global"
     return rows, summary
 
 
@@ -291,7 +290,11 @@ def _fatigue_rows(
                 f"({item['tension_range_kN']:g}): the normalised range / MBL "
                 f"({normalised_range!r}) is below the normal float range"
             )
-        allowable_cycles = a_eff * normalised_range ** (-tn["slope"])
+        try:
+            allowable_cycles = a_eff * normalised_range ** (-tn["slope"])
+        except OverflowError as exc:
+            raise ValueError(f"{line_id} tn_curve.slope overflows bin {index}") from exc
+        validate.positive(f"{line_id} tn_curve allowable_cycles bin {index}", allowable_cycles)
         damage = item["n_cycles"] / allowable_cycles
         total_damage += damage
         rows.append(
@@ -327,12 +330,22 @@ def _line_summary(
     creep_safety_factor: float,
 ) -> dict[str, Any]:
     fatigue_life_years = design_life_years / total_damage
-    fatigue_required_years = design_life_years * dff
-    fatigue_margin = fatigue_life_years / fatigue_required_years
-    creep_life_years = creep["reference_life_years"] * 10 ** (
-        (creep["load_ratio_ref"] - lm) * creep["decades_per_load_ratio"]
+    validate.positive(f"{line_id} fatigue_life_years", fatigue_life_years)
+    fatigue_required_years = validate.positive(
+        f"{line_id} design_life_years * dff", design_life_years * dff
     )
-    creep_required_years = design_life_years * creep_safety_factor
+    fatigue_margin = fatigue_life_years / fatigue_required_years
+    try:
+        creep_life_years = creep["reference_life_years"] * 10 ** (
+            (creep["load_ratio_ref"] - lm) * creep["decades_per_load_ratio"]
+        )
+    except OverflowError as exc:
+        raise ValueError(f"{line_id} creep model overflows creep_life_years") from exc
+    validate.positive(f"{line_id} creep_life_years", creep_life_years)
+    creep_required_years = validate.positive(
+        f"{line_id} design_life_years * creep_safety_factor",
+        design_life_years * creep_safety_factor,
+    )
     creep_margin = creep_life_years / creep_required_years
     compression_margin = min_ratio / min_tension["min_ratio_allow"]
     margins = {
@@ -340,6 +353,8 @@ def _line_summary(
         "creep": creep_margin,
         "compression": compression_margin,
     }
+    for mechanism, margin in margins.items():
+        validate.finite(f"{line_id} {mechanism}_margin", margin)
     governing_mechanism = min(margins, key=margins.get)
     line_pass = (
         within_limit(1.0, fatigue_margin)
@@ -396,6 +411,8 @@ def _material_model_error(material: str) -> str:
 
 
 def _lines(settings: dict[str, Any]) -> list[dict[str, Any]]:
+    if not isinstance(settings, Mapping):
+        raise ValueError("synthetic_rope_mooring_fatigue settings must be a mapping")
     lines = settings.get("lines")
     if not isinstance(lines, list) or not lines:
         raise ValueError(

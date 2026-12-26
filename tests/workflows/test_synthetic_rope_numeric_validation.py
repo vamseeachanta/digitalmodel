@@ -388,7 +388,7 @@ def test_rejects_numpy_booleans_and_non_scalars(cfg, path, invalid):
     np.array([2.0]) as 2.0, because float() accepts them.
     """
     _field_parent(cfg, path)[path[-1]] = invalid
-    with pytest.raises(ValueError, match=re.escape(path[-1])):
+    with pytest.raises(ValueError, match=re.escape(path[-1]) + " must be a finite number"):
         router(cfg)
 
 
@@ -423,3 +423,45 @@ def test_numpy_real_scalars_give_the_hand_results(cfg, convert):
     assert summary["total_damage"] == pytest.approx(1 / 25, rel=1e-12, abs=0.0)
     assert summary["fatigue_margin"] == pytest.approx(12.5, rel=1e-12, abs=0.0)
     assert summary["compression_margin"] == pytest.approx(2.0, rel=1e-12, abs=0.0)
+
+
+@pytest.mark.parametrize("model", ["tn_curve", "creep"])
+@pytest.mark.parametrize("invalid", [None, False, np.False_, 0, "", [], {}])
+def test_invalid_override_cannot_select_global_model(cfg, model, invalid):
+    """Only an omitted line model can inherit the global values."""
+    cfg[MODULE]["lines"][0][model] = invalid
+    with pytest.raises(ValueError, match=model):
+        router(cfg)
+
+
+def test_lines_rejects_non_mapping_settings():
+    from digitalmodel.synthetic_rope_mooring_fatigue.workflow import _lines
+
+    with pytest.raises(ValueError, match="mapping"):
+        _lines(None)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("tn_curve", "slope"), 1e308),
+        (("tn_curve", "mean_load_knockdown"), 1e308),
+        (("tn_curve", "intercept"), 1e307),
+        (("creep", "load_ratio_ref"), 200.0),
+        (("creep", "load_ratio_ref"), 1e308),
+        (("design_life_years",), 1e308),
+        (("dff",), 1e308),
+        (("creep_safety_factor",), 1e308),
+        (("dff",), 5e-324),
+        (("creep_safety_factor",), 5e-324),
+        (("min_tension", "min_ratio_allow"), 5e-324),
+    ],
+)
+def test_unrepresentable_screen_is_refused_before_csv(cfg, path, value):
+    """Finite inputs can overflow powers, products or margins, or zero a divisor."""
+    settings = cfg[MODULE]
+    parent = settings if len(path) == 1 else settings[path[0]]
+    parent[path[-1]] = value
+    with pytest.raises(ValueError, match="test-line"):
+        router(cfg)
+    assert not list(Path(settings["output_dir"]).glob("*.csv"))
