@@ -54,3 +54,19 @@ def test_distinct_sources_stay_independent():
     second = system("B", "gen-2", area=None)
     assert independent(first, second)
     assert screen_pump_redundancy(DEMAND, [first, second], CRITERIA).meets_requirement
+
+
+def test_category_names_stay_exact_and_fail_closed():
+    """Only identifiers are normalised; a category spelt differently is refused."""
+    first = system("A", "gen-1", area=None)
+    second = FireWaterPumpSystem(
+        name="B",
+        flow_lpm=6600.0,
+        head_m=125.0,
+        common_mode={"Power": "gen-2", "fire_area": "B-room"},
+        citation=CITE,
+    )
+    with pytest.raises(ValueError, match="different common-mode categories"):
+        independent(first, second)
+    with pytest.raises(ValueError, match="declares common-mode categories"):
+        screen_pump_redundancy(DEMAND, [first, second], CRITERIA)
