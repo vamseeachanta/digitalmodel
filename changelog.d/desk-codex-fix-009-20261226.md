@@ -1,0 +1,1 @@
+- Corrected tug uncertainty, weather persistence in both Weibull tails and gas-column pressure convergence. The F01 reader rejects duplicate or invalid buoy data. The A02 writer preserves chain added mass, compression and contact diameter and checks shared inputs, line completeness and segment lengths.
