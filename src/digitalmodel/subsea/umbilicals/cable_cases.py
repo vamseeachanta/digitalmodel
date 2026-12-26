@@ -19,7 +19,14 @@ Not established in this slice (see #7296): bending stiffness and minimum
 bend radius (no value was read for any family, catalogue ``limits``); lazy-wave
 buoyancy modules and bend stiffeners; umbilical cross-sections; current, wave
 and vessel-motion loads; axial elasticity (the stored EA is not used); the
-seabed (touchdown is a point); a solver writer.
+seabed (touchdown is a point).
+
+``to_modular_spec`` writes one case as an OrcaFlex modular-generator
+``ProjectInputSpec`` dictionary (m, te, kN): the cable from a host at mean
+water level to a seabed anchor, laid along the closed-form catenary plus a
+caller-chosen length on the seabed. Bending and torsional stiffness, the
+hydrodynamic coefficients and the seabed are caller inputs; see
+``MODULAR_BRIDGE_GAPS``.
 """
 
 from __future__ import annotations
@@ -187,4 +194,122 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "within_wll": within_limit(ratio, 1.0),
         "gaps": list(_GAPS),
         "method": case["method"],
+    }
+
+
+BRIDGE_KEYS = ("seawater_density_kg_m3", "bending_stiffness_kn_m2", "torsional_stiffness_kn_m2",
+               "poisson_ratio", "drag_coefficient", "added_mass_coefficient", "segment_length_m",
+               "seabed_length_m", "seabed_normal_stiffness_kn_m_m2",
+               "seabed_shear_stiffness_kn_m_m2", "seabed_lateral_friction",
+               "seabed_axial_friction")
+
+MODULAR_BRIDGE_GAPS = (
+    f"{NOT_ESTABLISHED}: bending stiffness; the writer takes a caller value, not cable data",
+    "the line mass keeps the source mass in seawater; the source mass in air is not carried "
+    "(a solid circle of the source OD does not reconcile the two, see modular_mass_note)",
+    "static equilibrium is not run (no OrcaFlex licence); the catenary only sets the "
+    "starting length and the anchor position",
+    f"{NOT_ESTABLISHED}: current, wave and vessel-motion loads; zero current is written",
+)
+
+
+def modular_mass_note(case: dict[str, Any], *, seawater_density_kg_m3: float) -> dict[str, float]:
+    """Line mass the writer uses against the source mass in air (kg/m).
+
+    OrcaFlex takes one mass per length and one OD; the line mass is
+    ``m_sw + rho_w pi OD^2 / 4`` so that the submerged mass equals the
+    source's mass in seawater. ``implied_displaced_density_kg_m3`` is
+    ``(m_air - m_sw) / (pi OD^2 / 4)``.
+    """
+    od = case["geometry"]["outer_diameter_m"]
+    area = math.pi / 4.0 * od**2
+    m_air = case["material"]["mass_in_air_kg_m"]
+    m_sw = case["material"]["mass_in_seawater_kg_m"]
+    return {"line_mass_kg_m": m_sw + seawater_density_kg_m3 * area,
+            "source_mass_in_air_kg_m": m_air,
+            "implied_displaced_density_kg_m3": (m_air - m_sw) / area}
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one free-hanging cable case as a modular-generator spec dict.
+
+    The hang-off is at the host origin at mean water level; End B is an
+    anchor on the seabed at the catenary span plus ``seabed_length_m``; the
+    line length is the suspended length plus ``seabed_length_m``. End A
+    declination is 180 deg less the top angle from vertical.
+
+    Args:
+        case: A case from :func:`expand_cases`.
+        bridge: Every key of ``BRIDGE_KEYS`` (seawater density kg/m3,
+            stiffnesses kN.m2, segment and seabed lengths m, seabed stiffness
+            kN/m/m2, friction coefficients). No value is defaulted.
+    """
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    for key in BRIDGE_KEYS:
+        value = bridge[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+    for key in ("seawater_density_kg_m3", "segment_length_m"):
+        if bridge[key] <= 0:
+            raise ValueError(f"{key} must be positive")
+    result = evaluate_case(case)
+    depth = case["environment"]["water_depth_m"]
+    od = case["geometry"]["outer_diameter_m"]
+    rho_w = float(bridge["seawater_density_kg_m3"])
+    mass = modular_mass_note(case, seawater_density_kg_m3=rho_w)["line_mass_kg_m"]
+    seabed = float(bridge["seabed_length_m"])
+    length = result["suspended_length_m"] + seabed
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": "Free-hanging 66 kV dynamic power cable",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "Dynamic power cable cases (#7296)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": depth, "density": rho_w / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": bridge["seabed_normal_stiffness_kn_m_m2"],
+                                     "shear": bridge["seabed_shear_stiffness_kn_m_m2"]}},
+            "current": {"speed": 0, "direction": 0},
+            "wind": {"speed": 0, "direction": 0},
+        },
+        "riser": {
+            "vessel": {"name": "Host", "type_name": "Vessel Type1",
+                       "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0]},
+            "line_types": [{
+                "name": f"cable_{case['geometry']['conductor_mm2']}mm2",
+                "description": f"{case['geometry']['cable']}; {case['material']['source']}",
+                "outer_diameter": od, "inner_diameter": 0,
+                "mass_per_length": mass / 1000.0,
+                "bending_stiffness": bridge["bending_stiffness_kn_m2"],
+                "axial_stiffness": case["material"]["axial_stiffness_n"] / 1000.0,
+                "torsional_stiffness": bridge["torsional_stiffness_kn_m2"],
+                "poisson_ratio": bridge["poisson_ratio"],
+                "drag_coefficient": bridge["drag_coefficient"],
+                "added_mass_coefficient": bridge["added_mass_coefficient"],
+                "seabed_lateral_friction": bridge["seabed_lateral_friction"],
+                "seabed_axial_friction": bridge["seabed_axial_friction"],
+            }],
+            "lines": [{
+                "name": "Cable",
+                "configuration": "free_hanging",
+                "end_a": {"type": "vessel", "name": "Host", "position": [0.0, 0.0, 0.0],
+                          "declination": 180.0 - result["top_angle_from_vertical_deg"],
+                          "azimuth": 0},
+                "end_b": {"type": "anchor",
+                          "position": [result["horizontal_span_m"] + seabed, 0.0, 0.0],
+                          "declination": 90, "azimuth": 0},
+                "sections": [{"line_type": f"cable_{case['geometry']['conductor_mm2']}mm2",
+                              "length": length,
+                              "segment_length": min(float(bridge["segment_length_m"]), length)}],
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+                "lay_azimuth": 180,
+            }],
+        },
     }
