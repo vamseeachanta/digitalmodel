@@ -2,15 +2,16 @@
 
 One APDL block, appended to a deck by :func:`append_results_export`, writes the
 run's metadata, support reactions, applied nodal forces and nodal rotation angles
-to CSV in /POST1;
+to CSV in /POST1.
 :func:`parse_results` reads those files into one schema without the binary
 result file. Units are mm, N and MPa. Every value cell is checked: an empty,
 non-numeric, non-finite or sentinel cell fails the run and never counts as zero.
 
-Equilibrium gate (:func:`check_equilibrium`): in each component the residual
+The force check follows OpenStax University Physics Vol. 1, §12.1.
+In each component the residual
 ``|sum(reactions) + sum(applied)|`` shall not exceed
-``max(rel_tol * |sum(applied)|, abs_floor_n)``; defaults 0.1 % (issue #6787)
-and 1 N (assumed floor for near-zero components). A miss raises
+``max(rel_tol * |sum(applied)|, abs_floor_n)``. The defaults are 0.1 %
+(issue #6787) and 1 N (assumed floor for near-zero components). A miss raises
 :class:`EquilibriumError` as a model error. :func:`equilibrium_gate` first
 requires the reactions, applied_loads and node_rotations tables to be present
 and non-empty, with rows of four finite cells and unique positive node ids; an
@@ -23,9 +24,9 @@ NROTAT or a cylindrical support) that carries a non-zero reaction or applied
 force raises :class:`ResultsExportError` ("rotated nodes not supported"); the
 gate does not rotate components to global axes.
 
-Assumed, not yet run on a licensed host: the ``*GET`` items ``NODE,n,RF,FX``
-(reaction), ``NODE,n,F,FX`` (applied nodal force) and ``NODE,n,ANG,XY``
-(rotation angle, degrees) in /POST1. Applied forces
+The ANSYS PyMAPDL 0.74.1 command reference lists NODE RF under postprocessing
+and NODE F and ANG under preprocessing. Retrieval of F and ANG in /POST1 and
+zero RF on unconstrained nodes are not established by a licensed run. Applied forces
 cover ``F`` commands only; pressure and inertia totals are not in that table.
 Writers for linearised, element and buckling tables are not in this block yet;
 the parser schema already holds them.
@@ -38,7 +39,9 @@ import hashlib
 import math
 import numbers
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import numpy as np
@@ -72,22 +75,33 @@ class EquilibriumError(ResultsExportError):
 
 
 def _real(value, label: str) -> float:
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
-        raise ResultsExportError(f"{label} must be a real number, got {value!r}")
-    if not math.isfinite(float(value)):
-        raise ResultsExportError(f"{label} must be finite, got {value!r}")
-    return float(value)
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
+        raise ResultsExportError(f"{label} must be a real number")
+    try:
+        result = float(value)
+    except (OverflowError, TypeError, ValueError):
+        raise ResultsExportError(f"{label} must be representable as a float") from None
+    if not math.isfinite(result) or (result == 0 and value != 0):
+        raise ResultsExportError(f"{label} must be finite and representable")
+    if isinstance(value, numbers.Integral) and int(result) != int(value):
+        raise ResultsExportError(f"{label} loses integer precision")
+    return result
+
+
+def _validate_metadata(load_case, mesh_level, deck_hash) -> None:
+    if not isinstance(load_case, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", load_case):
+        raise ResultsExportError("load_case must be 1-64 of [A-Za-z0-9_.-]")
+    # *VWRITE allows 80 format characters. ('mesh_level,') uses 15.
+    if (isinstance(mesh_level, (bool, np.bool_, np.timedelta64))
+            or not isinstance(mesh_level, numbers.Integral) or not 0 <= int(mesh_level) < 10**65):
+        raise ResultsExportError("mesh_level must be a non-negative integer of at most 65 digits")
+    if not isinstance(deck_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", deck_hash):
+        raise ResultsExportError("deck_hash must be a 64-character lowercase SHA-256 hex digest")
 
 
 def results_export_block(load_case: str, mesh_level: int, deck_hash: str) -> str:
-    """Return the APDL export block; the text depends only on these three values."""
-    if not isinstance(load_case, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", load_case):
-        raise ResultsExportError(f"load_case must be 1-64 of [A-Za-z0-9_.-], got {load_case!r}")
-    if isinstance(mesh_level, (bool, np.bool_)) or not isinstance(mesh_level, numbers.Integral) \
-            or mesh_level < 0:
-        raise ResultsExportError(f"mesh_level must be a non-negative integer, got {mesh_level!r}")
-    if not isinstance(deck_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", deck_hash):
-        raise ResultsExportError("deck_hash must be a 64-character lowercase SHA-256 hex digest")
+    """Return the APDL export block for this case, mesh level and deck hash."""
+    _validate_metadata(load_case, mesh_level, deck_hash)
     lines = [f"! ===== Results export (#6787), schema {SCHEMA}, units {UNITS} =====",
              "FINISH", "/POST1", "SET,LAST", "ALLSEL,ALL", "*CFOPEN,results_meta,csv"]
     for key, value in (("key", "value"), ("schema", SCHEMA), ("units", UNITS),
@@ -137,10 +151,15 @@ class ResultsExport:
 
 
 def _read(path: Path) -> list[list[str]]:
-    if not path.is_file():
-        raise ResultsExportError(f"missing table '{path.stem}' ({path.name})")
-    with open(path, encoding="utf-8", newline="") as f:
-        return [row for row in csv.reader(f) if row]
+    try:
+        if not path.is_file():
+            raise FileNotFoundError
+        with path.open(encoding="utf-8", newline="") as f:
+            return list(csv.reader(f, strict=True))
+    except FileNotFoundError:
+        raise ResultsExportError(f"missing table '{path.stem}' ({path.name})") from None
+    except (OSError, csv.Error, ValueError) as err:
+        raise ResultsExportError(f"cannot read {path.name}: {err}") from err
 
 
 def _table(folder: Path, name: str) -> tuple:
@@ -159,12 +178,19 @@ def _table(folder: Path, name: str) -> tuple:
         if len(row) != len(header):
             raise ResultsExportError(f"{name} line {i}: {len(row)} cells, expected {len(header)}")
         try:
+            if any("_" in c for c in row):
+                raise ValueError
             values = tuple(float(c) for c in row)
-        except ValueError:
-            raise ResultsExportError(f"{name} line {i}: non-numeric cell in {row}") from None
+            # A rounded id can select another node's axes. An angle must not vanish.
+            exact_id = Decimal(row[0])
+            for c, v in zip(row[1:], values[1:]):
+                if (v == 0 or abs(v) >= 2**53) and Decimal(c) != v:
+                    raise ValueError
+        except (ValueError, InvalidOperation):
+            raise ResultsExportError(f"{name} line {i}: non-numeric or unrepresentable cell in {row}") from None
         if not all(math.isfinite(v) and abs(v) < 0.5 * SENTINEL for v in values):
             raise ResultsExportError(f"{name} line {i}: non-finite or unretrieved value in {row}")
-        if values[0] != int(values[0]) or values[0] < 1:
+        if values[0] < 1 or exact_id != int(values[0]):
             raise ResultsExportError(f"{name} line {i}: id {row[0]!r} is not a positive integer")
         if values[0] in seen:
             raise ResultsExportError(f"{name} line {i}: duplicate id {row[0]!r}")
@@ -175,23 +201,25 @@ def _table(folder: Path, name: str) -> tuple:
 
 def parse_results(folder, tables=_GATE_TABLES) -> ResultsExport:
     """Read the metadata and the named tables; any missing or bad value raises."""
-    if not isinstance(folder, (str, Path)):
-        raise ResultsExportError(f"folder must be a path, got {folder!r}")
+    if not isinstance(folder, (str, Path)) or not folder:
+        raise ResultsExportError("folder must be a non-empty path")
     folder = Path(folder)
     if not isinstance(tables, (tuple, list)) or not tables \
             or not all(isinstance(t, str) for t in tables) or set(tables) - set(TABLES):
         raise ResultsExportError(f"tables must be a non-empty subset of {list(TABLES)}")
     rows = _read(folder / "results_meta.csv")
-    if any(len(row) != 2 for row in rows):
+    if not rows or rows[0] != ["key", "value"] or any(len(row) != 2 for row in rows):
         raise ResultsExportError("results_meta: every row must be key,value")
     meta = dict(rows[1:])
+    if len(meta) != len(rows) - 1:
+        raise ResultsExportError("results_meta: duplicate metadata key")
     if meta.get("schema") != SCHEMA or meta.get("units") != UNITS:
         raise ResultsExportError(f"metadata schema/units {meta} are not {SCHEMA}/{UNITS}")
-    try:
-        results_export_block(meta.get("load_case"), int(meta.get("mesh_level")), meta.get("deck_hash"))
-    except (TypeError, ValueError) as err:
-        raise ResultsExportError(f"bad metadata {meta}: {err}") from None
-    return ResultsExport(meta["load_case"], int(meta["mesh_level"]), meta["deck_hash"], UNITS,
+    if not re.fullmatch(r"[0-9]{1,65}", meta.get("mesh_level", "")):
+        raise ResultsExportError("bad metadata: invalid mesh_level")
+    level = int(meta["mesh_level"])
+    _validate_metadata(meta.get("load_case"), level, meta.get("deck_hash"))
+    return ResultsExport(meta["load_case"], level, meta["deck_hash"], UNITS,
                          {name: _table(folder, name) for name in tables})
 
 
@@ -200,16 +228,20 @@ def check_equilibrium(reaction_sum, applied_sum, *, rel_tol=1e-3, abs_floor_n=1.
     rel, floor = _real(rel_tol, "rel_tol"), _real(abs_floor_n, "abs_floor_n")
     if rel <= 0 or floor < 0:
         raise ResultsExportError("rel_tol must be > 0 and abs_floor_n >= 0")
-    try:
-        three = len(reaction_sum) == 3 and len(applied_sum) == 3
-    except TypeError:
-        three = False
-    if not three or isinstance(reaction_sum, dict) or isinstance(applied_sum, dict):
-        raise ResultsExportError("force sums must have three components (fx, fy, fz)")
+    for vector in (reaction_sum, applied_sum):
+        if isinstance(vector, np.ndarray):
+            valid = vector.shape == (3,)
+        else:
+            valid = (isinstance(vector, Sequence) and not isinstance(vector, (str, bytes, bytearray))
+                     and len(vector) == 3)
+        if not valid:
+            raise ResultsExportError("force sums must have three ordered components (fx, fy, fz)")
     out, misses = {}, []
     for c, r, a in zip(("fx", "fy", "fz"), reaction_sum, applied_sum):
         r, a = _real(r, f"reaction {c}"), _real(a, f"applied {c}")
         residual, tol = abs(r + a), max(rel * abs(a), floor)
+        if not math.isfinite(residual) or not math.isfinite(tol):
+            raise ResultsExportError(f"{c}: residual and tolerance must be finite")
         out[c] = {"reaction_n": r, "applied_n": a, "residual_n": residual, "tolerance_n": tol}
         if residual > tol:
             misses.append(f"{c}: |{r:.6g} + {a:.6g}| = {residual:.6g} N > {tol:.6g} N")
@@ -229,11 +261,13 @@ def _gate_rows(export, name: str) -> dict:
         if not isinstance(row, (tuple, list)) or len(row) != 4:
             raise ResultsExportError(f"{name} row {i}: expected 4 cells, got {row!r}")
         values = tuple(_real(v, f"{name} row {i}") for v in row)
-        node = values[0]
-        if node != int(node) or node < 1:
+        if any(abs(v) >= 0.5 * SENTINEL for v in values):
+            raise ResultsExportError(f"{name} row {i}: unretrieved value")
+        node = int(values[0])
+        if row[0] != node or node < 1:
             raise ResultsExportError(f"{name} row {i}: node {row[0]!r} is not a positive integer")
         if node in out:
-            raise ResultsExportError(f"{name} row {i}: duplicate node {int(node)}")
+            raise ResultsExportError(f"{name} row {i}: duplicate node {node}")
         out[node] = values[1:]
     return out
 
@@ -246,6 +280,9 @@ def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
     """
     if not isinstance(export, ResultsExport):
         raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
+    if not isinstance(export.units, str) or export.units != UNITS:
+        raise ResultsExportError(f"export units must be {UNITS}")
+    _validate_metadata(export.load_case, export.mesh_level, export.deck_hash)
     reactions, applied, rotations = (_gate_rows(export, t) for t in _GATE_TABLES)
     for name, rows in (("reactions", reactions), ("applied_loads", applied)):
         for node, force in rows.items():
@@ -253,10 +290,10 @@ def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
                 continue
             angles = rotations.get(node)
             if angles is None:
-                raise ResultsExportError(f"{name}: node {int(node)} has no node_rotations row")
+                raise ResultsExportError(f"{name}: node {node} has no node_rotations row")
             if any(angles):
                 raise ResultsExportError(
-                    f"rotated nodes not supported: node {int(node)} carries {name} {force} "
+                    f"rotated nodes not supported: node {node} carries {name} {force} "
                     f"in nodal axes rotated {angles} deg")
     sums = [tuple(math.fsum(f[k] for f in rows.values()) for k in range(3))
             for rows in (reactions, applied)]
