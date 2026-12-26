@@ -1,4 +1,4 @@
-"""Fix F5 of the wind_propulsion module report (#7994): performance refuses non-finite inputs.
+"""Wind propulsion performance inputs (F5) and matrix ordering (F6), #7994.
 
 On the reviewed revision the sign checks of ``performance`` let NaN through:
 ``WindBin`` held a NaN wind speed or angle, ``HullResistance`` a NaN speed or
@@ -7,12 +7,15 @@ reference speed or eta_D (and a ZeroDivisionError for eta_D = 0), and
 ``route_saving`` returned a NaN fuel mass for NaN hours or SFOC.
 """
 import math
+from dataclasses import replace
+from itertools import permutations
 
 import pytest
 
 from digitalmodel.wind_propulsion.aero import AngleCoefficients, Rig
 from digitalmodel.wind_propulsion.performance import (
-    ForceCell, HullResistance, WindBin, available_effective_power, route_saving,
+    ForceCell, HullResistance, WindBin, WindMatrixCell, available_effective_power,
+    force_matrix, load_circ896_wind_matrix, route_saving,
 )
 from digitalmodel.wind_propulsion.sources import Source
 
@@ -59,3 +62,100 @@ def test_valid_inputs_still_accepted():
     assert HULL.at(6.0) == 360.0
     out = available_effective_power(CELLS, 12.0, 0.7)
     assert out.feff_peff_kw == pytest.approx(0.5144 * 12.0 / 0.7 * 10.0, rel=1e-12)
+
+
+def test_equal_force_at_half_weight_in_every_order():
+    # H11, MEPC.1/Circ.896 (14 Dec 2021) para 2.3.1, synthetic weights.
+    # The assumed angle order selects 135 degrees. Sum FW = 8, sum PW = 1.
+    cells = [ForceCell(8, 90, 0.3, 20, 0), ForceCell(5.5, 135, 0.2, 10, 5),
+             ForceCell(5.5, 225, 0.5, 10, 0)]
+    for order in permutations(cells):
+        out = available_effective_power(order, 10, 0.8)
+        assert (out.q, out.probability_used) == (2, 0.5)
+        assert out.feff_peff_kw == pytest.approx((6.43 * 8 - 1) / 0.5, rel=1e-12)
+
+
+def test_appendix_2_weights_and_reversed_matrix():
+    # MEPC.1/Circ.896 (14 Dec 2021), Appendix 2 Table 1, 5 to 6 m/s.
+    matrix = load_circ896_wind_matrix()
+    row = {c.twa_deg: c.probability for c in matrix if c.tws10_mps == 5.5}
+    assert (row[135], row[225]) == (0.0017, 0.0015)
+    cells = force_matrix(replace(RIG, max_aws_mps=25), 12, matrix, resistance_kn=384.192)
+    out = available_effective_power(cells, 12)
+    assert available_effective_power(cells[::-1], 12) == out
+    assert (out.q, out.probability_used) == (1049, 0.5014)
+    # H10 independent closed-form sum from the report test, synthetic wing.
+    assert out.feff_peff_kw == pytest.approx(0.5144 * 12 / 0.7 * 31.53048874491 / 0.5014, rel=1e-12)
+
+
+@pytest.mark.parametrize("other", [
+    ForceCell(11, 0, 0.4, 10, 0),       # speed takes precedence over angle
+    ForceCell(10, 90, 0.5, 10, 0),     # same coordinates, lower W first
+    ForceCell(10, 90, 0.4, 10, 3),     # same W, lower drive power first
+])
+def test_remaining_tie_keys(other):
+    cells = [other, ForceCell(10, 90, 0.4, 10, 2), ForceCell(12, 0, 0.1, 20, 0)]
+    out = available_effective_power(cells, 10, 0.8)
+    assert out == available_effective_power(cells[::-1], 10, 0.8)
+    assert (out.q, out.probability_used) == (2, 0.5)
+    assert out.feff_peff_kw == pytest.approx((6.43 * 6 - 0.8) / 0.5)
+
+
+def test_distinct_forces_are_never_rounded_to_a_tie():
+    cells = [ForceCell(5, 0, 0.5, 10, 0),
+             ForceCell(5, 90, 0.5, math.nextafter(10, 11), 2)]
+    assert available_effective_power(cells, 10, 0.8).feff_peff_kw == pytest.approx(64.3 - 2)
+
+
+def test_half_weight_reached_exactly_and_negative_power_preserved():
+    cells = [ForceCell(5, a, 0.05, -1, 0) for a in range(10)]
+    out = available_effective_power(cells + [ForceCell(5, 20, 0.5, -2, 0)], 10, 0.8)
+    assert (out.q, out.probability_used) == (10, 0.5)
+    assert out.feff_peff_kw == pytest.approx(-6.43)
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, -INF, None, True, False, "0.5"])
+@pytest.mark.parametrize("field", ["tws10_mps", "twa_deg", "probability", "force_kn", "power_kw"])
+def test_force_cell_refuses_invalid_numbers(field, bad):
+    with pytest.raises(ValueError, match=field):
+        replace(CELLS[0], **{field: bad})
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("tws10_mps", -1), ("twa_deg", -1), ("twa_deg", 360),
+    ("probability", -0.1), ("probability", 1.1), ("power_kw", -1),
+])
+def test_force_cell_limits(field, bad):
+    with pytest.raises(ValueError, match=field):
+        replace(CELLS[0], **{field: bad})
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, None, True, False, "0.7", -1, 0])
+def test_matrix_reference_inputs(bad):
+    with pytest.raises(ValueError, match="v_ref_kn"):
+        available_effective_power(CELLS, bad)
+    with pytest.raises(ValueError, match="eta_d"):
+        available_effective_power(CELLS, 12, bad)
+    wind = [WindMatrixCell(5, 90, 0.6)]
+    with pytest.raises(ValueError, match="v_ref_kn"):
+        force_matrix(RIG, bad, wind)
+    with pytest.raises(ValueError, match="rho"):
+        force_matrix(RIG, 12, wind, rho=bad)
+
+
+@pytest.mark.parametrize("bad", [NAN, INF, True, False, "10", -1])
+def test_invalid_resistance_cap(bad):
+    with pytest.raises(ValueError, match="resistance_kn"):
+        force_matrix(RIG, 12, [WindMatrixCell(5, 90, 0.6)], resistance_kn=bad)
+
+
+@pytest.mark.parametrize("cells", [None, True, "cells", [], CELLS + [None], CELLS * 2,
+                                   [replace(CELLS[0], probability=math.nextafter(0.5, 0))]])
+def test_refuse_invalid_matrix_even_after_cutoff(cells):
+    with pytest.raises(ValueError, match="cells|probabilities"):
+        available_effective_power(cells, 12)
+
+
+def test_refuse_power_overflow():
+    with pytest.raises(ValueError, match="feff_peff_kw"):
+        available_effective_power(CELLS, 1e308)

@@ -1,0 +1,1 @@
+- Wind propulsion now orders equal forces independently of the input sequence and rejects invalid matrix entries. Report revision F checks the assumed order against the Appendix 2 wind matrix and a three-cell example (#7994).

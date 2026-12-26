@@ -28,8 +28,10 @@
     "probability_used": 0.5014,
     "q": 1049,
     "resistance_cap_kn": 384.192,
+    "reversed_feff_peff_kw": 554.5370132902,
     "sum_force_probability_kn": 31.53048874491,
-    "tie_swapped_feff_peff_kw": 554.696408604
+    "tie_swapped_feff_peff_kw": 554.696408604,
+    "tie_swapped_probability": 0.5012
   },
   "f1_refused": [
     "sail_forces aws = nan",
@@ -151,6 +153,33 @@
     },
     "ship_speed_mps": 6.0,
     "stow_aws_mps": 26.0,
+    "tie": {
+      "cells": [
+        [
+          5.5,
+          225,
+          0.5,
+          10,
+          0
+        ],
+        [
+          5.5,
+          135,
+          0.2,
+          10,
+          5
+        ],
+        [
+          8,
+          90,
+          0.3,
+          20,
+          0
+        ]
+      ],
+      "eta_d": 0.8,
+      "v_ref_kn": 10.0
+    },
     "twa_deg": 90.0,
     "tws10_mps": 10.0,
     "wing": {
@@ -220,6 +249,11 @@
     ],
     "operating": false,
     "thrust_n": 0.0
+  },
+  "tie": {
+    "feff_peff_kw": 100.88,
+    "probability_used": 0.5,
+    "q": 2
   },
   "to_verify": [
     "ittc_wind_assisted_power_prediction",

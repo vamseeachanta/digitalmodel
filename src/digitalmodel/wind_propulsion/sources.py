@@ -53,6 +53,8 @@ REFERENCES: dict[str, Source] = {
         CIRC_896,
         "para 2.3.1 (formula, q defined by the 1/2 cumulative-probability rule)",
         "confirmed",
+        "An IMO tie rule is not established. For equal forces the assumed module order "
+        "is ascending wind speed, angle, probability and drive power.",
     ),
     "eta_d_default_0p7": Source(CIRC_896, "para 2.3.1.4", "confirmed"),
     "knot_factor_0p5144": Source(CIRC_896, "para 2.3.1.2", "confirmed"),

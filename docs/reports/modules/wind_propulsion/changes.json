@@ -23,5 +23,10 @@
     "change": "Hand check of the Appendix 2 matrix run [H10]: an independent closed-form recomputation from the CSV reproduces f_eff P_eff 554.537 kW, q 1049 and sum W 0.5014 at relative 1e-12, with the resistance cap R(6.1728 m/s) = 384.192 kN and the boundary cell worked by hand. Open finding F6: the 135 and 225 deg mirror cells at TWS10 5.5 m/s tie at the q boundary (equal forces; the stable sort keeps the CSV column order); the other order gives 554.696 kW. No computed value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "F6 resolved by an assumed module order for equal forces. Reversing the Appendix 2 matrix now preserves 554.537 kW [H10]. All six permutations of the synthetic tie give 100.880 kW [H11]. Matrix inputs are checked before selection and decimal weights determine the half-probability boundary.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]

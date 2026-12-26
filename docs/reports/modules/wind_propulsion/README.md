@@ -4,8 +4,9 @@
 checks the apparent-wind, height-correction, sail-force, rotor and heel functions of
 `aero` and `performance` (speed, route saving, Circ.896 available power) against hand
 calculations on synthetic polars and a synthetic resistance curve, and records fixes
-F1, F4 and F5, finding F2 (settled at the source) and open findings F3 and F6. The Appendix 2
-matrix is re-read from the circular and its run is hand-checked. Real rig polars and physical validation are `NOT_EVALUATED`.
+F1, F4, F5 and F6. F2 is settled at the source. F3 remains open. The Appendix 2
+matrix gives 554.537 kW in either input order. For equal forces the assumed module order is
+ascending wind speed, angle, probability and drive power. Real rig polars and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
 
