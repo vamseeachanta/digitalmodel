@@ -15,12 +15,10 @@ differ, the case also checks a published value or a hand calculation.
    Matlock and Reese (1960) long-pile closed form at small load
    (Ay = 2.435, By = 1.623, As = 1.623, Bs = 1.750 for z_max >= 5) and against
    openpile at large load.
-4. PISA (not implemented in digitalmodel): openpile ``cowden_clay`` against a
+4. PISA: openpile ``cowden_clay`` against a
    hand evaluation of the published conic function (Byrne et al. 2020,
    Geotechnique 70(11) 1030-1047, normalisation p/(su D), v G0/(su D)). The
-   calibration constants are those coded in openpile; their agreement with the
-   paper's table is not established in this module (the paper was not
-   reachable from the test machine).
+   Cowden parameters also match the Table 4 values pinned in #8603.
 
 The openpile tests run the GPL library in a separate process and are skipped
 unless ``DIGITALMODEL_GPL_PYTHON`` names an interpreter that has openpile;
@@ -121,6 +119,7 @@ def test_api_sand_cyclic_springs_match_openpile(gpl):
         subgrade_modulus_kn_m3=16_000.0, cyclic=True)
     assert len(out["y_m"]) == len(out["openpile_kn_m"]) == 20
     assert out["max_relative"] < 1e-6
+    assert out["openpile_kn_m"][-1] == pytest.approx(1516.333 * math.tanh(4), rel=1e-5)
 
 
 # --- 2. API soft clay p-y springs -----------------------------------------------
@@ -172,6 +171,7 @@ def test_sand_pile_small_load_matches_matlock_reese_closed_form():
     case, load = SHEN_D3, 10.0
     e = case.head_above_mudline_m
     t, y0, rotation = matlock_reese_long_pile(case.ei_kn_m2, case.subgrade_modulus_kn_m3, load, load * e)
+    assert case.embedded_length_m / t >= 5
     assert case.embedded_length_m / t == pytest.approx(5.01, abs=0.01)  # long pile, z_max >= 5
     head = y0 + rotation * e + load * e**3 / (3 * case.ei_kn_m2)
     ours = solve_head_load(case, load)
@@ -194,8 +194,11 @@ def test_sand_pile_small_load_openpile_against_closed_form(gpl):
     # here). openpile gives 4.494e-5 m: +1.325 % on the closed form and
     # -0.13 % on the softened one, the same mesh offset as digitalmodel's
     # -0.12 %. Timoshenko elements (its default) add about 1.6 %.
-    _, y0_soft, _ = matlock_reese_long_pile(case.ei_kn_m2, 0.973649 * case.subgrade_modulus_kn_m3, load,
-                                            load * case.head_above_mudline_m)
+    # The softened estimate extrapolates slightly below the long-pile limit of 5.
+    chord = math.tanh(4 / 14) / (4 / 14)
+    soft_t, y0_soft, _ = matlock_reese_long_pile(
+        case.ei_kn_m2, chord * case.subgrade_modulus_kn_m3, load, load * case.head_above_mudline_m)
+    assert case.embedded_length_m / soft_t == pytest.approx(4.98462, abs=1e-5)
     assert relative_difference(y0_soft, y0) == pytest.approx(0.01456, abs=5e-5)
     assert relative_difference(eb.mudline_deflection_m, y0) == pytest.approx(0.01325, abs=0.001)
     assert relative_difference(eb.mudline_deflection_m, y0_soft) == pytest.approx(-0.0013, abs=0.001)
@@ -302,8 +305,13 @@ def test_openpile_sand_head_accepts_numpy_scalars(tmp_path, monkeypatch):
         crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=np.bool_(True))
 
 
-def test_positive_refuses_numpy_time_spans():
+def test_positive_refuses_numpy_time_spans(monkeypatch):
     np = pytest.importorskip("numpy")
+    from dataclasses import replace
+
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid scour sent"))
+    with pytest.raises(ValueError, match="scour_depth_m"):
+        crosscheck.openpile_sand_springs(replace(SHEN_D3, scour_depth_m=np.timedelta64(0, "ns")), wall_m=0.04)
     for value in (np.timedelta64(100, "ns"), np.timedelta64(100), np.timedelta64(100, "s"),
                   np.timedelta64("NaT")):
         with pytest.raises(ValueError):
@@ -333,6 +341,7 @@ def test_openpile_sand_head_refuses_time_span_load_before_the_worker(tmp_path, m
     ("embedded_length_m", math.nan), ("embedded_length_m", 0.0), ("head_above_mudline_m", math.nan),
     ("head_above_mudline_m", None), ("head_above_mudline_m", -1.0), ("diameter_m", math.nan),
     ("friction_angle_deg", math.nan), ("friction_angle_deg", 90.0), ("friction_angle_deg", None),
+    ("scour_depth_m", False), ("embedded_length_m", 0.0001),
     ("k0", 0.5), ("k0", 1.0), ("k0", 0.0), ("k0", math.nan), ("k0", None), ("k0", "x"),
 ])
 def test_openpile_sand_case_values_checked_before_the_worker(tmp_path, monkeypatch, field, bad):
@@ -452,7 +461,7 @@ def conic(x, x_u, n, k, y_u):
 
 
 def cowden_py_parameters(depth_m, diameter_m):
-    """Cowden clay p-y constants as coded in openpile 1.0.3 (paper table not checked here)."""
+    """Byrne et al. (2020), Table 4, second stage, as recorded in #8603."""
     r = depth_m / diameter_m
     return 241.4, 0.9390 - 0.03345 * r, 10.6 - 1.650 * r, 10.7 - 7.101 * math.exp(-0.3085 * r)
 
@@ -463,10 +472,15 @@ def test_conic_limits_by_hand():
     assert conic(5.0, 10.0, 0.0, 2.0, 4.0) == pytest.approx(4.0)
     assert conic(10.0 - 1e-9, 10.0, 0.7, 2.0, 4.0) == pytest.approx(4.0, rel=1e-6)
     # Hand value, Cowden X/D = 0.5, x = 0.1 x_u = 24.14: k 9.775, n 0.92228,
-    # y_u 4.6140; a -0.84455, b -3.8681, c 3.9657, y/y_u 0.86272, p/(su D) 3.9806.
+    # y_u 4.6140; a -0.84455, b -3.8682, c 3.9657, y/y_u 0.86271, p/(su D) 3.9806.
     x_u, n, k, y_u = cowden_py_parameters(4.0, 8.0)
     assert (k, n, y_u) == pytest.approx((9.775, 0.922275, 4.6140), rel=1e-4)
     assert conic(24.14, x_u, n, k, y_u) == pytest.approx(3.9806, rel=2e-4)
+    from digitalmodel.geotechnical.pisa_py import pisa_cowden_clay_py
+
+    curve = pisa_cowden_clay_py(depth_m=4, su_kpa=100, diameter_m=8, g0_kpa=50_000,
+                               normalized_displacements=(0.1, 1.0))
+    assert curve.resistances[1] / 800 == pytest.approx(3.9806, rel=2e-4)
 
 
 @pytest.mark.parametrize("depth_m", [1.0, 4.0, 8.0, 16.0, 30.0])
@@ -504,6 +518,7 @@ MALFORMED_CURVES = {
     "missing_p": {"y_m": [0.01 * i for i in range(20)]},
     "missing_y": {"p_kn_m": [100.0 * i for i in range(20)]},
     "p_not_list": {"y_m": [0.01 * i for i in range(20)], "p_kn_m": 5.0},
+    "collapsed": _curve(20, y_scale=0, p_scale=0),
     "short_both": _curve(19),
     "long_both": _curve(21),
     "nan_p": {**_curve(20), "p_kn_m": [math.nan] + _curve(20)["p_kn_m"][1:]},
@@ -534,7 +549,8 @@ CLAY_ARGS = dict(su_kpa=60.0, effective_unit_weight_kn_m3=8.0, depth_m=5.0, diam
 @pytest.mark.parametrize("reply", [
     {"y_m": [0.0], "p_kn_m": [0.0, 1000.0]}, {"y_m": [], "p_kn_m": []}, _curve(7), _curve(9),
     {**_curve(8), "p_kn_m": [0.0, math.nan] + [1.0] * 6}, {"y_m": [0.0] * 8},
-], ids=["unpaired", "empty", "short", "long", "nan", "missing_p"])
+    _curve(8, y_scale=0.001),
+], ids=["unpaired", "empty", "short", "long", "nan", "missing_p", "wrong_grid"])
 def test_api_clay_curve_refuses_malformed_reply(tmp_path, monkeypatch, reply):
     _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
     with pytest.raises(RuntimeError, match="openpile curve"):
@@ -560,7 +576,10 @@ def test_curve_requests_name_the_point_count(tmp_path, monkeypatch):
     {"points": 15, "depth_m": [0.5, 1.0], "first_chord_over_kz": [0.97]},
     {"points": 15, "depth_m": [0.5], "first_chord_over_kz": [math.nan]},
     {"points": 15, "first_chord_over_kz": [0.97]},
-], ids=["empty", "uneven", "nan", "missing_depth"])
+    {"points": True, "depth_m": [0.5], "first_chord_over_kz": [0.97]},
+    {"points": 15, "depth_m": [0.5], "first_chord_over_kz": [0.0]},
+    {"points": 15, "depth_m": [-0.5], "first_chord_over_kz": [0.97]},
+], ids=["empty", "uneven", "nan", "missing_depth", "bad_count", "no_stiffness", "negative_depth"])
 def test_openpile_sand_springs_refuses_malformed_reply(tmp_path, monkeypatch, reply):
     _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
     with pytest.raises(RuntimeError, match="springs"):
@@ -609,7 +628,7 @@ def test_worker_first_chord_ratios_refuse_failed_spring(bad_y1):
     with pytest.raises(ValueError, match="3.0 m"):
         _worker_module().first_chord_ratios(springs, zg, k)
     springs, zg, k, _ = _synthetic_springs(np)
-    springs[at_3m, 1, 0, 1] = math.nan
+    springs[at_3m, 1, 0, 1] = bad_y1
     with pytest.raises(ValueError, match="3.0 m"):
         _worker_module().first_chord_ratios(springs, zg, k)
 
@@ -623,3 +642,93 @@ def test_worker_first_chord_ratios_refuse_uneven_or_nan_depths():
     zg[10] = np.nan
     with pytest.raises(ValueError, match="not finite"):
         _worker_module().first_chord_ratios(springs, zg, k)
+
+
+COWDEN_ARGS = dict(X=4.0, Su=100.0, G0=50_000.0, D=8.0)
+DUNKIRK_ARGS = dict(X=4.0, sig=40.0, Dr=75.0, G0=60_000.0, D=8.0, L=32.0)
+
+
+@pytest.mark.parametrize("change", [
+    {"Su": True}, {"Su": 0}, {"Su": -1}, {"D": None}, {"G0": math.nan}, {"G0": "50000"},
+    {"X": -1}, {"X": 56},  # z/D = 7 gives k = -0.95, which openpile replaces by the secant
+    {"output_length": 20}, {"unused": 1},
+])
+def test_cowden_refuses_invalid_case_before_worker(monkeypatch, change):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid Cowden case sent"))
+    with pytest.raises(ValueError):
+        crosscheck.openpile_pisa_curve("cowden_clay", **(COWDEN_ARGS | change))
+
+
+@pytest.mark.parametrize("change", [{"Dr": -1}, {"Dr": 101}, {"X": 33}, {"sig": 0}, {"L": 0}])
+def test_dunkirk_refuses_invalid_case_before_worker(monkeypatch, change):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid Dunkirk case sent"))
+    with pytest.raises(ValueError):
+        crosscheck.openpile_pisa_curve("dunkirk_sand", **(DUNKIRK_ARGS | change))
+
+
+def test_pisa_boundary_inputs(monkeypatch):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _curve(20))
+    crosscheck.openpile_pisa_curve("cowden_clay", **(COWDEN_ARGS | {"X": 0}))
+    for density in (0, 100):
+        crosscheck.openpile_pisa_curve("dunkirk_sand", **(DUNKIRK_ARGS | {"Dr": density, "X": 32}))
+
+
+@pytest.mark.parametrize("change", [{"su_kpa": True}, {"eps50": None}, {"j": "0.5"}])
+def test_clay_refuses_invalid_case_before_worker(monkeypatch, change):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid clay case sent"))
+    with pytest.raises(ValueError, match=next(iter(change))):
+        crosscheck.api_clay_curve_points(**(CLAY_ARGS | change))
+
+
+@pytest.mark.parametrize("change", [{"cyclic": "False"}, {"depth_m": 1e308}, {"diameter_m": 10**400}])
+def test_sand_refuses_invalid_case_before_worker(monkeypatch, change):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid sand case sent"))
+    with pytest.raises(ValueError):
+        crosscheck.api_sand_curve_difference(**(SAND_ARGS | change), subgrade_modulus_kn_m3=16000)
+
+
+def test_clay_head_numeric_inputs(monkeypatch):
+    from dataclasses import replace
+
+    np = pytest.importorskip("numpy")
+    case = crosscheck.LateralCase(1, 10, 3, np.int32(10), 1e6, 20, 7, 0.02)
+
+    def worker(op, args):
+        json.dumps(args)  # NumPy scalars must already have been converted.
+        return HEAD_REPLY
+
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", worker)
+    with pytest.raises(ValueError, match="load_height_m"):
+        replace(case, load_height_m=True)
+    with pytest.raises(ValueError, match="coarseness"):
+        crosscheck.openpile_lateral_head(case, coarseness=True)
+    with pytest.raises(ValueError, match="embedded_length_m"):
+        crosscheck.openpile_lateral_head(replace(case, embedded_length_m=0.0001))
+    assert crosscheck.openpile_lateral_head(case, coarseness=np.float32(0.5)).head_deflection_m == 0.02
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", 10**400])
+def test_head_rejects_non_numeric_or_unrepresentable_results(bad):
+    with pytest.raises(RuntimeError):
+        crosscheck._head_result(HEAD_REPLY | {"moment_kn_m": [0, bad, 0]}, 3)
+
+
+@pytest.mark.parametrize("bad", [False, 0, -1, math.inf, math.nan, 1e308])
+def test_worker_rejects_invalid_chord_modulus(bad):
+    np = pytest.importorskip("numpy")
+    springs, zg, _, _ = _synthetic_springs(np)
+    with pytest.raises(ValueError):
+        _worker_module().first_chord_ratios(springs, zg, bad)
+
+
+def test_worker_chord_refuses_nonphysical_values():
+    np = pytest.importorskip("numpy")
+    springs, zg, k, _ = _synthetic_springs(np)
+    chord = _worker_module().first_chord_ratios
+    for invalid in (np.timedelta64(100, "ns"), 10**400):
+        with pytest.raises(ValueError, match="k"):
+            chord(springs, zg, invalid)
+    with pytest.raises(ValueError, match="depth"):
+        chord(springs, [*zg[:-1], "-24"], k)
+    with pytest.raises(ValueError, match="mudline"):
+        chord([], [], k)

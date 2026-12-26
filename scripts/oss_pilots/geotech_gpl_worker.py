@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import math
+import numbers
 import sys
 
 
@@ -164,24 +165,43 @@ def first_chord_ratios(springs, zg_bottom, k: float) -> tuple[list[float], list[
     ``springs`` has openpile 1.0.3's ``_py_springs`` shape (elements, 2 element
     ends, 2 = (p, y), points); ``zg_bottom`` is the ground-relative bottom
     elevation of each element (negative below the mudline). A node below the
-    mudline whose first spring point is not finite or has y1 <= 0 raises
+    mudline whose first spring point has nonpositive or nonfinite p1 or y1 raises
     ``ValueError``: it is a failed spring, not a node to skip.
     """
+    def scalar(value, name):
+        dtype = getattr(value, "dtype", None)
+        if (isinstance(value, bool) or not isinstance(value, numbers.Real)
+                or (dtype is not None and dtype.kind not in "iuf")):
+            raise ValueError(f"{name} needs a real number")
+        try:
+            return float(value)
+        except OverflowError:
+            raise ValueError(f"{name} is not finite") from None
+
+    k = scalar(k, "k")
+    if not 0 < k < math.inf:
+        raise ValueError("k must be finite and positive")
     if len(zg_bottom) != len(springs):
         raise ValueError(f"{len(springs)} spring elements but {len(zg_bottom)} element depths")
     depth_m, ratio = [], []
     for i, zg in enumerate(zg_bottom):
-        zg = float(zg)
+        zg = scalar(zg, "depth")
         if not math.isfinite(zg):
             raise ValueError(f"element {i}: depth {zg} is not finite")
         if zg >= 0:  # at or above the mudline: no soil spring
             continue
         z = -zg
-        p1, y1 = float(springs[i][1][0][1]), float(springs[i][1][1][1])
-        if not (math.isfinite(p1) and math.isfinite(y1) and y1 > 0):
+        p1 = scalar(springs[i][1][0][1], "p1")
+        y1 = scalar(springs[i][1][1][1], "y1")
+        if not (math.isfinite(p1) and p1 > 0 and math.isfinite(y1) and y1 > 0):
             raise ValueError(f"spring at {z} m below the mudline has p1={p1}, y1={y1}")
+        stiffness = k * z
+        if not 0 < stiffness < math.inf or not 0 < (chord := p1 / y1 / stiffness) < math.inf:
+            raise ValueError(f"invalid first chord at {z} m")
         depth_m.append(z)
-        ratio.append(p1 / y1 / (k * z))
+        ratio.append(chord)
+    if not depth_m:
+        raise ValueError("no spring below the mudline")
     return depth_m, ratio
 
 
