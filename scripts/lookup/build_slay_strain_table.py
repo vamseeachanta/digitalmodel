@@ -15,6 +15,7 @@ import argparse
 import json
 import math
 import random
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -54,12 +55,9 @@ HAND_CELLS = [
 ]
 HAND_TOL = 2e-5  # the hand values carry 6 significant figures
 
-# Invariant breaks and their causes. Every break must have one (see the tests).
-KNOWN_CAUSES = {
-    "SLayConfig overbend strain = D / (2 R)": 6423,
-    "SLayConfig sagbend strain = lay_geometry sagbend strain": 6423,
-}
-ROUNDING_UNIT = 1e-6  # SLayConfig rounds the strains it returns to 6 decimals
+# No rounding exemption after #6423. Retain the historical half-unit diagnostic.
+KNOWN_CAUSES = {}
+ROUNDING_UNIT = 1e-6
 
 
 def _row_at(table, point):
@@ -113,7 +111,7 @@ def _deckhand(table):
             t, v = res[tool], row[col]
             rel[tool] = abs(v - t) / abs(t)
             worst = max(worst, rel[tool])
-        agree = (res["pass_fail"] == "PASS") == bool(row[f"api_pass_{g}"])
+        agree = res["pass_fail"] == ("PASS" if row[f"api_pass_{g}"] else "FAIL")
         verdicts += agree
         out.append({"inputs": c["inputs"], "grade": g, "tool_pass_fail": res["pass_fail"],
                     "table_api_pass": row[f"api_pass_{g}"], "rel_diff": rel,
@@ -142,7 +140,7 @@ def _timing(table, n=1000, seed=214):
            "points_across_a_flag_boundary": sum(1 for r in res if r.flag_boundary)}
     for col in cols:
         errs = sorted(abs(r.values[col] - d[col]) / abs(d[col]) for r, d in zip(res, direct))
-        out[f"rel_error_{col}_median"] = errs[len(errs) // 2]
+        out[f"rel_error_{col}_median"] = statistics.median(errs)
         out[f"rel_error_{col}_p99"] = errs[int(0.99 * (len(errs) - 1))]
     return out
 
@@ -200,7 +198,11 @@ def main(argv=None):
     with open(docs / "summary.json", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     print(text)
-    return 0 if not unexplained else 1
+    parity = summary["deckhand"]
+    return 0 if (not unexplained and not summary["violations_base"]
+                 and parity["verdicts_agree"] == parity["cells_checked"] == 15
+                 and parity["max_rel_diff"] <= 1e-12
+                 and all(c["rel_diff"] <= HAND_TOL for c in summary["hand_checks"])) else 1
 
 
 if __name__ == "__main__":

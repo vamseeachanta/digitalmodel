@@ -20,7 +20,7 @@ from digitalmodel.installation.pipelay.ils.section import PipeSection
 from digitalmodel.installation.pipelay.screening import lay_geometry
 from digitalmodel.lookup import check
 from digitalmodel.lookup import slay_strain as sl
-from digitalmodel.orcaflex.pipelay_analysis import PipelayPipeProperties, SLayConfig
+from digitalmodel.orcaflex.pipelay_analysis import SLayConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).parent / "data" / "slay_strain_deckhand_cells.json"
@@ -45,16 +45,10 @@ def _row(table, point):
     return table[table.index[tuple(float(point[a]) for a in table.inputs)]]
 
 
-def test_every_break_has_a_known_cause(small):
+def test_every_invariant_holds(small):
     report = check(small, sl.invariants())
     assert all(n > 0 for n in report.checked.values()), report.checked
-    broken = {v.invariant for v in report.violations}
-    assert broken <= set(build.KNOWN_CAUSES), broken - set(build.KNOWN_CAUSES)
-    # The cause (#6423): SLayConfig rounds its strains to 6 decimals, so every
-    # difference is at most half a rounding unit.
-    for r in small:
-        assert abs(r["cfg_overbend_strain"] - r["OD"] / (2 * r["R"])) <= 5e-7 * (1 + 1e-9)
-        assert abs(r["cfg_sagbend_strain"] - r["sagbend_strain"]) <= 5e-7 * (1 + 1e-9)
+    assert report.ok, report.counts()
 
 
 def test_overbend_strain_is_d_over_2r_exactly(small):
@@ -117,7 +111,7 @@ def test_deckhand_tool_matches_the_table():
                           ("sagbend_utilisation", f"api_sag_util_{g}"),
                           ("overbend_utilisation", f"api_over_util_{g}")):
             assert res[tool] == pytest.approx(row[col], rel=1e-12, abs=0), tool
-        assert (res["pass_fail"] == "PASS") is row[f"api_pass_{g}"]
+        assert res["pass_fail"] == ("PASS" if row[f"api_pass_{g}"] else "FAIL")
 
 
 def test_refinement_adds_radius_nodes_at_the_overbend_limit():
@@ -159,52 +153,27 @@ def test_numpy_scalars_give_the_float_result():
     assert b == sl.slay_cell(float(np.float32(150.0)), 300.0, 0.3239, 500.0)
 
 
-def _refused_or(func, allowed):
-    """True when ``func()`` raises ValueError/TypeError or returns a value ``allowed`` accepts."""
-    try:
-        return allowed(func())
-    except (TypeError, ValueError):
-        return True
-
-
 @pytest.mark.parametrize("flag", [True, np.bool_(True)])
-def test_boolean_input_is_refused_or_known_6424(flag):
-    # Known cause #6424: a boolean is read as 1. Any other result is a new fault.
-    base = dict(outer_diameter_m=0.3239, suspended_height_m=300.0, submerged_weight_n_per_m=377.0,
-                horizontal_tension_n=5e5, stinger_radius_m=150.0)
-    one = lay_geometry(method="S-Lay", **dict(base, stinger_radius_m=1.0)).overbend_strain
-    assert _refused_or(lambda: lay_geometry(method="S-Lay", **dict(base, stinger_radius_m=flag)),
-                       lambda g: g.overbend_strain == one)
-    assert _refused_or(lambda: PipeSection(0.3239, 0.016195, flag).smys_pa, lambda s: s == 1)
-    pipe = PipelayPipeProperties(outer_diameter=0.3239, wall_thickness=0.016195,
-                                 coating_thickness=0.0)
-    assert _refused_or(lambda: SLayConfig(pipe=pipe, lay_tension=flag).lay_tension,
-                       lambda t: t == 1.0)
+def test_boolean_inputs_are_refused_6424(flag):
+    with pytest.raises((TypeError, ValueError)):
+        lay_geometry(method="S-Lay", outer_diameter_m=0.3239, suspended_height_m=300.0,
+                     submerged_weight_n_per_m=377.0, horizontal_tension_n=5e5, stinger_radius_m=flag)
+    with pytest.raises((TypeError, ValueError)):
+        PipeSection(0.3239, 0.016195, flag)
+    with pytest.raises(ValueError):
+        SLayConfig(pipe=sl._pipe(0.3239), lay_tension=flag)
 
 
-def test_zero_dynamic_factor_is_refused_or_known_6425():
-    sec = PipeSection(0.3239, 0.016195, 450e6)
-    kw = dict(effective_tension_n=5e5, depth_m=300.0, section=sec)
-    no_bend = sagbend_check("s", bending_strain=0.0, **kw).utilisation
-    assert _refused_or(lambda: sagbend_check("s", bending_strain=1e-4, dynamic_factor=0.0, **kw),
-                       lambda c: c.utilisation == no_bend)
+def test_zero_dynamic_factor_is_refused_6425():
+    with pytest.raises(ValueError, match="dynamic_factor"):
+        sagbend_check("s", bending_strain=1e-4, dynamic_factor=0.0, effective_tension_n=5e5,
+                      depth_m=300.0, section=PipeSection(0.3239, 0.016195, 450e6))
 
 
 @pytest.mark.parametrize("field", ["stinger_radius", "lay_tension", "water_depth"])
-def test_infinite_slayconfig_input_is_refused_or_known_6426(field):
-    pipe = PipelayPipeProperties(outer_diameter=0.3239, wall_thickness=0.016195,
-                                 coating_thickness=0.0)
-
-    def strains():
-        c = SLayConfig(pipe=pipe, **{field: math.inf})
-        return (c.calculate_overbend_stress()["overbend_bending_strain"],
-                c.calculate_sagbend_stress()["sagbend_bending_strain"])
-
-    finite = SLayConfig(pipe=pipe)
-    ref = (finite.calculate_overbend_stress()["overbend_bending_strain"],
-           finite.calculate_sagbend_stress()["sagbend_bending_strain"])
-    expect = {"stinger_radius": (0.0, ref[1]), "lay_tension": (ref[0], 0.0), "water_depth": ref}
-    assert _refused_or(strains, lambda s: s == expect[field])
+def test_infinite_slayconfig_input_is_refused_6426(field):
+    with pytest.raises(ValueError, match=field):
+        SLayConfig(pipe=sl._pipe(0.3239), **{field: math.inf})
 
 
 def test_lookup_slay_refuses_non_finite_and_missing(small):
@@ -226,9 +195,140 @@ def test_summary_records_the_build():
     assert doc["cells"] == math.prod(doc["axes"].values())
     assert doc["base_axes"] == {a: len(v) for a, v in sl.AXES.items()}
     assert doc["max_cells"] == sl.MAX_CELLS and doc["fixed_inputs"] == sl.FIXED
-    assert set(doc["violations"]) <= set(build.KNOWN_CAUSES)
+    assert doc["violations"] == doc["violations_base"] == {}
+    assert doc["violations_total"] == doc["violating_cells"] == 0
+    assert doc["slayconfig_rounding"]["strains_returned_as_zero"] == 0
+    assert len(doc["invariants_checked"]) == 43
     assert doc["unexplained_invariants"] == []
     assert doc["slayconfig_rounding"]["all_within_half_unit"] is True
     assert doc["deckhand"]["verdicts_agree"] == doc["deckhand"]["cells_checked"] == 15
     assert doc["deckhand"]["max_rel_diff"] <= 1e-12
     assert all(h["rel_diff"] <= build.HAND_TOL for h in doc["hand_checks"])
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), "1", "bad", "", None, [], math.nan,
+                                 math.inf, -1, 0, 10**400])
+@pytest.mark.parametrize("axis", sl.AXES)
+def test_invalid_coordinates_never_become_table_nodes(small, axis, bad):
+    point = {**POINT, axis: bad}
+    grid = {name: [value] for name, value in point.items()}
+    with pytest.raises((TypeError, ValueError), match=axis):
+        sl.slay_cell(**point)
+    with pytest.raises((TypeError, ValueError), match=axis):
+        sl.build_table(grid, refine=False)
+    with pytest.raises((TypeError, ValueError), match=axis):
+        sl.lookup_slay(small, **point)
+    if axis != "R":
+        with pytest.raises((TypeError, ValueError), match=axis):
+            sl.sagbend_limits(point["H_kN"], point["OD"], point["depth"])
+
+
+def test_unknown_input_cannot_silently_use_defaults(small):
+    with pytest.raises(ValueError, match="ovality"):
+        sl.lookup_slay(small, **POINT, ovality=0.1)
+    with pytest.raises(ValueError, match="H_N"):
+        sl.build_table({**SMALL, "H_N": [500000]}, refine=False)
+
+
+@pytest.mark.parametrize("option", [{"max_cells": math.nan}, {"max_cells": True},
+                                    {"max_passes": -1}, {"max_passes": True},
+                                    {"refine": "False"}])
+def test_invalid_sweep_controls(option):
+    with pytest.raises((TypeError, ValueError), match=next(iter(option))):
+        sl.build_table({a: [v] for a, v in POINT.items()}, **option)
+
+
+@pytest.mark.parametrize("end", [0, -1])
+def test_axis_endpoints_are_nodes(small, end):
+    point = {a: values[end] for a, values in sl.AXES.items()}
+    result = sl.lookup_slay(small, **point)
+    assert result.trusted
+    assert result.flags == {k: _row(small, point)[k] for k in sl.FLAGS}
+    assert result.values["overbend_strain"] == point["OD"] / (2 * point["R"])
+
+
+@pytest.mark.parametrize("update", [{"R": 1e308}, {"R": 1e-308}, {"H_kN": 1e150},
+                                    {"OD": 1e200}, {"OD": 1e-200}])
+def test_unrepresentable_cell_is_refused(update):
+    with pytest.raises(ValueError):
+        sl.slay_cell(**{**POINT, **update})
+    if "OD" in update:
+        with pytest.raises(ValueError):
+            sl.sagbend_limits(500, update["OD"], 300)
+
+
+def test_new_build_cannot_exempt_rounding_errors(small):
+    assert not build.KNOWN_CAUSES
+    for row in small:
+        assert row["cfg_overbend_strain"] == row["overbend_strain"]
+        assert row["cfg_sagbend_strain"] == pytest.approx(row["sagbend_strain"], rel=1e-9, abs=0)
+
+
+def test_invariant_does_not_equate_infinity_with_a_finite_strain():
+    assert not sl._same(math.inf, 0.001)
+
+
+@pytest.mark.parametrize("grade,limit", zip(sl.GRADES, [0.00205, 0.00230, 0.00250, 0.00270]))
+def test_static_overbend_limit_includes_equality(grade, limit):
+    # Yu et al. (2013) Table 5, with the axial component of H1 in the README.
+    area = math.pi * 0.016195 * (0.3239 - 0.016195)
+    weight = 9.80665 * (7850 * area - 1025 * math.pi * 0.3239**2 / 4)
+    axial = (500000 + 300 * weight) / (207e9 * area)
+    radius = 0.3239 / (2 * (limit - axial))
+    row = sl.slay_cell(radius, 300, 0.3239, 500)
+    assert row[f"ob_util_{grade}"] == pytest.approx(1.0)
+    assert row[f"ob_pass_{grade}"]
+    assert not sl.slay_cell(radius * 0.999, 300, 0.3239, 500)[f"ob_pass_{grade}"]
+
+
+def test_non_boolean_verdict_cannot_pass_the_invariant():
+    table = sl.build_table({a: [v] for a, v in POINT.items()})
+    table[0]["ob_pass_X65"] = "False"
+    assert check(table, sl.invariants()).counts()["pass flag = utilisation at most 1"] == 1
+
+
+def test_missing_tool_verdict_never_counts_as_a_match(tmp_path, monkeypatch):
+    doc = json.loads(DATA.read_text(encoding="utf-8"))
+    fail = next(c for c in doc["cells"] if c["result"]["pass_fail"] == "FAIL")
+    fail["result"]["pass_fail"] = None
+    doc["cells"] = [fail]
+    fixture = tmp_path / "sample.json"
+    fixture.write_text(json.dumps(doc), encoding="utf-8")
+    monkeypatch.setattr(build, "DECKHAND", fixture)
+    table = sl.build_table({a: [v] for a, v in fail["inputs"].items()})
+    assert build._deckhand(table)["verdicts_agree"] == 0
+
+
+def test_median_uses_both_middle_errors(small, monkeypatch):
+    points = iter([dict(POINT, R=100), POINT])
+    monkeypatch.setattr(build, "_random_point", lambda table, rng: next(points))
+    # At 100 m the strain is exact. At 150 m linear interpolation of 1/R
+    # between 100 and 1000 m gives 0.0095 instead of 1/150, an error of 42.5 %.
+    assert build._timing(small, n=2)["rel_error_overbend_strain_median"] == pytest.approx(0.2125)
+
+
+def test_build_refuses_disagreement(small, tmp_path, monkeypatch):
+    monkeypatch.setattr(sl, "build_table", lambda **kwargs: small)
+    monkeypatch.setattr(build, "_timing", lambda table: {})
+    monkeypatch.setattr(build, "_hand", lambda table: [{"rel_diff": 0.0}])
+    parity = {"verdicts_agree": 14, "cells_checked": 15, "max_rel_diff": 0.0}
+    monkeypatch.setattr(build, "_deckhand", lambda table: parity)
+    args = ["--out", str(tmp_path), "--docs", str(tmp_path)]
+    assert build.main(args) == 1
+    parity["verdicts_agree"] = 15
+    assert build.main(args) == 0
+
+
+@pytest.mark.parametrize("grade,tension", [("X52", 38.6362997633), ("X60", 33.6984452695),
+                                           ("X65", 31.1872427462), ("X70", 29.0353344316)])
+def test_api_and_sagbend_limits_include_equality(grade, tension):
+    # For H1 solve von Mises = 0.87 SMYS for bending stress, then substitute
+    # into Ramberg-Osgood and find H where D*w/(2H) equals that strain.
+    # At zero overbend pressure, API utilisation = 88 * D/(2R).
+    radius = 44 * POINT["OD"]
+    row = sl.slay_cell(radius, 300, POINT["OD"], tension)
+    beyond = sl.slay_cell(radius * 0.999, 300, POINT["OD"], tension * 0.999)
+    for check_name in ("sb", "api"):
+        assert row[f"{check_name}_util_{grade}"] == pytest.approx(1.0, rel=1e-9)
+        assert row[f"{check_name}_pass_{grade}"]
+        assert not beyond[f"{check_name}_pass_{grade}"]

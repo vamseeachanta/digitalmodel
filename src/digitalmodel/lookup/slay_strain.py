@@ -51,8 +51,11 @@ Invariants (see :func:`invariants`), on every cell:
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from typing import Mapping, Optional, Sequence
 
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 from digitalmodel.installation.pipelay.ils.criteria import (
     GRADE_SMYS_PA,
     OVERBEND_STRAIN_LIMITS,
@@ -103,7 +106,7 @@ FIXED = {
 }
 
 # The modules state no range for these inputs beyond > 0. The axes cover the
-# Deckhand tool limits that matter for S-lay pipe (OD 2 in to 60 in, stinger
+# Deckhand tool limits that matter for S-lay pipe (OD 60.3 mm to 1,524 mm, stinger
 # radius up to 1,000 m, depth to 3,000 m) and tensions of 5 kN to 10 MN.
 # Every pass flag that flips scores the same, and the sweep accepts tied
 # midpoints in axis order until the cap, so the axis that matters most for the
@@ -124,6 +127,16 @@ _UNITS = {"H_kN": "kN", "OD": "m", "depth": "m", "R": "m", "w_N_per_m": "N/m",
           "strains": "-", "utilisations": "-"}
 
 
+def _dimensions(H_kN: float, OD: float, depth: float) -> tuple[float, float, float]:
+    H_kN = validate.positive("H_kN", H_kN)
+    OD = validate.positive("OD", OD)
+    depth = validate.positive("depth", depth)
+    # Section calculations square the diameter and convert tension to newtons.
+    validate.positive("OD squared", OD * OD)
+    validate.positive("H_kN in newtons", H_kN * 1e3)
+    return H_kN, OD, depth
+
+
 def _pipe(od: float) -> PipelayPipeProperties:
     return PipelayPipeProperties(
         outer_diameter=od, wall_thickness=od / FIXED["D_over_t"],
@@ -134,7 +147,8 @@ def _pipe(od: float) -> PipelayPipeProperties:
 
 def slay_cell(R: float, depth: float, OD: float, H_kN: float) -> dict:
     """One cell: stinger radius (m), depth (m), outside diameter (m), horizontal lay tension (kN)."""
-    R, depth, OD, H_kN = float(R), float(depth), float(OD), float(H_kN)
+    R = validate.positive("R", R)
+    H_kN, OD, depth = _dimensions(H_kN, OD, depth)
     t = OD / FIXED["D_over_t"]
     pipe = _pipe(OD)
     w = pipe.submerged_weight_per_m
@@ -187,6 +201,10 @@ def slay_cell(R: float, depth: float, OD: float, H_kN: float) -> dict:
         if g == GRADES[0]:
             row["api_sagbend_strain"] = api["sagbend_strain"]
             row["api_overbend_strain"] = api["overbend_strain"]
+    # Positive finite inputs can still overflow a stress or underflow a strain.
+    for name, value in row.items():
+        if not math.isfinite(value) or (name.endswith("_strain") and value <= 0):
+            raise ValueError(f"unrepresentable S-lay output {name}")
     return row
 
 
@@ -196,7 +214,7 @@ def sagbend_limits(H_kN: float, OD: float, depth: float) -> dict:
     It does not depend on the stinger radius, so :func:`build_table` computes it
     once per (H, OD, depth) and copies it to every R of that line.
     """
-    H_kN, OD, depth = float(H_kN), float(OD), float(depth)
+    H_kN, OD, depth = _dimensions(H_kN, OD, depth)
     t = OD / FIXED["D_over_t"]
     out = {}
     for g in GRADES:
@@ -216,8 +234,19 @@ def build_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *, refine:
     ``grid`` overrides axis values by name. Midpoints (geometric on every axis)
     go where a pass flag flips between neighbours, up to ``max_cells``.
     """
-    over = dict(grid or {})
-    g = {a: list(over.get(a, AXES[a])) for a in AXES}
+    if not isinstance(refine, bool):
+        raise TypeError("refine must be boolean")
+    for name, count, minimum in (("max_cells", max_cells, 1), ("max_passes", max_passes, 0)):
+        if isinstance(count, bool) or not isinstance(count, Integral) or count < minimum:
+            raise ValueError(f"{name} must be an integer >= {minimum}")
+    over = {} if grid is None else grid
+    if not isinstance(over, Mapping):
+        raise TypeError("grid must map axis names to coordinates")
+    for name in over:
+        if name not in AXES:
+            raise ValueError(f"unknown grid axis {name!r}")
+    # sweep converts grid values to floats, so reject booleans before it runs.
+    g = {a: [validate.positive(a, x) for x in over.get(a, values)] for a, values in AXES.items()}
     table = sweep(slay_cell, g, {}, flags=FLAGS, refine=refine, axis_scale=_LOG,
                   max_cells=max_cells, max_passes=max_passes)
     limits: dict[tuple, dict] = {}
@@ -241,11 +270,11 @@ def build_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *, refine:
 
 
 def _same(a: float, b: float, rel: float = EXACT_REL) -> bool:
-    return abs(a - b) <= rel * max(abs(a), abs(b))
+    return math.isfinite(a) and math.isfinite(b) and math.isclose(a, b, rel_tol=rel)
 
 
 def _d2r(r: Mapping) -> float:
-    return r["OD"] / (2.0 * r["R"])
+    return 0.5 * r["OD"] / r["R"]
 
 
 def invariants() -> list:
@@ -312,7 +341,7 @@ def invariants() -> list:
     def flags_ok(r):
         for g in GRADES:
             for k in ("ob", "sb", "api"):
-                if bool(r[f"{k}_pass_{g}"]) != (r[f"{k}_util_{g}"] <= 1.0 + 1e-9):
+                if r[f"{k}_pass_{g}"] is not within_limit(r[f"{k}_util_{g}"], 1.0):
                     return False
         return True
 
@@ -339,14 +368,11 @@ def lookup_slay(table: Table, outputs: Optional[Sequence[str]] = None,
                 **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that names a missing or non-finite input.
 
-    NumPy scalars are accepted; the point is converted to plain floats.
+    Each coordinate must be a positive finite real scalar. NumPy numbers are accepted.
     """
-    clean = {}
+    clean = dict(point)
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        v = float(point[a])
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {point[a]!r}")
-        clean[a] = v
+        clean[a] = validate.positive(a, point[a])
     return lookup(table, clean, outputs)

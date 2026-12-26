@@ -35,8 +35,8 @@
  "refine_capped": true,
  "max_cells": 300000,
  "build_seconds": {
-  "base": 31.754268099961337,
-  "refined": 160.44922459998634
+  "base": 17.300984211000014,
+  "refined": 96.22174646799999
  },
  "fixed_inputs": {
   "D_over_t": 20.0,
@@ -115,31 +115,22 @@
   "pass flag = utilisation at most 1": 298908,
   "sagbend flag agrees with sagbend_strain_limit": 298908
  },
- "violations": {
-  "SLayConfig overbend strain = D / (2 R)": 249527,
-  "SLayConfig sagbend strain = lay_geometry sagbend strain": 298908
- },
- "violations_base": {
-  "SLayConfig overbend strain = D / (2 R)": 31692,
-  "SLayConfig sagbend strain = lay_geometry sagbend strain": 57456
- },
- "violations_total": 548435,
- "violating_cells": 298908,
- "known_causes": {
-  "SLayConfig overbend strain = D / (2 R)": 6423,
-  "SLayConfig sagbend strain = lay_geometry sagbend strain": 6423
- },
+ "violations": {},
+ "violations_base": {},
+ "violations_total": 0,
+ "violating_cells": 0,
+ "known_causes": {},
  "unexplained_invariants": [],
  "slayconfig_rounding": {
   "max_abs_error": {
-   "overbend": 5.000000000000664e-07,
-   "sagbend": 4.998197859510875e-07
+   "overbend": 0.0,
+   "sagbend": 1.1930456622621932e-12
   },
   "max_rel_error": {
-   "overbend": 0.011806615878959837,
-   "sagbend": 1.0
+   "overbend": 0.0,
+   "sagbend": 9.380801796355354e-13
   },
-  "strains_returned_as_zero": 11592,
+  "strains_returned_as_zero": 0,
   "all_within_half_unit": true
  },
  "pass_cells": {
@@ -157,24 +148,24 @@
   "api_pass_X70": 219920
  },
  "file_bytes": {
-  "csv": 273874835,
-  "meta": 4181,
-  "parquet": 33201271
+  "csv": 284606189,
+  "meta": 3955,
+  "parquet": 33538760
  },
  "timing": {
   "points": 1000,
-  "lookup_us": 122.02710000565276,
-  "direct_call_us": 285.12150002643466,
+  "lookup_us": 131.84389600007762,
+  "direct_call_us": 211.53792999996313,
   "points_across_a_flag_boundary": 412,
-  "rel_error_overbend_strain_median": 0.0020702129229686174,
+  "rel_error_overbend_strain_median": 0.002069694560664195,
   "rel_error_overbend_strain_p99": 0.009270533063642644,
-  "rel_error_sagbend_strain_median": 0.052139895624074284,
+  "rel_error_sagbend_strain_median": 0.0520975542684137,
   "rel_error_sagbend_strain_p99": 0.16584294414415598,
-  "rel_error_ob_util_X65_median": 0.0037410708432053215,
+  "rel_error_ob_util_X65_median": 0.0037329394729658494,
   "rel_error_ob_util_X65_p99": 0.0740776403875897,
-  "rel_error_api_util_X65_median": 0.0031175435203348754,
+  "rel_error_api_util_X65_median": 0.003116418076086167,
   "rel_error_api_util_X65_p99": 0.14991124886760968,
-  "rel_error_sb_util_X65_median": 0.014557994150997127,
+  "rel_error_sb_util_X65_median": 0.014533280814603856,
   "rel_error_sb_util_X65_p99": 0.12823639991208768
  },
  "deckhand": {
