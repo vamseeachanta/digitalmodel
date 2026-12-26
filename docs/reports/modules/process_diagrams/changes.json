@@ -8,5 +8,10 @@
     "change": "Rebinds the reviewed source revision to main commit 640d3625 (the merge of #8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, which the squash merge dropped, so the reviewed-revision test failed on main (#8189). No reported value changes.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "parse_tag and parse_line_number refuse a non-text value (None, NaN, a number, bytes) with TagError instead of AttributeError, and check_sheet reports such an item tag as invalid-tag (#8459). No reported value changes. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
