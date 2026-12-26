@@ -295,3 +295,11 @@ functions:
     output: usable_kw
     expected: 1900.0
     source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
+
+  - path: digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation
+    tool: suction_caisson_installation
+    tool_file: mcp-server/tools/suction-caisson-installation.js
+    parameters: [diameter_m, wall_thickness_m, penetration_m, su_dss_avg_kpa, su_tip_avg_kpa, alpha, nc_tip, nc_heave, submerged_unit_weight_kn_m3, submerged_weight_kn, self_weight_penetration_m]
+    output: required_underpressure_kpa
+    expected: 142.2372299819373
+    source: website parity, suction_caisson_installation "Synthetic 5 m caisson at 10 m, the engine hand case (the tool example)" (aceengineer-website#638, digitalmodel adc01c81); by hand, DNV-RP-E303 (2005) Eqs. (A-1) and (A-2), Q = (99.5 x 0.5 x 20 + 0.124375 x (7.5 x 30 + 6 x 10)) pi = 1030.446875 pi kN, required = (Q - 500)/(6.125625 pi) = 142.2372 kPa (tests/geotechnical/test_suction_caisson_installation_7318.py::test_hand_worked_case; digitalmodel#7318)

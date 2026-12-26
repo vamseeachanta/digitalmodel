@@ -312,6 +312,12 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
+
+def _suction_caisson_installation(fn):
+    # Tool example and engine hand case: 5 m caisson, 0.025 m wall, 10 m penetration.
+    return fn(5.0, 0.025, 10.0, 20.0, 30.0, 0.5, 7.5, 9.0, 6.0, 500.0)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
