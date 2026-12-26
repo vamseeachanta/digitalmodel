@@ -1135,6 +1135,13 @@ def test_propagation_demand_on_the_limit_passes():
         row = _row(run_appraisal(_prop_packet(external_pressure=pe)),
                    "propagation_buckling")  # fmt: skip
         assert row["passes"] is True
+    # High class: 1.449 * (Ppr / 1.449) / Ppr is just above 1 exactly; on the limit.
+    high = {"pressure_containment": 1.5042, "collapse": 1.449,
+            "propagation_buckling": 1.449}  # fmt: skip
+    row = _row(run_appraisal(_prop_packet(external_pressure=PPR / 1.449,
+                                          resistance_factors=high)),
+               "propagation_buckling")  # fmt: skip
+    assert row["passes"] is True and row["safety_class"] == "high"
     row = _row(run_appraisal(_prop_packet(external_pressure=PPR * (1 + 1e-6))),
                "propagation_buckling")  # fmt: skip
     assert row["passes"] is False
