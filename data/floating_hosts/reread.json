@@ -42,9 +42,9 @@
     "searose_fpso": {
       "citation_id": "searose_fpso-1",
       "revision": {
-        "oldid": null,
-        "timestamp": null,
-        "url": "https://en.wikipedia.org/wiki/SeaRose_FPSO"
+        "oldid": 1383170018,
+        "timestamp": "2026-11-01T09:37:26Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=SeaRose_FPSO&oldid=1383170018"
       },
       "values": {
         "loa_m": {
@@ -74,7 +74,7 @@
         }
       },
       "in_source_not_held": {},
-      "note": "current revision read with action=raw on 2026-12-26; the revision id is not recorded because the MediaWiki API refused the request (rate limit)"
+      "note": "revision 1383170018 read as wikitext through the MediaWiki API on 2026-12-26; the four held values match the infobox of that revision"
     },
     "fpso_noble_seillean": {
       "citation_id": "fpso_noble_seillean-1",
