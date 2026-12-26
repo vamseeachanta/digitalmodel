@@ -72,7 +72,7 @@ def test_touchdown_embedment_soft_clay_matches_groundhog():
 
 def test_touchdown_embedment_beyond_method_limit_is_refused():
     # A low lay tension raises k_lay so far that z exceeds D/2 for the undrained form.
-    with pytest.raises(PipeEmbedmentError, match="not established"):
+    with pytest.raises(PipeEmbedmentError, match="method limit"):
         touchdown_embedment(
             **{**SOFT_CLAY, "submerged_weight_kn_per_m": 4.0},
             bending_stiffness_knm2=30000.0, lay_tension_kn=170.0)

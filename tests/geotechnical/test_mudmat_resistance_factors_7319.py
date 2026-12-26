@@ -45,12 +45,14 @@ def test_case_factored_utilisations_and_status():
     case["resistance_factors"] = FACTORS
     out = evaluate_case(case)
     assert out["bearing_utilisation"] == plain["bearing_utilisation"]
-    assert out["bearing_utilisation_factored"] == pytest.approx(2.0 * plain["bearing_utilisation"])
-    assert out["sliding_utilisation_factored"] == pytest.approx(1.5 * plain["sliding_utilisation"])
+    # Envelope convention: 2 x 800 / V_ult(H = 1.5 x 120 = 180 kN). x = 1.8,
+    # F = 1.26456, i_c = 0.5 - 0.5 sqrt(1 - 180/300) = 0.18377, s_c = 0.0098457
+    # x (1 - 2 i_c) x 0.6 = 0.0037362, K_c = 0.81996, q_u = 1.26456 x 27.95 x
+    # 0.81996 = 28.981 kPa, V_ult = 60 x 28.981 = 1738.87 kN: 1600/1738.87 = 0.92014.
+    assert out["bearing_utilisation_factored"] == pytest.approx(0.92014, abs=5e-5)
     # 120 kN against A su = 60 x 5 = 300 kN: 0.4 unfactored, 0.6 factored.
     assert out["sliding_utilisation_factored"] == pytest.approx(0.6)
-    worst = max(out["bearing_utilisation_factored"], out["sliding_utilisation_factored"])
-    assert out["status_factored"] == ("pass" if worst <= 1.0 else "fail")
+    assert out["status_factored"] == "pass"
     assert out["resistance_factor_source"] == FACTORS["source"]
 
 
@@ -70,5 +72,6 @@ def test_overturned_case_factored_status_fails():
     {"bearing": True, "sliding": 1.5, "source": "x"},
 ])
 def test_invalid_factors_are_refused(bad):
-    with pytest.raises(ValueError):
+    # TypeError for a value that is not a real number (digitalmodel.common.validate).
+    with pytest.raises((TypeError, ValueError)):
         vh_envelope(BASE, SOIL, n_points=2, resistance_factors=bad)

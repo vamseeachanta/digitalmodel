@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "cfeba11d66b76c2d957700eaa6dc83bb4c649726fbfd7810733d67626841a8c9",
+    "changes.json": "402de129c9ec9e9c87c63d6aac9388b704a7a4b1d04c0aba09f8a7410ec45ec0",
+    "index.html": "639ceac01aea4bc461f2b8c9ef9d5d706b59dfea23e78c29c9781d7e57b00548",
+    "results.json": "4de254c1a9a07f93febf2b7ca2399eda87f3cbf43d71685c4ecf77ded0f241ab"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_cross_sections_module_report.py": "0d107d128b2b1b8b89e5b2d6346e725a617a54b3b3e7e15d55bab2e702b061ce",
+    "src/digitalmodel/subsea/cross_sections/__init__.py": "672637bc64c707cd040f80b5663cacb36cf2fa315ebe8a0c5d2f766438965408",
+    "src/digitalmodel/subsea/cross_sections/calculations.py": "bfaf9264222588bdf0daf149684e78c3e35ef822b37cefe26065dc3a96a0cbed",
+    "src/digitalmodel/subsea/cross_sections/io.py": "6dfa6c1b9e16195c4f379d5907a6c1d9e4e4d9f49281b55e4461d936961e262b",
+    "src/digitalmodel/subsea/cross_sections/reporting.py": "a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e",
+    "src/digitalmodel/subsea/cross_sections/schema.py": "e5a248195e79ff2d86acfa4813bb21eebb32dfe20ef3a379ad17f8f87a516b87",
+    "src/digitalmodel/subsea/cross_sections/validation.py": "ad1721319e48d881ae055bdced49ce7aa91d9fd66fc8084b022e0c5c32b9cc77",
+    "tests/reporting/test_cross_sections_module_report.py": "e71fd8d27ee10542bdfbd2e19b7a559e27aef3248c1a881bbd17c5e9d7339685",
+    "tests/subsea/cross_sections/test_schema_review_7866.py": "e7518a283dc988e3253155b85b5d9106c153c383439eb118165538275f62dbbd"
+  }
+}

@@ -6,6 +6,8 @@ Comparator: the held Orcina A02 Steep S and Pliant S model files,
 ``08_buoys.yml`` (6D buoy "Arch") and ``07_lines.yml`` (the Arch end of
 "Umb upper" and "Umb lower"), OrcaFlex SI units (m, te). Net buoyancy is a
 hand value: 147 m^3 x 1025 kg/m^3 - 99 te = 150,675 - 99,000 = 51,675 kg.
+The initial attitude (2.78721094375088, -1.7634032629383, 10 deg) is read
+from ``InitialAttitude`` of the same "Arch" rows.
 """
 
 import json
@@ -47,6 +49,7 @@ def _expected(folder, line_name, line_end):
         "mass_kg": buoy["Mass"] * 1000.0,
         "volume_m3": float(buoy["Volume"]),
         "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
         "line_end": line_end,
         "position_on_buoy_m": [float(v) for v in end[1:4]],
     }
@@ -64,7 +67,9 @@ def test_arch_buoy_matches_the_source_models(catalogue):
     for config_id, (folder, line_name, line_end) in ARCH_ENDS.items():
         arch = configs[config_id]["arch_buoy"]
         expected = _expected(folder, line_name, line_end)
-        assert arch.keys() == expected.keys(), config_id
+        # hydrodynamics, tethers and bridles: test_umbilical_arch_moorings_7296.py
+        moorings = {"hydrodynamics", "tether_line_type", "tethers", "bridles"}
+        assert arch.keys() - moorings == expected.keys(), config_id
         for key, value in expected.items():
             assert arch[key] == pytest.approx(value, rel=1e-12, abs=1e-12) if not isinstance(
                 value, str) else arch[key] == value, (config_id, key)
@@ -87,7 +92,7 @@ def test_case_spec_carries_arch_and_net_buoyancy():
     arch = spec["structure"]["arch_buoy"]
     assert arch["displaced_mass_kg"] == pytest.approx(150_675.0, rel=1e-12)
     assert arch["net_buoyancy_kg"] == pytest.approx(51_675.0, rel=1e-12)
-    assert "tethers" in arch["note"]
+    assert "breaking load" in arch["note"]
     assert "arch_buoy" not in uc.base_case_spec("a04-umb", DIRECTORY)["structure"]
 
 

@@ -181,3 +181,15 @@ def test_worked_matrix_case_count(oc4):
     assert case["environment"]["waves"]["heading_deg"] == 45.0
     assert case["soil"]["status"] == "not established"
     assert case["geometry"]["supports"]["reaction_joints"] == [61, 62, 63, 64]
+
+
+def test_changelog_does_not_call_frame_mass_steel(oc4):
+    """The frame mass includes PropSet 5 (grouted connection, 3339.12 kg/m3), so it is not steel."""
+    from pathlib import Path
+
+    fragment = (Path(__file__).resolve().parents[2] / "changelog.d"
+                / "7306-oc4-jacket-frame.md").read_text(encoding="utf-8")
+    grout = [s for s in oc4["cross_sections"] if s["density_kg_m3"] != 7850.0]
+    assert [s["id"] for s in grout] == [5]
+    assert "steel mass" not in fragment.replace("not a steel mass", "")
+    assert "grouted connection" in fragment

@@ -13,10 +13,28 @@ because the value depends on the code and on whether the condition is
 operating, extreme or damaged. The loads are taken as the solver computed
 them; this summary applies no load or resistance factor of its own.
 
-Not established here: tension piles (a negative load is refused, because
-``pile_capacity`` gives compression capacity with end bearing, which a tension
-pile does not have), lateral pile response, group effects and cyclic
-degradation of capacity.
+Tension piles: ``summarise_pile_tension_fos`` gives FOS = tension capacity /
+tension load, both in kN. The tension capacity is one of:
+
+- a caller value in kN;
+- a ``PileCapacityResult`` (``geotechnical.pile_capacity``) or an
+  ``AxialCapacityResult`` (``geotechnical.piles.axial_capacity``), of which
+  only the shaft friction Qf is taken, with no end bearing. API RP 2A-WSD
+  21st ed. Sec. 6.4.1 states that the pullout capacity should not exceed Qf,
+  so the value is the upper bound of that clause. This is the rule of the
+  tension cases of ``geotechnical.pile_axial_cases`` (#7316);
+- a tension case result of ``geotechnical.pile_axial_cases.evaluate_case``
+  (``load_direction`` "tension"); a compression case result is refused.
+
+For the two capacity results the unit shaft friction is the compression value,
+and the submerged pile and plug weight are not added; both are listed in the
+row's ``not_established``, with the API RP 2GEO (2011) clause locator of the
+pullout limit, which is not established. ``summarise_pile_fos`` still refuses
+a negative load.
+
+Not established here: a reduction of unit shaft friction in tension, the pile
+and plug weight in the pullout capacity, lateral pile response, group effects
+and cyclic degradation of capacity.
 
 Accepted input: loads as a mapping of pile id to load [kN] or a sequence of
 (id, load) pairs; capacities as a mapping of the same ids to a
@@ -33,7 +51,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from digitalmodel.common._screening import require_positive
+from digitalmodel.geotechnical.pile_axial_cases import TENSION_GAPS, TENSION_SOURCE
 from digitalmodel.geotechnical.pile_capacity import PileCapacityResult
+from digitalmodel.geotechnical.piles import AxialCapacityResult
 
 
 @dataclass(frozen=True)
@@ -43,6 +63,7 @@ class PileFOSRow:
     capacity_kn: float  # axial compression capacity
     capacity_basis: str  # the PileCapacityResult standard, or "caller value [kN]"
     fos: float  # capacity_kn / axial_load_kn
+    not_established: tuple[str, ...] = ()  # gaps of a derived tension capacity
 
 
 @dataclass(frozen=True)
@@ -59,6 +80,7 @@ class PileFOSSummary:
     margin: float  # governing_fos - required_fos; negative when below
     status: str  # "meets_required" or "below_required"
     note: str
+    loading: str = "compression"  # or "tension"
 
 
 def _loads(loads: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[tuple[str, float]]:
@@ -108,6 +130,57 @@ def summarise_pile_fos(
     required_fos: finite and above zero; FOS == required passes.
     required_fos_source: non-empty text naming where the value comes from.
     """
+    return _summarise(loads, capacities, _capacity, "compression",
+                      required_fos=required_fos, required_fos_source=required_fos_source)
+
+
+def _tension_capacity(pile_id: str, value: object) -> tuple[float, str, tuple[str, ...]]:
+    if isinstance(value, (PileCapacityResult, AxialCapacityResult)):
+        # API RP 2A-WSD 21st ed. Sec. 6.4.1: pullout capacity not above Qf.
+        # The end bearing of the compression result is discarded.
+        qf = require_positive(f"shaft friction of {pile_id}", value.skin_friction_kn)
+        return (qf, f"shaft friction Qf of {value.standard}, no end bearing; {TENSION_SOURCE}",
+                TENSION_GAPS)
+    if isinstance(value, Mapping) and "load_direction" in value:
+        if value["load_direction"] != "tension":
+            raise ValueError(
+                f"tension capacity of {pile_id}: the pile_axial_cases result is a "
+                f"{value['load_direction']!r} case; evaluate a static_axial_tension case"
+            )
+        if value.get("end_bearing_kn", 0.0) != 0.0:
+            raise ValueError(f"tension capacity of {pile_id} carries end bearing")
+        cap = require_positive(f"tension capacity of {pile_id}", value.get("total_capacity_kn"))
+        sources = value.get("sources") or [TENSION_SOURCE]
+        return (cap, f"pile_axial_cases tension case {value.get('case_id')!r}; "
+                + "; ".join(str(x) for x in sources),
+                tuple(value.get("not_established") or TENSION_GAPS))
+    return (require_positive(f"tension capacity of {pile_id}", value),
+            "caller tension capacity [kN]", ())
+
+
+def summarise_pile_tension_fos(
+    loads: Mapping[str, object] | Iterable[tuple[str, object]],
+    capacities: Mapping[str, object],
+    *,
+    required_fos: float,
+    required_fos_source: str,
+) -> PileFOSSummary:
+    """Tension pile FOS, governing pile and piles below the required FOS.
+
+    loads: pile id to axial tension load [kN] as a positive magnitude.
+    capacities: pile id to tension capacity [kN], to a ``PileCapacityResult`` or
+        ``AxialCapacityResult`` (shaft friction Qf only, no end bearing), or to
+        a tension case result of ``pile_axial_cases.evaluate_case``.
+    required_fos: finite and above zero; FOS == required passes. It may differ
+        from the compression value; no default is applied.
+    required_fos_source: non-empty text naming where the value comes from.
+    """
+    return _summarise(loads, capacities, _tension_capacity, "tension",
+                      required_fos=required_fos, required_fos_source=required_fos_source)
+
+
+def _summarise(loads, capacities, capacity, loading: str, *, required_fos: float,
+               required_fos_source: str) -> PileFOSSummary:
     req = require_positive("required_fos", required_fos)
     if not isinstance(required_fos_source, str) or not required_fos_source.strip():
         raise ValueError("required_fos_source must name the code, clause and load case")
@@ -124,11 +197,11 @@ def summarise_pile_fos(
         )
     rows = []
     for pile_id, load in pairs:
-        cap, basis = _capacity(pile_id, capacities[pile_id])
+        cap, basis, *gaps = capacity(pile_id, capacities[pile_id])
         fos = cap / load
         if fos != fos or fos == float("inf"):
             raise ValueError(f"FOS of {pile_id} is outside the float range")
-        rows.append(PileFOSRow(pile_id, load, cap, basis, fos))
+        rows.append(PileFOSRow(pile_id, load, cap, basis, fos, tuple(gaps[0]) if gaps else ()))
 
     low = min(r.fos for r in rows)
     governing = tuple(r.pile_id for r in rows if r.fos == low)
@@ -139,14 +212,15 @@ def summarise_pile_fos(
     )
     fails = low < req
     tie = f" (tied with {', '.join(governing[1:])})" if len(governing) > 1 else ""
+    piles = "piles" if loading == "compression" else "piles in tension"
     if fails:
         note = (
-            f"{len(below)} of {len(rows)} piles are below FOS {req:g}; "
+            f"{len(below)} of {len(rows)} {piles} are below FOS {req:g}; "
             f"pile {governing[0]}{tie} governs at FOS {low:.4g} < {req:g}."
         )
     else:
         note = (
-            f"All {len(rows)} piles meet FOS {req:g}; "
+            f"All {len(rows)} {piles} meet FOS {req:g}; "
             f"pile {governing[0]}{tie} governs at FOS {low:.4g} >= {req:g}."
         )
     return PileFOSSummary(
@@ -162,4 +236,5 @@ def summarise_pile_fos(
         margin=low - req,
         status="below_required" if fails else "meets_required",
         note=note,
+        loading=loading,
     )

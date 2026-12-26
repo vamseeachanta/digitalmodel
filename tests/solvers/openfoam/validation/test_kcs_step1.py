@@ -21,7 +21,7 @@ def reference():
     return next(row for row in data["reference_rows"] if row["id"] == ROW_ID)
 
 
-def test_reference_preserves_values_and_exposes_unverified_source_units():
+def test_reference_preserves_values_and_records_the_source_readback():
     row = reference()
     series = row["series"]
     assert [p["ct"] for p in series["points"]] == [
@@ -30,9 +30,9 @@ def test_reference_preserves_values_and_exposes_unverified_source_units():
     assert series["published_data_file"] == "vary_Fr_2-1.xls"
     assert series["source_document"] == "Tokyo 2015 workshop, Case 2.1 instructions"
     assert series["source_url"].endswith("/Case_2.1/Case_2-1.html")
-    assert series["readback"]["status"] == "pending"
-    assert series["readback"]["sheet_name"] is None
-    assert series["units_status"] == "inherited_unverified"
+    assert series["readback"]["status"] == "verified"
+    assert series["readback"]["sheet_name"] == "Sheet1"
+    assert series["units_status"] == "verified"
     assert series["units"] == {"froude": "1", "ct": "1", "sinkage_cm": "cm", "trim_deg": "deg"}
     assert set(series["page_locators"]) == {"ct", "sinkage_cm", "trim_deg"}
     assert "no licence statement was found" in series["licence_note"].lower()
@@ -217,7 +217,7 @@ def test_each_missing_prerequisite_refuses_medium_and_fine(tmp_path, missing):
             qa.require_run_admission(mesh, ref, policy, history, meta)
 
 
-def test_committed_pending_reference_refuses_run_admission(tmp_path):
+def test_committed_reference_refuses_coarse_evidence_bound_to_another_reference(tmp_path):
     from digitalmodel.solvers.openfoam.validation import kcs_step1 as qa
 
     _, policy, history, meta = admission_inputs(tmp_path)
@@ -346,7 +346,7 @@ def test_triplet_requires_observed_systematic_mesh_family(tmp_path, problem):
         qa.compare_triplet(paths, metas, row, policy)
 
 
-def test_cli_reads_actual_files_and_never_releases_pending_reference(tmp_path):
+def test_cli_reads_actual_files_and_refuses_unbound_coarse_evidence(tmp_path):
     import os
     import subprocess
     import sys

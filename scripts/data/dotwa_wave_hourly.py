@@ -8,10 +8,13 @@ The yearly delayed-mode files are public on the AODN/IMOS bucket, for example::
 WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/ROTTNEST-ISLAND-02/
 
 Rules: a sample is used only when its ``WAVE_quality_control`` flag is 1
-(good) and WSSH and WPPE are present; times are floored to the UTC hour and
-the first good sample of each hour is kept (the buoy reports every 30 or
-60 minutes). Hours from ``--start`` to ``--end`` without a good sample are
-written with empty values, so the record keeps its gaps.
+(good), WSSH and WPPE are present and WPPE is above zero; times are floored
+to the UTC hour and the first good sample of each hour is kept (the buoy
+reports every 30 or 60 minutes). A zero peak period is not a measured period:
+the Cape Naturaliste 02 files carry WPPE 0.0 with flag 1, so the sample is
+skipped and counted in the printed summary. Hours from ``--start`` to
+``--end`` without a good sample are written with empty values, so the record
+keeps its gaps.
 
 Usage::
 
@@ -44,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     start = datetime.strptime(args.start, FORMAT).replace(tzinfo=timezone.utc)
     end = datetime.strptime(args.end, FORMAT).replace(tzinfo=timezone.utc)
     hourly: dict[datetime, tuple[float, float]] = {}
+    zero_period = 0
     for path in sorted(args.files):
         with netCDF4.Dataset(path) as ds:
             days = np.asarray(ds["TIME"][:], dtype=float)
@@ -52,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
             flag = np.ma.filled(ds["WAVE_quality_control"][:], -127)
         for d, h, t, f in zip(days, hs, tp, flag):
             if f != 1 or not (np.isfinite(h) and np.isfinite(t)):
+                continue
+            if t <= 0.0:
+                zero_period += 1
                 continue
             moment = EPOCH + timedelta(days=float(d))
             hour = moment.replace(minute=0, second=0, microsecond=0)
@@ -68,7 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         moment += timedelta(hours=1)
     # Plain text, so the repository's identifier scan can read it.
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"{args.out}: {len(lines) - 1} hours, {len(hourly)} with a good Hs/Tp pair")
+    print(f"{args.out}: {len(lines) - 1} hours, {len(hourly)} with a good Hs/Tp pair, "
+          f"{zero_period} zero-period samples skipped")
     return 0
 
 
