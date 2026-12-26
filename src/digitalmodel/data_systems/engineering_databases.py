@@ -31,6 +31,7 @@ DATABASES = frozenset(
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients",
+        "slwr_design_bases",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -39,6 +40,8 @@ DATABASES = frozenset(
 # Basis: docs/plans/engineering-databases-plan-lite.md, Numerical validation basis;
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
+# ITTC 7.5-02-01-03 (2011) tables held in data/seawater_properties (#7314).
+SEAWATER_TABLES = ("Table 3", "Table 4")
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
 # M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
@@ -139,7 +142,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "lateral_buckling":
         pass  # Each value is a positive mode coefficient; the schema enforces it.
     elif database == "free_span":
-        pass  # Each value is a table entry of at least 1.0; the schema enforces it.
+        pass  # eta in (0, 1], other factors at least 1.0, span_type on gamma_f only: schema.
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
@@ -201,6 +204,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_field_installation(row)
     elif database == "scr_touchdown_soil":
         _check_scr_touchdown_soil(row)
+    elif database == "slwr_design_bases":
+        _check_slwr_design_basis(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -211,13 +216,14 @@ def _half_last_digit(value: float, significant: int) -> float:
 
 
 def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
-    """ITTC 7.5-02-01-03 (2011) Table 3: nu = mu / rho to the printed rounding.
+    """ITTC 7.5-02-01-03 (2011) Tables 3 and 4: nu = mu / rho to the printed rounding.
 
-    Table 3 prints mu to 1e-6 Pa s and nu to five significant figures, so
+    Both tables print mu to 1e-6 Pa s and nu to five significant figures, so
     |nu rho - mu| may reach 0.5e-6 Pa s plus half a last digit of nu times rho.
     """
-    if citation["table"] != "Table 3":
-        raise CatalogueValidationError("seawater properties citation table must be Table 3")
+    if citation["table"] not in SEAWATER_TABLES:
+        raise CatalogueValidationError(
+            "seawater properties citation table must be Table 3 or Table 4")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
@@ -469,6 +475,22 @@ PSF_PA = 4.4482216152605 / 0.09290304
 # rounding of three printed numbers (rough: 7.74 - 1.22 x 1.75 = 5.605 against
 # 5.60). 0.01 bounds that; it is a transcription check, not a design tolerance.
 PRINTED_COEFFICIENT_ABS_TOL = 0.01
+
+
+def _check_slwr_design_basis(row: dict[str, Any]) -> None:
+    """Checks for a published SLWR design-basis row (#7290).
+
+    Every ID is less than its OD (pipe and buoys), and each studied range is
+    given low to high. Values are held as printed; a printed value the row
+    cannot confirm is ``null`` with a ``gaps`` entry, not corrected.
+    """
+    parts = [row["pipe"], *(row["buoys"] or [])]
+    if any(part["id_m"] >= part["od_m"] for part in parts):
+        raise CatalogueValidationError("ID must be less than OD")
+    for key in ("current_speed_range_m_s", "current_direction_range_deg"):
+        low, high = row[key]
+        if low > high:
+            raise CatalogueValidationError(f"{key} range must be given low to high")
 
 
 def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
@@ -726,24 +748,44 @@ def load_f110_friction_bounds(
 
 
 def load_seawater_properties(
-    directory: str | Path, *, allow_synthetic: bool = False
+    directory: str | Path, *, allow_synthetic: bool = False, table: str = "Table 3"
 ) -> list[dict[str, Any]]:
-    """Load the standard seawater catalogue, ITTC 7.5-02-01-03 (2011) Table 3 (#7314).
+    """Load the rows of one table of the seawater catalogue, ITTC 7.5-02-01-03 (2011) (#7314).
 
-    Rows run from the coldest to the warmest temperature at one salinity;
-    temperature must increase strictly, and density, dynamic and kinematic
-    viscosity must fall from row to row, as in the table (1 to 30 degC).
+    ``table`` is ``"Table 3"`` (the default: standard salinity, 1 to 30 degC)
+    or ``"Table 4"`` (15 degC, absolute salinity 10 to 40 g/kg). Table 3 rows
+    run from the coldest to the warmest temperature at one salinity; density,
+    dynamic and kinematic viscosity must fall from row to row. Table 4 rows
+    run from the lowest to the highest salinity at one temperature; density,
+    dynamic and kinematic viscosity must rise and vapour pressure must fall,
+    as in the printed table.
     """
-    rows = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
-    temperatures = [row["temperature_c"] for row in rows]
-    if any(b <= a for a, b in zip(temperatures, temperatures[1:])):
-        raise CatalogueValidationError("temperature_c must increase from row to row")
+    if table not in SEAWATER_TABLES:
+        raise ValueError(f"table must be Table 3 or Table 4, not {table!r}")
+    every = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
+    rows = [row for row in every if row["citation"]["table"] == table]
+    if not rows:
+        raise CatalogueValidationError(f"the catalogue holds no {table} rows")
+    axis, fixed, label = (
+        ("temperature_c", "absolute_salinity_g_kg", "one absolute salinity")
+        if table == "Table 3"
+        else ("absolute_salinity_g_kg", "temperature_c", "one temperature")
+    )
+    steps = [row[axis] for row in rows]
+    if any(b <= a for a, b in zip(steps, steps[1:])):
+        raise CatalogueValidationError(f"{axis} must increase from row to row")
+    rising = table == "Table 4"
     for key in ("density_kg_m3", "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s"):
         values = [row[key] for row in rows]
-        if any(b >= a for a, b in zip(values, values[1:])):
-            raise CatalogueValidationError(f"{key} must fall as temperature rises")
-    if len({row["absolute_salinity_g_kg"] for row in rows}) != 1:
-        raise CatalogueValidationError("Table 3 rows share one absolute salinity")
+        if any((b <= a) if rising else (b >= a) for a, b in zip(values, values[1:])):
+            trend = "rise as salinity rises" if rising else "fall as temperature rises"
+            raise CatalogueValidationError(f"{key} must {trend}")
+    if rising:
+        pressures = [row["vapour_pressure_mpa"] for row in rows]
+        if any(b >= a for a, b in zip(pressures, pressures[1:])):
+            raise CatalogueValidationError("vapour_pressure_mpa must fall as salinity rises")
+    if len({row[fixed] for row in rows}) != 1:
+        raise CatalogueValidationError(f"{table} rows share {label}")
     return rows
 
 
@@ -866,6 +908,20 @@ def load_scr_design_bases(
     reads cited parametric ranges from them.
     """
     return load_database("scr_design_bases", directory, allow_synthetic=allow_synthetic)
+
+
+def load_slwr_design_bases(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load published steel lazy-wave riser design bases (#7290).
+
+    Each row holds one published SLWR configuration as printed: host, water
+    depth, hang-off angle, line length, pipe, buoys, flex joint and the
+    current ranges studied, with ``gaps`` naming what the source does not
+    establish. ``_check_slwr_design_basis`` gives the checks applied. The rows
+    are not full model inputs.
+    """
+    return load_database("slwr_design_bases", directory, allow_synthetic=allow_synthetic)
 
 
 def load_scr_touchdown_soil(

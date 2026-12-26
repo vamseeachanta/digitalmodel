@@ -90,6 +90,41 @@ def assert_hand_values(data):
     assert data["f1_one_sided_warning_count"] >= 2
     assert data["balanced_warnings"] == []
     assert data["balanced_zero_load_residual_N"] <= 1e-3
+    assert_calm_hand_values(data["calm_buoy_fatigue"])
+
+
+def assert_calm_hand_values(calm):
+    """H6: Miner damage of a constant-amplitude history, worked by hand.
+
+    Ten full cycles of 200 kN (L1) and 100 kN (L2) in 100 s, 84 mm studless
+    chain, N = 6.0e10 S**-3 (curve intercept and slope as held in
+    mooring_fatigue.curves), two-bar area 2 pi d**2 / 4, the history repeated
+    for 20 years of 365.25 days.
+    """
+    area = 2.0 * math.pi * 84.0**2 / 4.0
+    assert calm["nominal_area_mm2"] == pytest.approx(area, rel=1e-12)
+    design_life_s = 20.0 * 365.25 * 24.0 * 3600.0
+    for line, range_kN in (("L1", 200.0), ("L2", 100.0)):
+        stress = range_kN * 1000.0 / area
+        damage = 10.0 / (6.0e10 * stress**-3) * design_life_s / 100.0
+        row = calm["lines"][line]
+        assert row["stress_range_MPa"] == pytest.approx(stress, rel=1e-12)
+        assert row["damage"] == pytest.approx(damage, rel=1e-9)
+        assert row["fatigue_life_years"] == pytest.approx(20.0 / damage, rel=1e-9)
+        assert row["inspection_interval_years"] == pytest.approx(20.0 / damage / 3.0, rel=1e-9)
+        assert row["design_life_exceeded"] is (damage > 1.0)
+    # m = 3: halving the range divides the damage by 8.
+    assert calm["lines"]["L1"]["damage"] / calm["lines"]["L2"]["damage"] == pytest.approx(8.0, rel=1e-9)
+    # F3 to F5 (fixed by #8289): each probe is refused, none returns a number.
+    assert calm["refusals"] == {
+        "history_damage_negative_area": "ValueError",
+        "history_damage_nan_area": "ValueError",
+        "history_damage_unpaired_counts": "ValueError",
+        "miner_nan_cycles": "ValueError",
+        "miner_negative_cycles": "ValueError",
+        "sn_curve_nan_range": "ValueError",
+        "legacy_unsourced_curve": "ValueError",
+    }
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -134,5 +169,22 @@ def test_rendered_hand_steps_match_independent_values():
         f"X0 = {x0:.3f} m",
         f"d = {d:.3f} m",
         f"d = {d3:.3f} m",
+        "A = 2π × 84² / 4 = 11 083.539 mm²",
     ):
         assert text in section, text
+
+
+def test_regenerated_wrong_calm_damage_fails_hand_checks(tmp_path, monkeypatch):
+    module = builder()
+    original = module.calculate
+
+    def wrong(scratch):
+        data = copy.deepcopy(original(scratch))
+        data["calm_buoy_fatigue"]["lines"]["L1"]["damage"] *= 1.01
+        return data
+
+    monkeypatch.setattr(module, "calculate", wrong)
+    module.build(tmp_path / "scratch", tmp_path / "out")
+    with pytest.raises(AssertionError):
+        assert_calm_hand_values(
+            json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8"))["calm_buoy_fatigue"])

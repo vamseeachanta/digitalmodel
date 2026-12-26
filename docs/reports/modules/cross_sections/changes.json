@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: public API inventory, a three-layer bonded section worked by hand (area, dry mass, axial rigidity EA and equivalent modulus), the five bundled fixtures validated. The schema now refuses a wall thicker than the radius (F1: OD 10 mm with a 6 mm wall had a -2 mm bore and was reported valid), two dimensions in different units (F2: 100 mm + 2 x 0.01 m was added as 100.02 mm) and a boolean value (F3: True was read as 1.0).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
