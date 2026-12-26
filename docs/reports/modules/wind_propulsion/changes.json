@@ -8,5 +8,15 @@
     "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind; both now carry the side of the wind angle (positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg), and so do the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "performance worked by hand on synthetic inputs: speed estimate against a caller resistance curve [H7], route saving with a beam and a head wind bin [H8], and the Circ.896 para 2.3.1 available effective power on three cells [H9]; the Appendix 2 wind matrix run is reported as computed. Fix F5: NaN and infinite inputs passed WindBin, HullResistance, route_saving hours and SFOC, and available_effective_power (which also divided by eta_D = 0); each now raises ValueError.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Source re-read in the IMO-hosted copy of MEPC.1/Circ.896 (SHA-256 recorded): the Appendix 2 Table 1 CSV matches the circular in all 1872 cells (independent parse, record bound to the CSV by SHA-256); F2 is settled: para 2.4.4.2 leaves the operational domain to the validated operations manual and does not state apparent or true wind, so the apparent-wind stowage limit is the module's own basis; the open top bin centre is recorded as to verify, with no effect on the matrix result. F3 stays open for the ITTC clauses. No computed value changes.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

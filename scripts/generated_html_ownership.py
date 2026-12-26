@@ -177,6 +177,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_pump_down_module_report.py": (
+        "renders the pump-down conveyance analysis under "
+        "docs/reports/modules/pump_down, not docs/api; "
+        "tests/reporting/test_pump_down_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_control_systems_module_report.py": (
         "renders the subsea control-systems analysis under "
         "docs/reports/modules/control_systems, not docs/api; "
@@ -242,6 +248,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the corrosion_allowance analysis under docs/reports/modules/corrosion_allowance, "
         "not docs/api; tests/reporting/test_corrosion_allowance_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_cross_sections_module_report.py": (
+        "renders the subsea cross-sections analysis under "
+        "docs/reports/modules/cross_sections, not docs/api; "
+        "tests/reporting/test_cross_sections_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_hull_wastage_screen_module_report.py": (
         "renders the hull_wastage_screen analysis under docs/reports/modules/hull_wastage_screen, "
@@ -317,6 +329,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_wind_energy_module_report.py": (
+        "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "
+        "not docs/api; tests/reporting/test_wind_energy_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_aqwa_module_report.py": (
         "renders the AQWA analysis under docs/reports/modules/aqwa, "
