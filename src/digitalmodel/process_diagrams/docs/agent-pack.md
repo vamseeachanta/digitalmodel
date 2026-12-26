@@ -210,7 +210,7 @@ Read coverage: all five package Python files, all four files of `tests/process_d
 | Test file | Collected cases | BASE result | AFTER result | Assertion coverage |
 | --- | --- | --- | --- | --- |
 | `tests/process_diagrams/test_geometry.py` | 14 | 14 PASS | 14 PASS | Paths, hops, run lengths and number formatting. [tests/process_diagrams/test_geometry.py:L21-L70] |
-| `tests/process_diagrams/test_sheet.py` | 30 | 30 PASS | 30 PASS | Scaffold, lint, annotations and selected symbols; recounted at F4 (#8197), which added 4 duplicate-lint tests to the 26. [tests/process_diagrams/test_sheet.py:L31-L190] |
+| `tests/process_diagrams/test_sheet.py` | 33 | 33 PASS | 33 PASS | Scaffold, lint, annotations, selected symbols and the pack's own lint statements; recounted at F4 (#8197), which added 4 duplicate-lint tests and 3 pack checks to the 26. [tests/process_diagrams/test_sheet.py:L31-L231] |
 | `tests/process_diagrams/test_tags.py` | 27 | 27 PASS | 27 PASS | Tag grammar, safety flags, loop grouping and line identifiers. [tests/process_diagrams/test_tags.py:L15-L112] |
 
 The test command form is `PYTHONPATH=src uv run --no-sources python -m pytest tests/process_diagrams -q -rA -p no:cacheprovider --basetemp=<scratch>`; no addopts override, solver selection or test exclusion was used. BASE ran on the code revision in the header; AFTER ran on its uncommitted documentation changes, before the runner creates the commit. No module test was skipped or NOT_RUN. These counts are observed execution records, not the earlier inventory estimate.
