@@ -144,7 +144,7 @@ def test_zero_length_elements_are_refused():
 
 
 def test_ill_conditioning_message_gives_the_largest_accepted_mesh():
-    # Uniform k: kappa <= 1e11 when n <= beta L (4e11)^(1/4) = 2 x 795.06 = 1590.1
+    # Uniform k: kappa <= 1e11 when n <= beta L (4e11)^(1/4) = 2 x 795.27 = 1590.54
     # at beta L = 2.0; kappa at 1590 is 1 / (4 (2 / 1590)^4) = 9.986e10.
     with pytest.raises(ValueError, match=r"use n_elements <= 1590$"):
         solve_lateral_pile(2.0 / BETA, EI, K, n_elements=MAX_ELEMENTS, head_shear=H)
@@ -237,7 +237,7 @@ def test_refinement_corrects_the_free_length_false_pass(start):
 @pytest.mark.parametrize("length, k, n", [
     (*_free_length(0.93, MAX_ELEMENTS), MAX_ELEMENTS),  # was +2.17 % and accepted
     (12.0 / BETA, np.where(np.linspace(0.0, 1.0, 1001) >= 0.5, K, 0.0), 1000),  # was refused
-    # 1.5 m x 40 mm steel pile, EI 1.11e10, 40 m free + 5 m in clay k = 5e6: was +0.64 %.
+    # Synthetic example, EI = 1.11e10 N m², 40 m free + 5 m in clay with k = 5e6 N/m².
     (45.0, np.where(np.linspace(0.0, 45.0, MAX_ELEMENTS + 1) >= 40.0, 5.0e6, 0.0), MAX_ELEMENTS),
 ])
 def test_refined_free_length_piles_match_the_exact_discrete_model(length, k, n):
@@ -252,7 +252,7 @@ def test_refined_free_length_piles_match_the_exact_discrete_model(length, k, n):
 
 
 def test_refinement_refuses_what_it_cannot_refine():
-    # Soil on the bottom 0.5 % at n = 2000: the float solve is 95 % off and the
+    # Soil on the bottom 0.5 % at n = 2000: the float error depends on BLAS and the
     # corrections do not converge, so the result is refused.
     length, k = _free_length(0.995, MAX_ELEMENTS)
     z, spring, load = _model(length, k, MAX_ELEMENTS, shear=H)
@@ -268,8 +268,7 @@ def test_refinement_refuses_what_it_cannot_refine():
 
 
 def test_refinement_accepts_an_exact_start():
-    # Corrections of an exact start are round-off noise (here 2.1e-16 to 1.1e-16,
-    # each at least 0.8 times the one before), so they never halve.
+    # Corrections of an exact start are round-off noise and need not halve.
     length, k = _free_length(0.95, MAX_ELEMENTS)
     z, spring, load = _model(length, k, MAX_ELEMENTS, shear=H)
     exact = _exact(z, EI, spring, load)
@@ -315,3 +314,85 @@ def test_long_linear_pile_head_moment_at_max_elements():
     out = solve_lateral_pile(10.0 * T, EI, k, n_elements=n, head_moment=-M)
     assert out["deflection"][0] * EI / (M * T**2) == pytest.approx(1.61940, rel=1e-4)
     assert out["rotation"][0] * EI / (M * T) == pytest.approx(-1.74677, rel=1e-4)
+
+def test_uniform_limit_and_mesh_hint_are_inclusive():
+    # h = 1 and k = 1 give kappa = EI. The next float is already outside.
+    assert _check(2., KAPPA_MAX, 1., 2, H, 0.)[-1] == KAPPA_MAX
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        _check(2., np.nextafter(KAPPA_MAX, np.inf), 1., 2, H, 0.)
+    with pytest.raises(ValueError, match=r"use n_elements <= 2$"):
+        _check(2., KAPPA_MAX, 1., 3, H, 0.)
+
+
+def test_large_modulus_does_not_bypass_conditioning_limit():
+    # h = 0.001 gives kappa = 1e12 even though 1e11 * k overflows.
+    with pytest.raises(ValueError, match="ill-conditioned"):
+        _check(0.002, 1e300, 1e300, 2, H, 0.)
+
+
+@pytest.mark.parametrize("length, k", [(8., 1e308), (1., [5e-324, 0., 1.])])
+def test_lumped_springs_must_remain_representable(length, k):
+    with pytest.raises(ValueError, match="spring"):
+        _check(length, 1., k, 2, H, 0.)
+
+
+def test_refinement_cannot_accept_spurious_rigid_rotation():
+    # Moment equilibrium about the head requires zero tip reaction. With
+    # supports only at the ends, y = 0.4 - 0.04 z, even for a weak tip.
+    z, spring, _ = _model(10., [1., 0., 1e-40], 2, shear=1.)
+    with pytest.raises(RuntimeError):
+        _refine(z, 1., spring, 1., 0., 0.4 - 0.1 * z, np.full(3, -0.1))
+
+
+@needs_opensees
+def test_weak_tip_is_solved_or_refused():
+    try:
+        out = solve_lateral_pile(10., 1., [1., 0., 1e-40], 2, head_shear=1.)
+    except RuntimeError:
+        return
+    np.testing.assert_allclose(out["deflection"], [0.4, 0.2, 0.], atol=1e-12)
+
+
+def test_refined_moments_at_conditioning_limit():
+    # Section equilibrium gives M(1) = reaction at the tip times unit arm.
+    z, spring, load = _model(2., 1., 2, shear=1., moment=1e-5)
+    exact = _exact(z, KAPPA_MAX, spring, load)
+    _, _, moments = _refine(z, KAPPA_MAX, spring, 1., 1e-5, exact[::2], exact[1::2])
+    np.testing.assert_allclose(moments, [1e-5, 0.5 * exact[4], 0.], atol=1e-12)
+
+
+@pytest.mark.parametrize("scale", [1., 1e-310])
+def test_first_correction_is_relative_to_opensees_start(scale):
+    z, spring, load = _model(2., 1., 2, shear=scale)
+    exact = _exact(z, 1., spring, load)
+    # A 9.5% deficit needs a correction of 0.095/0.905 > 10% of the start.
+    with pytest.raises(RuntimeError):
+        _refine(z, 1., spring, scale, 0., 0.905 * exact[::2], 0.905 * exact[1::2])
+
+
+def test_failed_banded_correction_raises_runtime_error(monkeypatch):
+    def singular(*args, **kwargs):
+        raise np.linalg.LinAlgError("singular matrix")
+
+    monkeypatch.setattr("scipy.linalg.solve_banded", singular)
+    z, spring, _ = _model(2., 1., 2)
+    with pytest.raises(RuntimeError):
+        _refine(z, 1., spring, 0., 0., np.zeros(3), np.zeros(3))
+
+
+def test_subnormal_solution_cannot_certify_refinement():
+    # For h = EI = k = 1, the head flexibility is 20/13. A load of nine
+    # minimum floats gives 180/13 units, rounded to 14 (1.11% high).
+    z, spring, load = _model(2., 1., 2, shear=9 * math.ulp(0.))
+    exact = _exact(z, 1., spring, load)
+    with pytest.raises(RuntimeError):
+        _refine(z, 1., spring, load[0], 0., exact[::2], exact[1::2])
+
+
+def test_first_correction_at_ten_percent_is_allowed():
+    # End springs of unit stiffness, head shear 11. Rigid rotation gives
+    # exact displacements [11, 5.5, 0], exactly 10% above the starting shape.
+    z, spring, _ = _model(2., [2., 0., 2.], 2)
+    v = np.array([10., 5., 0.])
+    result = _refine(z, 1., spring, 11., 0., v, np.full(3, -5.))
+    np.testing.assert_allclose(result[0], [11., 5.5, 0.], atol=1e-12)

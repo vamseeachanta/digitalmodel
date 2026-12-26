@@ -17,22 +17,21 @@ about +Z. A positive ``head_shear`` pushes the head to +Y. A positive
 moment that adds to a positive shear is negative. ``moment[0]`` equals
 ``head_moment``. Nonlinear p-y springs are not in this chain yet.
 
-OpenSees solves the model in float64. Its result is then refined against a
-residual computed from element deformations, with float64 banded corrections
-of the same discrete model, so round-off in an ill-conditioned chain (a free
-length above the mudline, or many elements) does not reach the result. The
-returned deflection, rotation and moment are computed from the refined
-displacements.
+OpenSees solves the model in float64. Banded corrections use the residual
+from element deformations. The refined spring reactions must balance both
+head loads. Integrating them from the free tip gives the bending moments.
 """
 
 from __future__ import annotations
+
+from fractions import Fraction
+from math import isqrt
 
 import numpy as np
 
 from digitalmodel.common.validate import finite, in_range, non_negative_values, positive
 
-# Above about 2000 elements round-off grows as n**4: at beta L = 12 the lateral
-# balance error is 3e-7 at 2000 elements and 3e-4 at 10000.
+# Bound mesh size because the uniform chain's kappa grows as n**4.
 MAX_ELEMENTS = 2000
 # Conditioning of the chain: kappa = EI / (k_mean * h**4), h = length / n_elements,
 # k_mean the length-weighted mean of k. Above KAPPA_MAX the model is refused
@@ -42,18 +41,12 @@ MAX_ELEMENTS = 2000
 # pile) the real condition number is far higher (4.5e15 at kappa 6.1e10 in the
 # second reader's repro), so the solve is refined below.
 KAPPA_MAX = 1e11
-# Iterative refinement of the OpenSees result (Wilkinson): the residual is
-# computed from element deformations (chord rotation removed), which round-off
-# in a near-rigid motion does not swamp, and each correction is a float64 banded
-# solve of the same discrete model. A result is accepted once a correction is at
-# most REFINE_RTOL of the result and at most half the one before it (so the
-# error left is at most about REFINE_RTOL), or at most 64 eps (round-off noise),
-# within REFINE_STEPS steps. A first correction above MAX_CORRECTION of the
-# OpenSees result is refused: OpenSees did not solve the model this module
-# describes to it.
+# As in LAPACK DGBRFS, solve for corrections using the residual. Here the
+# stopping rule uses relative corrections and a separate equilibrium check.
 REFINE_RTOL = 1e-12
 REFINE_STEPS = 30
 MAX_CORRECTION = 0.1
+ROUND_OFF = 64 * np.finfo(float).eps
 
 
 def is_opensees_available() -> bool:
@@ -88,32 +81,36 @@ def _check(length, EI, k, n_elements, head_shear, head_moment):
         raise ValueError("k must be positive at two or more nodes, otherwise the pile is a mechanism")
     shear, moment = finite("head_shear", head_shear), finite("head_moment", head_moment)
     h = length / n
-    tributary = np.full(n + 1, h)
-    tributary[[0, -1]] *= 0.5
-    with np.errstate(all="ignore"):
-        spring = k_nodes * tributary
-        k_mean = np.sum(spring) / length
-        # kappa <= KAPPA_MAX written without a division; an underflowed h**4
-        # (zero-length elements) gives 0 here and is refused.
-        limit = KAPPA_MAX * k_mean * np.float64(h) ** 4
-        if not EI <= limit:
-            # kappa <= KAPPA_MAX  <=>  n <= length * (KAPPA_MAX * k_mean / EI)**0.25.
-            n_max = length * (KAPPA_MAX * k_mean / EI) ** 0.25
-            n_max = int(min(n_max, MAX_ELEMENTS)) if np.isfinite(n_max) else 0
-            while n_max >= 2 and not EI <= KAPPA_MAX * k_mean * np.float64(length / n_max) ** 4:
-                n_max -= 1
-            hint = f"; use n_elements <= {n_max}" if n_max >= 2 else ""
-            raise ValueError(
-                f"model too ill-conditioned to solve: EI / (k_mean h**4) exceeds {KAPPA_MAX:g}{hint}"
-            )
-        kappa = float(EI / (k_mean * np.float64(h) ** 4))
-    return n, length, EI, spring, shear, moment, kappa
+    # The trapezoidal mean is independent of h. Keep the conditioning
+    # comparison exact for the supplied floats, including equality and cases
+    # where KAPPA_MAX * k_mean or h**4 alone would overflow.
+    weights = np.ones(n + 1)
+    weights[[0, -1]] = 0.5
+    peak = k_nodes.max()
+    k_mean = float(peak * np.average(k_nodes / peak, weights=weights))
+    if not h or not k_mean:
+        raise ValueError("ill-conditioned model with zero element length or mean stiffness")
+    factor = Fraction(EI) / (Fraction(k_mean) * Fraction(length)**4)
+    kappa = factor * n**4
+    if kappa > KAPPA_MAX:
+        # Floor the fourth root without rounding down at an integer limit.
+        n_max = isqrt(isqrt(int(Fraction(KAPPA_MAX) / factor)))
+        hint = f"; use n_elements <= {n_max}" if n_max >= 2 else ""
+        raise ValueError(
+            f"model too ill-conditioned to solve: EI / (k_mean h**4) exceeds {KAPPA_MAX:g}{hint}"
+        )
+    with np.errstate(over="ignore", under="ignore"):
+        spring = k_nodes * (h * weights)
+    if not np.isfinite(spring).all() or np.any((k_nodes > 0) & (spring == 0)):
+        raise ValueError("k and length give an unrepresentable node spring")
+    return n, length, EI, spring, shear, moment, float(kappa)
 
 
 def _forces(z, EI, spring, u):
     """Return element end moments (i end, j end) and shears, and the node residual."""
     v, t = u[0::2], u[1::2]
     h = np.diff(z)
+    # OpenSees v3.7.1 LinearCrdTransf2d and ElasticBeam2d basic end forces.
     psi = (v[1:] - v[:-1]) / h  # chord rotation; the rigid part of the motion
     a, b = t[:-1] - psi, t[1:] - psi
     m_i = 2.0 * EI / h * ((a + a) + b)
@@ -143,6 +140,30 @@ def _stiffness_bands(z, EI, spring):
     return bands
 
 
+def _moments(z, spring, shear, moment, v):
+    """Check equilibrium and integrate spring reactions from the free tip."""
+    # A nearly unsupported rigid rotation can give tiny corrections even
+    # with a wrong tip displacement. Take moments about the stiffest spring
+    # so its reaction cannot mask the contribution of a weak second support.
+    pivot = z[np.argmax(spring)]
+    arm = z - pivot
+    reaction = spring * v
+    torque = reaction * arm
+    force_error = abs(reaction.sum() - shear)
+    moment_error = abs(torque.sum() - (moment - pivot * shear))
+    # Allow displacement round-off even at a node of zero deflection.
+    scale = np.max(np.abs(v)) * np.sum(spring * np.abs(arm))
+    if force_error > REFINE_RTOL * np.sum(np.abs(reaction)) or moment_error > REFINE_RTOL * scale:
+        raise RuntimeError("refined pile reactions do not balance the head loads")
+    # Section equilibrium avoids subtracting nearly equal rotations to
+    # recover small moments. The boundary moments are prescribed exactly.
+    shear_right = np.cumsum(reaction[:0:-1])
+    bending = np.zeros_like(v)
+    bending[:-1] = np.cumsum(shear_right * np.diff(z)[::-1])[::-1]
+    bending[0] = moment
+    return bending
+
+
 def _refine(z, EI, spring, shear, moment, deflection, rotation):
     """Refine an OpenSees solution; return deflection, rotation and node moments.
 
@@ -155,23 +176,33 @@ def _refine(z, EI, spring, shear, moment, deflection, rotation):
     load[0], load[1] = shear, moment
     u = np.empty_like(load)
     u[0::2], u[1::2] = deflection, rotation
-    bands = _stiffness_bands(z, EI, spring)
     previous = np.inf
-    for step in range(REFINE_STEPS):
-        with np.errstate(all="ignore"):
-            correction = solve_banded((3, 3), bands, load - _forces(z, EI, spring, u)[2])
-            u = u + correction
-            size = max(
-                float(np.max(np.abs(correction[i::2])) / max(np.max(np.abs(u[i::2])), 1e-300))
-                for i in (0, 1)
-            )
-        if not np.isfinite(size) or (step == 0 and size > MAX_CORRECTION):
-            break
-        # Corrections at round-off level (64 eps) are noise and need not halve.
-        if step > 0 and size <= REFINE_RTOL and (size <= 0.5 * previous or size <= 64 * np.finfo(float).eps):
-            m_i, m_j, _ = _forces(z, EI, spring, u)
-            return u[0::2], u[1::2], np.append(m_i, -m_j[-1])
-        previous = size
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            bands = _stiffness_bands(z, EI, spring)
+            for step in range(REFINE_STEPS):
+                residual = load - _forces(z, EI, spring, u)[2]
+                correction = solve_banded((3, 3), bands, residual)
+                # Compare the first change with the original OpenSees result.
+                # A fixed denominator floor would hide errors in tiny solutions.
+                norm = np.max(np.abs(u.reshape(-1, 2)), axis=0)
+                delta = np.max(np.abs(correction.reshape(-1, 2)), axis=0)
+                # Subnormal amplitudes can round a significant correction to zero.
+                if np.any((norm > 0) & (norm < np.finfo(float).tiny)):
+                    break
+                if np.any((norm == 0) & (delta != 0)):
+                    break
+                size = np.max(delta / np.where(norm == 0, 1.0, norm))
+                if not np.isfinite(size) or (step == 0 and size > MAX_CORRECTION * (1 + ROUND_OFF)):
+                    break
+                u += correction
+                # Corrections at round-off level (64 eps) need not halve.
+                if step and size <= REFINE_RTOL and (size <= 0.5 * previous or size <= ROUND_OFF):
+                    bending = _moments(z, spring, shear, moment, u[0::2])
+                    return u[0::2], u[1::2], bending
+                previous = size
+    except (FloatingPointError, ValueError, np.linalg.LinAlgError) as exc:
+        raise RuntimeError("OpenSees result could not be refined") from exc
     raise RuntimeError("OpenSees result could not be refined to round-off (model too ill-conditioned)")
 
 
@@ -188,11 +219,11 @@ def solve_lateral_pile(length, EI, k, n_elements=200, head_shear=0.0, head_momen
     ``k``. A model above that limit raises ValueError before the solve; for
     uniform ``k`` the limit is ``beta * length >= 1.25743e-3 * n_elements``
     (beta = (k / 4EI)**0.25), so beta L below 2.51 is refused at 2000 elements
-    and below 0.251 at 200; fewer elements solve such a pile, and the message
-    gives the largest accepted ``n_elements``. A solve whose result is not
-    finite, or that the refinement changes by more than 10 % or cannot refine
-    until a correction is at most 1e-12 of the result within 30 steps, raises
-    RuntimeError.
+    and below 0.251 at 200. The error gives the largest admissible mesh
+    at the same mean modulus, if any. Node springs must fit in float64.
+    RuntimeError indicates an unresolved solution, unbalanced reactions,
+    a first correction over 10 % of the OpenSees result, or failure to
+    reduce relative corrections to 1e-12 within 30 steps.
     Booleans, NaN, None, complex, time values, masked entries and text are
     refused. OpenSees holds one global model: the call wipes any model the
     caller had open.
