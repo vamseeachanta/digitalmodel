@@ -168,3 +168,62 @@ class TestSymbols:
 
     def test_pump_impeller_flips_for_a_right_to_left_run(self):
         assert symbols.pump(100, 100) != symbols.pump(100, 100, flip=True)
+
+
+class TestInstrumentBubbleText:
+    """F5: the bubble is drawn from the parsed tag, not the raw text."""
+
+    def test_sis_suffix_is_not_drawn_on_the_loop_line(self, sheet):
+        sheet.add_instrument(100, 100, "PZHH-102 (SIS)", kind="sis")
+        assert sheet._elements[-1] == symbols.bubble(100, 100, "PZHH", "102", kind="sis")
+        assert "(SIS)" not in sheet._elements[-1]
+
+    def test_lower_case_tag_is_drawn_in_upper_case(self, sheet):
+        sheet.add_instrument(100, 100, "  lic-401a ", kind="bpcs")
+        assert sheet._elements[-1] == symbols.bubble(100, 100, "LIC", "401A", kind="bpcs")
+
+    def test_numpy_integer_coordinates_are_accepted(self, sheet):
+        np = pytest.importorskip("numpy")
+        sheet.add_instrument(np.int32(100), np.float64(100.5), "LIC-401")
+        assert sheet._elements[-1] == symbols.bubble(100, 100.5, "LIC", "401")
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "100", 1j])
+    def test_bad_coordinates_are_refused(self, sheet, bad):
+        with pytest.raises((TypeError, ValueError)):
+            sheet.add_instrument(bad, 100, "LIC-401")
+        with pytest.raises((TypeError, ValueError)):
+            sheet.add_instrument(100, bad, "LIC-401")
+        assert sheet._tags == [] and sheet._elements == []
+
+    @pytest.mark.parametrize("bad", [None, 401, True, b"LIC-401"])
+    def test_non_text_tag_is_refused(self, sheet, bad):
+        with pytest.raises(TypeError):
+            sheet.add_instrument(100, 100, bad)
+        assert sheet._tags == []
+
+
+class TestDependencyStatement:
+    """The package says what it imports: NumPy comes in through the coordinate check."""
+
+    def test_package_docstring_names_numpy(self):
+        import subprocess
+        import sys
+
+        import digitalmodel.process_diagrams as package
+
+        code = ("import sys, digitalmodel.process_diagrams; "
+                "print('numpy' in sys.modules)")
+        loaded = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                                text=True, check=True).stdout.strip()
+        assert loaded == "True"
+        assert "standard library" not in package.__doc__
+        assert "NumPy" in package.__doc__
+
+    def test_report_does_not_claim_standard_library_only(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2]
+        builder = root / "scripts/reports/build_process_diagrams_module_report.py"
+        report = root / "docs/reports/modules/process_diagrams/index.html"
+        for path in (builder, report):
+            assert "standard library only" not in path.read_text(encoding="utf-8"), path

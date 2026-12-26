@@ -220,7 +220,6 @@
     "lint": [
       "control valve LV-101 has no fail action annotated"
     ],
-    "loop_text_with_suffix_F5": true,
     "loops": {
       "101": [
         "LIC-101",
@@ -232,6 +231,7 @@
         "PZHH-102"
       ]
     },
+    "suffix_drawn_on_loop_line_F5": false,
     "svg_starts_with_svg": true
   },
   "tags": {
