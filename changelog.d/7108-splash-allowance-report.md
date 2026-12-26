@@ -1,0 +1,1 @@
+- The code_sensitivity module report reaches revision C. It reviews the `splash_allowance` adapter and works it by hand: a 25-year thin-coated structure needs 8.000 mm (NORSOK M-001), 7.500 mm and 12.500 mm (DNV-OS-J101 rate bounds). It adds a design-life sweep and records open finding F6: a thick coating above 17.5 years has no minimum (#7108).
