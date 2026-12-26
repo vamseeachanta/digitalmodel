@@ -125,3 +125,14 @@ def test_edges_built_from_decimal_inputs_count_as_on_them():
         pa.tug_push_alongside(**{**PUSH, "push_fraction_of_bollard_pull": frac})
     with pytest.raises(ValueError):
         pa.tug_push_alongside(**{**PUSH, "push_fraction_of_bollard_pull": 1.000001})
+
+
+def test_fleet_exactly_at_capacity_passes():
+    # Bollard pull set so that two tugs at 0.8 give exactly the forward push:
+    # the quotient rounds to 1.0000000000000002 and counts as on the limit.
+    case = {**PUSH, "wind_speed_m_s": 10 + 0.1 * 39}
+    req = pa.tug_push_alongside(**case)["positions"]["forward"]["push_required_tf"]
+    out = pa.tug_push_alongside(**{**case, "tug_bollard_pull_tf": req / (2 * 0.8)},
+                                tugs_forward=2, tugs_aft=10)
+    row = out["positions"]["forward"]
+    assert row["utilisation"] > 1.0 and row["status"] == "pass"

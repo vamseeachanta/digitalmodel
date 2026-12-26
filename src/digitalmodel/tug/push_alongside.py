@@ -156,7 +156,7 @@ def tug_push_alongside(
             if n is not None:
                 util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
                 row.update(tugs_available=n, utilisation=util,
-                           status="pass" if util <= 1.0 else "fail")
+                           status="pass" if within_limit(util, 1.0) else "fail")
             else:
                 row.update(utilisation=req_tf / (needed * capacity_tf) if needed else 0.0,
                            status="sized")
