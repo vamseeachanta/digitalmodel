@@ -1,0 +1,1 @@
+- Fix the pump suction screen so `check_suction` compares NPSHa with required_ratio x NPSHr exactly. The rounded NPSHa/NPSHr ratio could reach the required ratio and pass a head one float step below the limit (#5899 review).

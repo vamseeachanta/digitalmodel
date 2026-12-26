@@ -1,0 +1,1 @@
+- Added a floating-dock lift screen (dock-plus-ship fluid GM by stage, box geometry) with a worked example and a ship-conversion scoping note (#5868).

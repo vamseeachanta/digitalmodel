@@ -77,5 +77,8 @@
 <text x="943.0" y="212.6" class="b h" text-anchor="end">1.94 kn: 513 Pa</text>
 <text x="880.0" y="380.0" class="b" text-anchor="middle">Sea water, current speed (kn)</text>
 <text x="648.0" y="86.0" class="b h">rho = 1026 kg/m3</text>
+<line x1="640.0" x2="971.7" y1="208.7" y2="208.7" stroke="#009E73" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="971.7" cy="208.7" r="5.5" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.8"><title>equal to the wind pressure in 1.225 kg/m3 air: 1.067 m/s gives 583.6 Pa</title></circle>
+<text x="979.7" y="202.7" class="s">2.07 kn = wind pressure</text>
 <text x="15.0" y="405.0" class="s">Pressure q in Pa on the vertical axis of both panels. Water is about 840 times denser than air, so 1/29 of the speed gives the same pressure.</text>
 </svg>

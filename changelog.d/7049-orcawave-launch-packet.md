@@ -1,0 +1,1 @@
+- `OrcaWaveRunner` adopts the launch packet: `launch_packet()` records the staged input file and mesh files, executable and argv after `prepare()`, and `RunConfig.approved_launch_packet` makes `execute()` refuse a differing subprocess launch, or the OrcFxAPI path, with `failure_kind="launch_packet"` (part of #7049).

@@ -1,0 +1,1 @@
+- structural.fatigue (#3321): module report in `docs/reports/modules/fatigue/` with its builder, a shared module-report kit and a rebuild test; records open finding F1, the single-slope cycle cap whose forward and inverse disagree.

@@ -256,3 +256,116 @@ def test_low_cycle_check_uses_corrected_stress():
     assert weld_fatigue_quickcheck(hist, "F").bins.iloc[0].allowable_cycles > 10_000
     with pytest.raises(ValueError, match="low-cycle"):
         weld_fatigue_quickcheck(hist, "F", thickness_mm=50)
+
+
+# --- c124 audit: non-finite inputs gave a false PASS -------------------------
+
+@pytest.mark.parametrize("kw", [
+    {"thickness_mm": float("nan")},
+    {"thickness_mm": float("inf")},
+    {"thickness_mm": -40.0},
+    {"t_ref_mm": float("inf")},
+    {"t_ref_mm": 0.0},
+    {"block_years": float("inf")},
+    {"design_life_years": float("nan")},
+    {"allowable_damage": float("inf")},
+    {"allowable_damage": float("nan")},
+    {"allowable_damage": 0.0},
+    {"thickness_exponent": float("nan")},
+    {"block_years": True},
+])
+def test_non_finite_or_invalid_inputs_are_refused(kw):
+    with pytest.raises((ValueError, TypeError)):
+        weld_fatigue_quickcheck([StressBin(40.0, 6e5)], "D", **kw)
+
+
+def test_thickness_penalty_still_fails_the_thick_weld():
+    """Class D in air, 40 MPa x 6e5 cycles a year, t = 100 mm, 25 years.
+
+    Hand check: (100/25)**0.20 = 1.3195, S = 52.78 MPa, N = 10**12.164 / S**3
+    = 9.92e6 (below 1e7, so m = 3 applies), D = 25 x 6e5 / 9.92e6 = 1.512.
+    """
+    result = weld_fatigue_quickcheck([StressBin(40.0, 6e5)], "D", thickness_mm=100.0)
+    assert result.total_damage == pytest.approx(1.5118, abs=5e-4)
+    assert result.pass_fail == "FAIL"
+
+
+# --- #6186: below 1e5 allowable cycles the low-cycle cap is not applied -------
+
+_CAP_NOTE = "fewer than 1e5 allowable cycles"
+_CROSS_NOTE = "free corrosion can give more life than CP or air"
+
+
+def _notes(res):
+    return " ".join(res.notes)
+
+
+@pytest.mark.parametrize("environment, n_expected", [
+    ("air", 20_749.17), ("seawater_cp", 13_091.84), ("free_corrosion", 21_677.07),
+])
+def test_b1_below_1e5_cycles_notes_the_uncapped_curve(environment, n_expected):
+    """#6186 example: B1, 501.187 MPa, t = 25 mm, one bin.
+
+    DNV-RP-C203 (2011) Tables 2-1 to 2-3: B1 air log a1 15.117, m 4; CP
+    14.917, m 4; free corrosion 12.436, m 3. N is unchanged; the result now
+    says the Sec. 2.4.4 low-cycle cap is not applied, as the MCP tool does.
+    """
+    res = weld_fatigue_quickcheck(
+        [StressBin(501.187, 1.0)], "B1", environment=environment,
+        thickness_mm=25.0, design_life_years=1.0,
+    )
+    assert float(res.bins["allowable_cycles"].iloc[0]) == pytest.approx(n_expected, rel=1e-6)
+    assert _CAP_NOTE in _notes(res)
+    assert (_CROSS_NOTE in _notes(res)) == (environment == "free_corrosion")
+
+
+def test_b2_free_corrosion_below_1e5_notes_the_crossing():
+    """B2 free corrosion at 469.08 MPa, where FC/CP is 1.771 (#6186 Table 1)."""
+    res = weld_fatigue_quickcheck(
+        [StressBin(469.08, 1.0)], "b2", environment="free_corrosion",
+        design_life_years=1.0,
+    )
+    assert float(res.bins["allowable_cycles"].iloc[0]) < 1e5
+    assert _CAP_NOTE in _notes(res) and _CROSS_NOTE in _notes(res)
+
+
+def test_other_class_free_corrosion_below_1e5_has_no_crossing_note():
+    """Class D has m = 3 in every environment, so its curves do not cross."""
+    res = weld_fatigue_quickcheck(
+        [StressBin(200.0, 1.0)], "D", environment="free_corrosion",
+        design_life_years=1.0,
+    )
+    assert float(res.bins["allowable_cycles"].iloc[0]) < 1e5
+    assert _CAP_NOTE in _notes(res)
+    assert _CROSS_NOTE not in _notes(res)
+
+
+def test_no_cap_note_at_or_above_1e5_or_for_empty_bins():
+    """F in air: 90 MPa gives 982,364 cycles; a zero-cycle 300 MPa bin is ignored."""
+    res = weld_fatigue_quickcheck(
+        [StressBin(300.0, 0.0), StressBin(90.0, 10.0)], "F", design_life_years=1.0,
+    )
+    assert float(res.bins["allowable_cycles"].iloc[0]) < 1e5
+    assert _CAP_NOTE not in _notes(res)
+
+
+def test_cap_note_with_numpy_int32_dataframe():
+    """int32 columns: F in air, 300 MPa gives 26,524 cycles, below 1e5."""
+    import numpy as np
+
+    hist = pd.DataFrame({
+        "stress_range": np.array([300, 90], dtype=np.int32),
+        "cycles": np.array([5, 1000], dtype=np.int32),
+    })
+    res = weld_fatigue_quickcheck(hist, "F", design_life_years=1.0)
+    assert float(res.bins["allowable_cycles"].iloc[0]) == pytest.approx(26_523.83, rel=1e-6)
+    assert _CAP_NOTE in _notes(res)
+
+
+@pytest.mark.parametrize("hist", [
+    pd.DataFrame({"stress_range": [float("nan")], "cycles": [1.0]}),
+    pd.DataFrame({"stress_range": [400.0]}),
+])
+def test_nan_or_missing_column_is_refused_not_noted(hist):
+    with pytest.raises(ValueError):
+        weld_fatigue_quickcheck(hist, "B1", environment="free_corrosion")

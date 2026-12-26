@@ -245,7 +245,7 @@ def main():
     print("=" * 70)
 
     # Paths
-    excel_path = "D:/workspace-hub/_temp/marine_analysis_data.xlsm"
+    excel_path = "_temp/marine_analysis_data.xlsm"
     output_dir = Path("data/marine_engineering/mooring_components")
 
     # Ensure output directory exists

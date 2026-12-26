@@ -81,6 +81,14 @@ class PipeSpanInput:
     --------------------------------------------------
     gamma_IL      in-line screening factor on fn (default 1.4)
     gamma_CF      cross-flow screening factor on fn (default 1.4)
+
+    Stress range (F105, February 2006, Sec. 4; #1732)
+    -------------------------------------------------
+    stress_concentration_factor  SCF on the VIV stress range at the detail (default 1.0)
+    gamma_s       stress-range safety factor. Default 1.0 is a neutral software default
+                  (factor not applied), not a code value; F105 (2006) Table 2-2 gives one
+                  value, 1.3, for all safety classes, so supply it for a design check
+    Both multiply the stress range before the S-N lookup: S_eff = S x SCF x gamma_s.
     """
     # --- geometry ---
     od_m: float
@@ -135,6 +143,37 @@ class PipeSpanInput:
     # Screening factors of the allowable span length (#5167), appended likewise.
     gamma_IL: float = 1.4
     gamma_CF: float = 1.4
+
+    # Stress-range multipliers (#1732), appended likewise. Both default to 1.0 so existing
+    # results are unchanged (1.0 is a neutral software default, not a code value); F105
+    # (2006) Sec. 4 gives S = 2 A (A/D) ... gamma_s and Table 2-2 gives gamma_s = 1.3.
+    stress_concentration_factor: float = 1.0
+    gamma_s: float = 1.0
+
+    # Coating (#7298), appended likewise. Defaults give the bare steel pipe.
+    # coating_mass_kgm   mass of all coating layers per metre [kg/m], added to the
+    #                    effective mass
+    # hydrodynamic_od_m  outer (coated) diameter [m] for the added mass, the gap
+    #                    ratio e/D, the reduced velocity, Ks and the wave
+    #                    kinematics; None = od_m. Bending stiffness, the stress
+    #                    range, the sag ratio and the L/D terms keep the steel od_m.
+    coating_mass_kgm: float = 0.0
+    hydrodynamic_od_m: float | None = None
+
+    # Concrete stiffness factor CSF (#7298), appended likewise. Opt-in: the default
+    # 0.0 keeps the bare steel stiffness, as F105 (2006) Sec. 6.2.3 normally
+    # disregards the coating's stiffening. When given (for example from
+    # concrete_stiffening.concrete_stiffness_factor), it enters as in F105 (2006)
+    # Sec. 6.7.2, f1 ~ C1 sqrt(1 + CSF) ..., Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,
+    # and Sec. 6.7.5, A = C4 (1 + CSF) D (Ds - t) E / Leff^2. EI stays the steel
+    # value. Sec. 6.2.5 then requires the field-joint bending stresses to be
+    # accounted for; that check is not made here.
+    concrete_stiffness_factor: float = 0.0
+
+
+def hydrodynamic_diameter(inp: PipeSpanInput) -> float:
+    """Outer diameter seen by the flow [m]: the coated diameter, or od_m when bare."""
+    return inp.od_m if inp.hydrodynamic_od_m is None else inp.hydrodynamic_od_m
 
 
 @dataclass

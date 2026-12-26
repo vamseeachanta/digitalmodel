@@ -1,0 +1,1 @@
+- OrcaFlex uses the same tube dimensions for bare steel mass and stiffness in ten line types. The 10-inch X65 SCR now weighs 0.086429 te/m. Fourteen equivalent sections are marked illustrative (#4007).

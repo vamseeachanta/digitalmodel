@@ -70,6 +70,10 @@ _SECTION_ORDER: list[str] = [
     "P-yModels",
     "WakeModels",
     "Vessels",
+    # 6D buoys come before Lines even when a buoy's Connection is a line
+    # (E03 has ten). This is the native order: OrcaFlex 11.6b saves E03 the
+    # same way (docs/domains/orcaflex/examples/raw/E03). No OrcaFlex load
+    # test of the generated file exists (#4255; test_e03_section_order.py).
     "6DBuoys",
     "3DBuoys",
     "Lines",

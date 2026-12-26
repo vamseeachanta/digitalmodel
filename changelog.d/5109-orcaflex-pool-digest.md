@@ -1,0 +1,1 @@
+- Solver clean-up inventory: renew the reviewed `orcaflex-pool` digest after #5759 and #5829 changed `parallel_runner.py`; the `IN_PROCESS` observations stand (#5109).

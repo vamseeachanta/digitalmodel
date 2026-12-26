@@ -226,13 +226,13 @@ Sample database will be auto-generated if not present.
 
 ### Using UV (Recommended)
 ```bash
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 uv sync
 ```
 
 ### Using pip
 ```bash
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 pip install -e .
 ```
 

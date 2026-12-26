@@ -1,0 +1,347 @@
+# ABOUTME: Closed-form CPTU correction/normalisation and gravity-anchor sliding/bearing relations at chosen
+# ABOUTME: inputs, evaluated with Python math outside digitalmodel; #161
+source_type: literature
+source_description: 'Closed-form geotechnical relations: CPTU area correction and normalisation (Robertson and Cabal 2022;
+  Robertson 2009), the cone-factor undrained strength, and gravity-anchor sliding and bearing terms (API RP 2GEO 2011 Sec.
+  7.5; Rankine earth pressure). Inputs are synthetic test choices, not values printed in the sources. Outputs are the formulas
+  evaluated in double precision with Python math outside digitalmodel (comparator class closed-form).'
+extracted_date: '2026-12-23'
+category: geotechnical
+subcategory: closed_form_geotechnical
+worked_examples:
+- id: cpt_area_correction_1
+  description: 'CPTU row in soft clay: qc 1.2 MPa, u2 0.6 MPa, net area ratio 0.8, total stress 180 kPa, equilibrium pore
+    pressure 100 kPa'
+  provenance_type: closed_form_evaluation
+  source: Robertson, P.K. and Cabal, K.L., Guide to Cone Penetration Testing for Geotechnical Engineering, 7th edition, Gregg
+    Drilling LLC, 2022
+  source_version: 7th edition (2022)
+  source_section: 'pp. 18 and 31-32: area correction and normalised parameters qt, qn, Rf, Bq. Page, section and equation
+    numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.'
+  formula: qt = qc + u2 (1 - a); qn = qt - sigma_v0; sigma'_v0 = sigma_v0 - u0; Rf = 100 fs/qt; Bq = (u2 - u0)/qn
+  inputs:
+    qc: 1200000.0
+    fs: 15000.0
+    u2: 600000.0
+    area_ratio: 0.8
+    total_stress: 180000.0
+    pore_pressure: 100000.0
+  input_units:
+    qc: Pa
+    fs: Pa
+    u2: Pa
+    area_ratio: '-'
+    total_stress: Pa
+    pore_pressure: Pa
+  outputs:
+    qt: 1320000.0
+    qn: 1140000.0
+    sigma_v_eff: 80000.0
+    Rf: 1.1363636363636365
+    Bq: 0.43859649122807015
+  output_units:
+    qt: Pa
+    qn: Pa
+    sigma_v_eff: Pa
+    Rf: '%'
+    Bq: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: cpt_negative_pore_pressure_1
+  description: 'Dilative dense sand: negative u2 of -50 kPa lowers qt below qc; area ratio 0.75, total stress 300 kPa'
+  provenance_type: closed_form_evaluation
+  source: Robertson, P.K. and Cabal, K.L., Guide to Cone Penetration Testing for Geotechnical Engineering, 7th edition, Gregg
+    Drilling LLC, 2022
+  source_version: 7th edition (2022)
+  source_section: pp. 18 and 31-32; negative u2 is a valid measurement and enters the same correction. Page, section and equation
+    numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: qt = qc + u2 (1 - a); qn = qt - sigma_v0; sigma'_v0 = sigma_v0 - u0; Rf = 100 fs/qt; Bq = (u2 - u0)/qn
+  inputs:
+    qc: 15000000.0
+    fs: 90000.0
+    u2: -50000.0
+    area_ratio: 0.75
+    total_stress: 300000.0
+    pore_pressure: 100000.0
+  input_units:
+    qc: Pa
+    fs: Pa
+    u2: Pa
+    area_ratio: '-'
+    total_stress: Pa
+    pore_pressure: Pa
+  outputs:
+    qt: 14987500.0
+    qn: 14687500.0
+    sigma_v_eff: 200000.0
+    Rf: 0.6005004170141784
+    Bq: -0.010212765957446808
+  output_units:
+    qt: Pa
+    qn: Pa
+    sigma_v_eff: Pa
+    Rf: '%'
+    Bq: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: cpt_normalise_1990_1
+  description: Robertson (1990) normalisation of the clay row cpt_area_correction_1, stress exponent fixed at 1
+  provenance_type: closed_form_evaluation
+  source: Robertson, P.K., Interpretation of cone penetration tests - a unified approach, Canadian Geotechnical Journal 46(11),
+    2009, pp. 1337-1355
+  source_version: 2009 (equations 5-7; n = 1 gives the 1990 Qt)
+  source_section: Eqs. 5-7, fig. 2 p. 1342 (Ic band boundaries 1.31, 2.05, 2.60, 2.95, 3.60). Page, section and equation numbers
+    are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: Qt = (qn/pa)(pa/sigma'_v0)^n with n = 1; Fr = 100 fs/qn; Ic = sqrt((3.47 - log10 Qt)^2 + (log10 Fr + 1.22)^2)
+  inputs:
+    row: cpt_area_correction_1
+    atmospheric_pressure: 100000.0
+    zone: '4: silt mixtures (clayey silt to silty clay)'
+  input_units:
+    row: '-'
+    atmospheric_pressure: Pa
+    zone: '-'
+  outputs:
+    Qtn: 14.25
+    Fr: 1.3157894736842106
+    Ic: 2.675468896707871
+    n: 1.0
+  output_units:
+    Qtn: '-'
+    Fr: '%'
+    Ic: '-'
+    n: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: cpt_normalise_2009_1
+  description: Robertson (2009) iterative stress exponent for the sand row cpt_negative_pore_pressure_1 (sigma'_v0 = 200 kPa,
+    so the exponent matters)
+  provenance_type: closed_form_evaluation
+  source: Robertson, P.K., Interpretation of cone penetration tests - a unified approach, Canadian Geotechnical Journal 46(11),
+    2009, pp. 1337-1355
+  source_version: '2009'
+  source_section: 'Eqs. 5-7: n = 0.381 Ic + 0.05 (sigma''_v0/pa) - 0.15, n <= 1, iterated to a fixed point. Page, section
+    and equation numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source
+    in this change.'
+  formula: Qtn = (qn/pa)(pa/sigma'_v0)^n; Fr = 100 fs/qn; Ic as eq. 5; n = min(1, 0.381 Ic + 0.05 sigma'_v0/pa - 0.15)
+  inputs:
+    row: cpt_negative_pore_pressure_1
+    atmospheric_pressure: 100000.0
+    zone: '6: sands (clean sand to silty sand)'
+  input_units:
+    row: '-'
+    atmospheric_pressure: Pa
+    zone: '-'
+  outputs:
+    Qtn: 94.46501969785051
+    Fr: 0.6127659574468085
+    Ic: 1.8024586532067177
+    n: 0.6367367468717595
+  output_units:
+    Qtn: '-'
+    Fr: '%'
+    Ic: '-'
+    n: '-'
+  tolerance: 1.0e-08
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The generator iterates n to |dn| < 1e-15; the engine stops at its default
+    1e-10 and returns the last iterate, so 1e-8 relative covers the iteration residual.
+  use_as_test: true
+- id: cpt_undrained_strength_1
+  description: Undrained strength of the clay row cpt_area_correction_1 with a chosen cone factor Nkt = 15
+  provenance_type: closed_form_evaluation
+  source: Robertson, P.K. and Cabal, K.L., Guide to Cone Penetration Testing for Geotechnical Engineering, 7th edition, Gregg
+    Drilling LLC, 2022
+  source_version: 7th edition (2022)
+  source_section: 'p. 41: su = qn/Nkt. Nkt is a chosen input that needs site calibration; it is not a cited value. Page, section
+    and equation numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source
+    in this change.'
+  formula: su = qn / Nkt
+  inputs:
+    row: cpt_area_correction_1
+    nkt: 15.0
+  input_units:
+    row: '-'
+    nkt: '-'
+  outputs:
+    su: 76000.0
+  output_units:
+    su: Pa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: line_load_components_1
+  description: Mooring line tension 2500 kN at 20 degrees above horizontal at the padeye
+  provenance_type: closed_form_evaluation
+  source: API RP 2GEO, Geotechnical and Foundation Design Considerations, 1st edition, 2011 (Sec. 7.5); DNV Classification
+    Note 30.4, Foundations, 1992 (Sec. 4)
+  source_version: API RP 2GEO 1st edition (2011)
+  source_section: Sec. 7.5 load resolution at the padeye. Page, section and equation numbers are those named in the engine
+    docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: H = T cos(theta); V = T sin(theta)
+  inputs:
+    tension: 2500.0
+    angle_deg: 20.0
+  input_units:
+    tension: kN
+    angle_deg: deg
+  outputs:
+    H: 2349.231551964771
+    V: 855.0503583141718
+  output_units:
+    H: kN
+    V: kN
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: base_friction_1
+  description: Drained base friction under 3000 kN submerged weight with 855 kN uplift, phi' = 30 deg; also uplift above the
+    weight
+  provenance_type: closed_form_evaluation
+  source: API RP 2GEO, Geotechnical and Foundation Design Considerations, 1st edition, 2011 (Sec. 7.5); DNV Classification
+    Note 30.4, Foundations, 1992 (Sec. 4)
+  source_version: API RP 2GEO 1st edition (2011)
+  source_section: Sec. 7.5 drained sliding resistance on the base. Page, section and equation numbers are those named in the
+    engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: H_f = max(0, (W' - V) tan phi')
+  inputs:
+    submerged_weight: 3000.0
+    uplift: 855.0
+    phi_deg: 30.0
+    uplift_exceeding: 3500.0
+  input_units:
+    submerged_weight: kN
+    uplift: kN
+    phi_deg: deg
+    uplift_exceeding: kN
+  outputs:
+    H_f: 1238.4163274117473
+    H_f_uplift_exceeds: 0.0
+  output_units:
+    H_f: kN
+    H_f_uplift_exceeds: kN
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: passive_coefficient_1
+  description: Rankine passive coefficient and drained reaction factor at phi' = 30 and 35 deg, evaluated by the sine form
+  provenance_type: closed_form_evaluation
+  source: Rankine, W.J.M., On the stability of loose earth, Phil. Trans. R. Soc. 147, 1857; applied as in API RP 2GEO, Geotechnical
+    and Foundation Design Considerations, 1st edition, 2011 (Sec. 7.5); DNV Classification Note 30.4, Foundations, 1992 (Sec.
+    4)
+  source_version: 1857 (theory); API RP 2GEO 1st edition (2011)
+  source_section: Rankine earth pressure; API RP 2GEO Sec. 7.5 front-face reaction. Page, section and equation numbers are
+    those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: Kp = (1 + sin phi)/(1 - sin phi) (identical to tan^2(45 + phi/2)); Ka = 1/Kp; Krd = Kp - Ka
+  inputs:
+    phi_a_deg: 30.0
+    phi_b_deg: 35.0
+  input_units:
+    phi_a_deg: deg
+    phi_b_deg: deg
+  outputs:
+    Kp_30: 3.0
+    Krd_30: 2.6666666666666665
+    Kp_35: 3.6901723321426636
+    Krd_35: 3.419182278022519
+  output_units:
+    Kp_30: '-'
+    Krd_30: '-'
+    Kp_35: '-'
+    Krd_35: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The generator uses the sine form, the engine the tangent form; both are
+    exact identities, and 1e-12 relative bounds their rounding difference.
+  use_as_test: true
+- id: drained_front_resistance_1
+  description: Front face of a 6 m wide base embedded 1.5 m in sand of submerged unit weight 8 kN/m3, phi' = 30 deg (Krd =
+    8/3)
+  provenance_type: closed_form_evaluation
+  source: API RP 2GEO, Geotechnical and Foundation Design Considerations, 1st edition, 2011 (Sec. 7.5); DNV Classification
+    Note 30.4, Foundations, 1992 (Sec. 4)
+  source_version: API RP 2GEO 1st edition (2011)
+  source_section: Sec. 7.5 drained resistance on the embedded front face. Page, section and equation numbers are those named
+    in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: H_s = 1/2 Krd gamma' D^2 B
+  inputs:
+    phi_deg: 30.0
+    submerged_unit_weight: 8.0
+    depth: 1.5
+    width: 6.0
+  input_units:
+    phi_deg: deg
+    submerged_unit_weight: kN/m^3
+    depth: m
+    width: m
+  outputs:
+    H_s: 144.0
+  output_units:
+    H_s: kN
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: undrained_sliding_bearing_1
+  description: Gravity anchor of 400 t and 60 m3 on clay su = 20 kPa, effective area 36 m2, Nc = 5.14 and Kc = 1.2 chosen
+    inputs, horizontal load 600 kN
+  provenance_type: closed_form_evaluation
+  source: API RP 2GEO, Geotechnical and Foundation Design Considerations, 1st edition, 2011 (Sec. 7.5); DNV Classification
+    Note 30.4, Foundations, 1992 (Sec. 4)
+  source_version: API RP 2GEO 1st edition (2011)
+  source_section: Sec. 7.5 undrained sliding and bearing; Nc and Kc are inputs here, not cited values. Page, section and equation
+    numbers are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: W' = (m - rho_w V) g; H_u = su A'; Q_u = su Nc Kc A'; FoS = resistance / load
+  inputs:
+    mass: 400.0
+    volume: 60.0
+    water_density: 1.025
+    gravity: 9.80665
+    su: 20.0
+    effective_area: 36.0
+    bearing_factor: 5.14
+    correction_factor: 1.2
+    horizontal_load: 600.0
+  input_units:
+    mass: t
+    volume: m^3
+    water_density: t/m^3
+    gravity: m/s^2
+    su: kPa
+    effective_area: m^2
+    bearing_factor: '-'
+    correction_factor: '-'
+    horizontal_load: kN
+  outputs:
+    W_sub: 3319.5510249999998
+    H_u: 720.0
+    Q_u: 4440.959999999999
+    FoS_sliding: 1.2
+    FoS_bearing: 1.337819472137802
+  output_units:
+    W_sub: kN
+    H_u: kN
+    Q_u: kN
+    FoS_sliding: '-'
+    FoS_bearing: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true

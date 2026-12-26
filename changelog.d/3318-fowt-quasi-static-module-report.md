@@ -1,0 +1,1 @@
+- marine_ops.fowt_quasi_static (#3318): module report in `docs/reports/modules/fowt_quasi_static/` with its builder and rebuild test. The fairlead pretension and displaced volume agree with the published VolturnUS-S values within 0.03 %; the aggregated mass is 0.865 % above the published system mass and appears as a downward fixed-draft reaction. No source change.

@@ -1,0 +1,1 @@
+- `naval_architecture.resistance.froude_speed_scaling` now refuses a NaN or infinite model speed and a non-positive or non-finite length with a named ValueError; negative (astern) speeds still scale (#6062).

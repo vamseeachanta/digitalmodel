@@ -36,6 +36,7 @@ import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
 from .ffs_decision import ASSET_CLASSES, Verdict, action_for
 
 _VERDICT_COLORS = {
@@ -166,6 +167,37 @@ def _combined_applicability(
             notes.append(str(record_notes[index]) if index < len(record_notes)
                          else f"{flag} raised (no note supplied).")
     return Applicability(ok=not flags, flags=flags, notes=notes)
+
+
+def _component_geometry(od, wt, id_, t_min, pressure, smys):
+    """Return the report's sizes as floats, refusing any outside its domain.
+
+    A zero or missing-looking ID is never replaced: ``None`` derives
+    ``OD - 2 * wall``; any other value must be a real ID (#3279 A25). Sums on
+    a limit are compared with ``math.isclose`` (rel_tol=1e-9) first, so an ID
+    built as ``OD - 2 * wall`` counts as fitting exactly.
+    """
+    od = validate.positive("nominal_od_in", od)
+    wt = validate.positive("nominal_wt_in", wt)
+    if 2.0 * wt > od or math.isclose(2.0 * wt, od, rel_tol=1e-9):
+        raise ValueError(
+            f"nominal_wt_in must be less than half of nominal_od_in {od!r}, got {wt!r}"
+        )
+    if id_ is None:
+        id_ = od - 2.0 * wt
+    else:
+        id_ = validate.positive("nominal_id_in", id_)
+        outer = id_ + 2.0 * wt
+        if outer > od and not math.isclose(outer, od, rel_tol=1e-9):
+            raise ValueError(
+                f"nominal_id_in + 2 * nominal_wt_in must not exceed nominal_od_in "
+                f"{od!r}, got nominal_id_in {id_!r} with wall {wt!r}"
+            )
+    t_min = validate.non_negative("t_min_in", t_min)
+    pressure = validate.non_negative("design_pressure_psi", pressure)
+    if smys is not None:
+        smys = validate.positive("smys_psi", smys)
+    return od, wt, id_, t_min, pressure, smys
 
 
 class FFSReport:
@@ -319,10 +351,19 @@ class FFSReport:
         Raises:
             ValueError: if ``decision["action"]`` is not the asset-class
                 wording of ``decision["verdict"]`` (#3279 A23).
+            TypeError, ValueError: if a component size is not in its domain
+                (#3279 A25): OD and wall finite and positive with
+                ``2 * wall < OD``; ``nominal_id_in``, when given, finite and
+                positive with ``ID + 2 * wall <= OD``; ``t_min_in`` and
+                ``design_pressure_psi`` finite and nonnegative; ``smys_psi``,
+                when given, finite and positive. A zero ID is refused, not
+                replaced by ``OD - 2 * wall``.
         """
         today = assessment_date or datetime.utcnow().strftime("%Y-%m-%d")
-        nominal_id = (
-            nominal_id_in if nominal_id_in else nominal_od_in - 2.0 * nominal_wt_in
+        (nominal_od_in, nominal_wt_in, nominal_id, t_min_in, design_pressure_psi,
+         smys_psi) = _component_geometry(
+            nominal_od_in, nominal_wt_in, nominal_id_in, t_min_in,
+            design_pressure_psi, smys_psi,
         )
 
         # A missing verdict reads "not evaluated", never "UNKNOWN" (#5438).
@@ -348,7 +389,7 @@ class FFSReport:
                              and math.isnan(basis_rate))):
                 raise ValueError("Report corrosion rate conflicts with the decision basis")
             corrosion_rate_in_per_yr = basis_rate
-        criterion = decision.get("governing_criterion", "")
+        criterion = str(decision.get("governing_criterion") or "").strip()
         if verdict == "REPAIR" and repair_recommendation:
             repair_summary = str(repair_recommendation.get("summary", "")).strip()
             if repair_summary:
@@ -638,6 +679,13 @@ class FFSReport:
         rl_str = _life_text(remaining_life, corrosion_rate_in_per_yr, summary=True)
         rsf_str = _rsf_text(rsf, rsf_a)
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
+        # A decision without a governing criterion reads "Not evaluated",
+        # never an empty cell (#5438).
+        criterion_str = (
+            html.escape(criterion.strip())
+            if criterion and criterion.strip()
+            else "Not evaluated"
+        )
         return (
             "<div class='section'>\n"
             "<h2>1. Executive Summary</h2>\n"
@@ -659,7 +707,7 @@ class FFSReport:
                 if verdict in ("RE_RATE", "DERATE") and rerated_mawp_psi is not None
                 else ""
             )
-            + f"<tr><td>Governing Criterion</td><td>{html.escape(criterion)}</td></tr>\n"
+            + f"<tr><td>Governing Criterion</td><td>{criterion_str}</td></tr>\n"
             "</table>\n"
             "</div>\n"
         )
@@ -676,7 +724,7 @@ class FFSReport:
         smys: Optional[float],
         corr_rate: Optional[float],
     ) -> str:
-        smys_str = f"{smys:,} psi" if smys else "Not specified"
+        smys_str = f"{smys:,} psi" if smys is not None else "Not specified"
         rate_str = (
             f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not specified"
         )

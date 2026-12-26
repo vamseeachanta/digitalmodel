@@ -16,6 +16,6 @@ Main-session inline corrections after round 2:
 
 The report is a technical review draft. The addendum is reviewed gated preparation, awaiting changed-scope approval. The three stress runs additionally require the reviewed nonsingular-quantity disposition; failure of that screen will return a separate proposal, not a substituted region or relaxed tolerance.
 
-The generalizable provenance representation and unmet-prerequisite supersession findings are promoted to [workspace-hub issue 3848](https://github.com/vamseeachanta/workspace-hub/issues/3848). Existing extraction findings remain under [workspace-hub issue 3847](https://github.com/vamseeachanta/workspace-hub/issues/3847).
+The generalizable provenance representation and unmet-prerequisite supersession findings are promoted to workspace-hub issue 3848. Existing extraction findings remain under workspace-hub issue 3847.
 
 Plan/artifact revisions were checked by readback and browser verification after correction. The archived diagnostic assessor was rerun offline and reproduced its stored unqualified disposition. No source implementation, licensed solve, new golden, registry promotion or merge occurred.

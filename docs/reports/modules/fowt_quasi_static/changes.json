@@ -1,0 +1,8 @@
+{
+  "report": "fowt-quasi-static-module-report",
+  "revision": "00",
+  "date": "2026-12-23",
+  "changes": [
+    "First issue: public-method inventory, code review, worked example on the public VolturnUS-S basis, comparisons with published values and NOT_EVALUATED limits for the panel solution and code checks."
+  ]
+}

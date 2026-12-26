@@ -24,8 +24,8 @@ validation environment — the GDF-render path does not require a running solver
 
 References
 ----------
-- Skill: ``workspace-hub/.claude/skills/engineering/marine-offshore/
-          orcaflex-visualization/SKILL.md`` (v1.2.0+)
+- Skill: ``orcaflex-visualization`` (v1.2.0+), formerly in workspace-hub and
+          not published in this repository
 - Existing minimal pattern: ``scripts/capture_riser_views.py``
 - Batch parallel pattern:   ``src/digitalmodel/solvers/orcaflex/opp_visualization.py``
 - HTML embedding helper:    ``scripts/build_sme_report.py::img_to_base64()``
@@ -278,9 +278,9 @@ def capture_model_schematic(
     raise NotImplementedError(
         "capture_model_schematic is a stub (WRK-310). "
         "Implementation deferred pending OrcFxAPI licence validation. "
-        "See the docstring and skill "
-        "workspace-hub/.claude/skills/engineering/marine-offshore/"
-        "orcaflex-visualization/SKILL.md for the recommended approach."
+        "See the module docstring and "
+        "scripts/capture_riser_views.py in the digitalmodel repository "
+        "for the working OrcaFlex pattern."
     )
 
 

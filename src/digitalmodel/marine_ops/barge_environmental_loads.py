@@ -5,7 +5,7 @@
   ``f = 0.0623`` for ``P`` in kgf/m2 and ``V`` in m/s (0.00338 for lbf/ft2
   and knots). Force ``F = P A`` on the projected area.
 * Current drag on the wetted hull: ``F = 1/2 rho C_d V^2 A`` with the area
-  exposed at heading ``beta`` from the bow ``A = (B cos beta + L sin beta) T``.
+  exposed at heading ``beta`` from the bow ``A = (B |cos beta| + L |sin beta|) T``.
 * A force at heading ``beta`` from end-on and side-on values,
   ``F = F_end cos beta + F_side sin beta``, and the resultant of two
   orthogonal components with its direction from the end axis.

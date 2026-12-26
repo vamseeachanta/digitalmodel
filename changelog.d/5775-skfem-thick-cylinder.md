@@ -1,0 +1,1 @@
+- calculix: optional scikit-fem thick-cylinder pilot checks `stress_linearization` against Lame; no engineering numbers change (#5775).

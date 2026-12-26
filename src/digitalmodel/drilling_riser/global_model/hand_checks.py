@@ -75,10 +75,16 @@ def ring_weight_n(spec: RiserGlobalModelSpec) -> float:
     return (ring.mass_kg - wet * spec.environment.water_density_kg_m3 * ring.volume_m3) * G
 
 
+def _tensioner_vertical_n(spec: RiserGlobalModelSpec) -> float:
+    """Vertical tensioner force: the total less the ``failed_count`` removed lines' share (as build.py)."""
+    t = spec.tensioners
+    return t.total_vertical_tension_n * (t.count - t.failed_count) / t.count
+
+
 def tension_references(spec: RiserGlobalModelSpec) -> dict:
-    """Hand references for the tension and weight gates (G1, G2)."""
+    """Hand references for the tension and weight gates (G1, G2); failed tensioners are removed."""
     rho_w, rho_c = spec.environment.water_density_kg_m3, spec.contents.density_kg_m3
-    top = spec.tensioners.total_vertical_tension_n - ring_weight_n(spec)
+    top = _tensioner_vertical_n(spec) - ring_weight_n(spec)
     z0 = spec.tension_ring.z_static_m
     riser = effective_tension_chain(spec.riser, top_z_m=z0, top_tension_n=top,
                                     rho_water=rho_w, rho_contents=rho_c)
@@ -184,14 +190,17 @@ def _split(section: LineSection, max_len: float) -> int:
 
 
 def tensioner_lateral_stiffness_n_m(spec: RiserGlobalModelSpec) -> float:
-    """In-plane (x) geometric stiffness of constant-tension tensioner lines at the ring."""
+    """In-plane (x) geometric stiffness of constant-tension tensioner lines at the ring.
+
+    The first ``failed_count`` lines from ``first_azimuth_deg`` are removed; the others keep the
+    intact line tension (build.py)."""
     t = spec.tensioners
     dx = t.sheave_radius_m - t.ring_attach_radius_m
     dz = t.sheave_z_m - spec.tension_ring.z_static_m
     length = math.hypot(dx, dz)
     tension = t.total_vertical_tension_n / (t.count * dz / length)
     k = 0.0
-    for i in range(t.count):
+    for i in range(t.failed_count, t.count):
         az = math.radians(t.first_azimuth_deg + 360.0 * i / t.count)
         ux = dx * math.cos(az) / length
         k += tension / length * (1.0 - ux * ux)

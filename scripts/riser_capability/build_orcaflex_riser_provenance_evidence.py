@@ -49,6 +49,29 @@ def paths(root, revision, prefixes):
     return sorted(result)
 
 
+class _MemoLoader(LOADER):
+    """LOADER that resolves each distinct plain scalar once per document.
+
+    The safe resolver has no path resolvers, so a scalar's implicit tag depends
+    only on its text and implicit flags; the tags are those of LOADER. Model
+    files repeat the same numbers many times, and the resolver's regular
+    expressions were a fifth of the build time.
+    """
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._scalar_tags = {}
+
+    def resolve(self, kind, value, implicit):
+        if kind is not yaml.ScalarNode:
+            return super().resolve(kind, value, implicit)
+        key = (value, implicit)
+        tag = self._scalar_tags.get(key)
+        if tag is None:
+            tag = self._scalar_tags[key] = super().resolve(kind, value, implicit)
+        return tag
+
+
 def normalize(raw):
     """Ignore comments and map order; retain tags, scalar values and list order.
 
@@ -57,6 +80,15 @@ def normalize(raw):
     """
     loader = None
     active = set()
+    # A scalar's constructed value depends only on its tag and text; each distinct
+    # one is constructed once per document (an error is raised again every time).
+    scalars = {}
+
+    def scalar(node):
+        key = (node.tag, node.value)
+        if key not in scalars:
+            scalars[key] = loader.construct_object(node)
+        return scalars[key]
 
     def canonical(node):
         if id(node) in active:
@@ -68,7 +100,7 @@ def normalize(raw):
                     "str", "int", "float", "bool", "null", "timestamp"
                 } or not node.tag.startswith("tag:yaml.org,2002:"):
                     raise ValueError("unsupported scalar tag")
-                value = loader.construct_object(node)
+                value = scalar(node)
                 if isinstance(value, float):
                     value = value.hex()
                 elif node.tag.endswith(":timestamp"):
@@ -83,7 +115,7 @@ def normalize(raw):
                         raise ValueError("complex mapping key")
                     item = canonical(key)
                     token = json.dumps(item, separators=(",", ":"))
-                    semantic = loader.construct_object(key)
+                    semantic = scalar(key)
                     if token in keys or semantic in semantic_keys:
                         raise ValueError("duplicate or colliding mapping key")
                     keys.add(token)
@@ -95,7 +127,7 @@ def normalize(raw):
             active.remove(id(node))
 
     try:
-        loader = LOADER(raw)
+        loader = _MemoLoader(raw)
         node = loader.get_single_node()
         if node is None:
             raise ValueError("empty document")
@@ -106,6 +138,52 @@ def normalize(raw):
     finally:
         if loader is not None:
             loader.dispose()
+
+
+def normalize_many(raws, workers=None):
+    """``normalize`` of each distinct blob, keyed by its SHA-256.
+
+    The blobs are independent, so on POSIX they are split over forked worker
+    processes (at most eight); each returns its small result dictionaries as
+    JSON. The results are those of ``normalize`` called one by one, which is
+    what happens on Windows or with one worker. The 1,700 comparison files hold
+    174 MB of YAML; one process took two minutes over them.
+    """
+    todo = {}
+    for raw in raws:
+        todo.setdefault(digest(raw), raw)
+    keys = sorted(todo, key=lambda key: (-len(todo[key]), key))  # largest first, for balance
+    workers = min(workers or os.cpu_count() or 1, 8, len(keys))
+    if workers <= 1 or not hasattr(os, "fork"):
+        return {key: normalize(todo[key]) for key in keys}
+    children = []
+    for share in (keys[i::workers] for i in range(workers)):
+        reader, writer = os.pipe()
+        pid = os.fork()
+        if pid == 0:  # child: never return into the caller's code
+            code = 1
+            try:
+                os.close(reader)
+                data = json.dumps({key: normalize(todo[key]) for key in share}).encode()
+                with os.fdopen(writer, "wb") as stream:
+                    stream.write(data)
+                code = 0
+            finally:
+                os._exit(code)
+        os.close(writer)
+        children.append((pid, reader))
+    result, failed = {}, False
+    for pid, reader in children:
+        with os.fdopen(reader, "rb") as stream:
+            data = stream.read()
+        _, status = os.waitpid(pid, 0)
+        if status != 0:
+            failed = True
+        else:
+            result.update(json.loads(data))
+    if failed:
+        raise RuntimeError("a normalization worker process failed")
+    return result
 
 
 def text_evidence(raw):
@@ -168,19 +246,21 @@ def build(root=ROOT, revision="HEAD"):
         raise ValueError("shallow history cannot establish first reachable appearance")
     revision = git(root, "rev-parse", "--verify", revision + "^{commit}").decode().strip()
     candidates = paths(root, revision, [BASE + "risers/" + name for name in FOLDERS])
-    indexes, normalization_cache = {}, {}
+    groups = {group: [(path, git(root, "show", revision + ":" + path))
+                      for path in paths(root, revision, [BASE + group])]
+              for group in ("examples", "library")}
+    blobs = {path: git(root, "show", revision + ":" + path) for path in candidates}
+    normalization_cache = normalize_many(
+        [raw for rows in groups.values() for _, raw in rows] + list(blobs.values()))
+    indexes = {}
 
     def normalization_for(raw):
-        key = digest(raw)
-        if key not in normalization_cache:
-            normalization_cache[key] = normalize(raw)
-        return normalization_cache[key]
+        return normalization_cache[digest(raw)]
 
-    for group in ("examples", "library"):
+    for group, rows in groups.items():
         raw_index, normalized_index = defaultdict(list), defaultdict(list)
         unavailable = 0
-        for path in paths(root, revision, [BASE + group]):
-            raw = git(root, "show", revision + ":" + path)
+        for path, raw in rows:
             norm = normalization_for(raw)
             raw_index[digest(raw)].append(path)
             if norm["sha256"] is not None:
@@ -190,7 +270,7 @@ def build(root=ROOT, revision="HEAD"):
         indexes[group] = (raw_index, normalized_index, unavailable)
     records = []
     for path in candidates:
-        raw = git(root, "show", revision + ":" + path)
+        raw = blobs[path]
         norm = normalization_for(raw)
         text, text_status = text_evidence(raw)
         row = {"path": path, "bytes": len(raw), "sha256": digest(raw),

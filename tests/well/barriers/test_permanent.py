@@ -162,3 +162,20 @@ def test_zero_coverage_minimum_still_requires_cement_above_inflow(top, base, exp
     assert result.meets_screen is expected
     if not expected:
         assert "above_zone" in result.zones[0].rejections[0][1]
+
+
+@pytest.mark.parametrize("base, rejections", [
+    # 1250.0 - 1234.4 = 15.599999999999909 and 1234.7 - 1234.4 =
+    # 0.2999999999999545 in floats: both meet 15.6 and 0.3 within round-off.
+    (1250.0, ()),
+    # 1249.9 - 1234.4 = 15.5 < 15.6 is a real shortfall.
+    (1249.9, (("decimal", ("plug_length",)),)),
+])
+def test_decimal_limits_inclusive_within_round_off(base, rejections):
+    zone = FlowZone("gas", 1234.7, criteria(
+        required_barriers=1, min_plug_length_md_m=15.6, min_above_zone_md_m=0.3))
+    plug = barrier("decimal", top_md_m=1234.4, base_md_m=base)
+    result = screen_permanent_barriers((zone,), (plug,), gas_migration=False,
+                                       sustained_casing_pressure=False)
+    assert result.zones[0].rejections == rejections
+    assert result.meets_screen is (not rejections)

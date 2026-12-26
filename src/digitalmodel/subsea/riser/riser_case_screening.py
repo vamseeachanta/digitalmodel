@@ -137,6 +137,31 @@ def screen_riser_cases(
     return results
 
 
+_LOAD_KEYS = ("internal_pressure", "external_pressure", "bending_moment", "effective_tension")
+_CASE_KEYS = frozenset(("name", "category", *_LOAD_KEYS))
+
+
+def _check_load_case_keys(case: dict) -> None:
+    """Refuse a load case whose keys would silently become zero loads.
+
+    A misspelled key (``internal_presure``) used to be dropped and the load
+    read as 0.0, so a failing case was reported as PASS. A case with none of
+    the four loads is refused for the same reason.
+    """
+    unknown = sorted(set(case) - _CASE_KEYS)
+    label = case.get("name", "<unnamed>")
+    if unknown:
+        raise ValueError(
+            f"load case {label!r}: unknown key(s) {', '.join(unknown)}; "
+            f"allowed keys are {', '.join(sorted(_CASE_KEYS))}"
+        )
+    if not any(key in case for key in _LOAD_KEYS):
+        raise ValueError(
+            f"load case {label!r} gives none of {', '.join(_LOAD_KEYS)}; "
+            "a case with no loads is not screened"
+        )
+
+
 def run_riser_screening(cfg: dict) -> dict:
     """Engine router for ``basename: riser_screening``.
 
@@ -150,6 +175,8 @@ def run_riser_screening(cfg: dict) -> dict:
 
     geometry = PipeGeometry(**g)
     material = PipeMaterial.from_config(m)
+    for c in rs["load_cases"]:
+        _check_load_case_keys(c)
     cases = [
         RiserLoadCase(
             name=c["name"],

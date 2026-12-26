@@ -1,0 +1,1 @@
+- Hose properties (#4770): the cases of the four reviewed conversion branches (q0003, q0015, q0027, q0033) run on the merged `subsea/flexible_pipes/hose_properties.py`; every value case agrees, and nine input-domain disputes are kept as strict xfails.

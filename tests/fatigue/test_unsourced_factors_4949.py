@@ -74,11 +74,18 @@ def test_free_corrosion_estimate_is_an_assumption():
     assert len(_named(result.assumptions, "free-corrosion", "0.33")) == 1
 
 
-def test_temperature_approximation_above_100_c_is_an_assumption():
-    """Air at 150 C: factor 1 - 0.0007 x 50 = 0.965; life x0.965^3 = 0.8986."""
+def test_temperature_life_cube_above_100_c_is_an_assumption():
+    """Air at 150 C: DNV-RP-C203 R_T = 1.0376 - 0.03585 - 0.03087 = 0.97088;
+    life x0.97088^3 = 0.9152. The cube (m = 3) is the stated assumption (#5787)."""
     result = environment_correction(EnvironmentInput(environment="air", temperature=150.0))
-    assert result.life_factor == pytest.approx(0.965**3, abs=1e-4)
-    assert len(_named(result.assumptions, "temperature", "0.0007")) == 1
+    assert result.life_factor == pytest.approx(0.97088**3, abs=1e-4)
+    assert len(_named(result.assumptions, "temperature", "m = 3")) == 1
+    assert _named(result.assumptions, "0.0007") == []
+
+
+def test_temperature_with_a_slope_has_no_assumption():
+    result = environment_correction(EnvironmentInput(environment="air", temperature=150.0), m=3)
+    assert _named(result.assumptions, "temperature") == []
 
 
 def test_free_corrosion_temperature_uses_the_dnv_equation_without_assumption():
@@ -90,12 +97,12 @@ def test_free_corrosion_temperature_uses_the_dnv_equation_without_assumption():
 
 def test_apply_to_sn_reports_only_the_assumptions_it_uses():
     """Seawater CP, m = 3: the tabulated -0.4 shift replaces the estimate, and
-    the 0.9 endurance factor is still applied to the limit (52.63 -> 47.37)."""
+    the 0.9 endurance factor is still applied to the limit (52.63 -> 47.367)."""
     curve = apply_environment_to_sn(
         12.164, 3.0, 52.63, EnvironmentInput(environment="seawater_cp")
     )
     assert curve["log_a"] == pytest.approx(11.764)
-    assert curve["endurance_limit"] == pytest.approx(47.37)
+    assert curve["endurance_limit"] == pytest.approx(52.63 * 0.9)  # 47.367, unrounded
     assert len(_named(curve["assumptions"], "endurance", "0.9")) == 1
     assert _named(curve["assumptions"], "class-independent") == []
 

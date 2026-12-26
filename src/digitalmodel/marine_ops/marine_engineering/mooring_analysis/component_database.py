@@ -15,8 +15,8 @@ import numpy as np
 
 from digitalmodel.data.mooring_component_schema import load_tables, find_provenance
 from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
-    CHAIN_EA_COEFFICIENT,
     CHAIN_SUBMERGED_FACTOR,
+    chain_ea_kn,
     chain_mass_kg_per_m,
     chain_mbl_kn,
 )
@@ -109,9 +109,9 @@ class ChainProperties:
           values 21.9 d^2/1000 (stud link) and 19.9 d^2/1000 (studless) with
           grade factors 1.0/1.12/1.25 are mass coefficients (kg/m) used as a
           strength: 141.7 kN for 76 mm R4 against 6001.3 kN.
-        - EA [kN] = 85.4 d^2, d in mm (``chain_db_client.CHAIN_EA_COEFFICIENT``,
-          the mooring router coefficient), for stud link and studless alike
-          (#5434). The former 64,000,000 / 54,400,000 "kN" of the "Chain
+        - EA [kN] = 101.0 d^2 (stud link) or 85.4 d^2 (studless), d in mm
+          (``chain_db_client.chain_ea_kn``, Orcina "Chain" line type data;
+          #4363). Before #4363 both constructions used 85.4 d^2 (#5434). The former 64,000,000 / 54,400,000 "kN" of the "Chain
           Data" sheet are moduli (kN/m^2 for 64 / 54.4 GPa), not stiffnesses:
           44x the 1,229,760 kN of R4 120 mm.
         - Mass in air [kg/m] = 0.0219 d^2 (stud link) or 0.0199 d^2
@@ -147,7 +147,7 @@ class ChainProperties:
 
         stud_type = "studlink" if link_type == LinkType.STUD_LINK else "studless"
         # Axial stiffness EA (kN), not a modulus (#5434, PRO-118).
-        ea = CHAIN_EA_COEFFICIENT * diameter**2
+        ea = chain_ea_kn(diameter, stud_type)
 
         # Grade formula of #5426 (#5432): 21.9 d^2 is a mass coefficient.
         mbl = chain_mbl_kn(ChainGrade(grade).value, diameter)
@@ -172,7 +172,7 @@ class ChainProperties:
             certification="not specified",
             manufacturer="Generic",
             part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
-            notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA = 85.4 d^2 kN; mass 0.0219 / 0.0199 d^2 kg/m (stud link / studless)"
+            notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA = 101.0 / 85.4 d^2 kN; mass 0.0219 / 0.0199 d^2 kg/m (stud link / studless)"
         )
 
     @property

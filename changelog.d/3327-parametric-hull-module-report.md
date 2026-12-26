@@ -1,0 +1,1 @@
+- hydrodynamics.parametric_hull_analysis (#3327): module report in `docs/reports/modules/parametric_hull_analysis/` with its builder and rebuild test. `wave_number` and `encounter_frequency` refuse a gravity that is not finite and positive; g = 0 returned infinite wave numbers.

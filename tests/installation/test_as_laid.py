@@ -1,7 +1,9 @@
 """Hand checks for S-lay transfer. Arithmetic in docs/domains/installation/as-laid.md."""
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.installation.pipelay.as_laid import screen_as_laid, touchdown_state
@@ -44,7 +46,7 @@ def test_tangent_stinger_and_retained_state():
 def test_hand_checks_for_both_load_cases():
     results = worked_example()
     for name, force, ratio, uplift, sag, il, cf, damage in (
-        ("relaxed", -314410.59, 0.428235, 0, 0, 0.520962, 0.520962, 0.329148),
+        ("relaxed", -314410.59, 0.428235, 0, 0, 0.520962, 0.520962, 0.253451),
         (
             "retained",
             -114410.59,
@@ -53,7 +55,7 @@ def test_hand_checks_for_both_load_cases():
             0.036,
             0.791864,
             0.790729,
-            0.00187083,
+            0.00144058,
         ),
     ):
         case = results[name]
@@ -73,12 +75,13 @@ def test_hand_checks_for_both_load_cases():
 
 def test_local_pressure_spread_on_the_same_section():
     results = worked_example()
-    # The collapse cubic changes sign between 34.89334 and 34.89335 MPa.
+    # f_y = 0.96 x 400 = 384 MPa (#5792): the collapse cubic changes sign
+    # between 33.74494 and 33.74495 MPa (34.89334 with SMYS before).
     assert results["collapse_MPa"] == pytest.approx(
         {
-            "DNV-ST-F101 model": 34.89334,
+            "DNV-OS-F101 (2013) model": 33.74494,
             "API RP 1111": 32.33825,
-            "DNV_minus_API": 2.55509,
+            "DNV_minus_API": 1.40669,
         },
         abs=1e-5,
     )
@@ -124,7 +127,7 @@ def test_curvature_alone_changes_sag_frequency_and_damage():
     curved = _screen(span)
     assert straight.lateral == curved.lateral
     assert straight.span.fn_IL_hz == pytest.approx(0.789593)
-    assert straight.span.damage_per_year == pytest.approx(0.00197407, rel=5e-6)
+    assert straight.span.damage_per_year == pytest.approx(0.00152008, rel=5e-6)
     assert curved.span.damage_per_year < straight.span.damage_per_year
     assert span.sag_m == span.effective_axial_force_N == 0
 
@@ -166,3 +169,68 @@ def test_refuse_to_overwrite_span_inputs(field):
 def test_refuse_invalid_or_infeasible_lay(field, value):
     with pytest.raises(ValueError):
         touchdown_state(**(LAY | {field: value}))
+
+
+def test_published_free_span_hand_check_matches_table_and_solver():
+    # #5805 second read, point 2: the doc's stress ranges and cycle counts
+    # must reproduce its own damage row and the solver's stress ranges.
+    import re
+    from pathlib import Path
+
+    doc = (
+        Path(__file__).resolve().parents[2]
+        / "docs/domains/installation/as-laid.md"
+    ).read_text(encoding="utf-8")
+    hand = doc.split("### Free-span fatigue", 1)[1].split("## Code spread", 1)[0]
+    stresses = re.search(r"gives ([\d.]+) and ([\d.]+) MPa", hand).groups()
+    cycles = re.search(r"gives ([\d.,]+) million and ([\d.,]+) million", hand).groups()
+    row = re.search(r"\| Annual VIV damage \| ([\d.]+) \| ([\d.]+) \|", doc).groups()
+    results = worked_example()
+    for name, retained, s, n, d in zip(
+        ("relaxed", "retained"), ({"tension_retained": 0, "curvature_retained": 0}, {}),
+        stresses, cycles, row,
+    ):
+        span = _screen(_span(), **retained).span
+        assert float(s) == pytest.approx(span.il_stress_mpa, rel=1e-6)
+        n_cycles = float(n.replace(",", "")) * 1e6
+        damage = results[name]["fn_IL_Hz"] * 31_557_600 / n_cycles
+        assert damage == pytest.approx(float(d), rel=5e-6)
+        assert damage == pytest.approx(results[name]["VIV_damage_per_year"], rel=5e-6)
+
+# Every input refuses these by name (#5944: candidate MCP tool).
+_UNUSABLE = [
+    True, np.bool_(True), float("nan"), float("inf"), -1.0, None, "500", 1 + 0j,
+    datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1),
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), np.ma.masked,
+]
+
+
+@pytest.mark.parametrize("field", list(LAY))
+@pytest.mark.parametrize("value", _UNUSABLE, ids=repr)
+def test_touchdown_refuses_unusable_input_by_name(field, value):
+    with pytest.raises((TypeError, ValueError), match=field):
+        touchdown_state(**(LAY | {field: value}))
+
+
+def test_touchdown_accepts_numpy_scalars():
+    typed = {k: np.int32(v) for k, v in LAY.items() if k.endswith(("_N", "_m"))}
+    typed |= {"tension_retained": np.float64(0.5), "curvature_retained": np.float32(0.25)}
+    state = touchdown_state(**(LAY | typed))
+    assert state.residual_tension_N == pytest.approx(200_000, rel=1e-12)
+    assert state.residual_curvature_per_m == pytest.approx(0.25 / 400, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "extreme",
+    [
+        {"lay_weight_N_m": 1e-320},  # T/w overflows: the root finder met NaN
+        {"stinger_radius_m": 1e308, "lay_weight_N_m": 1e308},  # R w overflows
+        {"tip_tension_N": 1e-10, "stinger_radius_m": 1e-10, "water_depth_m": 1,
+         "lay_weight_N_m": 1e-10},  # bracket lost to rounding
+        {"tip_tension_N": 1e-10, "stinger_radius_m": 5e-324,
+         "water_depth_m": 5e-324, "lay_weight_N_m": 1e300},  # returned inf curvature
+    ],
+)
+def test_touchdown_out_of_float_range_names_the_lay_inputs(extreme):
+    with pytest.raises(ValueError, match="tip_tension_N.*lay_weight_N_m"):
+        touchdown_state(**(LAY | extreme))

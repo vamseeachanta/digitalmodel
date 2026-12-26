@@ -37,12 +37,20 @@ MARKITDOWN_CONVERTER = "tests/workflows/standalone/markitdown/test_converter.py"
 # These modules collect when their dependencies are available. Each key names
 # a live collect_ignore entry and its value records the runtime failure.
 COLLECTS_BUT_RED = {
-    "tests/workflows/orcawave/test_end_to_end.py": (
-        "3 of 11 fail importing the removed src.mcp.orcawave tree"
-    ),
     "tests/hydrodynamics/hull_library/test_hull_library_expansion.py": (
         "WRK-110 hull profiles, panels and catalog entries are not in data/"
     ),
+    **{
+        f"tests/workflows/integration/{name}": (
+            "patches modules or uses fixtures that do not exist (#4982)"
+        )
+        for name in (
+            "test_full_pipeline_workflow.py",
+            "test_integration_performance.py",
+            "test_multi_module_interaction.py",
+            "test_template_validation.py",
+        )
+    },
 }
 
 PLUGIN = '''
@@ -158,6 +166,5 @@ def test_every_collect_ignore_entry_is_still_needed(tmp_path):
         "the measured blocker in COLLECTS_BUT_RED."
         f"\n{output}"
     )
-    # A ledger entry is allowed to fail collection as well: test_end_to_end.py
-    # needs aiohttp, which the [test] extra declares but a bare environment may
-    # lack.  Whether the entry collects therefore depends on installed extras.
+    # A ledger entry is allowed to fail collection as well: whether an entry
+    # collects can depend on the installed extras.

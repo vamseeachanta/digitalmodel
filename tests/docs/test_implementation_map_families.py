@@ -75,7 +75,26 @@ MEMBERS = {
         ("geotechnical/scour.py", "rock_armour_thickness"),
         ("geotechnical/cfg_workflows.py", "ScourWorkflow.router"),
     ),
+    "riser-database-tables-and-lookups": (
+        ("riser_database/loader.py", "_load_table"),
+        ("riser_database/loader.py", "RiserDatabase.load"),
+        ("scripts/riser_database/build_tables.py", "_riser_input_row"),
+        ("scripts/riser_database/build_tables.py", "_pipe_row"),
+        ("riser_database/getters.py", "get_riser_dff"),
+        ("riser_database/getters.py", "get_riser_scf"),
+        ("riser_database/getters.py", "get_tension_weight_factor"),
+        ("riser_database/getters.py", "get_buoyancy_tension_factor"),
+        ("riser_database/getters.py", "get_von_mises_design_factor"),
+        ("riser_database/getters.py", "get_flexjoint_angle_limit"),
+        ("riser_database/code_check_getters.py", "get_dnv_safety_class_factor"),
+        ("riser_database/getters.py", "get_amjig_envelope_criteria"),
+    ),
 }
+
+
+def _full(path):
+    """Members outside the package are given from the repository root."""
+    return path if path.startswith("scripts/") else "src/digitalmodel/" + path
 
 
 @pytest.fixture(scope="module")
@@ -102,7 +121,7 @@ def test_supplemental_family_is_required(document, sources, family_id):
 ])
 def test_reviewed_member_is_mapped(document, family_id, path, symbol):
     family = next(f for f in document["families"] if f["id"] == family_id)
-    assert any(e["path"] == "src/digitalmodel/" + path and e["symbol"] == symbol
+    assert any(e["path"] == _full(path) and e["symbol"] == symbol
                for e in family["implementations"])
 
 
@@ -127,8 +146,8 @@ def test_supplement_has_current_evidence_and_bounded_claims(document, family_id)
 
 
 def test_scour_lookup_worked_example(document):
-    """Hand count from scour.py and cfg_workflows.py: five calculations
-    plus one configuration delegate gives six callable members. Result
+    """Hand count from scour.py and cfg_workflows.py: six calculations
+    plus one configuration delegate gives seven callable members. Result
     records are data models and do not add independent calculations.
     """
     family = next(f for f in document["families"] if f["id"] == "scour")
@@ -139,6 +158,7 @@ def test_scour_lookup_worked_example(document):
     assert calculations == {
         "critical_sediment_motion", "pipeline_scour_depth",
         "monopile_scour_depth", "monopile_scour_depth_hec18", "rock_armour_thickness",
+        "post_scour_vertical_stress_kpa",
     }
     assert delegates == {"ScourWorkflow.router"}
 
@@ -173,7 +193,8 @@ def test_pipelay_screening_delegation(document, sources):
     )]
 
 
-@pytest.mark.parametrize("family_id", ["scour", "pipelay-screening"])
+@pytest.mark.parametrize(
+    "family_id", ["scour", "pipelay-screening", "riser-database-tables-and-lookups"])
 def test_scoped_reconciliation_matches_live_source(document, family_id):
     """Candidate rows and counts are derived together from the bounded sources."""
     family = copy.deepcopy(next(f for f in document["families"] if f["id"] == family_id))
@@ -185,6 +206,29 @@ def test_scoped_reconciliation_matches_live_source(document, family_id):
     assert family["reconciliation"] == original["reconciliation"]
     assert family["search_audit"] == original["search_audit"]
     assert scoped["rejected_candidates"] == candidates
+
+
+def test_riser_database_rows_are_classified(document):
+    """#6725: every package method family has a row; the old candidate is resolved.
+
+    The buoyancy factor is an API RP 16Q tension-factor lookup, not an on-bottom
+    stability calculation, so its DNV-RP-E305 name match is rejected with a reason.
+    """
+    family = next(f for f in document["families"]
+                  if f["id"] == "riser-database-tables-and-lookups")
+    prefix = "src/digitalmodel/riser_database/"
+    assert {e["path"] for e in family["implementations"]} == {
+        prefix + "loader.py", prefix + "getters.py", prefix + "code_check_getters.py",
+        "scripts/riser_database/build_tables.py"}
+    load = next(e for e in family["implementations"] if e["symbol"] == "RiserDatabase.load")
+    assert load["relation"] == "delegate"
+    assert load["delegates_to"] == [{"path": prefix + "loader.py", "symbol": "_load_table"}]
+    rows = [r for r in document["rejected_candidates"]
+            if r["path"] == prefix + "getters.py"
+            and r.get("symbol") == "get_buoyancy_tension_factor"]
+    assert len(rows) == 1
+    assert rows[0]["families"] == ["dnv-rp-e305-on-bottom-stability"]
+    assert "disposition" not in rows[0] and "API RP 16Q" in rows[0]["reason"]
 
 
 def test_related_defects_have_inspection_evidence(document):
@@ -252,3 +296,15 @@ def test_regeneration_refreshes_scope_revision_without_mutating_input(tmp_path):
     assert scope == {"source_paths": ["reviewed.py"], "revision": "b" * 40}
     assert family["inventory_scope"]["revision"] == "a" * 40
     assert refreshed["families"][0]["coverage"] == "partial"
+
+
+def test_published_inventory_total_matches_family_rows(document):
+    """The stated total equals the sum of the family table and the YAML members."""
+    import re
+    text = (ROOT / "docs/registry/implementation-map-families.md").read_text()
+    rows = dict(re.findall(r"^\| `([a-z0-9-]+)` \| (\d+) \|", text, flags=re.M))
+    assert set(rows) == set(MEMBERS)
+    counts = {f["id"]: len(f["implementations"]) for f in document["families"] if f["id"] in rows}
+    assert {k: int(v) for k, v in rows.items()} == counts
+    stated = int(re.search(r"The inventory holds (\d+) members\.", text).group(1))
+    assert stated == sum(counts.values()) == 82

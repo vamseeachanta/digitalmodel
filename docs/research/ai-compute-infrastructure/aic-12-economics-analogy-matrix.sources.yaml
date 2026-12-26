@@ -1,0 +1,138 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-12-economics-analogy-matrix.md
+issue: 5855
+source_of_entries: AIC-12 work package of docs/research/ai-compute-infrastructure/PROGRAM.md
+checked: '2026-12-22'
+companion_file: aic-12-economics-analogy-matrix.records.yaml
+sources:
+- id: S1
+  citation: AI Chip Manufacturing Costs (2026), H100 to GB200 per-unit BOM estimates. Silicon Analysts, last updated
+    November 2026. Analyst consensus; stated accuracy +/-15-20 %; component columns do not sum to the stated totals.
+  url: https://siliconanalysts.com/data/ai-chip-costs
+  status: read
+- id: S2
+  citation: H100 GPU product page, specification table (max TDP up to 700 W, SXM). NVIDIA, 2026.
+  url: https://www.nvidia.com/en-us/data-center/h100/
+  status: read
+- id: S3
+  citation: Zeoli, C. How much does an NVIDIA NVL72 cost? Wing VC, August 2026. GB300 NVL72 purchase orders, rack power,
+    in-rack cooling content (Morgan Stanley via Tom's Hardware), colocation rate.
+  url: https://www.wing.vc/content/how-much-does-an-nvidia-nvl72-cost
+  status: read
+- id: S4
+  citation: 'Cai, J. NVIDIA GB200 price in 2026: what a GPU, a tray and an NVL72 rack cost. fal, 30 Oct 2026. Reports
+    HSBC May 2024 rack estimate and NVL72 power of about 120 kW.'
+  url: https://fal.ai/learn/serverless/nvidia-gb200-price
+  status: read
+- id: S5
+  citation: Karaahmetovic, V. How much does a GW of data center capacity actually cost (Bernstein analysis). Investing.com,
+    1 Nov 2025.
+  url: https://www.investing.com/news/stock-market-news/how-much-does-a-gw-of-data-center-capacity-actually-cost-4314046
+  status: read
+- id: S6
+  citation: Michael, A. and Cottier, B. Servers account for 60% of the total cost of ownership of a one-gigawatt AI data
+    center. Epoch AI, 14 May 2026.
+  url: https://epoch.ai/data-insights/ai-datacenter-cost-breakdown
+  status: read
+- id: S7
+  citation: Introducing the Frontier Data Centers Hub. Epoch AI, 4 Nov 2025.
+  url: https://epoch.ai/blog/introducing-the-frontier-data-centers-hub/
+  status: read
+- id: S8
+  citation: 2026 Data Center Development Cost Guide (US landing page). Cushman & Wakefield, 2026.
+  url: https://www.cushmanwakefield.com/en/united-states/insights/data-center-development-cost-guide
+  status: read
+- id: S9
+  citation: Patel, D. and Nishball, D. GPU cloud economics explained, the hidden truth (free preview). SemiAnalysis, 4 Dec
+    2023.
+  url: https://newsletter.semianalysis.com/p/gpu-cloud-economics-explained-the
+  status: read
+- id: S10
+  citation: Uptime Institute Global Data Center Survey 2024 (average PUE 1.56, as reported by secondary sources).
+  url: https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2024.GlobalDataCenterSurvey.Report.pdf
+  status: located_not_read
+- id: S11
+  citation: Electric Power Monthly, Table 5.6.A, average price of electricity by end-use sector, October 2026 (preliminary).
+    US EIA, released 22 Dec 2026.
+  url: https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_a
+  status: read
+- id: S12
+  citation: Beals, T. Exploring a space-based, scalable AI infrastructure system design (Project Suncatcher). Google Research,
+    4 Nov 2025.
+  url: https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/
+  status: read
+- id: S13
+  citation: Chernicoff, D. Starcloud launches orbital AI data center with NVIDIA H100 GPU. Data Center Frontier, 26 Dec
+    2025.
+  url: https://www.datacenterfrontier.com/site-selection/article/55337494/starcloud-launches-orbital-ai-data-center-with-nvidia-h100-gpu
+  status: read
+- id: S14
+  citation: Roach, J. Microsoft finds underwater datacenters are reliable, practical and use energy sustainably. Microsoft
+    Source, 14 Sep 2020.
+  url: https://news.microsoft.com/source/features/sustainability/project-natick-underwater-datacenter/
+  status: read
+- id: S15
+  citation: Technology Readiness Levels. NASA, 2023, page updated 25 Jun 2026.
+  url: https://www.nasa.gov/directorates/somd/space-communications-navigation-program/technology-readiness-levels/
+  status: read
+- id: S16
+  citation: Global FLNG capacity to more than triple by 2030. Rystad Energy (undated page, 2026 footer).
+  url: https://www.rystadenergy.com/news/global-flng-capacity-to-triple-2030
+  status: read
+- id: S17
+  citation: Cost of Wind Energy Review, 2024 Edition (capex per kW for fixed-bottom and floating offshore reference plants,
+    USD 5,411 and 7,349 per kW in 2023 USD, pp. 7, 65 and 68 as confirmed by the second reader). NREL,
+    November 2024.
+  url: https://docs.nlr.gov/docs/fy25osti/91775.pdf
+  status: located_not_read
+- id: S18
+  citation: Vogtle Electric Generating Plant (Units 3 and 4 construction cost about USD 34 billion; about 2,234 MW).
+    Wikipedia. The IEEFA and DOE pages for the same figures refused access.
+  url: https://en.wikipedia.org/wiki/Vogtle_Electric_Generating_Plant
+  status: located_not_read
+- id: S19
+  citation: 'Flyvbjerg, B. What you should know about megaprojects and why: an overview. Project Management Journal 45(2),
+    2014. arXiv 1409.0003.'
+  url: https://arxiv.org/pdf/1409.0003.pdf
+  status: located_not_read
+- id: S21
+  citation: H100 rental price index methodology comparison (December 2026 index range USD 2.93 to 3.65 per GPU-hour). GPUSmith,
+    11 Dec 2026.
+  url: https://gpusmith.com/articles/en/h100-rental-price-index-methodology-comparison
+  status: located_not_read
+- id: S24
+  citation: APAC Data Centre Construction Cost Guide 2026 (USD 7.9 to 19.2 million per MW). Cushman & Wakefield, 2026.
+  url: https://www.cushmanwakefield.com/en/insights/apac-data-centre-construction-cost-guide
+  status: located_not_read
+- id: S25
+  citation: Cushman & Wakefield releases 2026 data center development cost guide citing 21% rise in per-MW construction
+    costs (guide covers the US and Canada; the page preview stops before the range bounds). IREI, 2026.
+  url: https://irei.com/news/cushman-wakefield-releases-2026-data-center-development-cost-guide-citing-21-rise-in-per-mw-construction-costs/
+  status: located_not_read
+- id: S27
+  citation: Data center construction costs jump 21% as 2.3T pipeline takes shape. GlobeSt, 26 Aug 2026. Gives USD 8.9 to
+    23.3 million per MW for the US and Canada combined (Cushman & Wakefield 2026 guide); cited by the second reader.
+  url: https://globest.com/2026/08/26/data-center-construction-costs-jump-21-as-23t-pipeline-takes-shape/
+  status: located_not_read
+- id: S26
+  citation: 'Beyond compute: infrastructure that powers and cools AI data centers. McKinsey, 2025. Two fetch attempts timed
+    out; named in open question 1.'
+  url: https://www.mckinsey.com/~/media/mckinsey/industries/advanced%20electronics/our%20insights/beyond%20compute%20infrastructure%20that%20powers%20and%20cools%20ai%20data%20centers/beyond-compute-infrastructure-that-powers-and-cools-ai-data-centers.pdf
+  status: located_not_read
+- id: S28
+  citation: Cushman & Wakefield releases 2026 data center development cost guide citing 21% rise in per-MW construction
+    costs. Press release, Cushman & Wakefield investor relations, 3 Sep 2026. All-in greenfield average USD 17.6 million per
+    MW across the United States and Canada, most modern facilities, excluding chips and GPUs; 21% average rise per MW since the
+    Q4 2024 edition; MW basis not defined.
+  url: https://ir.cushmanwakefield.com/news/press-release-details/2026/Cushman--Wakefield-Releases-2026-Data-Center-Development-Cost-Guide-Citing-21-Rise-in-Per-MW-Construction-Costs/default.aspx
+  status: read
+- id: S29
+  citation: 'NIST CODATA fundamental physical constants, p. 6, Stefan-Boltzmann constant 5.670374419e-8 W m-2 K-4 (fixed
+    by exact constants in the 2019 SI; the printed decimal is rounded). NIST.'
+  url: https://physics.nist.gov/cuu/pdf/all.pdf#page=6
+  status: cited_by_second_reader
+- id: S30
+  citation: 'State-of-the-art of small spacecraft technology: thermal control, section 7.1, Eq. (1): q_solar + q_albedo
+    + q_planetshine + Q_gen = Q_stored + Q_out,rad. NASA Small Spacecraft Systems Virtual Institute, page dated 7 May 2026.'
+  url: https://www.nasa.gov/smallsat-institute/sst-soa/thermal-control/
+  status: read

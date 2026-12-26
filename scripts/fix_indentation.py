@@ -7,7 +7,7 @@ ABOUTME: Indents all content under section headers by 2 spaces
 from pathlib import Path
 
 # Base files directory
-BASE_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex/base_files")
+BASE_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex/base_files"
 
 # Files to fix
 FILES_TO_FIX = [

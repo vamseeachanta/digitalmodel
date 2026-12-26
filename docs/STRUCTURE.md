@@ -8,7 +8,6 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | --- | --- | --- | --- |
 | [`.claude/`](../.claude/) | Collects repository guidance, skills, hooks and configuration for Claude-assisted development. | — | — |
 | [`.claude/cli/`](../.claude/cli/) | Implements interactive commands and progress reporting for the agent CLI. | — | — |
-| [`.claude/hooks/`](../.claude/hooks/) | Runs pre-task preparation and captures corrections during agent sessions. | — | — |
 | [`.claude/integration/`](../.claude/integration/) | Provides Python helpers for assembling context, updating prompts and refreshing workflows. | — | — |
 | [`.claude/learning/`](../.claude/learning/) | Configures how agent learnings are captured and reported. | — | — |
 | [`.claude/product/`](../.claude/product/) | Describes the product mission, architecture, technology stack and roadmap. | — | — |
@@ -18,8 +17,6 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`.claude/standards/`](../.claude/standards/) | Defines conventions for code, data files, tests and repository maintenance. | — | — |
 | [`.claude/workflows/`](../.claude/workflows/) | Describes development workflows and how to document their execution. | — | — |
 | [`.claude/workflows/implementation/`](../.claude/workflows/implementation/) | Provides planning, change documentation and implementation tracking templates. | — | — |
-| [`.codex/`](../.codex/) | Records the repository's pointer to shared skills for Codex. | — | — |
-| [`.gemini/`](../.gemini/) | Records the repository's pointer to shared skills for Gemini. | — | — |
 | [`.githooks/`](../.githooks/) | Stores the repository's pre-commit hook. | — | — |
 | [`.github/`](../.github/) | Configures dependency updates, code scanning and GitHub Actions workflows. | — | — |
 | [`.github/ci/`](../.github/ci/) | Tracks flaky checks for continuous integration. | — | — |
@@ -40,11 +37,11 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/code_check/23c33b5a2782/`](../atlases/code_check/23c33b5a2782/) | The grid and surrogate tabulate riser code-check utilisation for code revision a3a67b4b alongside the validation record. | — | — |
 | [`atlases/code_check/4b48e8c976cd/`](../atlases/code_check/4b48e8c976cd/) | The grid and surrogate tabulate riser code-check utilisation for code revision 415b13d0 alongside the validation record. | — | — |
 | [`atlases/diffraction_library/`](../atlases/diffraction_library/) | This library holds a synthetic placeholder for heave response amplitude operators. | — | — |
-| [`atlases/diffraction_library/e70b23544de6/`](../atlases/diffraction_library/e70b23544de6/) | The synthetic grid illustrates lookup of heave response amplitude operators pending a licensed solver run. | — | — |
+| [`atlases/diffraction_library/611dc8860aeb/`](../atlases/diffraction_library/611dc8860aeb/) | The synthetic grid illustrates lookup of heave response amplitude operators pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_drift_off/`](../atlases/drilling_riser_drift_off/) | This library holds a synthetic placeholder for drilling riser drift-off amplification. | — | — |
-| [`atlases/drilling_riser_drift_off/d53bddd904d1/`](../atlases/drilling_riser_drift_off/d53bddd904d1/) | The synthetic grid illustrates lookup of drilling riser drift-off amplification pending a licensed solver run. | — | — |
+| [`atlases/drilling_riser_drift_off/8e8869bea805/`](../atlases/drilling_riser_drift_off/8e8869bea805/) | The synthetic grid illustrates lookup of drilling riser drift-off amplification pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_envelope/`](../atlases/drilling_riser_envelope/) | This library holds a synthetic placeholder for dynamic amplification of drilling riser equivalent stress. | — | — |
-| [`atlases/drilling_riser_envelope/7ca25705d065/`](../atlases/drilling_riser_envelope/7ca25705d065/) | The synthetic grid illustrates lookup of dynamic amplification of drilling riser equivalent stress pending a licensed solver run. | — | — |
+| [`atlases/drilling_riser_envelope/600e7851a283/`](../atlases/drilling_riser_envelope/600e7851a283/) | The synthetic grid illustrates lookup of dynamic amplification of drilling riser equivalent stress pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_operability/`](../atlases/drilling_riser_operability/) | This family groups lookup tables for governing drilling riser utilisation. | — | — |
 | [`atlases/drilling_riser_operability/229487678a1a/`](../atlases/drilling_riser_operability/229487678a1a/) | The grid screens static drilling riser utilisation using the 2025 edition of API Standard 2RD. | — | — |
 | [`atlases/drilling_riser_operability/23440a4a34b0/`](../atlases/drilling_riser_operability/23440a4a34b0/) | The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the conductor moment sign correction. The values are unchanged. | — | — |
@@ -87,7 +84,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/mudmat_bearing_capacity/857c35d04107/`](../atlases/mudmat_bearing_capacity/857c35d04107/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 7207ec61 alongside the validation record. | — | — |
 | [`atlases/mudmat_bearing_capacity/d13b181053b8/`](../atlases/mudmat_bearing_capacity/d13b181053b8/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision ed74ae49e alongside the validation record. | - | - |
 | [`atlases/orcaflex_library/`](../atlases/orcaflex_library/) | This library holds a synthetic placeholder for maximum effective line tension. | — | — |
-| [`atlases/orcaflex_library/c198e029c428/`](../atlases/orcaflex_library/c198e029c428/) | The synthetic grid illustrates lookup of maximum effective line tension pending a licensed solver run. | — | — |
+| [`atlases/orcaflex_library/615f32ca9da3/`](../atlases/orcaflex_library/615f32ca9da3/) | The synthetic grid illustrates lookup of maximum effective line tension pending a licensed solver run. | — | — |
 | [`atlases/pile_capacity/`](../atlases/pile_capacity/) | This family groups lookup tables for pile capacity. | — | — |
 | [`atlases/pile_capacity/ff5a09087842/`](../atlases/pile_capacity/ff5a09087842/) | The grid and surrogate tabulate pile capacity for code revision a3a67b4b alongside the validation record. | — | — |
 | [`atlases/rao_tabulation/`](../atlases/rao_tabulation/) | This family groups lookup tables for heave response. | — | — |
@@ -160,22 +157,33 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/fatigue/`](../data/fatigue/) | Stores stress-life curves for fatigue calculations. | — | — |
 | [`data/fender_design/`](../data/fender_design/) | Indexes fender catalog sizes, design methods, governing bodies and illustrative response curves. | — | — |
 | [`data/flexible_pipe/`](../data/flexible_pipe/) | Catalogs flexible pipe properties with a schema and source records. | — | — |
+| [`data/flexible_riser_configurations/`](../data/flexible_riser_configurations/) | Catalogs flexible riser configurations from public examples with their units, schema and sources. | — | Keep each row equal to its cited example extraction; mark unpublished values as not established. |
+| [`data/floating_wind_platforms/`](../data/floating_wind_platforms/) | Catalogs public floating wind reference platforms with their units, schema and sources. | — | Keep each value equal to its sourced basis file; mark unpublished values as not established. |
+| [`data/fixed_wind_supports/`](../data/fixed_wind_supports/) | Catalogs public fixed offshore wind reference supports (monopiles) with their units, schema and sources. | — | Keep each value equal to its cited file and key locator; mark values the files do not give as not established. |
+| [`data/jacket_frames/`](../data/jacket_frames/) | Catalogs public jacket space frames (joints, members, circular cross-sections) with their units, schema and sources. | — | Keep each value equal to its cited model file and table; mark values the files do not give as not established. |
 | [`data/geotechnical/`](../data/geotechnical/) | Stores the geotechnical reference database. | — | — |
 | [`data/hull_library/`](../data/hull_library/) | Registers hull geometries and pairs panel meshes with profile definitions. | — | — |
 | [`data/hull_library/panels/`](../data/hull_library/panels/) | Supplies panel meshes for generic hulls and hydrodynamic test bodies. | — | — |
 | [`data/hull_library/profiles/`](../data/hull_library/profiles/) | Describes the hull profiles corresponding to the panel meshes. | — | — |
 | [`data/line_pipe/`](../data/line_pipe/) | Catalogs line pipe records with their schema and sources. | — | — |
+| [`data/pile_axial_capacity/`](../data/pile_axial_capacity/) | Catalogs pile axial capacity method parameters with their schema and sources. | — | — |
+| [`data/mooring_chain/`](../data/mooring_chain/) | Catalogs mooring chain property coefficients with their schema and sources. | — | — |
+| [`data/pipelay_installation/`](../data/pipelay_installation/) | Catalogs S-lay pipelay analysis inputs from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
+| [`data/umbilicals/`](../data/umbilicals/) | Catalogs umbilical line types and configurations from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
+| [`data/steel_lazy_wave_risers/`](../data/steel_lazy_wave_risers/) | Catalogs steel lazy-wave riser configurations from public examples with their units, schema and sources. | — | Keep each value equal to its cited example file; mark unpublished values as not established. |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
 | [`data/riser_fleet_study/`](../data/riser_fleet_study/) | Holds the inputs, case results and summaries of the fleet-wide riser screening study. | — | — |
 | [`data/riser_joints/`](../data/riser_joints/) | Catalogs riser flex, stress and keel joints with their schema and sources. | — | — |
 | [`data/riser_tensioners/`](../data/riser_tensioners/) | Catalogs riser tensioner records with their schema and sources. | — | — |
+| [`data/scr_configurations/`](../data/scr_configurations/) | Catalogs steel catenary riser configuration rows with their schema and sources. | — | — |
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
 | [`data/ship_structure_reference/`](../data/ship_structure_reference/) | Stores elastic reference inputs, research schemas and source metadata for ship structures. | — | — |
 | [`data/soil_stiffness/`](../data/soil_stiffness/) | Catalogs soil stiffness records with their units, schema and sources. | — | — |
+| [`data/spudcan_penetration/`](../data/spudcan_penetration/) | Catalogs published spudcan penetration field cases with their units, schema and sources. | — | Cite each row; mark values the source does not give as not established. |
 | [`data/vessels/`](../data/vessels/) | Supplies response data, engineering inputs and source records that supplement the vessel fleet catalog. | — | Cite measured values, label estimates with their basis and mark missing values as gaps. |
 | [`data/vessels/processed/`](../data/vessels/processed/) | Supplies normalized vessel particulars, response dataset indexes, crane summaries and metocean criteria. | — | — |
 | [`data/vessels/raw/`](../data/vessels/raw/) | Retains vessel-class records of particulars, response data and operating criteria before consolidation. | — | — |

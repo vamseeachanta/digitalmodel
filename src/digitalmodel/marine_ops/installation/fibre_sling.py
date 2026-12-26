@@ -12,7 +12,7 @@ the reduction of load-elongation test records:
 * nominal rope area ``pi D**2 / 4`` and effective (load-bearing) area
   ``f * n * pi D**2 / 4`` for ``n`` parts and fill factor ``f``; apparent
   modulus ``EA / A``;
-* rope stiffness ``EA = dF / d(eps)`` and non-dimensional stiffness
+* rope stiffness ``EA = delta F / delta eps`` (a finite secant, as above) and non-dimensional stiffness
   ``Kr = EA / MBS`` (ABS Guidance Notes on the Application of Fiber Rope for
   Offshore Mooring, August 2011, updated February 2014, Section 3, 3/3.1.2,
   Eqs. 3.1 and 3.2);

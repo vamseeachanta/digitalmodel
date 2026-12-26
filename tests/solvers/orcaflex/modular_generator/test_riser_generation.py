@@ -87,6 +87,11 @@ class TestRiserSchemaValidation:
         with pytest.raises(ValidationError, match="below the seabed"):
             EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, -100])
 
+    @pytest.mark.parametrize("z", [float("nan"), float("inf")])
+    def test_end_connection_anchor_requires_finite_height(self, z):
+        with pytest.raises(ValidationError, match="finite"):
+            EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, z])
+
     def test_end_connection_anchor_at_seabed_boundary(self):
         """z = 0 (on the seabed) is accepted; just below it is refused (#3988)."""
         assert EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, 0]).position[2] == 0

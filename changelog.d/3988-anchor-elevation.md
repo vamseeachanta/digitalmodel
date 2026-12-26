@@ -1,0 +1,1 @@
+- OrcaFlex checks every mooring anchor against `WaterSurfaceZ`, then against the local planar seabed on a flat bed, including the slope. A profile seabed gives a bathymetry warning. Use `fixed` for an elevated global connection. Both anchor conventions reject nonfinite elevations (#3988).

@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -38,6 +39,9 @@ def rci(inlets_c: Iterable[float], rec: tuple[float, float] = ASHRAE_RECOMMENDED
     t = list(inlets_c)
     if not t:
         raise ValueError("no inlet temperatures")
+    if not all(math.isfinite(x) for x in t):
+        # A NaN reading fails every comparison and would count as inside the range.
+        raise ValueError("inlet temperatures must be finite")
     n = len(t)
     over = sum(x - rec[1] for x in t if x > rec[1])
     under = sum(rec[0] - x for x in t if x < rec[0])

@@ -36,6 +36,21 @@ def spec():
     return load_spec(INPUT)
 
 
+@pytest.fixture(scope="module")
+def campaign_0_100_200(tmp_path_factory):
+    """One campaign sampled at 0, 100 and 200 s, written once for the module.
+
+    Two tests read the same twelve cases; each build spends about 25 s in the
+    passing-ship integrals. The tests only read the manifest and the files.
+    """
+    from digitalmodel.hydrodynamics.berth_mooring import write_campaign
+
+    spec = load_spec(INPUT)
+    spec["sampling"]["times_s"] = [0, 100, 200]
+    folder = tmp_path_factory.mktemp("campaign_0_100_200")
+    return write_campaign(spec, folder), folder
+
+
 def test_drag_and_moment():
     """NASA Drag Equation (public web edition, 2026 retrieval).
 
@@ -173,18 +188,16 @@ def test_reject_incomplete_or_invalid_results(spec, mutate):
         evaluate_results(spec, data)
 
 
-def test_native_yaml_and_campaign(spec, tmp_path):
+def test_native_yaml_and_campaign(spec, campaign_0_100_200):
     """Three explicit passages x four environment combinations = twelve cases.
 
     Tether EA=1000 kN, l0=10 m, l=11 m gives T=1000*(11-10)/10=100 kN
     by Orcina Links: Data, TensionTether; stiffness must remain EA, not EA/l0.
     Fender table uses negative tension for compression, zero when disengaged.
     """
-    from digitalmodel.hydrodynamics.berth_mooring import write_campaign
     from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
 
-    spec["sampling"]["times_s"] = [0, 100, 200]
-    output = write_campaign(spec, tmp_path)
+    output, tmp_path = campaign_0_100_200
     assert len(output["cases"]) == 12
     for case in output["cases"]:
         path = tmp_path / case["model"]
@@ -305,7 +318,7 @@ def test_asymmetric_stagger_matches_distributed_load_moment(spec):
 
 
 @pytest.mark.parametrize("times_s", [[0, 100, 200], [0, 100, 400]])
-def test_native_interval_covers_force_history(spec, tmp_path, times_s):
+def test_native_interval_covers_force_history(spec, tmp_path, times_s, campaign_0_100_200):
     """Native start plus stage durations must cover every CSV sample.
 
     Orcina General data: Analysis defines the default start as minus the first
@@ -314,8 +327,11 @@ def test_native_interval_covers_force_history(spec, tmp_path, times_s):
     """
     from digitalmodel.hydrodynamics.berth_mooring import write_campaign
 
-    spec["sampling"]["times_s"] = times_s
-    manifest = write_campaign(spec, tmp_path)
+    if times_s == [0, 100, 200]:
+        manifest, tmp_path = campaign_0_100_200
+    else:
+        spec["sampling"]["times_s"] = times_s
+        manifest = write_campaign(spec, tmp_path)
     for case in manifest["cases"]:
         general = yaml.safe_load((tmp_path / case["model"]).read_text())["General"]
         with (tmp_path / case["history"]).open(newline="") as stream:

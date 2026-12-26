@@ -21,7 +21,7 @@ The gate raises on a state it recognises as wrong. It stays silent on a state it
 cannot read -- a test double, a mock, an object with no ``state``. The purpose is
 to reject a diverged solver run, not to reject a caller whose model is a stand-in.
 
-Issue: https://github.com/vamseeachanta/workspace-hub/issues/3838
+Issue: workspace-hub #3838
 """
 
 from __future__ import annotations

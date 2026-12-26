@@ -28,6 +28,8 @@ anchor_length           Free end to full restraint, (S_fr + T) / f_a
 is_short_line           Friction cannot build full restraint before mid-line
 virtual_anchor_spacing  2 (|S_fr| - |P_b|) / f_a
 feed_in_per_buckle      Expansion fed into one buckle, (S_fr - P_b)^2 / (f_a EA)
+solve_rc_buckling       Beam-on-friction model with residual-curvature sections
+rc_length_table         Peak screening index against RC length (issue #5841)
 
 Quick-start::
 
@@ -64,6 +66,17 @@ from .hobbs_lateral import (
     lateral_equilibrium,
     screen_modes,
 )
+from .residual_curvature import (
+    DnvDisplacementControlled,
+    OperatingLoads,
+    RCLayout,
+    RCPipe,
+    Seabed,
+    StrainLimit,
+    crossover_length,
+    rc_length_table,
+    solve_rc_buckling,
+)
 from .models import (
     MODE_CONSTANTS,
     HobbsConstants,
@@ -75,6 +88,15 @@ from .models import (
 )
 
 __all__ = [
+    "DnvDisplacementControlled",
+    "OperatingLoads",
+    "RCLayout",
+    "RCPipe",
+    "Seabed",
+    "StrainLimit",
+    "crossover_length",
+    "rc_length_table",
+    "solve_rc_buckling",
     "MODE_CONSTANTS",
     "HobbsConstants",
     "HobbsMode",

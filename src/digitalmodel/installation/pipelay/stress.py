@@ -12,7 +12,11 @@ effective/wall tension and the bending stress from curvature:
 
     sigma_axial = N / A
     sigma_bend  = E * (OD / 2) / R          (= E * curvature * neutral-axis dist)
-    sigma_long  = sigma_axial + sigma_bend
+    sigma_long  = |sigma_axial| + sigma_bend
+
+``sigma_long`` is the magnitude at the governing outer fibre: a tensile wall
+force governs at the tension fibre and a compressive one at the compression
+fibre, so the axial term always adds to the bending term in magnitude.
 
 The acceptance criterion is
 
@@ -127,7 +131,7 @@ def axial_stress(axial_force: float, steel_area: float) -> float:
 class SmysCheck:
     """Result of an over/sagbend longitudinal-stress %SMYS acceptance check."""
 
-    longitudinal_stress: float  # combined outer-fibre longitudinal stress [stress]
+    longitudinal_stress: float  # governing outer-fibre stress magnitude [stress]
     allowable_stress: float  # allowable_fraction * SMYS [stress]
     utilisation: float  # longitudinal_stress / allowable_stress [-]
     percent_smys: float  # longitudinal_stress / SMYS * 100 [%]
@@ -146,8 +150,10 @@ def smys_stress_check(
     """Longitudinal-stress %SMYS acceptance check for an over/sagbend section.
 
     Combines the outer-fibre bending stress from the section curvature with an
-    optional axial (membrane) stress, and compares the total against
-    ``allowable_fraction * SMYS``.
+    optional axial (membrane) stress, and compares the governing outer-fibre
+    magnitude ``|N/A| + E (OD/2)/R`` against ``allowable_fraction * SMYS``.
+    A compressive (negative) wall force governs at the compression fibre; it
+    is never subtracted from the bending stress (#3312, finding F1).
 
     Parameters
     ----------
@@ -198,7 +204,9 @@ def smys_stress_check(
             raise ValueError("steel_area is required when axial_force is non-zero")
         sigma_axial = axial_stress(axial_force, steel_area)
 
-    sigma_long = sigma_axial + sigma_bend
+    # Governing outer fibre: the axial and bending terms add in magnitude for
+    # either sign of the wall force (#3312, F1).
+    sigma_long = abs(sigma_axial) + sigma_bend
     _require_finite(longitudinal_stress=sigma_long)
     allowable = allowable_fraction * smys
     # A positive finite product can underflow to zero in floating-point arithmetic.

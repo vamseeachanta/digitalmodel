@@ -1019,11 +1019,11 @@ FORMULAS = [
             [
                 ("code_checks/dnv_os_f101.py:collapse_pressure", dnv_pc_ref),
                 (
-                    "subsea/pipeline/pipeline_pressure_dnv.py:dnv_collapse_pressure (SMYS := fy alpha_fab)",
+                    "subsea/pipeline/pipeline_pressure_dnv.py:dnv_collapse_pressure (SMYS := SMYS alpha_fab)",
                     lambda c: ppd.dnv_collapse_pressure(
                         c["D"],
                         c["t"],
-                        _pp_mat(_fy(c) * c["alpha_fab"], c["smts"]),
+                        _pp_mat(c["smys"] * c["alpha_fab"], c["smts"]),
                         f_0=c["f0"],
                         E=c["E"],
                         nu=c["nu"],
