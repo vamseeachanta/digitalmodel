@@ -1569,6 +1569,8 @@ tests = [
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
   "tests/geotechnical/test_geotech_database.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_geotechnical.py",
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
@@ -4056,6 +4058,8 @@ tests = [
   "tests/field_development/test_timeline_benchmarks.py",
   "tests/field_development/test_visualization.py",
   "tests/field_development/test_workflow.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
@@ -4627,6 +4631,8 @@ tests = [
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
   "tests/geotechnical/test_geotech_database.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_geotechnical.py",
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
@@ -9175,6 +9181,8 @@ tests = [
   "tests/drilling_riser/test_riser_stackup_workflow.py",
   "tests/drilling_riser/test_tsj_workflow.py",
   "tests/fatigue/",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
@@ -9523,6 +9531,12 @@ tests = [
 [sources."src/digitalmodel/structural/plate_capacity/"]
 tests = [
   "tests/structural/plate_capacity/",
+]
+
+[sources."src/digitalmodel/structural/stress/"]
+tests = [
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
 ]
 
 [sources."src/digitalmodel/structural/structural_analysis/"]
