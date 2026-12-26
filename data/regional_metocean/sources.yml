@@ -1,6 +1,7 @@
 # Sources of the regional metocean values in data.json. The values were
 # transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json and
-# are carried unchanged; they were not re-read from the PDF in this change.
+# are carried unchanged. The API 2INT-MET values were re-read on 2026-12-26
+# (see reread under api_2int_met_2007).
 # Values only, with locators.
 schema_version: 1
 sources:
@@ -27,7 +28,24 @@ sources:
       Cited bibliographically (API Bulletin 2INT-MET, 1st ed., May 2007, Tables
       4.5.1-1A and 4.5.2-1A). The 2026-06-18 transcription was made from a
       non-publisher copy of the bulletin; the values were not checked against an API
-      copy.
+      copy. The 2026-12-26 re-read (below) used a scan of the printed bulletin posted
+      by Public.Resource.Org, which is also not a publisher copy.
+    reread:
+      date: "2026-12-26"
+      copy_url: https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf
+      copy_sha256: 9efe95008a081b965245c54fe3107ef0cbcf9656a5a103231d83359e8503c420
+      copy_description: >-
+        Scan of the printed bulletin (title metadata "Incorporated into U.S. Law in
+        30 CFR 250.901(a)(6)"), posted by Public.Resource.Org; read on the page images
+      pages:
+        gom_west: "Table 4.5.1-1A, p. 11 (PDF page 21)"
+        gom_west_central: "Table 4.5.2-1A, p. 17 (PDF page 27); the table title prints 'West Gulf of Mexico (94.0W to 90.5W)' under Sec. 4.5.2 West Central"
+        regions: "Sec. 3, p. 3: regions north of 26N, water depths of 10 m MLLW and more"
+      result: >-
+        56 of 56 held values match (7 parameters x 8 return periods x 2 tables):
+        1-hour and 3-s gust wind at 10 m, Hs, Hmax, crest elevation, Tp and surface
+        current. The row headings confirm waves for water depth >= 1000 m, currents
+        for >= 150 m and wind for all water depths.
   ndbc_42002_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
