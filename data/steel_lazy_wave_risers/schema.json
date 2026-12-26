@@ -36,7 +36,7 @@
       "additionalProperties": false,
       "required": ["id", "status", "citation_id", "source_dir", "host_type", "water_depth_m", "pipe",
                    "lining", "coating_bare", "coating_straked", "drag_subcritical", "drag_reynolds_tables",
-                   "buoyed_section",
+                   "drag_axial", "added_mass_normal", "added_mass_axial", "buoyed_section",
                    "hang_off", "touchdown_anchor_m", "sections", "flex_joint_stiffness", "contents", "seabed",
                    "source_environment", "gaps"],
       "properties": {
@@ -76,16 +76,36 @@
                          "bare": {"$ref": "#/$defs/drag_table"},
                          "buoyed": {"$ref": "#/$defs/drag_table"}}
         },
+        "drag_axial": {
+          "type": "object", "additionalProperties": false,
+          "required": ["flex_joint", "straked", "bare", "buoyed"],
+          "properties": {"flex_joint": {"$ref": "#/$defs/nonneg"}, "straked": {"$ref": "#/$defs/nonneg"},
+                         "bare": {"$ref": "#/$defs/nonneg"}, "buoyed": {"$ref": "#/$defs/nonneg"}}
+        },
+        "added_mass_normal": {
+          "type": "object", "additionalProperties": false,
+          "required": ["flex_joint", "straked", "bare", "buoyed"],
+          "properties": {"flex_joint": {"$ref": "#/$defs/nonneg"}, "straked": {"$ref": "#/$defs/nonneg"},
+                         "bare": {"$ref": "#/$defs/nonneg"}, "buoyed": {"$ref": "#/$defs/nonneg"}}
+        },
+        "added_mass_axial": {
+          "type": "object", "additionalProperties": false,
+          "required": ["flex_joint", "straked", "bare", "buoyed"],
+          "properties": {"flex_joint": {"$ref": "#/$defs/nonneg"}, "straked": {"$ref": "#/$defs/nonneg"},
+                         "bare": {"$ref": "#/$defs/nonneg"}, "buoyed": {"$ref": "#/$defs/nonneg"}}
+        },
         "buoyed_section": {
           "type": "object", "additionalProperties": false,
           "required": ["outer_diameter_m", "inner_diameter_m", "mass_per_length_kg_m",
-                       "axial_stiffness_n", "bending_stiffness_nm2", "module_details"],
+                       "axial_stiffness_n", "bending_stiffness_nm2", "drag_diameter_m",
+                       "module_details"],
           "properties": {
             "outer_diameter_m": {"$ref": "#/$defs/pos"},
             "inner_diameter_m": {"$ref": "#/$defs/pos"},
             "mass_per_length_kg_m": {"$ref": "#/$defs/pos"},
             "axial_stiffness_n": {"$ref": "#/$defs/pos"},
             "bending_stiffness_nm2": {"$ref": "#/$defs/pos"},
+            "drag_diameter_m": {"$ref": "#/$defs/pos"},
             "module_details": {"type": "string", "minLength": 1}
           }
         },
