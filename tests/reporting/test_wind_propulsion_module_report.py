@@ -112,7 +112,7 @@ def test_rendered_hand_figures_match_the_closed_forms():
 def test_sources_match_the_reviewed_revision_except_the_f4_correction():
     # Provenance: the manifest binds the corrected bytes. Revision B reviews the
     # main commit that holds fix F1; every bound source is byte-identical there
-    # except the two files of fix F4.
+    # except the three files of fix F4.
     import hashlib
     import subprocess
 
@@ -124,6 +124,7 @@ def test_sources_match_the_reviewed_revision_except_the_f4_correction():
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
     corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "src/digitalmodel/wind_propulsion/performance.py",
                  "tests/naval_architecture/test_wind_propulsion_side_sign_7994.py"}
     changed = set()
     for path in module.SPEC.sources:

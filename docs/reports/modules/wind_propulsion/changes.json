@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind; both now carry the side of the wind angle (positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg). The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
+    "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind; both now carry the side of the wind angle (positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg), and so do the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
     "date": "2026-12-26",
     "revision": "B"
   }

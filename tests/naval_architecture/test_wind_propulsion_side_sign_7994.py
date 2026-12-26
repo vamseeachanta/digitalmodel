@@ -64,3 +64,12 @@ def test_port_heel_angle_is_negative():
     m = sail_forces(RIG, 10.0, -60.0).heel_moment_nm
     assert heel_angle_deg(m, 1000.0, 2.0) == pytest.approx(-heel_angle_deg(-m, 1000.0, 2.0))
     assert heel_angle_deg(m, 1000.0, 2.0) < 0.0
+
+
+@pytest.mark.parametrize("awa", [60.0, -60.0, 300.0])
+def test_unit_coefficient_table_rebuilds_the_signed_side_force(awa):
+    from digitalmodel.wind_propulsion.performance import unit_coefficient_table
+
+    row = unit_coefficient_table([10.0], [awa])[0]
+    y = 100.0 * (1.0 * row["side_per_cl_n_m2"] + 0.1 * row["side_per_cd_n_m2"])
+    assert y == pytest.approx(sail_forces(RIG, 10.0, awa).side_force_n, rel=1e-12)
