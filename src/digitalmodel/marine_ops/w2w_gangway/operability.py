@@ -162,6 +162,9 @@ def gangway_operability_table(
     ``gamma`` is the JONSWAP peak enhancement factor for every period.
     """
     validate_citation(DNV_ST_0358)
+    for name, value in (("gamma", gamma), ("time_step_hours", time_step_hours)):
+        if isinstance(value, bool):
+            raise ValueError(f"{name} must be a number, not a boolean")
     hs = finite_grid(scatter_diagram.hs_bins, "Hs bins")
     tp = finite_grid(scatter_diagram.tp_bins, "Tp bins", positive_values=True)
     if np.any(hs < 0) or np.any(np.diff(hs) <= 0) or np.any(np.diff(tp) <= 0):

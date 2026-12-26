@@ -52,13 +52,14 @@ def test_orcaflex_carries_calculator_values(results, tmp_path):
     history = json.loads(path.read_text())["TimeHistories"]
     assert history["Time"] == [0, 1]
     assert history["SurgeForce"] == [r["surge"] for r in results]
-    assert history["SwayForce"] == [r["sway"] for r in results]
-    assert history["YawMoment"] == [r["yaw"] for r in results]
+    # OrcaFlex vessel axes have +y port: sway and yaw change sign (#6245).
+    assert history["SwayForce"] == [-r["sway"] for r in results]
+    assert history["YawMoment"] == [-r["yaw"] for r in results]
 
     ResultExporter(results[0]).to_orcaflex_format(path)
     history = json.loads(path.read_text())["TimeHistories"]
     assert history["Time"] == [0.0, 1.0]
-    assert history["SwayForce"] == [results[0]["sway"]] * 2
+    assert history["SwayForce"] == [-results[0]["sway"]] * 2
 
 
 def test_aqwa_carries_calculator_values(results, tmp_path):
@@ -72,9 +73,11 @@ def test_aqwa_carries_calculator_values(results, tmp_path):
         lines = [line.split()[1:] for line in text.splitlines() if line.startswith(card)]
         assert len(lines) == len(results)
         for values, row in zip(lines, results):
-            expected = [row[k] if k else 0.0 for k in columns]
+            # AQWA vessel axes have +y port: sway and yaw change sign (#6245).
+            sign = {"surge": 1.0, "sway": -1.0, "yaw": -1.0}
+            expected = [sign[k] * row[k] if k else 0.0 for k in columns]
             assert [float(v) for v in values] == pytest.approx(expected, rel=1e-6)
-    assert "Negate FY and MZ for AQWA" in text
+    assert "FY and MZ are negated" in text
 
 
 def test_summary_carries_calculator_values(results, tmp_path):

@@ -1,0 +1,2458 @@
+{
+  "bond_index_sweep": [
+    {
+      "bonded_base": 2028.0,
+      "bonded_top": 2000.0,
+      "defects": [],
+      "logged_length": 30.0,
+      "longest_bonded_length": 28.0,
+      "min_bond_index": 0.5,
+      "min_bonded_length": 10.0,
+      "passes": true,
+      "total_bonded_length": 28.0
+    },
+    {
+      "bonded_base": 2022.0,
+      "bonded_top": 2010.0,
+      "defects": [],
+      "logged_length": 30.0,
+      "longest_bonded_length": 12.0,
+      "min_bond_index": 0.8,
+      "min_bonded_length": 10.0,
+      "passes": true,
+      "total_bonded_length": 18.0
+    },
+    {
+      "bonded_base": 2018.0,
+      "bonded_top": 2012.0,
+      "defects": [
+        "bond_length"
+      ],
+      "logged_length": 30.0,
+      "longest_bonded_length": 6.0,
+      "min_bond_index": 0.85,
+      "min_bonded_length": 10.0,
+      "passes": false,
+      "total_bonded_length": 12.0
+    },
+    {
+      "bonded_base": 2006.0,
+      "bonded_top": 2004.0,
+      "defects": [
+        "bond_length"
+      ],
+      "logged_length": 30.0,
+      "longest_bonded_length": 2.0,
+      "min_bond_index": 0.9,
+      "min_bonded_length": 10.0,
+      "passes": false,
+      "total_bonded_length": 6.0
+    },
+    {
+      "bonded_base": null,
+      "bonded_top": null,
+      "defects": [
+        "bond_length"
+      ],
+      "logged_length": 30.0,
+      "longest_bonded_length": 0.0,
+      "min_bond_index": 0.95,
+      "min_bonded_length": 10.0,
+      "passes": false,
+      "total_bonded_length": 0.0
+    }
+  ],
+  "bond_length_sweep": [
+    {
+      "bonded_base": 2022.0,
+      "bonded_top": 2010.0,
+      "defects": [],
+      "logged_length": 30.0,
+      "longest_bonded_length": 12.0,
+      "min_bond_index": 0.8,
+      "min_bonded_length": 4.0,
+      "passes": true,
+      "total_bonded_length": 18.0
+    },
+    {
+      "bonded_base": 2022.0,
+      "bonded_top": 2010.0,
+      "defects": [],
+      "logged_length": 30.0,
+      "longest_bonded_length": 12.0,
+      "min_bond_index": 0.8,
+      "min_bonded_length": 10.0,
+      "passes": true,
+      "total_bonded_length": 18.0
+    },
+    {
+      "bonded_base": 2022.0,
+      "bonded_top": 2010.0,
+      "defects": [],
+      "logged_length": 30.0,
+      "longest_bonded_length": 12.0,
+      "min_bond_index": 0.8,
+      "min_bonded_length": 12.0,
+      "passes": true,
+      "total_bonded_length": 18.0
+    },
+    {
+      "bonded_base": 2022.0,
+      "bonded_top": 2010.0,
+      "defects": [
+        "bond_length"
+      ],
+      "logged_length": 30.0,
+      "longest_bonded_length": 12.0,
+      "min_bond_index": 0.8,
+      "min_bonded_length": 12.5,
+      "passes": false,
+      "total_bonded_length": 18.0
+    }
+  ],
+  "bond_worked": {
+    "bonded_base": 2022.0,
+    "bonded_top": 2010.0,
+    "defects": [],
+    "logged_length": 30.0,
+    "longest_bonded_length": 12.0,
+    "min_bond_index": 0.8,
+    "min_bonded_length": 10.0,
+    "passes": true,
+    "total_bonded_length": 18.0
+  },
+  "inputs": {
+    "cement_bond": {
+      "bond_index": [
+        0.5,
+        0.85,
+        0.9,
+        0.95,
+        0.6,
+        0.82,
+        0.88,
+        0.91,
+        0.93,
+        0.86,
+        0.84,
+        0.81,
+        0.7,
+        0.9,
+        0.92,
+        0.4
+      ],
+      "depths_m": [
+        2000.0,
+        2002.0,
+        2004.0,
+        2006.0,
+        2008.0,
+        2010.0,
+        2012.0,
+        2014.0,
+        2016.0,
+        2018.0,
+        2020.0,
+        2022.0,
+        2024.0,
+        2026.0,
+        2028.0,
+        2030.0
+      ],
+      "min_bond_index": 0.8,
+      "min_bonded_length_m": 10.0,
+      "sweep_min_bond_index": [
+        0.5,
+        0.8,
+        0.85,
+        0.9,
+        0.95
+      ],
+      "sweep_min_bonded_length_m": [
+        4.0,
+        10.0,
+        12.0,
+        12.5
+      ]
+    },
+    "leak_path": {
+      "connections": [
+        {
+          "closure_demanded": false,
+          "element_id": "DHSV",
+          "event_id": "DHSV",
+          "from_node": "reservoir",
+          "to_node": "tubing",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "master valve",
+          "event_id": "MV",
+          "from_node": "tubing",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production packer",
+          "event_id": "PKR",
+          "from_node": "reservoir",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "tubing",
+          "event_id": "TUB",
+          "from_node": "tubing",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "annulus valve",
+          "event_id": "AV",
+          "from_node": "a_annulus",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production casing",
+          "event_id": "CSG",
+          "from_node": "a_annulus",
+          "to_node": "aquifer",
+          "valve_state": "closed"
+        }
+      ],
+      "events": [
+        {
+          "event_id": "DHSV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        },
+        {
+          "event_id": "MV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "PKR",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "TUB",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "AV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "CSG",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        }
+      ],
+      "nodes": [
+        {
+          "kind": "source",
+          "node_id": "reservoir"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "tubing"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "a_annulus"
+        },
+        {
+          "kind": "sink",
+          "node_id": "surface"
+        },
+        {
+          "kind": "sink",
+          "node_id": "aquifer"
+        }
+      ],
+      "policy": {
+        "gas_weight": 3.0,
+        "high_pressure_mpa": 10.0,
+        "high_pressure_multiplier": 5.0,
+        "oil_weight": 2.0,
+        "sour_h2s_mole_fraction": 0.01,
+        "sour_multiplier": 10.0,
+        "water_weight": 1.0
+      },
+      "sinks": [
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.0,
+          "pressure_mpa": 25.0,
+          "sink_id": "surface"
+        },
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.02,
+          "pressure_mpa": 8.0,
+          "sink_id": "aquifer"
+        }
+      ]
+    },
+    "permanent": {
+      "barriers": [
+        {
+          "barrier_id": "P1",
+          "base_md_m": 2990.0,
+          "formation_integrity_at_base_mpa": 40.0,
+          "independence_group": "job-1",
+          "maximum_pressure_below_at_base_mpa": 35.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2940.0
+        },
+        {
+          "barrier_id": "P2",
+          "base_md_m": 2920.0,
+          "formation_integrity_at_base_mpa": 38.0,
+          "independence_group": "job-2",
+          "maximum_pressure_below_at_base_mpa": 34.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2880.0
+        },
+        {
+          "barrier_id": "P3",
+          "base_md_m": 2820.0,
+          "formation_integrity_at_base_mpa": 36.0,
+          "independence_group": "job-3",
+          "maximum_pressure_below_at_base_mpa": 33.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": false,
+          "top_md_m": 2800.0
+        },
+        {
+          "barrier_id": "P4",
+          "base_md_m": 3050.0,
+          "formation_integrity_at_base_mpa": 30.0,
+          "independence_group": "job-4",
+          "maximum_pressure_below_at_base_mpa": 30.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 3005.0
+        }
+      ],
+      "cases": [
+        {
+          "barrier_ids": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ],
+          "case": "base",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "shared_job",
+          "gas_migration": false,
+          "override": {
+            "P2": {
+              "independence_group": "job-1"
+            }
+          },
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1"
+          ],
+          "case": "one_envelope",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "gas_unknown",
+          "gas_migration": null,
+          "sustained_casing_pressure": false
+        }
+      ],
+      "zone": {
+        "criteria": {
+          "min_above_zone_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        },
+        "top_md_m": 3000.0,
+        "zone_id": "res-1"
+      }
+    },
+    "plug_placement": {
+      "proposed": [
+        {
+          "base_md_m": 3000.0,
+          "top_md_m": 2960.0,
+          "zone_id": "res-1"
+        },
+        {
+          "base_md_m": 2010.0,
+          "top_md_m": 1990.0,
+          "zone_id": "lt-1"
+        },
+        {
+          "base_md_m": 2015.0,
+          "top_md_m": 1985.0,
+          "zone_id": "lt-1"
+        }
+      ],
+      "rules": {
+        "liner_top": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 1
+        },
+        "reservoir": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 0.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        }
+      },
+      "shallow_reference_md_m": 10.0,
+      "zones": [
+        {
+          "kind": "reservoir",
+          "reference_md_m": 3000.0,
+          "zone_id": "res-1"
+        },
+        {
+          "kind": "liner_top",
+          "reference_md_m": 2000.0,
+          "zone_id": "lt-1"
+        }
+      ]
+    },
+    "pressure_test": {
+      "allowed_decline": 50.0,
+      "hold_minutes": 30.0,
+      "pressures_psi": [
+        5000.0,
+        4990.0,
+        4982.0,
+        4976.0,
+        4971.0,
+        4967.0,
+        4964.0,
+        4962.0
+      ],
+      "sweep_allowed_decline": [
+        20.0,
+        30.0,
+        36.0,
+        40.0
+      ],
+      "sweep_hold_minutes": [
+        10.0,
+        22.5,
+        30.0,
+        35.0,
+        40.0
+      ],
+      "test_pressure": 4900.0,
+      "times_min": [
+        0.0,
+        5.0,
+        10.0,
+        15.0,
+        20.0,
+        25.0,
+        30.0,
+        35.0
+      ]
+    },
+    "two_barrier": {
+      "base_required": 2,
+      "states": [
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  true
+                ],
+                [
+                  "production packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "production"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  false
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "production packer",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "shut-in"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "packer",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "injection"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "workover"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "mud column",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  false
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "tripping"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "lower plug",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "upper plug",
+                  true
+                ],
+                [
+                  "casing",
+                  false
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "suspended"
+        }
+      ],
+      "sweep_required": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "leak_path": {
+    "cases": [
+      {
+        "case": "base",
+        "rows": [
+          {
+            "consequence_class": "HP_SWEET_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "master valve"
+                ],
+                "event_ids": [
+                  "DHSV",
+                  "MV"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0008,
+                  "low": 5e-05,
+                  "nominal": 0.0002
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 8.000000000000001e-06,
+                  "low": 1.2500000000000002e-07,
+                  "nominal": 1.0000000000000002e-06
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.0012072832,
+              "low": 7.5122190625e-05,
+              "nominal": 0.0003009551
+            },
+            "risk": {
+              "high": 0.018109248,
+              "low": 0.001126832859375,
+              "nominal": 0.0045143265
+            },
+            "severity_weight": 15.0,
+            "sink_id": "surface",
+            "source_id": "reservoir"
+          },
+          {
+            "consequence_class": "LP_SOUR_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 4.000000000000001e-06,
+                  "low": 6.250000000000001e-08,
+                  "nominal": 5.000000000000001e-07
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.00020396000000000002,
+              "low": 1.256234375e-05,
+              "nominal": 5.04975e-05
+            },
+            "risk": {
+              "high": 0.006118800000000001,
+              "low": 0.0003768703125,
+              "nominal": 0.001514925
+            },
+            "severity_weight": 30.0,
+            "sink_id": "aquifer",
+            "source_id": "reservoir"
+          }
+        ]
+      },
+      {
+        "case": "dhsv_known_failed",
+        "event_overrides": {
+          "DHSV": {
+            "known_failed": true
+          }
+        },
+        "rows": [
+          {
+            "consequence_class": "HP_SWEET_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds",
+              "known_failed_event"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "master valve"
+                ],
+                "event_ids": [
+                  "DHSV",
+                  "MV"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.04,
+                  "low": 0.01,
+                  "nominal": 0.02
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.040764159999999994,
+              "low": 0.010049438125,
+              "nominal": 0.02019551
+            },
+            "risk": {
+              "high": 0.6114624,
+              "low": 0.150741571875,
+              "nominal": 0.30293265
+            },
+            "severity_weight": 15.0,
+            "sink_id": "surface",
+            "source_id": "reservoir"
+          },
+          {
+            "consequence_class": "LP_SOUR_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds",
+              "known_failed_event"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.000398,
+              "low": 2.496875e-05,
+              "nominal": 9.975000000000001e-05
+            },
+            "risk": {
+              "high": 0.011940000000000001,
+              "low": 0.0007490625,
+              "nominal": 0.0029925000000000004
+            },
+            "severity_weight": 30.0,
+            "sink_id": "aquifer",
+            "source_id": "reservoir"
+          }
+        ]
+      },
+      {
+        "case": "master_valve_open",
+        "connections": [
+          {
+            "closure_demanded": false,
+            "element_id": "DHSV",
+            "event_id": "DHSV",
+            "from_node": "reservoir",
+            "to_node": "tubing",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "master valve",
+            "event_id": "MV",
+            "from_node": "tubing",
+            "to_node": "surface",
+            "valve_state": "open"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "master valve",
+            "event_id": null,
+            "from_node": "tubing",
+            "to_node": "surface",
+            "valve_state": "open"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "production packer",
+            "event_id": "PKR",
+            "from_node": "reservoir",
+            "to_node": "a_annulus",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "tubing",
+            "event_id": "TUB",
+            "from_node": "tubing",
+            "to_node": "a_annulus",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "annulus valve",
+            "event_id": "AV",
+            "from_node": "a_annulus",
+            "to_node": "surface",
+            "valve_state": "closed"
+          },
+          {
+            "closure_demanded": false,
+            "element_id": "production casing",
+            "event_id": "CSG",
+            "from_node": "a_annulus",
+            "to_node": "aquifer",
+            "valve_state": "closed"
+          }
+        ],
+        "rows": [
+          {
+            "consequence_class": "HP_SWEET_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "DHSV",
+                  "master valve"
+                ],
+                "event_ids": [
+                  "DHSV"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.02,
+                  "low": 0.005,
+                  "nominal": 0.01
+                }
+              },
+              {
+                "element_ids": [
+                  "production packer",
+                  "annulus valve"
+                ],
+                "event_ids": [
+                  "AV",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "surface"
+                ],
+                "probability": {
+                  "high": 0.0004,
+                  "low": 2.5e-05,
+                  "nominal": 0.0001
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.020392,
+              "low": 0.005024875,
+              "nominal": 0.010099
+            },
+            "risk": {
+              "high": 0.30588,
+              "low": 0.075373125,
+              "nominal": 0.151485
+            },
+            "severity_weight": 15.0,
+            "sink_id": "surface",
+            "source_id": "reservoir"
+          },
+          {
+            "consequence_class": "LP_SOUR_GAS",
+            "flags": [
+              "screening_only",
+              "independent_events_and_test_phases_assumed",
+              "unmodelled_common_causes_excluded",
+              "rate_bands_are_sensitivity_bounds"
+            ],
+            "paths": [
+              {
+                "element_ids": [
+                  "production packer",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "PKR"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 0.0002,
+                  "low": 1.25e-05,
+                  "nominal": 5e-05
+                }
+              },
+              {
+                "element_ids": [
+                  "DHSV",
+                  "tubing",
+                  "production casing"
+                ],
+                "event_ids": [
+                  "CSG",
+                  "DHSV",
+                  "TUB"
+                ],
+                "node_ids": [
+                  "reservoir",
+                  "tubing",
+                  "a_annulus",
+                  "aquifer"
+                ],
+                "probability": {
+                  "high": 4.000000000000001e-06,
+                  "low": 6.250000000000001e-08,
+                  "nominal": 5.000000000000001e-07
+                }
+              }
+            ],
+            "probability": {
+              "high": 0.00020396000000000002,
+              "low": 1.256234375e-05,
+              "nominal": 5.04975e-05
+            },
+            "risk": {
+              "high": 0.006118800000000001,
+              "low": 0.0003768703125,
+              "nominal": 0.001514925
+            },
+            "severity_weight": 30.0,
+            "sink_id": "aquifer",
+            "source_id": "reservoir"
+          }
+        ]
+      }
+    ],
+    "inputs": {
+      "connections": [
+        {
+          "closure_demanded": false,
+          "element_id": "DHSV",
+          "event_id": "DHSV",
+          "from_node": "reservoir",
+          "to_node": "tubing",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "master valve",
+          "event_id": "MV",
+          "from_node": "tubing",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production packer",
+          "event_id": "PKR",
+          "from_node": "reservoir",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "tubing",
+          "event_id": "TUB",
+          "from_node": "tubing",
+          "to_node": "a_annulus",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "annulus valve",
+          "event_id": "AV",
+          "from_node": "a_annulus",
+          "to_node": "surface",
+          "valve_state": "closed"
+        },
+        {
+          "closure_demanded": false,
+          "element_id": "production casing",
+          "event_id": "CSG",
+          "from_node": "a_annulus",
+          "to_node": "aquifer",
+          "valve_state": "closed"
+        }
+      ],
+      "events": [
+        {
+          "event_id": "DHSV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        },
+        {
+          "event_id": "MV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "PKR",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "TUB",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 2e-05,
+          "rate_low_per_hour": 5e-06,
+          "rate_nominal_per_hour": 1e-05
+        },
+        {
+          "event_id": "AV",
+          "known_failed": false,
+          "mode": "leak_in_closed_position",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 8e-05,
+          "rate_low_per_hour": 2e-05,
+          "rate_nominal_per_hour": 4e-05
+        },
+        {
+          "event_id": "CSG",
+          "known_failed": false,
+          "mode": "external_leak",
+          "proof_test_interval_h": 1000.0,
+          "rate_high_per_hour": 4e-05,
+          "rate_low_per_hour": 1e-05,
+          "rate_nominal_per_hour": 2e-05
+        }
+      ],
+      "nodes": [
+        {
+          "kind": "source",
+          "node_id": "reservoir"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "tubing"
+        },
+        {
+          "kind": "cavity",
+          "node_id": "a_annulus"
+        },
+        {
+          "kind": "sink",
+          "node_id": "surface"
+        },
+        {
+          "kind": "sink",
+          "node_id": "aquifer"
+        }
+      ],
+      "policy": {
+        "gas_weight": 3.0,
+        "high_pressure_mpa": 10.0,
+        "high_pressure_multiplier": 5.0,
+        "oil_weight": 2.0,
+        "sour_h2s_mole_fraction": 0.01,
+        "sour_multiplier": 10.0,
+        "water_weight": 1.0
+      },
+      "sinks": [
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.0,
+          "pressure_mpa": 25.0,
+          "sink_id": "surface"
+        },
+        {
+          "fluid": "gas",
+          "h2s_mole_fraction": 0.02,
+          "pressure_mpa": 8.0,
+          "sink_id": "aquifer"
+        }
+      ]
+    },
+    "refusals": {
+      "common_cause_pair": "ValueError: dependent common-cause events require an explicit shared event model",
+      "rare_event_limit": "ValueError: lambda*tau exceeds the 0.1 rare-event approximation limit"
+    }
+  },
+  "permanent": {
+    "cases": [
+      {
+        "barrier_ids": [
+          "P1",
+          "P2",
+          "P3",
+          "P4"
+        ],
+        "case": "base",
+        "flags": [],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": true,
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [
+          [
+            "P3",
+            [
+              "plug_length",
+              "rock_to_rock"
+            ]
+          ],
+          [
+            "P4",
+            [
+              "above_zone",
+              "formation_strength"
+            ]
+          ]
+        ],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1",
+          "P2"
+        ],
+        "case": "shared_job",
+        "flags": [
+          "independence_not_established"
+        ],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": false,
+        "override": {
+          "P2": {
+            "independence_group": "job-1"
+          }
+        },
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1"
+        ],
+        "case": "one_envelope",
+        "flags": [
+          "barrier_count"
+        ],
+        "gas_migration": false,
+        "global_flags": [],
+        "margins_mpa": [
+          5.0
+        ],
+        "meets_screen": false,
+        "qualified": [
+          "P1"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      },
+      {
+        "barrier_ids": [
+          "P1",
+          "P2"
+        ],
+        "case": "gas_unknown",
+        "flags": [],
+        "gas_migration": null,
+        "global_flags": [
+          "gas_migration_unknown"
+        ],
+        "margins_mpa": [
+          5.0,
+          4.0
+        ],
+        "meets_screen": false,
+        "qualified": [
+          "P1",
+          "P2"
+        ],
+        "rejected": [],
+        "sustained_casing_pressure": false
+      }
+    ],
+    "inputs": {
+      "barriers": [
+        {
+          "barrier_id": "P1",
+          "base_md_m": 2990.0,
+          "formation_integrity_at_base_mpa": 40.0,
+          "independence_group": "job-1",
+          "maximum_pressure_below_at_base_mpa": 35.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2940.0
+        },
+        {
+          "barrier_id": "P2",
+          "base_md_m": 2920.0,
+          "formation_integrity_at_base_mpa": 38.0,
+          "independence_group": "job-2",
+          "maximum_pressure_below_at_base_mpa": 34.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 2880.0
+        },
+        {
+          "barrier_id": "P3",
+          "base_md_m": 2820.0,
+          "formation_integrity_at_base_mpa": 36.0,
+          "independence_group": "job-3",
+          "maximum_pressure_below_at_base_mpa": 33.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": false,
+          "top_md_m": 2800.0
+        },
+        {
+          "barrier_id": "P4",
+          "base_md_m": 3050.0,
+          "formation_integrity_at_base_mpa": 30.0,
+          "independence_group": "job-4",
+          "maximum_pressure_below_at_base_mpa": 30.0,
+          "placement_verified": true,
+          "rock_to_rock_verified": true,
+          "top_md_m": 3005.0
+        }
+      ],
+      "cases": [
+        {
+          "barrier_ids": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ],
+          "case": "base",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "shared_job",
+          "gas_migration": false,
+          "override": {
+            "P2": {
+              "independence_group": "job-1"
+            }
+          },
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1"
+          ],
+          "case": "one_envelope",
+          "gas_migration": false,
+          "sustained_casing_pressure": false
+        },
+        {
+          "barrier_ids": [
+            "P1",
+            "P2"
+          ],
+          "case": "gas_unknown",
+          "gas_migration": null,
+          "sustained_casing_pressure": false
+        }
+      ],
+      "zone": {
+        "criteria": {
+          "min_above_zone_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        },
+        "top_md_m": 3000.0,
+        "zone_id": "res-1"
+      }
+    }
+  },
+  "plug_placement": {
+    "checks": [
+      {
+        "base_md_m": 3000.0,
+        "defects": [],
+        "passes": true,
+        "required_base_md_m": 3000.0,
+        "required_top_md_m": 2970.0,
+        "top_md_m": 2960.0,
+        "zone_id": "res-1"
+      },
+      {
+        "base_md_m": 2010.0,
+        "defects": [
+          "plug_length",
+          "above_reference",
+          "below_reference"
+        ],
+        "passes": false,
+        "required_base_md_m": 2015.0,
+        "required_top_md_m": 1985.0,
+        "top_md_m": 1990.0,
+        "zone_id": "lt-1"
+      },
+      {
+        "base_md_m": 2015.0,
+        "defects": [],
+        "passes": true,
+        "required_base_md_m": 2015.0,
+        "required_top_md_m": 1985.0,
+        "top_md_m": 1985.0,
+        "zone_id": "lt-1"
+      }
+    ],
+    "flow_zone": {
+      "min_above_zone_md_m": 15.0,
+      "min_plug_length_md_m": 30.0,
+      "reference_md_m": 3000.0,
+      "required_barriers": 2,
+      "zone_id": "res-1"
+    },
+    "inputs": {
+      "proposed": [
+        {
+          "base_md_m": 3000.0,
+          "top_md_m": 2960.0,
+          "zone_id": "res-1"
+        },
+        {
+          "base_md_m": 2010.0,
+          "top_md_m": 1990.0,
+          "zone_id": "lt-1"
+        },
+        {
+          "base_md_m": 2015.0,
+          "top_md_m": 1985.0,
+          "zone_id": "lt-1"
+        }
+      ],
+      "rules": {
+        "liner_top": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 15.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 1
+        },
+        "reservoir": {
+          "min_above_reference_md_m": 15.0,
+          "min_below_reference_md_m": 0.0,
+          "min_plug_length_md_m": 30.0,
+          "required_barriers": 2
+        }
+      },
+      "shallow_reference_md_m": 10.0,
+      "zones": [
+        {
+          "kind": "reservoir",
+          "reference_md_m": 3000.0,
+          "zone_id": "res-1"
+        },
+        {
+          "kind": "liner_top",
+          "reference_md_m": 2000.0,
+          "zone_id": "lt-1"
+        }
+      ]
+    },
+    "refusal": "ValueError: rule for kind 'reservoir' cannot be met below MD 0: required top -20.0 m (reference 10.0 m, min_above 15.0 m, min_length 30.0 m)",
+    "required": {
+      "lt-1": [
+        1985.0,
+        2015.0
+      ],
+      "res-1": [
+        2970.0,
+        3000.0
+      ]
+    }
+  },
+  "pressure_decline_sweep": [
+    {
+      "allowed_decline": 20.0,
+      "decline": 36.0,
+      "defects": [
+        "decline"
+      ],
+      "end_pressure": 4964.0,
+      "hold_minutes": 30.0,
+      "minimum_pressure": 4964.0,
+      "passes": false,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 30.0,
+      "decline": 36.0,
+      "defects": [
+        "decline"
+      ],
+      "end_pressure": 4964.0,
+      "hold_minutes": 30.0,
+      "minimum_pressure": 4964.0,
+      "passes": false,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 36.0,
+      "decline": 36.0,
+      "defects": [],
+      "end_pressure": 4964.0,
+      "hold_minutes": 30.0,
+      "minimum_pressure": 4964.0,
+      "passes": true,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 40.0,
+      "decline": 36.0,
+      "defects": [],
+      "end_pressure": 4964.0,
+      "hold_minutes": 30.0,
+      "minimum_pressure": 4964.0,
+      "passes": true,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    }
+  ],
+  "pressure_hold_sweep": [
+    {
+      "allowed_decline": 50.0,
+      "decline": 18.0,
+      "defects": [],
+      "end_pressure": 4982.0,
+      "hold_minutes": 10.0,
+      "minimum_pressure": 4982.0,
+      "passes": true,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 50.0,
+      "decline": 31.0,
+      "defects": [],
+      "end_pressure": 4969.0,
+      "hold_minutes": 22.5,
+      "minimum_pressure": 4969.0,
+      "passes": true,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 50.0,
+      "decline": 36.0,
+      "defects": [],
+      "end_pressure": 4964.0,
+      "hold_minutes": 30.0,
+      "minimum_pressure": 4964.0,
+      "passes": true,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 50.0,
+      "decline": 38.0,
+      "defects": [],
+      "end_pressure": 4962.0,
+      "hold_minutes": 35.0,
+      "minimum_pressure": 4962.0,
+      "passes": true,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    },
+    {
+      "allowed_decline": 50.0,
+      "decline": 38.0,
+      "defects": [
+        "short_record"
+      ],
+      "end_pressure": 4962.0,
+      "hold_minutes": 40.0,
+      "minimum_pressure": 4962.0,
+      "passes": false,
+      "recorded_minutes": 35.0,
+      "start_pressure": 5000.0
+    }
+  ],
+  "pressure_worked": {
+    "allowed_decline": 50.0,
+    "decline": 36.0,
+    "defects": [],
+    "end_pressure": 4964.0,
+    "hold_minutes": 30.0,
+    "minimum_pressure": 4964.0,
+    "passes": true,
+    "recorded_minutes": 35.0,
+    "start_pressure": 5000.0
+  },
+  "two_barrier": {
+    "inputs": {
+      "base_required": 2,
+      "states": [
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  true
+                ],
+                [
+                  "production packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "production"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "DHSV",
+                  false
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "production packer",
+                  true
+                ],
+                [
+                  "tree master valve",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "shut-in"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "tubing",
+                  true
+                ],
+                [
+                  "packer",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "packer",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            },
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "tertiary"
+            }
+          ],
+          "name": "injection"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "casing",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  true
+                ],
+                [
+                  "wellhead",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "workover"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "mud column",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "BOP",
+                  false
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "tripping"
+        },
+        {
+          "envelopes": [
+            {
+              "elements": [
+                [
+                  "lower plug",
+                  true
+                ],
+                [
+                  "casing",
+                  true
+                ]
+              ],
+              "name": "primary"
+            },
+            {
+              "elements": [
+                [
+                  "upper plug",
+                  true
+                ],
+                [
+                  "casing",
+                  false
+                ]
+              ],
+              "name": "secondary"
+            }
+          ],
+          "name": "suspended"
+        }
+      ],
+      "sweep_required": [
+        1,
+        2,
+        3
+      ]
+    },
+    "refusals": {
+      "duplicate_envelope": "ValueError: duplicate name in envelopes",
+      "required_float": "TypeError: required_envelopes must be an integer",
+      "required_zero": "ValueError: required_envelopes must be finite and positive, got 0"
+    },
+    "sweep": [
+      {
+        "failed_states": [
+          "suspended"
+        ],
+        "passes": false,
+        "required_envelopes": 1,
+        "states": [
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [],
+            "state": "production"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "secondary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "DHSV"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "shut-in"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "casing",
+              "packer"
+            ],
+            "state": "injection"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "wellhead"
+            ],
+            "state": "workover"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary"
+            ],
+            "rejected_envelopes": [
+              [
+                "secondary",
+                [
+                  "BOP"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "tripping"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "casing"
+                ]
+              ],
+              [
+                "secondary",
+                [
+                  "casing"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "suspended"
+          }
+        ]
+      },
+      {
+        "failed_states": [
+          "workover",
+          "tripping",
+          "suspended"
+        ],
+        "passes": false,
+        "required_envelopes": 2,
+        "states": [
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [],
+            "state": "production"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "DHSV"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "shut-in"
+          },
+          {
+            "defects": [],
+            "independent_envelopes": [
+              "primary",
+              "tertiary"
+            ],
+            "passes": true,
+            "qualified_envelopes": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "casing",
+              "packer"
+            ],
+            "state": "injection"
+          },
+          {
+            "defects": [
+              "shared_element"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "wellhead"
+            ],
+            "state": "workover"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary"
+            ],
+            "rejected_envelopes": [
+              [
+                "secondary",
+                [
+                  "BOP"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "tripping"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "casing"
+                ]
+              ],
+              [
+                "secondary",
+                [
+                  "casing"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "suspended"
+          }
+        ]
+      },
+      {
+        "failed_states": [
+          "production",
+          "shut-in",
+          "injection",
+          "workover",
+          "tripping",
+          "suspended"
+        ],
+        "passes": false,
+        "required_envelopes": 3,
+        "states": [
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [],
+            "state": "production"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "DHSV"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "shut-in"
+          },
+          {
+            "defects": [
+              "shared_element"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary",
+              "tertiary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "casing",
+              "packer"
+            ],
+            "state": "injection"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary",
+              "secondary"
+            ],
+            "rejected_envelopes": [],
+            "shared_elements": [
+              "wellhead"
+            ],
+            "state": "workover"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [
+              "primary"
+            ],
+            "rejected_envelopes": [
+              [
+                "secondary",
+                [
+                  "BOP"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "tripping"
+          },
+          {
+            "defects": [
+              "envelope_count"
+            ],
+            "independent_envelopes": [],
+            "passes": false,
+            "qualified_envelopes": [],
+            "rejected_envelopes": [
+              [
+                "primary",
+                [
+                  "casing"
+                ]
+              ],
+              [
+                "secondary",
+                [
+                  "casing"
+                ]
+              ]
+            ],
+            "shared_elements": [],
+            "state": "suspended"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+- `fit_wave_scatter_row(..., sectors=...)` fits the Hs-Tp joint model to 30-degree mean-wave-direction sectors of the three NDBC rows with a held `_mwd` series (#7287). Every sector of NDBC 44008 2019-2023 holds its Hs quantiles from 50 % to 99 % within 5 %; NDBC 42002 sector 120 does not (model median 12.6 % under the record's), and thin sectors are refused.
