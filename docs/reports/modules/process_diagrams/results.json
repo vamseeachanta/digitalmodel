@@ -208,9 +208,9 @@
   },
   "run_length": 120.0,
   "runs": {
-    "close_pair_F3": "M0,50 L33,50 A7,7 0 0 1 47,50 L38,50 A7,7 0 0 1 52,50 L100,50",
+    "close_pair_F3": "ValueError: hop at 40 leaves 5 user units to the next hop; a hop needs 14 (HOP_RADIUS = 7)",
     "endpoint": "M0,50 L100,50",
-    "near_start_F3": "M0,50 L-4,50 A7,7 0 0 1 10,50 L100,50",
+    "near_start_F3": "ValueError: hop at 3 leaves 3 user units to the run end; a hop needs 7 (HOP_RADIUS = 7)",
     "one_hop": "M0,50 L33,50 A7,7 0 0 1 47,50 L100,50",
     "reversed": "M100,50 L47,50 A7,7 0 0 1 33,50 L0,50",
     "two_hops": "M0,50 L33,50 A7,7 0 0 1 47,50 L63,50 A7,7 0 0 1 77,50 L100,50",
