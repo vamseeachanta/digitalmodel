@@ -572,8 +572,9 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert all(r["status"] == "cited" for r in records)
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Soil"
-    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
-    assert row["count"] == len(records) == 2
+    # Hossain et al. (2019) Sites 2 to 5, with Site 5 also on its weighted-average
+    # clay strength, are the five catalogue rows (#7342, #7321).
+    assert row["count"] == len(records) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -614,8 +615,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     assert row["category"] == "Pipeline free spans"
     assert row["selector"] == "records"
     # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_s and
-    # gamma_k for safety classes low, normal and high.
-    assert row["count"] == len(records) == 8
+    # gamma_k and eta for safety classes low, normal and high; Table 2-3 gamma_f for three
+    # free-span types and three safety classes.
+    assert row["count"] == len(records) == 20
     assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
