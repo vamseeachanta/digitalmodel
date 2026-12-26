@@ -34,7 +34,10 @@ Comprehensive structural analysis for offshore and marine structures including s
 ### Capacity Verification
 - **Tension capacity** - Gross section and net section checks
 - **Combined loading** - Axial compression + biaxial bending; tension (N < 0) is refused with `ValueError` (#6926), N = 0 is pure bending; use `check_tension_member` for tension, with the tension as a positive force
-- **Interaction** - simplified linear screen by default; chi from the EC3 6.3.1.2 curves when `buckling_curve_y` and `buckling_curve_z` are given; with `interaction="annex_b"` as well, EC3 6.3.3 Eqs. 6.61 and 6.62 with Annex B Table B.1 factors (class 1 and 2, chi_LT = 1; caller gives `section`, `C_my`, `C_mz` and `gamma_m0`; the utilization is the larger of those and the 6.2.1(7) cross-section sum N/N_pl,Rd + |M_y|/M_pl,y,Rd + |M_z|/M_pl,z,Rd, so a moment above M_pl fails whatever C_m is; these options are refused on the other routes; clause numbers assumed)
+- **Interaction** - The default screen uses a linear sum. Giving both `buckling_curve_y` and `buckling_curve_z` selects the EC3 6.3.1.2 curves.
+  Adding `interaction="annex_b"` selects EC3 6.3.3 Eqs. 6.61 and 6.62 with Table B.1 factors for class 1 and 2 members without torsional susceptibility (chi_LT = 1).
+  The highest utilization governs across both equations, axial buckling and the 6.2.1(7) cross-section sum `N/N_pl,Rd + |M_y|/M_pl,y,Rd + |M_z|/M_pl,z,Rd`.
+  Only this route accepts non-default `section`, `C_my`, `C_mz` or `gamma_m0`. Clause numbers are assumed.
 - **Safety factors** - Code-compliant partial factors
 
 ## Installation

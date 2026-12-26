@@ -1,13 +1,15 @@
 """#6740: check_combined_loading can apply the EN 1993-1-1 6.3.3 interaction.
 
 With interaction="annex_b" (and both buckling curves) the utilization is the
-larger of Eqs. 6.61 and 6.62 with the Annex B Table B.1 factors for members not
+maximum of the axial and cross-section checks and Eqs. 6.61 and 6.62
+with the Annex B Table B.1 factors for members not
 susceptible to torsional deformation (chi_LT = 1), class 1 and 2 sections.
 Clause, equation and table numbers are assumed (not checked against a
 published copy of the standard).
 """
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -179,3 +181,39 @@ def test_annex_b_options_refused_on_other_routes():
         with pytest.raises(ValueError, match="annex_b"):
             _check(interaction=None, **kw)
     _check(interaction=None, C_my=1.0, section="I")  # defaults stay accepted
+
+
+def test_negative_interaction_term_cannot_hide_axial_overload():
+    # Synthetic stress test of the allowed factors, not design values.
+    # Both slendernesses 0.05 give chi = 1. N/N_b,Rd = 5, M_z/M_z,Rd = 5.
+    # k_zz = 1 + (0.1 - 0.6) * 5 = -1.5, so the equations give 0.5
+    # and -2.5. The cross-section sum is 1, but axial buckling fails.
+    r = _check(n=1.065e6, m_y=0, m_z=35.5e6, n_cr_y=852e6, n_cr_z=852e6, gamma_m1=10)
+    assert r.details["cross_section_6_2"] == pytest.approx(1)
+    assert r.utilization == pytest.approx(5)
+    assert r.governing_mode == "axial_buckling"
+    assert not r.passes
+
+
+def test_tension_cannot_underflow_to_pure_bending():
+    with pytest.raises(ValueError, match="tension"):
+        _check(n=Decimal("-1e-400"))
+
+
+@pytest.mark.parametrize("inputs", [
+    {"n_cr_y": 1e-200},  # overflow in the curve calculation
+    {"gamma_m1": 1e308},  # overflow in the interaction products
+    {"n": 1e308, "gamma_m1": 1e308, "m_y": 0, "m_z": 0},  # inf times zero
+    {"gamma_m0": 1e308, "n": 1e308},  # cross-section ratio
+])
+def test_nonfinite_derived_quantities_are_refused(inputs):
+    with pytest.raises(ValueError):
+        _check(**inputs)
+
+
+def test_both_axis_resistances_must_be_finite():
+    # The smaller z resistance is finite, but 2.13e6 / 1e-302 overflows on y.
+    with pytest.raises(ValueError, match="resistance"):
+        MemberCapacityChecker(STEEL_S355).check_combined_loading(
+            0, 0, 0, AREA, 1, 1, 1e8, 3e4, gamma_m1=1e-302,
+            buckling_curve_y="a", buckling_curve_z="b", interaction="annex_b")

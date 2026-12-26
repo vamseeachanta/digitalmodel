@@ -114,7 +114,7 @@ class MemberCapacityChecker:
         """
         Screen a member under combined axial and bending (simplified).
 
-        With buckling_curve_y and buckling_curve_z (EN 1993-1-1 Table 6.2
+        With interaction=None and both buckling curves (EN 1993-1-1 Table 6.2
         curve per axis: "a0", "a", "b", "c" or "d") chi is the 6.3.1.2
         reduction min(chi_y, chi_z), lambda_bar = sqrt(N_Rk / N_cr), and the
         result carries COMBINED_CURVE_REFERENCE. No slenderness or N / N_cr
@@ -124,8 +124,8 @@ class MemberCapacityChecker:
         without the 6.3.3 interaction factors. Without the curves the Euler screen below
         is used.
 
-        With interaction="annex_b" (needs both curves) the utilization is
-        max(Eq. 6.61, Eq. 6.62) of 6.3.3 with the Annex B Table B.1 factors
+        With interaction="annex_b" (needs both curves), evaluate 6.3.3
+        Eqs. 6.61 and 6.62 with the Annex B Table B.1 factors
         for class 1 and 2 members not susceptible to torsional deformation
         (chi_LT = 1, delta M = 0): n_i = N / (chi_i N_Rk / gamma_m1),
         k_yy = C_my (1 + min(lambda_bar_y - 0.2, 0.8) n_y), k_zz = C_mz (1 +
@@ -136,8 +136,9 @@ class MemberCapacityChecker:
         sum N / N_pl,Rd + |M_y| / M_pl,y,Rd + |M_z| / M_pl,z,Rd with
         resistances A f_y / gamma_m0 and W_pl f_y / gamma_m0
         (details["cross_section_6_2"]), and the utilization is the largest
-        of Eq. 6.61, Eq. 6.62 and that sum: with C_m < 1 the member
-        equations alone fall below |M| / M_pl,Rd. Shear is not an input.
+        of Eq. 6.61, Eq. 6.62, that sum and the axial buckling ratio.
+        The axial check prevents a negative interaction term from masking
+        overload. Shear is not an input.
         Clause, equation and table numbers are assumed: not checked against
         a published copy.
 
@@ -173,7 +174,8 @@ class MemberCapacityChecker:
         W_pl_z, N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy
         real scalars; a Decimal is also accepted. The design resistances
         chi N_Rk / gamma_m1 and W_pl fy / gamma_m1 must come out finite
-        and > 0.
+        and > 0. Annex B also requires finite per-axis resistances,
+        interaction results and cross-section utilization.
 
         Tension (N < 0) is refused: the screen has no tension-plus-bending
         check. Use check_tension_member, which takes tension as a positive
@@ -192,6 +194,7 @@ class MemberCapacityChecker:
                 one of a0, a, b, c, d (a non-text curve is a TypeError, also
                 when the other curve is None).
         """
+        raw_N = N
         N = _v.finite("N", N)
         M_y = _v.finite("M_y", M_y)
         M_z = _v.finite("M_z", M_z)
@@ -203,9 +206,9 @@ class MemberCapacityChecker:
         gamma_m1 = _v.positive("gamma_m1", gamma_m1)
         # #6926: tension used to set util_N = 0 and could pass a member far
         # above yield. The screen covers compression only, so refuse it.
-        if N < 0:
+        if raw_N < 0:  # A negative Decimal can round to -0.0.
             raise ValueError(
-                f"N must be >= 0 (compression positive), got {N!r}; tension is "
+                f"N must be >= 0 (compression positive), got {raw_N!r}; tension is "
                 "not covered by this screen, use check_tension_member with the tension "
                 "as a positive force"
             )
@@ -254,8 +257,11 @@ class MemberCapacityChecker:
             column = ColumnBucklingAnalyzer(self.material)
             lam_y = (N_Rk / N_cr_y) ** 0.5
             lam_z = (N_Rk / N_cr_z) ** 0.5
-            chi_y = column.reduction_factor(lam_y, str(buckling_curve_y))
-            chi_z = column.reduction_factor(lam_z, str(buckling_curve_z))
+            try:
+                chi_y = column.reduction_factor(lam_y, str(buckling_curve_y))
+                chi_z = column.reduction_factor(lam_z, str(buckling_curve_z))
+            except OverflowError as exc:
+                raise ValueError("area and N_cr_y or N_cr_z overflow the buckling curve") from exc
             chi = float(min(chi_y, chi_z))
             details = {'lambda_bar_y': lam_y, 'lambda_bar_z': lam_z,
                        'chi_y': float(chi_y), 'chi_z': float(chi_z)}
@@ -278,8 +284,9 @@ class MemberCapacityChecker:
         util_combined = util_N + util_My + util_Mz
         mode = "combined"
         if interaction == "annex_b":
-            n_y = N / (chi_y * N_Rk / gamma_m1)
-            n_z = N / (chi_z * N_Rk / gamma_m1)
+            # The weaker axis alone cannot establish that both resistances are finite.
+            n_y = N / _v.positive("y buckling resistance", float(chi_y) * N_Rk / gamma_m1)
+            n_z = N / _v.positive("z buckling resistance", float(chi_z) * N_Rk / gamma_m1)
             k_yy = C_my * (1 + min(lam_y - 0.2, 0.8) * n_y)
             if section == "I":
                 k_zz = C_mz * (1 + min(2 * lam_z - 0.6, 1.4) * n_z)
@@ -297,11 +304,16 @@ class MemberCapacityChecker:
             M_pl_z_Rd = _v.positive("cross-section resistance W_pl_z*f_y/gamma_m0",
                                     M_z_Rk / gamma_m0)
             cs_62 = N / N_pl_Rd + abs(M_y) / M_pl_y_Rd + abs(M_z) / M_pl_z_Rd
-            util_combined = max(eq_61, eq_62, cs_62)
-            if cs_62 > max(eq_61, eq_62):
-                mode = "cross_section_6_2"
-            else:
-                mode = "eq_6_61" if eq_61 >= eq_62 else "eq_6_62"
+            # Above the axial limit a negative k can reduce both equations.
+            # Keep the independent axial check and preserve the tie order.
+            checks = {
+                "eq_6_61": _v.finite("Eq. 6.61", eq_61),
+                "eq_6_62": _v.finite("Eq. 6.62", eq_62),
+                "cross_section_6_2": _v.finite("cross-section utilization", cs_62),
+                "axial_buckling": util_N,
+            }
+            mode = max(checks, key=checks.__getitem__)
+            util_combined = checks[mode]
             details.update({'k_yy': k_yy, 'k_zz': k_zz, 'k_yz': 0.6 * k_zz,
                             'k_zy': 0.6 * k_yy, 'eq_6_61': eq_61, 'eq_6_62': eq_62,
                             'cross_section_6_2': cs_62})
