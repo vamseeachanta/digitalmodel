@@ -254,7 +254,10 @@
   "f1_numpy_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got array(True, dtype=object)",
   "f1_numpy_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got True",
-  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "f7_all_opex_half_reduction": 159.92687000309053,
+  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
+  "f7_numpy_boolean_opex_fraction": "ValidationError: Value error, failure_related_opex_fraction must be a real scalar, got array(True)",
+  "f7_numpy_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
   "flexible_body": {
     "centre_m": [
       3.0,
@@ -652,6 +655,7 @@
         110.0,
         130.0
       ],
+      "load_case": "operational",
       "objectives": [
         [
           "steel_mass_t",
@@ -742,6 +746,30 @@
     ],
     "yaw_coupling_gap_pct": 0.0847,
     "yaw_coupling_note": "yaw is the uncoupled period from K66 and M66 + A66; M26 and M46 couple yaw with sway and roll, so the coupled mode differs; the sway-roll-yaw solve is in coupled_periods"
+  },
+  "oc3_spec": {
+    "cd": 0.6,
+    "f46_nan_density": "ValueError: water_density_te_m3 must be a finite number > 0; got nan",
+    "f46_negative_cd": "ValueError: SimplCd must be a finite number >= 0; got -0.6",
+    "f46_zero_diameter": "ValueError: member property set 1 diameter must be a finite number > 0; got 0.0",
+    "f47_negative_damping": "ValueError: AddBLin[1,1] must be a finite number >= 0; got -100000.0",
+    "linear_damping": [
+      100.0,
+      100.0,
+      130.0,
+      0.0,
+      0.0,
+      13000.0
+    ],
+    "quadratic_damping": [
+      339.72599999999994,
+      339.72599999999994,
+      0.0,
+      149842138.85759997,
+      149842138.85759997,
+      0.0
+    ],
+    "water_density_te_m3": 1.025
   },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
@@ -1222,6 +1250,12 @@
       "motion",
       "motion"
     ],
+    "load_case": {
+      "hs_m": 3.0,
+      "name": "operational",
+      "steady_load_kN": 1500.0,
+      "tp_s": 10.0
+    },
     "records": [
       {
         "GM_m": 17.88273871282282,

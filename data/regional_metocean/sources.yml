@@ -41,6 +41,34 @@ sources:
       The region holds no values of its own: its scatter is the data/wave_scatter
       row ndbc-42002-2019-2023, whose citation (same source, with file hashes and the
       station page read for position and depth) is in data/wave_scatter/sources.yml.
+  ndbc_42001_stdmet_2019_2023:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 42001 (Mid Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    edition_or_date: "Annual historical files 42001h2019, 42001h2020, 42001h2021, 42001h2022 and 42001h2023, as fetched 26 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      gom_mid_ndbc_42001: "data/wave_scatter row ndbc-42001-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42001_2019_2023_hourly.csv"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row ndbc-42001-2019-2023, whose citation (same source, with file hashes, file
+      spans and the station page read for position and depth) is in
+      data/wave_scatter/sources.yml.
+  ndbc_42040_stdmet_2019_2023:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 42040 (Luke Offshore Test Platform, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    edition_or_date: "Annual historical files 42040h2019, 42040h2020, 42040h2021, 42040h2022 and 42040h2023, as fetched 26 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      gom_shelf_edge_ndbc_42040: "data/wave_scatter row ndbc-42040-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42040_2019_2023_hourly.csv"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row ndbc-42040-2019-2023, whose citation (same source, with file hashes, file
+      spans and the station page read for position and depth) is in
+      data/wave_scatter/sources.yml.
   hywind_buchan_deep_mdb_rev2:
     publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
     title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
@@ -232,3 +260,25 @@ sources:
       (cm/s, converted to m/s); they agree with CS_300 within 0.0011 m/s. Site water depth
       4091 m: GEBCO 2020 grid at 6S 8E read through https://api.opentopodata.org/v1/gebco2020
       on 2026-12-26, not the mooring's recorded depth.
+  gtmba_pirata_6s8e_daily_wind:
+    publisher: NOAA Pacific Marine Environmental Laboratory (PMEL), Global Tropical Moored Buoy Array (GTMBA) Project Office; PIRATA array
+    title: "TAO/TRITON, RAMA, and PIRATA Buoys, Daily, 1977-present, Wind (ERDDAP dataset pmelTaoDyW), station 6s8e"
+    edition_or_date: ERDDAP refresh of 2026-12-03 (dataset history attribute); station record 2006-06-28 to 2019-08-08
+    url: "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/pmelTaoDyW.csv?station,longitude,latitude,time,depth,WU_422,WV_423,WS_401,QWS_5401,SWS_6401,WD_410,QWD_5410,SWD_6410&station=%226s8e%22"
+    locators:
+      west_africa_pirata_6s8e: "file data/regional_metocean/pirata_6s8e_daily_wind.csv (ERDDAP tabledap pmelTaoDyW, station 6s8e, depth -4.0 m), columns time, WU_422, WV_423, WS_401, QWS_5401, QWD_5410; quality codes 1 to 3 only; processing in summarise_daily_wind_file"
+    retrieved: "2026-12-26"
+    licence: "Free use and redistribution, per the dataset licence attribute; acknowledgement of the GTMBA Project Office of NOAA/PMEL requested"
+    note: >-
+      The held file is the ERDDAP CSV response for the URL above, unchanged
+      (sha256 82afc3236364275dc3d3491bb60315c67e7d14b27af62490ea7be54d26a825cf).
+      The data.pmel.noaa.gov ERDDAP answers this dataset with an HTTP 302 to the
+      coastwatch.pfeg.noaa.gov copy, which was read. 4,790 daily rows, all at depth
+      -4.0 m (positive down: 4 m above the sea surface). QWS_5401: 2,050 rows code 2,
+      11 code 1, 311 code 5 (bad) and 2,418 code 0 (missing); codes 1 to 3 are used,
+      2,061 days. Quality codes per the QWS_5401 description:
+      0 missing, 1 highest, 2 standard, 3 lower, 4 questionable, 5 bad. Daily averages
+      are computed from 00:00Z and stamped 12:00Z (dataset summary). WD_410 equals
+      atan2(WU_422, WV_423) within 4.5 deg (rounding at low speed), the direction the
+      wind blows toward; the stored sectors use the direction it blows from. No valid
+      daily wind speed falls in 2008 to 2012.

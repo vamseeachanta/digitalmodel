@@ -8,6 +8,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import re
 
 import pytest
 
@@ -464,6 +465,27 @@ def test_report_records_revision_k_and_f22_f23():
         assert marker in text
 
 
+def revision_k_history_pct(entries):
+    """The grid shortfall the revision K history line prints, as text."""
+    (entry,) = [c for c in entries if c["revision"] == "K"]
+    found = re.findall(r"reads (\d+\.\d+) % below it", entry["change"])
+    assert len(found) == 1, entry["change"]
+    return found[0]
+
+
+def test_revision_k_history_shortfall_matches_results():
+    """After-merge read of #7698: the K history line printed 0.027 %; the value rounds to 0.026 %."""
+    cd = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["conductor"]
+    shortfall = 100.0 * (cd["peak_moment_nm"] - cd["grid_max_moment_nm"]) / cd["peak_moment_nm"]
+    close(round(shortfall, 9), cd["grid_shortfall_pct"])
+    assert f"{shortfall:.3f}" == "0.026"
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert revision_k_history_pct(changes) == f"{cd['grid_shortfall_pct']:.3f}"
+    assert revision_k_history_pct(builder().CHANGES) == f"{cd['grid_shortfall_pct']:.3f}"
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.027 %" not in text
+
+
 def assert_capacity_oracle(data):
     """Revision L, conductor_capacity: overburden, averaged Su, friction, Q(t) and Matlock by hand."""
     cc = data["capacity"]
@@ -585,6 +607,54 @@ def test_report_records_revision_o_and_f32_f34():
                    "<b>F34, fixed (revision O).</b>", "Table 16.",
                    "Revision O: operability screening", "<td>O</td>"):
         assert marker in text
+
+
+@pytest.mark.parametrize("claim", ["no public index lists", "no public record confirms"])
+def test_report_limits_source_claims_to_the_review(claim):
+    for name in ("changes.json", "index.html"):
+        assert claim not in (REPORT / name).read_text(encoding="utf-8")
+
+
+def test_report_f19_marks_not_public_and_identity_as_assumed():
+    """Revision S: 'not public' and the DeepStar test identity are assumptions."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "Neither is a public document" not in body
+        assert "documents that are not public" not in body
+        assert "same DeepStar test" not in body
+    assert "Sec. 5.2 is not public" not in text
+
+    def item(anchor, end="</li>"):
+        start = text.index(anchor)
+        return text[start:text.index(end, start)]
+
+    f19 = item("<b>F19, open (revision I).</b>")
+    f31 = item("<b>F31, open (revision M).</b>")
+    rev_i = item("<p>Revision I adds <code>damping</code>.", "</p>")
+    table3 = item("<td><code>damping.DAMPING_RATIOS</code></td>", "</tr>")
+    for part in (f19, f31, rev_i, table3):
+        assert "assumed not public" in part, part[:80]
+    assert "link is not established" in f19
+    assert "ISOPE 2012" in f19
+    assert "assumed to be the test the document number cites" in f19
+    # The changes panel repeats the citation and cannot establish what section 9 says.
+    s9 = item('<h2 id="s9">', "</p>")
+    assert "each ratio" in s9 and "buoyant" in s9
+    assert "ISOPE 2012" in s9 and "F19" in s9
+    assert "assumed to be the test the document number cites" in s9
+    assert "assumed to be the cited one" in rev_i
+    ref = item("<li>[P] 2H Offshore")
+    url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
+    assert f'<a href="{url}">' in ref
+    assert "assumed to be the test the document number cites" in ref
+    history = json.loads(changes)
+    (rev_i_entry,) = [c for c in history if c["revision"] == "I"]
+    assert "assumed not public" in rev_i_entry["change"]
+    (rev_s,) = [c for c in history if c["revision"] == "S"]
+    assert "assumed not public" in rev_s["change"]
+    assert "assumed to be the test the document number cites" in rev_s["change"]
+    assert "<td>S</td>" in text
 
 
 def assert_integrity_oracle(data):

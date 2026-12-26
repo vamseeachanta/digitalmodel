@@ -1,0 +1,106 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.05108316739164032,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 7,
+  "undefined_errors": 0,
+  "zero_reference_misses": 0,
+  "worst_samples": [
+    {
+      "point": {
+        "Hs": 4.0,
+        "Tp": 11.0,
+        "water_depth_m": 1250.0
+      },
+      "predicted": 9712665.879027776,
+      "actual": 9240625.461761177,
+      "rel_error": 0.05108316739164032,
+      "in_range": true
+    },
+    {
+      "point": {
+        "Hs": 4.0,
+        "Tp": 11.0,
+        "water_depth_m": 750.0
+      },
+      "predicted": 7457477.727202771,
+      "actual": 7327391.974701653,
+      "rel_error": 0.01775334975257887,
+      "in_range": true
+    },
+    {
+      "point": {
+        "Hs": 4.5,
+        "Tp": 11.0,
+        "water_depth_m": 1000.0
+      },
+      "predicted": 8055720.827180285,
+      "actual": 8049989.001825979,
+      "rel_error": 0.0007120289671210579,
+      "in_range": true
+    },
+    {
+      "point": {
+        "Hs": 3.5,
+        "Tp": 11.0,
+        "water_depth_m": 1000.0
+      },
+      "predicted": 7892835.353161516,
+      "actual": 7887448.014214882,
+      "rel_error": 0.000683026872180308,
+      "in_range": true
+    },
+    {
+      "point": {
+        "Hs": 2.5,
+        "Tp": 11.0,
+        "water_depth_m": 1000.0
+      },
+      "predicted": 7773165.682014355,
+      "actual": 7768044.8590769805,
+      "rel_error": 0.0006592164476742484,
+      "in_range": true
+    },
+    {
+      "point": {
+        "Hs": 4.0,
+        "Tp": 10.0,
+        "water_depth_m": 1000.0
+      },
+      "predicted": 7963168.054076768,
+      "actual": 7963168.054076768,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "Hs": 4.0,
+        "Tp": 12.0,
+        "water_depth_m": 1000.0
+      },
+      "predicted": 7963168.054076768,
+      "actual": 7963168.054076768,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "Hs": [
+        0.0006592164476742484,
+        0.000683026872180308,
+        0.0007120289671210579
+      ],
+      "Tp": [
+        0.0,
+        0.0
+      ],
+      "water_depth_m": [
+        0.01775334975257887,
+        0.05108316739164032
+      ]
+    }
+  },
+  "densification_log": []
+}
