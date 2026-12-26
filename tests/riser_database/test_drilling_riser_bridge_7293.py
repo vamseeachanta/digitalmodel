@@ -158,7 +158,8 @@ def test_case_wave_train_is_written():
     env = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=_bridge())["environment"]
     assert env["waves"]["trains"] == [{"name": "Wave 1", "type": "dean_stream", "height": 1.5,
                                        "period": 8.0, "direction": 180.0}]
-    assert env["current"] == {"speed": 0.0, "direction": 0}
+    assert env["current"] == {"speed": 0.0, "direction": 180.0,
+                              "profile": [[0.0, 1.0], [100.0, 1.0]]}
 
 
 def test_matrix_wave_height_reaches_the_generated_model(tmp_path):
@@ -172,8 +173,65 @@ def test_matrix_wave_height_reaches_the_generated_model(tmp_path):
     assert (train["WaveHeight"], train["WavePeriod"], train["WaveDirection"]) == (4.0, 8.0, 180.0)
 
 
-def test_a_current_the_case_cannot_place_is_refused():
+# B01 03_environment.yml: RefCurrentDirection 180, CurrentDepth, CurrentFactor,
+# CurrentRotation rows (0, 1, 0) and (100, 1, 0).
+
+
+def test_case_current_carries_the_source_direction_and_profile():
+    current = drs.base_case_spec(ROW)["environment"]["current"]
+    assert current == {"reference_speed_m_per_s": 0.0, "reference_direction_deg": 180.0,
+                       "profile_depth_m_factor_rotation_deg": [[0.0, 1.0, 0.0],
+                                                               [100.0, 1.0, 0.0]]}
+
+
+def test_source_current_profile_is_read_from_the_held_example():
+    row = drs.stackup_row(ROW)
+    assert drs.source_current_profile(row) == (
+        row["source_environment"]["current_profile_depth_m_factor_rotation_deg"])
+
+
+def test_a_non_zero_case_current_reaches_the_generated_model(tmp_path):
     case = drs.base_case_spec(ROW)
     case["environment"]["current"]["reference_speed_m_per_s"] = 0.5
+    data = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    assert data["environment"]["current"] == {"speed": 0.5, "direction": 180.0,
+                                              "profile": [[0.0, 1.0], [100.0, 1.0]]}
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    env = yaml.safe_load((tmp_path / "includes" / "03_environment.yml").read_text())["Environment"]
+    assert env["RefCurrentSpeed"] == pytest.approx(0.5)
+    assert env["RefCurrentDirection"] == pytest.approx(180.0)
+    assert env["CurrentDepth, CurrentFactor, CurrentRotation"] == [[0.0, 1.0, 0], [100.0, 1.0, 0]]
+
+
+@pytest.mark.parametrize("drop", ["reference_direction_deg",
+                                  "profile_depth_m_factor_rotation_deg"])
+def test_a_current_the_case_cannot_place_is_refused(drop):
+    case = drs.base_case_spec(ROW)
+    case["environment"]["current"]["reference_speed_m_per_s"] = 0.5
+    del case["environment"]["current"][drop]
     with pytest.raises(ValueError, match="current direction and profile"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+def test_a_current_without_direction_at_zero_speed_keeps_the_old_output():
+    case = drs.base_case_spec(ROW)
+    for key in ("reference_direction_deg", "profile_depth_m_factor_rotation_deg"):
+        del case["environment"]["current"][key]
+    env = bridge_mod.to_modular_spec(case, bridge=_bridge())["environment"]
+    assert env["current"] == {"speed": 0.0, "direction": 0}
+
+
+@pytest.mark.parametrize("profile, match", [
+    ([[0.0, 1.0, 15.0], [100.0, 1.0, 0.0]], "rotation"),
+    ([[0.0, 1.0, 0.0]], "two or more"),
+    ([[0.0, 1.0, 0.0], [0.0, 0.5, 0.0]], "increasing"),
+    ([[0.0, -1.0, 0.0], [100.0, 1.0, 0.0]], "factor"),
+    ([[0.0, 1.0], [100.0, 1.0]], "depth, factor, rotation"),
+    ([[0.0, float("nan"), 0.0], [100.0, 1.0, 0.0]], "finite"),
+])
+def test_a_current_profile_the_bridge_cannot_write_is_refused(profile, match):
+    case = drs.base_case_spec(ROW)
+    case["environment"]["current"]["reference_speed_m_per_s"] = 0.5
+    case["environment"]["current"]["profile_depth_m_factor_rotation_deg"] = profile
+    with pytest.raises(ValueError, match=match):
         bridge_mod.to_modular_spec(case, bridge=_bridge())
