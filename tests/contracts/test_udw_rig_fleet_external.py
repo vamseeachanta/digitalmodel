@@ -170,7 +170,9 @@ def validate_other_contractor_floaters(block, sources):
         "scope", "rows",
     }
     assert block["contractor"] == "Valaris"
+    assert block["source_key"] == "S7"
     assert block["source_key"] in sources
+    assert "Valaris" in sources["S7"]["title"]
     assert block["as_published_on"] == sources[block["source_key"]]["published"]
     iso_date(block["checked"])
     positive("page", block["page"])
@@ -373,8 +375,32 @@ def test_fleet_statistics_layout_rejected(data, defect):
         validate_data(broken)
 
 
+# Every S7 row as printed on page 3: rig -> (design, year delivered, section).
+S7_FLOATER_ROWS = {
+    "VALARIS DS-18": ("GustoMSC P10000", 2015, "Drillships"),
+    "VALARIS DS-17": ("GustoMSC P10000", 2014, "Drillships"),
+    "VALARIS DS-16": ("GustoMSC P10000", 2014, "Drillships"),
+    "VALARIS DS-15": ("GustoMSC P10000", 2014, "Drillships"),
+    "VALARIS DS-12": ("DSME 12000", 2013, "Drillships"),
+    "VALARIS DS-10": ("Samsung GF12000", 2017, "Drillships"),
+    "VALARIS DS-9": ("Samsung GF12000", 2015, "Drillships"),
+    "VALARIS DS-8": ("Samsung GF12000", 2015, "Drillships"),
+    "VALARIS DS-7": ("Samsung 96K", 2013, "Drillships"),
+    "VALARIS DS-4": ("Samsung 96K", 2010, "Drillships"),
+    "VALARIS DS-14": ("DSME 12000", 2023, "Stacked"),
+    "VALARIS DS-13": ("DSME 12000", 2023, "Stacked"),
+    "VALARIS DS-11": ("DSME 12000", 2013, "Stacked"),
+    "VALARIS MS-1": ("F&G ExD Millennium, Moored", 2011, "Semisubmersible"),
+}
+
+
 def test_other_contractor_floater_values(data):
     block = data["other_contractor_floaters"]
+    assert block["source_key"] == "S7"
+    assert [
+        (row["rig"], (row["design"], row["year_delivered"], row["section"]))
+        for row in block["rows"]
+    ] == list(S7_FLOATER_ROWS.items())
     rows = {row["rig"]: row for row in block["rows"]}
     assert [row["rig"] for row in block["rows"]][0] == "VALARIS DS-18"
     assert [row["rig"] for row in block["rows"]][-1] == "VALARIS MS-1"
@@ -483,7 +509,8 @@ def test_other_contractor_floater_year_edges_accepted(data, year):
 
 
 @pytest.mark.parametrize("defect", [
-    "missing_column", "unknown_source", "market_scope", "rating_added",
+    "missing_column", "unknown_source", "transocean_report_s1",
+    "transocean_results_s8", "market_scope", "rating_added",
     "duplicate_rig", "stacked_without_location", "active_with_location",
 ])
 def test_other_contractor_floater_layout_rejected(data, defect):
@@ -494,6 +521,10 @@ def test_other_contractor_floater_layout_rejected(data, defect):
             row.pop("design")
     elif defect == "unknown_source":
         block["source_key"] = "S9"
+    elif defect == "transocean_report_s1":
+        block["source_key"] = "S1"
+    elif defect == "transocean_results_s8":
+        block["source_key"] = "S8"
     elif defect == "market_scope":
         block["scope"] = "Market-wide census of floaters."
     elif defect == "rating_added":
