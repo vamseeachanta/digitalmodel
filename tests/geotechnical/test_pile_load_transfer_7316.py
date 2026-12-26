@@ -128,9 +128,9 @@ def _spring_total(result, z):
 
 
 def test_unplugged_tip_spring_carries_the_annulus_bearing_only():
-    # Point 1. Dense sand, D 1.5 m, L 20 m, t/D 0.02: Di/D = 0.96, Qf = 4346.236 kN,
+    # Point 1. Dense sand, D 1.5 m, L 20 m, t/D 0.02: Di/D = 0.96, Qf = 4335.398 kN,
     # plugged q Ap = 14137.167 kN. Annulus = 14137.167 * (1 - 0.96^2) = 1108.354 kN;
-    # internal friction = 4346.236 * 0.96 = 4172.387 kN; their sum 5280.741 kN is the
+    # internal friction = 4335.398 * 0.96 = 4161.982 kN; their sum 5270.336 kN is the
     # unplugged end_bearing_kn of evaluate_case.
     (case,) = expand_cases(**UNPLUGGED_SAND)
     static = evaluate_case(case)
@@ -138,33 +138,33 @@ def test_unplugged_tip_spring_carries_the_annulus_bearing_only():
     result = case_load_transfer(case)
     tip = result["tip"]
     assert tip["q_max_kn"] == pytest.approx(1108.354, abs=1e-3)
-    assert tip["internal_friction_kn"] == pytest.approx(4172.387, abs=1e-3)
+    assert tip["internal_friction_kn"] == pytest.approx(4161.982, abs=1e-3)
     assert tip["inner_diameter_m"] == pytest.approx(1.44, rel=1e-12)
     assert tip["qz_kn"][-1] == pytest.approx((0.15, 1108.354), abs=1e-3)
     for s in result["slices"]:
         assert s["perimeter_m"] == pytest.approx(math.pi * (1.5 + 1.44), rel=1e-12)
-    # The springs still add up to the static capacity (9626.977 kN).
+    # The springs still add up to the static capacity (9605.734 kN).
     peak = math.fsum(s["t_max_kpa"] * s["perimeter_m"] * s["thickness_m"]
                      for s in result["slices"]) + tip["q_max_kn"]
     assert peak == pytest.approx(static["total_capacity_kn"], rel=1e-12)
-    assert static["total_capacity_kn"] == pytest.approx(9626.977, abs=1e-3)
-    # At z = 2.54 mm the inner wall is fully mobilised (4172.387 kN) and the tip at
+    assert static["total_capacity_kn"] == pytest.approx(9605.734, abs=1e-3)
+    # At z = 2.54 mm the inner wall is fully mobilised (4161.982 kN) and the tip at
     # z/D = 0.0016933: Q/Qp = 0.25 * 0.0016933 / 0.002 = 0.211667, 234.602 kN. Tip
-    # spring plus internal friction: 4406.99 kN (main: 0.211667 * 5280.741 = 1117.76 kN).
+    # spring plus internal friction: 4396.58 kN (main: 0.211667 * 5270.336 = 1115.56 kN).
     tip_side = tip["internal_friction_kn"] + mobilised(tip["qz_kn"], 0.00254)
-    assert tip_side == pytest.approx(4406.99, abs=0.01)
+    assert tip_side == pytest.approx(4396.58, abs=0.01)
     # z = 10 mm: z/D 0.006667, Q/Qp = 0.25 + 0.25 * 0.004667 / 0.011 = 0.356061,
-    # 394.64 kN + 4172.387 = 4567.03 kN.
+    # 394.64 kN + 4161.982 = 4556.62 kN.
     assert tip["internal_friction_kn"] + mobilised(tip["qz_kn"], 0.010) == pytest.approx(
-        4567.03, abs=0.01)
-    # Total resistance of a rigid pile at 2.54 mm: Qf + 4406.99 = 8753.22 kN.
-    assert _spring_total(result, 0.00254) == pytest.approx(8753.22, abs=0.01)
+        4556.62, abs=0.01)
+    # Total resistance of a rigid pile at 2.54 mm: Qf + 4396.58 = 8731.98 kN.
+    assert _spring_total(result, 0.00254) == pytest.approx(8731.98, abs=0.01)
 
 
 @pytest.mark.parametrize("kwargs", [dict(tip_condition="plugged"), dict(tip_condition="closed"),
                                     dict(wall_thickness_ratio=0.4)])
 def test_plugged_and_closed_tips_keep_the_outer_perimeter(kwargs):
-    # t/D = 0.4: Di/D = 0.2, unplugged = 14137.2 * 0.96 + 4346.2 * 0.2 = 14440.9 kN
+    # t/D = 0.4: Di/D = 0.2, unplugged = 14137.2 * 0.96 + 4335.4 * 0.2 = 14438.8 kN
     # > q Ap = 14137.2 kN, so the pile plugs.
     (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
                            soil_profiles=[SAND], **kwargs)
@@ -193,14 +193,14 @@ ZERO_SU_UNIFORM = {**CLAY, "name": "zero", "su_mudline_kpa": 0.0, "su_gradient_k
 
 
 def test_zero_su_clay_slice_gives_a_zero_curve():
-    # Point 2: evaluate_case accepts Su = 0 and gives 17562.4 kN for this profile.
+    # Point 2: evaluate_case accepts Su = 0 and gives 17551.6 kN for this profile.
     (case,) = expand_cases(water_depths_m=[100], diameters_m=[1.5], penetrations_m=[20],
                            soil_profiles=[ZERO_SU_LAYERED], tip_condition="plugged")
     static = evaluate_case(case)
-    assert static["total_capacity_kn"] == pytest.approx(17562.4, abs=0.05)
+    assert static["total_capacity_kn"] == pytest.approx(17551.6, abs=0.05)
     result = case_load_transfer(case, 0.8)
     clay = [s for s in result["slices"] if s["depth_mid_m"] < 2.0]
-    assert len(clay) == 2
+    assert len(clay) == 10  # at least ten slices per clay stratum (#8554)
     for s in clay:
         assert s["t_max_kpa"] == 0.0
         assert all(t == 0.0 for _, t in s["tz_kpa"])

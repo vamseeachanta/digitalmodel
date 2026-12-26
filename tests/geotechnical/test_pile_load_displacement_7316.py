@@ -248,34 +248,34 @@ UNPLUGGED = dict(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0
 
 def test_unplugged_pile_inner_friction_on_the_shaft_springs():
     # Point 1. Near-rigid pile, z = 2.54 mm: outer + inner shaft fully mobilised,
-    # 4346.236 * (1 + 0.96) = 8518.623 kN; tip on the annulus 1108.354 kN at
-    # Q/Qp = 0.25 * (0.00254 / 1.5) / 0.002 = 0.211667: 234.602 kN; head 8753.225 kN.
-    # Main put 0.211667 * 5280.741 = 1117.76 kN on the tip and 4346.236 kN on the shaft.
+    # 4335.398 * (1 + 0.96) = 8497.380 kN; tip on the annulus 1108.354 kN at
+    # Q/Qp = 0.25 * (0.00254 / 1.5) / 0.002 = 0.211667: 234.602 kN; head 8731.981 kN.
+    # Main put 0.211667 * 5270.336 = 1115.56 kN on the tip and 4335.398 kN on the shaft.
     (case,) = expand_cases(**UNPLUGGED)
     static = evaluate_case(case)
     result = case_load_displacement(case, axial_stiffness_kn=1.0e12,
                                     tip_displacements_m=[0.00254, 0.15])
     first, last = result["points"]
-    assert first["shaft_kn"] == pytest.approx(8518.623, abs=1e-3)
+    assert first["shaft_kn"] == pytest.approx(8497.380, abs=1e-3)
     assert first["tip_kn"] == pytest.approx(234.602, abs=1e-3)
-    assert first["head_load_kn"] == pytest.approx(8753.225, abs=1e-3)
+    assert first["head_load_kn"] == pytest.approx(8731.981, abs=1e-3)
     assert last["head_load_kn"] == pytest.approx(static["total_capacity_kn"], rel=1e-9)
     assert last["tip_kn"] == pytest.approx(1108.354, abs=1e-3)
 
 
 def test_unplugged_working_load_head_displacement():
     # Regression pin (solver checked against the closed form above): EA 1.0e7 kN,
-    # load 0.5 * 9626.977 = 4813.489 kN. Main gave 8.585 mm (tip 791.97 kN); with the
-    # inner friction on t-z springs the head settles 6.127 mm and the tip carries
-    # 65.24 kN, Q/Qp = 65.24 / 1108.354 = 0.0589, z = 0.0589 / 0.25 * 0.002 * 1.5 = 0.71 mm.
+    # load 0.5 * 9605.734 = 4802.867 kN. Main gave 8.565 mm (tip 790.45 kN); with the
+    # inner friction on t-z springs the head settles 6.111 mm and the tip carries
+    # 65.34 kN, Q/Qp = 65.34 / 1108.354 = 0.0589, z = 0.0589 / 0.25 * 0.002 * 1.5 = 0.71 mm.
     (case,) = expand_cases(**UNPLUGGED)
     static = evaluate_case(case)
     result = case_load_displacement(case, axial_stiffness_kn=1.0e7)
     answer = head_displacement_at_load(result, 0.5 * static["total_capacity_kn"])
     assert answer["status"] == "established"
-    assert answer["head_displacement_m"] == pytest.approx(0.0061268, rel=1e-4)
-    assert answer["tip_kn"] == pytest.approx(65.2415, rel=1e-4)
-    assert answer["tip_displacement_m"] == pytest.approx(0.0007064, rel=1e-3)
+    assert answer["head_displacement_m"] == pytest.approx(0.0061113, rel=1e-4)
+    assert answer["tip_kn"] == pytest.approx(65.3371, rel=1e-4)
+    assert answer["tip_displacement_m"] == pytest.approx(0.0007074, rel=1e-3)
     assert answer["head_load_kn"] == pytest.approx(answer["shaft_kn"] + answer["tip_kn"],
                                                    rel=1e-12)
 
