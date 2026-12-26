@@ -371,3 +371,38 @@ def test_legacy_routes_accept_numpy_integer_inputs():
     assert force["S"] == pytest.approx(4, rel=1e-12)
     angle = CatenaryCalculator().calculate({"q": np.float32(_Q_HAND), "d": np.int32(2)})
     assert angle["BendRadius"] == pytest.approx(3, rel=1e-6)
+
+
+@pytest.mark.parametrize("key,base", [
+    ("F", {"d": 2, "q": 30}), ("F", {"w": 10, "d": 2}),
+    ("w", {"F": 50, "d": 2}), ("d", {"F": 50, "w": 10}),
+    ("q", {"d": 2}), ("q", {"F": 50, "w": 10, "d": 2}),
+])
+@pytest.mark.parametrize("bad", [
+    True, False, np.bool_(True), math.nan, math.inf, -1.0, 0, "50", 1 + 0j,
+    np.ma.masked, timedelta(seconds=1), datetime(2026, 1, 1),
+])
+def test_legacy_equation_refuses_every_bad_supplied_input(key, base, bad):
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    with pytest.raises((TypeError, ValueError), match=f"data\\.{key}"):
+        catenaryEquation({**base, key: bad})
+
+
+@pytest.mark.parametrize("base", [{"d": 2}, {"F": 50, "w": 10, "d": 2}])
+def test_legacy_equation_refuses_a_right_angle_on_either_route(base):
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    with pytest.raises(ValueError, match=r"data\.q"):
+        catenaryEquation({**base, "q": 90.0})
+
+
+def test_legacy_equation_accepts_numpy_integers():
+    from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import catenaryEquation
+
+    with pytest.warns(DeprecationWarning):
+        result = catenaryEquation({"F": np.int32(50), "w": np.int64(10), "d": np.int32(2)})
+    # Hand balance: H=50-10*2=30, a=3, S=4, X=3 ln(3), W=w*S=40.
+    assert result["S"] == pytest.approx(4)
+    assert result["X"] == pytest.approx(3 * math.log(3))
+    assert result["W"] == pytest.approx(40)
