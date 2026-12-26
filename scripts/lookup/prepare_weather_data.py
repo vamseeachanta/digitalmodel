@@ -5,7 +5,7 @@ Usage:
     python scripts/lookup/prepare_weather_data.py RAW_TXT [--out docs/lookup/weather/ndbc_46042_2019_hourly.csv]
 
 The raw file is the NDBC historical standard meteorological record of station
-46042 (Monterey, 36.787 N 122.408 W) for 2019, from
+46042 (Monterey) for 2019, from
 
     https://www.ndbc.noaa.gov/view_text_file.php?filename=46042h2019.txt.gz&dir=data/historical/stdmet/
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,22 +31,30 @@ MISSING = "99.00"
 
 
 def read_raw(path: Path) -> dict:
-    """Map ``datetime`` of the hour to (Hs, Tp) strings from the minute-50 rows."""
+    """Map ``datetime`` of the hour to (Hs, Tp) strings from the hourly wave rows."""
     readings = {}
     for line in path.read_text(encoding="ascii").splitlines():
         if line.startswith("#") or not line.strip():
             continue
         f = line.split()
         yy, mm, dd, hh, _mn = (int(x) for x in f[:5])
+        if yy != 2019 or not 0 <= _mn < 60 or len(f) < 10:
+            raise ValueError("expected a 2019 NDBC observation")
         hs, tp = f[8], f[9]
         if hs == MISSING:
             continue  # rows between the hourly wave readings
         stamp = dt.datetime(yy, mm, dd, hh)
         if tp == MISSING:
             raise ValueError(f"{stamp}: Hs without a dominant period")
+        for name, raw in (("WVHT", hs), ("DPD", tp)):
+            value = float(raw)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{stamp}: invalid {name}")
         if stamp in readings:
             raise ValueError(f"{stamp}: two wave readings in one hour")
         readings[stamp] = (hs, tp)
+    if not readings:
+        raise ValueError("no wave readings for 2019")
     return readings
 
 

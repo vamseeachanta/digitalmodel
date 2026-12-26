@@ -146,6 +146,8 @@ def deckhand(tables):
 # Interpolation accuracy (random points)
 # ---------------------------------------------------------------------------
 def accuracy(table, name, output, n, rng, fixed_axes=()):
+    if type(n) is not int or n <= 0:
+        raise ValueError("points must be a positive integer")
     errs, n_untrusted, t_lookup, t_direct = [], 0, 0.0, 0.0
     for _ in range(n):
         p = {a: rng.uniform(v[0], v[-1]) for a, v in table.axes.items()}
@@ -176,6 +178,8 @@ def main(argv=None):
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "weather"))
     ap.add_argument("--points", type=int, default=300)
     args = ap.parse_args(argv)
+    if args.points <= 0:
+        ap.error("--points must be positive")
     out, docs = Path(args.out), Path(args.docs)
     out.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)

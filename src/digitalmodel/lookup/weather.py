@@ -42,13 +42,15 @@ import bisect
 import csv
 import math
 from functools import lru_cache
+from numbers import Integral
 from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit, within_limit_each
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
 from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
 from digitalmodel.marine_ops.installation.models import OperabilityResult
@@ -159,9 +161,29 @@ _RENAME = {"s_hs_limit_m": "hs_limit_m", "s_tp_limit_s": "tp_limit_s",
            "t_contingency_h": "contingency_h"}
 
 
-def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included)."""
-    return float(x)
+def _axis(name: str, value) -> float:
+    """Check the original scalar before the sweep or a cell converts it."""
+    try:
+        if name == "contingency_h":
+            return validate.non_negative(name, value)
+        if name == "alpha":
+            return validate.in_range(name, value, 0, 1, low_inclusive=False)
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _edges(name, values):
+    edges = [_axis(name, v) for v in values]
+    if not edges or any(a >= b for a, b in zip(edges, edges[1:])):
+        raise ValueError(f"{name} must be nonempty and strictly increasing")
+    return edges
+
+
+def _reading(name, value):
+    if isinstance(value, (float, np.floating)) and math.isnan(value):
+        return math.nan
+    return _axis(name, value)
 
 
 # ---------------------------------------------------------------------------
@@ -170,13 +192,18 @@ def _f(x) -> float:
 @lru_cache(maxsize=4)
 def load_series(path: Optional[str] = None) -> tuple:
     """(time strings, Hs list, Tp list) of the hourly CSV; a missing reading is NaN."""
-    p = Path(path) if path else SERIES_CSV
+    if path is not None and (not isinstance(path, (str, Path)) or not path):
+        raise ValueError("path must name an hourly CSV")
+    p = SERIES_CSV if path is None else Path(path)
     times, hs, tp = [], [], []
     with open(p, newline="", encoding="ascii") as fh:
         for row in csv.DictReader(fh):
             times.append(row["time_utc"])
-            hs.append(float(row["hs_m"]) if row["hs_m"] else math.nan)
-            tp.append(float(row["tp_s"]) if row["tp_s"] else math.nan)
+            for name, values in (("hs_m", hs), ("tp_s", tp)):
+                raw = row[name]
+                values.append(math.nan if raw == "" else _axis(name, float(raw)))
+    if not times:
+        raise ValueError("hourly CSV has no readings")
     return tuple(times), tuple(hs), tuple(tp)
 
 
@@ -188,8 +215,13 @@ def scatter_from_series(hs: Sequence[float], tp: Sequence[float],
     The first bin of each axis starts at 0. Missing hours are not counted. A
     reading above the last edge is refused.
     """
+    hs_edges = _edges("hs_edges", hs_edges)
+    tp_edges = _edges("tp_edges", tp_edges)
+    if not len(hs) or len(hs) != len(tp):
+        raise ValueError("hs and tp need equal, nonzero lengths")
     counts = [[0.0] * len(tp_edges) for _ in hs_edges]
     for h, t in zip(hs, tp):
+        h, t = _reading("hs", h), _reading("tp", t)
         if math.isnan(h) or math.isnan(t):
             continue
         i, j = bisect.bisect_left(hs_edges, h), bisect.bisect_left(tp_edges, t)
@@ -239,7 +271,8 @@ def _tool_series() -> list:
 # ---------------------------------------------------------------------------
 def per_tp_limits(tp_bins: Sequence[float], hs_limit_m: float, tp_limit_s: float) -> list:
     """Hs limit per Tp column: ``hs_limit_m`` where Tp is within ``tp_limit_s``, else 0."""
-    return [_f(hs_limit_m) if within_limit(t, tp_limit_s) else 0.0 for t in tp_bins]
+    hs, tp = _axis("hs_limit_m", hs_limit_m), _axis("tp_limit_s", tp_limit_s)
+    return [hs if within_limit(t, tp) else 0.0 for t in _edges("tp_bins", tp_bins)]
 
 
 def scatter_cell(hs_limit_m: float, tp_limit_s: float, *, scatter_name: str = "ndbc") -> dict:
@@ -256,7 +289,7 @@ def scatter_cell(hs_limit_m: float, tp_limit_s: float, *, scatter_name: str = "n
     (``access_workability``) with and without the Tp limit; ``td_valid_pct``
     rescales ``op_dm_pct`` to record hours (the scatter has no missing hours).
     """
-    hs_lim, tp_lim = _f(hs_limit_m), _f(tp_limit_s)
+    hs_lim, tp_lim = _axis("hs_limit_m", hs_limit_m), _axis("tp_limit_s", tp_limit_s)
     hs_bins, tp_bins, counts = scatter(scatter_name)
     sd = ScatterDiagram(hs_bins=list(hs_bins), tp_bins=list(tp_bins),
                         occurrences=[list(r) for r in counts])
@@ -276,8 +309,8 @@ def scatter_cell(hs_limit_m: float, tp_limit_s: float, *, scatter_name: str = "n
         "op_hs_only_pct": op_hs["operability_pct"],
         "op_prob_pct": op_p["operability_pct"],
         "op_prob_hs_only_pct": op_p_hs["operability_pct"],
-        "op_dm_pct": weather_window_operability(curve, arr_hs, arr_tp, arr),
-        "op_dm_hs_only_pct": weather_window_operability(fixed, arr_hs, arr_tp, arr),
+        "op_dm_pct": float(weather_window_operability(curve, arr_hs, arr_tp, arr)),
+        "op_dm_hs_only_pct": float(weather_window_operability(fixed, arr_hs, arr_tp, arr)),
     }
     if scatter_name == "ndbc":
         lim = AccessLimits("cell", hs_lim, 0.0, tp_max_s=tp_lim)
@@ -293,17 +326,21 @@ def scatter_cell(hs_limit_m: float, tp_limit_s: float, *, scatter_name: str = "n
 
 
 def _wait(hs: np.ndarray, hs_limit: float, required: float, step: float) -> float:
-    try:
-        wow = WoWEstimate(operation_duration_hours=required, operability_pct=100.0,
-                          contingency_factor=1.0)
-        return wow.replay_wow_hours(hs, hs_limit, step)["base_wow_hours"]
-    except ValueError:
-        return math.nan  # no complete window
+    # Replay uses literal <= and ceil. Match the inclusive screen at roundoff
+    # boundaries and require at least one sample for every positive duration.
+    hs = np.where((hs > hs_limit) & within_limit_each(hs, hs_limit), hs_limit, hs)
+    lower = max(1, math.floor(required / step)) * step
+    duration = lower if within_limit(required, lower) else required
+    wow = WoWEstimate(operation_duration_hours=duration, operability_pct=100.0,
+                      contingency_factor=1.0)
+    return wow.replay_wow_hours(hs, hs_limit, step)["base_wow_hours"]
 
 
 def _window_cell(series: list, hs_limit_m: float, duration_h: float, contingency_h: float,
                  step: float) -> dict:
-    hs_lim, required = _f(hs_limit_m), _f(duration_h) + _f(contingency_h)
+    hs_lim = _axis("hs_limit_m", hs_limit_m)
+    required = _axis("duration_h", duration_h) + _axis("contingency_h", contingency_h)
+    validate.finite("required_h", required)
     r = assess_weather_window(series, hs_lim, required, step)
     first = next((w["start_hours"] for w in r["windows"]
                   if within_limit(required, w["duration_hours"])), math.nan)
@@ -316,7 +353,8 @@ def _window_cell(series: list, hs_limit_m: float, duration_h: float, contingency
         "num_viable_windows": float(r["num_viable_windows"]),
         "mean_window_h": r["mean_window_hours"],
         "first_window_start_h": first,
-        "mean_wait_h": _wait(np.asarray(series, dtype=float), hs_lim, required, step),
+        "mean_wait_h": (_wait(np.asarray(series, dtype=float), hs_lim, required, step)
+                        if r["operation_fits_window"] else math.nan),
         "fits": bool(r["operation_fits_window"]),
     }
 
@@ -334,7 +372,7 @@ def persistence_cell(hs_limit_m: float, duration_h: float, contingency_h: float)
     series = _hs_series()
     out = _window_cell(list(load_series()[1]), hs_limit_m, duration_h, contingency_h, 1.0)
     start = find_persistence_window(series, series.index[0], math.ceil(out["required_h"]),
-                                    _f(hs_limit_m))
+                                    float(hs_limit_m))
     out["first_window_start_strict_h"] = (
         math.nan if start is None else (start - series.index[0].tz_localize("UTC")) / pd.Timedelta(hours=1))
     out["fits_strict"] = start is not None
@@ -353,15 +391,16 @@ def access_cell(hs_limit_m: float, tp_limit_s: float, task_h: float, alpha: floa
     An hour is workable when Hs <= alpha x ``hs_limit_m`` and Tp <= ``tp_limit_s``
     (equality passes). :data:`TP_NONE` is above every Tp reading.
     """
-    lim = AccessLimits("cell", _f(hs_limit_m), 0.0, tp_max_s=_f(tp_limit_s))
-    w = access_windows(_metocean(), lim, time_step_hours=1.0, task_hours=_f(task_h),
-                       alpha=_f(alpha))
+    alpha = _axis("alpha", alpha)
+    lim = AccessLimits("cell", _axis("hs_limit_m", hs_limit_m), 0.0, tp_max_s=_axis("tp_limit_s", tp_limit_s))
+    w = access_windows(_metocean(), lim, time_step_hours=1.0, task_hours=_axis("task_h", task_h),
+                       alpha=alpha)
     return {
         "usable_window_pct": w["usable_window_pct"],
         "usable_window_count": float(w["usable_window_count"]),
         "window_count": float(w["window_count"]),
         "longest_window_h": float(w["longest_window_hours"]),
-        "workable_pct": 100.0 * access_workability(_metocean(), lim, alpha=_f(alpha)),
+        "workable_pct": 100.0 * access_workability(_metocean(), lim, alpha=alpha),
         "has_usable": w["usable_window_count"] > 0,
     }
 
@@ -370,11 +409,15 @@ def access_cell(hs_limit_m: float, tp_limit_s: float, task_h: float, alpha: floa
 # Building
 # ---------------------------------------------------------------------------
 def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
-    over = dict(overrides or {})
+    if overrides is not None and not isinstance(overrides, Mapping):
+        raise ValueError("grid must map axis names to values")
+    over = {} if overrides is None else dict(overrides)
     out = {}
     for key in _GRID_KEYS[name]:
         axis = _RENAME.get(key, key)
-        out[axis] = list(over.get(axis, AXES[key]))
+        out[axis] = [_axis(axis, x) for x in over.pop(axis, AXES[key])]
+    if over:
+        raise ValueError(f"unknown grid axes for {name}: {list(over)}")
     return out
 
 
@@ -392,6 +435,10 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
     if name not in TABLES:
         raise ValueError(f"name must be one of {TABLES}, got {name!r}")
     cap = MAX_CELLS[name] if max_cells is None else max_cells
+    if not isinstance(cap, Integral) or isinstance(cap, bool) or cap <= 0:
+        raise ValueError("max_cells must be a positive integer")
+    if not isinstance(refine, (bool, np.bool_)):
+        raise ValueError("refine must be boolean")
     g = _grid(name, grid)
     if name == "scatter_ndbc":
         func, fixed, flags, tol = scatter_cell, {"scatter_name": "ndbc"}, ("meets_target",), {"td_pct": 1.0}
@@ -423,8 +470,16 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
 def build_all(refine: bool = True, max_cells: Optional[Mapping[str, int]] = None,
               grid: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
     """All tables, keyed by name."""
+    if grid is not None and not isinstance(grid, Mapping):
+        raise ValueError("grid must map axis names to values")
+    if max_cells is not None and not isinstance(max_cells, Mapping):
+        raise ValueError("max_cells must map table names to cell limits")
     caps = dict(MAX_CELLS)
-    caps.update(max_cells or {})
+    if max_cells is not None:
+        caps.update(max_cells)
+    axes = {_RENAME.get(k, k) for k in AXES}
+    if caps.keys() - set(TABLES) or (grid is not None and set(grid) - axes):
+        raise ValueError("unknown table in max_cells or unknown grid axis")
     out = {}
     for name in TABLES:
         keys = {_RENAME.get(k, k) for k in _GRID_KEYS[name]}
@@ -443,6 +498,8 @@ class SumOnly(Invariant):
     """
 
     def __init__(self, outputs: Sequence[str], name: str = "outputs depend on T_POP + T_C only"):
+        if isinstance(outputs, str) or not outputs or any(not isinstance(c, str) or not c for c in outputs):
+            raise ValueError("outputs must list at least one column name")
         self.outputs, self.name = list(outputs), name
 
     def evaluate(self, table: Table) -> tuple[list, int]:
@@ -649,23 +706,11 @@ PROBES = (
 #: Issue that records why a probe gives the unexpected outcome, keyed by
 #: (function, input, repr(value)).
 KNOWN_CAUSES = {
-    ("assess_weather_window", "hs_limit", "True"): 6413,
-    ("assess_weather_window", "hs_timeseries", "[1.0, inf, 1.0, 1.0]"): 6414,
-    ("weather_window_operability", "hs_limit_m", "nan"): 6412,
-    ("weather_window_operability", "scatter_hs", "[1.0, nan]"): 6412,
-    ("weather_window_operability", "scatter_counts", "[[5.0, 0.0], [-3.0, 0.0]]"): 6013,
-    ("OperabilityInput", "occurrences", "[[5.0, 0.0], [-3.0, 0.0]]"): 6411,
     ("OperabilityInput", "occurrences", "[[5.0, 0.0]]"): 6411,
 }
 
 #: Issue that records the cause of each invariant that the tables break.
 KNOWN_BREAKS = {
-    "op_pct in [0, 100]": 6408,
-    "op_hs_only_pct in [0, 100]": 6408,
-    "op_pct = op_dm_pct within the 0.1 % rounding": 6408,
-    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 6408,
-    "op_dm_pct in [0, 100]": 6409,
-    "op_dm_hs_only_pct in [0, 100]": 6409,
     "longer operation never shortens the mean wait": 6410,
     "more contingency never shortens the mean wait": 6410,
     "higher Hs limit never lengthens the mean wait": 6410,
@@ -732,18 +777,20 @@ def lookup_weather(table: Table, outputs: Optional[Sequence[str]] = None, **poin
     NumPy scalars are accepted. The scatter tables are step functions of the
     limits: read them at a node (a bin edge) rather than between nodes.
     """
-    may_be_zero = {"contingency_h"}
-    clean = {}
+    clean = dict(point)  # lookup also checks unknown and fixed inputs
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        raw = point[a]
-        if isinstance(raw, (bool, np.bool_)):
-            raise ValueError(f"{a} must be a number, not a boolean")
-        v = float(raw)
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {raw!r}")
-        if v < 0 or (v == 0 and a not in may_be_zero):
-            raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
-        clean[a] = v
-    return lookup(table, clean, outputs)
+        clean[a] = _axis(a, point[a])
+    result = lookup(table, clean, outputs)
+    # Linear interpolation across a bin step can invent a percentage even
+    # when both corners have the same 80% target flag.
+    if "scatter_name" in table.fixed and result.trusted:
+        exact = [a for a in table.inputs if clean[a] in table.axes[a]]
+        rows = [table[table.index[table.key(c)]] for c in result.cell
+                if all(c[a] == clean[a] for a in exact)]
+        for col in result.values:
+            if col.startswith("op_") or col == "td_valid_pct":
+                if len({r[col] for r in rows}) > 1:
+                    result.flag_boundary.append(col)
+    return result

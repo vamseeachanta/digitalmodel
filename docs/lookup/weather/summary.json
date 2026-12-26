@@ -50,25 +50,10 @@
     "scatter (upper bin edges) never above the time domain": 19942,
     "scatter = time domain at bin edges": 19942
    },
-   "invariant_breaks": {
-    "op_pct in [0, 100]": 18676,
-    "op_hs_only_pct in [0, 100]": 18998,
-    "op_pct = op_dm_pct within the 0.1 % rounding": 18676,
-    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 18998
-   },
-   "break_issues": {
-    "op_pct in [0, 100]": 6408,
-    "op_hs_only_pct in [0, 100]": 6408,
-    "op_pct = op_dm_pct within the 0.1 % rounding": 6408,
-    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 6408
-   },
-   "breaks_total": 75348,
-   "break_examples": {
-    "op_pct in [0, 100]": "[{'hs_limit_m': 1.0, 'tp_limit_s': 4.0}] op_pct 300.0",
-    "op_hs_only_pct in [0, 100]": "[{'hs_limit_m': 1.0, 'tp_limit_s': 3.0}] op_hs_only_pct 27000.0",
-    "op_pct = op_dm_pct within the 0.1 % rounding": "[{'hs_limit_m': 1.0, 'tp_limit_s': 4.0}] 300.0 vs 0.03462204270051933",
-    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": "[{'hs_limit_m': 1.0, 'tp_limit_s': 3.0}] 27000.0 vs 3.11598384304674"
-   }
+   "invariant_breaks": {},
+   "break_issues": {},
+   "breaks_total": 0,
+   "break_examples": {}
   },
   "scatter_default": {
    "cells": 1400,
@@ -115,19 +100,10 @@
     "Tp limit never raises workability": 1400,
     "Hs-only workability independent of the Tp limit": 1365
    },
-   "invariant_breaks": {
-    "op_dm_pct in [0, 100]": 140,
-    "op_dm_hs_only_pct in [0, 100]": 400
-   },
-   "break_issues": {
-    "op_dm_pct in [0, 100]": 6409,
-    "op_dm_hs_only_pct in [0, 100]": 6409
-   },
-   "breaks_total": 540,
-   "break_examples": {
-    "op_dm_pct in [0, 100]": "[{'hs_limit_m': 6.0, 'tp_limit_s': 16.0}] op_dm_pct 100.00000000000003",
-    "op_dm_hs_only_pct in [0, 100]": "[{'hs_limit_m': 6.0, 'tp_limit_s': 3.0}] op_dm_hs_only_pct 100.00000000000003"
-   }
+   "invariant_breaks": {},
+   "break_issues": {},
+   "breaks_total": 0,
+   "break_examples": {}
   },
   "persistence": {
    "cells": 15990,
@@ -321,7 +297,7 @@
   }
  },
  "total_cells": 73179,
- "build_seconds": 161.9,
+ "build_seconds": 632.0,
  "hand_cells": [
   {
    "cell": "H1 NDBC scatter, Hs limit 2.0 m, no Tp limit",
@@ -437,17 +413,17 @@
    "output": "op_dm_hs_only_pct",
    "hand": 100.0,
    "how": "the largest Hs bin is 6.0 m, so all occurrences count: 100 %",
-   "table_value": 100.00000000000003,
-   "abs_diff": 2.842170943040401e-14,
-   "rel_diff": 2.220446049250313e-16
+   "table_value": 100.0,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
   }
  ],
  "deckhand": {
   "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
   "scatter_workability": {
    "cells": 64,
-   "exact": 60,
-   "max_abs_diff": 2.842170943040401e-14,
+   "exact": 61,
+   "max_abs_diff": 1.4210854715202004e-14,
    "mismatches": [
     {
      "node": {
@@ -478,16 +454,6 @@
      "tool": 86.57018417402024,
      "table_value": 86.57018417402026,
      "diff": -1.4210854715202004e-14
-    },
-    {
-     "node": {
-      "hs_limit_m": 6.0,
-      "tp_limit_s": 25.0
-     },
-     "table": "scatter_default",
-     "tool": 100,
-     "table_value": 100.00000000000003,
-     "diff": -2.842170943040401e-14
     }
    ]
   },
@@ -507,8 +473,8 @@
    "abs_error_median_pct_points": 0.016697691449412203,
    "abs_error_p90_pct_points": 0.16679174124348878,
    "abs_error_max_pct_points": 2.9817595070322778,
-   "lookup_us": 21.387665571334463,
-   "direct_us": 763.8313334124783
+   "lookup_us": 95.23721333607682,
+   "direct_us": 2251.504093336886
   },
   "persistence_workability_pct": {
    "output": "workability_pct",
@@ -518,8 +484,8 @@
    "abs_error_median_pct_points": 0.2953566281460205,
    "abs_error_p90_pct_points": 1.307314137043818,
    "abs_error_max_pct_points": 5.003763057276046,
-   "lookup_us": 42.86599908179293,
-   "direct_us": 3320.102703582961
+   "lookup_us": 117.40762999806975,
+   "direct_us": 10918.322249994919
   },
   "access_usable_window_pct": {
    "output": "usable_window_pct",
@@ -529,8 +495,8 @@
    "abs_error_median_pct_points": 0.4771783171821866,
    "abs_error_p90_pct_points": 3.6024470509377267,
    "abs_error_max_pct_points": 10.754090717147356,
-   "lookup_us": 52.56766628008336,
-   "direct_us": 2362.720154599438
+   "lookup_us": 185.92216666850922,
+   "direct_us": 4129.395538754135
   }
  },
  "range_probes": [
@@ -561,11 +527,11 @@
    "input": "hs_limit",
    "value": "True",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 50.0,
-   "as_expected": false,
-   "known_cause_issue": 6413
+   "refused": true,
+   "error": "TypeError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "assess_weather_window",
@@ -627,11 +593,11 @@
    "input": "hs_timeseries",
    "value": "[1.0, inf, 1.0, 1.0]",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 50.0,
-   "as_expected": false,
-   "known_cause_issue": 6414
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "assess_weather_window",
@@ -660,33 +626,33 @@
    "input": "hs_limit_m",
    "value": "nan",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 0.0,
-   "as_expected": false,
-   "known_cause_issue": 6412
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "weather_window_operability",
    "input": "scatter_hs",
    "value": "[1.0, nan]",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 65.21739130434783,
-   "as_expected": false,
-   "known_cause_issue": 6412
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "weather_window_operability",
    "input": "scatter_counts",
    "value": "[[5.0, 0.0], [-3.0, 0.0]]",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 250.0,
-   "as_expected": false,
-   "known_cause_issue": 6013
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "weather_window_operability",
@@ -726,11 +692,11 @@
    "input": "occurrences",
    "value": "[[5.0, 0.0], [-3.0, 0.0]]",
    "expected": "refuse",
-   "refused": false,
-   "error": null,
-   "result": 500.0,
-   "as_expected": false,
-   "known_cause_issue": 6411
+   "refused": true,
+   "error": "ValidationError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
   },
   {
    "function": "OperabilityInput",
@@ -739,7 +705,7 @@
    "expected": "refuse",
    "refused": false,
    "error": null,
-   "result": 500.0,
+   "result": 100.0,
    "as_expected": false,
    "known_cause_issue": 6411
   },
