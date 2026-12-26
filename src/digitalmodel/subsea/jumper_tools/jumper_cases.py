@@ -202,7 +202,8 @@ def mesh_bent_centreline(
     Its centre is S + R n, where n is the unit part of b normal to a, and its
     nodes are C - R cos(phi) n + R sin(phi) a for phi = k theta / elements_per_bend.
     A straight left at zero length (two tangents meeting, within 1e-9 of its
-    leg length) gets no element. A collinear vertex gets no arc, nor does a
+    leg length plus 8 machine epsilons of the largest coordinate) gets no
+    element. A collinear vertex gets no arc, nor does a
     vertex whose normal part |n| before normalising is 1e-9 or less, since
     rounding then fixes no bend plane; that arc departs from the chord by at
     most about R theta^2 / 8. Geometry only: no ovalisation, wall thinning
@@ -229,7 +230,12 @@ def mesh_bent_centreline(
 
     def straight_to(target, leg_index):
         start = nodes[-1]
-        if math.dist(start, target) <= 1e-9 * legs[leg_index]:
+        # Leg-relative rounding plus a margin for the coordinate size: far
+        # from the origin, rounding of start and target alone can exceed
+        # 1e-9 of a leg when two tangent arcs touch (#8331 review).
+        scale = max(abs(v) for v in (*start, *target))
+        if math.dist(start, target) <= (
+                1e-9 * legs[leg_index] + 8 * sys.float_info.epsilon * scale):
             return
         for k in range(1, elements_per_straight + 1):
             t = k / elements_per_straight
