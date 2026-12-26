@@ -1,0 +1,1 @@
+- Arch buoy unit damping force and moment, slam area and slam force data, and seabed friction coefficient in the umbilical catalogue and the typed lumped buoy; the steep-S writer emits them and each equals the native A02 row (#7296).

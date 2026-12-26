@@ -73,5 +73,10 @@
     "change": "Adds operability_screening: the verdict band uc x (1 -/+ eps) at two synthetic atlas points, worked by hand (OPERABLE at 0.838, ESCALATE at 1.014 whose band straddles 1.0), and the direct run reproducing an atlas node. Fix F32: a boolean or string offset or current, and a boolean depth, tension, length or stroke, were read as numbers and gave a verdict. Fix F33: the direct run screened a negative current as the same positive speed. Fix F34: the direct run raised OverflowError or ZeroDivisionError. Each now raises ValueError; negative and infinite atlas points still escalate.",
     "date": "2026-12-25",
     "revision": "O"
+  },
+  {
+    "change": "Adds integrity: effective tension, suspended top tension, elastic collapse pressure, tensile and combined utilisation and Palmgren-Miner annual damage, worked by hand on synthetic SI inputs. Records F37 and F38, fixed by #8296 (booleans read as 1; tensions and moments that overflowed to inf). Fix F39: an overflowing collapse pressure returned inf. Fix F40: an overflowing utilisation raised OverflowError. Fix F41: a boolean cycles to failure was read as 1 cycle, text raised TypeError, a missing key raised KeyError and an overflowing damage returned inf. Each now raises ValueError.",
+    "date": "2026-12-26",
+    "revision": "P"
   }
 ]

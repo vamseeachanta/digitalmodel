@@ -111,6 +111,16 @@ def test_openfoam_warm_start_is_enumerated(register):
     assert "src/digitalmodel/solvers/openfoam/warm_start" in enumerated_roots(register)
 
 
+def test_orcaflex_mooring_tension_iteration_is_enumerated(register):
+    """The tension-iteration convergence rule has a row (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/mooring_tension_iteration"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows[sub + "/tension_analyzer.py"]
+    assert row["class"] == "shared-operator", row
+    assert "def line_converged(" in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
 def test_enumerated_packages_list_every_operator_caller(register):
     """A module that calls a shared or limit operator in an enumerated package has a row."""
     assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(")) == []
@@ -164,3 +174,47 @@ def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
         for dotted in shared_modules:
             package, _, name = dotted.rpartition(".")
             assert dotted not in text and f"from {package} import {name}" not in text, (row, dotted)
+
+
+@pytest.mark.parametrize(
+    "name, cls, marker",
+    [
+        ("comprehensive_analysis/pretension.py", "gap", "converged=abs(row['tension_diff_percent']) <= self.tolerance * 100"),
+        ("comprehensive_analysis/fender_forces.py", "signed-by-design", "within_limit(self.critical_utilization * 100, util)"),
+        ("natural_periods.py", "signed-by-design", "validation[dof] = min_val <= period <= max_val"),
+    ],
+)
+def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
+    """Each mooring_analysis criterion module has a row at its comparison (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/mooring_analysis"
+    assert sub in enumerated_roots(register)
+    row = {row["module"]: row for row in register["rows"]}[f"{sub}/{name}"]
+    assert row["class"] == cls, row
+    assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
+VALIDATION = "src/digitalmodel/solvers/openfoam/validation"
+VALIDATION_VERDICT_MODULES = {
+    "__init__.py": "def within_tolerance(",
+    "cylinder_stats.py": "settled = ",
+    "double_body_form_factor.py": "stable = ",
+    "free_surface_closed_form.py": "verdict = PASS if",
+    "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
+    "maccamy_fuchs.py": "within_force = ",
+    "referent_free_resistance.py": "if identity_residual <=",
+    "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
+    "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
+    "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
+    "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
+}
+
+
+def test_openfoam_validation_is_enumerated(register):
+    """Each validation module that sets a verdict against a limit has a row whose
+    line is that comparison (part of #2122)."""
+    assert VALIDATION in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for name, text in VALIDATION_VERDICT_MODULES.items():
+        row = rows[f"{VALIDATION}/{name}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (row["module"], row["line"], line)

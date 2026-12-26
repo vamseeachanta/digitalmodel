@@ -1,0 +1,1 @@
+- `floating_hosts` re-read check refuses a source unit of the wrong kind (lengths in `m`, displacement in `t` or `LT`) before the conversion (#7304).

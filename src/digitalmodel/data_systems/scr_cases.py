@@ -19,7 +19,10 @@ properties:
 ``expand_matrix`` varies dotted paths of a base spec with
 ``parametrics.case_spec.full_factorial``. A varied water depth or hang-off
 angle changes the catenary, so the cited line length no longer applies: it is
-set to ``None`` and the solver's static solution must supply it.
+set to ``None`` and the solver's static solution must supply it. This holds
+for an axis on the geometry path itself and for an axis that replaces a
+section holding it (``environment``, ``structure``). Every axis value is held
+to the catalogue's domain for the paths it sets (``AXIS_DOMAINS``).
 
 ``modular_case`` writes a flex-joint row as a bare-pipe case spec that
 ``digitalmodel.parametrics.case_spec_orcaflex.to_modular_spec`` takes (OrcaFlex
@@ -90,12 +93,16 @@ established).
 
 from __future__ import annotations
 
+import copy
 import math
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import load_scr_configurations
-from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+from digitalmodel.materials.line_pipe import od_for_nps
+from digitalmodel.parametrics.case_spec import CaseSpecError, full_factorial, validate_case_spec
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "scr_configurations"
 
@@ -113,6 +120,122 @@ MODULAR_CASE_NOT_ESTABLISHED = (
 )
 
 _GEOMETRY_PATHS = ("environment.water_depth_m", "structure.hang_off_angle_from_vertical_deg")
+_LENGTH_PATH = "structure.line_length_m"
+_LENGTH_NOTE = ("not established: water depth or hang-off angle is varied, so the solver's "
+                "static catenary must set the length")
+
+
+def _text(choices: tuple[str, ...] | None, name: str, value: Any) -> str:
+    """A non-blank string, one of ``choices`` when given."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be non-blank text, got {value!r}")
+    if choices is not None and value not in choices:
+        raise ValueError(f"{name} must be one of {list(choices)}, got {value!r}")
+    return value
+
+
+_POSITIVE = validate.positive
+_NON_NEGATIVE = validate.non_negative
+_FREE_TEXT = partial(_text, None)
+
+#: Accepted domain of each spec path an ``expand_matrix`` axis may set, the
+#: catalogue schema's domain for the same quantity (``data/scr_configurations/
+#: schema.json``). ``*`` is any list index. Numbers: a real, finite scalar
+#: (Python or NumPy integer or float, Fraction, Decimal); booleans, NumPy
+#: booleans, masked values, NaN, infinity, None, time and complex values and
+#: text are refused. Text: a non-blank string, from the listed set where given.
+AXIS_DOMAINS: dict[str, Any] = {
+    "structure.riser_type": partial(_text, ("SCR",)),
+    "structure.host_type": partial(_text, ("semisubmersible", "spar", "tlp", "fpso")),
+    "structure.top_termination": partial(_text, ("flex_joint", "tapered_stress_joint")),
+    "structure.hang_off_angle_from_vertical_deg": partial(
+        validate.in_range, low=0.0, high=90.0, high_inclusive=False),
+    "structure.hang_off_angle_axes": _FREE_TEXT,
+    "structure.line_length_m": _POSITIVE,
+    "structure.contents_density_kg_per_m3": _POSITIVE,
+    "structure.contents_pressure_pa": _POSITIVE,
+    **{f"line_types.*.{key}": _POSITIVE for key in (
+        "outer_diameter_m", "inner_diameter_m", "wall_thickness_m", "coating_thickness_m",
+        "coating_density_kg_per_m3", "steel_density_kg_per_m3", "youngs_modulus_pa", "smys_pa",
+        "steel_mass_kg_per_m", "coating_mass_kg_per_m", "axial_stiffness_n",
+        "bending_stiffness_n_m2", "flowline_inner_diameter_m")},
+    "line_types.*.name": _FREE_TEXT,
+    "line_types.*.poisson_ratio": partial(validate.in_range, low=0.0, high=0.5, low_inclusive=False),
+    "environment.water_depth_m": _POSITIVE,
+    "environment.seawater_density_kg_per_m3": _POSITIVE,
+    "environment.wave.type": partial(_text, ("dean_stream", "airy", "stokes_5th")),
+    "environment.wave.height_m": _POSITIVE,
+    "environment.wave.period_s": _POSITIVE,
+    "environment.current.reference_speed_m_per_s": _POSITIVE,
+    "environment.current.profile": _FREE_TEXT,
+    "soil.model": _FREE_TEXT,
+    "soil.normal_stiffness_n_per_m_per_m2": _POSITIVE,
+    "soil.shear_stiffness_n_per_m_per_m2": _POSITIVE,
+    "soil.lateral_friction": _NON_NEGATIVE,
+    "soil.axial_friction": _NON_NEGATIVE,
+}
+
+
+def _domain_tree() -> dict[str, Any]:
+    tree: dict[str, Any] = {}
+    for path, check in AXIS_DOMAINS.items():
+        node = tree
+        *parents, leaf = path.split(".")
+        for part in parents:
+            node = node.setdefault(part, {})
+        node[leaf] = check
+    return tree
+
+
+_DOMAIN_TREE = _domain_tree()
+
+
+def _clean(node: Any, name: str, value: Any) -> Any:
+    """Check ``value`` against the domain ``node``; numbers come back as float.
+
+    A Python ``int`` or ``float`` is kept as given, so the case id (a digest
+    of the parameters) is unchanged; other accepted numbers (NumPy, Fraction,
+    Decimal) become ``float``, which JSON can write.
+    """
+    if callable(node):
+        checked = node(name, value)
+        return value if type(value) in (int, float) else checked
+    if "*" in node:
+        if not isinstance(value, (list, tuple)) or not value:
+            raise ValueError(f"{name} must be a non-empty list, got {value!r}")
+        return [_clean(node["*"], f"{name}.{i}", item) for i, item in enumerate(value)]
+    if not isinstance(value, dict):
+        raise ValueError(f"{name} must be an object, got {value!r}")
+    out = dict(value)
+    for key, sub in node.items():
+        if key not in value:
+            raise ValueError(f"{name}: no {key!r}")
+        out[key] = _clean(sub, f"{name}.{key}", value[key])
+    return out
+
+
+def _clean_axis(path: Any, values: Any) -> list[Any]:
+    if not isinstance(values, (list, tuple)) or not values:
+        raise CaseSpecError(f"axis {path!r} needs at least one value")
+    if not isinstance(path, str):
+        return list(values)  # full_factorial refuses the path
+    node: Any = _DOMAIN_TREE
+    for part in path.split("."):
+        if callable(node):
+            return list(values)  # a path below a value: full_factorial refuses it
+        key = part if part in node else "*" if "*" in node and part.isdigit() else None
+        if key is None:
+            return list(values)  # a path with no domain (a note), or one full_factorial refuses
+        node = node[key]
+    return [_clean(node, path, value) for value in values]
+
+
+def _diameters(case: dict[str, Any]) -> None:
+    for index, lt in enumerate(case["line_types"]):
+        for key in ("inner_diameter_m", "flowline_inner_diameter_m"):
+            if not lt[key] < lt["outer_diameter_m"]:
+                raise ValueError(f"line_types.{index}.{key} {lt[key]!r} must be below "
+                                 f"the outer diameter {lt['outer_diameter_m']!r}")
 
 
 def scr_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
@@ -202,19 +325,47 @@ def expand_matrix(
     Axis values are study inputs, not catalogue values: each case keeps them in
     ``parameters`` and its basis status is ``synthetic``. Pass ``line_types.0``
     with values from ``line_type`` to vary the pipe size.
+
+    Accepted domain: ``axes`` is a non-empty dict of dotted paths, each to a
+    non-empty list of values. A value on a path of ``AXIS_DOMAINS``, or a
+    section or list holding such paths, must meet the domain of every path
+    it sets (the catalogue's): water depth, wave height and period, current
+    speed, line length, densities, contents pressure, seabed stiffness and
+    the pipe's diameters, wall, masses and moduli finite and above zero;
+    hang-off angle 0 <= angle < 90 deg; friction finite and at least 0;
+    Poisson's ratio in (0, 0.5]; each line type's bore and flowline bore
+    below its OD. A section value must hold every such path. Booleans,
+    NumPy booleans, masked values, NaN, infinity, None, time and complex
+    values and malformed text are refused.
+
+    An axis on the water depth or hang-off angle, or on a section holding
+    one, sets each case's line length to ``None`` with a
+    ``line_length_note``, unless ``structure.line_length_m`` is itself an
+    axis.
+
+    Raises:
+        ValueError: An axis value is outside its domain.
+        CaseSpecError: The axes are empty or malformed, or give duplicate cases.
     """
     base = base_case_spec(row_id, directory)
-    if any(path in axes for path in _GEOMETRY_PATHS):
-        base["structure"]["line_length_m"] = None
-        base["structure"]["line_length_note"] = (
-            "not established: water depth or hang-off angle is varied, so the solver's "
-            "static catenary must set the length")
+    if not isinstance(axes, dict):
+        raise CaseSpecError(f"axes must be a dict of paths to value lists, got {axes!r}")
+    axes = {path: _clean_axis(path, values) for path, values in axes.items()}
     base["basis"] = {
         "status": "synthetic",
         "statement": (f"parametric variation of cited row {row_id}; the values in parameters "
                       "are study axes chosen by the caller, not cited values"),
     }
-    return full_factorial(base, axes)
+    cases = full_factorial(base, axes)
+    geometry = any(g == p or g.startswith(p + ".") for g in _GEOMETRY_PATHS for p in axes)
+    for case in cases:
+        _diameters(case)
+        if geometry and _LENGTH_PATH not in axes:
+            # Copy first: a section axis puts the caller's object in the case and in parameters.
+            case["structure"] = copy.deepcopy(case["structure"])
+            case["structure"]["line_length_m"] = None
+            case["structure"]["line_length_note"] = _LENGTH_NOTE
+    return cases
 
 
 def _positive(name: str, value: Any) -> float:
@@ -423,7 +574,19 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     }
 
 
-def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _nps_od_m(nominal_size_in: Any) -> float:
+    """OD in metres of a Nominal Pipe Size, from the ASME B36.10M table."""
+    try:
+        return od_for_nps(float(nominal_size_in)) * 0.0254
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(
+            f"nominal size {nominal_size_in!r} in is not an NPS of the ASME B36.10M table"
+        ) from exc
+
+
+def cited_design_basis_ranges(
+    rows: list[dict[str, Any]], *, od_from_nominal_size: bool = False
+) -> dict[str, Any]:
     """Cited ranges over published SCR design-basis rows (#7289).
 
     ``rows`` are the result of
@@ -436,6 +599,13 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
     ``host_types`` is the sorted tuple of distinct hosts and ``row_count`` the
     number of rows. A study axis outside these ranges is the caller's, not a
     cited value. The rows are not changed.
+
+    With ``od_from_nominal_size=True`` a row without ``od_m`` that gives
+    ``nominal_size_in`` takes the OD of that Nominal Pipe Size from the ASME
+    B36.10M table in :mod:`digitalmodel.materials.line_pipe` (NPS 8 gives
+    8.625 in). Reading a printed nominal size as an NPS is an assumption, not
+    a cited OD; ``od_from_nominal_size_row_ids`` names the rows that used it.
+    A nominal size outside the table raises ``ValueError``.
     """
     rows = list(rows)
     if not rows:
@@ -445,6 +615,12 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
         return (min(values), max(values))
 
     with_od = [r for r in rows if r.get("od_m") is not None]
+    derived_ids: list[str] = []
+    if od_from_nominal_size:
+        for r in rows:
+            if r.get("od_m") is None and r.get("nominal_size_in") is not None:
+                with_od.append({**r, "od_m": _nps_od_m(r["nominal_size_in"])})
+                derived_ids.append(r["id"])
     if not with_od:
         raise ValueError("cited_design_basis_ranges needs at least one row with an OD")
     angles = [float(r["hang_off_angle_from_vertical_deg"]) for r in rows
@@ -453,6 +629,7 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "water_depth_m": span([float(r["water_depth_m"]) for r in rows]),
         "od_m": span([float(r["od_m"]) for r in with_od]),
         "od_row_count": len(with_od),
+        "od_from_nominal_size_row_ids": tuple(derived_ids),
         "wall_thickness_m": span([float(r["wall_thickness_m"]) for r in rows]),
         "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in with_od]),
         "hang_off_angle_from_vertical_deg": span(angles) if angles else None,

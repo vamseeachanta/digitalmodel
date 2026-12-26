@@ -11,7 +11,8 @@ section by section to the existing summaries:
   caller gives the pile capacities and the required FOS with its source;
 - ``pile_axial_tension_kn`` (tension as positive magnitudes) to
   ``summarise_pile_tension_fos``, only when the caller gives the tension
-  capacities in kN and the required tension FOS with its source.
+  capacities (in kN, or capacity results of which only the shaft friction is
+  taken) and the required tension FOS with its source.
 
 Document layout (schema ``digitalmodel.collapse_result/1``)::
 
@@ -54,7 +55,7 @@ to ``read_collapse_result`` is read that way. One row per value::
 A repeated id, an unknown section, an empty or non-finite value and a base
 shear without curve rows are refused.
 
-Not covered here: tension capacity from ``pile_capacity``, pile lateral loads
+Not covered here: pile lateral loads
 (no lateral capacity routine is wired to the pile summary) and parsers for
 specific commercial programs.
 """
@@ -239,7 +240,8 @@ def read_collapse_result(
     pile_capacities: pile id to ``PileCapacityResult`` or capacity [kN];
         needed for the pile FOS, together with ``required_fos`` and
         ``required_fos_source`` (no default FOS is applied).
-    pile_tension_capacities: pile id to tension capacity [kN]; needed for
+    pile_tension_capacities: pile id to tension capacity [kN], or to a capacity
+        result accepted by ``summarise_pile_tension_fos``; needed for
         the tension FOS, together with ``required_tension_fos`` and
         ``required_tension_fos_source``.
     """
