@@ -19,13 +19,13 @@ NAN, INF = math.nan, math.inf
 
 @pytest.mark.parametrize("a", [NAN, INF, 0.0, -1.0])
 def test_cap_area_refuses_bad_semi_axis(a):
-    with pytest.raises(ValueError, match="a"):
+    with pytest.raises(ValueError, match="cap semi-axis"):
         spheroid_cap_area(a, 1.4)
 
 
-@pytest.mark.parametrize("b", [NAN, -1.4])
+@pytest.mark.parametrize("b", [NAN, -1.4, 0.0, 0.5])
 def test_cap_area_refuses_bad_radius(b):
-    with pytest.raises(ValueError, match="b"):
+    with pytest.raises(ValueError, match="cap radius"):
         spheroid_cap_area(0.5, b)
 
 

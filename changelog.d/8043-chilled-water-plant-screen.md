@@ -1,0 +1,1 @@
+- `thermal.chilled_water_plant.chilled_water_plant_screen`: chilled-water flow from the heat load with NIST WebBook water properties (5 to 15 degC), chiller and pump counts for N, N+1 or 2N, pipe bores from a caller velocity limit, Darcy-Weisbach loop head and pump power, for a data-center hall (#8043).
