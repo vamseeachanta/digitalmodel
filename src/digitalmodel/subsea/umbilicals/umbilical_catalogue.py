@@ -181,6 +181,10 @@ def _check_end_connections(config: dict[str, Any]) -> None:
             or [e["object"] for e in ends] != [config["end_a"], config["end_b"]]:
         raise CatalogueValidationError("end connection objects are not the row's End A and End B")
     arch = config.get("arch_buoy")
+    if config["citation_id"] == "orcina-a02":
+        frames = {"FPSO": "vessel", "Arch": "buoy", "Anchored": "seabed"}
+        if any(frames.get(e["object"]) != e["position_frame"] for e in ends):
+            raise CatalogueValidationError("A02 end connection frame differs from its object")
     for end in ends:
         if arch is not None and end["object"] == arch["buoy"]:
             if end["end"] != arch["line_end"] or end["position_m"] != arch["position_on_buoy_m"] \

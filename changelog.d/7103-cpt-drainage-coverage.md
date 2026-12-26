@@ -1,0 +1,1 @@
+- Section 8 of the geotechnical report now lists the CPT drainage screen and database export worked in revision H. The quantitative partial-drainage correction and published drainage bands remain unevaluated (#7103).
