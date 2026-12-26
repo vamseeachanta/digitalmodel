@@ -14,6 +14,19 @@ sources:
       gom_west_central: Table 4.5.2-1A
     retrieved: "2026-06-18"
     licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+  ndbc_42002_stdmet_2019_2023:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    edition_or_date: "Annual historical files 42002h2019, 42002h2020, 42002h2021, 42002h2022 and 42002h2023, as fetched 25 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      gom_west_ndbc_42002: "data/wave_scatter row ndbc-42002-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv"
+    retrieved: "2026-12-25"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row ndbc-42002-2019-2023, whose citation (same source, with file hashes and the
+      station page read for position and depth) is in data/wave_scatter/sources.yml.
   hywind_buchan_deep_mdb_rev2:
     publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
     title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
@@ -79,3 +92,49 @@ sources:
       The region holds no values of its own: its scatter is the data/wave_scatter
       row dotwa-exmouth-2006-2009, whose citation (same source, with file hashes) is in
       data/wave_scatter/sources.yml.
+  dotwa_cape_naturaliste_02_2011_2020:
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    title: "Wave buoys measurements at Cape Naturaliste 02, delayed-mode wave parameters, files 2010-12-31 to 2020-12-31"
+    edition_or_date: "Delayed-mode (DM) files as fetched 25 Dec 2026; DOT-WA_20101231_CAPE-NATURALISTE-02_DM_WAVE-PARAMETERS_END-20111231.nc to DOT-WA_20201231_CAPE-NATURALISTE-02_DM_WAVE-PARAMETERS_END-20211231.nc"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/WAVE-BUOYS/DELAYED/WAVE-PARAMETERS/CAPE-NATURALISTE-02/"
+    locators:
+      sw_australia_cape_naturaliste_02: "data/wave_scatter row dotwa-cape-naturaliste-02-2011-2020: variables WSSH and WPPE, hourly extract data/wave_scatter/series/dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
+    retrieved: "2026-12-25"
+    licence: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row dotwa-cape-naturaliste-02-2011-2020, whose citation (same source, with file hashes) is in
+      data/wave_scatter/sources.yml.
+  isd_868905_albacora_p25:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind
+    edition_or_date: yearly files 2013 to 2025, read 25 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/868905-99999-{YEAR}.gz
+    locators:
+      brazil_campos_albacora_p25: "file data/regional_metocean/isd_868905_albacora_p25_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_868905_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-25"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 22.100 S 39.917 W (isd-history.csv). Hours with a valid wind record
+      by calendar year (valid / hours, calm, variable): 2013 4,571 / 8,760, 23, 0;
+      2014 4,675 / 8,760, 16, 0; 2015 3,045 / 8,760, 12, 3; 2016 2,622 / 8,784, 12, 1;
+      2017 2,411 / 8,760, 56, 0; 2018 974 / 8,760, 127, 1; 2019 2,691 / 8,760, 0, 2;
+      2020 6,878 / 8,784, 0, 11; 2021 7,208 / 8,760, 0, 27; 2022 7,220 / 8,760, 0, 14;
+      2023 7,531 / 8,760, 0, 10; 2024 7,670 / 8,784, 0, 24; 2025 5,280 / 8,760, 0, 24
+      (file ends in August). Years 2020 to 2024 hold at least 70 % of their hours and
+      are used: 36,507 hours. Speeds are whole METAR knots stored as m/s to 0.1.
+  imos_anmn_pil100_velocity_hourly:
+    publisher: Integrated Marine Observing System (IMOS), Australian National Mooring Network (ANMN); mooring operated by the Australian Institute of Marine Science
+    title: Long Timeseries Velocity Hourly Aggregated product, UCUR, VCUR, WCUR, DEPTH at PIL100
+    edition_or_date: FV02, created 2022-06-22; record 2012-02-20 to 2014-08-17 (five ADCP deployments, instrument nominal depths 92 to 97.4 m in NOMINAL_DEPTH)
+    url: https://imos-data.s3-ap-southeast-2.amazonaws.com/IMOS/ANMN/QLD/PIL100/hourly_timeseries/IMOS_ANMN-QLD_VZ_20120220_PIL100_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc
+    locators:
+      nw_australia_pilbara_pil100: "file IMOS_ANMN-QLD_VZ_20120220_PIL100_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME"
+    retrieved: "2026-12-25"
+    licence: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file's licence attribute
+    note: >-
+      Data was sourced from the Integrated Marine Observing System (IMOS) - IMOS is a
+      national collaborative research infrastructure, supported by the Australian
+      Government. The statistics are computed by scripts/data/imos_current_profile.py
+      (8 m bins from 6 m, one ADCP cell per bin, run with --bin-size 8 --first-edge 6 --top 86; bins kept with at least 90 % of the fullest bin's samples); the file
+      is not held in the repository and its sha256 is stored with the profile.

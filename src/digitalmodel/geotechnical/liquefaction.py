@@ -22,7 +22,9 @@ workshops), J. Geotech. Geoenviron. Eng.; Seed & Idriss (1971).
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from numbers import Real
 
 from digitalmodel.common.limits import within_limit
 
@@ -30,6 +32,25 @@ from digitalmodel.common.limits import within_limit
 _N_NON_LIQUEFIABLE = 30.0
 # CRR assigned to non-liquefiable layers (high, dimensionless cap).
 _CRR_CAP = 2.0
+_LAYER_KEYS = ("depth_m", "sigma_v_kpa", "sigma_v_eff_kpa", "N1_60cs")
+
+
+def _number(name: str, value: object, *, minimum: float | None = None,
+            strict: bool = False) -> float:
+    """Return a finite float, refusing booleans, text and huge integers (#7103 F35)."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must fit in a float, got an integer of "
+                         f"{value.bit_length()} bits") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if minimum is not None and (number <= minimum if strict else number < minimum):
+        sign = ">" if strict else ">="
+        raise ValueError(f"{name} must be finite and {sign} {minimum:g}, got {value!r}")
+    return number
 
 
 @dataclass
@@ -59,12 +80,8 @@ class LiquefactionResult:
 
 def stress_reduction_factor(depth_m: float) -> float:
     """Depth stress-reduction factor rd (Liao & Whitman 1986)."""
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(depth_m)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"depth_m must be finite and >= 0, got {depth_m!r}")
-    if depth_m < 0.0:
-        raise ValueError("depth_m must be non-negative")
+    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
+    depth_m = _number("depth_m", depth_m, minimum=0.0)
     if depth_m <= 9.15:
         return 1.0 - 0.00765 * depth_m
     if depth_m <= 23.0:
@@ -76,8 +93,7 @@ def stress_reduction_factor(depth_m: float) -> float:
 
 def magnitude_scaling_factor(magnitude: float) -> float:
     """Magnitude scaling factor MSF = 174 / Mw^2.56 (Idriss; ~1.0 at Mw 7.5)."""
-    if magnitude <= 0.0:
-        raise ValueError("magnitude must be positive")
+    magnitude = _number("magnitude", magnitude, minimum=0.0, strict=True)
     return 174.0 / magnitude**2.56
 
 
@@ -85,25 +101,17 @@ def cyclic_stress_ratio(
     pga_g: float, sigma_v_kpa: float, sigma_v_eff_kpa: float, rd: float
 ) -> float:
     """Seed-Idriss cyclic stress ratio CSR = 0.65 (a_max/g)(sv/sv') rd."""
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(pga_g)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"pga_g must be finite and >= 0, got {pga_g!r}")
-    v = float(rd)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"rd must be finite and > 0, got {rd!r}")
-    v = float(sigma_v_kpa)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"sigma_v_kpa must be finite and > 0, got {sigma_v_kpa!r}")
-    if sigma_v_eff_kpa <= 0.0:
-        raise ValueError("sigma_v_eff_kpa must be positive")
+    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
+    pga_g = _number("pga_g", pga_g, minimum=0.0)
+    rd = _number("rd", rd, minimum=0.0, strict=True)
+    sigma_v_kpa = _number("sigma_v_kpa", sigma_v_kpa, minimum=0.0, strict=True)
+    sigma_v_eff_kpa = _number("sigma_v_eff_kpa", sigma_v_eff_kpa, minimum=0.0, strict=True)
     return 0.65 * pga_g * (sigma_v_kpa / sigma_v_eff_kpa) * rd
 
 
 def cyclic_resistance_ratio_75(n1_60cs: float) -> float:
     """Clean-sand CRR at Mw 7.5 from (N1)60cs (Youd et al. 2001)."""
-    if n1_60cs < 0.0:
-        raise ValueError("n1_60cs must be non-negative")
+    n1_60cs = _number("n1_60cs", n1_60cs, minimum=0.0)
     if n1_60cs >= _N_NON_LIQUEFIABLE:
         return _CRR_CAP
     return (
@@ -122,27 +130,28 @@ def assess_liquefaction(
     k_sigma: float = 1.0,
 ) -> LiquefactionResult:
     """Per-layer factor of safety against liquefaction triggering."""
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(k_sigma)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"k_sigma must be finite and > 0, got {k_sigma!r}")
-    if pga_g <= 0.0:
-        raise ValueError("pga_g must be positive")
-    if not layers:
+    # #5364: refuse NaN and values with no physical meaning; F35: booleans, text.
+    k_sigma = _number("k_sigma", k_sigma, minimum=0.0, strict=True)
+    pga_g = _number("pga_g", pga_g, minimum=0.0, strict=True)
+    magnitude = _number("magnitude", magnitude, minimum=0.0, strict=True)
+    required_factor_of_safety = _number(
+        "required_factor_of_safety", required_factor_of_safety, minimum=0.0, strict=True)
+    if isinstance(layers, (str, bytes, Mapping)) or not isinstance(layers, Sequence) or not layers:
         raise ValueError("layers must be a non-empty list")
-    if required_factor_of_safety <= 0.0:
-        raise ValueError("required_factor_of_safety must be positive")
 
     msf = magnitude_scaling_factor(magnitude)
     results: list[LayerResult] = []
-    for layer in layers:
-        depth = float(layer["depth_m"])
-        sigma_v = float(layer["sigma_v_kpa"])
-        sigma_v_eff = float(layer["sigma_v_eff_kpa"])
-        n1_60cs = float(layer["N1_60cs"])
-        if not math.isfinite(n1_60cs):
-            # #6299: NaN gave a NaN factor of safety reported as "fail".
-            raise ValueError(f"layer at {depth} m: N1_60cs must be finite, got {n1_60cs!r}")
+    for index, layer in enumerate(layers):
+        if not isinstance(layer, Mapping):
+            raise ValueError(f"layer {index} must be a mapping, got {layer!r}")
+        missing = [key for key in _LAYER_KEYS if key not in layer]
+        if missing:
+            raise ValueError(f"layer {index} is missing {', '.join(missing)}")
+        depth = _number(f"layer {index} depth_m", layer["depth_m"], minimum=0.0)
+        sigma_v = _number(f"layer {index} sigma_v_kpa", layer["sigma_v_kpa"])
+        sigma_v_eff = _number(f"layer {index} sigma_v_eff_kpa", layer["sigma_v_eff_kpa"])
+        # #6299: NaN gave a NaN factor of safety reported as "fail".
+        n1_60cs = _number(f"layer at {depth} m: N1_60cs", layer["N1_60cs"])
 
         rd = stress_reduction_factor(depth)
         csr = cyclic_stress_ratio(pga_g, sigma_v, sigma_v_eff, rd)

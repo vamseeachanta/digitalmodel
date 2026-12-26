@@ -41,7 +41,24 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 13 | 2026-12-25 | Count the environmental load-case rules (#7288) under Metocean; resolve each citation_id in sources.yml. |
 | 14 | 2026-12-25 | Count the lateral pile p-y method catalogue (#7317) under Soil; resolve each source id in sources.yml. |
 | 15 | 2026-12-25 | Count the solver-neutral case-spec examples (#7287) under Analysis inputs; resolve the source id of each cited value in sources.yml. |
-| 16 | 2026-12-25 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
+| 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |
+| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |
+| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |
+| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |
+| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |
+| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |
+| 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |
+| 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |
+| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |
+| 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |
+| 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |
+| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |
+| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |
+| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |
+| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |
+| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |
+| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |
+| 33 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -60,27 +77,44 @@ Table 1. Register revision history.
 | Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
-| Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
+| Steel catenary risers | `data/scr_design_bases/data.json` | json | 4 | published design bases | populated | citation_id per row resolved in sources.yml | none |
+| Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
+| Steel lazy-wave risers | `data/steel_lazy_wave_risers/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
+| Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline free spans | `data/free_span/data.json` | json | 6 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
+| Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
-| Soil | `data/lateral_pile/data.json` | json | 18 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
+| Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
+| Soil | `data/pipe_soil/data.json` | json | 3 | seabed profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
+| Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
+| Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 8 | records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/seabed_roughness/data.json` | json | 8 | seabed roughness records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
+| Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
-| Metocean | `data/environmental_load_cases/data.json` | json | 9 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 11 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/wave_scatter/data.json` | json | 7 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | csv | 5 | rows | populated | wiki_path, code_id, registry_revision | none |
 | Vessels (drillship basis) | `data/vessels/processed/drillship_basis.json` | json | 50 | drillship dimension rows | populated | source block (repository, file, revision, SHA-256) | none |
 | Vessels | `data/vessels/processed/crane_summary.csv` | csv | 11 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
+| Vessels | `data/floating_hosts/data.json` | json | 9 | floating host records | populated | citation_ids per row resolved in sources.yml | none |
 | Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
+| Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 7 | umbilical configurations | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
@@ -167,7 +201,7 @@ Table 2. Computed counts and detected provenance mechanisms for the covered inpu
 `data/drilling_rigs/README.md` is excluded as metadata.
 Documentation under `data/vessels/` is excluded: `data/vessels/COVERAGE.md`, `data/vessels/README.md`, `data/vessels/SCHEMA.yaml`, `data/vessels/SOURCES_INVENTORY.md`, `data/vessels/processed/PROVENANCE_REPORT.md`.
 Launch scripts in `config/pipe/` (`.bat`) and the `docs/` and `basis/` folders of `src/digitalmodel/fatigue/` (documentation pages) are excluded.
-Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/c203_sn_tables.py` `LATER_EDITION_REPORTED`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`, `CROSS_CHECK_PATHS`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`.
+Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/c203_sn_tables.py` `LATER_EDITION_REPORTED`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`, `CROSS_CHECK_PATHS`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`; `src/digitalmodel/fatigue/fatigue_margin.py` `METHOD_REFERENCES_MARGIN`, `METHOD_REFERENCES_RAINFLOW`.
 Any other file or literal table under a covered root stops generation.
 
 ## Uncounted catalogues

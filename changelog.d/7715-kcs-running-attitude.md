@@ -1,0 +1,1 @@
+- KCS Case 2.1 Holtrop CT at the measured running sinkage and trim, with every hull input integrated again from the workshop grid (`naval_architecture.kcs_running_attitude`, part of #7715).

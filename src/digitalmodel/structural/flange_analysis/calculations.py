@@ -9,6 +9,7 @@ Temperature-dependent allowables are supplied by the caller, never inferred.
 from dataclasses import asdict
 from math import isfinite, pi, sin, sqrt
 from copy import deepcopy
+from numbers import Real
 
 from digitalmodel.common.limits import within_limit
 
@@ -154,14 +155,26 @@ def _number(value, name, *, zero_allowed=False):
         raise ValueError(f"{name} must be a finite number")
     try:
         number = float(value)
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         raise ValueError(f"{name} must be a finite number") from exc
     if not isfinite(number) or (number < 0 if zero_allowed else number <= 0):
         raise ValueError(f"{name} must be finite and {'nonnegative' if zero_allowed else 'positive'}")
     return number
 
 
+def _finite_real(value):
+    """True for a finite real number that is not a boolean; any sign."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return isfinite(float(value))
+    except OverflowError:
+        return False
+
+
 def _validated(settings):
+    if not isinstance(settings, dict):
+        raise ValueError("flange settings must be a mapping")
     data = deepcopy(settings)
     if data.get("flange_type") != "integral":
         raise ValueError("Only integral non-cast flanges are supported")
@@ -181,7 +194,8 @@ def _validated(settings):
         if type(count) is not int or count < 3:
             raise ValueError("bolts.count must be an integer >= 3")
         temperature = data["design"].get("temperature_F")
-        if temperature is not None and not isfinite(float(temperature)):
+        if temperature is not None and not _finite_real(temperature):
+            # A boolean is not a temperature (#7990 F1); null means unreported.
             raise ValueError("temperature_F must be finite or null if unreported")
     except (KeyError, TypeError) as exc:
         raise ValueError("Required flange inputs are missing or malformed") from exc
