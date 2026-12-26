@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from digitalmodel.cad.tolerance_stackup import (
+from digitalmodel.structural.tolerance_stackup import (
     Dimension,
     capability_indices,
     rss_tolerance,

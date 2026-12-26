@@ -20,6 +20,9 @@ converted to an equal-bilateral pair about its own mid-point for RSS and
 Monte Carlo, and the mean gap carries the resulting shift; the worst-case
 limits keep the asymmetry as given.
 
+Home: the structural domain, as a dimensional screen of a mechanical part
+chain; it reads no geometry and no CAD file.
+
 Scope. This is a dimensional screen, not a GD&T analysis: it carries no
 datum structure, no bonus tolerance from a maximum-material condition, no
 form, orientation or position control and no assembly-sequence effect, so a
