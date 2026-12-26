@@ -41,7 +41,7 @@ DATABASES = frozenset(
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
 # ITTC 7.5-02-01-03 (2011) tables held in data/seawater_properties (#7314).
-SEAWATER_TABLES = ("Table 3", "Table 4")
+SEAWATER_TABLES = ("Table 3", "Table 4", "Appendix B")
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
 # M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
@@ -220,14 +220,14 @@ def _half_last_digit(value: float, significant: int) -> float:
 
 
 def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
-    """ITTC 7.5-02-01-03 (2011) Tables 3 and 4: nu = mu / rho to the printed rounding.
+    """ITTC 7.5-02-01-03 (2011) Tables 3, 4 and Appendix B: nu = mu / rho to the printed rounding.
 
-    Both tables print mu to 1e-6 Pa s and nu to five significant figures, so
+    All three print mu to 1e-6 Pa s and nu to five significant figures, so
     |nu rho - mu| may reach 0.5e-6 Pa s plus half a last digit of nu times rho.
     """
     if citation["table"] not in SEAWATER_TABLES:
         raise CatalogueValidationError(
-            "seawater properties citation table must be Table 3 or Table 4")
+            "seawater properties citation table must be Table 3, Table 4 or Appendix B")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
@@ -489,12 +489,27 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
     cannot confirm is ``null`` with a ``gaps`` entry, not corrected.
     """
     parts = [row["pipe"], *(row["buoys"] or [])]
-    if any(part["id_m"] >= part["od_m"] for part in parts):
+    if any(part["id_m"] is not None and part["od_m"] is not None
+           and part["id_m"] >= part["od_m"] for part in parts):
         raise CatalogueValidationError("ID must be less than OD")
     for key in ("current_speed_range_m_s", "current_direction_range_deg"):
+        if row[key] is None:  # not studied; the row's gaps say so
+            continue
         low, high = row[key]
         if low > high:
             raise CatalogueValidationError(f"{key} range must be given low to high")
+    wave = row.get("lazy_wave")
+    if wave is not None:
+        # The hog bend (sag elevation plus arch height) must lie below the sea surface.
+        if wave["sag_bend_elevation_m"] + wave["arch_height_m"] >= row["water_depth_m"]:
+            raise CatalogueValidationError("hog bend elevation must be below the water depth")
+        # A lazy wave needs a net-buoyant section: negative apparent mass ratio.
+        if wave["apparent_mass_ratio"] >= 0:
+            raise CatalogueValidationError("apparent mass ratio must be negative for a lazy wave")
+    for key, values in (row.get("design_space") or {}).items():
+        if any(b <= a for a, b in zip(values, values[1:])) and \
+                any(b >= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"design_space {key} must be strictly monotonic")
 
 
 def _check_ttr_design_basis(row: dict[str, Any]) -> None:
@@ -810,8 +825,10 @@ def load_seawater_properties(
 ) -> list[dict[str, Any]]:
     """Load the rows of one table of the seawater catalogue, ITTC 7.5-02-01-03 (2011) (#7314).
 
-    ``table`` is ``"Table 3"`` (the default: standard salinity, 1 to 30 degC)
-    or ``"Table 4"`` (15 degC, absolute salinity 10 to 40 g/kg). Table 3 rows
+    ``table`` is ``"Table 3"`` (the default: standard salinity, 1 to 30 degC),
+    ``"Table 4"`` (15 degC, absolute salinity 10 to 40 g/kg) or
+    ``"Appendix B"`` (standard salinity, the whole-degree rows 31 to 50 degC).
+    Table 3 and Appendix B rows
     run from the coldest to the warmest temperature at one salinity; density,
     dynamic and kinematic viscosity must fall from row to row. Table 4 rows
     run from the lowest to the highest salinity at one temperature; density,
@@ -819,14 +836,14 @@ def load_seawater_properties(
     as in the printed table.
     """
     if table not in SEAWATER_TABLES:
-        raise ValueError(f"table must be Table 3 or Table 4, not {table!r}")
+        raise ValueError(f"table must be one of {', '.join(SEAWATER_TABLES)}, not {table!r}")
     every = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
     rows = [row for row in every if row["citation"]["table"] == table]
     if not rows:
         raise CatalogueValidationError(f"the catalogue holds no {table} rows")
     axis, fixed, label = (
         ("temperature_c", "absolute_salinity_g_kg", "one absolute salinity")
-        if table == "Table 3"
+        if table != "Table 4"
         else ("absolute_salinity_g_kg", "temperature_c", "one temperature")
     )
     steps = [row[axis] for row in rows]
