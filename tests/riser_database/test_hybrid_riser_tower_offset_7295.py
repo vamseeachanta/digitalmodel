@@ -110,3 +110,26 @@ def test_lines_of_different_length_are_refused(row, jumpers):
     other["risers"][0]["length_m"] += 1.0
     with pytest.raises(ValueError, match="same length"):
         can_static_offset(other, jumpers)
+
+
+def test_heavy_can_converges_without_a_taut_trial_step(row, jumpers):
+    # PR #8322 review: with this can mass the undamped fixed-point step moved the can
+    # far enough that a trial position turned the production jumper taut, and the
+    # function raised "not longer than its chord" though a taut-bundle equilibrium exists.
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = 2915512.63468932
+    result = can_static_offset(heavy, jumpers)
+    assert result["can_shift_m"] == pytest.approx([-119.572, 1.853, -0.589], abs=1e-3)
+    assert result["base_vertical_tension_n"] == pytest.approx(76450.0, abs=1.0)
+    shift = result["can_shift_m"]
+    loads = [jumper_can_load(j, can_shift_m=shift) for j in jumpers]
+    fx = sum(ld["horizontal_tension_n"] * ld["horizontal_direction_on_can"][0] for ld in loads)
+    fy = sum(ld["horizontal_tension_n"] * ld["horizontal_direction_on_can"][1] for ld in loads)
+    H = math.hypot(fx, fy)
+    w, ea = result["bundle_submerged_weight_n_m"], result["bundle_axial_stiffness_n"]
+    length = heavy["tower"]["length_m"]
+    span, rise = _integrate(H, result["base_vertical_tension_n"], w, length, ea)
+    base, top = result["bundle_base_position_m"], result["bundle_top_position_m"]
+    assert top[0] == pytest.approx(base[0] + span * fx / H, abs=1e-3)
+    assert top[1] == pytest.approx(base[1] + span * fy / H, abs=1e-3)
+    assert top[2] == pytest.approx(base[2] + rise, abs=1e-3)

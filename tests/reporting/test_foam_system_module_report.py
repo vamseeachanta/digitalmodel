@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the foam_system module report (#7993).
 
-Expected values are the hand calculations H1 to H5 of the report, section 5,
+Expected values are the hand calculations H1 to H7 of the report, section 5,
 never builder output.
 """
 import copy
@@ -80,6 +80,28 @@ def assert_hand_values(data):
     re = v * 0.2 / 1e-6
     f = 0.25 / math.log10(0.045e-3 / 0.2 / 3.7 + 5.74 / re ** 0.9) ** 2
     assert data["darcy_weisbach_headloss_m"] == pytest.approx(f * (100 / 0.2) * v ** 2 / (2 * G), **EXACT)
+    # H6: pump redundancy, f = 1.0 of 3400 L/min at 100 m; N = 2, then N = 3.
+    p = data["pump_redundancy"]
+    assert p["required_flow_lpm"] == pytest.approx(3400.0, **EXACT)
+    margins = {"FP-A": 200.0, "FP-B": 0.0, "FP-C": 600.0, "FP-D": -400.0}
+    for name, margin in margins.items():
+        assert p["checks"][name]["flow_margin_lpm"] == pytest.approx(margin, abs=1e-9)
+    assert [name for name, check in p["checks"].items() if check["qualifies"]] == ["FP-A", "FP-B", "FP-C"]
+    assert p["checks"]["FP-D"]["flow_ok"] is False and p["checks"]["FP-D"]["head_ok"] is True
+    # F7: "gen-1" and "Gen-1" are one generator, so FP-A and FP-C share power.
+    assert p["common_mode_pairs"] == [["FP-A", "FP-C", ["power"]]]
+    assert p["independent_set"] == ["FP-A", "FP-B"]
+    assert p["meets_requirement_n2"] is True and p["shortfall_n2"] == 0
+    assert p["meets_requirement_n3"] is False and p["shortfall_n3"] == 1
+    # H7: synthetic library row deck, 6.5 L/min/m2 for 10 min over 300 m2; F8 to F10.
+    lib = data["criteria_library"]
+    assert lib["keys"] == ["deck", "spill"]
+    assert lib["pick_rate_lpm_per_m2"] == 6.5 and lib["pick_discharge_time_min"] == 10.0
+    assert lib["area_flow_lpm"] == pytest.approx(300 * 6.5, **EXACT)
+    assert lib["solution_volume_l"] == pytest.approx(300 * 6.5 * 10, **EXACT)
+    assert lib["duplicate_key_refused_F8"] is True
+    assert lib["boolean_rate_refused_F9"] is True and lib["quoted_rate_refused_F9"] is True
+    assert lib["null_notes_F10"] == ["[VERIFY AGAINST SOURCE before use in a deliverable]", ""]
 
 
 def test_public_functions_match_hand_values(tmp_path):

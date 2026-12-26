@@ -75,16 +75,16 @@
               "high"
             ]
           },
-          "value": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
           "span_type": {
             "enum": [
               "very_well_defined",
               "well_defined",
               "not_well_defined"
             ]
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0
           }
         },
         "allOf": [
@@ -122,16 +122,7 @@
             "then": {
               "required": [
                 "span_type"
-              ],
-              "properties": {
-                "safety_class": {
-                  "enum": [
-                    "low",
-                    "normal",
-                    "high"
-                  ]
-                }
-              }
+              ]
             },
             "else": {
               "not": {
@@ -140,9 +131,29 @@
                 ]
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "enum": [
+                    "eta",
+                    "gamma_f"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "safety_class": {
+                  "not": {
+                    "const": "all"
+                  }
+                }
+              }
+            }
           }
-        ],
-        "description": "Partial safety factors (gamma_*) are 1.0 or more; the allowable fatigue damage eta lies in (0, 1]. Only gamma_f (Table 2-3) carries a free-span type."
+        ]
       }
     }
   },

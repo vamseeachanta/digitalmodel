@@ -20,15 +20,15 @@ DIRECTORY = ROOT / "data/free_span"
 @pytest.mark.parametrize(("safety_class", "eta"), [("low", 1.0), ("normal", 0.5), ("high", 0.25)])
 def test_eta_matches_f105_2006_table_2_2(safety_class, eta):
     """DNV-RP-F105 (February 2006) Table 2-2, p. 18: eta = 1.0 (low), 0.5 (normal),
-    0.25 (high); D_fat <= eta (Sec. 2.6.2)."""
-    factors = factors_from_catalogue(safety_class, DIRECTORY)
+    0.25 (high)."""
+    factors = factors_from_catalogue(safety_class, DIRECTORY, include_eta=True)
     assert factors["eta"]["value"] == eta
     assert factors["eta"]["source"] == (
         f"DNV-RP-F105 (2006) Table 2-2, safety class {safety_class}")
 
 
 def test_eta_falls_as_safety_class_rises():
-    values = [factors_from_catalogue(c, DIRECTORY)["eta"]["value"]
+    values = [factors_from_catalogue(c, DIRECTORY, include_eta=True)["eta"]["value"]
               for c in ("low", "normal", "high")]
     assert values == [1.0, 0.5, 0.25]
 
@@ -120,3 +120,53 @@ def test_gamma_f_rises_with_uncertainty_and_safety_class():
             for t in ("very_well_defined", "well_defined", "not_well_defined")]
     assert all(a <= b for row in grid for a, b in zip(row, row[1:]))
     assert all(a <= b for col in zip(*grid) for a, b in zip(col, col[1:]))
+
+
+@pytest.mark.parametrize("factor", ["eta", "gamma_f"])
+def test_class_specific_fatigue_rows_reject_all(tmp_path, factor):
+    def edit(records):
+        next(r for r in records if r["factor"] == factor)["safety_class"] = "all"
+
+    _copy_catalogue(tmp_path, edit)
+    with pytest.raises(catalogues.CatalogueValidationError):
+        catalogues.load_free_span(tmp_path)
+
+
+@pytest.mark.parametrize("factor", ["eta", "gamma_f"])
+def test_conflicting_fatigue_rows_are_rejected(tmp_path, factor):
+    def edit(records):
+        row = next(r for r in records if r["factor"] == factor)
+        other = next(r for r in records if r["factor"] == factor and r["value"] != row["value"])
+        records.append(dict(row, id="conflict", value=other["value"]))
+
+    _copy_catalogue(tmp_path, edit)
+    with pytest.raises(ValueError, match=factor):
+        if factor == "eta":
+            factors_from_catalogue("low", tmp_path, include_eta=True)
+        else:
+            gamma_f_from_catalogue("low", "very_well_defined", tmp_path)
+
+
+@pytest.mark.parametrize("field", ["safety_class", "span_type"])
+def test_selectors_must_be_strings(field):
+    import numpy as np
+
+    args = dict(safety_class="normal", span_type="well_defined")
+    args[field] = np.array([args[field]])
+    with pytest.raises(ValueError, match=field):
+        gamma_f_from_catalogue(**args)
+    if field == "safety_class":
+        with pytest.raises(ValueError, match=field):
+            factors_from_catalogue(args[field])
+
+
+@pytest.mark.parametrize("value", [None, 0, 1, "false", [], float("nan")])
+def test_eta_opt_in_requires_a_boolean(value):
+    with pytest.raises(ValueError, match="include_eta"):
+        factors_from_catalogue(include_eta=value)
+
+
+@pytest.mark.parametrize("directory", [None, False, ""])
+def test_lookup_rejects_invalid_directory(directory):
+    with pytest.raises(ValueError, match="directory"):
+        gamma_f_from_catalogue("high", "well_defined", directory)

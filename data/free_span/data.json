@@ -105,7 +105,7 @@
       "value": 0.25
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-vwd-low",
+      "id": "f105-2006-t2-3-gamma-f-very-well-defined-low",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -115,7 +115,7 @@
       "value": 1.0
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-vwd-normal",
+      "id": "f105-2006-t2-3-gamma-f-very-well-defined-normal",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -125,7 +125,7 @@
       "value": 1.0
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-vwd-high",
+      "id": "f105-2006-t2-3-gamma-f-very-well-defined-high",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -135,7 +135,7 @@
       "value": 1.0
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-wd-low",
+      "id": "f105-2006-t2-3-gamma-f-well-defined-low",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -145,7 +145,7 @@
       "value": 1.05
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-wd-normal",
+      "id": "f105-2006-t2-3-gamma-f-well-defined-normal",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -155,7 +155,7 @@
       "value": 1.1
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-wd-high",
+      "id": "f105-2006-t2-3-gamma-f-well-defined-high",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -165,7 +165,7 @@
       "value": 1.15
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-nwd-low",
+      "id": "f105-2006-t2-3-gamma-f-not-well-defined-low",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -175,7 +175,7 @@
       "value": 1.1
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-nwd-normal",
+      "id": "f105-2006-t2-3-gamma-f-not-well-defined-normal",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",
@@ -185,7 +185,7 @@
       "value": 1.2
     },
     {
-      "id": "f105-2006-t2-3-gamma-f-nwd-high",
+      "id": "f105-2006-t2-3-gamma-f-not-well-defined-high",
       "status": "cited",
       "citation_id": "dnv-rp-f105-2006-table-2-3",
       "factor": "gamma_f",

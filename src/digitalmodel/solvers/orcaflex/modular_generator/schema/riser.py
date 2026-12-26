@@ -153,10 +153,17 @@ class EndConnection(BaseModel):
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned);
             ``math.inf`` is a fixed end, written as OrcaFlex ``Infinity`` (#7296).
         z_relative_to: For ``line`` only, and required there: the end of the
-            connected line, ``End A`` or ``End B``, that the position is
-            measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the
-            bridle ends on the tethers of the public Orcina example "A02
-            Steep S", #7296). The position is then in that line's end axes.
+            connected (parent) line, ``End A`` or ``End B``, that z is measured
+            from (OrcaFlex ``ConnectionzRelativeTo``; for example the bridle
+            ends on the tethers of the public Orcina example "A02 Steep S",
+            #7296). For a ``line`` end, z is the arc length along the parent
+            line from that end, in [0, parent length]; OrcaFlex connects the
+            end at the parent node with the nearest arc length. x and y offset
+            the end from that node in the node's axes and must be 0 unless the
+            parent line has ``include_torsion`` (OrcaFlex 11.6 help, "Object
+            connections"). The position of a ``line`` end takes three finite
+            real numbers (Python or NumPy integers or floats); booleans, None,
+            text, masked, complex and time values are refused.
         bending_stiffness_table: Name of an ``EndStiffnessTable`` of the
             riser (nonlinear moment against deflection angle), emitted in
             place of the constant stiffness. Leave ``bending_stiffness`` at 0
@@ -166,14 +173,19 @@ class EndConnection(BaseModel):
     type: ConnectionType = Field(..., description="Connection type")
     name: str | None = Field(default=None, description="Connected object name")
     position: list[float] = Field(
-        ..., min_length=3, max_length=3, description="Position [x, y, z] (m)"
+        ..., min_length=3, max_length=3,
+        description="Position [x, y, z] (m); for a 'line' end, z is the arc length "
+                    "along the parent line from z_relative_to, and x, y offset the "
+                    "end in the nearest node's axes (0 unless the parent has torsion)",
     )
     azimuth: float = Field(default=0, ge=0, lt=360, description="Azimuth (deg)")
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
     z_relative_to: str | None = Field(
-        default=None, description="Line end the position is measured from (line only)")
+        default=None,
+        description="Parent line end ('End A' or 'End B') the arc length z is measured "
+                    "from (line only)")
     bending_stiffness_table: str | None = Field(
         default=None, min_length=1,
         description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
@@ -189,6 +201,21 @@ class EndConnection(BaseModel):
                 f"bending_stiffness_table={self.bending_stiffness_table!r})"
             )
         return self
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def validate_line_position(cls, v, info):
+        """A ``line`` end position is three finite real numbers (#7696 after-merge read).
+
+        Checked before pydantic's float coercion, which would read True as
+        1.0 and "1" as 1.0. Other end types keep their former checks.
+        """
+        if info.data.get("type") != ConnectionType.LINE:
+            return v
+        numbers = _v.finite_values("line end position", v)
+        if numbers.shape != (3,):
+            raise ValueError(f"line end position must be [x, y, z], got shape {numbers.shape}")
+        return [float(c) for c in numbers]
 
     @field_validator("position")
     @classmethod
@@ -825,6 +852,27 @@ class RiserLine(BaseModel):
         return sum(s.length for s in self.sections)
 
 
+def _check_line_end_placement(child: str, end: EndConnection, parent: RiserLine) -> None:
+    """Refuse a line end that OrcaFlex would snap to a node or reject.
+
+    OrcaFlex 11.6 help, "Object connections": for a connection to a line, z
+    is the arc length along the parent from the end ``z relative to`` names,
+    and x, y may be non-zero only if the parent line includes torsion.
+    Domain: ``end.position`` is three finite floats (``EndConnection``); z
+    in [0, parent length] m; x = y = 0 unless ``parent.include_torsion``.
+    """
+    x, y, z = end.position
+    length = parent.get_total_length()
+    _v.in_range(
+        f"Line '{child}' end on '{parent.name}' z (arc length from "
+        f"{end.z_relative_to}, m)", z, 0.0, length)
+    if not parent.include_torsion and (x != 0.0 or y != 0.0):
+        raise ValueError(
+            f"Line '{child}' end on '{parent.name}' has offset x={x}, y={y}: OrcaFlex "
+            f"allows a non-zero x or y only if the parent line includes torsion "
+            f"(set include_torsion on '{parent.name}' or use x = y = 0)")
+
+
 class Riser(BaseModel):
     """
     Complete riser system specification.
@@ -978,6 +1026,7 @@ class Riser(BaseModel):
                     f"one of {sorted(builtins)} or the vessel '{self.vessel.name}'"
                 )
         line_names = {line.name for line in self.lines}
+        lines_by_name = {line.name: line for line in self.lines}
         for line in self.lines:
             for end in (line.end_a, line.end_b):
                 if end.type != ConnectionType.LINE:
@@ -988,6 +1037,7 @@ class Riser(BaseModel):
                     raise ValueError(
                         f"Line '{line.name}' connects to '{end.name}', "
                         f"which is not a riser line {sorted(line_names)}")
+                _check_line_end_placement(line.name, end, lines_by_name[end.name])
         if self.buoys:
             for line in self.lines:
                 for end in (line.end_a, line.end_b):
