@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin.",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin. The West Africa region (#7310) carries no extremes or waves: it holds near-surface current speed statistics from the daily current-meter means of the PIRATA 6S 8E mooring, 2006-2019, held in the repository.",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -362,6 +362,60 @@
       "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
     },
     {
+      "id": "west_africa_pirata_6s8e",
+      "label": "West Africa, Gulf of Guinea south of the equator, PIRATA mooring 6S 8E (nominal position, about 4091 m of water)",
+      "transcribed_region": "not transcribed: statistics computed from the PIRATA 6S 8E daily current record held in the repository",
+      "bounds": {"west_lon_deg": 8.0, "east_lon_deg": 8.0, "north_of_lat_deg": -6.0, "south_of_lat_deg": -6.0},
+      "basis": "near-surface current speed statistics from daily means of a moored current meter (single site, not a regional field or design extreme)",
+      "citation_id": "gtmba_pirata_6s8e_daily_currents",
+      "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
+      "applicability": {"wave_min_water_depth_m": 4091, "current_min_water_depth_m": 4091, "wind_min_water_depth_m": 4091, "max_water_depth_m": 4091},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [
+        {
+          "id": "6s8e-10m-2006-2017-daily",
+          "citation_id": "gtmba_pirata_6s8e_daily_currents",
+          "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
+          "source_file_sha256": "cc6c8cfb1f793d41b04907e6ae703a79f63d75ce539002d4cc2bb476eca46908",
+          "latitude_deg": -6.0,
+          "longitude_deg": 8.0,
+          "site_water_depth_m": 4091,
+          "record_start": "2006-06-28T12:00:00Z",
+          "record_end": "2017-03-18T12:00:00Z",
+          "record_hours": 41280,
+          "averaging": "daily means of the moored current meter (dataset summary: daily averages computed from 00:00Z, stamped 12:00Z); speed = magnitude of the daily mean east and north components; record_hours counts 24 h per valid daily mean",
+          "bin_size_m": 2,
+          "min_coverage": 1.0,
+          "bins": [
+            {"depth_m": 10.0, "samples": 1720, "mean_m_s": 0.198, "p50_m_s": 0.185, "p90_m_s": 0.34, "p99_m_s": 0.479, "max_m_s": 0.662}
+          ],
+          "not_established": "hourly and sub-daily currents (daily means smooth tidal, inertial and squall-driven peaks, so p99 and max of the daily means understate hourly values); currents below the instrument depth (one near-surface point, not a full-depth profile); the site water depth of 4091 m is the GEBCO 2020 grid value at the nominal position 6S 8E (read through api.opentopodata.org on 26 Dec 2026), not a surveyed depth or the mooring's recorded depth; current direction; return-period extremes; shear between 10 m and 12 m (consecutive deployments with no common day)"
+        },
+        {
+          "id": "6s8e-12m-2017-2019-daily",
+          "citation_id": "gtmba_pirata_6s8e_daily_currents",
+          "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
+          "source_file_sha256": "cc6c8cfb1f793d41b04907e6ae703a79f63d75ce539002d4cc2bb476eca46908",
+          "latitude_deg": -6.0,
+          "longitude_deg": 8.0,
+          "site_water_depth_m": 4091,
+          "record_start": "2017-03-20T12:00:00Z",
+          "record_end": "2019-08-08T12:00:00Z",
+          "record_hours": 15528,
+          "averaging": "daily means of the moored current meter (dataset summary: daily averages computed from 00:00Z, stamped 12:00Z); speed = magnitude of the daily mean east and north components; record_hours counts 24 h per valid daily mean",
+          "bin_size_m": 2,
+          "min_coverage": 1.0,
+          "bins": [
+            {"depth_m": 12.0, "samples": 647, "mean_m_s": 0.162, "p50_m_s": 0.147, "p90_m_s": 0.294, "p99_m_s": 0.404, "max_m_s": 0.597}
+          ],
+          "not_established": "hourly and sub-daily currents (daily means smooth tidal, inertial and squall-driven peaks, so p99 and max of the daily means understate hourly values); currents below the instrument depth (one near-surface point, not a full-depth profile); the site water depth of 4091 m is the GEBCO 2020 grid value at the nominal position 6S 8E (read through api.opentopodata.org on 26 Dec 2026), not a surveyed depth or the mooring's recorded depth; current direction; return-period extremes; shear between 10 m and 12 m (consecutive deployments with no common day)"
+        }
+      ],
+      "not_established": "waves and wind (the mooring's daily wind record is not summarised here, and the PMEL ERDDAP serves no hourly PIRATA wind); currents other than daily means (hourly peaks); extremes by return period; Angola, Congo and Nigeria shelf and slope sites (this mooring lies in the open Gulf of Guinea, offshore of the deepwater blocks)"
+    },
+    {
       "id": "gom_west_ndbc_42002",
       "label": "US Gulf of Mexico, West Gulf, NDBC 42002 (25.95 N 93.78 W, 3208 m water depth)",
       "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42002 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
@@ -433,7 +487,7 @@
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
     "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
     "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised",
-    "west_africa": "West Africa (Gulf of Guinea, Angola): no public station record or metocean table read; the earlier transcription holds only secondary headline values from paywalled papers (WASP, WAX), not used. ISD holds one buoy off Congo (995880-99999, 1989 to 1997), not read",
+    "west_africa": "West Africa (Gulf of Guinea, Angola): only the PIRATA 6S 8E near-surface daily current means are held (region west_africa_pirata_6s8e); no public wave record, wind statistics or metocean design table has been read; the earlier transcription holds only secondary headline values from paywalled papers (WASP, WAX), not used. ISD holds one buoy off Congo (995880-99999, 1989 to 1997), not read",
     "brazil_extremes": "Campos and Santos Basin wave and current extremes and scatter: the earlier transcription holds only secondary headline values from paywalled papers, not used; goosbrasil.org (PNBOIA buoys) was refused by the cloud network on 25 Dec 2026"
   }
 }
