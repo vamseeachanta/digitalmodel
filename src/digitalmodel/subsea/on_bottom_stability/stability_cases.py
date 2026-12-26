@@ -19,9 +19,12 @@ existing engine: submerged weight by
 and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
-Pipe sections, densities, coating thicknesses, soil friction coefficients
-and the extreme-cycle peak loads are caller inputs to ``expand_cases``; the
-catalogue friction values are not applied to a case automatically.
+Pipe sections, densities, coating thicknesses and the extreme-cycle peak
+loads are caller inputs to ``expand_cases``. The soil friction coefficient is
+either a caller input (``friction_coefficients``, kept as ``not established``)
+or, with ``pipe_coating="concrete"``, the cited Sec. 3.4.6 catalogue value
+with its source; the soil ``sand_rock`` takes the sand and rock rows, which
+must agree.
 
 ``hydrodynamic_input_sets`` gives the sea-state and current inputs by
 metocean region, return period and water depth from the cited rows of
@@ -183,6 +186,35 @@ def friction_coefficient_from_catalogue(
     )
 
 
+def _case_friction(
+    soils: list[str], coatings: list[float], friction_coefficients: dict[str, float] | None,
+    pipe_coating: str | None, directory: str | Path,
+) -> dict[str, dict[str, Any]]:
+    """Friction coefficient and basis per case soil, from the caller or Sec. 3.4.6."""
+    if (friction_coefficients is None) == (pipe_coating is None):
+        raise ValueError("give friction_coefficients or pipe_coating, not both")
+    if friction_coefficients is not None:
+        missing = [soil for soil in soils if soil not in friction_coefficients]
+        if missing:
+            raise ValueError(f"friction_coefficients needs {', '.join(missing)}")
+        _numbers("friction_coefficients", [friction_coefficients[s] for s in soils],
+                 positive=True)
+        return {soil: {"friction_coefficient": float(friction_coefficients[soil]),
+                       "friction_basis": _FRICTION_GAP} for soil in soils}
+    if any(coat == 0 for coat in coatings):
+        raise ValueError(f"coating thickness 0 has no {pipe_coating} coating: the "
+                         "catalogue friction needs a coated pipe")
+    result = {}
+    for soil in soils:
+        rows = [friction_coefficient_from_catalogue(name, pipe_coating, directory)
+                for name in (("sand", "rock") if soil == "sand_rock" else (soil,))]
+        if len({row["value"] for row in rows}) != 1:
+            raise ValueError(f"{soil}: sand and rock friction differ in the catalogue")
+        basis = rows[0]["source"] + (" and rock" if soil == "sand_rock" else "")
+        result[soil] = {"friction_coefficient": float(rows[0]["value"]), "friction_basis": basis}
+    return result
+
+
 def seabed_roughness_from_catalogue(
     seabed: str, directory: str | Path = DEFAULT_ROUGHNESS_CATALOGUE,
 ) -> dict[str, Any]:
@@ -301,7 +333,6 @@ def expand_cases(
     coating_thicknesses_m: Any,
     soils: Any,
     peak_load_sets: list[dict[str, Any]],
-    friction_coefficients: dict[str, float],
     table: str,
     steel_density_kgm3: float,
     coating_density_kgm3: float,
@@ -313,6 +344,9 @@ def expand_cases(
     seabed: str | None = None,
     roughness_catalogue: str | Path = DEFAULT_ROUGHNESS_CATALOGUE,
     hydrodynamic_sets: list[dict[str, Any]] | None = None,
+    friction_coefficients: dict[str, float] | None = None,
+    pipe_coating: str | None = None,
+    friction_catalogue: str | Path = DEFAULT_FRICTION_CATALOGUE,
 ) -> list[dict[str, Any]]:
     """Expand pipes and ranges into solver-neutral on-bottom stability case specs.
 
@@ -320,7 +354,10 @@ def expand_cases(
     soil, peak load set; keys as in ``CASE_SCHEMA``. Each pipe gives
     ``name``, steel ``od_m`` and ``wt_m``; each load set gives ``name``,
     ``peak_horizontal_n_per_m`` and ``peak_lift_n_per_m`` (extreme-cycle peaks,
-    Sec. 3.6.4). Densities and friction coefficients have no defaults.
+    Sec. 3.6.4). Densities have no defaults. Give exactly one of
+    ``friction_coefficients`` (per soil, a caller input reported as a gap) or
+    ``pipe_coating`` (the coating named in ``data/f109_soil_friction``, Sec.
+    3.4.6); a catalogue coating needs every coating thickness above 0.
     ``seabed`` names a Table 3-1 class; its roughness z0 enters each case's
     environment. Without it the roughness stays ``not established``.
     ``hydrodynamic_sets`` (from :func:`hydrodynamic_input_sets`) adds a last
@@ -342,10 +379,8 @@ def expand_cases(
     soils = list(soils)
     if not soils or any(soil not in SOILS for soil in soils):
         raise ValueError(f"soils must be a non-empty list of {SOILS}")
-    missing = [soil for soil in soils if soil not in friction_coefficients]
-    if missing:
-        raise ValueError(f"friction_coefficients needs {', '.join(missing)}")
-    _numbers("friction_coefficients", [friction_coefficients[s] for s in soils], positive=True)
+    friction = _case_friction(soils, coatings, friction_coefficients, pipe_coating,
+                              friction_catalogue)
     if table not in TABLES:
         raise ValueError(f"table must be one of {TABLES}")
     _numbers("densities", [steel_density_kgm3, water_density_kgm3], positive=True)
@@ -394,8 +429,7 @@ def expand_cases(
                          "steel_density_kgm3": float(steel_density_kgm3),
                          "coating_density_kgm3": float(coating_density_kgm3)},
             "environment": environment,
-            "soil": {"type": soil, "friction_coefficient": float(friction_coefficients[soil]),
-                     "friction_basis": _FRICTION_GAP},
+            "soil": {"type": soil, **friction[soil]},
             "load_case": {"type": "on_bottom_absolute_stability", "name": load["name"],
                           "content_density_kgm3": float(content_density_kgm3),
                           "peak_horizontal_n_per_m": float(load["peak_horizontal_n_per_m"]),
@@ -420,7 +454,9 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         g["od_m"], g["wt_m"], m["steel_density_kgm3"], m["coating_density_kgm3"],
         g["coating_thickness_m"], load["content_density_kgm3"], env["water_density_kgm3"],
     )
-    gaps = [load["load_basis"], soil["friction_basis"]]
+    gaps = [load["load_basis"]]
+    if soil["friction_basis"].startswith(NOT_ESTABLISHED):
+        gaps.append(soil["friction_basis"])
     if isinstance(env["seabed_roughness"], str):
         gaps.append(env["seabed_roughness"])
     hset = env.get("hydrodynamic_set")
