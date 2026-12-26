@@ -1,0 +1,1 @@
+- The Cape Naturaliste 02 rows of `data/wave_scatter` and `data/regional_metocean` now say that only the files up to 2010-02-10 name the Datawell Waverider FL; the 2010-02-11 to 2010-12-31 file names the same Directional Waverider MK III and lies before the 2011-2020 calendar window (follow-up to #7602, #7313). No count changes.
