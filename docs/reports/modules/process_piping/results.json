@@ -629,6 +629,12 @@
     "npsha_m": 11.61399088756
   },
   "pressure": {
+    "f14_refusals": {
+      "huge_pipe": "ValueError: outer radius squared overflows a float",
+      "tiny_design_allowable": "ValueError: required test pressure overflows a float",
+      "tiny_pipe": "ValueError: outer radius squared underflows a float",
+      "underflowing_se": "ValueError: allowable_stress_pa: S*E*W underflows a float"
+    },
     "hydrotest": {
       "thick_wall": {
         "component_limit_satisfied": true,

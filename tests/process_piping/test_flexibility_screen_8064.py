@@ -1,0 +1,170 @@
+"""Pipe wall thickness and guided-cantilever flexibility screen (#8064).
+
+Every expected value is an independent closed-form hand check written out in
+the test, not a call back into the module under test.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.process_piping.flexibility_screen import pipe_flexibility_screen
+from digitalmodel.process_piping.pressure import PressureDesign, pressure_thickness
+from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
+
+MATERIAL = {
+    "allowable_stress_hot_mpa": 138.0,
+    "allowable_stress_cold_mpa": 138.0,
+    "elastic_modulus_mpa": 203400.0,
+    "expansion_coefficient_per_c": 1.17e-5,
+    "quality_factor": 1.0,
+    "weld_strength_factor": 1.0,
+    "y": 0.4,
+}
+
+D = 168.275  # NPS 6 outside diameter [mm]
+T_NOM = 7.112  # caller wall [mm]
+
+
+def screen(**overrides):
+    args = dict(
+        outside_diameter_mm=D,
+        wall_thickness_mm=T_NOM,
+        material=MATERIAL,
+        design_pressure_barg=40.0,
+        design_temp_c=150.0,
+        install_temp_c=20.0,
+        leg_lengths_m=[3.0, 3.0],
+        anchor_spacing_m=30.0,
+        corrosion_allowance_mm=3.0,
+        mill_tolerance_fraction=0.125,
+    )
+    args.update(overrides)
+    return pipe_flexibility_screen(**args)
+
+
+def test_wall_thickness_matches_b31_3_eq_3a_hand_check():
+    # t = PD/[2(SEW+PY)] = 4*168.275/[2*(138+1.6)] = 2.410816619 mm;
+    # ordered minimum (t + 3)/0.875 = 6.183790421 mm.
+    r = screen()
+    assert r["pressure_thickness_mm"] == pytest.approx(2.410816619, abs=1e-6)
+    assert r["required_nominal_thickness_mm"] == pytest.approx(6.183790421, abs=1e-6)
+    assert r["wall_utilisation"] == pytest.approx(6.183790421 / T_NOM, abs=1e-6)
+    assert r["wall_ok"] is True
+
+
+def test_wall_thickness_agrees_with_pressure_thickness_function():
+    ref = pressure_thickness(PressureDesign(
+        pressure_pa=4e6, outside_diameter_m=D / 1000, allowable_stress_pa=138e6,
+        quality_factor=1, weld_strength_factor=1, y=0.4, corrosion_allowance_m=0.003,
+        mechanical_allowance_m=0, mill_tolerance_fraction=0.125))
+    r = screen()
+    assert r["required_nominal_thickness_mm"] == pytest.approx(
+        ref.minimum_nominal_thickness_m * 1000, abs=1e-9)
+
+
+def test_mawp_inverts_eq_3a_on_the_available_wall():
+    t = T_NOM * 0.875 - 3.0
+    p_mpa = 2 * 138.0 * t / (D - 2 * 0.4 * t)
+    assert screen()["mawp_barg"] == pytest.approx(p_mpa * 10, abs=1e-6)
+
+
+def test_thermal_growth_agrees_with_free_thermal_expansion():
+    expected_m = free_thermal_expansion(30.0, 1.17e-5, 130.0)
+    r = screen()
+    assert r["thermal_growth_mm"] == pytest.approx(expected_m * 1000, abs=1e-12)
+    assert r["thermal_growth_mm"] == pytest.approx(45.63, abs=1e-9)
+
+
+def test_allowable_displacement_range_eq_1a_and_1c():
+    # f = 6 N^-0.2 held to 1.0; SA = f (1.25 Sc + 0.25 Sh)
+    assert screen()["allowable_displacement_stress_range_mpa"] == pytest.approx(207.0)
+    f = 6.0 * 20000 ** -0.2
+    r = screen(cycles=20000)
+    assert r["stress_range_factor_f"] == pytest.approx(f, abs=1e-12)
+    assert r["allowable_displacement_stress_range_mpa"] == pytest.approx(f * 207.0, abs=1e-9)
+
+
+def test_guided_cantilever_leg_length_closed_form():
+    # Kellogg guided cantilever: S = 3 E D delta / L^2 for one leg; n equal legs in
+    # series share delta, so L_req = sqrt(3 E D delta / (n SA)).
+    delta = 45.63
+    l_req_mm = math.sqrt(3 * 203400.0 * D * delta / (2 * 207.0))
+    r = screen()
+    assert r["required_leg_length_m"] == pytest.approx(l_req_mm / 1000, abs=1e-9)
+    s = 3 * 203400.0 * D * delta * 3000.0 / (2 * 3000.0 ** 3)
+    assert r["leg_bending_stress_mpa"] == pytest.approx(s, abs=1e-9)
+    assert r["displacement_stress_utilisation"] == pytest.approx(s / 207.0, abs=1e-12)
+    assert r["flexibility_ok"] is (s <= 207.0)
+
+
+def test_single_leg_takes_full_growth_us_units_kellogg_form():
+    # Kellogg in US units: L[ft] = sqrt(3 E[psi] D[in] delta[in] / (144 SA[psi])).
+    # The SI result must equal it after unit conversion.
+    r = screen(leg_lengths_m=[6.0])
+    psi_per_mpa = 1e6 / 6894.757293168
+    l_ft = math.sqrt(3 * 203400.0 * psi_per_mpa * (D / 25.4) * (45.63 / 25.4)
+                     / (144 * 207.0 * psi_per_mpa))
+    assert r["required_leg_length_m"] == pytest.approx(l_ft * 0.3048, abs=1e-9)
+
+
+def test_anchor_force_guided_cantilever_end_reaction():
+    di = D - 2 * T_NOM
+    inertia = math.pi / 64 * (D ** 4 - di ** 4)  # mm^4
+    f_n = 12 * 203400.0 * inertia * 45.63 / (2 * 3000.0 ** 3)
+    r = screen()
+    assert r["anchor_force_kn"] == pytest.approx(f_n / 1000, abs=1e-9)
+    area = math.pi / 4 * (D ** 2 - di ** 2)
+    assert r["fully_restrained_force_kn"] == pytest.approx(
+        203400.0 * area * 1.17e-5 * 130.0 / 1000, abs=1e-9)
+
+
+def test_eq_16_exemption_flags_formal_analysis():
+    # D y / (L - U)^2 <= K1 = 208000 SA / Ea, SI units (mm, m)
+    k1 = 208000 * 207.0 / 203400.0
+    lhs = D * 45.63 / (36.0 - 30.0) ** 2
+    r = screen()
+    assert r["eq16_value"] == pytest.approx(lhs, abs=1e-9)
+    assert r["eq16_limit"] == pytest.approx(k1, abs=1e-9)
+    assert r["formal_stress_analysis_required"] is (lhs > k1)
+    long = screen(leg_lengths_m=[6.0, 6.0])
+    assert long["eq16_value"] == pytest.approx(D * 45.63 / 144.0, abs=1e-9)
+    assert long["formal_stress_analysis_required"] is False
+
+
+def test_basis_notice_and_review_block():
+    r = screen()
+    assert "screening" in r["screening_notice"].lower()
+    assert r["review"] == []
+    assert any("319.4.1" in ref for ref in r["method_references"])
+    assert any("304.1.2" in ref for ref in r["method_references"])
+    assert r["edition_basis"]["asme_b31_3_wall"] == "2024"
+
+
+def test_no_legs_flags_formal_analysis_and_reports_restrained_force():
+    r = screen(leg_lengths_m=[])
+    assert r["formal_stress_analysis_required"] is True
+    assert r["required_leg_length_m"] == pytest.approx(
+        math.sqrt(3 * 203400.0 * D * 45.63 / 207.0) / 1000, abs=1e-9)
+    assert r["anchor_force_kn"] == pytest.approx(r["fully_restrained_force_kn"])
+
+
+@pytest.mark.parametrize("bad", [
+    {"outside_diameter_mm": 0.0},
+    {"wall_thickness_mm": -1.0},
+    {"design_pressure_barg": math.nan},
+    {"leg_lengths_m": [3.0, -1.0]},
+    {"anchor_spacing_m": True},
+    {"material": {k: v for k, v in MATERIAL.items() if k != "y"}},
+    {"cycles": 0},
+])
+def test_rejects_bad_inputs(bad):
+    with pytest.raises((TypeError, ValueError)):
+        screen(**bad)
+
+
+def test_wall_below_required_is_flagged_and_mawp_below_design():
+    r = screen(wall_thickness_mm=5.0)
+    assert r["wall_ok"] is False
+    assert r["mawp_barg"] < 40.0
+    assert r["formal_stress_analysis_required"] is True
