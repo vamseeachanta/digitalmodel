@@ -17,11 +17,16 @@ Method
   0.24 Btu/(lb F). The US rule Q [Btu/h] = 1.08 x CFM x dT [F] follows from
   the same two values and 60 min/h; the module derives the coefficient
   (``STANDARD_AIR_BTU_H_PER_CFM_F``) rather than asserting it.
-* Air leg temperatures: the servers rise by the caller's ``server_air_dt_k``,
-  so ``server_exhaust_temp_c`` is the supply plus that rise. Air the servers do
-  not draw bypasses them and dilutes the return, so the room's mixed return
-  (``mixed_return_temp_c``, rise ``mixed_air_dt_k``) uses all supplied CFM and
-  is at or below the server exhaust. The two are reported separately.
+* Air leg temperatures, well-mixed room. The room's mixed return
+  (``mixed_return_temp_c``, rise ``mixed_air_dt_k``) carries the air-leg heat on
+  all supplied CFM. With supply at or above the server demand the surplus
+  bypasses the servers: they draw supply air, ``server_exhaust_temp_c`` is one
+  server rise above it and the return is cooler. With supply below the demand the
+  shortfall is recirculated exhaust: in steady state the exhaust equals the mixed
+  return and ``server_inlet_temp_c`` is one server rise below it, above the
+  supply temperature. So the exhaust rise is ``max(mixed rise, server rise)``,
+  continuous at the demand flow, and the supply temperature alone never states
+  the equipment-side temperature.
 * Air balance: the server demand CFM against the supplied CFM. After Herrlin's
   Return Temperature Index (ASHRAE Transactions 2007), RTI = demand / supply x
   100 % for a mixed room: above 100 % the servers draw more air than is
@@ -235,11 +240,35 @@ def rack_thermal_budget(
     else:
         result["mixed_air_dt_k"] = None
         result["mixed_return_temp_c"] = None
-    # The servers themselves rise by their own dT whatever the room is supplied:
-    # air they do not draw bypasses them and only dilutes the return.
-    result["server_exhaust_temp_c"] = (
-        None if server_air_dt_k is None else t_air + float(server_air_dt_k)
-    )
+    # Server inlet and exhaust under the well-mixed room model. Supplied at or
+    # above the demand: the surplus bypasses the servers, they draw supply air and
+    # exhaust one server rise above it, while the return is diluted and cooler.
+    # Below the demand: the shortfall is made up by recirculated exhaust, so in
+    # steady state the exhaust equals the mixed return (all the heat leaves on the
+    # supplied flow) and the inlet sits one server rise below it. The two regimes
+    # meet at the demand flow.
+    if server_air_dt_k is None or supplied is None:
+        result["server_exhaust_temp_c"] = None
+        result["server_inlet_temp_c"] = None
+        result["server_air_basis"] = ("not established; needs server_air_dt_k and "
+                                      "air_cfm_per_rack")
+    elif air_w == 0.0:
+        result["server_exhaust_temp_c"] = t_air
+        result["server_inlet_temp_c"] = t_air
+        result["server_air_basis"] = "no air-side heat: inlet and exhaust at the supply temperature"
+    else:
+        dt_srv = float(server_air_dt_k)
+        mixed_dt = result["mixed_air_dt_k"]
+        exhaust_rise = max(mixed_dt, dt_srv)
+        result["server_exhaust_temp_c"] = t_air + exhaust_rise
+        result["server_inlet_temp_c"] = t_air + exhaust_rise - dt_srv
+        result["server_air_basis"] = (
+            "recirculation: the supplied flow is below the server demand, so the exhaust "
+            "equals the mixed return and the inlet is one server rise below it"
+            if mixed_dt > dt_srv else
+            "bypass or balanced: the servers draw supply air and exhaust one server rise "
+            "above it; the surplus dilutes the return"
+        )
     if supplied is not None and req_cfm is not None:
         ratio = supplied / req_cfm if req_cfm > 0 else math.inf
         rti = 100.0 * req_cfm / supplied
