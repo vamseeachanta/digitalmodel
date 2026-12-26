@@ -1,0 +1,1 @@
+- MoorDyn writer for the neutral case spec: JONSWAP spectral seas as equal-band WaveKin 7 components with a seeded phase set (part of #7287).

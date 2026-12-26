@@ -1,0 +1,1 @@
+- On-bottom stability input catalogue (`data/on_bottom_stability`, DNV-RP-F109 2010 Tables 3-5 to 3-8 gamma_SC, safety class normal), its loader and a solver-neutral case generator with a 36-case worked matrix (#7297, slice 1).

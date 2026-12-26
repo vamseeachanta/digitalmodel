@@ -1,0 +1,208 @@
+# One entry per source. Values only, with locators; no licensed text is reproduced.
+schema_version: 1
+sources:
+  openpile-notes:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves
+    edition: documentation version 1.0.3
+    locator: >-
+      matlock_1970 sections Ultimate resistance, Strain normalization,
+      Transition zone, p-y formulation; api_sand sections Ultimate resistance,
+      Factor A, p-y formulation; package openpile 1.0.3 (PyPI wheel),
+      openpile/utils/py_curves.py api_sand: input sig is the vertical
+      effective stress, Pmax = min(C3 sig D, C1 sig X + C2 sig D) (read
+      2026-12-25 for layered profiles)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-11-18"
+    licence: public documentation; equations cited as fact
+    evidence: src/digitalmodel/geotechnical/lateral_soil_response.citations.json
+  api-rp-2a-wsd-2000:
+    publisher: American Petroleum Institute
+    title: API RP 2A-WSD, Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design
+    edition: 21st edition, December 2000, with Supplement 3 (October 2007)
+    locator: 6.8.2 (soft-clay lateral resistance coefficients), 6.8.3 (yc coefficient, static and cyclic p-y points)
+    url: not public (licensed standard)
+    retrieved: verified in an earlier run, see evidence
+    licence: licensed standard; numbers and clause locators only
+    evidence: src/digitalmodel/citations/edition_evidence.yaml (api-rp-2a-wsd-2000-pile-soil)
+  matlock-1970:
+    publisher: Offshore Technology Conference
+    title: Matlock, H., Correlations for Design of Laterally Loaded Piles in Soft Clay, OTC 1204
+    edition: "1970"
+    locator: cited through openpile-notes matlock_1970; paper not read in this run
+    url: https://doi.org/10.4043/1204-MS
+    retrieved: not retrieved in this run (DOI recorded only)
+    licence: copyright; cited as fact
+    evidence: src/digitalmodel/geotechnical/py_curves.py (soft_clay_py docstring)
+  hetenyi-1946:
+    publisher: University of Michigan Press
+    title: Hetényi, M., Beams on Elastic Foundation
+    edition: "1946"
+    locator: section 9, equation 19a, printed page 24
+    url: https://archive.org/details/in.ernet.dli.2015.73919
+    retrieved: not retrieved in this run; equation as recorded in the evidence test
+    licence: open scan on archive.org; equation cited as fact
+    evidence: tests/geotechnical/test_py_workflow.py
+  reese-1975:
+    publisher: Offshore Technology Conference
+    title: Reese, L.C., Cox, W.R. and Koop, F.D., Field Testing and Analysis of Laterally Loaded Piles in Stiff Clay, OTC 2312
+    edition: "1975"
+    locator: paper not read in this run; equations cited through fhwa-sa-91-048
+    url: https://doi.org/10.4043/2312-MS
+    retrieved: not retrieved in this run (DOI recorded only)
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_py_7317.py
+  fhwa-sa-91-048:
+    publisher: U.S. Department of Transportation, Federal Highway Administration
+    title: Wang, S.T. and Reese, L.C., COM624P - Laterally Loaded Pile Analysis Program for the Microcomputer, Version 2.0, FHWA-SA-91-048
+    edition: August 1993
+    locator: >-
+      Chapter 3, Response of Stiff Clay below the Water Surface, pp. 328-335:
+      Eqs. 3.14-3.22 (static), Eqs. 3.23-3.26 (cyclic), Fig. 3.7 (A_s, A_c;
+      p. 330), Table 3.2 (k, static and cyclic) and Table 3.3 (eps50): Tables
+      3.2 and 3.3 on p. 331 (PDF page 353), read first-hand 2026-12-26, with the
+      Table 3.2 footnote averaging su to 5 pile diameters; Response of Stiff
+      Clay above the Water Table, pp. 336-339: step 2 (Eqs. 3.8-3.9 with average c and
+      J = 0.5), Eq. 3.10 (p. 326), Eq. 3.27 and step 5 (static), Eqs.
+      3.28-3.29 (cyclic); equations read from the page images (PDF SHA-256
+      dbe590e3...c5243a4)
+    url: https://rosap.ntl.bts.gov/view/dot/40955/dot_40955_DS1.pdf
+    retrieved: 2026-12-25
+    licence: U.S. government work (public domain)
+    evidence: >-
+      tests/geotechnical/test_reese_stiff_clay_py_7317.py,
+      tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py,
+      tests/geotechnical/test_reese_stiff_clay_table_average_7317.py
+  caltrans-py-2026:
+    publisher: California Department of Transportation, Geotechnical Services
+    title: Geotechnical Design Parameters for p-y Curves
+    edition: September 2026
+    locator: page 5, Table 4 (eps50 by average su, psf; cites the LPILE Technical Manual)
+    url: https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/geotechnical-services/20260715_geotechnicaldesign_parametersfor_p-y_curves-a11y.pdf
+    retrieved: 2026-12-25
+    licence: state government publication; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  openseespy-reese-stiff-clay:
+    publisher: OpenSeesPy documentation
+    title: ReeseStiffClayBelowWS
+    edition: latest, read 2026-12-25
+    locator: tables of static k_s and eps50 by average su (ton/ft^2), linking FHWA-SA-91-048 p. 328
+    url: https://openseespydoc.readthedocs.io/en/latest/src/ReeseStiffClayBelowWS.html
+    retrieved: 2026-12-25
+    licence: open documentation; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  bentley-staad-soil-section:
+    publisher: Bentley Systems
+    title: STAAD Foundation Advanced Help v18, Soil Section page
+    edition: v18, read 2026-12-25
+    locator: Table 1 (eps50) and Table 2 (k_s static, k_c cyclic) by average su (ksf), from USACE EI 02C097
+    url: https://docs.bentley.com/LiveContent/web/STAAD%20Foundation%20Advanced%20Help-v18/en/PLT_DRILLED_SOIL_SECTIONS.html
+    retrieved: 2026-12-25
+    licence: public help page; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  welch-reese-1972:
+    publisher: Center for Highway Research, The University of Texas at Austin
+    title: Welch, R.C. and Reese, L.C., Lateral Load Behavior of Drilled Shafts, Research Report No. 3-5-65-99
+    edition: May 1972
+    locator: report not read in this run; equations cited through fhwa-sa-91-048 (reference list entry)
+    url: not retrieved in this run
+    retrieved: not retrieved in this run
+    licence: not established; cited as fact
+    evidence: tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py
+  reese-1997:
+    publisher: American Society of Civil Engineers
+    title: Reese, L.C., Analysis of Laterally Loaded Piles in Weak Rock
+    edition: Journal of Geotechnical and Geoenvironmental Engineering 123(11), 1997
+    locator: paper not read in this run; equations cited through openpile-weakrock
+    url: https://doi.org/10.1061/(ASCE)1090-0241(1997)123:11(1010)
+    retrieved: not retrieved in this run (DOI recorded only)
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_weak_rock_py_7317.py
+  openpile-weakrock:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.reese_weakrock
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py reese_weakrock, docstring sections Ultimate
+      resistance of rock, Initial portion of p-y curve, Remaining non-linear
+      response; reference values from one run of the function with
+      output_length=20 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; equations cited as fact, no code copied
+    evidence: tests/geotechnical/test_weak_rock_py_7317.py
+  bhattacharya-2006:
+    publisher: Offshore Technology Conference
+    title: Bhattacharya, S., Carrington, T.M. and Aldridge, T.R., Design of FPSO Piles against Storm Loading, OTC 17861
+    edition: "2006"
+    locator: paper not read in this run; equations cited through openpile-modified-matlock
+    url: not recorded in this run
+    retrieved: not retrieved in this run
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_stiff_clay_py_7317.py
+  openpile-modified-matlock:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.modified_Matlock
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py modified_Matlock, docstring section
+      Differences with standard Matlock (1970) formula and the cyclic branch;
+      reference [BaCA06] in openpile/soilmodels.py; reference values from one
+      run of the function with output_length=8 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; equations cited as fact, no code copied
+    evidence: tests/geotechnical/test_stiff_clay_py_7317.py
+  openpile-api-clay:
+    publisher: OpenPile project (open source, GPL-3.0 code; documentation public)
+    title: OpenPile API documentation, openpile.utils.py_curves.api_clay
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py api_clay, docstring Notes: static and cyclic
+      piece-wise points (p/Pmax against y/y50), transition depth X_R; cites
+      API RP 2GEO (2014) and DNV-RP-C212; reference values from one run of
+      the function with ymax = 20 y50 and output_length=8 (25 Dec 2026)
+    url: https://openpile.readthedocs.io/en/latest/API.html
+    retrieved: "2026-12-25"
+    licence: public documentation; point values cited as fact, no code copied
+    evidence: tests/geotechnical/test_api_clay_table_py_7317.py
+  byrne-2020-pisa:
+    publisher: ICE Publishing (Géotechnique)
+    title: PISA design model papers for monopiles in clay and sand (Byrne et al.; Burd et al.)
+    edition: Géotechnique 70(11), 2020
+    locator: >-
+      papers not read in this run (doi.org and the publisher are refused from
+      the cloud network); the calibrations of all four springs are cited
+      through openpile-pisa
+    url: not recorded in this run
+    retrieved: not retrieved
+    licence: not checked in this run
+    evidence: tests/geotechnical/test_pisa_py_7317.py
+  matlock-reese-1960:
+    publisher: American Society of Civil Engineers
+    title: Matlock, H. and Reese, L.C., Generalized Solutions for Laterally Loaded Piles, Journal of the Soil Mechanics and Foundations Division 86(SM5)
+    edition: "1960"
+    locator: free-head long pile, deflection coefficient Ay at z/T = 0; table not read in this run
+    url: not recorded in this run
+    retrieved: not retrieved in this run
+    licence: copyright; cited as fact
+    evidence: tests/geotechnical/test_lateral_pile_sand_7317.py (coefficient recomputed by collocation, 2.4292)
+  openpile-pisa:
+    publisher: OpenPile project (open source, GPL-3.0 code)
+    title: OpenPile 1.0.3, openpile.utils py_curves, mt_curves, Hb_curves, Mb_curves and openpile.core.misc
+    edition: package openpile 1.0.3 (PyPI wheel)
+    locator: >-
+      openpile/utils/py_curves.py, mt_curves.py, Hb_curves.py and Mb_curves.py,
+      functions cowden_clay (Cowden clay parameters, cites Byrne et al. 2020)
+      and dunkirk_sand (Generalised Dunkirk Sand Model parameters, cites Burd
+      et al. 2020) and bothkennar_clay (Bothkennar clay parameters, cites
+      Burd et al. 2020); openpile/core/misc.py conic (quadratic coefficients of the
+      normalised conic)
+    url: https://pypi.org/project/openpile/1.0.3/
+    retrieved: "2026-12-25"
+    licence: GPL-3.0 code; numbers and equations cited as fact, no code copied
+    evidence: >-
+      tests/geotechnical/test_pisa_py_7317.py,
+      tests/geotechnical/test_pisa_moment_base_7317.py and
+      tests/geotechnical/test_pisa_bothkennar_7317.py (reference values from
+      OpenPile 1.0.3 runs)

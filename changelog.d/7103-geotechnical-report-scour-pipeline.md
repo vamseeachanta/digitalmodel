@@ -1,0 +1,1 @@
+- Geotechnical module report revision L: `scour.critical_sediment_motion` and `pipeline_scour_depth` worked by hand; `scour.py` now refuses boolean and text inputs with ValueError (F27, #7103).

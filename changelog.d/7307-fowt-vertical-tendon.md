@@ -1,0 +1,1 @@
+- FOWT static check: `solve_catenary` solves a vertical tendon (span below 1e-6 L) as an elastic bar and refuses a slack one, so the MIT/NREL TLP still-water equilibrium runs (#7307).

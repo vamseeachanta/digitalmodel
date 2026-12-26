@@ -114,7 +114,7 @@ Its fresh resistance of 0.42085 Ω at 0.31 Ω·m gives an initial current requir
 anodes for the combined zones. The source reports 33 anodes (12 + 17 + 4). Appendix 2
 was unavailable, so the extracted source supplies neither a current value for comparison nor
 depleted dimensions. Final output, governing case and recommended count remain unevaluated. Provenance flag for the 2005 edition:
-`verified-2005-tables`. The tabulated source values are left as extracted.
+`shared-2005-2010-tables` (one extraction serves the 2005 and 2010 tokens; not verified edition by edition). The tabulated source values are left as extracted.
 
 ## Python cfg dict
 

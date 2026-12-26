@@ -18,6 +18,7 @@ tests/docs/test_digitalmodel_routing_contract.py
 tests/docs/test_hydrodynamics_coverage_audit.py
 tests/docs/test_screening_agent_packs.py
 tests/reporting/test_capability_report_inventory.py
+tests/reporting/test_report_pr_shared_files.py
 tests/scripts/test_cfd_python_install.py
 tests/scripts/test_changelog_fragments.py
 tests/scripts/test_orphan_tests.py
