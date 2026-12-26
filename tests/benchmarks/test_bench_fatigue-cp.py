@@ -80,3 +80,14 @@ def test_m506_source_distinguishes_comparator_from_official_tables():
     assert "not established" in source["verification"]
     assert "high-temperature" in source["verification"]
     assert "shared pH endpoints" in source["verification"]
+
+
+def test_m506_open_question_records_the_independent_check():
+    case = next(c for c in CASES if c["id"] == "corr-norsok-m506-20c-1bar-ph4-6")
+    pack = BENCH_DIR.parents[1] / "src/digitalmodel/cathodic_protection/docs/agent-pack.md"
+    rows = pack.read_text(encoding="utf-8").splitlines()
+    (gap,) = [row for row in rows if row.startswith("| open-6 |")]
+    assert f"{case['expected']['value']} mm/y" in gap
+    assert "NeqSim" in gap
+    assert "official Rev. 2 tables" in gap
+    assert "not established" in gap
