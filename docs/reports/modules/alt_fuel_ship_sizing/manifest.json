@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "f87a7afb008a1d040519431df3a8e4518a393f83073375362d75a6287b1b36d6",
     "changes.json": "687c4b50873c557fb98056ef06d217940ff071e3e8e6cb86676eb85316186ab2",
-    "index.html": "aa01bc920c9dbbb22921808f94c854b0068ecea98219d19b07da8a2584635b08",
+    "index.html": "455f4e1b8a09813e28ee232e6fb8811db1885316c4f49d59205f461aaa913de4",
     "results.json": "24878edfa3db420842223ee2d59c00c0cc08bab4797ceadc7a937fe9e902d848"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "1ed5382b06975f8f8651836c92bc993942e7f2dcb90c4db6228b2430d4196680",
+    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "02ddd818c895fd500883b30094d3b8958de20f29025757cf7353dc488e9a569b",
     "src/digitalmodel/alt_fuel_ship_sizing/__init__.py": "9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912",
     "src/digitalmodel/alt_fuel_ship_sizing/constants.py": "7a7211e6997272c86a76e80db0217afe3d056d40a67be5d1489c635df1767b3d",
     "src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md": "884299defe51f1db2a11d59508700c4a43b36e40fd6350281da5ec83fb4ef103",
