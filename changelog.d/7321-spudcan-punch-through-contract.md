@@ -1,1 +1,1 @@
-- The MCP contract table pins `geotechnical.spudcan_tool.spudcan_punch_through`, ported by the Deckhand tool `spudcan_punch_through`, at the tool example: peak 46460.503 kN at 0.588 m, no punch-through flag at 35,600 kN preload (#7321).
+- The MCP contract table pins `geotechnical.spudcan_tool.spudcan_punch_through`, ported by the Deckhand tool `spudcan_punch_through`, at the tool example: peak 46460.503 kN at 0.588 m, no punch-through flag at 35,600 kN preload (#7321). The value equals the website parity file `tests/parity/mcp-parity/spudcan_punch_through.json`, first case.
