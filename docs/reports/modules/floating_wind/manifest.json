@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c6183b3a9929ae3881d68c41a34bde96ba7b22021b458d174ef4baeff4e911cc",
     "changes.json": "58b6acab96a5734b49721c11e2152ad3800ffbe9a34d4ec9305f61ea6382a7b3",
-    "index.html": "eed90c403f90e5a8c249d19c12b4151da27e6ebd4f5bc2418c8a3cf21faf9e3b",
+    "index.html": "8f9f48385bcdd286cb44c104b277b1aa3028040b7280379ac57bb7236774a2a1",
     "results.json": "1a2f93f13759650c02b42564fb71a475f2cfb615efc467aa4b5eae72720c058b"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -48,7 +48,7 @@
     "tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py": "d4677d4656d382e04cb25b186c06cf35efc0addab95be83f25d96de584a14033",
     "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py": "648c59f0f2ea28893a60cd4b8a6c901a95f1a36fd52ebacb5321e7600d7d2b54",
     "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py": "30ad044e952a94615aa2739e5795af0b4ffcc890c688f1b94e2721a1fe9d8972",
-    "tests/floating_wind/test_oc3_spec_inputs_7105.py": "d65d0e5e894aa9018146215c2acfbd0d836ab9983bec48a5725c674d87fe8a3a",
+    "tests/floating_wind/test_oc3_spec_inputs_7105.py": "554955ae6f830c562291a7cc58eecb18c718dadeccedcededd922ede0bc2c9e7",
     "tests/floating_wind/test_platform_cases_builder_7105.py": "5e7f0a83bc4033344f70ebe4c7aaf8204b96eb3b0ef17b74830a54c419c8776e",
     "tests/floating_wind/test_qualification_inputs_7105.py": "d1eae01ce1894a1f2bd9a3e06001d735ec57b38227f8f627ac25b933f5568f11",
     "tests/floating_wind/test_scaling_reliability_inputs_7105.py": "58878fb1236843a6e92c1d47bd4fbad2e495a17f7aec9cbbbdb68d8f66ed4a28",

@@ -90,3 +90,21 @@ def test_packaged_inputs_build_as_before(sources):
     assert hull["other_linear_damping"] == [100.0, 100.0, 130.0, 0.0, 0.0, 13000.0]
     assert hull["other_quadratic_damping"][0] == pytest.approx(339.726, rel=1e-12)
     assert hull["other_quadratic_damping"][4] == pytest.approx(149842138.8576, rel=1e-12)
+
+
+@pytest.mark.parametrize("value", [NAN, -1.0e5])
+def test_iti_barge_builder_shares_the_linear_damping_refusal(value):
+    """F46 covers the ITI barge builder too: it takes AddBLin through the same _linear_terms."""
+    from digitalmodel.floating_wind import iti_barge_orcaflex_spec as barge
+
+    basis, data = copy.deepcopy(barge.load_sources())
+    data["hydrodynamics"]["additional_linear_damping"]["value"][2][2] = value
+    with pytest.raises(ValueError, match=r"AddBLin\[3,3\] must be a finite number >= 0"):
+        barge.build_iti_barge_spec(basis, data)
+
+
+def test_iti_barge_packaged_inputs_still_build():
+    from digitalmodel.floating_wind import iti_barge_orcaflex_spec as barge
+
+    spec = barge.build_iti_barge_spec(*barge.load_sources())
+    assert len(spec["fowt"]["hull"]["other_linear_damping"]) == 6
