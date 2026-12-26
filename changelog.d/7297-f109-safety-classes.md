@@ -1,0 +1,1 @@
+- `data/on_bottom_stability` holds DNV-RP-F109 (2010) Tables 3-5 to 3-8 for safety classes low, normal and high (24 cited rows, page 17), with each table's design condition. The loader refuses a duplicate cell or factors that do not increase low < normal < high (#7297).

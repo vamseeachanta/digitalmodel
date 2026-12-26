@@ -98,7 +98,7 @@
           },
           "value": {
             "type": "number",
-            "minimum": 1.0
+            "exclusiveMinimum": 0
           }
         }
       }

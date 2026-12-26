@@ -1092,8 +1092,8 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert len(rows) == 1
     row = rows[0]
     assert row["category"] == "Pipeline on-bottom stability"
-    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
-    assert row["count"] == len(records) == 8
+    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety classes low, normal and high: 24 gamma_SC rows.
+    assert row["count"] == len(records) == 24
 
 
 # #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.

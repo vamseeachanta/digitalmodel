@@ -686,8 +686,29 @@ def load_free_span(
 def load_on_bottom_stability(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load the validated on-bottom stability safety factor catalogue (#7297)."""
-    return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    """Load the validated on-bottom stability safety factor catalogue (#7297).
+
+    Each (table, soil, safety class) cell appears once, and within each table
+    and soil the factors present must increase strictly from safety class low
+    to normal to high, as in DNV-RP-F109 (2010) Tables 3-5 to 3-8.
+    """
+    rows = load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    cells: dict[tuple[str, str], dict[str, float]] = {}
+    for row in rows:
+        by_class = cells.setdefault((row["table"], row["soil"]), {})
+        if row["safety_class"] in by_class:
+            raise CatalogueValidationError(
+                f"duplicate gamma_SC cell: Table {row['table']}, {row['soil']}, "
+                f"safety class {row['safety_class']}"
+            )
+        by_class[row["safety_class"]] = row["value"]
+    for (table, soil), by_class in cells.items():
+        values = [by_class[c] for c in ("low", "normal", "high") if c in by_class]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(
+                f"gamma_SC for Table {table}, {soil} must increase low < normal < high"
+            )
+    return rows
 
 
 def load_seabed_roughness(
