@@ -105,8 +105,7 @@ class CorrodedPipeResult:
 # ---------------------------------------------------------------------------
 def folias_original(z: float) -> Optional[float]:
     """Original B31G Folias factor; ``None`` signals the infinite-length regime."""
-    # Conversion to inches can put z = 20 one binary64 step above the boundary.
-    if z <= math.nextafter(20.0, math.inf):
+    if z <= 20.0:
         return math.sqrt(1.0 + 0.8 * z)
     return None
 

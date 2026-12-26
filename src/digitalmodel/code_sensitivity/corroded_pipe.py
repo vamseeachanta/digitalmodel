@@ -13,7 +13,7 @@ from typing import Any, Mapping
 from .core import (DEFAULT_VALUE, LOAD_FACTOR, REQUIRED, RESISTANCE, RESULT, CodeEntry, CodeRun, ModuleEntry,
                    OtherCode, Step, _number)
 
-IN_PER_MM = 1 / 25.4
+MM_PER_IN = 25.4
 PSI_PER_MPA = 1e6 / 6894.757293168361  # 1 psi = 6894.757 Pa (exact inch and pound)
 B31G_ORIGINAL = "ASME B31G (2012), original"
 B31G_MODIFIED = "ASME B31G (2012), modified (0.85 dL)"
@@ -45,7 +45,8 @@ def check_inputs(inputs: Mapping[str, Any]) -> None:
 
 
 def _inch(inputs: Mapping[str, Any]) -> tuple[float, float, float, float]:
-    return tuple(inputs[k] * IN_PER_MM for k in
+    # Divide directly. A rounded reciprocal can push z = 20 into the long-flaw regime.
+    return tuple(inputs[k] / MM_PER_IN for k in
                  ("outside_diameter_mm", "wall_thickness_mm", "defect_depth_mm", "defect_length_mm"))
 
 
