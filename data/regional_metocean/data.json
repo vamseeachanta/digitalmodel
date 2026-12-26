@@ -55,35 +55,6 @@
       "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m; surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
     },
     {
-      "id": "gom_west_ndbc_42002",
-      "label": "US Gulf of Mexico, West Gulf, NDBC 42002 (25.95 N 93.78 W, 3208 m water depth)",
-      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42002 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
-      "bounds": {
-        "west_lon_deg": -93.78,
-        "east_lon_deg": -93.78,
-        "north_of_lat_deg": 25.95,
-        "south_of_lat_deg": 25.95
-      },
-      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
-      "citation_id": "ndbc_42002_stdmet_2019_2023",
-      "locator": "data/wave_scatter row ndbc-42002-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
-      "applicability": {
-        "wave_min_water_depth_m": 3208.0,
-        "current_min_water_depth_m": 0,
-        "wind_min_water_depth_m": 0
-      },
-      "return_periods_years": [],
-      "extremes": {},
-      "scatter_diagrams": [
-        {
-          "database": "wave_scatter",
-          "record_id": "ndbc-42002-2019-2023"
-        }
-      ],
-      "current_profiles": [],
-      "not_established": "extremes by return period (a five-year operational record; the hurricane extremes of this area are the API 2INT-MET regions, whose 26 N bound lies 0.05 deg north of the buoy), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3208 m station waves to other water depths"
-    },
-    {
       "id": "north_sea_buchan_deep",
       "label": "Northern/Central North Sea, Hywind Buchan Deep site (approx. 57.45N, 1.31W)",
       "transcribed_region": "Northern/Central North Sea",
@@ -311,6 +282,35 @@
         "sector_frequencies": [0.1888, 0.2712, 0.1219, 0.0758, 0.0705, 0.0642, 0.0629, 0.0538, 0.0369, 0.0196, 0.0113, 0.023],
         "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly reports only), extremes by return period (5 years of record), joint wind-wave distribution, 2013 to 2019 and 2025 (under 70 % of hours in the ISD files), calms (the record holds no calm report from 2020)"
       }
+    },
+    {
+      "id": "gom_west_ndbc_42002",
+      "label": "US Gulf of Mexico, West Gulf, NDBC 42002 (25.95 N 93.78 W, 3208 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42002 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -93.78,
+        "east_lon_deg": -93.78,
+        "north_of_lat_deg": 25.95,
+        "south_of_lat_deg": 25.95
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_42002_stdmet_2019_2023",
+      "locator": "data/wave_scatter row ndbc-42002-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 3208.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-42002-2019-2023"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (a five-year operational record; the hurricane extremes of this area are the API 2INT-MET regions, whose 26 N bound lies 0.05 deg north of the buoy), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3208 m station waves to other water depths"
     }
   ],
   "not_established": {
