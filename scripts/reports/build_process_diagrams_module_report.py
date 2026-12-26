@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="e656e188705ea32b9e840f60f64520ac4fb4526e",
+    reviewed_revision="028650366740a96a6d34abe960d5ff7f9d7fa11f",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -35,7 +35,10 @@ SPEC = kit.ReportSpec(
               "(#8189). No reported value changes."},
              {"revision": "C", "date": "2026-12-26", "change":
               "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case "
-              "and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5."}],
+              "and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Binds revision C to main commit 02865036 (the merge of #8203), which holds "
+              "the same reviewed sources as branch commit e656e188. No reported value changes."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
