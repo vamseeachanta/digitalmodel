@@ -26,7 +26,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="e9a498b35ca4f61cf0b304a6ab06654aabc361ec",
+    reviewed_revision="0fa774aa76047797db835ca2a2d3b2e701908348",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -174,7 +174,12 @@ SPEC = kit.ReportSpec(
               "the same name in flexibility_screen.py (#8064), which this report does "
               "not cover. The inverse pressure check now applies the forward factor limits. "
               "The screen rejects Boolean inputs before unit conversion and refuses "
-              "unrepresentable results. Binds branch commit e9a498b3. No reported value changes."}],
+              "unrepresentable results. Binds branch commit e9a498b3. No reported value changes."},
+             {"revision": "W", "date": "2026-12-26", "change":
+              "Rebuilt for #6243. Hydrotest, suction and line calculations convert NumPy "
+              "scalars before arithmetic. The checks preserve integer differences and "
+              "velocity limits and reject unrepresentable intermediate values. "
+              "No reported calculation result changed."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
@@ -193,7 +198,8 @@ SPEC = kit.ReportSpec(
                   "screen and records findings F15 to F17; revision S fixes\n"
                   "them in the leg-length checks; revision U clears a\n"
                   "network-solver contradiction in `NOT_EVALUATED`; revision V\n"
-                  "re-exports the flexibility screen from the package. All inputs are\n"
+                  "re-exports the flexibility screen from the package. Revision W checks\n"
+                  "NumPy scalar arithmetic and numerical limits. All inputs are\n"
                   "synthetic; code values and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
