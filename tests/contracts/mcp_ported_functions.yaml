@@ -359,3 +359,27 @@ functions:
     output: required_rated_kw
     expected: 2048.364153627311
     source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
+
+  - path: digitalmodel.geotechnical.seabed_nonlinear_soil.bearing_factor
+    tool: seabed_penetration_resistance
+    tool_file: mcp-server/tools/seabed-penetration-resistance.js
+    parameters: [z_over_d, a, b]
+    output: return
+    expected: 3.3740479511420944
+    source: website parity, seabed_penetration_resistance "soft clay at the branch edge z/D = 0.1, the tool example" (aceengineer-website#651, digitalmodel 71aa4269); by hand, z = 0.05 m, D = 0.5 m, su0 = 1 kPa, rho = 1.5 kPa/m, a = 6, b = 0.25, Kmax = 200 (Randolph and Quiggin 2009, OMAE2009-79259, Eqs 1, 3, 4; digitalmodel#7322); Nc = 6 x 0.1^0.25 = 3.374048
+
+  - path: digitalmodel.geotechnical.seabed_nonlinear_soil.ultimate_penetration_resistance_kn_per_m
+    tool: seabed_penetration_resistance
+    tool_file: mcp-server/tools/seabed-penetration-resistance.js
+    parameters: [penetration_m, contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m, a, b]
+    output: return
+    expected: 1.8135507737388756
+    source: website parity, seabed_penetration_resistance "soft clay at the branch edge z/D = 0.1, the tool example" (aceengineer-website#651, digitalmodel 71aa4269); by hand, z = 0.05 m, D = 0.5 m, su0 = 1 kPa, rho = 1.5 kPa/m, a = 6, b = 0.25, Kmax = 200 (Randolph and Quiggin 2009, OMAE2009-79259, Eqs 1, 3, 4; digitalmodel#7322); Pu = 3.374048 x (1 + 1.5 x 0.05) x 0.5 = 1.813551 kN/m
+
+  - path: digitalmodel.geotechnical.seabed_nonlinear_soil.initial_penetration_curve
+    tool: seabed_penetration_resistance
+    tool_file: mcp-server/tools/seabed-penetration-resistance.js
+    parameters: [penetrations_m, contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m, a, b, k_max]
+    output: return
+    expected: 1.7271912130846434
+    source: website parity, seabed_penetration_resistance "soft clay at the branch edge z/D = 0.1, the tool example" (aceengineer-website#651, digitalmodel 71aa4269); by hand, z = 0.05 m, D = 0.5 m, su0 = 1 kPa, rho = 1.5 kPa/m, a = 6, b = 0.25, Kmax = 200 (Randolph and Quiggin 2009, OMAE2009-79259, Eqs 1, 3, 4; digitalmodel#7322); zeta = 0.05 x 200 / 0.5 = 20, P = 20/21 x 1.813551 = 1.727191 kN/m; the call also checks the secant stiffness P/z = 34.54382 kPa
