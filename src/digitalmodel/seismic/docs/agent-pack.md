@@ -52,6 +52,10 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L57-L107] |
 | `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L127-L134] |
 | `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L137-L171] |
+| `HVSRResult` | Output frequencies (Hz), H/V per window, lognormal median and sigma_ln curves, per-window f0 and its lognormal median and sigma_ln, median-curve peak | [src/digitalmodel/seismic/hvsr.py:L47-L63] |
+| `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L66-L79] |
+| `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L82-L103] |
+| `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L124-L206] |
 | `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
 
 Table 1. Public definitions and their implementation.
@@ -64,6 +68,10 @@ for a free surface and rigid base referenced to rock outcrop motion.
 `site_response.py` derives the damped linear transfer function
 1/(cos(k*h)+iα*sin(k*h)) for one layer on elastic rock, and its n-layer wave-amplitude recursion
 (SHAKE linear step only; no equivalent-linear iteration or record propagation).
+`hvsr.py` computes the ambient-noise H/V spectral ratio (Nakamura, 1989): windowed,
+tapered FFT amplitudes smoothed with the Konno and Ohmachi (1998) window, the
+horizontals combined by geometric or quadratic mean, and lognormal window
+statistics of the curve and of f0 (Cox et al., 2020, GJI 221(3), 2170-2183).
 `sdof.py` derives the Newmark average-acceleration update from equilibrium
 and cites the OpenSees Newmark Method. At fixed period and damping ratio,
 mass cancels from the base-driven equation.
@@ -110,6 +118,7 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 
 ## 10. Coverage and open items
 
-NOT_EVALUATED — bilinear (post-yield stiffness) hysteresis, multilayer
+NOT_EVALUATED — SESAME (2004) H/V reliability and clear-peak criteria, H/V window
+rejection and instrument-response deconvolution (#1186); bilinear (post-yield stiffness) hysteresis, multilayer
 transfer, site calibration and design-spectrum compliance. The elastic
 spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.
