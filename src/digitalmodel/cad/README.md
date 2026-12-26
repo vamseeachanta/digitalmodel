@@ -260,17 +260,17 @@ concave, self-intersecting and non-planar polygons refuse the export, as does a
 face with zero area in the float32 coordinates written. Triangle areas,
 windings and polygon turns are computed in exact rational arithmetic, so
 binary64 cancellation cannot turn a collinear face into a surface, and any
-reflex vertex, however shallow, refuses the export in the input or as stored
-(a straight vertex is allowed, wherever the fan starts: a fan triangle that a
-straight vertex next to the first vertex makes a segment is not written, and
-is refused only if float32 rounding gives it area). Every fan triangle must
+reflex vertex, however shallow, refuses the export in the input or as stored.
+Straight vertices are allowed wherever the fan starts. If a fan triangle is
+a segment in the input, the exporter omits it only if it remains a segment
+after float32 rounding. Otherwise the export fails. Every fan triangle must
 face the polygon's normal, so a crossing polygon whose turns look nearly
 straight is refused too. One exact Newell normal serves the planarity, turn
 and fan tests, so translating a flat face (for example to X = 1e6 m) does not
 make it non-planar. Integer coordinates (NumPy int32 included) are taken
 whole, Fraction and Decimal values exactly and float32 exactly, and the glTF
 axis map negates the float values (a NumPy uint8 or int32 cannot wrap); a
-missing, non-numeric or non-finite coordinate
+missing, boolean, non-numeric or non-finite coordinate
 refuses the export. The exports are not yet
 part of the DXF pilot report.
 

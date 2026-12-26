@@ -447,8 +447,8 @@ def _ngon(n, off):
 
 def test_fold_limit_keeps_tessellated_circle_near_site_origin(tmp_path):
     """Guard on the 0.02 rad fold limit: a 1 m 64-gon at 1 km folds by under
-    0.015 rad as stored and is exported as 62 fan facets; at 10 km its stored
-    fans fold by up to ~0.24 rad and the export is refused."""
+    0.015 rad as stored and is exported as 62 fan facets. At 10 km and this
+    20 deg X tilt the maximum fold is 0.0689 rad, above the limit."""
     assert write_stl(_one(_ngon(64, 1e3), "polygon", range(64)), tmp_path / "c1")["facets"] == 62
     with pytest.raises(CadExportError, match="fold"):
         write_stl(_one(_ngon(64, 1e4), "polygon", range(64)), tmp_path / "c2")
@@ -468,7 +468,7 @@ def test_refuses_flat_polygon_that_float32_bends(tmp_path, writer):
 @pytest.mark.parametrize("off", [0.0, 1000.0])
 def test_tilted_hexagon_is_still_exported_after_float32(tmp_path, off):
     """Guard on the stored planarity limit: a 1 m regular hexagon turned 20 deg
-    about X then 47 deg about Y is off its plane by ~1e-7 (origin) and ~1e-4
+    about X then 47 deg about Y is off its plane by 1.49e-8 (origin) and 1.30e-5
     (1 km) of its size as float32; both are below 1e-3, so 4 fan facets."""
     a, b = math.radians(20), math.radians(47)
     pts = []
@@ -882,9 +882,9 @@ def test_real_exact_in_binary64_exports(tmp_path, writer, case):
 # After-merge read of #6012, point 1: a straight vertex next to the fan start.
 # 2 x 1 m rectangle with a straight vertex at (1, 0). Fan triangles by hand
 # (double areas, z of the cross product): from point 0, (0,1,2) = 1*0 - 0*2 = 0,
-# (0,2,3) = 2*1 - 0*2 = 2, (0,3,4) = 2*1 - 1*0 = 2; from point 1, 1 + 1 + 2.
-# Area 2 m^2 from every start; facets 2 when the start or the vertex after it
-# sits next to (1, 0) on the straight run, else 3.
+# (0,2,3) = 2*1 - 0*2 = 2, (0,3,4) = 2*1 - 1*0 = 2; from point 1, 1 + 2 + 1.
+# Area 2 m^2 from every start; 2 facets when the start is either
+# endpoint of the straight run, else 3.
 RECT_T = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 1.0, 0.0), (0.0, 1.0, 0.0))
 
 
@@ -967,3 +967,46 @@ def test_refuses_straight_vertex_that_float32_bends(tmp_path, writer):
     g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3, 4)),), M, "obj")
     with pytest.raises(CadExportError, match="not straight after float32"):
         writer(g, tmp_path / "b")
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["true", "false", "array"])
+def test_boolean_is_not_a_coordinate(tmp_path, writer, case):
+    """Reading flags as 1 or 0 would create a unit right triangle of area 0.5 m²."""
+    third = (False, 1, 0) if case == "false" else (0, True, 0)
+    if case == "array":
+        third = (0, pytest.importorskip("numpy").array(True), 0)
+    face = _one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3))
+    with pytest.raises(CadExportError, match="coordinate"):
+        writer(face, tmp_path / "face")
+    assert not (tmp_path / "face").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("indices", [None, b"\x00\x01\x02", {0, 1, 2}, {0: 2, 1: 1, 2: 0}, (0, 1, 2, 3)])
+def test_triangle_requires_three_ordered_indices(tmp_path, writer, indices):
+    """Byte values and unordered keys can invent a face. Four corners give two facets."""
+    face = CadGeometry(SQ, (GeometryEntity("triangle", indices),), M, "obj")
+    with pytest.raises(CadExportError, match="indices"):
+        writer(face, tmp_path / "face")
+    assert not (tmp_path / "face").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["overflow", "underflow", "short_edges", "huge_index", "huge_point"])
+def test_extreme_face_inputs_raise_export_error(tmp_path, writer, case):
+    """A square of side 1e-200 m collapses in float32. So do consecutive short edges."""
+    tiny = 1e-200
+    kind = "polygon"
+    if case == "short_edges":
+        pts = ((0, 0, 0), (tiny, 0, 0), (2 * tiny, 0, 0), *SQ[1:])
+    elif case in ("huge_index", "huge_point"):
+        kind = "triangle"
+        pts = SQ[:3] if case == "huge_index" else (*SQ[:2], (0, 10**5000, 0))
+    else:
+        side = 10**400 if case == "overflow" else tiny
+        pts = tuple((x * side, y * side, z) for x, y, z in SQ)
+    indices = (0, 1, 10**5000) if case == "huge_index" else range(len(pts))
+    with pytest.raises(CadExportError):
+        writer(_one(pts, kind, indices), tmp_path / "face")
+    assert not (tmp_path / "face").exists()

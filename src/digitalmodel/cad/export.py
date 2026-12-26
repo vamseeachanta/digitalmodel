@@ -25,8 +25,8 @@ fold a flat polygon, and the normals of adjacent fan triangles shall lie
 within 0.02 rad of each other, in the input and as stored. Each exact coordinate (int, NumPy integer, Fraction,
 Decimal) is rounded once to binary32, not through binary64 first; any other
 real is accepted only if binary64 holds it exactly (an mpmath mpf or NumPy
-longdouble with more bits is refused, not rounded twice); text
-points and coordinates (also inside a zero-dimensional NumPy array) are
+longdouble with more bits is refused, not rounded twice); boolean coordinates, text
+points and text coordinates (also inside a zero-dimensional NumPy array) are
 refused, not parsed; complex coordinates are refused, not truncated; a mapping
 or set is not a point; a NumPy datetime64 or timedelta64 is a time, not a
 length or an index, and is refused. Point
@@ -130,12 +130,12 @@ def _exact(point) -> list[Fraction]:
         if len(point) != 3:
             raise CadExportError(f"point {tuple(point)!r} does not have three coordinates")
     except TypeError as exc:
-        raise CadExportError(f"point {point!r} is not a sequence of three numbers") from exc
+        raise CadExportError("point is not a sequence of three numbers") from exc
     out = []
     for x in point:
         x = _scalar(x)
-        if isinstance(x, _TEXT):
-            raise CadExportError(f"coordinate {tuple(point)!r} is not a number")
+        if isinstance(x, bool) or isinstance(x, _TEXT):
+            raise CadExportError("coordinate is not a number")
         if isinstance(x, numbers.Integral):
             out.append(Fraction(int(x)))
             continue
@@ -228,22 +228,20 @@ def _round32(q: Fraction) -> float:
 def stored_point(point: Point3D) -> tuple[float, float, float]:
     """The point as written: each exact coordinate rounded once to IEEE binary32.
 
-    A point without three finite real coordinates refuses the export (as in
+    A point without three finite, non-boolean real coordinates refuses the export (as in
     ``_exact``) instead of raising ``struct.error``.
     """
     try:
         return tuple(_round32(q) for q in _exact(point))
     except OverflowError as exc:
-        raise CadExportError(f"coordinate {tuple(point)!r} does not fit a float32") from exc
+        raise CadExportError("coordinate does not fit a float32") from exc
 
 
 _PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size, input coordinates
-# The same ratio for the float32 coordinates that are written. Rounding alone
-# moves a normal-range coordinate by up to 2**-24 of its magnitude, so a tilted 1 m polygon
-# at the origin is off its plane by ~1e-7 as stored and _PLANAR_TOL would refuse
-# most of them. 1e-3 (a fold of about 1 mrad between fan triangles) is an
-# implementation choice: it admits such a polygon up to ~1e4 m from the origin
-# and refuses a polygon too small for the float32 spacing where it lies.
+# Normal-range binary32 rounding moves a coordinate by up to 2**-24 of its
+# magnitude. At the origin, 49 of the 59 tilted hexagons in the sweep below
+# exceed the input limit after rounding. The stored limit is an implementation
+# choice. It bounds the plane offset, while _FOLD_TOL bounds the local angle.
 _STORED_PLANAR_TOL = 1e-3
 _TURN_TOL = 1e-6  # |sum of turning angles - 2 pi|, rad, input coordinates
 # As stored, a polygon within _STORED_PLANAR_TOL can miss 2 pi by ~2e-5 rad
@@ -254,7 +252,8 @@ _STORED_TURN_TOL = 1e-2
 # polygon can pass them and still fold (a 2 m by 2**-11 m diamond at 8192 m
 # folds by 126.87 deg as stored). 2e-2 rad (1.15 deg; area excess
 # 1/cos(0.01) - 1 = 5.0e-5 for two equal triangles) is an implementation
-# choice: tilted 1 m regular 6-, 16- and 64-gons that pass the stored plane
+# choice. For X tilts 1 to 59 deg in 1 deg steps and Y tilt 47 deg, regular
+# 6-, 16- and 64-gons of radius 1 m that pass the stored plane
 # test fold by at most 6.0e-3, 1.26e-2 and 1.48e-2 rad (at 1e5, 1e4 and 1e3 m),
 # while 64-gons at 1e4 m fold by up to 0.24 rad as stored and are refused.
 _FOLD_TOL = 2e-2
@@ -314,10 +313,15 @@ def _check_convex_planar(pts: list[Point3D], tol: float = _PLANAR_TOL,
     (not normalized).
     """
     q = [_exact(p) for p in pts]  # refuses non-finite coordinates first
+    # Bound coordinates before converting products to binary64.
+    if any(abs(c) >= _F32_OVERFLOW for p in q for c in p):
+        raise CadExportError("coordinate does not fit a float32")
     n = _newell(pts)
     if not any(n):
         raise CadExportError("zero-area polygon; the exporter does not repair geometry")
     length = math.hypot(*(float(c) for c in n))
+    if length == 0.0:
+        raise CadExportError("polygon normal underflows in binary64")
     size = max(math.hypot(*(float(a - b) for a, b in zip(p, r))) for p in q for r in q)
     for p in q:
         offset = float(abs(_dot(n, [p[k] - q[0][k] for k in range(3)])))
@@ -334,6 +338,8 @@ def _check_convex_planar(pts: list[Point3D], tol: float = _PLANAR_TOL,
         l1, l2 = math.hypot(*e1), math.hypot(*e2)
         if l1 == 0.0 or l2 == 0.0:
             raise CadExportError("polygon repeats a vertex; the exporter does not repair geometry")
+        if l1 * l2 == 0.0:
+            raise CadExportError("polygon edge product underflows in binary64")
         cross = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
         # The exact test above has ruled out reflex turns; clamp float noise.
         sin = max(_dot(unit, cross) / (l1 * l2), 0.0)
@@ -353,7 +359,13 @@ def _checked_indices(indices, count: int) -> list[int]:
     without ``__index__`` are not.
     """
     out = []
-    for i in indices:
+    if isinstance(indices, _TEXT + _UNORDERED):
+        raise CadExportError("point indices must be an ordered sequence")
+    try:
+        values = iter(indices)
+    except TypeError as exc:
+        raise CadExportError("point indices must be an ordered sequence") from exc
+    for i in values:
         if isinstance(i, bool) or not isinstance(i, numbers.Integral):
             raise CadExportError(f"point index {i!r} is not an integer")
         # np.timedelta64 is registered as Integral but has no __index__.
@@ -362,7 +374,7 @@ def _checked_indices(indices, count: int) -> list[int]:
         except TypeError as exc:
             raise CadExportError(f"point index {i!r} is not an integer") from exc
         if not 0 <= i < count:
-            raise CadExportError(f"point index {i} is outside 0..{count - 1}")
+            raise CadExportError(f"point index at position {len(out)} is outside 0..{count - 1}")
         out.append(i)
     return out
 
@@ -398,6 +410,8 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
         indices = _checked_indices(entity.indices, len(geometry.points))
         if len(indices) > 3 and indices[0] == indices[-1]:
             indices.pop()  # a closed loop repeats its first index
+        if entity.kind == "triangle" and len(indices) != 3:
+            raise CadExportError("a triangle needs three point indices")
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
         unit = None
