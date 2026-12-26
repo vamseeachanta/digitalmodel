@@ -1,0 +1,1 @@
+- Rack floor load screen: uniform and concentrated utilisation of a rack row on a one-way slab, with the ACI 318-19 Table 7.3.1.1 span-to-depth deflection flag (#8061).

@@ -341,9 +341,23 @@ class SpanAllowableLength:
         """Expected maximum scour span without better data, Sec. 2.2.2 [m].
 
         Length whose static mid-span deflection equals one outer diameter. Not an
-        allowable span.
+        allowable span. The deflection is the Sec. 6.7.7 form
+        ``C6 q L^4 / (EI (1 + CSF)) / (1 + Seff / Pcr)`` with
+        ``Pcr = (1 + CSF) C2 pi^2 EI / L^2``. With ``x = L^2`` it is the positive
+        root of ``a x^2 - D b x - D = 0``, ``a = C6 q / (EI (1 + CSF))`` and
+        ``b = Seff / (C2 pi^2 EI (1 + CSF))``. Tension lengthens the span; under
+        compression the root stays below the Euler length.
         """
         if self._W_sub == 0.0:
             return math.inf
         coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        return (self._EI * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25
+        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)  # Sec. 6.7.7
+        a = coefficient * self._W_sub / stiffness
+        b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * stiffness)
+        d = self._inp.od_m
+        if b == 0.0:
+            return (d / a) ** 0.25
+        root = math.sqrt((d * b) ** 2 + 4.0 * a * d)
+        # Two algebraically equal forms; each avoids cancellation for its sign of b.
+        x = (d * b + root) / (2.0 * a) if b > 0.0 else 2.0 * d / (root - d * b)
+        return math.sqrt(x)

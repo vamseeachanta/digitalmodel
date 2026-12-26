@@ -59,8 +59,29 @@ which the General line type uses for drag and buoyancy; ``EA`` and ``EI``
 are the steel section, with the steel OD and bore as stress diameters; Cdn
 and Cdz are the source values (1.6 and 0.25).
 
-Not covered (see #7289): published field configurations, TLP and FPSO hosts,
-site soil, cited parametric ranges, and in the modular writer the source's
+``cited_design_basis_ranges`` reads cited parametric ranges (water depth, OD,
+wall, OD over wall, hang-off angle, host types) from the published case-study
+design bases in ``data/scr_design_bases`` (a 2008 JIP report to the US MMS:
+two semisubmersible and one FPSO case; and the FPSO study case of Ogbeifun et
+al. 2021, Table 2, which gives a nominal size and no OD). Those rows hold no
+line length, coating or soil, so they are not expanded into case specs.
+
+``touchdown_bearing_factor`` gives the touchdown backbone bearing factor
+``Np = F/(c_h D) = a (h/D)^b`` (Eq. 4), capped for trench width by Eqs. 5 to 8,
+from ``data/scr_touchdown_soil`` (a 2006 MMS project 510 report). Table 1 of
+that report prints ``h/D < 0.5`` over both coefficient columns, so only the
+first column, ``0 < h/D < 0.5``, is applied; deeper trenches are not
+established.
+
+``typical_hang_off_angle_screen`` compares hang-off angles (from vertical)
+with the range a 2007 MMS TA&R project 572 report gives as typical for SCRs,
+8 to 24 deg (page 24 of 98, section 7.2). The range is industry practice as
+the report states it, not a design limit: an angle outside it is flagged, not
+refused. The Orcina A05 semisubmersible rows (7 deg, vessel axes) lie 1 deg
+below it.
+
+Not covered (see #7289): as-built field configurations, TLP hosts,
+site soil at a named field, ranges wider than those design bases, and in the modular writer the source's
 segment lengths along the straked, riser pipe and flowline runs,
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
@@ -399,4 +420,155 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         "load_case": {"name": "regular_wave", "type": "dynamic"},
         "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
         "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
+    }
+
+
+def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Cited ranges over published SCR design-basis rows (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_design_bases`.
+    Each range is ``(minimum, maximum)``: ``water_depth_m`` and
+    ``wall_thickness_m`` over all rows; ``od_m`` and ``od_over_wall`` (OD /
+    wall, per row) over the ``od_row_count`` rows that hold an OD (a paper row
+    gives a nominal size only); ``hang_off_angle_from_vertical_deg`` over the
+    ``hang_off_row_count`` rows that give one, or ``None`` if none does.
+    ``host_types`` is the sorted tuple of distinct hosts and ``row_count`` the
+    number of rows. A study axis outside these ranges is the caller's, not a
+    cited value. The rows are not changed.
+    """
+    rows = list(rows)
+    if not rows:
+        raise ValueError("cited_design_basis_ranges needs at least one row")
+
+    def span(values: list[float]) -> tuple[float, float]:
+        return (min(values), max(values))
+
+    with_od = [r for r in rows if r.get("od_m") is not None]
+    if not with_od:
+        raise ValueError("cited_design_basis_ranges needs at least one row with an OD")
+    angles = [float(r["hang_off_angle_from_vertical_deg"]) for r in rows
+              if r.get("hang_off_angle_from_vertical_deg") is not None]
+    return {
+        "water_depth_m": span([float(r["water_depth_m"]) for r in rows]),
+        "od_m": span([float(r["od_m"]) for r in with_od]),
+        "od_row_count": len(with_od),
+        "wall_thickness_m": span([float(r["wall_thickness_m"]) for r in rows]),
+        "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in with_od]),
+        "hang_off_angle_from_vertical_deg": span(angles) if angles else None,
+        "hang_off_row_count": len(angles),
+        "host_types": tuple(sorted({r["host_type"] for r in rows})),
+        "row_count": len(rows),
+    }
+
+
+TYPICAL_HANG_OFF_ANGLE_RANGE: dict[str, Any] = {
+    "minimum_deg": 8.0,
+    "maximum_deg": 24.0,
+    "axes": "from vertical",
+    "status": "cited",
+    "basis": "industry practice as the report states it; not a design limit",
+    "citation": {
+        "title": "Deepwater Riser Design, Fatigue Life and Standards Study Report",
+        "publisher": "J P Kenny, Inc., prepared for the US Department of the Interior, "
+                     "Minerals Management Service (TA&R project 572)",
+        "document": "86330-20-R-RP-005 Revision 1",
+        "date": "2007-10-22",
+        "locator": "page 24 of 98, section 7.2 (SCR Configuration)",
+        "url": "https://www.bsee.gov/sites/bsee.gov/files/research-reports/572aa.pdf",
+        "retrieved": "2026-12-25",
+    },
+}
+
+
+def typical_hang_off_angle_screen(angles_deg) -> dict[str, Any]:
+    """Flag SCR hang-off angles outside the cited typical range (#7289).
+
+    ``angles_deg`` are hang-off angles from vertical, in degrees, each in
+    ``[0, 90)``. The range is ``TYPICAL_HANG_OFF_ANGLE_RANGE`` (8 to 24 deg,
+    MMS TA&R project 572 report, page 24 of 98, section 7.2), bounds included.
+    Each entry of ``angles`` holds the angle, ``within_typical_range`` and
+    ``outside_by_deg`` (0 inside, else the distance to the nearer bound);
+    ``outside`` lists the angles outside, in input order. An angle outside is
+    not refused: the range is typical practice, not a criterion. Catalogue
+    angles in vessel axes (``data/scr_configurations``) exclude host trim.
+    """
+    values = list(angles_deg)
+    if not values:
+        raise ValueError("typical_hang_off_angle_screen needs at least one angle")
+    lo = TYPICAL_HANG_OFF_ANGLE_RANGE["minimum_deg"]
+    hi = TYPICAL_HANG_OFF_ANGLE_RANGE["maximum_deg"]
+    angles = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"hang-off angle must be a number of degrees, got {value!r}")
+        angle = float(value)
+        if not math.isfinite(angle) or not 0.0 <= angle < 90.0:
+            raise ValueError(f"hang-off angle from vertical must be in [0, 90) deg, got {value!r}")
+        outside_by = max(lo - angle, angle - hi, 0.0)
+        angles.append({"angle_deg": angle, "within_typical_range": outside_by == 0.0,
+                       "outside_by_deg": outside_by})
+    return {
+        "range_deg": (lo, hi),
+        "axes": TYPICAL_HANG_OFF_ANGLE_RANGE["axes"],
+        "angles": angles,
+        "outside": [a["angle_deg"] for a in angles if not a["within_typical_range"]],
+        "source": TYPICAL_HANG_OFF_ANGLE_RANGE["citation"]["locator"],
+    }
+
+
+_ROUGHNESS = ("smooth", "rough")
+
+
+def touchdown_bearing_factor(rows, roughness: str, h_over_d: float,
+                             w_over_d: float) -> dict[str, Any]:
+    """Backbone bearing factor of an SCR in a touchdown trench (#7289).
+
+    ``rows`` are the result of
+    :func:`digitalmodel.data_systems.engineering_databases.load_scr_touchdown_soil`.
+    For the ``theoretical_backbone`` row of ``roughness`` (``smooth`` or
+    ``rough``): ``np_eq4 = a (h/D)^b`` (Eq. 4, Table 1 first column) and
+    ``np_max = intercept - slope (w/D - 1)`` below the w/D limit, the plateau
+    from it (Eqs. 5 to 8). ``np`` is the lesser, and ``cap_governs`` says
+    whether the cap governs. The resistance per unit length is
+    ``np c_h D``, with ``c_h`` the undrained shear strength at the trench base.
+
+    Raises:
+        ValueError: ``h_over_d`` is not in (0, 0.5) (0.5 and over: not
+            established, the second column of Table 1 prints the same range),
+            ``w_over_d`` is below 1 or not finite, or ``roughness`` is neither
+            ``smooth`` nor ``rough``.
+    """
+    if roughness not in _ROUGHNESS:
+        raise ValueError("roughness must be 'smooth' or 'rough'")
+    h = float(h_over_d)
+    w = float(w_over_d)
+    if not math.isfinite(h) or h <= 0.0:
+        raise ValueError("h_over_d must be a finite value above 0")
+    if h >= 0.5:
+        raise ValueError(
+            "h_over_d of 0.5 and over is not established: Table 1 prints "
+            "h/D < 0.5 over both coefficient columns"
+        )
+    if not math.isfinite(w) or w < 1.0:
+        raise ValueError("w_over_d must be a finite value of at least 1 (Eqs. 5 to 8)")
+    matches = [r for r in rows
+               if r.get("kind") == "theoretical_backbone" and r.get("roughness") == roughness]
+    if len(matches) != 1:
+        raise ValueError(f"rows must hold one theoretical_backbone row for {roughness}")
+    row = matches[0]
+    fit = row["backbone"]
+    cap = row["np_max_cap"]
+    np_eq4 = fit["a"] * h ** fit["b"]
+    if w < cap["w_over_d_limit"]:
+        np_max = cap["intercept"] - cap["slope"] * (w - cap["w_over_d_ref"])
+    else:
+        np_max = cap["plateau"]
+    return {
+        "np": min(np_eq4, np_max),
+        "np_eq4": np_eq4,
+        "np_max": np_max,
+        "cap_governs": np_max < np_eq4,
+        "roughness": roughness,
+        "source_row": row["id"],
     }
