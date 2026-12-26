@@ -15,6 +15,8 @@ from math import hypot, isfinite, log10, sqrt
 from numbers import Real
 from typing import Iterable, Sequence
 
+from digitalmodel.common.validate import non_negative
+
 from .database_schema import GRADES, LICENCES, ParameterRow, Source
 
 
@@ -458,21 +460,33 @@ def assess_drainage(
 class DrainageCorrection:
     """Measured resistance retained separately from an unavailable corrected value."""
 
-    measured_resistance_pa: float
+    measured_resistance_pa: float | None
     corrected_resistance_pa: float | None
     status: str
     reason: str
 
 
 def correct_partial_drainage(
-    resistance_pa: float, assessment: DrainageAssessment
+    resistance_pa: float | None, assessment: DrainageAssessment
 ) -> DrainageCorrection:
     """Expose the unresolved backbone correction without fabricating a fit.
 
     The 2012 partial-consolidation paper was located but its fit was not readable.
     A regime flag alone cannot identify a correction, even at a limiting velocity.
+
+    ``resistance_pa`` is None (a row without qn, reported NOT_EVALUATED with no
+    measured value) or a finite real scalar >= 0 Pa; booleans, NaN, infinity,
+    complex values, text and masked entries are refused. ``assessment`` must be
+    a ``DrainageAssessment``.
     """
-    measured = _number("resistance_pa", resistance_pa, minimum=0)
+    if not isinstance(assessment, DrainageAssessment):
+        raise TypeError("assessment must be a DrainageAssessment")
+    if resistance_pa is None:
+        reason = "qn is unavailable"
+        if assessment.status != EVALUATED:
+            reason += "; " + assessment.reason
+        return DrainageCorrection(None, None, NOT_EVALUATED, reason)
+    measured = non_negative("resistance_pa", resistance_pa)
     reason = "published backbone fit and its calibration are unavailable"
     if assessment.status != EVALUATED:
         reason += "; " + assessment.reason
