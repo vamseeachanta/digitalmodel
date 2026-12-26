@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common._screening import require_non_negative, require_positive
+
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parents[3]
@@ -66,6 +68,43 @@ def _write_selection_csv(payload: dict[str, Any], output_path: Path) -> None:
         writer.writerows(rows)
 
 
+def _validate_cache(payload: dict[str, Any], quick_check: Any) -> None:
+    """Replay the cached standard-wall decisions before publishing any files."""
+    try:
+        require_non_negative("water_depth_m", payload["case"]["water_depth_m"])
+        require_non_negative("external_pressure_mpa", payload["external_pressure_mpa"])
+        for point in payload["sweep"]:
+            mm = require_positive("wall_thickness_mm", point["wall_thickness_mm"])
+            inches = require_positive("wall_thickness_in", point["wall_thickness_in"])
+            if round(mm / quick_check.INCH_TO_MM, 4) != inches:
+                raise ValueError("wall_thickness_in disagrees with wall_thickness_mm")
+            if not point["codes"] or any(not code["checks"] for code in point["codes"]):
+                raise ValueError("cached wall requires nonempty checks")
+            for _, check, value in quick_check.iter_check_values(point, True):
+                require_non_negative(check, value)
+        for branch, propagation in (("with_arrestors", False), ("without_arrestors", True)):
+            selection = payload["selection"][branch]
+            minimum = require_positive(
+                "nonstandard_minimum_wall_mm", selection["nonstandard_minimum_wall_mm"]
+            )
+            expected = quick_check.select_standard_wall(
+                payload, include_propagation=propagation, nonstandard_minimum_mm=minimum,
+            )
+            require_non_negative("governing_utilisation", selection["governing_utilisation"])
+            if (minimum > expected["selected_standard_wall_mm"]
+                    or any(selection[key] != value for key, value in expected.items())):
+                raise ValueError(f"{branch} selection disagrees with the cached sweep")
+        sizing = payload["buckle_arrestor_sizing"]
+        for field in ("pipe_wall_mm", "arrestor_wall_mm", "arrestor_length_m", "crossover_pressure_mpa"):
+            require_positive(field, sizing[field])
+        pipe = payload["selection"]["with_arrestors"]["selected_standard_wall_mm"]
+        extra = require_non_negative("additional_wall_mm", sizing["additional_wall_mm"])
+        if sizing["pipe_wall_mm"] != pipe or round(pipe + extra, 3) != sizing["arrestor_wall_mm"]:
+            raise ValueError("cached arrestor dimensions disagree with the selected pipe")
+    except (KeyError, TypeError, AttributeError, RuntimeError) as exc:
+        raise ValueError(f"invalid wall-thickness cache: {exc}") from exc
+
+
 class WallThicknessQuickCheck:
     """Thin adapter around the wall-thickness quickcheck example scripts."""
 
@@ -79,6 +118,7 @@ class WallThicknessQuickCheck:
 
         quick_check = _load_quickcheck_module()
         payload = quick_check.run_from_cache(cache_path)
+        _validate_cache(payload, quick_check)
         html_path.parent.mkdir(parents=True, exist_ok=True)
         quick_check.write_report(payload, html_path)
         json_path.parent.mkdir(parents=True, exist_ok=True)

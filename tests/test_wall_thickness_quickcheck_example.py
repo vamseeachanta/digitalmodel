@@ -246,3 +246,47 @@ def test_from_cache_is_deterministic():
     a = module.run_from_cache()
     b = module.run_from_cache()
     assert a == b
+
+
+@pytest.mark.parametrize("key, value", [
+    ("selection", {}), ("governing_utilisation", False),
+    ("governing_utilisation", float("nan")), ("governing_utilisation", 1.2),
+    ("selected_standard_wall_in", 0.5),  # 17.475 / 25.4 rounds to 0.688.
+    ("nonstandard_minimum_wall_mm", -1), ("selected_standard_wall_mm", None),
+    ("selected_standard_wall_mm", 12.7), ("arrestor_wall_mm", 0),
+    ("pipe_wall_mm", 10), ("arrestor_length_m", False), ("additional_wall_mm", -10),
+    ("crossover_pressure_mpa", 0), ("arrestor_wall_mm", 10),
+    ("external_pressure_mpa", float("nan")), ("water_depth_m", -10),
+    ("both_inch_fields", 0.5), ("checks", {}),
+    ("collapse", False), ("collapse", 1.4), ("collapse", None), ("collapse", []),
+])
+def test_router_refuses_invalid_cached_wall_before_reporting(tmp_path, key, value):
+    from digitalmodel.structural.wall_thickness_quickcheck import WallThicknessQuickCheck
+
+    payload = json.loads(CACHE.read_text())
+    if key == "selection":
+        payload[key] = value
+    elif key == "external_pressure_mpa":
+        payload[key] = value
+    elif key == "water_depth_m":
+        payload["case"][key] = value
+    elif key == "both_inch_fields":
+        payload["selection"]["with_arrestors"]["selected_standard_wall_in"] = value
+        _load_module().find_sweep_point(payload, 17.475)["wall_thickness_in"] = value
+    elif key == "checks":
+        _load_module().find_sweep_point(payload, 17.475)["codes"][1][key] = value
+    elif key in payload["buckle_arrestor_sizing"]:
+        payload["buckle_arrestor_sizing"][key] = value
+    elif key == "collapse":
+        point = _load_module().find_sweep_point(payload, 17.475)
+        point["codes"][0]["checks"][key] = value
+    else:
+        payload["selection"]["with_arrestors"][key] = value
+    (tmp_path / "input.json").write_text(json.dumps(payload))
+    params = dict(cache="input.json", output_html="out.html",
+                  output_json="out.json", output_csv="out.csv")
+    with pytest.raises(ValueError):
+        WallThicknessQuickCheck().router({
+            "_config_dir_path": tmp_path, "wall_thickness": {"quickcheck": params},
+        })
+    assert not list(tmp_path.glob("out.*"))
