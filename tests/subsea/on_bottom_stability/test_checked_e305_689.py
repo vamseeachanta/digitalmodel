@@ -26,7 +26,9 @@ def _case(result, segment=0, case=0):
 
 
 def test_example_passes_every_check_with_hand_values(checked):
-    assert len(checked["sanity_checks"]) == 2 * (1 + 2 * 5)
+    # Per segment: mass x g - buoyancy, plus 6 weight fields rebuilt from the
+    # pipe; per case: the phase check plus 17 recomputed values (#7326 read).
+    assert len(checked["sanity_checks"]) == 2 * (7 + 2 * 18)
     assert all(check["passed"] for check in checked["sanity_checks"])
     # Phase 0: v = 2.0 x 0.5 + 1.0 = 2; drag = 0.5 x 1 x 3 x 1.2 x 4 = 7.2,
     # lift = 0.5 x 1 x 2 x 1.2 x 4 = 4.8; (7.2 + 0.5 x 4.8) / 0.5 x 3 = 57.6.
@@ -118,6 +120,16 @@ def test_bad_verdict_and_missing_fields_refused(checked):
             sanity_check_e305(result)
     with pytest.raises(ValueError):
         sanity_check_e305({"segments": []})
+    # #7326 after-merge read, point 1: each of these passed every check.
+    def no_cases_first(r): r["segments"][0]["cases"] = []
+    def no_cases_any(r): [s.__setitem__("cases", []) for s in r["segments"]]
+    def one_case_lost(r): r["segments"][1]["cases"].pop()
+    def repeated_id(r): r["segments"].append(copy.deepcopy(r["segments"][0]))
+    for mutate in (no_cases_first, no_cases_any, one_case_lost, repeated_id):
+        result = copy.deepcopy(checked)
+        mutate(result)
+        with pytest.raises(ValueError):
+            sanity_check_e305(result)
 
 
 def test_searched_phase_and_zero_wave_pass(tmp_path):

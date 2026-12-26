@@ -87,9 +87,11 @@ fresh audit before these dispositions can be reused.</p>
     <td>Prebuilt verification failures become failed results, while release runs in
     finally. A lock-release or run-manifest failure previously raised after the stages
     ran. Both now return a failed result with the execution status, any earlier error
-    and the error type. No consumed-attempt journal is established by this
-    boundary.</td><td>Corrected; synthetic release, manifest and combined failures are
-    covered in <a href="../../tests/solvers/openfoam/test_runner_prebuilt.py"><code>test_runner_prebuilt.py</code></a>.
+    and the error type; the execution status is read once before the release, so a
+    second failure still names it. A detached prebuilt run is refused at preflight,
+    because the snapshot would be attested and unlocked while the solver still runs.
+    No consumed-attempt journal is established by this boundary.</td><td>Corrected; synthetic release, manifest and combined failures and the
+    detached refusal are covered in <a href="../../tests/solvers/openfoam/test_runner_prebuilt.py"><code>test_runner_prebuilt.py</code></a>.
     A retained lock still blocks the next prebuilt run.</td></tr>
     <tr><td><a href="../../src/digitalmodel/solvers/orcaflex/parallel_runner.py"><code>run_one / reextract / run_cases</code></a></td>
     <td>Worker failures are classified. Parent ledger append, callback and final stop

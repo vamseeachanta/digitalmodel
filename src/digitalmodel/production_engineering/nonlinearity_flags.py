@@ -29,6 +29,7 @@ from digitalmodel.production_engineering.test_quality_scorer import (
     ProductionTestRecord,
     WellType,
     _MIN_DURATION_HOURS,
+    validate_test_record,
 )
 
 
@@ -70,7 +71,20 @@ class NonlinearityDetector:
     """
 
     def detect(self, test: ProductionTestRecord) -> list[NonlinearityFlag]:
-        """Identify nonlinear flow conditions in this test record."""
+        """Identify nonlinear flow conditions in this test record.
+
+        Raises:
+            ValueError: the record fails :func:`validate_test_record`, or the
+                flowing wellhead pressure is at or below 0 psi (it divides the
+                choke pressure ratio). A NaN or infinite input compares False
+                with every threshold, so an unchecked record was reported as
+                clean (review finding F19, #7109).
+        """
+        validate_test_record(test)
+        if test.flowing_wellhead_pressure_psi <= 0:
+            raise ValueError(
+                "flowing_wellhead_pressure_psi must be positive, "
+                f"got {test.flowing_wellhead_pressure_psi!r}")
         flags: list[NonlinearityFlag] = []
 
         self._check_transient_flow(test, flags)
@@ -125,8 +139,6 @@ class NonlinearityDetector:
     def _check_choke_criticality(
         self, test: ProductionTestRecord, flags: list[NonlinearityFlag]
     ) -> None:
-        if test.flowing_wellhead_pressure_psi <= 0:
-            return
         pressure_ratio = (
             test.separator_pressure_psi / test.flowing_wellhead_pressure_psi
         )
