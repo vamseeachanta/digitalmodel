@@ -1200,8 +1200,10 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     w = omega H/2 sinh(k(z+d))/sinh(kd) sin(theta), and their local time
     derivatives (DNV-RP-C205, October 2010, Section 3.2.2, Table 3-1). With
     ``wave.stretching == "wheeler"`` z is stretched to d (z - eta)/(d + eta)
-    (Wheeler, DNV-RP-C205 Section 3.2.3). A dry part (proportion wet 0) has
-    no kinematics and is named in ``dry_parts``.
+    (DNV-RP-C205, October 2010, Section 3.3.3.1). Using linear elevation
+    is a modelling assumption that can underpredict kinematics (Sections
+    3.3.3.2 and 3.3.3.4). A dry part has no kinematics and is named in
+    ``dry_parts``.
 
     ``velocity_m_s`` and ``acceleration_m_s2`` are [x, y, z] in the parent
     axes: the fluid velocity input of the relative-velocity drag and the
@@ -1264,7 +1266,8 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         "by_part": by_part,
         "dry_parts": dry,
         "method": "linear (Airy) regular wave, DNV-RP-C205 (October 2010) Section 3.2.2 "
-                  "Table 3-1; Wheeler stretching Section 3.2.3",
+                  "Table 3-1. Wheeler stretching Section 3.3.3.1 uses linear elevation "
+                  "here as a modelling assumption that can underpredict kinematics.",
         "not_established": [
             "irregular sea and nonlinear (Stokes, stream function) kinematics at the parts",
             "current, and the motion of the parts (relative velocity is the caller's step)",
