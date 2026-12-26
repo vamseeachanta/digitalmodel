@@ -17,7 +17,7 @@ jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit
 operability fraction and watch circle of `operability` (revision M), and the
 atlas and direct verdicts of `operability_screening` (revision O), and the
 tension, collapse, utilisation and fatigue screens of `integrity` (revision P), and the
-tension budget and shedding frequency of `operations_envelope` (revision Q), with the F44 and F45 fixes of revision R and the F46 drift-off fix of revision S. It records thirty-seven fixed defects (a negative failure count read
+tension budget and shedding frequency of `operations_envelope` (revision Q), with the F44 and F45 fixes of revision R and the F46 drift-off fix of revision T. It records thirty-seven fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the

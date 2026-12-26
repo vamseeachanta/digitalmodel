@@ -599,6 +599,20 @@ def _unified_axial_capacity(fn):
     return result
 
 
+def _icp05_axial_capacity(fn):
+    # Issue #7316 tool example: uniform sand, qc 10 MPa, s_v 10 kPa/m, closed-ended 1 m pile at 20 m.
+    depths = list(range(23))
+    result = fn(
+        depths, [10000.0] * 23, [10.0 * z for z in depths],
+        outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0, delta_f_deg=29.0,
+    )
+    assert (result.qc_avg_kpa, result.equivalent_radius_m, result.plugged) == (10000.0, 0.5, None)
+    # Gandina (2018) Table 2.2, closed-ended: max(1 - 0.5 log10(D / D_CPT), 0.3) = 0.3 at D = 1 m.
+    assert 1.0 - 0.5 * math.log10(1.0 / 0.036) < 0.3
+    assert math.isclose(result.base_kn, 0.3 * 10000.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -653,3 +667,34 @@ def test_reference_value_is_unchanged(entry):
         f"{entry['path']} returned {entry['output']} = {got!r}, pinned {entry['expected']!r} "
         f"({entry['source']}). The MCP tool {entry['tool']} ports it."
     )
+
+
+# Source readings and clause attributions that no official source has yet
+# confirmed. Each must say so in its source note (the after-merge read of #8508).
+ASSUMED_ATTRIBUTIONS = {
+    "digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation": [
+        "DNV-RP-E303 (2005) Eqs. (A-1) and (A-2) (assumed; clauses not independently confirmed)",
+    ],
+    "digitalmodel.structural.equipment_support.equipment_support_load_screen": [
+        "ASCE 7-16 Eq. 13.3-3, assumed pending confirmation",
+        "per beam, by 12.4.2.3 (5) (assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_speed_thrust.ahead_thrust_at_speed": [
+        "99.7 % at zero speed and 92.1 % at 25 % speed (readings assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_bollard_pull.bollard_pull_from_brake_power": [
+        "500-2000 CV band, K_PF mid 10.5 (band and midpoint assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_beam_coefficients.beam_coefficients": [
+        "C_CT 1.00 in deep water (ROM 3.1-99 Table 4.2, p. 133-135; reading assumed pending confirmation)",
+    ],
+}
+
+
+@pytest.mark.contracts
+@pytest.mark.parametrize("path", sorted(ASSUMED_ATTRIBUTIONS))
+def test_unconfirmed_source_readings_are_marked_assumed(path):
+    sources = [e["source"] for e in ENTRIES if e["path"] == path]
+    assert len(sources) == 1, f"{path} must appear once in the table"
+    missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
+    assert missing == [], f"{path} source note lacks the assumed marking: {missing}"

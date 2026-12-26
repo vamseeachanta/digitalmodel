@@ -330,10 +330,10 @@ def test_report_records_revision_g_and_f15_f16():
     assert "<b>F16, open" not in text
 
 
-def test_report_records_revision_s_and_f46():
+def test_report_records_revision_t_and_f46():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F46, fixed (revision S).</b>", "<td>S</td>", "35.160 m",
-                   "before fix F46 (revision S)"):
+    for marker in ("<b>F46, fixed (revision T).</b>", "<td>T</td>", "35.160 m",
+                   "before fix F46 (revision T)"):
         assert marker in text
     # Table 8, 100 s row: escalate at the offset at t_now, not the 5.000 m start.
     assert "<td>100</td><td>115.163</td><td>-44.837</td><td>35.160</td><td>escalate</td>" in text
@@ -637,6 +637,54 @@ def test_report_records_revision_o_and_f32_f34():
                    "<b>F34, fixed (revision O).</b>", "Table 16.",
                    "Revision O: operability screening", "<td>O</td>"):
         assert marker in text
+
+
+@pytest.mark.parametrize("claim", ["no public index lists", "no public record confirms"])
+def test_report_limits_source_claims_to_the_review(claim):
+    for name in ("changes.json", "index.html"):
+        assert claim not in (REPORT / name).read_text(encoding="utf-8")
+
+
+def test_report_f19_marks_not_public_and_identity_as_assumed():
+    """Revision S: 'not public' and the DeepStar test identity are assumptions."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "Neither is a public document" not in body
+        assert "documents that are not public" not in body
+        assert "same DeepStar test" not in body
+    assert "Sec. 5.2 is not public" not in text
+
+    def item(anchor, end="</li>"):
+        start = text.index(anchor)
+        return text[start:text.index(end, start)]
+
+    f19 = item("<b>F19, open (revision I).</b>")
+    f31 = item("<b>F31, open (revision M).</b>")
+    rev_i = item("<p>Revision I adds <code>damping</code>.", "</p>")
+    table3 = item("<td><code>damping.DAMPING_RATIOS</code></td>", "</tr>")
+    for part in (f19, f31, rev_i, table3):
+        assert "assumed not public" in part, part[:80]
+    assert "link is not established" in f19
+    assert "ISOPE 2012" in f19
+    assert "assumed to be the test the document number cites" in f19
+    # The changes panel repeats the citation and cannot establish what section 9 says.
+    s9 = item('<h2 id="s9">', "</p>")
+    assert "each ratio" in s9 and "buoyant" in s9
+    assert "ISOPE 2012" in s9 and "F19" in s9
+    assert "assumed to be the test the document number cites" in s9
+    assert "assumed to be the cited one" in rev_i
+    ref = item("<li>[P] 2H Offshore")
+    url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
+    assert f'<a href="{url}">' in ref
+    assert "assumed to be the test the document number cites" in ref
+    history = json.loads(changes)
+    (rev_i_entry,) = [c for c in history if c["revision"] == "I"]
+    assert "assumed not public" in rev_i_entry["change"]
+    (rev_s,) = [c for c in history if c["revision"] == "S"]
+    assert "assumed not public" in rev_s["change"]
+    assert "assumed to be the test the document number cites" in rev_s["change"]
+    assert "<td>S</td>" in text
 
 
 def assert_integrity_oracle(data):

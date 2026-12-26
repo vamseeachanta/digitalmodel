@@ -267,8 +267,11 @@ class ModularModelGenerator:
 
         starting_guess_lines names lines whose user-specified shape is a
         statics starting guess copied from a native model (#6574). Their
-        starting-shape findings are logged at WARNING and do not block
-        publication; every other check still applies to them. It accepts a
+        starting-shape geometry findings (arc length, segment size, node and
+        segmentation agreement, endpoint, connection position) are logged at
+        WARNING and do not block publication. Every other check still applies,
+        including a missing or malformed shape table, non-finite node or
+        connection values, section errors and SI units. It accepts a
         list, tuple or set of str names; a bare str or any non-str name
         raises TypeError before anything is written.
         """
@@ -365,7 +368,7 @@ class ModularModelGenerator:
         findings = validator.validate_directory(includes_dir)
         findings.extend(self._spec_check_findings())
         for finding in findings:
-            if (finding.category == "starting_shape"
+            if (finding.category == "starting_shape" and finding.certification_only
                     and finding.object_name in starting_guess_lines):
                 finding.level = "warning"
                 finding.message += " (named starting guess; native statics decides)"
