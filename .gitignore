@@ -546,6 +546,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# corrosion_allowance module report (#7122)
+!/docs/reports/modules/corrosion_allowance/
+/docs/reports/modules/corrosion_allowance/*
+!/docs/reports/modules/corrosion_allowance/README.md
+!/docs/reports/modules/corrosion_allowance/index.html
+!/docs/reports/modules/corrosion_allowance/changes.json
+!/docs/reports/modules/corrosion_allowance/results.json
+!/docs/reports/modules/corrosion_allowance/manifest.json
 # process_piping module report (#7112)
 !/docs/reports/modules/process_piping/
 /docs/reports/modules/process_piping/*
@@ -1181,6 +1189,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_geotechnical_module_report.py
 !/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_corrosion_allowance_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
