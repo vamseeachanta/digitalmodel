@@ -1092,3 +1092,18 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 8
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7297: the seabed roughness catalogue (DNV-RP-F109 2010 Table 3-1) is a register row too.
+def test_seabed_roughness_catalogue_is_registered_and_recounted(builder):
+    path = "data/seabed_roughness/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # Table 3-1: eight seabed classes, silt and clay to boulder.
+    assert row["count"] == len(records) == 8
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
