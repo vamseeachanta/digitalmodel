@@ -67,6 +67,8 @@ def test_full_liquid_capture_leaves_zero_air_load():
     assert r["air_kw_per_rack"] == 0.0
     assert r["required_cfm_per_rack"] == 0.0
     assert r["mixed_air_dt_k"] == 0.0
+    assert r["server_exhaust_temp_c"] == pytest.approx(24.0, abs=1e-12)
+    assert r["server_inlet_temp_c"] == pytest.approx(24.0, abs=1e-12)
 
 
 def test_air_leg_required_cfm_matches_1_08_rule():
@@ -75,7 +77,10 @@ def test_air_leg_required_cfm_matches_1_08_rule():
     cfm = q_btu_h / (1.08 * 12.0 * 1.8)
     assert r["required_cfm_per_rack"] == pytest.approx(cfm, rel=1e-5)
     assert r["mixed_air_dt_k"] == pytest.approx(12.0 * cfm / 1000.0, rel=1e-5)
-    assert r["server_exhaust_temp_c"] == pytest.approx(24.0 + 12.0, abs=1e-9)
+    # 1000 CFM is below the 2925 CFM demand, so the servers recirculate their own
+    # exhaust: inlet and exhaust both sit above the supply temperature.
+    assert r["server_exhaust_temp_c"] == pytest.approx(59.104, abs=1e-3)
+    assert r["server_inlet_temp_c"] == pytest.approx(59.104 - 12.0, abs=1e-3)
     # The servers draw about 2925 CFM; 1000 CFM supplied means recirculation.
     assert cfm == pytest.approx(2924.9, abs=0.5)
     assert r["air_flow_ratio"] == pytest.approx(1000.0 / cfm, rel=1e-5)
@@ -187,3 +192,36 @@ def test_a_near_adiabatic_heat_loss_converges_to_the_adiabatic_time():
                                 heat_loss_ua_w_per_k=ua)["time_to_trip_s"]
         assert t == pytest.approx(adiabatic, rel=1e-6), ua
         assert t > 0.0
+
+
+def test_recirculation_puts_the_server_exhaust_at_the_mixed_return():
+    """Below the demand CFM the servers breathe their own exhaust (Codex, #8103)."""
+    demand = rack_thermal_budget(**BASE, server_air_dt_k=12.0,
+                                 air_cfm_per_rack=1000.0)["required_cfm_per_rack"]
+    r = rack_thermal_budget(**BASE, server_air_dt_k=12.0, air_cfm_per_rack=0.5 * demand)
+    assert r["recirculation_risk"] is True
+    assert r["server_exhaust_temp_c"] == pytest.approx(r["mixed_return_temp_c"], rel=1e-12)
+    assert r["server_inlet_temp_c"] == pytest.approx(r["mixed_return_temp_c"] - 12.0, rel=1e-12)
+    assert r["server_inlet_temp_c"] > 24.0
+    assert "recirculat" in r["server_air_basis"]
+
+
+def test_the_two_air_regimes_meet_at_the_demand_flow():
+    demand = rack_thermal_budget(**BASE, server_air_dt_k=12.0,
+                                 air_cfm_per_rack=1000.0)["required_cfm_per_rack"]
+    at = rack_thermal_budget(**BASE, server_air_dt_k=12.0, air_cfm_per_rack=demand)
+    just_under = rack_thermal_budget(**BASE, server_air_dt_k=12.0,
+                                     air_cfm_per_rack=demand * (1 - 1e-9))
+    just_over = rack_thermal_budget(**BASE, server_air_dt_k=12.0,
+                                    air_cfm_per_rack=demand * (1 + 1e-9))
+    for r in (at, just_under, just_over):
+        assert r["server_exhaust_temp_c"] == pytest.approx(36.0, abs=1e-6)
+        assert r["server_inlet_temp_c"] == pytest.approx(24.0, abs=1e-6)
+
+
+def test_server_exhaust_needs_both_the_server_rise_and_the_supplied_flow():
+    assert rack_thermal_budget(**BASE, server_air_dt_k=12.0)["server_exhaust_temp_c"] is None
+    assert rack_thermal_budget(**BASE, air_cfm_per_rack=1000.0)["server_exhaust_temp_c"] is None
+    for r in (rack_thermal_budget(**BASE, server_air_dt_k=12.0),
+              rack_thermal_budget(**BASE, air_cfm_per_rack=1000.0)):
+        assert "not established" in r["server_air_basis"]
