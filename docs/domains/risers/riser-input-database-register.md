@@ -95,7 +95,7 @@ Table 1. Register revision history.
 | Flexible jumpers | `data/flexible_jumpers/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
-| Soil | `data/spudcan_penetration/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/spudcan_penetration/data.json` | json | 6 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
