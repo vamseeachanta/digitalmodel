@@ -4,8 +4,8 @@ The [module report](index.html) reviews the core of `src/digitalmodel/motion_for
 (conventions, models, RAO adapter, reconstruction, governing quantities,
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
-the go/no-go lead times, and sweeps the wave amplitude. It records one fixed
-defect (RAO queries outside the grid held the edge value) and seven open findings.
+the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
+finite criteria and endpoint derivatives. Four limitations remain open.
 
 Rebuild from the repository root:
 

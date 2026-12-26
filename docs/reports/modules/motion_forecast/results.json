@@ -43,7 +43,7 @@
       "state_now": "GO"
     }
   ],
-  "crane_tip_velocity_at_t0_ms": 0.08120179248742088,
+  "crane_tip_velocity_at_t0_ms": 0.05747019569153178,
   "crane_tip_velocity_peak_ms": 0.3911675046218548,
   "criterion": {
     "alpha": 0.85,
@@ -60,7 +60,7 @@
     "unit": "m/s"
   },
   "decision": {
-    "current_value_ms": 0.08120179248742088,
+    "current_value_ms": 0.05747019569153178,
     "lead_time_to_caution_s": 1.6,
     "lead_time_to_no_go_s": null,
     "n_samples": 301,

@@ -93,3 +93,30 @@ def test_grid_nodes_and_interior_still_resolve():
     assert abs(g.H("heave", mid, 0.0)) == pytest.approx(
         abs(0.5 * (0.80 * np.exp(1j * np.radians(30.0)) + 0.40 * np.exp(1j * np.radians(60.0)))),
         abs=1e-12)
+
+
+@pytest.mark.parametrize("bad", [True, False, np.bool_(True), "1", "", None, [], 10**400,
+                                  np.timedelta64(1, "s"), np.ma.masked])
+def test_grid_rejects_non_numeric_coordinates(bad):
+    g = GridRAO.from_file(FIXTURE, RAOSource.ORCAFLEX)
+    with pytest.raises(ValueError, match="frequency"):
+        g.H("heave", bad)
+    with pytest.raises(ValueError, match="heading"):
+        g.H("heave", W10, bad)
+
+
+def test_each_grid_end_has_its_own_relative_tolerance():
+    g = GridRAO.from_file(FIXTURE, RAOSource.ORCAFLEX)
+    assert g.H("heave", W10 * (1 - 5e-10)) == g.H("heave", W10)
+    with pytest.raises(ValueError, match="frequency"):
+        g.H("heave", W10 * (1 - 1.5e-9))
+    with pytest.raises(ValueError, match="heading"):
+        g.H("heave", W10, -1e-10)
+
+
+@pytest.mark.parametrize("axis", [[], [0, float("inf")]])
+def test_unbounded_grid_cannot_supply_an_edge_value(axis):
+    from types import SimpleNamespace
+
+    with pytest.raises(ValueError, match="frequenc"):
+        GridRAO(SimpleNamespace(frequencies=axis, headings=[0]), RAOSource.CANONICAL)

@@ -20,6 +20,9 @@ from typing import Callable, Dict, Optional
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, finite_values
+
 from .conventions import RAOSource, normalize_phase_deg
 from .models import DOF_NAMES
 
@@ -69,8 +72,11 @@ class GridRAO:
         ``np.interp``/``searchsorted`` assumptions always hold.
         """
         rao = displacement_rao
-        freqs = np.asarray(rao.frequencies, dtype=float)     # rad/s
-        headings = np.asarray(rao.headings, dtype=float)     # deg
+        freqs = finite_values("RAO frequencies", rao.frequencies)
+        headings = finite_values("RAO headings", rao.headings)
+        for name, axis in (("frequencies", freqs), ("headings", headings)):
+            if axis.ndim != 1 or not axis.size:
+                raise ValueError(f"RAO {name} must be a nonempty vector")
         fo = np.argsort(freqs)                               # ascending order
         ho = np.argsort(headings)
         self.freqs = freqs[fo]
@@ -106,12 +112,17 @@ class GridRAO:
         a 0-90 deg grid would otherwise take the 90 deg transfer. Equality with an
         end node is judged to 1e-9 relative to the node value.
         """
-        w = float(omega)
+        try:
+            w = finite("wave frequency", omega)
+            h = finite("wave heading", heading)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if np.ma.is_masked(omega) or np.ma.is_masked(heading):
+            raise ValueError("wave frequency and heading must be unmasked")
         if not _on_axis(w, self.freqs):
             raise ValueError(
                 f"wave frequency {omega!r} rad/s is outside the RAO grid "
                 f"[{self.freqs[0]:.6g}, {self.freqs[-1]:.6g}] rad/s (no extrapolation)")
-        h = float(heading)
         for cand in (h, h - 360.0, h + 360.0):
             if _on_axis(cand, self.headings):
                 break
@@ -125,11 +136,7 @@ class GridRAO:
 
 def _on_axis(value: float, axis: np.ndarray) -> bool:
     """True when ``value`` lies within the ascending ``axis``, ends included."""
-    if not np.isfinite(value):
-        return False
-    lo, hi = float(axis[0]), float(axis[-1])
-    tol = 1e-9 * max(abs(lo), abs(hi), 1.0)
-    return lo - tol <= value <= hi + tol
+    return within_limit(float(axis[0]), value) and within_limit(value, float(axis[-1]))
 
 
 class AnalyticRAO:

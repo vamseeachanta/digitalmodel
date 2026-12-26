@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import statistics
 from pathlib import Path
 
 import pytest
@@ -67,13 +68,32 @@ def assert_oracle(data):
     assert d["state_now"] == "GO" and d["lead_time_to_no_go_s"] is None
     assert t_caution <= d["lead_time_to_caution_s"] <= t_caution + 0.2  # first sample after
     assert d["n_samples"] == 301
-    # First sample: one-sided difference (F8), larger than the hand 0.05698 m/s.
+    # Check the endpoint against both the exact sinusoid and the three-point stencil.
     close(abs(v_amp * math.sin(psi)), 0.05698, rel=1e-3)
-    assert d["current_value_ms"] == pytest.approx(0.08120, rel=1e-3)
+    z = [abs(Z) * math.cos(psi + w * j * 0.2) for j in range(3)]
+    first = abs((-3 * z[0] + 4 * z[1] - z[2]) / 0.4)
+    close(d["current_value_ms"], first)
+    close(data["crane_tip_velocity_at_t0_ms"], abs(v_amp * math.sin(psi)), rel=0.01)
     assert "outside the RAO grid" in data["rao_refusals"]["heading"]
     assert "outside the RAO grid" in data["rao_refusals"]["period"]
     sweep = {p["amplitude_m"]: p for p in data["amplitude_sweep"]}
+    assert list(sweep) == [0.25, 0.4, 0.5, 0.6, 0.65, 0.8]
+    angles = [w * j / 5 - 50 * k for j in range(301)]
+    heave = [0.4 * math.cos(angle + math.pi / 6) for angle in angles]
+    close(data["heave_significant_m"], 2 * statistics.pstdev(heave))
+    tip = [h - 55 * math.radians(0.75) * math.cos(angle + math.pi / 2)
+           for h, angle in zip(heave, angles)]
+    speeds = [first] + [abs(b - a) / 0.4 for a, b in zip(tip, tip[2:])]
+    speeds.append(abs(3 * tip[-1] - 4 * tip[-2] + tip[-3]) / 0.4)
+    close(peak, max(speeds))
     for a, p in sweep.items():
+        assert p["state_now"] == "GO"
+        for field, level in (("lead_time_to_caution_s", 0.35), ("lead_time_to_no_go_s", 0.5)):
+            crossing = next((j / 5 for j, v in enumerate(speeds) if v * a / 0.5 > level), None)
+            if crossing is None:
+                assert p[field] is None
+            else:
+                close(p[field], crossing)
         # Linear in amplitude; NO-GO is reached only above a = 0.5 / (v_amp / 0.5) = 0.637 m.
         close(p["peak_velocity_ms"], peak * a / 0.5, rel=1e-9)
         assert (p["lead_time_to_no_go_s"] is None) == (a < 0.5 / (v_amp / 0.5))
@@ -113,4 +133,5 @@ def test_report_has_ten_sections_and_revision_table():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for k in range(1, 11):
         assert f'id="s{k}"' in text
+    assert "F8, fixed" in text and "0.05747 m/s" in text
     assert "Revision history" in text and "changes-panel" in text
