@@ -270,3 +270,12 @@ def test_a_stream_function_order_on_another_wave_theory_is_refused():
     case["environment"]["wave"]["type"] = "airy"
     with pytest.raises(ValueError, match="stream function order"):
         bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+def test_shorter_riser_cannot_absorb_full_length_auxiliaries():
+    case = drs.base_case_spec(ROW)
+    case["structure"]["riser_length_m"] = 500
+    case["environment"]["water_depth_m"] = 500
+    assert case["structure"]["choke_and_kill"]["length_m"] == 1020
+    with pytest.raises(ValueError, match="choke_and_kill"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())

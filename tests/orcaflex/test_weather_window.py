@@ -232,3 +232,36 @@ class TestWoW:
             WoWEstimate().replay_wow_hours([1], hs_limit=value)
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
+
+
+def test_persistence_rejects_negative_sentinel():
+    with pytest.raises(ValueError, match="Hs"):
+        analyse_persistence([1, -999, 1], 2, 3)
+    gaps = analyse_persistence([1, np.nan, 1], 2, 3)
+    assert (gaps.num_windows, gaps.total_hours_below) == (2, 6)
+
+
+def test_quarter_hour_persistence():
+    result = analyse_persistence([1, 1, 1, 3, 1, 1, 1], 2, .25)
+    assert result.max_window_hours == result.mean_window_hours == 3 * .25
+
+
+@pytest.mark.parametrize("field", ["hs_bins", "tp_bins"])
+@pytest.mark.parametrize("edges", [[-1, 3], [0, 3], [1, 1], [2, 1], [1, np.inf]])
+def test_scatter_edges(field, edges):
+    with pytest.raises(ValueError, match=field):
+        ScatterDiagram(**{field: edges})
+
+
+@pytest.mark.parametrize("values", [[], [50], [110] + [50] * 11, [np.nan] * 12])
+def test_seasonal_percentages(values):
+    with pytest.raises(ValueError):
+        SeasonalOperability(operability_pct=values)
+
+
+def test_weather_guidance_identity():
+    from digitalmodel.orcaflex import weather_window
+
+    assert "0001/ND" in weather_window.__doc__
+    for item in (weather_window, OperabilityTable, analyse_persistence, WoWEstimate):
+        assert "0027/ND" not in item.__doc__

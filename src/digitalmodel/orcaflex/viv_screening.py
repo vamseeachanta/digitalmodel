@@ -25,6 +25,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 from digitalmodel.viv_lock_in_bands import (  # noqa: F401  (re-exported names)
     CF_LOCK_IN_VR_HIGH_MASS_RATIO,
     CF_LOCK_IN_VR_LOW_MASS_RATIO,
@@ -116,13 +118,25 @@ CF_RESPONSE_VR_RANGE = (4.0, 8.0)
 # water, which the clause names as low mass ratio.
 
 
-class VIVScreeningInput(BaseModel):
+class _PhysicalInputs(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _numeric_fields(cls, value, info):
+        if cls.model_fields[info.field_name].annotation is float:
+            try:
+                return validate.finite(info.field_name, value)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+        return value
+
+
+class VIVScreeningInput(_PhysicalInputs):
     """Input for VIV screening assessment.
 
     Reference: DNV-RP-C205 Section 9.1.
     """
-    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True)
-
     outer_diameter: float = Field(0.273, gt=0.0, description="Hydrodynamic diameter (m)")
     current_speed: float = Field(0.8, ge=0.0, description="Current speed (m/s)")
     kinematic_viscosity: float = Field(1.19e-6, gt=0.0,
@@ -145,7 +159,7 @@ class VIVScreeningInput(BaseModel):
         if not isinstance(value, (tuple, list)) or len(value) != 2:
             raise ValueError(message)
         try:
-            lower, upper = (float(bound) for bound in value)
+            lower, upper = (validate.finite("lock_in_vr_range", bound) for bound in value)
         except (TypeError, ValueError) as exc:
             raise ValueError(message) from exc
         if not (math.isfinite(lower) and math.isfinite(upper) and 0 <= lower < upper):
@@ -192,7 +206,7 @@ class VIVScreeningInput(BaseModel):
             }
         return {
             "strouhal_number": round(self.st, 3),
-            "vortex_shedding_freq_Hz": round(frequency, 4),
+            "vortex_shedding_freq_Hz": frequency,
         }
 
     @property
@@ -209,7 +223,7 @@ class VIVScreeningInput(BaseModel):
         """Check if reduced velocity falls in lock-in range.
 
         Vr = V / (fn * D)
-        Cross-flow lock-in: 3 < Vr < 16 for risers and pipelines (``lock_in_vr_range``).
+        Cross-flow lock-in: 3 <= Vr <= 16 for risers and pipelines (``lock_in_vr_range``).
         In-line lock-in, steady current: 1.0 <= Vr <= 4.5 with Ks <= 1.8
         (DNV-RP-C205, October 2010, Sec. 9.6.3.2, p. 94; ``IL_LOCK_IN_VR``).
 
@@ -223,10 +237,13 @@ class VIVScreeningInput(BaseModel):
         vr = self.current_speed / (natural_freq * self.outer_diameter)
         _finite_argument("reduced_velocity", vr)
 
-        cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
+        cf_lock_in = (
+            self.current_speed > 0 and within_limit(self.lock_in_vr_range[0], vr)
+            and within_limit(vr, self.lock_in_vr_range[1])
+        )
         il_lock_in = (
-            IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
-            and self.stability_parameter <= IL_LOCK_IN_KS_MAX
+            within_limit(IL_LOCK_IN_VR[0], vr) and within_limit(vr, IL_LOCK_IN_VR[1])
+            and within_limit(self.stability_parameter, IL_LOCK_IN_KS_MAX)
         )
 
         shedding = self.shedding_details
@@ -249,13 +266,11 @@ class VIVScreeningInput(BaseModel):
 # Natural frequency estimation
 # ---------------------------------------------------------------------------
 
-class BeamProperties(BaseModel):
+class BeamProperties(_PhysicalInputs):
     """Beam properties for natural frequency estimation.
 
     Reference: DNV-RP-F105 Section 4.
     """
-    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True)
-
     length: float = Field(100.0, gt=0.0, description="Span/riser length (m)")
     outer_diameter: float = Field(0.273, gt=0.0, description="Outer diameter (m)")
     inner_diameter: float = Field(0.203, ge=0.0, description="Inner diameter (m)")
@@ -486,7 +501,7 @@ def viv_screening(
             # Inclusive band edge or suppressed response: a locked mode with zero
             # modelled A/D is indeterminate, not zero response (#3283 V02).
             amplitude = None
-        check["a_d_ratio"] = None if amplitude is None else round_positive(amplitude, 4)
+        check["a_d_ratio"] = amplitude
         between_bands = 3.5 < vr < min(viv_input.lock_in_vr_range[0], 4.5)
         if check["cross_flow_lock_in"] or check["in_line_lock_in"] or between_bands:
             overall_pass = False

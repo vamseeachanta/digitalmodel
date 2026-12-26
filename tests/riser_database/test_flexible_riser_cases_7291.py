@@ -212,3 +212,43 @@ def test_bridge_refuses_a_mid_water_arch_it_cannot_build(lazy_s):
     case = expand_cases([lazy_s], waves=LAZY_S_WAVES, vessel_offsets_m=[0.0])[0]
     with pytest.raises(ValueError, match="mid-water arch"):
         to_modular_spec(case)
+
+
+@pytest.mark.parametrize("change", ["Fixed", "Airy", "AllowableTension", "MinRadius",
+                                    "EA", "OD", "ID"])
+def test_unsupported_source_data(rows, monkeypatch, change):
+    from digitalmodel.riser_database import flexible_riser_cases as riser
+
+    row = rows[0]
+    read = riser._include
+
+    def altered(path, name):
+        data = read(path, name)
+        if change == "Fixed" and name == "07_lines.yml":
+            line = riser._named(data["Lines"], row["line_name"])
+            line[riser._CONNECTION][1][0] = "Fixed"
+        if change == "Airy" and name == "03_environment.yml":
+            data["Environment"]["WaveTrains"][0]["WaveType"] = "Airy"
+        bad = {"AllowableTension": True, "MinRadius": [float("nan")],
+               "EA": -12, "OD": 0, "ID": 1}
+        if change in bad and name == "05_line_types.yml":
+            riser._named(data["LineTypes"], row["sections"][0]["line_type"])[change] = bad[change]
+        return data
+
+    monkeypatch.setattr(riser, "_include", altered)
+    with pytest.raises((ValueError, TypeError)):
+        extract_row(ROOT / row["source_dir"], row["line_name"])
+
+
+def test_independent_anchor_coordinates(rows):
+    first, second = expand_cases(rows[:1], waves=WAVES[:1], vessel_offsets_m=[0, 10])
+    baseline = rows[0]["end_b"]["position_m"][0]
+    second["geometry"]["end_b"]["position_m"][0] += 10
+    assert first["geometry"]["end_b"]["position_m"][0] == baseline
+    assert rows[0]["end_b"]["position_m"][0] == baseline
+
+
+def test_wave_id_collision(rows):
+    waves = [dict(wave, name="sea") for wave in WAVES[:2]]
+    with pytest.raises(ValueError, match="duplicate"):
+        expand_cases(rows[:1], waves=waves, vessel_offsets_m=[0])

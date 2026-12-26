@@ -197,6 +197,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     rho_s, e, nu = pipe["steel_density_kg_per_m3"], pipe["youngs_modulus_pa"], pipe["poisson_ratio"]
     mud, sea = s["contents_density_kg_per_m3"], env["seawater_density_kg_per_m3"]
     ck = s["choke_and_kill"]
+    if _number("choke_and_kill.length_m", ck["length_m"]) != length:
+        raise ValueError("choke_and_kill length must equal the riser length for distributed mass")
     a_main = math.pi / 4.0 * (od**2 - bore**2)
     ck_eff = (rho_s * math.pi / 4.0 * (ck["outer_diameter_m"] ** 2 - ck["inner_diameter_m"] ** 2)
               + mud * math.pi / 4.0 * ck["inner_diameter_m"] ** 2

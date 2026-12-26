@@ -39,9 +39,9 @@ Input contract (ranges below describe implemented checks, rather than recommende
 | Output | Unit / representation | Contract and evidence |
 | --- | --- | --- |
 | `record_hours`, `workability_pct` | h, % | Record length is sample count times interval; workability uses the helper's total below-limit hours divided by record hours. [src/digitalmodel/weather_window/workflow.py:L87-L107] |
-| `longest_window_hours`, `mean_window_hours`, `p10_window_hours`, `p90_window_hours` | h | Copied from `analyse_persistence`, whose nonempty statistics round to one decimal place. [src/digitalmodel/weather_window/workflow.py:L109-L112] [src/digitalmodel/orcaflex/weather_window.py:L253-L263] |
+| Window duration statistics | h | Maximum, mean and percentiles retain full sample-duration precision. [src/digitalmodel/weather_window/workflow.py:L187-L192] |
 | `num_windows`, `num_viable_windows` | count | Total from persistence; viable windows counted from unrounded local durations. [src/digitalmodel/weather_window/workflow.py:L90-L91] [src/digitalmodel/weather_window/workflow.py:L113-L114] |
-| `operation_fits_window`, `screening_status` | boolean, `pass` / `fail` | Fit compares the helper's rounded maximum with required duration; final status also applies workability. [src/digitalmodel/weather_window/workflow.py:L95-L99] [src/digitalmodel/weather_window/workflow.py:L115-L116] |
+| Window fit and status | boolean, pass / fail | Fit requires at least one viable window. Status also applies the workability threshold. [src/digitalmodel/weather_window/workflow.py:L167-L176] |
 | `standard`, input echoes | text, m, h, % | Result includes a descriptive reference string and threshold echoes, without a `Citation` sidecar. [src/digitalmodel/weather_window/workflow.py:L101-L117] |
 | Summary JSON / returned configuration | UTF-8 JSON / dictionary | Payload is written before `summary_json` is inserted; JSON contains settings, result and status, while returned settings also contain the path. [src/digitalmodel/weather_window/workflow.py:L137-L160] |
 
@@ -51,19 +51,19 @@ Input contract (ranges below describe implemented checks, rather than recommende
 
 `assess_weather_window` delegates statistics to `analyse_persistence`, separately extracts durations for viable-window counting, computes workability as `100 * total_hours_below / record_hours`, and uses a logical conjunction for the verdict. [src/digitalmodel/weather_window/workflow.py:L87-L99]
 
-The dependency also uses inclusive comparison, returns zero statistics when there are no windows, and rounds nonempty statistics including maximum and total below-limit hours before returning them. [src/digitalmodel/orcaflex/weather_window.py:L206-L263]
+The persistence helper counts equality at the limit and returns zero statistics when there are no windows. The workflow converts negative sentinels to gaps. [src/digitalmodel/weather_window/workflow.py:L161-L165]
 
 | Reference as named in the source | Edition / clause evidence | Implementation relationship |
 | --- | --- | --- |
-| DNV-OS-H101; Marine Operations, General | No edition; dependency names Section 3 | Persistence reference, not a checked standard-derived criterion. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/orcaflex/weather_window.py:L9-L13] [src/digitalmodel/orcaflex/weather_window.py:L211-L224] |
+| DNV-OS-H101 | Edition and section not established here | Background only. [src/digitalmodel/weather_window/workflow.py:L24-L25] |
 | DNV-ST-N001; Marine Operations, General | No edition or clause | Docstring reference only in this package. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/orcaflex/weather_window.py:L9-L13] |
 | DNV-RP-H103; Modelling and Analysis of Marine Operations | No edition or clause | Dependency describes weather criteria; no clause attached to the wrapper calculation. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/orcaflex/weather_window.py:L9-L13] |
 | API RP 2MET; Metocean Design and Operating Conditions | No edition or clause in this package; dependency's seasonal class names Section 5 | Seasonal class is outside this package's computation path. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/orcaflex/weather_window.py:L9-L13] [src/digitalmodel/orcaflex/weather_window.py:L270-L274] [src/digitalmodel/weather_window/workflow.py:L65-L88] |
-| Noble Denton 0027/ND; General Guidelines for Marine Operations | No edition; persistence dependency names no numbered clause | Appears in docstring and result label. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/weather_window/workflow.py:L101-L102] [src/digitalmodel/orcaflex/weather_window.py:L9-L13] [src/digitalmodel/orcaflex/weather_window.py:L223-L224] |
+| Noble Denton 0001/ND, general marine project guidance | Edition and section not established | Background only. [src/digitalmodel/weather_window/workflow.py:L24-L25] |
 
 UNVERIFIED: editions, clause titles and compliance with the named standards; clause text not checked against the licensed copy; issue pending (3).
 
-The executable reference label names only DNV-OS-H101 and Noble Denton, while the docstring names additional references; neither supplies an edition, so no edition mismatch can be established from this package. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/weather_window/workflow.py:L101-L117]
+The result identifies a persistence count. Compliance with a specific edition or clause is not established. [src/digitalmodel/weather_window/workflow.py:L179]
 
 The result construction emits no `Citation` object or citation sidecar; provenance qualification remains issue pending (3). [src/digitalmodel/weather_window/workflow.py:L101-L117] [src/digitalmodel/weather_window/workflow.py:L137-L160]
 
@@ -176,7 +176,7 @@ rg -n --glob '*.py' 'float\(|int\(|dtype=float|or \{\}|get\(|None|hours|_m|write
 
 | Additional pitfall / incident | Cause and detection | Follow-up |
 | --- | --- | --- |
-| Rounded fit and exposure | Rounded helper maximum can indicate fit with zero viable windows; rounded total below-limit hours can erase a short record's workability. WW4 detects both; do not use the helper as an independent decision-boundary reference. [src/digitalmodel/weather_window/workflow.py:L90-L99] [src/digitalmodel/orcaflex/weather_window.py:L253-L263] | Issue pending (2). |
+| Short windows | Three quarter-hour samples give 0.75 h for both maximum and mean. [tests/orcaflex/test_weather_window.py:test_quarter_hour_persistence] |
 | Standards/provenance are descriptive | WW6 detects absent editions, clause evidence and citation sidecar in results. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/weather_window/workflow.py:L101-L117] | Issue pending (3). |
 | [#2614](https://github.com/vamseeachanta/digitalmodel/issues/2614): upstream wind/current rejection | Non-None wind/current limits are rejected during `OperabilityInput` validation and checked again before calculation; the regression file covers validation, trusted-data bypasses and fail-before-scatter behaviour. This wrapper does not call that class. [src/digitalmodel/orcaflex/weather_window.py:L107-L161] [tests/orcaflex/test_operability_limits.py] [src/digitalmodel/weather_window/workflow.py:L65-L88] | Rejection is implemented upstream; this wrapper retains its explicit Hs-only screening contract. |
 | #924: feature lead, not a defect incident | Closed-form and workflow assertions cover the feature's run counting and fit; WW2/WW3 are detection checks for regression. [tests/workflows/test_durable_workflows.py:L1554-L1568] [tests/workflows/test_durable_workflows.py:L2310-L2349] | No incident attributed to this issue. |

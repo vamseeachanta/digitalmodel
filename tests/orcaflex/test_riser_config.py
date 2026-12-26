@@ -110,7 +110,8 @@ class TestTTRDesign:
         """TTR stroke should have valid components."""
         ttr = TTRDesignInput(water_depth=1500.0, vessel_heave_amplitude=3.0)
         stroke = ttr.calculate_stroke()
-        assert stroke["stroke_heave_m"] == 3.0
+        assert stroke["stroke_heave_m"] == 6.0
+        assert stroke["stroke_pitch_m"] == pytest.approx(40 * math.sin(math.radians(5)), abs=.0005)
         assert stroke["design_stroke_m"] > stroke["total_stroke_m"]
 
     def test_top_tension(self):
@@ -161,3 +162,27 @@ class TestUtilityFunctions:
         angle = estimate_scr_hang_off_angle(water_depth=1000.0, horizontal_offset=500.0)
         assert angle > 0
         assert angle < 90
+
+
+def test_full_tensioner_travel():
+    stroke = TTRDesignInput(water_depth=1000, vessel_pitch_amplitude_deg=0).calculate_stroke()
+    assert stroke["design_stroke_m"] == pytest.approx((6 + .3 + .6) * 1.2)
+
+
+def test_coated_pipe_in_module():
+    design = LazyWaveDesignInput(buoyancy_od=.61)
+    # Archimedes with the coating retained inside the module bore.
+    assert design.net_uplift_per_m == pytest.approx(-93.29, abs=.01)
+    with pytest.raises(ValueError, match="uplift"):
+        design.size_buoyancy_section()
+
+
+def test_sag_to_hog_and_seabed_spans():
+    design = LazyWaveDesignInput(water_depth=500, hog_bend_depth=360,
+                                 sag_bend_clearance=120, buoyancy_od=.8,
+                                 pipe=RiserPipeProperties(coating_thickness=0))
+    result = design.size_buoyancy_section()
+    assert result["upper_catenary_length_m"] >= 380
+    assert result["buoyancy_section_length_m"] >= 20
+    assert result["lower_catenary_length_m"] == pytest.approx(140 * 1.3)
+    assert result["total_riser_length_m"] >= 380 + 20 + 140

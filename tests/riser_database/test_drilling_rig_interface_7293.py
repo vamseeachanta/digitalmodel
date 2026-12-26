@@ -156,3 +156,12 @@ def test_numpy_and_float_depths_are_accepted(good):
     row = rigs._row(rig)
     assert row["water_depth_outfitted_m"] == pytest.approx(2438.4, abs=1e-9)
     assert type(row["water_depth_outfitted_m"]) is float
+
+
+@pytest.mark.parametrize("count", [0, -1, 1.5, True])
+def test_only_existing_stacks_set_rating(count):
+    rig = _source_rigs()[0]
+    rig["bop_stacks"]["value"] = [{"rating_psi": 15000, "count": 1},
+                                  {"rating_psi": 20000, "count": count}]
+    with pytest.raises(ValueError, match="count"):
+        rigs._row(rig)

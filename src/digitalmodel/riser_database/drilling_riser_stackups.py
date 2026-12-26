@@ -40,6 +40,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -270,6 +271,12 @@ def bop_stack(stack_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, 
     return stacks[stack_id]
 
 
+def _diameters(od: float, bore: float) -> tuple[float, float]:
+    outer = validate.positive("outer diameter", od)
+    inner = validate.in_range("inner diameter", bore, 0, outer, high_inclusive=False)
+    return outer, inner
+
+
 def bop_apparent_mass(stack: dict[str, Any]) -> dict[str, float]:
     """Hand check of a BOP stack's displaced volume and apparent mass in sea water.
 
@@ -279,11 +286,17 @@ def bop_apparent_mass(stack: dict[str, Any]) -> dict[str, float]:
     stack, so ``V`` is the displaced volume the example's model uses, not a
     measured BOP volume.
     """
-    volume = sum(math.pi / 4.0 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
-                 * c["length_m"] for c in stack["cylinders"])
+    if not stack.get("cylinders"):
+        raise ValueError("BOP stack requires cylinder geometry")
+    volume = height = 0.0
+    for c in stack["cylinders"]:
+        od, bore = _diameters(c["outer_diameter_m"], c["inner_diameter_m"])
+        length = validate.positive("cylinder length", c["length_m"])
+        volume += math.pi / 4.0 * (od**2 - bore**2) * length
+        height += length
     return {
         "displaced_volume_m3": volume,
-        "height_m": sum(c["length_m"] for c in stack["cylinders"]),
+        "height_m": height,
         "apparent_mass_kg": stack["mass_kg"] - stack["seawater_density_kg_m3"] * volume,
     }
 
@@ -297,6 +310,7 @@ def stackup_row(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, 
 
 
 def _tube(od: float, bore: float, steel: float, mud: float, sea: float) -> dict[str, float]:
+    od, bore = _diameters(od, bore)
     steel_kg = steel * math.pi / 4.0 * (od**2 - bore**2)
     mud_kg = mud * math.pi / 4.0 * bore**2
     displaced = sea * math.pi / 4.0 * od**2

@@ -40,7 +40,6 @@ from digitalmodel.orcaflex.viv_screening import (
     DECLARED_SCREENING_INPUTS,
     BeamProperties,
     VIVScreeningInput,
-    round_positive,
     viv_screening,
 )
 
@@ -74,7 +73,7 @@ def screening_response(res) -> tuple[float | None, float | None]:
         return None, None
     a_d = max(check["a_d_ratio"] for check in res.details)
     frequency = res.details[0]["vortex_shedding_freq_Hz"]
-    return a_d, None if frequency is None else round_positive(frequency * (a_d ** M_EXP), 6)
+    return a_d, None if frequency is None else frequency * a_d ** M_EXP
 
 
 class VIVParametricScreeningWorkflow:

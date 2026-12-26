@@ -116,18 +116,18 @@ def test_every_mode_drives_response_summary(tmp_path):
     assert [r['reduced_velocity'] for r in result.details] == [72, 18, 8, 4.5]
     assert result.critical_mode == 4
     # Inherited response law: exp(-.15*Ks)*(1-((Vr-6)/2)^2), Ks = pi^2 m* zeta.
-    amplitude = round(math.exp(-.15 * math.pi**2 * 1.5 * .01) * (1 - ((4.5-6)/2)**2), 4)
-    assert result.details[3]['a_d_ratio'] == amplitude
+    amplitude = math.exp(-.15 * math.pi**2 * 1.5 * .01) * (1 - ((4.5-6)/2)**2)
+    assert result.details[3]['a_d_ratio'] == pytest.approx(amplitude, rel=1e-12)
     cfg = {'basename': 'viv_parametric_screening',
            'Analysis': {'result_folder': str(tmp_path)},
            'viv_parametric_screening': declared({'input': {'current_speed': vin.current_speed}, 'n_modes': 4})}
     out = VIVParametricScreeningWorkflow().router(cfg)['viv_parametric_screening']
     assert out['critical_mode'] == 4
-    assert out['a_d_ratio'] == amplitude
-    fs = round(.2 * vin.current_speed / .273, 4)
-    assert out['fatigue_proxy'] == round(fs * amplitude**3, 6)
+    assert out['a_d_ratio'] == pytest.approx(amplitude, rel=1e-12)
+    fs = .2 * vin.current_speed / .273
+    assert out['fatigue_proxy'] == pytest.approx(fs * amplitude**3, rel=1e-12)
     payload = json.loads((tmp_path/'results.json').read_text())
-    assert payload['screening']['a_d_ratio'] == amplitude
+    assert payload['screening']['a_d_ratio'] == pytest.approx(amplitude, rel=1e-12)
 
 
 def test_unstable_workflow_has_no_response_proxy(tmp_path):

@@ -9,7 +9,7 @@ material:
   grade: X65
 analysis:
   run_statics: true
-buoyancy_od: 0.6
+buoyancy_od: 0.65  # m, around the coated pipe
 buoyancy_density: 450.0
 hog_bend_depth: 650.0
 sag_bend_clearance: 40.0

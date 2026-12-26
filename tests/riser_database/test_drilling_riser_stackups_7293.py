@@ -105,3 +105,11 @@ def test_a_stream_function_order_on_another_wave_theory_is_refused(tmp_path):
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="stream function order"):
         drs.load_stackups(directory)
+
+
+@pytest.mark.parametrize("tube", ["riser_pipe", "choke_and_kill"])
+def test_impossible_tube_area(tube):
+    row = drs.stackup_row(ROW)
+    row[tube]["inner_diameter_m"] = row[tube]["outer_diameter_m"] + .01
+    with pytest.raises(ValueError, match="diameter"):
+        drs.effective_mass_per_length(row)

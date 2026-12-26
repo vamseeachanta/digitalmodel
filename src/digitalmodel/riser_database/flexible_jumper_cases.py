@@ -120,9 +120,12 @@ def _drag_table(pairs: Any) -> list[list[float]]:
     return table
 
 
-def _end_fixity(stiffness: Any) -> str:
+def _end_fixity(pair: list[Any]) -> str:
     """OrcaFlex end bending stiffness 0 is pinned and Infinity is fixed."""
-    value = float(stiffness)
+    x, y = pair[:2]
+    value = float(x)
+    if y is not None and float(y) != value:
+        raise ValueError("Unequal x and y bending stiffness is not supported")
     if value == 0.0:
         return "pinned"
     if math.isinf(value):
@@ -156,9 +159,11 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
     vessel_a, buoy_b = line[_CONNECTION]
     vessel = _named(_include(source_dir, "06_vessels.yml")["Vessels"], vessel_a[0])
     buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_b[0])
+    if any(float(v) != 0.0 for v in vessel["Orientation"][:2]):
+        raise ValueError("Host heel and trim must be zero for a heading-only transform")
     if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
         raise ValueError("End B buoy must start level")
-    fixity_a, fixity_b = (_end_fixity(pair[0]) for pair in line[_STIFFNESS])
+    fixity_a, fixity_b = (_end_fixity(pair) for pair in line[_STIFFNESS])
 
     used: list[str] = []
     for name, _length, _segment in line[_SECTIONS]:
@@ -278,7 +283,7 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
         if float(lt["ID"]) >= float(lt["OD"]):
             raise ValueError("tower line inner diameter must be below outer")
         stiff = next(v for k, v in line.items() if k.startswith(_STIFFNESS))
-        fixity_a, fixity_b = (_end_fixity(pair[0]) for pair in stiff)
+        fixity_a, fixity_b = (_end_fixity(pair) for pair in stiff)
         cdn = lt["Cdn"]
         lines.append({
             "name": line["Name"],
@@ -321,13 +326,6 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     }
 
 
-def _positive_density(value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError("water density must be finite and positive")
-    return value
-
-
 def can_net_buoyancy_n(tower: dict[str, Any], *, water_density_kg_m3: float) -> float:
     """Net upward force on the fully submerged can, N: ``(rho_w * V - m) * g``.
 
@@ -335,7 +333,7 @@ def can_net_buoyancy_n(tower: dict[str, Any], *, water_density_kg_m3: float) -> 
     caller confirms full submergence; in A03 the stack spans 40 m from a
     base about 81 m below the surface.
     """
-    rho_w = _positive_density(water_density_kg_m3)
+    rho_w = validate.positive("water density", water_density_kg_m3)
     can = tower["can"]
     volume = sum(math.pi / 4 * c["outer_diameter_m"] ** 2 * c["length_m"]
                  for c in can["cylinders"])
@@ -351,15 +349,19 @@ def tower_lines_submerged_weight_n(tower: dict[str, Any], *,
     support pipe) is buoyant. This is a weight sum, not the tower's static
     tension, which the solver finds with the jumper loads.
     """
-    rho_w = _positive_density(water_density_kg_m3)
+    rho_w = validate.positive("water density", water_density_kg_m3)
     total = 0.0
     for line in tower["lines"]:
         pipe = line["pipe"]
-        area_o = math.pi / 4 * pipe["outer_diameter_m"] ** 2
-        area_i = math.pi / 4 * pipe["inner_diameter_m"] ** 2
+        od = validate.positive("outer diameter", pipe["outer_diameter_m"])
+        bore = validate.in_range("inner diameter", pipe["inner_diameter_m"], 0, od,
+                                 high_inclusive=False)
+        length = validate.positive("line length", line["length_m"])
+        area_o = math.pi / 4 * od ** 2
+        area_i = math.pi / 4 * bore ** 2
         mass = pipe["material_density_kg_m3"] * (area_o - area_i)
         total += ((mass - rho_w * area_o + line["contents_density_kg_m3"] * area_i)
-                  * STANDARD_GRAVITY * line["length_m"])
+                  * STANDARD_GRAVITY * length)
     return total
 
 
@@ -615,19 +617,23 @@ def _trains(sea_state: dict[str, Any], row: dict[str, Any]) -> tuple[list[dict],
     if sea_state["name"] == "source":
         if "trains" in sea_state:
             raise ValueError("the source sea state takes the row's own wave trains")
-        return ([dict(t) for t in row["source_environment"]["wave_trains"]],
-                "cited: row source environment")
-    trains = sea_state.get("trains")
+        trains = row["source_environment"]["wave_trains"]
+        source = "cited: row source environment"
+    else:
+        trains = sea_state.get("trains")
+        source = "parametric input, not site data"
     if not isinstance(trains, (list, tuple)) or not trains:
-        raise ValueError("a parametric sea state needs at least one wave train")
+        raise ValueError("a sea state needs at least one wave train")
     result = []
     for index, train in enumerate(trains):
-        result.append({"name": f"train{index + 1}", "type": "dean_stream",
+        metadata = (train if sea_state["name"] == "source" else
+                    {"name": f"train{index + 1}", "type": "dean_stream"})
+        result.append({**metadata,
                        "height_m": validate.positive("wave height_m", train["height_m"]),
                        "period_s": validate.positive("wave period_s", train["period_s"]),
                        "direction_deg": validate.finite("wave direction_deg",
                                                         train["direction_deg"])})
-    return result, "parametric input, not site data"
+    return result, source
 
 
 def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]],
@@ -676,6 +682,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
             trains, wave_source = _trains(sea_state, row)
             for offset in offsets:
                 end_a = json.loads(json.dumps(row["end_a"]))
+                end_a["host_position_m"] = _point("host_position_m", end_a["host_position_m"])
                 end_a["host_position_m"][0] += offset
                 shifted = {**row, "end_a": end_a}
                 chord = validate.positive("chord_length_m", math.dist(*end_positions_m(shifted)))

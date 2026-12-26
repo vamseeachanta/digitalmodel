@@ -74,7 +74,7 @@ def test_workflow_rejects_band_unsupported_by_response_model(tmp_path, pinned_be
 @pytest.mark.parametrize(
     "reduced_velocity,damping_ratio,expected_amplitude",
     # At V_R = 6: exp(-0.15 Ks) with Ks = pi^2 x 1.5 x 0.01 = 0.14804.
-    [(6, 0.01, 0.9780), (5, 0.0, 0.75)],
+    [(6, 0.01, math.exp(-.15 * math.pi**2 * 1.5 * .01)), (5, 0.0, 0.75)],
 )
 def test_workflow_accepts_explicit_lock_in_band_and_integer_mode_count(
     tmp_path, pinned_beam_case, reduced_velocity, damping_ratio, expected_amplitude

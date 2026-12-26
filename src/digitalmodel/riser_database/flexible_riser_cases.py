@@ -109,8 +109,8 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
 def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
     value = line_type["Cd"][0]
     if isinstance(value, str):
-        return float(tables[value][0][1])
-    return float(value)
+        value = tables[value][0][1]
+    return validate.non_negative("Cd", _yaml12(value))
 
 
 _END_STIFFNESS = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
@@ -173,6 +173,8 @@ def extract_row(source_dir: str | Path, line_name: str, *,
                              f"{end_b[0]!r} as End B of {line_name!r}")
         if lower_b[0] != "Anchored":
             raise ValueError(f"End B of {lower_line_name!r} must be anchored")
+    elif end_b[0] != "Anchored":
+        raise ValueError("End B must be Anchored or on a supported 6D buoy")
     elif lower_line_name is not None:
         raise ValueError(f"End B of {line_name!r} is not on a 6D buoy: "
                          "lower_line_name applies to a line ending on a buoy only")
@@ -186,22 +188,26 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     for name in used:
         lt = _named(types, name)
         drag_d = lt.get("NormalDragLiftDiameter")
+        od = validate.positive("OD", _yaml12(lt["OD"]))
+        bore = validate.in_range("ID", _yaml12(lt["ID"]), 0, od, high_inclusive=False)
         line_types[name] = {
-            "outer_diameter_m": float(lt["OD"]),
-            "inner_diameter_m": float(lt["ID"]),
-            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
-            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
-            "torsional_stiffness_nm2": float(lt["GJ"]) * 1000.0,
+            "outer_diameter_m": od,
+            "inner_diameter_m": bore,
+            "mass_per_length_kg_m": validate.positive("MassPerUnitLength", _yaml12(lt["MassPerUnitLength"])) * 1000.0,
+            "axial_stiffness_n": validate.positive("EA", _yaml12(lt["EA"])) * 1000.0,
+            "bending_stiffness_nm2": validate.positive("EI", _yaml12(lt["EI"][0])) * 1000.0,
+            "torsional_stiffness_nm2": validate.non_negative("GJ", _yaml12(lt["GJ"])) * 1000.0,
             "minimum_bend_radius_m": (None if lt["MinRadius"][0] is None
-                                      else float(lt["MinRadius"][0])),
+                                      else validate.positive("MinRadius", _yaml12(lt["MinRadius"][0]))),
             "allowable_tension_n": (None if lt.get("AllowableTension") is None
-                                    else float(lt["AllowableTension"]) * 1000.0),
+                                    else validate.positive("AllowableTension", _yaml12(lt["AllowableTension"])) * 1000.0),
             "normal_drag_coefficient": _normal_cd(lt, tables),
-            "drag_diameter_m": float(drag_d) if drag_d is not None else float(lt["OD"]),
-            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "drag_diameter_m": validate.positive("NormalDragLiftDiameter", _yaml12(drag_d)) if drag_d is not None else od,
+            "normal_added_mass_coefficient": validate.non_negative("Ca", _yaml12(lt["Ca"][0])),
         }
     wave = env["WaveTrains"][0]
+    if wave.get("WaveType") != "Dean stream":
+        raise ValueError("extract_row reads Dean stream waves only")
     row = {
         "water_depth_m": float(env["WaterDepth"]),
         "line_types": line_types,
@@ -460,17 +466,24 @@ def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any
     ends = {c[0]: c for c in link[_LINK_CONNECTION]}
     if set(ends) != {"Anchored", lower["Name"]} or link["LinkType"] != "Tether":
         raise ValueError("extract_row reads a tether from Anchored to the lower line only")
+    if link.get("ReleaseStage") is not None:
+        raise ValueError("extract_row reads a tether with a blank ReleaseStage only")
     anchor, on_line = ends["Anchored"], ends[lower["Name"]]
-    if len(on_line) < 5 or on_line[4] not in ("End A", "End B") or on_line[1:3] != [0, 0]:
+    if (len(on_line) != 5 or on_line[4] not in ("End A", "End B")
+            or any(validate.finite("tether offset", _yaml12(v)) != 0 for v in on_line[1:3])):
         raise ValueError("extract_row reads a tether on the line axis from End A or End B only")
+    length = sum(validate.positive("line section length", _yaml12(s[1])) for s in lower[_SECTIONS])
     return {
         "link": link["Name"],
         "link_type": "tether",
-        "anchor_position_m": [float(v) for v in anchor[1:4]],
-        "line_arclength_m": float(on_line[3]),
+        "anchor_position_m": [validate.finite("anchor x", _yaml12(anchor[1])),
+                              validate.finite("anchor y", _yaml12(anchor[2])),
+                              validate.non_negative("anchor height", _yaml12(anchor[3]))],
+        "line_arclength_m": validate.in_range("tether arclength", _yaml12(on_line[3]), 0, length),
         "arclength_from": on_line[4],
-        "unstretched_length_m": float(link["UnstretchedLength"]),
-        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "unstretched_length_m": validate.positive("UnstretchedLength",
+                                                 _yaml12(link.get("UnstretchedLength"))),
+        "axial_stiffness_n": validate.positive("Stiffness", _yaml12(link.get("Stiffness"))) * 1000,
     }
 
 
@@ -767,7 +780,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                     "case_id": f"{row['id']}_{wave['name']}_x{_tag(offset)}",
                     "geometry": {"type": "flexible_riser", "configuration": row["configuration"],
                                  "host_type": row["host_type"], "end_a": end_a,
-                                 "end_b": dict(row["end_b"]), "end_b_support": row["end_b_support"],
+                                 "end_b": json.loads(json.dumps(row["end_b"])),
+                                 "end_b_support": row["end_b_support"],
                                  "sections": [dict(s) for s in row["sections"]],
                                  "total_length_m": sum(s["length_m"] for s in row["sections"]),
                                  **({"mid_water_arch": json.loads(json.dumps(row["mid_water_arch"]))}
@@ -805,6 +819,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                 "source_dir": row["source_dir"], "line_name": row["line_name"],
                                 "gaps": list(row["gaps"])},
                 })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate flexible riser case_id")
     return cases
 
 

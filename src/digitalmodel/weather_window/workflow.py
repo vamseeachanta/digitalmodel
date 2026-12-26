@@ -22,7 +22,7 @@ operation (and, if specified, ``workability_pct`` meets the required
 threshold). Window fit and both percentages use unrounded window durations.
 
 References: DNV-OS-H101 / DNV-ST-N001 (Marine Operations); DNV-RP-H103;
-Noble Denton 0027/ND; API RP 2MET.
+Noble Denton 0001/ND (general guidance), API RP 2MET.
 """
 
 from __future__ import annotations
@@ -158,7 +158,7 @@ def assess_weather_window(
 
     spans = window_spans(hs_timeseries, hs_limit, time_step_hours)
     windows = [span["duration_hours"] for span in spans]
-    # The persistence helper counts anything below the limit, including -99.
+    # Convert negative missing-data sentinels to gaps before persistence analysis.
     heights = np.asarray(hs_timeseries, dtype=float)
     persistence = analyse_persistence(
         np.where(heights < 0, np.nan, heights), hs_limit, time_step_hours
@@ -176,7 +176,7 @@ def assess_weather_window(
     status = "pass" if has_window and workability_ok else "fail"
 
     return {
-        "standard": "DNV-OS-H101 / Noble Denton 0027 (weather windows)",
+        "standard": "Persistence count (clause compliance not established)",
         "hs_limit_m": hs_limit,
         "required_duration_hours": required_duration_hours,
         "time_step_hours": time_step_hours,

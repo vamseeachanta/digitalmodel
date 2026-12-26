@@ -26,6 +26,9 @@ CHANGES = [{
         "raised TypeError; samples now pass the window_spans reading check "
         "(#6414) and a non-number raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Correct the background reference and preserve fractional window durations.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES, "docs/agent-pack.md")] + [
     "src/digitalmodel/orcaflex/weather_window.py",
@@ -243,14 +246,14 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>assess_forecast_window</code> converted each sample with <code>float()</code> before the <code>window_spans</code> reading check (#6414): True and "1.0" became calm hours, and None raised TypeError although the docstring promises ValueError. Samples now pass the reading check [S, T].</li>
 <li><b>F2, open.</b> <code>assess_weather_window</code> accepts a boolean <code>required_workability_pct</code> (True is read as 1 %) [S].</li>
-<li><b>F3, open.</b> The result carries the label "DNV-OS-H101 / Noble Denton 0027 (weather windows)" and the workflow docstring lists DNV-ST-N001, DNV-RP-H103 and API RP 2MET, but no clause of any of them is implemented or cited with a clause number; the screen is a persistence count [S].</li>
+<li><b>F3, corrected.</b> The result identifies a persistence count. Noble Denton 0001/ND is background guidance. Edition and clause applicability are not established [S].</li>
 <li><b>F4, open.</b> <code>om_tradeoff</code> calendar time task / p ignores persistence; for a task that cannot be split the window columns, not the cost, show whether it fits [S].</li>
-<li><b>F5, open.</b> <code>mean_window_hours</code>, <code>p10_window_hours</code> and <code>p90_window_hours</code> are the rounded values of the persistence helper; decisions use unrounded durations [S].</li>
+<li><b>F5, corrected.</b> Window statistics retain fractional hours. Three quarter-hour samples give a 0.75 h window [S].</li>
 <li><b>F6, open.</b> <code>router</code> writes its summary JSON to <code>results/weather_window</code> relative to the configuration folder or the working directory when none is given [S].</li>
 <li>NOT_EVALUATED: operational limit setting, alpha factors, forecast uncertainty, planned operation period and contingency time, wave period and direction limits in the persistence screen, and any code acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 is recommended to use the shared validator, as the other inputs do. F3 needs the clause references from the held editions before the label is kept in a result. A planned operation period with contingency, and the alpha factor applied inside the persistence screen, would bring the screen closer to the marine operations method; both need a cited source first.</p>
+<p>F2 is recommended to use the shared validator, as the other inputs do. A planned operation period with contingency, and the alpha factor applied inside the persistence screen, would bring the screen closer to the marine operations method; both need a cited source first.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -271,8 +274,7 @@ README = f"""# Weather window module report
 The [module report](index.html) reviews `{PACKAGE}`, works one synthetic
 3-hourly Hs series by hand (windows, calm hours, workability, window fit),
 the forecast path on the same series and a two-vessel O&M trade-off, and
-sweeps the Hs limit. It records one fixed defect (forecast samples converted
-by `float()` before the reading check) and five open findings.
+sweeps the Hs limit. The report records the findings and the revision history tracks corrections.
 
 Rebuild from the repository root:
 

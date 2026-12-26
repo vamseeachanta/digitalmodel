@@ -113,3 +113,23 @@ def test_cases_carry_the_tether_to_the_bridge(rows):
     assert cases[0]["geometry"]["lower_line"]["total_length_m"] == 104.0
     spec = to_modular_spec(cases[0])
     assert [link["name"] for link in spec["riser"]["links"]] == ['10" tether East']
+
+
+@pytest.mark.parametrize("field,value", [
+    ("ReleaseStage", 1), ("Stiffness", True), ("UnstretchedLength", 0),
+    ("arclength", -1), ("arclength", 105), ("arclength", float("nan")),
+])
+def test_lower_tether_domain(monkeypatch, field, value):
+    from digitalmodel.riser_database import flexible_riser_cases as riser
+
+    lower = {"Name": "lower", riser._SECTIONS: [["pipe", 9, 1], ["pipe", 95, 1]]}
+    on_line = ["lower", 0, 0, 55, "End B"]
+    link = {"Name": "link", "LinkType": "Tether", "UnstretchedLength": 2.2,
+            "Stiffness": 545000, riser._LINK_CONNECTION: [["Anchored", 0, 0, 4], on_line]}
+    if field == "arclength":
+        on_line[3] = value
+    else:
+        link[field] = value
+    monkeypatch.setattr(riser, "_include", lambda *_: {"Links": [link]})
+    with pytest.raises((ValueError, TypeError), match=field):
+        riser._lower_line_tether(SOURCE, lower)

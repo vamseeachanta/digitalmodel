@@ -80,6 +80,10 @@ def _row(rig: dict[str, Any]) -> dict[str, Any]:
     stacks = _value(rig, "bop_stacks")
     if not isinstance(stacks, list) or not stacks:
         raise ValueError("rig record has no bop_stacks value")
+    for stack in stacks:
+        count = stack.get("count")
+        if type(count) is not int or count <= 0:
+            raise ValueError("BOP stack count must be a positive integer")
     designed = _number(rig, "water_depth_designed_ft")
     outfitted = _number(rig, "water_depth_outfitted_ft")
     hookload = _number(rig, "hookload_short_tons")
@@ -91,7 +95,7 @@ def _row(rig: dict[str, Any]) -> dict[str, Any]:
         "water_depth_designed_m": designed * M_PER_FT,
         "water_depth_outfitted_m": outfitted * M_PER_FT,
         "bop_max_rating_psi": max(int(s["rating_psi"]) for s in stacks),
-        "bop_stack_count": sum(int(s["count"]) for s in stacks),
+        "bop_stack_count": sum(s["count"] for s in stacks),
         "hookload_short_tons": hookload,
         "hookload_mass_kg": hookload * KG_PER_SHORT_TON,
         "sources": {field: rig[field]["source_key"] for field in _FIELDS},

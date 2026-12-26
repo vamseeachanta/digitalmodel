@@ -1,0 +1,1 @@
+- Correct tensioner travel, coated lazy-wave sizing, VIV and weather statistics, and reject invalid pipelay, rope, drilling, jumper and flexible riser inputs.

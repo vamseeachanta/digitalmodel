@@ -132,29 +132,23 @@ def generate_range_graph(
     Returns:
         RangeGraphData with statistics at each position.
     """
-    n_pos = len(arc_lengths)
-    if time_histories.ndim == 1:
-        time_histories = time_histories.reshape(-1, 1)
-
-    means = []
-    maxs = []
-    mins = []
-    stds = []
-
-    for j in range(n_pos):
-        col = time_histories[:, j] if j < time_histories.shape[1] else np.zeros(time_histories.shape[0])
-        means.append(round(float(np.mean(col)), 4))
-        maxs.append(round(float(np.max(col)), 4))
-        mins.append(round(float(np.min(col)), 4))
-        stds.append(round(float(np.std(col, ddof=1)) if len(col) > 1 else 0.0, 4))
+    histories = np.asarray(time_histories, dtype=float)
+    if histories.ndim == 1:
+        histories = histories[:, None]
+    if (histories.ndim != 2 or not histories.size or np.ndim(arc_lengths) != 1
+            or histories.shape[1] != len(arc_lengths)):
+        raise ValueError("Expected one nonempty history per arc length")
+    if (np.ma.is_masked(time_histories) or not np.isfinite(histories).all()
+            or not np.isfinite(arc_lengths).all()):
+        raise ValueError("Arc lengths and time histories must be finite")
 
     return RangeGraphData(
         variable_name=variable_name,
-        arc_lengths=[round(float(a), 2) for a in arc_lengths],
-        mean_values=means,
-        max_values=maxs,
-        min_values=mins,
-        std_values=stds,
+        arc_lengths=list(arc_lengths),
+        mean_values=histories.mean(axis=0).tolist(),
+        max_values=histories.max(axis=0).tolist(),
+        min_values=histories.min(axis=0).tolist(),
+        std_values=histories.std(axis=0, ddof=int(len(histories) > 1)).tolist(),
     )
 
 
@@ -382,7 +376,7 @@ def process_multi_seed(
     Calculates MPME (Most Probable Maximum Extreme) and characteristic
     extreme values from seed maxima.
 
-    MPME = mean + 0.5772 * std * sqrt(6) / pi  (Gumbel mode)
+    MPME = mean - 0.5772 * std * sqrt(6) / pi  (Gumbel mode)
 
     Args:
         seed_maxima: Array of maximum values, one per seed.
@@ -412,9 +406,9 @@ def process_multi_seed(
 
     return MultiSeedSummary(
         n_seeds=n,
-        max_of_max=round(float(np.max(seed_maxima)), 4),
-        mean_of_max=round(mean_max, 4),
-        std_of_max=round(std_max, 4),
-        mpme=round(mpme, 4),
-        characteristic=round(characteristic, 4),
+        max_of_max=float(np.max(seed_maxima)),
+        mean_of_max=mean_max,
+        std_of_max=std_max,
+        mpme=mpme,
+        characteristic=characteristic,
     )

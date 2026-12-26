@@ -340,3 +340,24 @@ def test_package_level_synthetic_rope_helpers_are_exported():
         is ofx.SegmentMaterial.POLYESTER
     )
     assert ofx.CompressionFatigueSeverity.CRITICAL.value == "critical"
+
+
+@pytest.mark.parametrize("values", [("10", "NaN"), ("NaN", "10")])
+def test_nonfinite_range_before_maximum(tmp_path, values):
+    path = tmp_path / "history.csv"
+    path.write_text("mean_load_pct_mbl,dynamic_tension_range_pct_mbl,low_tension_event\n"
+                    + "".join(f"20,{value},no\n" for value in values))
+    with pytest.raises(ValueError, match="finite"):
+        LoadHistory.from_csv(path)
+
+
+@pytest.mark.parametrize("events", [True, 1.5])
+def test_event_count_requires_integer(events):
+    with pytest.raises(ValueError, match="integer"):
+        axial_compression_fatigue_check("polyester", events)
+
+
+@pytest.mark.parametrize("load,years", [(110, 20), (True, 20), (20, True), (20, float("inf"))])
+def test_creep_domain(load, years):
+    with pytest.raises((TypeError, ValueError), match="mean_load|service_years"):
+        creep_elongation("polyester", load, years)

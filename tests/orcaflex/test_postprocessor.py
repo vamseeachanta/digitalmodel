@@ -271,3 +271,25 @@ class TestMultiSeed:
         """Empty array should return default values."""
         result = process_multi_seed(np.array([]))
         assert result.n_seeds == 0
+
+
+@pytest.mark.parametrize("history", [[[100, np.nan], [110, 950]], [[100], [110]]])
+def test_incomplete_range_graph(history):
+    with pytest.raises(ValueError):
+        generate_range_graph([0, 10], np.array(history))
+
+
+def test_curvature_statistics_keep_small_values():
+    values = np.array([.000210, .000249])
+    graph = generate_range_graph([0], values)
+    seeds = process_multi_seed(values)
+    for peak, sd in [(graph.max_of_max, graph.std_values[0]),
+                     (seeds.max_of_max, seeds.std_of_max)]:
+        assert peak == values[1]
+        assert sd == pytest.approx(.000039 / math.sqrt(2))
+
+
+def test_gumbel_maximum_mode_documented_sign():
+    # NIST e-Handbook 1.3.6.6.16, maximum form.
+    assert "MPME = mean - 0.5772" in process_multi_seed.__doc__
+    assert process_multi_seed([80, 100, 120]).mpme == pytest.approx(90.9992)
