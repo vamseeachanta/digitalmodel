@@ -1,0 +1,1 @@
+- OC3-Hywind generator data: wave excitation (surge, heave and pitch at heading 0) from WAMIT `Spar.3` at the pinned r-test revision, checked against the long-wave Froude-Krylov heave force of the member geometry (#7307).

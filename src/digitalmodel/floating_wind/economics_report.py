@@ -20,10 +20,11 @@ References
 from __future__ import annotations
 
 import html
+import math
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.floating_wind.economics import LCOEResult, ProjectEconomics
+from digitalmodel.floating_wind.economics import LCOEResult, ProjectEconomics, compute_lcoe
 from digitalmodel.floating_wind.sweep import SweepRow
 from digitalmodel.reporting import (
     ReportBackbone,
@@ -229,6 +230,25 @@ td:nth-child(n+2){text-align:right}
 """
 
 
+def _check_result(econ: ProjectEconomics, result: LCOEResult) -> None:
+    """Refuse a result that ``compute_lcoe(econ)`` does not reproduce.
+
+    The sheet prints the inputs from ``econ`` and the costs from ``result``; a
+    result of another project would put its LCOE under this project's inputs.
+    """
+    expected = compute_lcoe(econ).model_dump()
+    given = result.model_dump()
+    off = sorted(
+        k for k, v in expected.items()
+        if not math.isclose(given[k], v, rel_tol=1e-9, abs_tol=1e-9)
+    )
+    if off:
+        raise ValueError(
+            f"result does not match compute_lcoe(econ) for project {econ.name!r}: "
+            f"fields {off} differ"
+        )
+
+
 def lcoe_data_sheet(
     econ: ProjectEconomics,
     result: LCOEResult,
@@ -237,7 +257,11 @@ def lcoe_data_sheet(
     title: str | None = None,
     mode: str = "full",
 ) -> list[str]:
-    """Render the LCOE/TOTEX data sheet to the backbone's section HTML list."""
+    """Render the LCOE/TOTEX data sheet to the backbone's section HTML list.
+
+    Raises ``ValueError`` when ``result`` is not ``compute_lcoe(econ)``.
+    """
+    _check_result(econ, result)
     data = LCOEDataSheetData(
         econ=econ,
         result=result,
