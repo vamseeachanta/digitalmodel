@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the diffraction mass-properties path (gyradii.py, mass_properties.py): code review, hand-calculated worked example and a beam sweep. With no LBP the pitch and yaw radii came from LOA but the provenance said length_bp; it now says loa. The OrcaWave body block raised KeyError for a record with a radius gap; it now raises ValueError naming the gap. An infinite beam or length gave an infinite radius and NaN was dropped silently; both now raise ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

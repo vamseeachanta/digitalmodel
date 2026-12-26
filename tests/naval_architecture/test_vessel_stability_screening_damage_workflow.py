@@ -27,10 +27,10 @@ BMT_42 = 400.0 / (12.0 * 4.2)
 KG_FLUID_DAMAGED = 4.8642276
 HEELS = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
 
-CITATION = {
-    "standard": "IMO MODU Code 2009 (Res. A.1023(26))",
-    "edition": "2009",
-    "clause": "3.6",
+CITATION = {  # illustrative thresholds, not MODU Code 2009 values (#6255)
+    "standard": "Project damage criteria (example)",
+    "edition": "job-specific",
+    "clause": "owner specification",
 }
 
 
@@ -193,7 +193,7 @@ def test_router_damage_criteria_rows_cited(tmp_path):
     # 2 cases x 5 thresholds
     assert len(rows) == 10
     assert all(row["status"] == "pass" for row in rows)
-    assert all("A.1023(26)" in row["citation"] for row in rows)
+    assert all("Project damage criteria" in row["citation"] for row in rows)
     assert {row["case"] for row in rows} == {"wing tank flooded", "ghs supplied case"}
     keys = {row["key"] for row in rows}
     assert keys == {
@@ -398,6 +398,51 @@ def test_router_free_surface_dims_for_floodwater(tmp_path):
     row = cfg["vessel_stability_screening"]["damage_case_results"][0]
     # FSC' = (410 + 524.8)/8610 -> KG'_f = 4.7642276 + 0.1085714 = 4.8727990
     assert row["kg_fluid_m"] == pytest.approx(4.7642276 + 934.8 / 8610.0, abs=1e-6)
+    assert row["status"] == "pass"
+
+
+def test_damage_example_not_attributed_to_modu_code_3_6():
+    """#6255: MODU Code 2009 3.6 is watertight integrity; its damage criteria
+    (3.4) are unit-type specific and are not these example values."""
+    from pathlib import Path
+
+    from digitalmodel.vessel_stability_screening import workflow as workflow_module
+
+    doc = workflow_module.__doc__
+    start = doc.index("      damage_cases:")
+    block = doc[start:doc.index("        cases:", start)]
+    assert "illustrative" in block.lower()
+    citation = block[block.index("citation:"):]
+    assert "A.1023(26)" not in citation and '"3.6"' not in citation
+    assert "A.1023(26)" not in CITATION["standard"]
+    pack = Path(workflow_module.__file__).parent / "docs" / "agent-pack.md"
+    pack_row = next(
+        line for line in pack.read_text(encoding="utf-8").splitlines()
+        if line.startswith("| Direct damage and survival |")
+    )
+    assert "edition 2009, 3.6" not in pack_row
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_router_damage_rejects_non_finite_threshold(tmp_path, value):
+    damage = _damage_section()
+    damage["criteria"]["min_gm_m"] = value
+    with pytest.raises(ValueError, match="finite"):
+        router(_cfg(tmp_path, damage_cases=damage))
+
+
+def test_router_damage_accepts_numpy_integer_threshold(tmp_path):
+    import numpy as np
+
+    damage = _damage_section()
+    damage["criteria"]["max_equilibrium_heel_deg"] = np.int32(15)
+    cfg = router(_cfg(tmp_path, damage_cases=damage))
+    by_key = {
+        (row["case"], row["key"]): row
+        for row in cfg["vessel_stability_screening"]["damage_criteria_results"]
+    }
+    row = by_key[("wing tank flooded", "damage_equilibrium_heel")]
+    assert row["required"] == pytest.approx(15.0)
     assert row["status"] == "pass"
 
 

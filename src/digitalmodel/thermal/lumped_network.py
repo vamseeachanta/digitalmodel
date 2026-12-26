@@ -8,7 +8,7 @@ in W/(m K), and convection coefficients in W/(m2 K).
 
 from dataclasses import dataclass
 from math import fsum, isfinite, log, log1p, nextafter, pi, sqrt, tanh
-from numbers import Integral
+from numbers import Integral, Real
 from typing import Literal, SupportsIndex
 
 
@@ -21,16 +21,36 @@ class ConvectionResult:
     h_w_m2k: float
     validity: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        _finite_result("nusselt", self.nusselt)
+        _finite_result("h_w_m2k", self.h_w_m2k)
+
+
+def _real(name: str, value: float) -> None:
+    """Refuse bool and text; NumPy integers and floats pass."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+
+
+def _finite_result(name: str, value: float) -> float:
+    """Refuse an overflowed result from finite inputs."""
+    if not isfinite(value):
+        raise ValueError(f"{name} is not finite for these inputs, got {value!r}")
+    return value
+
 
 def _positive(**values: float) -> None:
     """Check that each physical dimension or property is finite and positive."""
     for name, value in values.items():
+        _real(name, value)
         if not isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive, got {value!r}")
 
 
 def _resistances(values: tuple[float, ...]) -> None:
     """Require at least one finite, nonnegative passive resistance."""
+    for value in values:
+        _real("resistance", value)
     if not values or any(not isfinite(value) or value < 0 for value in values):
         raise ValueError("supply at least one resistance, all finite and nonnegative")
 
@@ -53,7 +73,10 @@ def parallel_resistance(*resistances: float) -> float:
 def plane_wall_resistance(thickness: float, conductivity: float, area: float) -> float:
     """Return L/(k A) for 1D conduction through a uniform wall (ch. 3)."""
     _positive(thickness=thickness, conductivity=conductivity, area=area)
-    return float(thickness) / (float(conductivity) * float(area))
+    conductance = float(conductivity) * float(area)
+    if conductance == 0:
+        raise ValueError("conductivity x area underflows to 0; result is not finite")
+    return _finite_result("plane wall resistance", float(thickness) / conductance)
 
 
 def cylinder_resistance(
@@ -61,6 +84,7 @@ def cylinder_resistance(
 ) -> float:
     """Return ln(r_o/r_i)/(2 pi k L) for radial shell conduction (ch. 3)."""
     _positive(inner_radius=inner_radius, conductivity=conductivity, length=length)
+    _real("outer_radius", outer_radius)
     if not isfinite(outer_radius) or outer_radius <= inner_radius:
         raise ValueError("outer_radius must be finite and greater than inner_radius")
     return log1p((outer_radius - inner_radius) / inner_radius) / (
@@ -113,6 +137,7 @@ def fin_array_resistance(
         or fin_count < 0
     ):
         raise ValueError("fin_count must be a nonnegative integer")
+    _real("exposed_base_area", exposed_base_area)
     if not isfinite(exposed_base_area) or exposed_base_area < 0:
         raise ValueError("exposed_base_area must be finite and nonnegative")
     effective_area = exposed_base_area
@@ -132,13 +157,17 @@ def node_temperature(ambient: float, heat_load: float, resistance: float) -> flo
     """
     _resistances((resistance,))
     for name, value in (("ambient", ambient), ("heat_load", heat_load)):
+        _real(name, value)
         if not isfinite(value):
             raise ValueError(f"{name} must be finite")
-    return float(ambient) + float(heat_load) * float(resistance)
+    return _finite_result(
+        "node temperature", float(ambient) + float(heat_load) * float(resistance)
+    )
 
 
 def _check(name: str, value: float, low: float, high: float | None = None) -> str:
     """Check a closed numerical range and retain the bounds and input for reporting."""
+    _real(name, value)
     limits = f"{name} >= {low:g}" if high is None else f"{low:g} <= {name} <= {high:g}"
     if not isfinite(value) or value < low or (high is not None and value > high):
         raise ValueError(f"{name}={value!r} outside validity range ({limits})")
@@ -227,6 +256,7 @@ def flat_plate_laminar(
     where the boundary-layer estimate delta99/L = 5/sqrt(Re_L) is at least 0.5.
     """
     _positive(conductivity=conductivity, length=length)
+    _real("Re", reynolds)
     if not 100 < reynolds <= 500_000:
         raise ValueError(f"Re={reynolds!r} outside validity range (100 < Re <= 500000)")
     checks = (f"Re={reynolds:g} (100 < Re <= 500000)", _check("Pr", prandtl, 0.6))

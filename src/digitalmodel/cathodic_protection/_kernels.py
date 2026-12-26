@@ -61,6 +61,11 @@ FLUSH_LENGTH_RATIO: Final = 4.0
 #: Typical Al-Zn-In alloy density [kg/m3]; not tabulated in B401.
 ANODE_DENSITY_ALZNI: Final = 2750.0
 
+#: Relative tolerance under which a quotient counts as an exact multiple.
+#: Binary rounding gives 2.1 / 0.7 = 3.0000000000000004; without this the
+#: ceiling adds an anode that the demand does not need (#7101).
+COUNT_RELATIVE_TOLERANCE: Final = 1e-12
+
 
 # ---------------------------------------------------------------------------
 # Validation helpers
@@ -220,6 +225,14 @@ def coating_breakdown_final(a: float, b: float, design_life_years: float) -> flo
 # ---------------------------------------------------------------------------
 
 
+def _ceil_count(quotient: float) -> int:
+    """``ceil(quotient)``, with a quotient within 1e-12 of an integer taken as it."""
+    nearest = round(quotient)
+    if math.isclose(quotient, nearest, rel_tol=COUNT_RELATIVE_TOLERANCE, abs_tol=0.0):
+        return int(nearest)
+    return math.ceil(quotient)
+
+
 def anode_current_output(delta_E: float, R_a: float) -> float:
     """Anode current output ``I_a = delta_E / R_a`` (B401 Sec. 7.8).
 
@@ -240,6 +253,9 @@ def anode_count(
 ) -> int:
     """Anodes needed by mass: ``ceil(M / m_a)`` (optionally rounded to even).
 
+    A quotient within ``COUNT_RELATIVE_TOLERANCE`` of an integer counts as
+    that integer, so an exact multiple adds no anode (#7101).
+
     Raises
     ------
     ValueError
@@ -248,7 +264,7 @@ def anode_count(
     """
     _require_non_negative("total_mass_kg", total_mass_kg)
     _require_positive("anode_net_mass_kg", anode_net_mass_kg)
-    n = math.ceil(total_mass_kg / anode_net_mass_kg)
+    n = _ceil_count(total_mass_kg / anode_net_mass_kg)
     if round_to_even and n % 2 != 0:
         n += 1
     return n
@@ -256,6 +272,9 @@ def anode_count(
 
 def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
     """Anodes needed by current: ``ceil(I_c / I_a)``.
+
+    A quotient within ``COUNT_RELATIVE_TOLERANCE`` of an integer counts as
+    that integer, so an exact multiple adds no anode (#7101).
 
     Raises
     ------
@@ -265,7 +284,7 @@ def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
     """
     _require_non_negative("current_demand_A", current_demand_A)
     _require_positive("anode_output_A", anode_output_A)
-    return math.ceil(current_demand_A / anode_output_A)
+    return _ceil_count(current_demand_A / anode_output_A)
 
 
 # ---------------------------------------------------------------------------
@@ -475,6 +494,7 @@ def equivalent_radius_from_mass(
 
 __all__ = [
     "ANODE_DENSITY_ALZNI",
+    "COUNT_RELATIVE_TOLERANCE",
     "HOURS_PER_YEAR",
     "MAX_BREAKDOWN_FACTOR",
     "PROXIMITY_FACTOR_CLOSE",

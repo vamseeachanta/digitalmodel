@@ -1,0 +1,1 @@
+- `FroyaTypeModel.speed` refuses a negative reference speed, a non-positive height and boolean, complex or text inputs with `ValueError`/`TypeError` instead of failing on a complex power (#7273).

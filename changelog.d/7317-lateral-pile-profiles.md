@@ -1,0 +1,1 @@
+- `run_lateral_pile_case` returns the head rotation and the displacement and bending-moment profiles at the solver nodes for every p-y method (#7317).

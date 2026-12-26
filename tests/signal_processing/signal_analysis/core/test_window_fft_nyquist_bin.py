@@ -4,7 +4,8 @@ An N-point real DFT has N//2 + 1 one-sided bins, 0..fs/2 inclusive for
 even N (NumPy reference, ``numpy.fft.rfftfreq``). The fs/2 bin has no
 negative-frequency twin, so it is scaled by 1/N, not 2/N: with a boxcar
 window a record x[n] = A*(-1)**n then reads magnitude A at fs/2. The
-default Hann window reads A*sum(w)/N there (A/2 for a periodic Hann).
+default Hann window reads A there too, because the spectrum is divided by
+the window's coherent gain sum(w)/N (#6003).
 """
 
 import numpy as np
@@ -73,17 +74,18 @@ def test_nan_sample_propagates_into_nyquist_row():
     assert np.isnan(spec["magnitude"].iloc[-1])
 
 
-def test_default_hann_window_reads_amplitude_times_window_mean_at_nyquist():
+def test_default_hann_window_reads_amplitude_at_nyquist():
     # Periodic Hann, N = 16: sum(w) = 8. At fs/2 the signs of 3*(-1)**n and
-    # the DFT kernel cancel, so |X| = 3*8 = 24: magnitude 24/16 = 1.5 and
-    # power 24**2/16 = 36. Boxcar (sum 16) gives 48/16 = 3 and 48**2/16 = 144.
+    # the DFT kernel cancel, so |X| = 3*8 = 24. Dividing by the coherent gain
+    # sum(w)/N = 0.5 gives magnitude 24/16/0.5 = 3 and power 24**2/16/0.25
+    # = 144, the same as boxcar (sum 16): 48/16 = 3 and 48**2/16 = 144.
     analyzer = SpectralAnalyzer(sampling_rate=8.0)
     record = 3.0 * (-1.0) ** np.arange(64)
     default = analyzer.window_averaged_fft(record, window_size=16, overlap=0.0)
     boxcar = analyzer.window_averaged_fft(
         record, window_size=16, overlap=0.0, window_function="boxcar"
     )
-    for spec, magnitude, power in ((default, 1.5, 36.0), (boxcar, 3.0, 144.0)):
+    for spec, magnitude, power in ((default, 3.0, 144.0), (boxcar, 3.0, 144.0)):
         row = spec.iloc[-1]
         assert row["frequency"] == pytest.approx(4.0)
         assert row["magnitude"] == pytest.approx(magnitude, rel=1e-12)

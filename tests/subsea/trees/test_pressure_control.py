@@ -7,6 +7,7 @@ import importlib
 import math
 from itertools import permutations
 
+import numpy as np
 import pytest
 
 
@@ -219,3 +220,103 @@ def test_critical_drop_preserves_representable_extreme_products(
     # Binary64 arithmetic tolerance, not an engineering acceptance limit;
     # zero absolute tolerance prevents a zero result passing a tiny-value test.
     assert actual == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+# Attached-fittings choking differential and FF estimate, issue #2003.
+# Fisher (2013), ch. 3: DPmax(LP) = (FLP/Fp)**2 * (P1 - FF*Pv), p. 3-5;
+# FF = 0.96 - 0.28*sqrt(Pv/Pc), p. 3-4. Synthetic factors, no equipment data.
+def test_fittings_drop_matches_hand_calculation():
+    """FLP=0.72, Fp=0.9: quotient 0.8, so 0.64*(100-0.9*10) = 58.24 psi."""
+    drop = core().liquid_critical_drop_with_fittings(100, 10, 0.72, 0.9, 0.9)
+    assert drop == pytest.approx(58.24, rel=1e-12)
+    # The same quotient gives the no-fittings result for FL=0.8 (p. 3-5).
+    assert drop == pytest.approx(core().liquid_critical_drop(100, 10, 0.8, 0.9), rel=1e-12)
+
+
+def test_fittings_drop_unity_factors_and_zero_vapor_pressure():
+    """FLP=Fp=1 gives P1-FF*Pv = 91 psi; Pv=0, FLP=0.5, Fp=1 gives 25 psi."""
+    assert core().liquid_critical_drop_with_fittings(100, 10, 1, 1, 0.9) == 91
+    assert core().liquid_critical_drop_with_fittings(100, 0, 0.5, 1, 0.9) == 25
+
+
+def test_fittings_drop_quotient_above_unity_is_kept():
+    """FLP=0.9, Fp=0.6: quotient 1.5, 2.25*(100-0.9*10) = 204.75 psi."""
+    assert core().liquid_critical_drop_with_fittings(100, 10, 0.9, 0.6, 0.9) == pytest.approx(
+        204.75, rel=1e-12)
+
+
+@pytest.mark.parametrize("args, error", [
+    ((100, 100, 0.8, 0.9, 0.9), ValueError),  # Pv equal to P1
+    ((0, 0, 0.8, 0.9, 0.9), ValueError),
+    ((100, -1, 0.8, 0.9, 0.9), ValueError),
+    ((100, 10, 0, 0.9, 0.9), ValueError),
+    ((100, 10, 1.01, 0.9, 0.9), ValueError),
+    ((100, 10, 0.8, 0, 0.9), ValueError),
+    ((100, 10, 0.8, 1.01, 0.9), ValueError),
+    ((100, 10, 0.8, 0.9, 0), ValueError),
+    ((float("nan"), 10, 0.8, 0.9, 0.9), ValueError),
+    ((100, 10, 0.8, float("inf"), 0.9), ValueError),
+    ((True, 10, 0.8, 0.9, 0.9), TypeError),
+    ((100, None, 0.8, 0.9, 0.9), TypeError),
+    ((100, 10, 0.8 + 0j, 0.9, 0.9), TypeError),
+    ((100, 10, 0.8, "0.9", 0.9), TypeError),
+    ((100, 10, 0.8, 0.9, np.bool_(True)), TypeError),
+    ((np.ma.masked, 10, 0.8, 0.9, 0.9), TypeError),
+    ((100, 10, 0.8, np.timedelta64(1, "s"), 0.9), TypeError),
+])
+def test_fittings_drop_refuses_bad_inputs(args, error):
+    with pytest.raises(error):
+        core().liquid_critical_drop_with_fittings(*args)
+
+
+def test_fittings_drop_accepts_numpy_scalars():
+    drop = core().liquid_critical_drop_with_fittings(
+        np.int32(100), np.int32(0), np.float32(0.5), np.int64(1), np.float64(0.9))
+    assert drop == 25
+
+
+@pytest.mark.parametrize("vapor, critical, expected", [
+    (0, 3200, 0.96),           # Pv=0: 0.96
+    (800, 3200, 0.82),         # sqrt(0.25)=0.5: 0.96-0.14
+    (128, 3200, 0.904),        # sqrt(0.04)=0.2: 0.96-0.056
+    (3200, 3200, 0.68),        # Pv=Pc: 0.96-0.28
+    (0.1 + 0.2, 0.3, 0.68),    # Pv one rounding step above Pc counts as Pv=Pc
+    (np.int32(800), np.int32(3200), 0.82),
+])
+def test_critical_pressure_ratio_hand_values(vapor, critical, expected):
+    assert core().liquid_critical_pressure_ratio(vapor, critical) == pytest.approx(
+        expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("args, error", [
+    ((3300, 3200), ValueError),   # Pv above Pc
+    ((-1, 3200), ValueError),
+    ((0, 0), ValueError),
+    ((float("nan"), 3200), ValueError),
+    ((0, float("inf")), ValueError),
+    ((True, 3200), TypeError),
+    ((0, None), TypeError),
+    ((1j, 3200), TypeError),
+    ((0, "3200"), TypeError),
+    ((np.ma.masked, 3200), TypeError),
+    ((0, np.datetime64("2026-01-01")), TypeError),
+])
+def test_critical_pressure_ratio_refuses_bad_inputs(args, error):
+    with pytest.raises(error):
+        core().liquid_critical_pressure_ratio(*args)
+
+
+def test_estimated_ratio_feeds_fittings_drop():
+    """Pv=800, Pc=3200 gives FF=0.82; P1=1000, FLP/Fp=0.8: 0.64*344 = 220.16 psi."""
+    ratio = core().liquid_critical_pressure_ratio(800, 3200)
+    drop = core().liquid_critical_drop_with_fittings(1000, 800, 0.72, 0.9, ratio)
+    assert drop == pytest.approx(220.16, rel=1e-12)
+
+
+def test_fittings_factors_built_to_unity_count_as_unity():
+    """0.33+0.56+0.11 is one rounding step above 1; it counts as 1 (91 psi)."""
+    unity = 0.33 + 0.56 + 0.11
+    assert unity > 1
+    assert core().liquid_critical_drop_with_fittings(100, 10, unity, unity, 0.9) == 91
+    with pytest.raises(ValueError):
+        core().liquid_critical_drop_with_fittings(100, 10, 1 + 1e-6, 1, 0.9)

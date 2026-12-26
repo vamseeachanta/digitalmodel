@@ -1,0 +1,27 @@
+{
+  "artifacts": {
+    "README.md": "bc0c9c0c3cb8ae5be73f03250b5ee9c9bdffc47b522333f0a855094fba648622",
+    "changes.json": "9a471426caaed20fa69bcab3d0e9f01e7bd7044352ed4e9c24847a4202915449",
+    "index.html": "50818133d650e8eb17e37b8f85d2ec110c2a4cda9a76ce0ba292023eb16c2bc5",
+    "results.json": "9a21656a39eb6a827d620dfdbf6819a4a3a31f88c9dd6f4546ec3b6b31b13dae"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_rao_tabulation_module_report.py",
+  "generator_sha256": "9d928661bd2171502bd183a12ade7dccc95771be22d43f2869228dadd0323ff9",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "99c38bcff69f26bfd14245033500eebc3655d697",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/hydrodynamics/interpolator.py": "0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa",
+    "src/digitalmodel/hydrodynamics/rao_tabulation/__init__.py": "84173a261ca763c837aa1b469fbffc2841abf2c502ef3c87832c620835317823",
+    "src/digitalmodel/hydrodynamics/rao_tabulation/reliability.py": "30c2c859a7a1e4cd62ae005eabffb44f15d86e8df8989b1cbdd2da1f12c9a5a2",
+    "src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py": "eb98daab5b5ee001332ff91f1d48483127c07e9be70f8e7a98ee9e8b6e592f50",
+    "tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py": "3761a09081beb8210d1a5521ef1d24b4163e2ac62788603167f522311d1a5f44",
+    "tests/hydrodynamics/rao_tabulation/test_reliability.py": "9fed7fef271d8f546e53161ec58a2382be9b1ce489b2508b04b6d3923d568fb0",
+    "tests/hydrodynamics/test_rao_tabulation_workflow.py": "769cad4f224703b47c6ec34b27c1234741e54bdfb60027950e6cd4e0ea9a6b60",
+    "tests/reporting/test_rao_tabulation_module_report.py": "e4b20331e6e51fb15d7d01f8d18b9b08221658406aea109e812aa22c2e517910"
+  }
+}

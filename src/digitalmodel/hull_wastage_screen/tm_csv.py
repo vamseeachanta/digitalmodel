@@ -45,8 +45,10 @@ def read_elements_csv(path, family, *, base_dir=None):
                 raise ValueError(f"CSV row {line} field columns: row width differs from header")
             item = dict(zip(header, row))
             key = item["id"]
-            if not key.strip() or key in seen:
-                raise ValueError(f"CSV row {line} field id: nonempty unique identifier required")
+            # F6 (#7120): surrounding whitespace would make "plate" and " plate" two elements.
+            if not key.strip() or key != key.strip() or key in seen:
+                raise ValueError(f"CSV row {line} field id: nonempty unique identifier "
+                                 "without surrounding whitespace required")
             seen.add(key)
             for field in header:
                 if field != "id":
