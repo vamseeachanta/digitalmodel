@@ -1,11 +1,12 @@
 # Asset integrity assessment module analysis
 
-[index.html](index.html) inventories `fe_crack_growth` in
-`src/digitalmodel/asset_integrity/assessment` (exact Paris-law integration of a
-supplied piecewise-linear ΔK(a) table, with threshold arrest), works a synthetic
-history against hand calculations and records open finding F1. The fitness-for-
-service modules of the package are outside this revision. Material data and code
-acceptance are `NOT_EVALUATED`.
+[index.html](index.html) inventories `fe_crack_growth` (exact Paris-law integration of a
+supplied piecewise-linear ΔK(a) table, with threshold arrest) and
+`level1_screener` (Level 1 minimum measured thickness against the B31.8, B31.4
+or ASME VIII Div 1 minimum) in `src/digitalmodel/asset_integrity/assessment`. It
+works synthetic inputs against hand calculations and records findings F1 and F2.
+The other fifteen modules of the package are outside this revision. Material data
+and code acceptance are `NOT_EVALUATED`.
 
 ## Rebuild
 
