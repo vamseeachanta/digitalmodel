@@ -517,6 +517,10 @@
   "laminar_friction_factor": 0.064,
   "line_sizing": {
     "bare_string_schedule_refused": true,
+    "f13_refusals": {
+      "long_line": "ValueError: pressure_drop_pa overflowed a float (inf); check flow, length, K, elevation, density, viscosity and C",
+      "tiny_flow": "ValueError: pressure_drop_pa overflowed a float (nan); check flow, length, K, elevation, density, viscosity and C"
+    },
     "gas_isothermal": {
       "friction_factor": 0.01638495387177,
       "method": "isothermal",
