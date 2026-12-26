@@ -40607,7 +40607,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 384
+  line: 774
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -50575,14 +50575,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 737
+  line: 1235
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1112
+  line: 1825
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51100,14 +51100,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_wind_force_t
-  line: 178
+  line: 176
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_current_force_t
-  line: 197
+  line: 195
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -59997,35 +59997,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 384
+  line: 774
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 737
+  line: 1235
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_n
-  line: 1049
+  line: 1730
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_at_immersion_n
-  line: 1089
+  line: 1796
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1112
+  line: 1825
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -61838,14 +61838,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_wind_force_t
-  line: 178
+  line: 176
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_current_force_t
-  line: 197
+  line: 195
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62475,35 +62475,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _water_depth
-  line: 137
+  line: 165
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy
-  line: 612
+  line: 1047
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy_phase
-  line: 620
+  line: 1055
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: airy_surface_elevation
-  line: 625
+  line: 1060
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_wave_kinematics
-  line: 647
+  line: 1145
   families:
   - linear-wave-kinematics
   disposition: needs_review

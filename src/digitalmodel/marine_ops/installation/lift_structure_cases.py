@@ -752,6 +752,25 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     }
 
 
+def _hydro_axes(buoy: dict[str, Any], key: str, *, default: Any = ...,
+                nonnegative: bool = False) -> list:
+    """Read one local vector. Only reference mass and Cm allow per-axis defaults."""
+    values = buoy.get(key, [default] * 3) if default is not ... else buoy[key]
+    name = f"{buoy['Name']} {key}"
+    if not isinstance(values, list) or len(values) != 3:
+        raise ValueError(f"{name} must hold three values")
+    check = validate.non_negative if nonnegative else validate.finite
+    result = []
+    for value in values:
+        if value is None:
+            if key not in ("HydrodynamicMass", "FluidAccelerationForceCoefficient"):
+                raise ValueError(f"{name} does not support '~'")
+            result.append(None)
+        else:
+            result.append(check(name, _yaml_number(value)))
+    return result
+
+
 def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                                   parent_depth_m: float | None = None,
                                   surface_elevation_m: Callable[[float, float], float] | None = None,
@@ -852,7 +871,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         raise ValueError("assembly_lumped_hydrodynamics reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
-    if parent_name not in {b["Name"] for b in buoys}:
+    names = [b["Name"] for b in buoys]
+    if len(set(names)) != len(names):
+        raise ValueError("buoy names must be unique")
+    if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
     if parent_depth_m is not None and (
             isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
@@ -869,10 +891,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         raise ValueError("nested child buoys are not read")
     parent = _named(buoys, parent_name)
     if parent_depth_m is not None and any(
-            a != 0.0 for a in _floats(parent.get("InitialAttitude", [0.0, 0.0, 0.0]))):
+            a != 0.0 for a in _hydro_axes(parent, "InitialAttitude", default=0.0)):
         raise ValueError("parent_depth_m needs the parent buoy at attitude (0, 0, 0)")
     parts = [parent, *children]
-    rho = float(env["Density"]) * 1000.0
+    rho = validate.positive("Density", _yaml_number(env["Density"])) * 1000.0
     wet_by_part: dict[str, float] | None = None if parent_depth_m is None else {}
     eta_by_part: dict[str, float] | None = None if surface_elevation_m is None else {}
     added = [[0.0] * 3 for _ in range(3)]
@@ -889,37 +911,34 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             raise ValueError(f"buoy type {b['BuoyType']!r} is not supported")
         if b.get("LumpedBuoyAddedMassMethod", "Diagonal values") != "Diagonal values":
             raise ValueError(f"lumped part {b['Name']!r}: only the diagonal values method is read")
-        attitude = _floats(b.get("InitialAttitude", [0.0, 0.0, 0.0]))
+        attitude = _hydro_axes(b, "InitialAttitude", default=0.0)
         is_turned = any(a != 0.0 for a in attitude)
-        displaced = float(b["Volume"]) * rho
+        displaced = validate.non_negative("Volume", _yaml_number(b["Volume"])) * rho
         local = [[0.0] * 3 for _ in range(3)]
         local_drag = [[0.0] * 3 for _ in range(3)]
         local_moment_drag = [[0.0] * 3 for _ in range(3)]
         local_cm = [[0.0] * 3 for _ in range(3)]
         local_rot = [[0.0] * 3 for _ in range(3)]
-        inertia_ref = b.get("HydrodynamicInertia", [0.0, 0.0, 0.0])
-        inertia_ca = b.get("AddedInertiaCoefficient", [0.0, 0.0, 0.0])
-        cm_values = b.get("FluidAccelerationForceCoefficient", [None, None, None])
-        moment_area = b.get("DragAreaMoment", [0.0, 0.0, 0.0])
-        moment_cd = b.get("DragMomentCoefficient", [0.0, 0.0, 0.0])
+        masses = _hydro_axes(b, "HydrodynamicMass", nonnegative=True)
+        coefficients = _hydro_axes(b, "AddedMassCoefficient")
+        drag_cd = _hydro_axes(b, "DragForceCoefficient")
+        drag_area = _hydro_axes(b, "DragArea", nonnegative=True)
+        inertia_ref = _hydro_axes(b, "HydrodynamicInertia", default=0.0, nonnegative=True)
+        inertia_ca = _hydro_axes(b, "AddedInertiaCoefficient", default=0.0)
+        cm_values = _hydro_axes(b, "FluidAccelerationForceCoefficient", default=None)
+        moment_area = _hydro_axes(b, "DragAreaMoment", default=0.0, nonnegative=True)
+        moment_cd = _hydro_axes(b, "DragMomentCoefficient", default=0.0)
         for axis in range(3):
-            reference = b["HydrodynamicMass"][axis]
-            mass = displaced if reference is None else float(reference) * 1000.0
-            ca = float(b["AddedMassCoefficient"][axis])
+            reference = masses[axis]
+            mass = displaced if reference is None else reference * 1000.0
+            ca = coefficients[axis]
             local[axis][axis] = ca * mass
             # Cm '~' means 1 + Ca (6d-buoys-lumped-properties.md, diagonal values).
-            cm = 1.0 + ca if cm_values[axis] is None else float(cm_values[axis])
+            cm = 1.0 + ca if cm_values[axis] is None else cm_values[axis]
             local_cm[axis][axis] = cm * mass
-            local_drag[axis][axis] = (float(b["DragForceCoefficient"][axis])
-                                      * float(b["DragArea"][axis]))
-            local_moment_drag[axis][axis] = float(moment_cd[axis]) * float(moment_area[axis])
-            # Rotational: reference hydrodynamic inertia (te.m2) x added inertia
-            # coefficient; '~' is defined for the translational mass only.
-            if inertia_ref[axis] is None or inertia_ca[axis] is None:
-                raise ValueError(f"lumped part {b['Name']!r}: HydrodynamicInertia and "
-                                 "AddedInertiaCoefficient must be numbers ('~' is not read)")
-            local_rot[axis][axis] = (float(inertia_ca[axis]) * float(inertia_ref[axis])
-                                     * 1000.0)
+            local_drag[axis][axis] = drag_cd[axis] * drag_area[axis]
+            local_moment_drag[axis][axis] = moment_cd[axis] * moment_area[axis]
+            local_rot[axis][axis] = inertia_ca[axis] * inertia_ref[axis] * 1000.0
         if is_turned and b is not parent:  # the parent axes are the parent buoy's own
             rotation = _axis_rotation(attitude)
             part_added = _turned_tensor(rotation, local)
@@ -931,10 +950,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added, part_drag, part_cm = local, local_drag, local_cm
             part_rot = local_rot
             part_moment_drag = local_moment_drag
+        height = validate.non_negative("Height", _yaml_number(b["Height"]))
         wet = 1.0
-        own_centre = _floats(b["CentreOfVolume"])
+        own_centre = _hydro_axes(b, "CentreOfVolume")
         centre = own_centre if b is parent else _turned_offset(
-            _floats(b["InitialPosition"]), attitude, own_centre)
+            _hydro_axes(b, "InitialPosition"), attitude, own_centre)
         if wet_by_part is not None:
             eta = 0.0
             if surface_elevation_m is not None:
@@ -943,12 +963,12 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                     raise ValueError(f"surface_elevation_m at {b['Name']!r} must return a finite "
                                      f"number, got {eta!r}")
                 eta_by_part[b["Name"]] = float(eta)
-            wet = lumped_proportion_wet({"id": b["Name"], "height_m": float(b["Height"])},
+            wet = lumped_proportion_wet({"id": b["Name"], "height_m": height},
                                         float(parent_depth_m) - centre[2] + float(eta))
             wet_by_part[b["Name"]] = wet
         # Centre of wetted volume: (1 - PW) h/2 below the centre of volume.
         load_point = [centre[0], centre[1],
-                      centre[2] - (1.0 - wet) * float(b["Height"]) / 2.0]
+                      centre[2] - (1.0 - wet) * height / 2.0]
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
                            "load_point_m": load_point,
                            "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag],
@@ -965,7 +985,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                 added[i][j] += wet * part_added[i][j]
                 rotational[i][j] += wet * part_rot[i][j]
                 cd_area[i][j] += wet * part_drag[i][j]
-        area = float(b["LumpedBuoySlamArea"])
+        area = validate.non_negative("LumpedBuoySlamArea", _yaml_number(b["LumpedBuoySlamArea"]))
         if is_turned:
             turned.append(b["Name"])
             if area != 0.0:
@@ -974,8 +994,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
             raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
         slam_area += area
-        slam_entry += float(entry) * area
-        slam_exit += float(exit_) * area
+        slam_entry += _finite_number(entry, "LumpedBuoySlamForceDataEntry") * area
+        slam_exit += _finite_number(exit_, "LumpedBuoySlamForceDataExit") * area
         lumped += 1
     not_established = [
         "partial submergence: the proportion wet scaling of each part is not applied "
