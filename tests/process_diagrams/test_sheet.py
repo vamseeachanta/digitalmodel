@@ -257,3 +257,8 @@ def test_valve_rejects_options_that_would_draw_the_wrong_symbol(sheet, option):
     with pytest.raises((TypeError, ValueError)):
         sheet.add_control_valve(0, -10, "FV-101", **option)
     assert sheet.lint() == []
+
+
+def test_blank_valve_action_is_missing(sheet):
+    sheet.add_control_valve(10, 20, "FV-101", fail="  ")
+    assert sheet.lint() == ["control valve FV-101 has no fail action annotated"]

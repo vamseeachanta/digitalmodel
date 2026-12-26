@@ -84,7 +84,7 @@ class Sheet:
         parsed = parse_tag(tag)
         valve = control_valve(cx, cy, fail=fail, **kwargs)
         self._tags.append(parsed)
-        if not fail:
+        if not fail or not fail.strip():
             self._valves_without_fail.append(parsed.raw)
         return self.add(valve)
 
