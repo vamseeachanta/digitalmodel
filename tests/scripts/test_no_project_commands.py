@@ -2,9 +2,11 @@
 
 assetutilities (the v0.2.1 git tag and PyPI 0.1.0 alike) depends on ``wkhtmltopdf>=0.2``.
 PyPI lists two wkhtmltopdf releases, 0.1 and 0.2, and yanked both for "Known security
-vulnerability". Only 0.2 meets the requirement, so a fresh ``--no-project`` resolve fails
-unless the command pins ``wkhtmltopdf==0.2`` exactly: an exact pin may select a yanked
-release (PEP 592), but that does not make it safe. The locked project environment is not
+vulnerability". Only 0.2 meets the requirement, and uv skips a yanked release unless it is
+pinned exactly. Without ``wkhtmltopdf==0.2``, a command that takes assetutilities from the
+git tag (or from ``--with .``) finds no solution, and a ``--no-sources`` command without the
+tag falls back to PyPI assetutilities 0.0.8, which lacks ``common.path_resolver`` and
+``units``. An exact pin may select a yanked release (PEP 592), but that does not make it safe. The locked project environment is not
 affected, since uv.lock already holds 0.2.
 
 Commands are read as shell tokens with comments removed, so a pin inside a trailing
