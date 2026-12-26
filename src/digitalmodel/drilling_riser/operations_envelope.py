@@ -66,6 +66,22 @@ class JointType:
     youngs_modulus_pa: float = 207.0e9
     steel_density_kg_m3: float = 7850.0
 
+    def __post_init__(self) -> None:
+        # F44 (#7102): every property is checked; a wall of half the diameter or more
+        # would give a zero or negative bore that the tension budget and beam model use.
+        try:
+            for name in ("outer_diameter_m", "wall_thickness_m", "dry_mass_kg_m",
+                         "drag_diameter_m", "smys_pa", "youngs_modulus_pa",
+                         "steel_density_kg_m3"):
+                _v.positive(name, getattr(self, name))
+            for name in ("drag_coefficient", "foam_lift_fraction", "auxiliary_bore_area_m2"):
+                _v.non_negative(name, getattr(self, name))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        if 2.0 * self.wall_thickness_m >= self.outer_diameter_m:
+            raise ValueError(f"wall_thickness_m {self.wall_thickness_m!r} must be less than half "
+                             f"of outer_diameter_m {self.outer_diameter_m!r}")
+
     @property
     def inner_diameter_m(self) -> float:
         return self.outer_diameter_m - 2.0 * self.wall_thickness_m
@@ -151,6 +167,12 @@ class CurrentProfileShape:
     def __post_init__(self) -> None:
         if len(self.depths_m) != len(self.ratios) or len(self.depths_m) < 2:
             raise ValueError("depths_m and ratios must have the same length (>= 2)")
+        # F45 (#7102): a NaN depth passed the ``b <= a`` test and gave NaN ratios.
+        try:
+            _v.finite_values("depths_m", list(self.depths_m))
+            _v.finite_values("ratios", list(self.ratios))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
         if any(b <= a for a, b in zip(self.depths_m, self.depths_m[1:])):
             raise ValueError("depths_m must increase")
 
