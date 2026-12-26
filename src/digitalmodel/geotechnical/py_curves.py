@@ -21,7 +21,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from dataclasses import dataclass
 import math
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from digitalmodel.geotechnical.database_schema import Quantity
 
@@ -29,6 +29,10 @@ from digitalmodel.geotechnical.database_schema import Quantity
 def _number(value: float, name: str, *, positive: bool = False) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:  # an int too large for a float (F32)
+        raise ValueError(f"{name} must be a finite number") from error
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
         raise ValueError(f"{name} must be finite and {bound}")
@@ -38,6 +42,10 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 def _signed(value: float, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:  # an int too large for a float (F32)
+        raise ValueError(f"{name} must be finite") from error
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")
     return float(value)
@@ -186,6 +194,8 @@ def soft_clay_py(
     d = _number(diameter_m, "diameter_m", positive=True)
     if not isinstance(cyclic, bool):
         raise ValueError("cyclic must be a boolean")
+    if degradation is not None and not isinstance(degradation, CyclicDegradation):
+        raise ValueError("degradation must be a CyclicDegradation or None")
     stress = _number(soil.effective_unit_weight_kn_m3 * z if effective_stress_kpa is None
                      else effective_stress_kpa, "effective_stress_kpa")
     if z == 0 and stress != 0:
@@ -235,6 +245,10 @@ def _axial_scaled_curve(
     x: Sequence[float], p: Sequence[float], symmetric: bool,
     degradation: CyclicDegradation | None,
 ) -> Curve:
+    # F31: a falsy non-None value (0, False) was silently ignored, and any other
+    # non-CyclicDegradation raised AttributeError.
+    if degradation is not None and not isinstance(degradation, CyclicDegradation):
+        raise ValueError("degradation must be a CyclicDegradation or None")
     strength = degradation.strength_factor if degradation else 1.0
     stiffness = degradation.stiffness_factor if degradation else 1.0
     return Curve(tuple(v * strength / stiffness for v in x),
@@ -311,7 +325,10 @@ def clay_tz_kraft(
     slip = _number(residual_slip_m, "residual_slip_m", positive=True)
     if radius <= 1 or fitting >= 1 or residual > 1:
         raise ValueError("require R>1, 0<=Rf<1, and 0<=residual_ratio<=1")
-    ratios = tuple(load_ratios)
+    try:
+        ratios = tuple(load_ratios)
+    except TypeError as error:  # F33: a number or None raised TypeError
+        raise ValueError("load_ratios must be a sequence from zero to unity") from error
     if len(ratios) < 2 or ratios[0] != 0 or ratios[-1] != 1:
         raise ValueError("load_ratios must run from zero to unity")
     for ratio in ratios:
@@ -401,6 +418,14 @@ class CurveFamily:
         return tuple(curve.resistances for curve in self.curves)
 
 
+def _sequence(value: Any, name: str) -> tuple:
+    """Return the items of an iterable argument, refusing a non-iterable one."""
+    try:
+        return tuple(value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be a sequence") from error
+
+
 def assemble_py_family(
     *, layers: Sequence[ClayLayer], depths_m: Sequence[float], diameter_m: float,
     displacements_m: Sequence[float], cyclic: bool = False,
@@ -413,8 +438,13 @@ def assemble_py_family(
     integrated overburden and average effective unit weight for zr. Layered
     wedge mechanisms, group effects and monopile calibration are NOT_EVALUATED.
     """
-    layers = tuple(layers)
-    depths = tuple(depths_m)
+    # F34: a non-sequence argument raised TypeError and a non-ClayLayer item
+    # raised AttributeError; both are input errors like the other checks.
+    layers = _sequence(layers, "layers")
+    depths = _sequence(depths_m, "depths_m")
+    grid = _sequence(displacements_m, "displacements_m")
+    if not all(isinstance(layer, ClayLayer) for layer in layers):
+        raise ValueError("layers must hold ClayLayer items")
     if not layers or layers[0].top_m != 0:
         raise ValueError("profile must start at mudline")
     if any(a.bottom_m != b.top_m for a, b in zip(layers, layers[1:])):
@@ -427,7 +457,6 @@ def assemble_py_family(
         raise ValueError("depths must increase inside the profile")
     tops = tuple(layer.top_m for layer in layers)
     curves, indices, provenance = [], [], []
-    grid = tuple(displacements_m)
     for depth in depths:
         index = bisect_right(tops, depth) - 1
         layer = layers[index]
@@ -453,6 +482,20 @@ class LateralPileResult:
     residual_kn: float
     force_balance_kn: float
     moment_balance_kn_m: float
+    base_shear_kn: float = 0.0
+    base_moment_kn_m: float = 0.0
+    distributed_moment_kn_m_per_m: tuple[float, ...] = ()
+
+
+def _initial_slope(spring: Any) -> float:
+    """Origin slope of a backbone spring (Curve or any deformations/resistances pair)."""
+    xs = getattr(spring, "deformations", None) or spring.displacements_m
+    return spring.resistances[1] / xs[1]
+
+
+def _secant(spring: Any, value: float, scale: float = 1.0) -> float:
+    return (scale * spring.resistance_at(value) / value if value
+            else scale * _initial_slope(spring))
 
 
 def _band_solve(diagonal: Sequence[float], first: Sequence[float],
@@ -488,6 +531,10 @@ def solve_lateral_pile(
     *, depths_m: Sequence[float], ei_kn_m2: float, curves: Sequence[Curve],
     head_shear_kn: float, displacement_tolerance_m: float, force_tolerance_kn: float,
     max_iterations: int, relaxation: float, head_moment_kn_m: float = 0,
+    moment_springs: Sequence[Any] | None = None,
+    moment_scales_with_reaction: bool = False,
+    base_shear_spring: Any | None = None,
+    base_moment_spring: Any | None = None,
 ) -> LateralPileResult:
     """Solve a free-head, free-toe Euler beam with lateral backbone springs.
 
@@ -504,6 +551,22 @@ def solve_lateral_pile(
     unloading, hysteresis, axial coupling and design acceptance are unsupported.
     Displacement increments, nodal residuals and total force balance must
     satisfy their limits; moment balance uses force_tolerance_kn times length.
+
+    Optional rotational and base terms (PISA, #7317), each a backbone with
+    ``resistance_at`` and ``resistances``/``deformations``:
+
+    - ``moment_springs``: one distributed moment spring m(theta) in kN*m/m per
+      element, evaluated at the element rotation theta_i = (y[i+1] - y[i])/h
+      and integrated over the element length h (energy h/2 * k_m * theta_i**2).
+      With ``moment_scales_with_reaction`` each spring is multiplied by the
+      mean |p| of the element's two nodes from the previous iterate, as the
+      General Dunkirk Sand Model normalises m by |p| D.
+    - ``base_shear_spring``: H_b(y_toe) in kN at the toe node.
+    - ``base_moment_spring``: M_b(theta_toe) in kN*m at the toe rotation
+      (y[n-1] - y[n-2])/h.
+
+    All three keep the system pentadiagonal. Force balance adds H_b; moment
+    balance about the mudline adds h * sum(m_i), L * H_b and M_b.
     """
     depths, curves = tuple(depths_m), tuple(curves)
     n = len(depths)
@@ -529,6 +592,11 @@ def solve_lateral_pile(
         raise ValueError("solver requires symmetric lateral curves in kN/m")
     if sum(c.resistances[1] > 0 for c in curves) < 2:
         raise ValueError("foundation requires positive initial support at two depths")
+    moment_springs = tuple(moment_springs) if moment_springs is not None else ()
+    if moment_springs and len(moment_springs) != n - 1:
+        raise ValueError("moment_springs needs one moment spring per element (nodes - 1)")
+    if not isinstance(moment_scales_with_reaction, bool):
+        raise ValueError("moment_scales_with_reaction must be a boolean")
     weights = [h] * n
     weights[0] = weights[-1] = h / 2
     diagonal, first, second = [0.0] * n, [0.0] * n, [0.0] * n
@@ -545,12 +613,34 @@ def solve_lateral_pile(
     loads[0] = shear - moment / h
     loads[1] = moment / h
     y = [0.0] * n
+    reaction = [0.0] * n
+
+    def element_scales(nodal: Sequence[float]) -> list[float]:
+        if not moment_scales_with_reaction:
+            return [1.0] * (n - 1)
+        return [0.5 * (abs(a) + abs(b)) for a, b in zip(nodal, nodal[1:])]
+
     for iteration in range(1, max_iterations + 1):
         secants = [curve.resistance_at(yi) / yi if yi else
                    curve.resistances[1] / curve.displacements_m[1]
                    for curve, yi in zip(curves, y)]
-        candidate = _band_solve([d + w * k for d, w, k in zip(diagonal, weights, secants)],
-                                first, second, loads)
+        diag = [d + w * k for d, w, k in zip(diagonal, weights, secants)]
+        off = list(first)
+        if moment_springs:
+            scales = element_scales(reaction)
+            for i, (spring, scale) in enumerate(zip(moment_springs, scales)):
+                km = _secant(spring, (y[i + 1] - y[i]) / h, scale) / h
+                diag[i] += km
+                diag[i + 1] += km
+                off[i + 1] -= km
+        if base_shear_spring is not None:
+            diag[-1] += _secant(base_shear_spring, y[-1])
+        if base_moment_spring is not None:
+            kb = _secant(base_moment_spring, (y[-1] - y[-2]) / h) / h**2
+            diag[-2] += kb
+            diag[-1] += kb
+            off[-1] -= kb
+        candidate = _band_solve(diag, off, second, loads)
         updated = [old + relax * (new - old) for old, new in zip(y, candidate)]
         increment = max(abs(a - b) for a, b in zip(updated, y))
         y = updated
@@ -562,15 +652,31 @@ def solve_lateral_pile(
             bending[i - 1] += force
             bending[i] -= 2 * force
             bending[i + 1] += force
+        # Rotational and base reactions as nodal forces (virtual work).
+        soil_moments = [0.0] * (n - 1)
+        if moment_springs:
+            for i, (spring, scale) in enumerate(zip(moment_springs, element_scales(reaction))):
+                soil_moments[i] = scale * spring.resistance_at((y[i + 1] - y[i]) / h)
+                bending[i] -= soil_moments[i]
+                bending[i + 1] += soil_moments[i]
+        base_shear = (base_shear_spring.resistance_at(y[-1])
+                      if base_shear_spring is not None else 0.0)
+        base_moment = (base_moment_spring.resistance_at((y[-1] - y[-2]) / h)
+                       if base_moment_spring is not None else 0.0)
+        bending[-1] += base_shear + base_moment / h
+        bending[-2] -= base_moment / h
         residual = max(abs(b + w * p - f) for b, w, p, f in
                        zip(bending, weights, reaction, loads))
         forces = [w * p for w, p in zip(weights, reaction)]
-        force_balance = math.fsum(forces) - shear
-        moment_balance = math.fsum(z * f for z, f in zip(depths, forces)) - moment
+        force_balance = math.fsum(forces) + base_shear - shear
+        moment_balance = (math.fsum(z * f for z, f in zip(depths, forces))
+                          + h * math.fsum(soil_moments) + depths[-1] * base_shear
+                          + base_moment - moment)
         if (increment <= y_tol and residual <= f_tol and abs(force_balance) <= f_tol
                 and abs(moment_balance) <= f_tol * depths[-1]):
             return LateralPileResult(
                 depths, tuple(y), tuple(reaction), iteration, residual,
-                force_balance, moment_balance,
+                force_balance, moment_balance, base_shear, base_moment,
+                tuple(soil_moments) if moment_springs else (),
             )
     raise RuntimeError(f"lateral pile did not converge after {max_iterations} iterations")

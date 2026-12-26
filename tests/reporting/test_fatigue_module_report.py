@@ -49,9 +49,10 @@ def assert_hand_values(data):
     assert nb["damage_rate_per_s"] == pytest.approx(rate, rel=1e-6, abs=0)
     assert nb["damage_rate_per_s"] == pytest.approx(1.452980e-10, rel=1e-6, abs=0)
     assert nb["life_s"] == pytest.approx(1 / rate, rel=1e-6, abs=0)
-    # F1 (open): default cap returns 1e7 forward while the inverse gives 10 MPa at 1e9.
+    # F1 (closed, #6738): the cap gives 1e7 forward; past the cap the inverse
+    # is the fatigue limit, 0 MPa, not (A/1e9)^(1/3) = 10 MPa.
     assert data["cap_probe"]["forward_cycles"] == pytest.approx(1e7, **EXACT)
-    assert data["cap_probe"]["inverse_stress_at_A_over_S_m_MPa"] == pytest.approx(10.0, rel=1e-12)
+    assert data["cap_probe"]["inverse_stress_at_A_over_S_m_MPa"] == 0.0
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -110,6 +111,18 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, _manifest())
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_reviewed_revision_is_in_the_history_of_head():
+    # #7529: a squash merge leaves a branch-only commit out of main, and the
+    # main-after-merge clone, which fetches main only, then cannot find it.
+    module = builder()
+    revision = module.SPEC.reviewed_revision
+    if module.kit._git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        if module.kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+            pytest.skip(f"{revision} is not in this shallow checkout")
+    ancestor = module.kit._git("merge-base", "--is-ancestor", revision, "HEAD")
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not in the history of HEAD"
 
 
 @pytest.mark.parametrize("revision", [

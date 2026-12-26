@@ -304,6 +304,11 @@ def finite_values(name: str, values: object) -> np.ndarray:
             raise TypeError("complex input")
         if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
             raise TypeError("masked entry")
+        # A list or tuple of masked rows casts to a plain array and drops each
+        # row's mask; np.ma.asarray keeps those masks (#7327 after-merge read).
+        if isinstance(values, (list, tuple)) and any(np.ma.isMaskedArray(row) for row in values):
+            if np.ma.getmask(np.ma.asarray(values)).any():
+                raise TypeError("masked entry in a row")
         array = np.asarray(values)
         if array.dtype.fields is not None:
             raise TypeError("structured (record) array")

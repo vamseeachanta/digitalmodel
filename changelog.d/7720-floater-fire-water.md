@@ -1,0 +1,1 @@
+- Floater marine-systems screen, fire-water slice: MCP-ready `fire_water_demand` (deluge and hydrant demand from cited caller rates, ring-main split and pump discharge pressure, pump redundancy through `foam_system`) (part of #7720).

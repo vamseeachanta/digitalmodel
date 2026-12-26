@@ -41,6 +41,13 @@ G_M_S2 = 9.80665
 BAR_TO_PA = 1.0e5
 
 
+def _require_finite(label: str, **values: float) -> None:
+    """Refuse NaN and infinite inputs; sign checks alone let NaN through."""
+    for name, value in values.items():
+        if isinstance(value, bool) or not math.isfinite(value):
+            raise ValueError(f"{label}: {name} must be finite, got {value!r}")
+
+
 # -- citations ---------------------------------------------------------------
 
 
@@ -80,6 +87,11 @@ class FoamCriterion:
     citation: Citation
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"criterion '{self.key}'",
+            application_rate_lpm_per_m2=self.application_rate_lpm_per_m2,
+            discharge_time_min=self.discharge_time_min,
+        )
         if self.application_rate_lpm_per_m2 <= 0.0:
             raise ValueError(
                 f"criterion '{self.key}': application_rate_lpm_per_m2 must be > 0"
@@ -95,6 +107,7 @@ class ProtectedArea:
     criterion: FoamCriterion
 
     def __post_init__(self) -> None:
+        _require_finite(f"protected area '{self.name}'", area_m2=self.area_m2)
         if self.area_m2 <= 0.0:
             raise ValueError(f"protected area '{self.name}': area_m2 must be > 0")
 
@@ -118,8 +131,14 @@ class HoseStream:
     citation: Citation | None = None
 
     def __post_init__(self) -> None:
+        label = f"hose stream '{self.name}'"
+        _require_finite(label, flow_lpm=self.flow_lpm, duration_min=self.duration_min)
+        if isinstance(self.count, bool) or not isinstance(self.count, int):
+            raise ValueError(f"{label}: count must be an integer, got {self.count!r}")
         if self.flow_lpm <= 0.0 or self.count < 1:
-            raise ValueError(f"hose stream '{self.name}': flow_lpm > 0, count >= 1")
+            raise ValueError(f"{label}: flow_lpm > 0, count >= 1")
+        if self.duration_min < 0.0:
+            raise ValueError(f"{label}: duration_min must be >= 0")
 
     @property
     def total_flow_lpm(self) -> float:
@@ -206,8 +225,8 @@ def concentrate_quantity(
     """
     if not 0.0 < concentration_percent < 100.0:
         raise ValueError("concentration_percent must be in (0, 100)")
-    if reserve_percent < 0.0:
-        raise ValueError("reserve_percent must be >= 0")
+    if not (math.isfinite(reserve_percent) and reserve_percent >= 0.0):
+        raise ValueError(f"reserve_percent must be finite and >= 0, got {reserve_percent}")
     fraction = concentration_percent / 100.0
     volumes = [a.solution_volume_l for a in demand.per_area]
     if demand.demand_policy == "max":
@@ -362,6 +381,10 @@ def hazen_williams_headloss_m(
     d in m. Valid for water-like fluids in turbulent flow — adequate for
     screening a foam-solution (>= ~94% water) network.
     """
+    _require_finite(
+        "hazen_williams_headloss_m", flow_lpm=flow_lpm, length_m=length_m,
+        diameter_mm=diameter_mm, c_factor=c_factor,
+    )
     if flow_lpm < 0.0 or length_m < 0.0:
         raise ValueError("flow_lpm and length_m must be >= 0")
     if diameter_mm <= 0.0 or c_factor <= 0.0:
@@ -420,6 +443,10 @@ class PipeRun:
     equivalent_length_m: float = 0.0
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"run {self.from_node}->{self.to_node}", length_m=self.length_m,
+            diameter_mm=self.diameter_mm, equivalent_length_m=self.equivalent_length_m,
+        )
         if self.length_m < 0.0 or self.equivalent_length_m < 0.0:
             raise ValueError(
                 f"run {self.from_node}->{self.to_node}: lengths must be >= 0"
@@ -440,6 +467,10 @@ class Terminal:
     elevation_m: float = 0.0
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"terminal '{self.node}'", flow_lpm=self.flow_lpm,
+            required_pressure_bar=self.required_pressure_bar, elevation_m=self.elevation_m,
+        )
         if self.flow_lpm <= 0.0 or self.required_pressure_bar < 0.0:
             raise ValueError(
                 f"terminal '{self.node}': flow_lpm > 0 and "
@@ -455,6 +486,10 @@ class Pump:
     elevation_m: float = 0.0
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"pump '{self.node}'", rated_flow_lpm=self.rated_flow_lpm,
+            rated_head_m=self.rated_head_m, elevation_m=self.elevation_m,
+        )
         if self.rated_flow_lpm <= 0.0 or self.rated_head_m <= 0.0:
             raise ValueError("pump rated_flow_lpm and rated_head_m must be > 0")
 
