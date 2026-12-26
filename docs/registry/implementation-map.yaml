@@ -20733,27 +20733,15 @@ families:
     module: tests
     file_sha256: eff8ccbf0ac0b94a71c19bb1bd2356185aa8def3fc50bd9d1624cd1feff24a4c
     body_sha256: 09d266cb1d30a312e3a5298387abdf296a981bb62feda0a2fc4f6b65ee7eec60
-  - path: &acd52fa979c tests/signal_processing/signal_analysis/test_rainflow_timeseries1.py
-    symbol: &a912058ba32 run_rainflow_for_timeseries
-    line: 19
-    kind: function
-    what: *a7503bcdb06
-    signals: *a811d300025
-    relation: test_helper
-    module: tests
-    file_sha256: 77937ab13a6ecca8633ac517e07fbb44997d84b5e2c043dce86a243cdd550398
-    body_sha256: f1b64475ef55d7f20dfcacd9f583101836738589a3f1f5cccb2f03430c06e7ef
-  - path: *acd52fa979c
+  - path: tests/signal_processing/signal_analysis/test_rainflow_timeseries1.py
     symbol: test_rainflow_for_timeseries
-    line: 74
+    line: 58
     kind: function
     what: *a7503bcdb06
     signals: *a811d300025
     relation: test_helper
     module: tests
     file_sha256: 77937ab13a6ecca8633ac517e07fbb44997d84b5e2c043dce86a243cdd550398
-    delegates_to:
-    - {path: *acd52fa979c, symbol: *a912058ba32}
     body_sha256: 3527bd7d0ede2d0385ac8c5ea5853d046e89d2141ca2dc81cc002314aa7fa76c
   - path: &ac15c4b08c4 tests/signal_processing/signal_analysis/validate_module.py
     symbol: main
@@ -53884,13 +53872,6 @@ rejected_candidates:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/riser_capability/build_bsr_worked_configurations.py
-  symbol: solve
-  line: 35
-  families:
-  - *ada1ca9f368
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/riser_capability/build_orcaflex_riser_provenance_evidence.py
   symbol: _MemoLoader.resolve
   line: 65
@@ -58710,13 +58691,6 @@ rejected_candidates:
 - path: scripts/reports/build_passing_ship_module_report.py
   symbol: calculate.forces
   line: 159
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/riser_capability/build_bsr_worked_configurations.py
-  symbol: solve.forces
-  line: 39
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
