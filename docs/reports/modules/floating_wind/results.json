@@ -669,6 +669,31 @@
       ]
     }
   },
+  "mass_basis_disposition": {
+    "f45_published_equal_to_model": {
+      "deviation": 0.0,
+      "disposition": "The model's system mass is 0.00 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.382 m, also outside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_published_mass_within_tolerance": false,
+      "published_system_mass": 20266852.231247578
+    },
+    "f45_published_one_percent_above_model": {
+      "deviation": -0.00990099009901002,
+      "disposition": "The model's system mass is 0.99 % below Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.822 m, also outside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_published_mass_within_tolerance": false,
+      "published_system_mass": 20469520.753560055
+    },
+    "packaged": {
+      "deviation": 0.008652378004657235,
+      "disposition": "The model's system mass is 0.87 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, inside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_model_mass_within_tolerance": false,
+      "draft_at_published_mass_within_tolerance": true,
+      "draft_tolerance": 0.05,
+      "published_system_mass": 20093000.0,
+      "still_water_heave": -0.38167300353670025,
+      "still_water_heave_at_published_mass": -0.003986895301373743,
+      "system_mass": 20266852.231247578
+    }
+  },
   "natural": {
     "f39_zero_iterations": "ValueError: iterations must be a positive integer, got 0",
     "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive (-3.30378)",

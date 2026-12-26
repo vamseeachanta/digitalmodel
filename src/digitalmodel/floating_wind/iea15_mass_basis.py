@@ -51,6 +51,8 @@ def mass_basis(spec: dict, basis: dict) -> dict:
     heave = float(still["position"][2])
     heave_published = float(at_published["position"][2])
     deviation = model.mass / published - 1.0
+    within_model = abs(heave - PUBLISHED_DRAFT_HEAVE) <= DRAFT_TOLERANCE
+    within_published = abs(heave_published - PUBLISHED_DRAFT_HEAVE) <= DRAFT_TOLERANCE
     return {
         "system_mass": model.mass,
         "published_system_mass": published,
@@ -68,18 +70,31 @@ def mass_basis(spec: dict, basis: dict) -> dict:
         "fairlead_tensions_undisplaced": [line["tension"] for line in undisplaced],
         "vertical_pretension": float(sum(line["vertical"] for line in still["lines"])),
         "published_vertical_pretension": VERTICAL_PRETENSION,
-        "draft_at_model_mass_within_tolerance": bool(
-            abs(heave - PUBLISHED_DRAFT_HEAVE) <= DRAFT_TOLERANCE),
-        "draft_at_published_mass_within_tolerance": bool(
-            abs(heave_published - PUBLISHED_DRAFT_HEAVE) <= DRAFT_TOLERANCE),
-        "disposition": (
-            f"The model's system mass is {100.0 * deviation:.2f} % above {ALLEN} Table 1: "
-            f"the workbook tower integrates to {components['tower'] / 1e3:,.1f} t against "
-            f"{ALLEN_TABLE_1['tower'] / 1e3:,.0f} t, and the workbook RNA row gives "
-            f"{components['rna'] / 1e3:,.1f} t against {ALLEN_TABLE_1['rna'] / 1e3:,.0f} t. "
-            f"The published design floats at its 20 m draft; the model sinks "
-            f"{-heave:.3f} m, outside the {DRAFT_TOLERANCE} m draft tolerance. With only "
-            f"the mass set to Table 1 the heave is {heave_published:.3f} m, inside it. "
-            "The sinkage is a consequence of the mass basis, not a property of the "
-            "published design; the source discrepancy is unresolved."),
+        "draft_at_model_mass_within_tolerance": bool(within_model),
+        "draft_at_published_mass_within_tolerance": bool(within_published),
+        "disposition": _disposition(deviation, components, heave, heave_published,
+                                    within_model, within_published),
     }
+
+
+def _disposition(deviation: float, components: dict, heave: float, heave_published: float,
+                 within_model: bool, within_published: bool) -> str:
+    """Sentence that follows the computed signs and tolerance flags (F45, #7105)."""
+    side = "above" if deviation >= 0.0 else "below"
+    motion = "sinks" if heave <= PUBLISHED_DRAFT_HEAVE else "rises"
+    model_verdict = "inside" if within_model else "outside"
+    if within_published:
+        published_verdict = "inside it" if not within_model else "also inside it"
+    else:
+        published_verdict = "outside it" if within_model else "also outside it"
+    return (
+        f"The model's system mass is {100.0 * abs(deviation):.2f} % {side} {ALLEN} Table 1: "
+        f"the workbook tower integrates to {components['tower'] / 1e3:,.1f} t against "
+        f"{ALLEN_TABLE_1['tower'] / 1e3:,.0f} t, and the workbook RNA row gives "
+        f"{components['rna'] / 1e3:,.1f} t against {ALLEN_TABLE_1['rna'] / 1e3:,.0f} t. "
+        f"The published design floats at its 20 m draft; the model {motion} "
+        f"{abs(heave - PUBLISHED_DRAFT_HEAVE):.3f} m, {model_verdict} the "
+        f"{DRAFT_TOLERANCE} m draft tolerance. With only the mass set to Table 1 the "
+        f"heave is {heave_published:.3f} m, {published_verdict}. "
+        f"The {'sinkage' if motion == 'sinks' else 'rise'} is a consequence of the mass "
+        "basis, not a property of the published design; the source discrepancy is unresolved.")
