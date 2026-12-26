@@ -249,8 +249,11 @@
       }
     }
   },
-  "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
-  "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
+  "f1_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
+  "f1_numpy_boolean_capacity_factor": "ValidationError: Value error, capacity_factor must be a real scalar, got True",
+  "f1_numpy_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got array(True, dtype=object)",
+  "f1_numpy_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
+  "f6_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got True",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
   "free_thrust": {
     "heave_m": -0.006778124,
