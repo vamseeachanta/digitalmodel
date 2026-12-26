@@ -1,0 +1,437 @@
+{
+ "note": "Deckhand MCP tool wave_number (a JavaScript port of hydrodynamics.diffraction.long_wave_limits.wavenumber), tools/call on the live service at 16 nodes of the dispersion table (round cells, the four corners of the tool's input limits) and two gravity values. Values are the tool's own output, unrounded.",
+ "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "retrieved_utc": "2026-12-23T22:48:20Z",
+ "cells": [
+  {
+   "inputs": {
+    "T": 10.0,
+    "h": 20.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 10.0,
+    "water_depth_m": 20.0
+   },
+   "wave_number_rad_per_m": 0.05183725263394577,
+   "wavelength_m": 121.20984403916933,
+   "phase_speed_m_s": 12.120984403916932,
+   "angular_frequency_rad_s": 0.6283185307179586,
+   "kh": 1.0367450526789155,
+   "depth_to_wavelength": 0.16500309985991682,
+   "deep_water_wavelength_m": 156.07768226721353,
+   "wavelength_to_deep_water_wavelength": 0.7765994617452829,
+   "wavelength_to_shallow_water_wavelength": 0.865491001345697,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 10.0,
+    "h": 50.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 10.0,
+    "water_depth_m": 50.0
+   },
+   "wave_number_rad_per_m": 0.04154100063032464,
+   "wavelength_m": 151.2526229951453,
+   "phase_speed_m_s": 15.125262299514528,
+   "angular_frequency_rad_s": 0.6283185307179586,
+   "kh": 2.077050031516232,
+   "depth_to_wavelength": 0.3305727795649854,
+   "deep_water_wavelength_m": 156.07768226721353,
+   "wavelength_to_deep_water_wavelength": 0.9690855271427757,
+   "wavelength_to_shallow_water_wavelength": 0.6830579885404781,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 8.0,
+    "h": 10.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 8.0,
+    "water_depth_m": 10.0
+   },
+   "wave_number_rad_per_m": 0.08864112882243125,
+   "wavelength_m": 70.88340808211349,
+   "phase_speed_m_s": 8.860426010264186,
+   "angular_frequency_rad_s": 0.7853981633974483,
+   "kh": 0.8864112882243125,
+   "depth_to_wavelength": 0.14107673813335408,
+   "deep_water_wavelength_m": 99.88971665101667,
+   "wavelength_to_deep_water_wavelength": 0.709616669849589,
+   "wavelength_to_shallow_water_wavelength": 0.8947346687984308,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 5.0,
+    "h": 100.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 5.0,
+    "water_depth_m": 100.0
+   },
+   "wave_number_rad_per_m": 0.1610271299755095,
+   "wavelength_m": 39.01942056680257,
+   "phase_speed_m_s": 7.803884113360515,
+   "angular_frequency_rad_s": 1.2566370614359172,
+   "kh": 16.10271299755095,
+   "depth_to_wavelength": 2.562826370750345,
+   "deep_water_wavelength_m": 39.01942056680338,
+   "wavelength_to_deep_water_wavelength": 0.9999999999999792,
+   "wavelength_to_shallow_water_wavelength": 0.24920139766438038,
+   "depth_regime": "deep",
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "T": 12.0,
+    "h": 30.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 12.0,
+    "water_depth_m": 30.0
+   },
+   "wave_number_rad_per_m": 0.03549778802300149,
+   "wavelength_m": 177.0021642787509,
+   "phase_speed_m_s": 14.750180356562575,
+   "angular_frequency_rad_s": 0.5235987755982988,
+   "kh": 1.0649336406900447,
+   "depth_to_wavelength": 0.16948945298066898,
+   "deep_water_wavelength_m": 224.7518624647875,
+   "wavelength_to_deep_water_wavelength": 0.787544816481698,
+   "wavelength_to_shallow_water_wavelength": 0.8599562664040037,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 15.0,
+    "h": 200.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 15.0,
+    "water_depth_m": 200.0
+   },
+   "wave_number_rad_per_m": 0.017919514387303867,
+   "wavelength_m": 350.6336818832143,
+   "phase_speed_m_s": 23.375578792214288,
+   "angular_frequency_rad_s": 0.41887902047863906,
+   "kh": 3.5839028774607735,
+   "depth_to_wavelength": 0.5703958585091494,
+   "deep_water_wavelength_m": 351.1747851012305,
+   "wavelength_to_deep_water_wavelength": 0.9984591626706336,
+   "wavelength_to_shallow_water_wavelength": 0.5278214524349714,
+   "depth_regime": "deep",
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "T": 6.0,
+    "h": 3.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 6.0,
+    "water_depth_m": 3.0
+   },
+   "wave_number_rad_per_m": 0.20454865455244375,
+   "wavelength_m": 30.717314278733888,
+   "phase_speed_m_s": 5.119552379788981,
+   "angular_frequency_rad_s": 1.0471975511965976,
+   "kh": 0.6136459636573313,
+   "depth_to_wavelength": 0.09766478842445384,
+   "deep_water_wavelength_m": 56.18796561619688,
+   "wavelength_to_deep_water_wavelength": 0.5466884935566921,
+   "wavelength_to_shallow_water_wavelength": 0.9438674853141514,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 2.0,
+    "h": 0.5,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 2.0,
+    "water_depth_m": 0.5
+   },
+   "wave_number_rad_per_m": 1.5492591910462195,
+   "wavelength_m": 4.055606281694241,
+   "phase_speed_m_s": 2.0278031408471207,
+   "angular_frequency_rad_s": 3.141592653589793,
+   "kh": 0.7746295955231097,
+   "depth_to_wavelength": 0.12328612919277844,
+   "deep_water_wavelength_m": 6.243107290688542,
+   "wavelength_to_deep_water_wavelength": 0.6496134205066585,
+   "wavelength_to_shallow_water_wavelength": 0.9157574309224082,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 1.0,
+    "h": 1.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 1.0,
+    "water_depth_m": 1.0
+   },
+   "wave_number_rad_per_m": 4.028231709999276,
+   "wavelength_m": 1.5597874599871802,
+   "phase_speed_m_s": 1.5597874599871802,
+   "angular_frequency_rad_s": 6.283185307179586,
+   "kh": 4.028231709999276,
+   "depth_to_wavelength": 0.641112988565903,
+   "deep_water_wavelength_m": 1.5607768226721355,
+   "wavelength_to_deep_water_wavelength": 0.9993661088051901,
+   "wavelength_to_shallow_water_wavelength": 0.4980868621853436,
+   "depth_regime": "deep",
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "T": 20.0,
+    "h": 4000.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 20.0,
+    "water_depth_m": 4000.0
+   },
+   "wave_number_rad_per_m": 0.010064195623469134,
+   "wavelength_m": 624.3107290688541,
+   "phase_speed_m_s": 31.215536453442706,
+   "angular_frequency_rad_s": 0.3141592653589793,
+   "kh": 40.256782493876536,
+   "depth_to_wavelength": 6.407065926875729,
+   "deep_water_wavelength_m": 624.3107290688541,
+   "wavelength_to_deep_water_wavelength": 1,
+   "wavelength_to_shallow_water_wavelength": 0.1576088025433646,
+   "depth_regime": "deep",
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "T": 3600.0,
+    "h": 4000.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 3600.0,
+    "water_depth_m": 4000.0
+   },
+   "wave_number_rad_per_m": 8.81407983680471e-06,
+   "wavelength_m": 712857.7711473707,
+   "phase_speed_m_s": 198.0160475409363,
+   "angular_frequency_rad_s": 0.0017453292519943296,
+   "kh": 0.03525631934721884,
+   "depth_to_wavelength": 0.005611217499336303,
+   "deep_water_wavelength_m": 20227667.621830873,
+   "wavelength_to_deep_water_wavelength": 0.03524171864372604,
+   "wavelength_to_shallow_water_wavelength": 0.9997929135014091,
+   "depth_regime": "shallow",
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 3600 s, is above the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands.",
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 43200.0,
+    "h": 1000.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 43200.0,
+    "water_depth_m": 1000.0
+   },
+   "wave_number_rad_per_m": 1.4687096213393405e-06,
+   "wavelength_m": 4278031.011637172,
+   "phase_speed_m_s": 99.02849563974935,
+   "angular_frequency_rad_s": 0.0001454441043328608,
+   "kh": 0.0014687096213393406,
+   "depth_to_wavelength": 0.0002337523962027819,
+   "deep_water_wavelength_m": 2912784137.543646,
+   "wavelength_to_deep_water_wavelength": 0.0014687085652851845,
+   "wavelength_to_shallow_water_wavelength": 0.9999996404822539,
+   "depth_regime": "shallow",
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 43200 s, is above the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands.",
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 0.1,
+    "h": 0.01,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 0.1,
+    "water_depth_m": 0.01
+   },
+   "wave_number_rad_per_m": 402.8231709999276,
+   "wavelength_m": 0.015597874599871803,
+   "phase_speed_m_s": 0.15597874599871803,
+   "angular_frequency_rad_s": 62.83185307179586,
+   "kh": 4.028231709999276,
+   "depth_to_wavelength": 0.641112988565903,
+   "deep_water_wavelength_m": 0.015607768226721355,
+   "wavelength_to_deep_water_wavelength": 0.9993661088051902,
+   "wavelength_to_shallow_water_wavelength": 0.4980868621853436,
+   "depth_regime": "deep",
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 0.1 s, is below the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 0.1,
+    "h": 12000.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 0.1,
+    "water_depth_m": 12000.0
+   },
+   "wave_number_rad_per_m": 402.5678249387654,
+   "wavelength_m": 0.015607768226721353,
+   "phase_speed_m_s": 0.15607768226721352,
+   "angular_frequency_rad_s": 62.83185307179586,
+   "kh": 4830813.899265185,
+   "depth_to_wavelength": 768847.9112250875,
+   "deep_water_wavelength_m": 0.015607768226721355,
+   "wavelength_to_deep_water_wavelength": 0.9999999999999999,
+   "wavelength_to_shallow_water_wavelength": 0.00045497742287533064,
+   "depth_regime": "deep",
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 0.1 s, is below the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 90000.0,
+    "h": 0.01,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 90000.0,
+    "water_depth_m": 0.01
+   },
+   "wave_number_rad_per_m": 0.00022293436584341138,
+   "wavelength_m": 28184.01408597938,
+   "phase_speed_m_s": 0.31315571206643755,
+   "angular_frequency_rad_s": 6.981317007977319e-05,
+   "kh": 2.229343658434114e-06,
+   "depth_to_wavelength": 3.548110630903591e-07,
+   "deep_water_wavelength_m": 12642292263.644297,
+   "wavelength_to_deep_water_wavelength": 2.2293436584304204e-06,
+   "wavelength_to_shallow_water_wavelength": 0.9999999999991716,
+   "depth_regime": "shallow",
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 90000 s, is above the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands.",
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 90000.0,
+    "h": 12000.0,
+    "g": 9.80665
+   },
+   "tool_args": {
+    "period_s": 90000.0,
+    "water_depth_m": 12000.0
+   },
+   "wave_number_rad_per_m": 2.0351050398077558e-07,
+   "wavelength_m": 30874009.863260526,
+   "phase_speed_m_s": 343.0445540362281,
+   "angular_frequency_rad_s": 6.981317007977319e-05,
+   "kh": 0.002442126047769307,
+   "depth_to_wavelength": 0.00038867643215595936,
+   "deep_water_wavelength_m": 12642292263.644297,
+   "wavelength_to_deep_water_wavelength": 0.0024421211928508852,
+   "wavelength_to_shallow_water_wavelength": 0.9999990060052717,
+   "depth_regime": "shallow",
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 90000 s, is above the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands.",
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 10.0,
+    "h": 20.0,
+    "g": 9.7
+   },
+   "tool_args": {
+    "period_s": 10.0,
+    "water_depth_m": 20.0,
+    "gravity_m_s2": 9.7
+   },
+   "wave_number_rad_per_m": 0.052209624810394,
+   "wavelength_m": 120.3453449435384,
+   "phase_speed_m_s": 12.034534494353839,
+   "angular_frequency_rad_s": 0.6283185307179586,
+   "kh": 1.04419249620788,
+   "depth_to_wavelength": 0.16618839731094928,
+   "deep_water_wavelength_m": 154.38029479913848,
+   "wavelength_to_deep_water_wavelength": 0.7795382506563913,
+   "wavelength_to_shallow_water_wavelength": 0.8640292225387933,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  {
+   "inputs": {
+    "T": 10.0,
+    "h": 20.0,
+    "g": 9.9
+   },
+   "tool_args": {
+    "period_s": 10.0,
+    "water_depth_m": 20.0,
+    "gravity_m_s2": 9.9
+   },
+   "wave_number_rad_per_m": 0.05151761531851805,
+   "wavelength_m": 121.96188174341002,
+   "phase_speed_m_s": 12.196188174341001,
+   "angular_frequency_rad_s": 0.6283185307179586,
+   "kh": 1.030352306370361,
+   "depth_to_wavelength": 0.1639856626849779,
+   "deep_water_wavelength_m": 157.5633936609764,
+   "wavelength_to_deep_water_wavelength": 0.7740495994001697,
+   "wavelength_to_shallow_water_wavelength": 0.8667453518591088,
+   "depth_regime": "intermediate",
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  }
+ ]
+}
