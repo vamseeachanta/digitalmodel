@@ -2,9 +2,9 @@
 
 Source: Puertos del Estado, ROM 3.1-99 *Proyecto de la configuración marítima
 de los puertos; canales de acceso y áreas de flotación* (Spanish edition, free
-PDF from puertos.es), Figure 5.05, p. 154: *Fuerzas de empuje a proa en
-función de la velocidad (para un remolcador de 2.000 CV)*. 5.4.4 (p. 159)
-refers to these curves for the pull at speeds other than zero.
+PDF from puertos.es), Figure 5.05, p. 154 and 5.4.4, p. 159. The ahead
+thrust interpretation for the 2000 CV example and its link to the power
+table are assumed pending publisher verification.
 
 The figure plots ahead thrust in percent against tug speed in percent for six
 propulsion systems: 1 fixed pitch, 2 controllable pitch, 3 fixed pitch with
@@ -37,7 +37,7 @@ from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, positive
 from digitalmodel.tug._inputs import _checked
 
-REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition): Figure 5.05, p. 154"
+REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition): Figure 5.05, p. 154 (assumed)"
 
 #: Figure 5.05 legend (Spanish) by curve key.
 LEGEND = {
