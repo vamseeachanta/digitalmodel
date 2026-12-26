@@ -128,6 +128,17 @@ def test_arch_buoy_equals_native(generated):
                 "SeabedFrictionCoefficient"):
         assert arch[key] == pytest.approx(native[key], abs=1e-12), key
     assert arch["DampingRelativeTo"] == native["DampingRelativeTo"] == "Fluid"
+    # Blank (~) in the example: the OrcaFlex default value, written as ~.
+    for key in ("HydrodynamicMass", "FluidAccelerationForceCoefficient"):
+        assert arch[key] == native[key] == [None, None, None], key
+    assert "TotalContactArea" in arch
+    assert arch["TotalContactArea"] is native["TotalContactArea"] is None
+    for key in ("GlobalAppliedLoads", "LocalAppliedLoads"):
+        assert len(arch[key]) == len(native[key]) == 1, key
+        for got, want in zip(arch[key], native[key]):
+            assert list(got) == ["Origin", "Force", "Moment"], key
+            for part in ("Origin", "Force", "Moment"):
+                assert got[part] == pytest.approx(want[part], abs=1e-12), (key, part)
 
 
 def test_line_types_equal_native():
@@ -174,13 +185,14 @@ def test_host_vessel_equals_native():
 
 def test_gaps_are_named():
     gaps = " ".join(ssa.MODULAR_BRIDGE_GAPS)
-    for word in ("vessel type", "spline", "breaking load", "HydrodynamicMass",
-                 "applied-load", "TotalContactArea", "FluidAccelerationForceCoefficient"):
+    for word in ("vessel type", "spline", "breaking load"):
         assert word in gaps
-    # Written since #7296 (arch attitude, moment hydrodynamics, damping, slam and
-    # seabed friction): no longer gaps.
+    # Written since #7296 (arch attitude, moment hydrodynamics, damping, slam,
+    # seabed friction, hydrodynamic mass, contact area, applied loads): no longer gaps.
     for word in ("initial attitude", "hydrodynamic inertia", "drag area moments",
-                 "damping", "slam", "seabed contact", "DampingRelativeTo"):
+                 "damping", "slam", "seabed contact", "DampingRelativeTo",
+                 "HydrodynamicMass", "applied-load", "TotalContactArea",
+                 "FluidAccelerationForceCoefficient"):
         assert word not in gaps
 
 

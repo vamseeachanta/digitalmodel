@@ -39,7 +39,10 @@ Each A02 row holds the buoy as `arch_buoy` (6D lumped buoy `Arch`, 99 te,
 case specs add the net buoyancy, 51,675 kg at 1025 kg/m^3. The buoy also holds
 its `hydrodynamics` (height 2.8 m, drag areas 26, 13 and 62 m^2 with drag
 coefficients 1.2, 1.1 and 0.9, added mass coefficients 0.7, 0.3 and 2.6,
-moments of inertia and hydrodynamic inertia, buoy frame), two 32 m seabed
+moments of inertia and hydrodynamic inertia, damping, slam and seabed data,
+hydrodynamic mass, fluid acceleration force coefficient and total contact
+area (`null`: blank, `~`, in the example), zero global and local applied
+loads, buoy frame), two 32 m seabed
 `tethers`, four 7.38 m `bridles` from (+-4, +-3, -5.4) m on the buoy to the
 tethers' free ends, and their `tether_line_type` (the model's 2" chain:
 OD 0.0945 m, 54.75 kg/m, EA 252.5e6 N; case specs add 47.561 kg/m submerged).

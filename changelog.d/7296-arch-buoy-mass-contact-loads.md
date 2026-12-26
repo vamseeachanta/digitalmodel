@@ -1,1 +1,1 @@
-- Arch buoy hydrodynamic mass, contact area, fluid acceleration coefficient and applied loads in the typed buoy and steep-S writer (part of #7296).
+- The A02 Arch buoy rows record the hydrodynamic mass, fluid acceleration force coefficient and total contact area (blank, `~`, in both A02 examples) and the zero global and local applied loads, and the typed lumped buoy and the steep-S writer emit them in the native key order (#7296).

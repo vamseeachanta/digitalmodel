@@ -479,7 +479,12 @@
                   "slam_force_data_entry",
                   "slam_force_data_exit",
                   "seabed_friction_coefficient",
-                  "damping_relative_to"
+                  "damping_relative_to",
+                  "hydrodynamic_mass_kg",
+                  "fluid_acceleration_force_coefficient",
+                  "total_contact_area_m2",
+                  "global_applied_loads",
+                  "local_applied_loads"
                 ],
                 "properties": {
                   "height_m": {
@@ -614,9 +619,118 @@
                       "Earth",
                       "Fluid"
                     ]
+                  },
+                  "hydrodynamic_mass_kg": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    }
+                  },
+                  "fluid_acceleration_force_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    }
+                  },
+                  "total_contact_area_m2": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "global_applied_loads": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "origin_m",
+                        "force_n",
+                        "moment_n_m"
+                      ],
+                      "properties": {
+                        "origin_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "force_n": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "moment_n_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "local_applied_loads": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "origin_m",
+                        "force_n",
+                        "moment_n_m"
+                      ],
+                      "properties": {
+                        "origin_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "force_n": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "moment_n_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
                   }
                 },
-                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5; unit damping force in N s/m and unit damping moment in N m s/rad (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) x 1000); slam area in m^2; slam force data and seabed friction coefficient as the example gives them; damping_relative_to is the frame of the unit damping (OrcaFlex DampingRelativeTo)."
+                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5; unit damping force in N s/m and unit damping moment in N m s/rad (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) x 1000); slam area in m^2; slam force data and seabed friction coefficient as the example gives them; damping_relative_to is the frame of the unit damping (OrcaFlex DampingRelativeTo); hydrodynamic mass in kg, fluid acceleration force coefficient and total contact area in m^2, null where the example is blank (~, the OrcaFlex default value); global and local applied loads as origin in m, force in N and moment in N m (OrcaFlex SI kN and kN.m x 1000)."
               },
               "tether_line_type": {
                 "type": "object",

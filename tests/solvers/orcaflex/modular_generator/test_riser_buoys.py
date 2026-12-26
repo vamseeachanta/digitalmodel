@@ -523,3 +523,89 @@ def test_buoy_damping_frame_validated(example, frame):
     data["riser"]["buoys"][0]["damping_relative_to"] = frame
     with pytest.raises(ValidationError, match="damping_relative_to"):
         ProjectInputSpec(**data)
+
+
+# Hydrodynamic mass, fluid acceleration, contact area and applied loads (#7296):
+# optional, emitted in the native lumped-buoy key order of A02 Steep S, which
+# holds every one of them. A None component, or "~" for the contact area, is
+# written as the OrcaFlex default value "~". Values are illustrative.
+NATIVE_STEEP_S_BUOYS = REPO / (
+    "docs/domains/orcaflex/examples/modular/A02/A02 Steep S/includes/08_buoys.yml"
+)
+LOAD = {"origin": [0.0, 0.0, -1.0], "force": [1.0, 0.0, -2.0], "moment": [0.0, 3.0, 0.0]}
+LOAD_ROW = {"Origin": [0.0, 0.0, -1.0], "Force": [1.0, 0.0, -2.0], "Moment": [0.0, 3.0, 0.0]}
+MASS_LOAD_FIELDS = {
+    "hydrodynamic_mass": ("HydrodynamicMass", [10.0, None, 30.0], [10.0, None, 30.0]),
+    "fluid_acceleration_force_coefficient": (
+        "FluidAccelerationForceCoefficient", [None, None, 1.5], [None, None, 1.5]),
+    "total_contact_area": ("TotalContactArea", 12.0, 12.0),
+    "global_applied_loads": ("GlobalAppliedLoads", [LOAD], [LOAD_ROW]),
+    "local_applied_loads": ("LocalAppliedLoads", [LOAD, LOAD], [LOAD_ROW, LOAD_ROW]),
+}
+
+
+def test_buoy_mass_contact_and_loads_emitted_in_native_order(example, tmp_path):
+    data = copy.deepcopy(example)
+    for field, (_, value, _) in MASS_LOAD_FIELDS.items():
+        data["riser"]["buoys"][0][field] = value
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_STEEP_S_BUOYS)["6DBuoys"][0])
+    for field, (key, _, row) in MASS_LOAD_FIELDS.items():
+        assert emitted[key] == row, key
+    assert set(emitted) <= set(native)
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_blank_values_written_as_orcaflex_default(example, tmp_path):
+    data = copy.deepcopy(example)
+    buoy = data["riser"]["buoys"][0]
+    buoy["hydrodynamic_mass"] = [None, None, None]
+    buoy["fluid_acceleration_force_coefficient"] = [None, None, None]
+    buoy["total_contact_area"] = "~"
+    includes = _generate(data, tmp_path / "out")
+    text = (includes / "06_riser_buoys.yml").read_text(encoding="utf-8")
+    emitted = yaml.safe_load(text)["6DBuoys"][0]
+    assert emitted["HydrodynamicMass"] == [None, None, None]
+    assert emitted["FluidAccelerationForceCoefficient"] == [None, None, None]
+    assert "TotalContactArea" in emitted and emitted["TotalContactArea"] is None
+    assert "TotalContactArea: ~" in text and "null" not in text
+
+
+def test_buoy_mass_contact_and_loads_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    keys = {key for key, _, _ in MASS_LOAD_FIELDS.values()}
+    assert not keys & set(emitted)
+
+
+@pytest.mark.parametrize("field", ("hydrodynamic_mass", "fluid_acceleration_force_coefficient"))
+@pytest.mark.parametrize("value", ([-1, None, 0], [1, 1], [1, None, float("nan")]))
+def test_buoy_hydrodynamic_mass_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("value", (-1.0, float("inf"), "default", ""))
+def test_buoy_total_contact_area_validated(example, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0]["total_contact_area"] = value
+    with pytest.raises(ValidationError, match="total_contact_area"):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("field", ("global_applied_loads", "local_applied_loads"))
+@pytest.mark.parametrize("load", (
+    {"origin": [0, 0], "force": [0, 0, 0], "moment": [0, 0, 0]},
+    {"origin": [0, 0, 0], "force": [0, float("nan"), 0], "moment": [0, 0, 0]},
+    {"origin": [0, 0, 0], "force": [0, 0, 0]},
+    {"origin": [0, 0, 0], "force": [0, 0, 0], "moment": [0, 0, 0], "frame": "x"},
+))
+def test_buoy_applied_loads_validated(example, field, load):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = [load]
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)

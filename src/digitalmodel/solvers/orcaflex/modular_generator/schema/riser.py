@@ -534,6 +534,31 @@ def _require_finite(v: list[float]) -> None:
         raise ValueError(f"Components must be finite, got {v}")
 
 
+class BuoyAppliedLoad(BaseModel):
+    """One applied-load row of a lumped 6D buoy (OrcaFlex SI units).
+
+    Emitted as ``{Origin, Force, Moment}`` in ``GlobalAppliedLoads`` or
+    ``LocalAppliedLoads``, as in the public example "A02 Steep S".
+
+    Attributes:
+        origin: Load origin in buoy axes [x, y, z] (m).
+        force: Force [x, y, z] (kN).
+        moment: Moment [x, y, z] (kN.m).
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    origin: list[float] = Field(..., description="Load origin [x, y, z] (m)")
+    force: list[float] = Field(..., description="Force [x, y, z] (kN)")
+    moment: list[float] = Field(..., description="Moment [x, y, z] (kN.m)")
+
+    @field_validator("origin", "force", "moment")
+    @classmethod
+    def validate_vector3(cls, v: list[float]) -> list[float]:
+        _require_finite(v)
+        return _vector3(v)
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -575,8 +600,19 @@ class RiserBuoy(BaseModel):
         seabed_friction_coefficient: Optional ``SeabedFrictionCoefficient``.
         damping_relative_to: Optional ``DampingRelativeTo``, the frame of the
             unit damping: ``"Earth"`` or ``"Fluid"``.
+        hydrodynamic_mass: Optional ``HydrodynamicMass`` per buoy axis (te),
+            on which the added mass coefficients act. A ``None`` component is
+            written as ``~``, the OrcaFlex default value.
+        fluid_acceleration_force_coefficient: Optional
+            ``FluidAccelerationForceCoefficient`` per axis; a ``None``
+            component is written as ``~``.
+        total_contact_area: Optional ``TotalContactArea`` (m2); ``"~"`` writes
+            the OrcaFlex default value.
+        global_applied_loads: Optional ``GlobalAppliedLoads`` rows.
+        local_applied_loads: Optional ``LocalAppliedLoads`` rows.
 
-    The moment, damping, damping frame, slam and seabed friction fields are optional so that
+    The moment, damping, damping frame, slam, seabed friction, hydrodynamic
+    mass, contact area and applied-load fields are optional so that
     existing specs emit the same rows; a buoy that does not give them gets the
     OrcaFlex defaults for those data, which this generator does not state.
     """
@@ -618,6 +654,36 @@ class RiserBuoy(BaseModel):
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
+    hydrodynamic_mass: list[float | None] | None = Field(
+        default=None, description="Hydrodynamic mass [x, y, z] (te); None is ~")
+    fluid_acceleration_force_coefficient: list[float | None] | None = Field(
+        default=None, description="Fluid acceleration force coefficient [x, y, z]; None is ~")
+    total_contact_area: float | Literal["~"] | None = Field(
+        default=None, description="Total contact area (m2); '~' is the OrcaFlex default")
+    global_applied_loads: list[BuoyAppliedLoad] | None = Field(
+        default=None, description="Global applied loads (kN, kN.m)")
+    local_applied_loads: list[BuoyAppliedLoad] | None = Field(
+        default=None, description="Local applied loads (kN, kN.m)")
+
+    @field_validator("hydrodynamic_mass", "fluid_acceleration_force_coefficient")
+    @classmethod
+    def validate_default_vector3(
+            cls, v: list[float | None] | None) -> list[float | None] | None:
+        """Three components, each finite and >= 0, or None for the default."""
+        if v is None:
+            return v
+        given = [c for c in v if c is not None]
+        _require_finite(given)
+        if any(c < 0 for c in given):
+            raise ValueError(f"Components must be >= 0, got {v}")
+        return _vector3(v)
+
+    @field_validator("total_contact_area")
+    @classmethod
+    def validate_contact_area(cls, v: float | str | None) -> float | str | None:
+        if isinstance(v, float) and v < 0:
+            raise ValueError(f"Must be >= 0, got {v}")
+        return v
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",
