@@ -74,3 +74,38 @@ def evaluate_cylinder_check(check: dict) -> CriterionResult:
     )
     # Zero is the residual origin in |residual - 0|, not an engineering limit.
     return criterion.evaluate(Quantity(check["residual"], unit), Quantity("0", unit))
+
+
+# cylinder_agreement.py is a hash-frozen input of the cylinder reference
+# (cylinder_reference_provenance.FROZEN_FILES), so its rows are replayed here.
+# Tolerances: canary proposal, key "agreement": abs difference <= 1e-10 MPa, <= 1e-12 mm.
+_AGREEMENT_TOLERANCE = {"MPa": Quantity("1e-10", "MPa"), "mm": Quantity("1e-12", "mm")}
+
+
+def evaluate_agreement_row(row: dict) -> CriterionResult:
+    """Recompute one checker-versus-producer row without trusting its passes flag (#6994)."""
+    if not isinstance(row, dict) or not {
+        "quantity",
+        "producer",
+        "checker",
+        "tolerance",
+        "unit",
+    }.issubset(row):
+        raise ValueError("Incomplete cylinder agreement row")
+    quantity = row["quantity"]
+    if not isinstance(quantity, str) or quantity not in _STRESSES | _DISPLACEMENTS:
+        raise ValueError("Unmapped cylinder quantity")
+    unit = "mm" if quantity in _DISPLACEMENTS else "MPa"
+    if row["unit"] != unit:
+        raise ValueError("Agreement row unit does not match its quantity")
+    limit = _AGREEMENT_TOLERANCE[unit]
+    if Quantity(row["tolerance"], unit).value != limit.value:
+        raise ValueError("Agreement tolerance differs from the frozen basis")
+    criterion = Criterion(
+        operator="absolute_residual",
+        comparator="<=",
+        response_unit=unit,
+        limit=limit,
+        source=f"{_BASIS} (2026), agreement",
+    )
+    return criterion.evaluate(Quantity(row["checker"], unit), Quantity(row["producer"], unit))
