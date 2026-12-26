@@ -21,6 +21,17 @@
       "gap": "trajectory and embedment depth during drag are not established; DNV-RP-E301 method not implemented"
     },
     {
+      "id": "suction_caisson_installation",
+      "anchor_class": "suction caisson (skirted anchor) in clay",
+      "quantity": "skirt penetration resistance, required and allowable underpressure, soil plug heave",
+      "status": "implemented",
+      "source_id": "dnv_rp_e303",
+      "locator": "Appendix A, Eq. (A-1), (A-2), (A-3), Section A2.4",
+      "implementation": "digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation",
+      "anchor_models": [],
+      "gap": "stiffeners (A2.2, A2.3), thixotropy after a stop, cavitation, wall buckling and layered soil are not implemented; holding capacity under horizontal and inclined load is not established"
+    },
+    {
       "id": "vertically_loaded_plate",
       "anchor_class": "vertically loaded plate anchor",
       "quantity": "holding capacity and keying loss",
