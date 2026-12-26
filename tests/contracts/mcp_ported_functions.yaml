@@ -548,3 +548,11 @@ functions:
     output: fault_current_a
     expected: 26834.87976313344
     source: website parity, fault_current_point_to_point "IAEI Magazine July/August 2018 worked example (the tool example)" (aceengineer-website#634, tests/parity/mcp-parity/fault_current_point_to_point.json first case, digitalmodel 68b0170c); by hand, 1500 kVA at 480 V gives FLA = 1500e3 / (sqrt(3) x 480) = 1804.22 A; the 13200 V source at 6740 A is sqrt(3) x 13.2 x 6740 = 154097 kVA, so %Zs = 100 x 1500 / 154097 = 0.9734 %; total 5.75 + 0.9734 = 6.7234 % and I = 1804.22 x 100 / 6.7234 = 26835 A; the call also checks the infinite-bus value 1804.22 x 100 / 5.75 = 31378 A and that X/R is not established without %R and %X (digitalmodel#8056)
+
+  - path: digitalmodel.geotechnical.pile_capacity.alpha_method_capacity
+    tool: pile_axial_capacity_clay
+    tool_file: mcp-server/tools/pile-axial-capacity-clay.js
+    parameters: [D, L, Su, sigma_v, Nc, wall_thickness_m, tip_condition]
+    output: total_capacity_kn
+    expected: 4894.679727842867
+    source: 'website parity, pile_axial_capacity_clay "open-ended, 25 mm wall: the plugged tip governs" (the tool example; tests/parity/mcp-parity/pile_axial_capacity_clay.json, digitalmodel 94f20076); by hand, API RP 2GEO Sec. 8.1.3 with psi = 60 / 150 = 0.4, alpha = 0.5 x 0.4^-0.5 = 0.790569, f = 47.434 kPa, shaft 47.434 x pi x 1 x 30 = 4470.565 kN; tip Nc Su Ap = 9 x 60 x pi / 4 = 424.115 kN plugged, less than the unplugged 41.351 + 0.95 x 4470.565 = 4288.388 kN (Sec. 8.1.2); total 4894.680 kN; the call also checks alpha, the tip and its basis (synthetic case, no site data; digitalmodel#7316)'

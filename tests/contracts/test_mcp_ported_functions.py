@@ -648,6 +648,17 @@ def _fault_current_point_to_point(fn):
     return result
 
 
+def _alpha_method_capacity(fn):
+    # Issue #7316 tool example of pile_axial_capacity_clay: open-ended 1 m pile, wall 25 mm, 30 m in
+    # Su 60 kPa clay with sigma_v' 150 kPa.
+    result = fn(1.0, 30.0, 60.0, 150.0, wall_thickness_m=0.025)
+    # API RP 2GEO Sec. 8.1.3: psi = 60 / 150 = 0.4 <= 1, alpha = 0.5 psi^-0.5; Nc = 9 on the gross tip.
+    assert math.isclose(result.alpha, 0.5 * 0.4 ** -0.5, rel_tol=REL_TOL)
+    assert math.isclose(result.end_bearing_kn, 9.0 * 60.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    assert result.tip_condition == "plugged"
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
