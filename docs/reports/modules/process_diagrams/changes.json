@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7985: public API inventory, a synthetic tag, line-number, pipe-run, connected-sheet and sheet-lint example checked against hand derivations, fixes F1 (S, Q or X before a bare function modifier is the function letter) and F2 (zero line size and zero denominator refused with TagError), open findings F3 to F5.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

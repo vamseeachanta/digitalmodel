@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7993: public API inventory of foam_system, a synthetic two-area deck worked by hand through demand, concentrate, proportioner and Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and impossible inputs refused) and open findings F4 to F6.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
