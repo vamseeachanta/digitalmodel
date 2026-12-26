@@ -383,6 +383,45 @@ def _tolerance_stackup_1d(fn):
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
+def _tug_push_alongside(fn):
+    # Tool example (digitalmodel#7718): 200 m ship, 20 m/s wind, 0.5 m/s current, tugs 60 m
+    # forward and aft of midships, 50 tf bollard pull at 0.8 push. The forward position is pinned.
+    return fn(
+        ship_length_m=200.0, wind_speed_m_s=20.0, wind_lateral_area_m2=3000.0, wind_lateral_coefficient=0.9,
+        wind_yaw_moment_coefficient=0.05, current_speed_m_s=0.5, current_lateral_area_m2=2000.0,
+        current_lateral_coefficient=0.6, current_yaw_moment_coefficient=0.0, tug_forward_position_m=60.0,
+        tug_aft_position_m=-60.0, tug_bollard_pull_tf=50.0, push_fraction_of_bollard_pull=0.8,
+    )["positions"]["forward"]
+
+
+def _bollard_pull_from_brake_power(fn):
+    # Tool example: 1500 CV (1103.248125 kW) fixed-pitch tug; the ROM 3.1-99 range is pinned.
+    return fn(brake_power_kw=1103.248125, propeller="fixed_pitch")["bollard_pull_t"]
+
+
+def _ahead_thrust_at_speed(fn):
+    # Tool example: fixed pitch, 30 t bollard pull, 25 % speed.
+    return fn(propeller="fixed_pitch", speed_fraction=0.25, bollard_pull_t=30.0)
+
+
+def _ufc_beam_coefficients(fn):
+    # Tool example: UFC 4-159-03 Figure 4-5 destroyer windage, Figure 4-11 FFG-7 hull in 15 m.
+    return fn(
+        wind_ship_type="typical", wind_yaw_row="others_midships_superstructure", current_hull="series_60",
+        water_depth_m=15.0, superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
+        hull_area_m2=1036.1, longitudinal_area_m2=2239.0, waterline_length_m=124.36, beam_m=11.58,
+        draft_m=4.389, midship_coefficient=0.78, displaced_volume_m3=3555.7,
+    )["current"]
+
+
+def _rom31_beam_coefficients(fn):
+    # Tool example: the same ship by ROM 3.1-99 Tables 4.1 to 4.3, deep water (C_CT 1.00), CG not given.
+    return fn(
+        wind_lateral_area_m2=2239.0, ship_length_overall_m=135.6, superstructure="centred", loading="full_load",
+        current_transverse_factor=1.0, length_between_perpendiculars_m=124.36, beam_m=11.58, draft_m=4.389,
+    )["current"]
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -391,7 +430,8 @@ CALLS = {
 
 
 def _id(entry):
-    return entry["path"].rsplit(".", 1)[1]
+    # ``call`` names the reference call when two ported functions share a last name.
+    return entry.get("call", entry["path"].rsplit(".", 1)[1])
 
 
 def _output(result, output):
