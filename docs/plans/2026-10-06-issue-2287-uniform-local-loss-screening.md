@@ -146,9 +146,9 @@ or reused as Part 5 Level 3 results. This prevents needless rerunning of an
 existing intact benchmark while preserving its actual validation scope.
 
 Routing: the small diagnostic ran locally on a Windows workstation; no remote dispatch was
-made. Existing hub fleet metadata declares ace-linux-2 as an SSH alias, but that
+made. Existing hub fleet metadata declares the second Linux development workstation as an SSH alias, but that
 file is for fleet configuration fan-out, not verified solver readiness.
-Preference for sustained generic computation is ace-linux-1/ace-linux-2;
+Preference for sustained generic computation is the two Linux development workstations;
 licensed computation requires the designated licensed host,
 subject to actual solver/license/resource verification. No live route, capacity
 or license status is claimed by this preparation.

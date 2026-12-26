@@ -96,6 +96,7 @@ def _validate_span_input(inp: PipeSpanInput) -> None:
     if 2.0 * inp.wt_m >= inp.od_m:
         raise ValueError("wt_m must be less than od_m / 2")
     _validate_finite("coating_mass_kgm", inp.coating_mass_kgm, minimum=0.0)
+    _validate_finite("concrete_stiffness_factor", inp.concrete_stiffness_factor, minimum=0.0)
     if inp.hydrodynamic_od_m is not None:
         _validate_finite("hydrodynamic_od_m", inp.hydrodynamic_od_m, strictly_positive=True)
         if inp.hydrodynamic_od_m < inp.od_m:
@@ -183,8 +184,12 @@ class SpanNaturalFrequency:
 
     @property
     def critical_compressive_load_N(self) -> float:
-        """Positive Euler compressive load [N] for the selected supports."""
-        return _EULER_FACTORS[self._inp.bc] * self._EI / self._inp.span_length_m**2
+        """Positive Euler compressive load [N] for the selected supports.
+
+        Times (1 + CSF), DNV-RP-F105 (February 2006) Sec. 6.7.2; CSF = 0 by default.
+        """
+        return (_EULER_FACTORS[self._inp.bc] * self._EI
+                * (1.0 + self._inp.concrete_stiffness_factor) / self._inp.span_length_m**2)
 
     @property
     def is_axially_stable(self) -> bool:
@@ -207,7 +212,9 @@ class SpanNaturalFrequency:
             f_n = C1/(2π L²) × √(EI/m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
 
         Se = effective axial force (positive = tension, raises fn)
-        Pcr = k_bc × EI / L², with k_bc from Euler end conditions.
+        Pcr = (1 + CSF) × k_bc × EI / L², with k_bc from Euler end conditions.
+        With concrete stiffening (opt-in, F105 2006 Sec. 6.7.2) f_n is also
+        multiplied by √(1 + CSF).
         The multiplicative axial correction remains an approximation for
         fixed and mixed supports. At and beyond Pcr the straight span has
         buckled and has no natural frequency: ValueError, not 0 Hz.
@@ -221,8 +228,9 @@ class SpanNaturalFrequency:
         # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
         Pcr = self.critical_compressive_load_N
         axial_factor = math.sqrt(1.0 + inp.effective_axial_force_N / Pcr)
+        # Concrete stiffening, F105 (2006) Sec. 6.7.2: sqrt(1 + CSF); 1 when CSF = 0.
         base_freq = (C1 / (_TWO_PI * inp.span_length_m**2)) * math.sqrt(
-            self._EI / self._m_e
+            (1.0 + inp.concrete_stiffness_factor) * self._EI / self._m_e
         )
         return base_freq * sag_factor * axial_factor
 

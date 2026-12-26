@@ -2,14 +2,14 @@
   "artifacts": {
     "README.md": "582f5b646addc7903b003387a3996c7ad7b3c5f83eb8d14612d473731b8295d0",
     "changes.json": "c234639d00ea32f2fe6a3a05ea46b979cbbcd137cb4a821c4a3127dbcc9441d5",
-    "index.html": "bf2293a294bb1147fb6323352224344388f01d4a3dee9022775d149dbc6eb085",
+    "index.html": "9cb1f937bbe85e9c1bb94df36332242fd040433b1e701dfef5076b19d33b8f8e",
     "results.json": "7b9027d54ff27ebd0a4d091130786da53e464dbd582d259b05837f734f382213"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_apps_module_report.py",
   "generator_sha256": "52cbafb291464aea4640d15032e52c6b365675cd27be1683eb6bab5cc8bee6cd",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {
@@ -21,7 +21,7 @@
     "src/digitalmodel/structural/fatigue_apps/load_scaling.py": "3cca32386f507af59bc66fc72d496d4d60a76d46af31d8537d70c7419e3fa1a4",
     "src/digitalmodel/structural/fatigue_apps/rainflow_counter.py": "447f064d2a7cacbb985b4b29e41a9b799335b81d86563b7cb28250fb584d7e81",
     "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "8f99aa9e6b26b61af01786c23c338f21172b35cf480a4966aebcdf42d8feaa7e",
-    "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "701f55e62019a113e49b455970a144b3dafe35b0dc252a8736a086fc7f136451",
+    "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "435bf74d1ec70ed72c0c8a9a1515e0490cb4fc5e292d0397b08cd76a2abc5c1a",
     "tests/reporting/test_fatigue_apps_module_report.py": "ba52a7af35184f01928bb952af864a865e78aca5416ccab3f641f15305a066d7",
     "tests/structural/fatigue_apps/test_batch_stress_table_6749.py": "5a85c1ca6be739562b5b3f8abc71712ac7e7f1bcb735471838b8aa71b6db3078",
     "tests/structural/fatigue_apps/test_load_scaling.py": "2ede43dfd5cca9ee39f7b67ec1c9466ce6524907add9ad7dfd55d2f8daa99ca5",

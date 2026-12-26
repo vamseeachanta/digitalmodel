@@ -1,7 +1,7 @@
 ---
 purpose: Engineering engine for project reports, articles and public MCP tools
 entry_points: [src/digitalmodel/engine.py, src/digitalmodel/asset_integrity/, src/digitalmodel/cathodic_protection/]
-test_command: uv run --no-project --python 3.12 --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest
+test_command: uv run --no-project --python 3.12 --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -m pytest
 depends_on: [assetutilities]
 maturity: beta
 ---

@@ -72,14 +72,41 @@
     },
     {
       "id": "reese_1975_stiff_clay",
-      "soil": "stiff clay below free water",
-      "status": "not_established",
-      "function": null,
-      "source_ids": ["reese-1975"],
-      "locator": "not read in this run",
-      "constants": {},
-      "required_inputs": [],
-      "gap": "not established: OTC 2312 coefficients (A, B, k) were not read from a public source in this run"
+      "soil": "stiff clay below free water, static loading",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.reese_stiff_clay_py.reese_1975_stiff_clay_static_py",
+      "source_ids": ["fhwa-sa-91-048", "reese-1975"],
+      "locator": "FHWA-SA-91-048 (1993) pp. 328-333, Response of Stiff Clay below the Water Surface: Eqs. 3.14-3.15 (p_c), 3.16 (initial line k x y), 3.17 (y50 = eps50 b), 3.18-3.22 (static curve); OTC 2312 equation numbers not established",
+      "constants": {
+        "wedge_strength_factor": 2.83,
+        "flow_strength_factor": 11,
+        "second_parabola_factor": 0.055,
+        "second_parabola_exponent": 1.25,
+        "line_offset": 0.411,
+        "line_slope": 0.0625,
+        "final_drop": 0.75
+      },
+      "required_inputs": ["su_kpa", "effective_unit_weight_kn_m3", "eps50", "a_s", "k_kn_m3"],
+      "gap": "static curve only; the cyclic curve (Eqs. 3.23-3.26) is not established: A_c is a figure value and the manual prints y_p = 4.1 A_c y50 while OTC 2312 was not read; A_s (Fig. 3.7) and k (Table 3.2) are caller inputs with no defaults; OTC 2312 not read in this run (cited through FHWA-SA-91-048); no comparison with the Manor load test is made"
+    },
+    {
+      "id": "welch_reese_1972_stiff_clay",
+      "soil": "stiff clay above the water table, static loading",
+      "status": "implemented",
+      "function": "digitalmodel.geotechnical.welch_reese_stiff_clay_py.welch_reese_1972_stiff_clay_static_py",
+      "source_ids": ["fhwa-sa-91-048", "welch-reese-1972"],
+      "locator": "FHWA-SA-91-048 (1993) pp. 324-326, Eqs. 3.8-3.10 (p_u, y50 = 2.5 eps50 b), and pp. 336-338, Response of Stiff Clay above the Water Table: step 2 (average c, J = 0.5), Eq. 3.27, step 5 (p = p_u beyond 16 y50); Welch and Reese (1972) equation numbers not established",
+      "constants": {
+        "wedge_base_factor": 3,
+        "j_factor": 0.5,
+        "flow_factor": 9,
+        "y50_factor": 2.5,
+        "half": 0.5,
+        "exponent": 0.25,
+        "plateau_ratio": 16
+      },
+      "required_inputs": ["su_kpa", "effective_unit_weight_kn_m3", "eps50"],
+      "gap": "static curve only; the cyclic curve (Eqs. 3.28-3.29) is not established: the manual does not print the base of the logarithm in y_c = y_s + y50 C log N; eps50 has no default (Table 3.1 values are typical, not site data); the unit-weight field carries the total unit weight above the water table; Welch and Reese (1972) not read in this run (cited through FHWA-SA-91-048); no comparison with the Houston drilled-shaft load test is made"
     },
     {
       "id": "reese_1997_weak_rock",

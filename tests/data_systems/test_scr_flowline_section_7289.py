@@ -113,8 +113,8 @@ def test_modular_case_ends_with_the_source_flowline_section(row_id):
     out = modular_case(row_id, layout=layout)
     source = _source(row_id)
     (line,) = out["structure"]["lines"]
-    flex, riser, flowline = line["sections"]
-    assert [s["line_type"] for s in (flex, riser, flowline)] == ["flex_joint", "riser_pipe", "flowline"]
+    flex, straked, riser, flowline = line["sections"]
+    assert [s["line_type"] for s in line["sections"]] == ["flex_joint", "straked", "riser_pipe", "flowline"]
     assert flowline["length_m"] == pytest.approx(source["length_m"], rel=1e-12)
     assert flowline["segment_length_m"] == layout["segment_length_m"]
     assert sum(s["length_m"] for s in line["sections"]) == pytest.approx(row["line_length_m"], rel=1e-12)
@@ -135,13 +135,13 @@ def test_modular_case_ends_with_the_source_flowline_section(row_id):
     assert not any("flowline" in gap for gap in out["not_established"])
 
 
-def test_generated_model_writes_three_sections(tmp_path):
+def test_generated_model_ends_with_the_flowline_section(tmp_path):
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
     ModularModelGenerator.from_spec(to_modular_spec(out)).generate(tmp_path)
     (line,) = yaml.safe_load(
         (tmp_path / "includes" / "07_riser_lines.yml").read_text(encoding="utf-8"))["Lines"]
     key = next(k for k in line if k.startswith("LineType, Length"))
     sections = line[key]
-    assert [s[0] for s in sections] == ["flex_joint", "riser_pipe", "flowline"]
-    assert sections[2][1] == pytest.approx(1400 * FT, rel=1e-12)
+    assert [s[0] for s in sections] == ["flex_joint", "straked", "riser_pipe", "flowline"]
+    assert sections[3][1] == pytest.approx(1400 * FT, rel=1e-12)
     assert sum(s[1] for s in sections) == pytest.approx(10610 * FT, rel=1e-12)

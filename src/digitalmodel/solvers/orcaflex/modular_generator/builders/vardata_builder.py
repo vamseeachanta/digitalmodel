@@ -22,35 +22,51 @@ class VarDataBuilder(BaseBuilder):
     """
 
     def should_generate(self) -> bool:
-        """Pipeline coatings, or riser end bending stiffness tables."""
+        """Pipeline coatings, or riser drag or end bending stiffness tables."""
         if self.spec.is_pipeline():
             return True
         riser = self.spec.riser if self.spec.is_riser() else None
-        return bool(riser is not None and riser.end_stiffness_tables)
+        return bool(riser is not None and (riser.end_stiffness_tables or riser.drag_tables))
 
     def build(self) -> dict[str, Any]:
-        """Build the VariableData section (pipeline coatings or riser end tables)."""
+        """Build the VariableData section (pipeline coatings or riser tables)."""
         if not self.spec.is_pipeline():
-            return self._build_riser_end_stiffness()
+            return self._build_riser_tables()
         return self._build_pipeline_coatings()
 
-    def _build_riser_end_stiffness(self) -> dict[str, Any]:
-        """Riser end bending stiffness tables as ``Bendingconnectionstiffness``.
+    def _build_riser_tables(self) -> dict[str, Any]:
+        """Riser drag and end bending stiffness tables, in the A05 source order.
 
-        One source per ``Riser.end_stiffness_tables`` entry: deflection angle
-        (deg) against restoring moment (kN.m), the layout of the public Orcina
-        A05 "Flexjoint Stiffness" table (``02_var_data.yml``).
+        ``Dragcoefficient``: one source per ``Riser.drag_tables`` entry,
+        Reynolds number against normal Cd. ``Bendingconnectionstiffness``: one
+        source per ``Riser.end_stiffness_tables`` entry, deflection angle (deg)
+        against restoring moment (kN.m). Both follow the layout of the public
+        Orcina A05 tables "Generic Drag" and "Flexjoint Stiffness"
+        (``02_var_data.yml``). An empty category is left out.
         """
-        tables = [
-            {
-                "Name": table.name,
-                "IndependentValue, DependentValue": [
-                    [angle, moment] for angle, moment in zip(table.angle, table.moment)
-                ],
-            }
-            for table in self.spec.riser.end_stiffness_tables
-        ]
-        return {"VariableData": {"Bendingconnectionstiffness": tables}}
+        riser = self.spec.riser
+        data: dict[str, Any] = {}
+        if riser.drag_tables:
+            data["Dragcoefficient"] = [
+                {
+                    "Name": table.name,
+                    "IndependentValue, DependentValue": [
+                        [re, cd] for re, cd in zip(table.reynolds_number, table.drag_coefficient)
+                    ],
+                }
+                for table in riser.drag_tables
+            ]
+        if riser.end_stiffness_tables:
+            data["Bendingconnectionstiffness"] = [
+                {
+                    "Name": table.name,
+                    "IndependentValue, DependentValue": [
+                        [angle, moment] for angle, moment in zip(table.angle, table.moment)
+                    ],
+                }
+                for table in riser.end_stiffness_tables
+            ]
+        return {"VariableData": data}
 
     def _build_pipeline_coatings(self) -> dict[str, Any]:
         """Build the VariableData section from pipeline coatings.

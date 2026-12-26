@@ -18,6 +18,7 @@ import yaml
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
@@ -43,13 +44,32 @@ WITHHELD_DISCLAIMER = (
 )
 
 
+_SETTINGS_KEYS = ("atlas", "point", "policy", "atlas_root", "output_dir")
+_POLICY_KEYS = ("on_out_of_range", "confidence")
+
+
 def router(cfg: dict) -> dict:
     settings = cfg.get("parametric_query") or {}
+    if not isinstance(settings, Mapping):
+        raise ValueError("parametric_query must be a mapping")
+    # A misspelled key would otherwise be ignored silently (#5415).
+    refuse_unknown_keys("parametric_query", settings, _SETTINGS_KEYS)
     basename = settings.get("atlas")
     if not basename:
         raise ValueError("parametric_query.atlas (workflow basename) is required")
     point = settings.get("point") or {}
     policy = settings.get("policy") or {}
+    for name, block in (("point", point), ("policy", policy)):
+        if not isinstance(block, Mapping):
+            raise ValueError(f"parametric_query.{name} must be a mapping")
+    refuse_unknown_keys("parametric_query.policy", policy, _POLICY_KEYS)
+    # Every answer carries a confidence band or withholds its verdict, so
+    # "required" is the only setting the router can honour.
+    confidence = policy.get("confidence", "required")
+    if not isinstance(confidence, str) or confidence != "required":
+        raise ValueError(
+            f"parametric_query.policy.confidence must be 'required', got {confidence!r}"
+        )
     on_out_of_range = policy.get("on_out_of_range", "escalate")
     if on_out_of_range not in {"escalate", "error"}:
         raise ValueError(

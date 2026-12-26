@@ -127,12 +127,14 @@ def test_large_integral_weight_minus_float_uplift_exact():
     assert r == float(2**53) * tan45 == 9007199254740991.0
 
 
-def test_zero_dim_arrays_and_numpy_bool_still_accepted():
-    # (1000 - 200) tan 45 = 800; 0-d arrays and NumPy bool take the float path.
+def test_zero_dim_arrays_accepted_and_numpy_bool_refused():
+    # (1000 - 200) tan 45 = 800; 0-d arrays take the float path.
+    # #7103 F37: a NumPy bool, like a Python bool, is refused rather than read as 1.
     np = pytest.importorskip("numpy")
     assert G.base_friction_resistance(np.array(1000.0), 200, 45.0) == pytest.approx(800.0)
     assert G.base_friction_resistance(np.array(1000), np.array(200), 45.0) == pytest.approx(800.0)
-    assert G.base_friction_resistance(np.bool_(True), 0, 45.0) == pytest.approx(1.0)
+    with pytest.raises(ValueError):
+        G.base_friction_resistance(np.bool_(True), 0, 45.0)
 
 
 def test_zero_dim_integer_arrays_of_each_width_subtracted_exactly():
