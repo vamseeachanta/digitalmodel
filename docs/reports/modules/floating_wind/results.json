@@ -254,7 +254,10 @@
   "f1_numpy_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got array(True, dtype=object)",
   "f1_numpy_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got True",
-  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "f7_all_opex_half_reduction": 159.92687000309053,
+  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
+  "f7_numpy_boolean_opex_fraction": "ValidationError: Value error, failure_related_opex_fraction must be a real scalar, got array(True)",
+  "f7_numpy_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
   "flexible_body": {
     "centre_m": [
       3.0,
