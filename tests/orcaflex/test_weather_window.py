@@ -221,3 +221,92 @@ class TestWoW:
             WoWEstimate().replay_wow_hours([1], hs_limit=value)
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
+
+
+class TestReplayInputDomain:
+    """#7823: refuse a step count, duration or Hs record outside the domain."""
+
+    HS = [1, 3, 1, 1, 1, 3, 1, 1]
+
+    @pytest.mark.parametrize("step", [5e-324, 10**400])
+    def test_step_out_of_float_range(self, step):
+        with pytest.raises(ValueError, match="step count|time_step_hours"):
+            WoWEstimate(operation_duration_hours=2).replay_wow_hours(self.HS, 2.0, step)
+
+    def test_step_count_underflows_to_zero(self):
+        wow = WoWEstimate(operation_duration_hours=5e-324)
+        with pytest.raises(ValueError, match="step count"):
+            wow.replay_wow_hours(self.HS, 2.0, time_step_hours=1e300)
+
+    @pytest.mark.parametrize(
+        "value", [float("inf"), float("nan"), True, np.bool_(True), "2", None, 1j, 0, -1]
+    )
+    def test_duration_refused(self, value):
+        with pytest.raises(ValueError, match="operation_duration_hours"):
+            WoWEstimate(operation_duration_hours=value)
+
+    @pytest.mark.parametrize("field", ["contingency_factor", "operability_pct"])
+    @pytest.mark.parametrize("value", [True, "1.5", None, 1j, float("nan")])
+    def test_other_fields_refused(self, field, value):
+        with pytest.raises(ValueError, match=field):
+            WoWEstimate(**{field: value})
+
+    @pytest.mark.parametrize("value", [True, np.bool_(True), "1", None, 1j])
+    def test_limit_and_step_refused(self, value):
+        with pytest.raises((TypeError, ValueError), match="hs_limit"):
+            WoWEstimate(operation_duration_hours=2).replay_wow_hours(self.HS, value)
+        with pytest.raises((TypeError, ValueError), match="time_step_hours"):
+            WoWEstimate(operation_duration_hours=2).replay_wow_hours(self.HS, 2.0, value)
+
+    @pytest.mark.parametrize(
+        "series",
+        [
+            bytearray(b"\x01\x01\x01"),
+            b"\x01\x01\x01",
+            memoryview(b"\x01\x01\x01"),
+            "111",
+            [True, True, True],
+            [1.0, 1j, 1.0],
+            np.ma.masked_array([1.0, 9.0, 1.0], mask=[0, 1, 0]),
+            np.array([1, 2, 3], dtype="timedelta64[s]"),
+            [1.0, None, 1.0],
+        ],
+    )
+    def test_hs_record_refused(self, series):
+        with pytest.raises(ValueError, match="Hs"):
+            WoWEstimate(operation_duration_hours=1).replay_wow_hours(series, 2.0)
+
+    def test_numpy_integer_inputs(self):
+        # Starts 2, 3, 6 are feasible; waits over starts 0..6 sum to 6 steps.
+        wow = WoWEstimate(operation_duration_hours=np.int32(2), contingency_factor=np.int64(1))
+        hs = np.array(self.HS, dtype=np.int32)
+        result = wow.replay_wow_hours(hs, np.int32(2), np.int32(1))
+        assert result["base_wow_hours"] == pytest.approx(6 / 7)
+
+    def test_all_nan_record_has_no_window(self):
+        with pytest.raises(ValueError, match="window"):
+            WoWEstimate(operation_duration_hours=1).replay_wow_hours([np.nan] * 4, 2.0)
+
+    def test_duration_on_a_step_boundary(self):
+        # 3 * 0.1 / 0.1 is 3.0000000000000004: three steps, not four.
+        wow = WoWEstimate(operation_duration_hours=3 * 0.1, contingency_factor=1)
+        assert wow.replay_wow_hours([1, 1, 1, 3], 2.0, 0.1)["base_wow_hours"] == 0
+        # Off the boundary the count still rounds up: 2.001 h needs 3 steps.
+        wow = WoWEstimate(operation_duration_hours=2.001)
+        with pytest.raises(ValueError, match="window"):
+            wow.replay_wow_hours([1, 1, 3, 1, 1], 2.0, 1.0)
+
+    def test_hs_on_the_limit_counts(self):
+        wow = WoWEstimate(operation_duration_hours=1, contingency_factor=1)
+        # 0.1 * 3 is 0.30000000000000004: on the limit, so both samples are calm.
+        assert wow.replay_wow_hours([0.1 * 3, 1], 0.3, 1.0)["base_wow_hours"] == 0
+
+    def test_more_steps_than_samples(self):
+        with pytest.raises(ValueError, match="window"):
+            WoWEstimate(operation_duration_hours=1e300).replay_wow_hours(self.HS, 2.0)
+
+    def test_first_last_and_single_sample(self):
+        wow = WoWEstimate(operation_duration_hours=1, contingency_factor=1)
+        assert wow.replay_wow_hours([1], 2.0)["base_wow_hours"] == 0
+        # Only the last sample is calm: waits 1, 0.
+        assert wow.replay_wow_hours([3, 1], 2.0)["base_wow_hours"] == pytest.approx(0.5)
