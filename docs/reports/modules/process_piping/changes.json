@@ -118,5 +118,10 @@
     "change": "Adds flexibility_screen.py (#8064), the second pipe_flexibility_screen, as a bound source: one symmetric expansion loop (legs 6 m and 6 m) on the revision R pipe is checked against hand calculation H19. Rebinds the reviewed source revision to main commit 428b2eb2, since branch commit 0fa774aa of revision W was dropped by the squash merge. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "X"
+  },
+  {
+    "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
+    "date": "2026-12-26",
+    "revision": "Y"
   }
 ]
