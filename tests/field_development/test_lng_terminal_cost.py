@@ -282,3 +282,38 @@ def test_sensitivity_drops_thin_factors_and_compares_regions_on_their_reported_s
                                                  scope="integrated_upstream")).total_usd_bn
     assert aus.high_usd_bn == pytest.approx(expected)
     assert "upstream" in aus.note
+
+
+def _committed_with(tmp_path, column, value):
+    with COMMITTED.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    rows[0][column] = value
+    path = tmp_path / "edited.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("CAPACITY_MTPA", "nan"),
+        ("CAPACITY_MTPA", "inf"),
+        ("FID_COST_USD_MM", "nan"),
+        ("FID_COST_USD_MM", "-12000"),
+        ("FID_COST_USD_MM", "0"),
+        ("LATEST_COST_USD_MM", "nan"),
+        ("ESCALATION_TO_2026", "nan"),
+        ("ESCALATION_TO_2026", "0"),
+        ("COST_GROWTH_PCT", "nan"),
+        ("COST_GROWTH_PCT", "inf"),
+    ],
+)
+def test_load_reference_class_refuses_non_finite_or_non_positive_numbers(tmp_path, column, value):
+    """#8241 F5: a NaN capacity passed ``capacity <= 0`` and a NaN or negative
+    cost was read as given, so the fit returned NaN coefficients (or a log
+    domain error) instead of naming the row."""
+    with pytest.raises(ValueError, match=column):
+        lc.load_reference_class(_committed_with(tmp_path, column, value))

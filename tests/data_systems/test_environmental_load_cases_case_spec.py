@@ -1,9 +1,8 @@
 """Environmental load cases into the solver-neutral case spec (#7288 slice 2).
 
 The load-case matrix of #7288 is put into the #7287 case spec and then through
-the OrcaFlex modular-generator bridge. Metocean magnitudes, offsets and the
-riser base below are synthetic, chosen for hand checking only, with no site or
-standards basis.
+the OrcaFlex modular-generator bridge. The operational cases use public NDBC
+waves. Other inputs and the riser base are synthetic, chosen for hand checks.
 """
 
 import copy
@@ -11,6 +10,7 @@ import datetime
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.data_systems import environmental_load_cases as elc
 from digitalmodel.parametrics.case_spec import (
@@ -297,3 +297,143 @@ def test_all_18_case_specs_reach_the_orcaflex_bridge():
             env["wind"]["speed_m_s"], env["wind"]["direction_deg"])
         assert (modular.environment.current.speed, modular.environment.current.direction) == (
             env["current"]["speed_m_s"], env["current"]["direction_deg"])
+
+
+# NOAA NDBC historical stdmet, hourly extract 42040h2019, 1 January UTC.
+# Wind, current, alignment offsets and structure are assumed for this example.
+_SHELF = "gom_shelf_edge_ndbc_42040"
+_FIRST = datetime.datetime(2019, 1, 1, 1, tzinfo=datetime.timezone.utc)
+
+
+def _operational_base(depth=192.0):
+    base = copy.deepcopy(BASE)
+    base["environment"]["water_depth_m"] = depth
+    base["environment"]["current"]["profile"][-1][0] = depth
+    if isinstance(depth, (int, float)):
+        base["structure"]["lines"][0]["sections"][0]["length_m"] = depth + 48
+    base["load_case"]["name"] = "operations"
+    return base
+
+
+def _operational(**changes):
+    args = dict(region_id=_SHELF, base=_operational_base(), hours_utc=[_FIRST],
+                wind_speed_m_s=8, surface_current_m_s=0.5, alignments=ALIGNMENTS)
+    return elc.generate_operational_case_specs(**{**args, **changes})
+
+
+def test_shelf_operational_matrix_to_yaml_and_modular_spec(tmp_path):
+    hours = [_FIRST.replace(hour=h) for h in (1, 2, 3)]
+    base = _operational_base()
+    specs = _operational(base=base, hours_utc=hours)
+    assert len(specs) == len({s["case_id"] for s in specs}) == 3 * 2
+    assert base == _operational_base()
+    # WVHT, DPD and MWD are the three paired observations in the public extract.
+    observations = [(1.35, 6.67, 153), (1.44, 6.67, 152), (1.32, 7.14, 153)]
+    for i, path in enumerate(elc.write_case_specs(specs, tmp_path)):
+        spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert spec == specs[i]
+        validate_case_spec(spec)
+        load = spec["load_case"]
+        assert load["regime"] == "operational"
+        assert load["hour_utc"] == hours[i // 2].strftime("%Y-%m-%dT%H:%M:%SZ")
+        assert load["alignment"] == ("collinear", "spread")[i % 2]
+        assert "return_period_years" not in load
+        assert spec["basis"]["status"] == "synthetic"
+        provenance = load["provenance"]
+        assert provenance["return_period_check"] == "not evaluated"
+        assert "assumed" in provenance["storm_status"]
+        assert "assumed" in provenance["combination_basis"]
+        assert provenance["citation_id"] == "ndbc-42040-stdmet-2019-2023"
+        assert "42040h2019" in provenance["locator"]
+        assert provenance["station_depth_m"] == spec["environment"]["water_depth_m"] == 192
+        wave = spec["environment"]["wave"]
+        assert (wave["hs_m"], wave["tp_s"], provenance["mwd_from_true_north_deg"]) == (
+            observations[i // 2])
+        wave_angle = [117, 118, 117][i // 2]
+        assert wave["heading_deg"] == wave_angle
+        assert spec["environment"]["wind"]["heading_deg"] == (
+            wave_angle if i % 2 == 0 else [147, 148, 147][i // 2])
+        assert spec["environment"]["current"]["heading_deg"] == (
+            wave_angle if i % 2 == 0 else [72, 73, 72][i // 2])
+    # From 153 deg clockwise from north -> travel at 270 - 153 = 117 deg
+    # counterclockwise from east. Spread offsets +30 and -45 give 147 and 72.
+    env = to_modular_spec(specs[1]).environment
+    train = env.waves.trains[0]
+    assert (train.height, train.tp, train.direction) == (1.35, 6.67, 117)
+    assert (env.wind.speed, env.wind.direction) == (8, 147)
+    assert (env.current.speed, env.current.direction) == (0.5, 72)
+
+
+@pytest.mark.parametrize("region, depth, hour, expected", [
+    # 42002h2019 MWD 359 deg -> 270 - 359 + 360 = 271 deg.
+    ("gom_west_ndbc_42002", 3208, _FIRST, (1.85, 7.14, 271)),
+    # 42001h2020 MWD 3 deg -> 270 - 3 = 267 deg.
+    ("gom_mid_ndbc_42001", 3195, _FIRST.replace(year=2020, hour=0), (1.21, 5.88, 267)),
+])
+def test_deep_gulf_observations(region, depth, hour, expected):
+    specs = _operational(region_id=region, base=_operational_base(depth), hours_utc=[hour])
+    wave = specs[0]["environment"]["wave"]
+    assert (wave["hs_m"], wave["tp_s"], wave["heading_deg"]) == expected
+
+
+@pytest.mark.parametrize("hours", [
+    None, [], [_FIRST, _FIRST], [_FIRST.replace(tzinfo=None)], [_FIRST.replace(minute=1)],
+    [_FIRST.replace(month=4)], [_FIRST.replace(year=2018)], [_FIRST.replace(year=2024)],
+    [_FIRST.isoformat()], [True], [None], [float("nan")],
+])
+def test_operational_hours_must_be_distinct_whole_utc_hours_in_window(hours):
+    with pytest.raises(ValueError, match="hours_utc"):
+        _operational(hours_utc=hours)
+
+
+@pytest.mark.parametrize("key", ["wind_speed_m_s", "surface_current_m_s"])
+@pytest.mark.parametrize("value", _BAD_VALUES + [-0.01], ids=repr)
+def test_operational_speeds_refuse_bad_numbers(key, value):
+    with pytest.raises(ValueError, match=key):
+        _operational(**{key: value})
+
+
+@pytest.mark.parametrize("value", _BAD_VALUES + [-361, 361], ids=repr)
+def test_operational_offsets_refuse_bad_numbers(value):
+    with pytest.raises(ValueError, match="wind_deg"):
+        _operational(alignments={"a": {"wind_deg": value, "current_deg": 0}})
+
+
+@pytest.mark.parametrize("depth", [191.9, 192.1, 0, -1, True, None, "192", float("nan")])
+def test_station_waves_are_not_transferred_to_another_depth(depth):
+    with pytest.raises(ValueError, match="water_depth_m"):
+        _operational(base=_operational_base(depth))
+
+
+def test_no_substitution_for_an_extreme_region_or_a_gap():
+    with pytest.raises(ValueError, match="region_id"):
+        _operational(region_id="gom_west")
+    # The 42040 series has a gap from September 2020 to April 2021.
+    with pytest.raises(ValueError, match="not established"):
+        _operational(hours_utc=[_FIRST, _FIRST.replace(year=2021)])
+
+
+@pytest.mark.parametrize("key, value", [
+    ("return_period_years", 100), ("return_period_check", {"status": "meets"}),
+    ("governing", "wave"), ("combination_rule", "storm"), ("status", "pass"), ("passed", True),
+])
+def test_operational_case_cannot_inherit_a_design_check(key, value):
+    base = _operational_base()
+    base["load_case"][key] = value
+    with pytest.raises(CaseSpecError, match=f"load_case.{key}"):
+        _operational(base=base)
+
+
+@pytest.mark.parametrize("hs, period, mwd, field", [
+    (99, 7, 153, "WVHT"), (1, 99, 153, "DPD"), (1, 0, 153, "DPD"),
+    (1, 7, None, "MWD"), (1, 7, 361, "MWD"), (1, 7, -1, "MWD"),
+])
+def test_invalid_observation_never_becomes_a_case(monkeypatch, hs, period, mwd, field):
+    from digitalmodel.data_systems import wave_scatter as ws
+
+    monkeypatch.setattr(ws, "read_hourly", lambda path: [
+        {"time_utc": _FIRST, "hs_m": hs, "tp_s": period}])
+    monkeypatch.setattr(ws, "read_hourly_direction", lambda path: [
+        {"time_utc": _FIRST, "mwd_deg": mwd}])
+    with pytest.raises(ValueError, match=f"not established.*{field}"):
+        _operational()

@@ -81,6 +81,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/hybrid_riser_towers/", ("subsea",)),
     ("data/steel_lazy_wave_risers/", ("subsea",)),
     ("data/slwr_design_bases/", ("infrastructure-core", "subsea")),
+    ("data/ttr_design_bases/", ("infrastructure-core", "subsea")),
     ("data/drilling_riser_stackups/", ("subsea",)),
     ("data/landing_strings/", ("subsea",)),
     ("data/landing_string_joints/", ("subsea",)),
@@ -141,6 +142,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/seawater_properties/", ("infrastructure-core", "subsea")),
     ("data/marine_growth/", ("infrastructure-core", "subsea")),
     ("data/mudmat_soil/", ("subsea",)),
+    # Read by geotechnical/f105_soil_stiffness.py (specialized) and counted by the register (subsea), #7315.
+    ("data/pipe_soil_dynamic_stiffness/", ("specialized", "subsea")),
     ("data/rigid_jumpers/", ("subsea",)),
     ("data/flexible_jumpers/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
