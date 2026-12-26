@@ -5,6 +5,7 @@
 # Elements around the section = 6*nr_gs. Root chord = 1 (TMR normalisation).
 set -euo pipefail
 exe=$1 foil=$2 out=$3 nrgs=$4 nspan=$5 nre=$6 yp=$7
+if [[ $exe == */* ]]; then exe=$(realpath "$exe"); fi
 mkdir -p "$out"; cp "$foil" "$out/"
 cat > "$out/input.nml" <<NML
 &input_parameters

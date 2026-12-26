@@ -36,6 +36,30 @@ AREF = 1.15315084119231
 CP_STAR = 2 / (GAMMA * MACH**2) * (((2 + (GAMMA - 1) * MACH**2) / (GAMMA + 1)) ** (GAMMA / (GAMMA - 1)) - 1)
 
 
+def positive_int(name, value):
+    if (isinstance(value, bool) or not isinstance(value, (int, np.integer))
+            or not 0 < int(value) <= sys.maxsize):
+        raise ValueError(f"{name} must be a positive integer within the platform index range")
+    return int(value)
+
+
+def finite(name, value):
+    if (isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating))
+            or not -sys.float_info.max <= value <= sys.float_info.max):
+        raise ValueError(f"{name} is not finite or not numeric")
+    return float(value)
+
+
+def dynamic_pressure(fc):
+    rho, speed = (finite(k, fc.get(k)) for k in ("rhoInf", "magUInf"))
+    if rho <= 0 or speed <= 0:
+        raise ValueError("rhoInf and magUInf must be positive")
+    q = 0.5 * rho * speed * speed
+    if not 0 < q * AREF < math.inf:
+        raise ValueError("dynamic pressure outside numeric range")
+    return q
+
+
 def flow_conditions(case: Path) -> dict:
     out = {}
     for line in (case / "flowConditions").read_text().splitlines():
@@ -46,6 +70,7 @@ def flow_conditions(case: Path) -> dict:
                 out[parts[0]] = float(val)
             except ValueError:
                 out[parts[0]] = val
+    dynamic_pressure(out)
     return out
 
 
@@ -57,18 +82,26 @@ def read_vtk(path: Path):
     i = tok.index("POLYGONS")
     npoly = int(tok[i + 1])
     j = i + 3
+    if npts < 3 or npoly < 1:
+        raise ValueError("empty wing surface")
     polys = []
     for _ in range(npoly):
         n = int(tok[j])
         polys.append([int(v) for v in tok[j + 1:j + 1 + n]])
+        if n < 3 or len(polys[-1]) != n or min(polys[-1]) < 0 or max(polys[-1]) >= npts:
+            raise ValueError("invalid VTK polygon")
         j += 1 + n
     fields = {}
     i = tok.index("POINT_DATA")
+    if int(tok[i + 1]) != npts or not np.isfinite(pts).all():
+        raise ValueError("invalid VTK points")
     nf = int(tok[i + 4])
     j = i + 5
     for _ in range(nf):
         name, ncomp, n = tok[j], int(tok[j + 1]), int(tok[j + 2])
         vals = np.array(tok[j + 4:j + 4 + ncomp * n], dtype=float)
+        if n != npts or ncomp < 1 or vals.size != n * ncomp or not np.isfinite(vals).all():
+            raise ValueError(f"invalid VTK field {name}")
         fields[name] = vals.reshape(n, ncomp) if ncomp > 1 else vals
         j += 4 + ncomp * n
     return pts, polys, fields
@@ -79,7 +112,9 @@ def integrate(pts, polys, fields, fc) -> dict:
     point out of the fluid (into the wing), so the force on the wing is
     +(p - pinf) n dA; wallShearStress (devTau based, Pa) is the stress the
     wall exerts on the fluid, so the friction force on the wing is -tau dA."""
-    q = 0.5 * fc["rhoInf"] * fc["magUInf"] ** 2
+    q = dynamic_pressure(fc)
+    if not polys:
+        raise ValueError("empty surface")
     lift = np.array([-math.sin(ALPHA), 0, math.cos(ALPHA)])
     drag = np.array([math.cos(ALPHA), 0, math.sin(ALPHA)])
     fp = np.zeros(3)
@@ -95,6 +130,8 @@ def integrate(pts, polys, fields, fc) -> dict:
         fp += cp * q * sa
         fv += -tau * np.linalg.norm(sa)
         area += np.linalg.norm(sa)
+    if not 0 < area < math.inf or not np.isfinite([fp, fv]).all():
+        raise ValueError("invalid surface area or force")
     den = q * AREF
     return {
         "CL_p": float(fp @ lift / den), "CL_v": float(fv @ lift / den),
@@ -106,6 +143,7 @@ def integrate(pts, polys, fields, fc) -> dict:
 
 def cut_station(pts, polys, cp, y0):
     """Intersect the surface triangulation with the plane y = y0."""
+    y0 = finite("y0", y0)
     xs, zs, cs = [], [], []
     for poly in polys:
         for a, b in zip(poly, poly[1:] + poly[:1]):
@@ -116,10 +154,14 @@ def cut_station(pts, polys, cp, y0):
             xs.append(pts[a, 0] + t * (pts[b, 0] - pts[a, 0]))
             zs.append(pts[a, 2] + t * (pts[b, 2] - pts[a, 2]))
             cs.append(cp[a] + t * (cp[b] - cp[a]))
+    if not xs or not np.isfinite([xs, zs, cs]).all():
+        raise ValueError("missing or non-finite station cut")
     xs, zs, cs = map(np.array, (xs, zs, cs))
     i_le, i_te = int(np.argmin(xs)), int(np.argmax(xs))
     x_le, z_le, x_te, z_te = xs[i_le], zs[i_le], xs[i_te], zs[i_te]
     chord = x_te - x_le
+    if not 0 < chord < math.inf:
+        raise ValueError("station chord must be positive and finite")
     xc = (xs - x_le) / chord
     zline = z_le + (z_te - z_le) * xc
     upper = zs >= zline
@@ -127,6 +169,8 @@ def cut_station(pts, polys, cp, y0):
     for name, mask in (("upper", upper), ("lower", ~upper)):
         order = np.argsort(xc[mask])
         xu, cu = xc[mask][order], cs[mask][order]
+        if not len(xu):
+            raise ValueError(f"station missing {name} surface")
         keep = np.concatenate([[True], np.diff(xu) > 1e-9])
         out[name] = (xu[keep], cu[keep])
     return out, chord
@@ -147,47 +191,78 @@ def read_experiment():
 
 def shock_position(x, cp):
     """Aft-most x/c in (0.02, 0.98) where Cp rises through Cp* (supersonic -> subsonic)."""
+    x, cp = np.asarray(x), np.asarray(cp)
+    if (x.ndim != 1 or x.size < 2 or cp.shape != x.shape
+            or any(a.dtype.kind not in "fiu" or not np.isfinite(a).all() for a in (x, cp))
+            or x[0] < 0 or x[-1] > 1 or np.any(x[1:] <= x[:-1])):
+        raise ValueError("expected finite Cp samples at increasing x/c in [0, 1]")
     pos = None
     for i in range(len(x) - 1):
-        if not (0.02 < x[i] < 0.98):
-            continue
         if cp[i] < CP_STAR <= cp[i + 1]:
-            pos = x[i] + (CP_STAR - cp[i]) / (cp[i + 1] - cp[i]) * (x[i + 1] - x[i])
+            # Normalize before subtraction so opposite finite extremes do not overflow.
+            low, high = float(cp[i]), float(cp[i + 1])
+            scale = max(1.0, abs(low), abs(high))
+            fraction = (CP_STAR / scale - low / scale) / (high / scale - low / scale)
+            crossing = x[i] + fraction * (x[i + 1] - x[i])
+            if 0.02 < crossing < 0.98:
+                pos = float(crossing)
     return pos
 
 
-def coeff_window(case: Path, window: int = 200) -> dict:
+def coeff_window(case: Path, window: int = 200, *, end_step: int | None = None) -> dict:
     """Mean, half-amplitude (max-min)/2 and drift of CL and CD over the last
     ``window`` steps of all forceCoeffs histories, and the forces.dat split."""
+    window = positive_int("window", window)
+    if end_step is not None:
+        end_step = positive_int("end_step", end_step)
+
+    def histories(folder, pattern):
+        files = (case / "postProcessing" / folder).glob(pattern)
+        return sorted(files, key=lambda f: float(f.parent.name))
+
     rows = {}
-    for f in sorted((case / "postProcessing" / "forceCoeffs").glob("*/coefficient*.dat")):
+    for f in histories("forceCoeffs", "*/coefficient*.dat"):
         header = None
         for line in f.read_text().splitlines():
             if line.startswith("#") and "Cd" in line and "Cl" in line:
                 header = line.lstrip("#").split()
             elif header and line.strip() and not line.startswith("#"):
                 v = line.split()
-                rows[int(float(v[0]))] = (float(v[header.index("Cl")]), float(v[header.index("Cd")]))
+                step = float(v[0])
+                if not step.is_integer() or step < 0:
+                    raise ValueError("expected integer forceCoeffs time")
+                if end_step is None or step <= end_step:
+                    rows[int(step)] = (float(v[header.index("Cl")]), float(v[header.index("Cd")]))
     steps = sorted(rows)
+    if (len(steps) < 2 * window or steps[-1] - steps[-2 * window] != 2 * window - 1
+            or (end_step is not None and steps[-1] != end_step)):
+        raise ValueError("need two complete consecutive forceCoeffs windows at the requested step")
     last = steps[-window:]
     prev = steps[-2 * window:-window]
     out = {"last_step": steps[-1], "window": window}
     for k, name in ((0, "CL"), (1, "CD")):
         a = np.array([rows[s][k] for s in last])
-        b = np.array([rows[s][k] for s in prev]) if prev else a
+        b = np.array([rows[s][k] for s in prev])
+        if not np.isfinite([a, b]).all() or a.mean() == 0:
+            raise ValueError(f"{name} drift requires finite samples and nonzero final mean")
         out[name] = float(a.mean())
         out[name + "_half_amplitude"] = float((a.max() - a.min()) / 2)
         out[name + "_drift_pct"] = float(abs(a.mean() - b.mean()) / abs(a.mean()) * 100)
     # pressure / viscous split from the forces function object (last written row)
     split = None
-    for f in sorted((case / "postProcessing" / "forces").glob("*/force*.dat")):
+    for f in histories("forces", "*/force*.dat"):
         for line in f.read_text().splitlines():
             if line.strip() and not line.startswith("#"):
                 v = [float(x) for x in line.replace("(", " ").replace(")", " ").split()]
-                split = v
+                if not v[0].is_integer() or v[0] < 0:
+                    raise ValueError("expected integer forces time")
+                if v[0] <= steps[-1] and (split is None or v[0] >= split[0]):
+                    split = v
     if split:
         fc = flow_conditions(case)
-        den = 0.5 * fc["rhoInf"] * fc["magUInf"] ** 2 * AREF
+        if len(split) < 10 or not np.isfinite(split).all():
+            raise ValueError("invalid forces split")
+        den = dynamic_pressure(fc) * AREF
         lift = np.array([-math.sin(ALPHA), 0, math.cos(ALPHA)])
         drag = np.array([math.cos(ALPHA), 0, math.sin(ALPHA)])
         pr, vi = np.array(split[4:7]), np.array(split[7:10])
@@ -195,13 +270,17 @@ def coeff_window(case: Path, window: int = 200) -> dict:
         out["CD_pressure"] = float(pr @ drag / den)
         out["CD_viscous"] = float(vi @ drag / den)
         out["CL_pressure"] = float(pr @ lift / den)
+    if not all(math.isfinite(v) for v in out.values()):
+        raise ValueError("force statistics outside numeric range")
     return out
 
 
 def score(case: Path, time: str) -> dict:
+    if not isinstance(time, str) or not time.isdecimal():
+        raise ValueError("time must be an integer step")
     fc = flow_conditions(case)
     pts, polys, fields = read_vtk(case / "postProcessing" / "wingSurface" / time / "wing.vtk")
-    res = {"case": case.name, "time": time, "coefficients": coeff_window(case),
+    res = {"case": case.name, "time": time, "coefficients": coeff_window(case, end_step=int(time)),
            "surface_pressure_integral": {k: v for k, v in integrate(pts, polys, fields, fc).items() if k.endswith("_p")},
            "stations": {}}
     exp = read_experiment()
@@ -260,14 +339,27 @@ def scorecard(levels: list[tuple[str, int, Path]]) -> dict:
     ref = nasa_reference()
     out = {"reference": {k: v for k, v in ref.items() if k != "all_levels"}, "levels": [], "targets": {
         "CL_error_pct_max": 2.0, "CD_error_pct_max": 5.0}}
+    if not levels:
+        raise ValueError("at least one mesh level is required")
     for name, cells, path in levels:
-        cells = int(cells)  # NumPy integers too; keeps the scorecard JSON-serialisable
-        if cells <= 0:
-            raise ValueError(f"{name}: cell count must be positive, got {cells}")
+        cells = positive_int("cell count", cells)
+        if out["levels"] and cells <= out["levels"][-1]["cells"]:
+            raise ValueError("cell counts must increase from coarse to fine")
         r = json.loads(Path(path).read_text(encoding="utf-8"))
         c = r["coefficients"]
-        if not all(math.isfinite(c[q]) for q in ("CL", "CD")):
-            raise ValueError(f"{name}: CL or CD is not finite (CL {c['CL']}, CD {c['CD']})")
+        for q in ("CL", "CD"):
+            finite(q, c[q])
+            if len(levels) in (2, 3) and c[q] == 0:
+                raise ValueError(f"relative convergence requires nonzero {q}")
+            for metric in (q + "_half_amplitude", q + "_drift_pct"):
+                if finite(metric, c[metric]) < 0:
+                    raise ValueError(f"{metric} must be nonnegative")
+        for key in ("CD_pressure", "CD_viscous"):
+            if key in c:
+                finite(key, c[key])
+        positive_int("last_step", c["last_step"])
+        if finite("cp_rms_all_stations_mean", r["cp_rms_all_stations_mean"]) < 0:
+            raise ValueError("negative Cp RMS")
         out["levels"].append({
             "name": name, "cells": cells, "h": cells ** (-1 / 3),
             "CL": c["CL"], "CL_half_amplitude": c["CL_half_amplitude"],
@@ -282,6 +374,8 @@ def scorecard(levels: list[tuple[str, int, Path]]) -> dict:
     if len(lv) == 2:
         (c2, f2) = lv
         r = c2["h"] / f2["h"]
+        if r <= 1:
+            raise ValueError("mesh spacing ratio must exceed one")
         conv = {}
         for q in ("CL", "CD"):
             e = abs(f2[q] - c2[q]) / abs(f2[q])
@@ -297,6 +391,7 @@ def scorecard(levels: list[tuple[str, int, Path]]) -> dict:
             g = grid_convergence([lv[2]["h"], lv[1]["h"], lv[0]["h"]], [lv[2][q], lv[1][q], lv[0][q]])
             conv[q] = g.to_dict()
         out["mesh_convergence"] = conv
+    json.dumps(out, allow_nan=False)
     return out
 
 
@@ -304,6 +399,8 @@ def plot(out_dir: Path, runs: list[str]) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    if not runs:
+        raise ValueError("plot requires at least one run")
     exp = read_experiment()
     loaded = []
     for spec in runs:
@@ -313,7 +410,8 @@ def plot(out_dir: Path, runs: list[str]) -> None:
         loaded.append((label, pts, polys, fields["Cp"]))
     fig, axes = plt.subplots(2, 4, figsize=(16, 7.5), sharey=True)
     for ax, eta in zip(axes.flat, ETAS):
-        for idx, ((label, pts, polys, cp), ls) in enumerate(zip(loaded, ["-", "--", ":", "-."])):
+        for idx, (label, pts, polys, cp) in enumerate(loaded):
+            ls = ["-", "--", ":", "-."][idx % 4]
             cut, _ = cut_station(pts, polys, cp, eta * B_SEMI)
             for k, surf in enumerate(("upper", "lower")):
                 ax.plot(*cut[surf], ls, color=f"C{idx}", lw=1.2, label=label if k == 0 else None)
@@ -332,6 +430,7 @@ def plot(out_dir: Path, runs: list[str]) -> None:
     fig.tight_layout()
     out_dir.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_dir / "cp_stations.png", dpi=110)
+    plt.close(fig)
     print(out_dir / "cp_stations.png")
 
 
@@ -341,6 +440,9 @@ def plot_convergence(out_dir: Path, scorecard_json: Path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     sc = json.loads(Path(scorecard_json).read_text(encoding="utf-8"))
+    if not sc["levels"]:
+        raise ValueError("plot requires at least one mesh level")
+    out_dir.mkdir(parents=True, exist_ok=True)
     ref = nasa_reference()
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for ax, q in zip(axes, ("CL", "CD")):
@@ -361,13 +463,14 @@ def plot_convergence(out_dir: Path, scorecard_json: Path) -> None:
     fig.suptitle("ONERA M6 Case 2308: forces against mesh size (NASA TMR SA-neg families and this run)")
     fig.tight_layout()
     fig.savefig(out_dir / "forces_vs_h.png", dpi=110)
+    plt.close(fig)
     print(out_dir / "forces_vs_h.png")
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "score":
         r = score(Path(sys.argv[2]), sys.argv[3])
-        Path(sys.argv[4]).write_text(json.dumps(r, indent=2), encoding="utf-8")
+        Path(sys.argv[4]).write_text(json.dumps(r, indent=2, allow_nan=False), encoding="utf-8")
         c = r["coefficients"]
         print(f"CL {c['CL']:.5f} +/- {c['CL_half_amplitude']:.5f} (drift {c['CL_drift_pct']:.3f} %)  "
               f"CD {c['CD']:.5f} +/- {c['CD_half_amplitude']:.5f} (drift {c['CD_drift_pct']:.3f} %)  "

@@ -3,9 +3,10 @@
 **Answer.** Lift is within target; drag is not. On the medium mesh (1,081,344 cells),
 the agent-run OpenFOAM v2606 case gives **CL = 0.2670, 0.9 % below** NASA's CFL3D SA-neg
 reference of 0.2693 (target 2 %, met). It gives **CD = 0.0207 +/- 0.0012, 22 % above** the
-reference of 0.01696 (target 5 %, not met). Friction drag matches NASA (0.0054 against 0.0053);
-the excess is pressure drag (0.0141 against 0.0117), from shocks that are smeared and sit aft
-of the experiment. Cp RMS against the wind tunnel is 0.06 to 0.13 per station (mean 0.093).
+reference of 0.01696 (target 5 %, not met). At the final sample friction drag is
+2.1 % above NASA (0.00541 against 0.00530). Pressure drag accounts for most of the
+excess at that step (0.0141 against 0.0117). The mean split is not established.
+Cp RMS against the wind tunnel is 0.06 to 0.13 per station (mean 0.093).
 The upper-surface shock lies 0.05 to 0.13 chord aft of the measured position. Only two mesh
 levels were run, so no grid-convergence index can be given. Between the two levels CL changes
 +2.4 % and CD -12 %, which shows the drag is not mesh-converged. Solver wall time was about
@@ -31,7 +32,7 @@ Sources and reuse terms: [SOURCES.md](SOURCES.md).
 |---|---|---|
 | Geometry and mesh | NASA TMR `hcf_wing` v5.0 (Fortran, built with gfortran) | Structured hex O-grid with a rounded tip, sharp trailing edge, far field at 100 root chords. Three levels generated directly at a refinement ratio of about 1.31 to 1.33 per direction, with the first-cell height scaled with h (target y+ 1.75, 1.31, 1.0). `scripts/make_grid.sh` |
 | Conversion | `scripts/ugrid2msh.py`, `gmshToFoam -keepOrientation` | Patch types set to wall and symmetry. `scripts/run_case.sh mesh` |
-| Solver | OpenFOAM v2606 `rhoPimpleFoam`, local time stepping (`localEuler`), 12 MPI ranks | Steady pseudo-time march. Sensible enthalpy, calorically perfect air (gamma 1.4, R 287.0), Sutherland viscosity. Spalart-Allmaras, `nuTilda` far field 3 nu, wall `nut` low-Re (y+ about 1, no wall functions). Free-stream pressure and velocity boundary conditions. |
+| Solver | OpenFOAM v2606 `rhoPimpleFoam`, local time stepping (`localEuler`), 12 MPI ranks | Steady pseudo-time march. Sensible enthalpy, calorically perfect air (gamma 1.4, R 287.0), Sutherland viscosity. Spalart-Allmaras, `nuTilda` far field 3 nu, wall `nut` low-Re (y+ about 1, zero wall eddy viscosity). Free-stream pressure and velocity boundary conditions. |
 | Schemes | | Start-up: upwind, maxCo 0.1 to 1 over 400-600 steps. Then `linearUpwind` with `cellLimited` gradients for U, h, K; upwind for `nuTilda` (as FUN3D and USM3D on TMR); limited non-orthogonal correction 0.5; maxCo 1. PBiCGStab/DIC for pressure. `scripts/run_case.sh solve` |
 | Scoring | `scripts/postprocess.py` | CL, CD: mean of the last 200 steps of `forceCoeffs`, with half-amplitude and window drift; pressure/viscous split from `forces`. Cp: wing-surface field cut at y = eta b (b = 1.47601797621980); RMS of CFD minus experiment at every tap. Shock position: aft-most x/c on the upper surface where Cp rises through Cp* = -0.3269 (M = 0.84). |
 
@@ -50,7 +51,8 @@ Sources and reuse terms: [SOURCES.md](SOURCES.md).
 
 Means are over the last 200 steps; CD shows a two-step limit cycle at maxCo 1 (half-amplitude
 in the table), CL does not. The pressure/friction split is the last 50-step write of the `forces`
-object (a low phase of the cycle), so the two parts add to about 0.001 less than the mean.
+object (a low phase of the cycle), so their sums fall below the means by
+0.00138 (coarse) and 0.00116 (medium).
 Window drift (last 200 against previous 200 steps): coarse CL 0.05 %, CD 0.03 %; medium CL
 0.17 %, CD 0.28 %. The medium case is close to, but not fully, settled.
 
@@ -93,11 +95,11 @@ estimate with an assumed order of 2 and a safety factor of 3 (Roache) gives 9 % 
 54 % for CD; with an assumed order, it is indicative only. The CFD acceptance gate of #5909
 is not on main (issue open), so the run was not put through it.
 
-### Why the drag is high
+### Evidence on the drag difference
 
 1. **Shock capturing.** The pressure-based solver smears the shocks over 0.1 to 0.2 chord,
-   and the shocks sit aft of the measured positions (Figure 2). Wave and pressure drag rise
-   while CL is nearly right. At about the same size (0.96 M to 1.08 M nodes or cells) NASA's codes give CD 0.0171 to 0.0177.
+   and the shocks sit aft of the measured positions (Figure 2). This is consistent with the excess pressure drag, but the
+   contribution of shock smearing alone is not established. At about the same size (0.96 M to 1.08 M nodes or cells) NASA's codes give CD 0.0171 to 0.0177.
 2. **Not mesh-converged.** CD falls 12 % from coarse to medium. NASA's codes change much less
    between the same two sizes (Figure 1), so this discretisation has a larger error at a given h.
 3. **Two-step CD cycle.** CD alternates by +/-0.0012 at maxCo 1 (maxCo 2 diverges). The
@@ -105,10 +107,11 @@ is not on main (issue open), so the run was not put through it.
 4. **Set-up differences that are small by estimate.** M 0.84 and Re 14.6 M on the root chord
    (TMR) against M 0.8395 and Re 11.72 M on the MAC in the test; conductivity from OpenFOAM's
    modified Eucken relation (Pr about 0.69, TMR 0.72); SA (OpenFOAM) against SA-neg (TMR: identical in
-   resolved flow). None of these accounts for a 20 % drag difference.
+   resolved flow). Their separate effects on drag were not measured.
 
-Friction drag (0.0054 against 0.0053) and y+ (medium: 0.26 to 1.15, mean 0.65; coarse: 0.33 to
-1.90, mean 0.89) show that the boundary layer and wall treatment are not the source.
+The reported y+ ranges are 0.26 to 1.15 (mean 0.65) on the medium grid and 0.33 to
+1.90 (mean 0.89) on the coarse grid. Neither y+ nor a single friction sample rules out
+a boundary-layer contribution.
 
 ## Follow-ups
 
@@ -164,23 +167,30 @@ Times are local on 23 Dec 2026 and approximate to a few minutes; the run started
 
 ## Reproduce
 
+Run from this directory. These commands use the final enthalpy template on both grids.
+The historical coarse run switched from internal energy at step 2500. Exact replay of
+that restart is not established because the original restart fields are unavailable.
+
 ```bash
 source /usr/lib/openfoam/openfoam2606/etc/bashrc     # any v2606 install
-# 1. grid generator from the TMR grids page (wing_release_072319.tar.gz)
+# 1. grid generator from the TMR grids page (wing_release_072319, see SOURCES.md)
 gfortran -O2 -o hcf_wing hcf_wing_v5p0.f90
 # 2. meshes (coarse, medium, fine): nr_gs, span, radial elements, y+
 scripts/make_grid.sh ./hcf_wing om6_wing_section_sharp.dat L3c 12 36 132 1.75
 scripts/make_grid.sh ./hcf_wing om6_wing_section_sharp.dat L2m 16 48 176 1.3125
 scripts/make_grid.sh ./hcf_wing om6_wing_section_sharp.dat L1f 21 63 231 1.0
+python3 -I scripts/ugrid2msh.py L3c/wing_strct.1.ugrid L3c/wing_strct.1.mapbc L3c/wing.msh
 python3 -I scripts/ugrid2msh.py L2m/wing_strct.1.ugrid L2m/wing_strct.1.mapbc L2m/wing.msh
 # 3. case, then LTS segments end:maxCo:order (ends are multiples of 50)
-scripts/run_case.sh mesh  cases/L2m $PWD/L2m/wing.msh
+scripts/run_case.sh mesh cases/L3c "$PWD/L3c/wing.msh"
+scripts/run_case.sh solve cases/L3c "100:0.1:1 300:0.5:1 600:1:1 3500:1:2" 12
+scripts/run_case.sh mesh cases/L2m "$PWD/L2m/wing.msh"
 scripts/run_case.sh solve cases/L2m "100:0.1:1 250:0.5:1 400:1:1 1700:1:2" 12
 # 4. score and plot (needs numpy, matplotlib)
 python3 -I scripts/postprocess.py score cases/L3c 3500 coarse.json
 python3 -I scripts/postprocess.py score cases/L2m 1700 medium.json
 python3 -I scripts/postprocess.py scorecard scorecard.json coarse:456192:coarse.json medium:1081344:medium.json
-python3 -I scripts/postprocess.py plot plots "medium=cases/L2m:1700" "coarse=cases/L3c:3500"
+python3 -I scripts/postprocess.py plot plots "medium 1.08 M cells=cases/L2m:1700" "coarse 0.46 M cells=cases/L3c:3500"
 python3 -I scripts/postprocess.py plot-convergence plots scorecard.json
 ```
 

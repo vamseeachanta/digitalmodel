@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build and run one ONERA M6 case from the template.
 #   run_case.sh mesh <case_dir> <wing.msh>          convert mesh, set patch types, checkMesh
-#   run_case.sh solve <case_dir> <n_iter> [ranks]   decompose (first time), run solver, reconstruct latest
+#   run_case.sh solve <case_dir> "<end>:<maxCo>:<order> ..." [ranks]   decompose (first time), run solver, reconstruct latest
 # Needs OPENFOAM_BASHRC (default: /usr/lib/openfoam/openfoam2606/etc/bashrc).
 here=$(cd "$(dirname "$0")/.." && pwd)
 args=("$@")
@@ -12,7 +12,7 @@ set -euo pipefail -- "${args[@]}"
 mode=$1 case=$2
 case "$mode" in
 mesh)
-    msh=$3
+    msh=$(realpath "$3")
     mkdir -p "$case"
     cp -r "$here/case_template/." "$case/"
     cd "$case"
@@ -24,8 +24,9 @@ mesh)
     foamDictionary constant/polyMesh/boundary -entry entry0.symmetry.type -set symmetry > /dev/null 2>&1
     foamDictionary constant/polyMesh/boundary -entry entry0.symmetry.inGroups -set '1(symmetry)' > /dev/null 2>&1
     rm -rf constant/polyMesh/sets 0.orig/.placeholder
-    checkMesh > log.checkMesh 2>&1 || true
+    checkMesh > log.checkMesh 2>&1
     grep -E "cells:|Max aspect|non-orthogonality Max|Max skewness|Failed|Mesh OK" log.checkMesh
+    grep -q "Mesh OK" log.checkMesh
     ;;
 solve)
     # run_case.sh solve <case> "<end1>:<maxCo1>:<order1> <end2>:<maxCo2>:<order2> ..." [ranks]
@@ -33,13 +34,25 @@ solve)
     # convection order (1 = upwind, uncorrected Laplacian; 2 = linearUpwind, limited 0.5),
     # restarting from the latest decomposed time; reconstructs at the end.
     plan=$3 np=${4:-12}
+    [[ $np =~ ^[1-9][0-9]*$ && $plan =~ [^[:space:]] ]] || exit 2
+    read -ra segments <<< "$plan"
+    previous=0
+    for seg in "${segments[@]}"; do
+        IFS=: read -r n co order <<< "$seg"
+        if ! [[ $n =~ ^[1-9][0-9]*$ && $order =~ ^[12]$ ]] ||
+            ! ((n > previous && n % 50 == 0)) ||
+            ! awk -v co="$co" 'BEGIN {exit !(co ~ /^[0-9]*[.]?[0-9]+([eE][+-]?[0-9]+)?$/ && co+0 > 0 && co+0 <= 1.7976931348623157e308)}'; then
+            echo "invalid segment $seg: increasing multiples of 50, positive maxCo and order 1 or 2 required" >&2
+            exit 2
+        fi
+        previous=$n
+    done
     cd "$case"
     [ -d 0 ] || cp -r 0.orig 0
     foamDictionary system/decomposeParDict -entry numberOfSubdomains -set "$np" > /dev/null 2>&1
     if [ ! -d processor0 ]; then decomposePar -force > log.decomposePar 2>&1; fi
-    for seg in $plan; do
+    for seg in "${segments[@]}"; do
         IFS=: read -r n co order <<< "$seg"
-        [ $((n % 50)) -eq 0 ] || { echo "segment end $n is not a multiple of 50" >&2; exit 2; }
         if [ "$order" = 1 ]; then cs="Gauss upwind"; ls="Gauss linear uncorrected"; sn=uncorrected
         else cs="Gauss linearUpwind limited"; ls="Gauss linear limited corrected 0.5"; sn="limited corrected 0.5"; fi
         foamDictionary system/fvSchemes -entry divSchemes.div\(phi,U\) -set "$cs" > /dev/null 2>&1

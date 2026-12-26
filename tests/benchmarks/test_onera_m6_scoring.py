@@ -6,7 +6,11 @@ reading and the scoring definitions used in benchmarks/cfd/onera_m6/README.md.
 from __future__ import annotations
 
 import importlib.util
+import json
 import math
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -79,8 +83,12 @@ CASE_DIR = SCRIPT.parents[1]
 
 def _pr_modified_eucken(cp: float, mol_weight: float) -> float:
     # OpenFOAM sutherlandTransport::kappa = mu Cv (1.32 + 1.77 R/Cv), so Pr = mu Cp/kappa
+    if any(type(v) not in (float, int) or not 0 < v <= sys.float_info.max for v in (cp, mol_weight)):
+        raise ValueError("expected finite positive Cp and molar mass")
     r = 8314.47 / mol_weight
     cv = cp - r
+    if not 0 < cv < cp:
+        raise ValueError("expected 0 < Cv < Cp")
     return cp / (cv * (1.32 + 1.77 * r / cv))
 
 
@@ -122,8 +130,6 @@ def test_nasa_cd_range_near_the_medium_size(pp):
 
 @pytest.mark.parametrize("cells_type", [int, np.int32, np.int64])
 def test_scorecard_three_levels_uses_grid_convergence(pp, tmp_path, cells_type):
-    import json
-
     levels = []
     for name, cells in (("coarse", 456192), ("medium", 1081344), ("fine", 2444904)):
         h = cells ** (-1 / 3)
@@ -144,8 +150,6 @@ def test_scorecard_three_levels_uses_grid_convergence(pp, tmp_path, cells_type):
 
 
 def test_scorecard_rejects_a_level_with_nan_coefficient(pp, tmp_path):
-    import json
-
     levels = []
     for name, cells, cd in (("coarse", 456192, 0.02), ("medium", 1081344, float("nan"))):
         score = {"coefficients": {"CL": 0.26, "CD": cd, "CL_half_amplitude": 0.0, "CD_half_amplitude": 0.0,
@@ -156,3 +160,260 @@ def test_scorecard_rejects_a_level_with_nan_coefficient(pp, tmp_path):
         levels.append((name, cells, path))
     with pytest.raises(ValueError, match="not finite"):
         pp.scorecard(levels)
+
+
+@pytest.mark.parametrize("bounds, expected", [
+    ((0.02, 0.04), 0.03), ((0.0, 0.06), 0.03),
+    ((0.0, 0.04), None), ((0.97, 0.99), None), ((0.97, 1.0), None),
+])
+def test_shock_limits_apply_to_interpolated_crossing(pp, bounds, expected):
+    cp = np.array([pp.CP_STAR - 0.1, pp.CP_STAR + 0.1])
+    assert pp.shock_position(bounds, cp) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("x, cp", [
+    ([], []), ([0.1, 0.2], [1]), ([0.2, 0.1], [-1, 0]),
+    ([0.1, 0.2], [np.nan, 0]), ([0.1, 0.2], [True, False]),
+])
+def test_bad_samples_cannot_mean_no_shock(pp, x, cp):
+    with pytest.raises(ValueError):
+        pp.shock_position(x, cp)
+
+
+@pytest.fixture
+def score_file(tmp_path):
+    def write(**overrides):
+        c = dict(CL=0.25, CD=0.02, CL_half_amplitude=0, CD_half_amplitude=0,
+                 CL_drift_pct=0, CD_drift_pct=0, last_step=400)
+        c.update(overrides)
+        path = tmp_path / "score.json"
+        path.write_text(json.dumps(dict(coefficients=c, cp_rms_all_stations_mean=0.1,
+                                        stations={})), encoding="utf-8")
+        return path
+    return write
+
+
+@pytest.mark.parametrize("cells", [True, np.bool_(True), "100", None, 1.9, np.inf, 10**400])
+def test_scorecard_needs_integer_counts(pp, score_file, cells):
+    with pytest.raises(ValueError, match="cell"):
+        pp.scorecard([("coarse", cells, score_file())])
+
+
+@pytest.mark.parametrize("data", [
+    {"CL": True}, {"CD": None}, {"CD": "0.02"}, {"CD": 1e308},
+    {"CL_drift_pct": np.nan}, {"CD_half_amplitude": -1}, {"CD_pressure": np.inf},
+])
+def test_scorecard_rejects_unusable_metrics(pp, score_file, data):
+    with pytest.raises(ValueError):
+        pp.scorecard([("coarse", 10, score_file(**data))])
+
+
+@pytest.mark.parametrize("counts", [[], [10, 9], [10, 10]])
+def test_scorecard_needs_increasing_levels(pp, score_file, counts):
+    with pytest.raises(ValueError):
+        pp.scorecard([(str(i), n, score_file()) for i, n in enumerate(counts)])
+
+
+def test_zero_denominator_has_no_relative_change(pp, score_file):
+    path = score_file(CD=0)
+    with pytest.raises(ValueError, match="CD"):
+        pp.scorecard([("coarse", 10, path), ("medium", 80, path)])
+
+
+def history(case, name, start, data):
+    folder = case / "postProcessing" / name / str(start)
+    folder.mkdir(parents=True, exist_ok=True)
+    file = "coefficient.dat" if name == "forceCoeffs" else "force.dat"
+    (folder / file).write_text(data, encoding="utf-8")
+
+
+def test_restart_histories_follow_numeric_time(pp, tmp_path):
+    (tmp_path / "flowConditions").write_text("rhoInf 2;\nmagUInf 1;\n", encoding="utf-8")
+    for start, end, cl in [(900, 1100, 0.2), (1000, 1100, 0.3)]:
+        history(tmp_path, "forceCoeffs", start, "# Time Cd Cl\n" + "".join(
+            f"{i} 0.02 {cl}\n" for i in range(start + 1, end + 1)))
+        history(tmp_path, "forces", start, f"{start+50} (3 0 0) (2 0 0) (1 0 0)\n")
+    result = pp.coeff_window(tmp_path, 100)
+    assert result["CL"] == pytest.approx(0.3)
+    assert result["CL_drift_pct"] == pytest.approx(100 / 3)
+    assert result["split_step"] == 1050
+    assert result["CD_pressure"] == pytest.approx(2 * math.cos(math.radians(3.06)) / pp.AREF)
+
+
+@pytest.mark.parametrize("window", [True, 0, -1, None, 0.5, 2])
+def test_drift_requires_two_complete_windows(pp, tmp_path, window):
+    history(tmp_path, "forceCoeffs", 0, "# Time Cd Cl\n1 0.02 0.3\n2 0.02 0.3\n")
+    with pytest.raises(ValueError):
+        pp.coeff_window(tmp_path, window)
+
+
+@pytest.mark.parametrize("row", ["2 nan 0.3", "2 0.02 0", "3 0.02 0.3", "2.1 0.02 0.3"])
+def test_drift_needs_finite_consecutive_steps(pp, tmp_path, row):
+    history(tmp_path, "forceCoeffs", 0, f"# Time Cd Cl\n1 0.02 0.3\n{row}\n")
+    with pytest.raises(ValueError):
+        pp.coeff_window(tmp_path, 1)
+
+
+@pytest.mark.parametrize("value", ["nan", "-1", "0", "invalid"])
+def test_bad_freestream_cannot_normalize_forces(pp, tmp_path, value):
+    (tmp_path / "flowConditions").write_text(f"rhoInf {value};\nmagUInf 1;\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="rhoInf"):
+        pp.flow_conditions(tmp_path)
+
+
+@pytest.mark.parametrize("index, cp", [("-1", "0"), ("3", "0"), ("2", "nan")])
+def test_bad_vtk_data(pp, tmp_path, index, cp):
+    path = tmp_path / "wing.vtk"
+    path.write_text(f"POINTS 3 float\n0 0 0 1 0 0 0 1 0\nPOLYGONS 1 4\n3 0 1 {index}\n"
+                    f"POINT_DATA 3\nFIELD fields 1\nCp 1 3 float\n0 0 {cp}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        pp.read_vtk(path)
+
+
+def test_empty_surface_cannot_score_zero_force(pp):
+    with pytest.raises(ValueError):
+        pp.integrate(np.empty((0, 3)), [], {}, {"rhoInf": 1, "magUInf": 1})
+
+
+def test_plot_needs_a_run_and_creates_its_directory(pp, tmp_path):
+    with pytest.raises(ValueError):
+        pp.plot(tmp_path, [])
+    pp.plot_convergence(tmp_path / "plots", CASE_DIR / "scorecard.json")
+    assert (tmp_path / "plots/forces_vs_h.png").is_file()
+
+
+@pytest.fixture(scope="module")
+def converter():
+    spec = importlib.util.spec_from_file_location("ugrid2msh", SCRIPT.with_name("ugrid2msh.py"))
+    converter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(converter)
+    return converter
+
+
+@pytest.mark.parametrize("scale", [True, 0, -1, np.nan, np.inf, None, "1", 1e308])
+def test_mesh_scale(tmp_path, scale, converter):
+    grid, tags = tmp_path / "grid", tmp_path / "tags"
+    tags.write_text("1\n1 4000 wing\n", encoding="utf-8")
+    grid.write_text("4 1 0 1 0 0 0\n0 0 0\n2 0 0\n0 1 0\n0 0 1\n1 2 3\n1\n1 2 3 4\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        converter.main(grid, tags, tmp_path / "out", scale)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="OpenFOAM Bash workflow")
+def test_documented_grid_and_solve_commands(tmp_path):
+    exe = tmp_path / "hcf_wing"
+    exe.write_text("#!/bin/sh\ntest -s input.nml\n", encoding="utf-8")
+    exe.chmod(0o755)
+    (tmp_path / "foil.dat").touch()
+    subprocess.run(["bash", SCRIPT.with_name("make_grid.sh"), "./hcf_wing", "foil.dat",
+                    "L3c", "12", "36", "132", "1.75"], cwd=tmp_path, check=True)
+    readme = (CASE_DIR / "README.md").read_text(encoding="utf-8")
+    for level, end in [("L3c", 3500), ("L2m", 1700)]:
+        assert f"scripts/ugrid2msh.py {level}/" in readme
+        assert f"scripts/run_case.sh mesh cases/{level} " in readme
+        assert any(f"solve cases/{level} " in line and f"{end}:1:2" in line for line in readme.splitlines())
+
+
+@pytest.fixture
+def surface_case(pp, tmp_path):
+    # Unit chord, constant Cp, span covering all seven cuts.
+    folder = tmp_path / "postProcessing/wingSurface/400"
+    folder.mkdir(parents=True)
+    points = [(x, y, z) for y in (0, 2) for x, z in ((0, 0), (.5, .1), (1, 0), (.5, -.1))]
+    (folder / "wing.vtk").write_text(
+        "POINTS 8 float\n" + "".join(f"{x} {y} {z}\n" for x, y, z in points) +
+        "POLYGONS 4 20\n4 0 1 5 4\n4 1 2 6 5\n4 2 3 7 6\n4 3 0 4 7\n"
+        "POINT_DATA 8\nFIELD attributes 2\nCp 1 8 float\n" + "0 " * 8 +
+        "\nwallShearStress 3 8 float\n" + "0 " * 24, encoding="utf-8")
+    (tmp_path / "flowConditions").write_text("rhoInf 2;\nmagUInf 1;\n", encoding="utf-8")
+    history(tmp_path, "forceCoeffs", 0, "# Time Cd Cl\n" + "".join(
+        f"{step} 0.02 0.25\n" for step in range(1, 401)) + "401 0.04 0.5\n")
+    history(tmp_path, "forces", 0, "400 (3 0 0) (2 0 0) (1 0 0)\n450 (0 0 0) (0 0 0) (0 0 0)\n")
+    return tmp_path
+
+
+def test_plot_includes_all_requested_runs(pp, surface_case, monkeypatch):
+    from matplotlib.axes import Axes
+
+    labels = []
+    original = Axes.plot
+
+    def record(ax, *args, **kwargs):
+        labels.append(kwargs.get("label"))
+        return original(ax, *args, **kwargs)
+
+    monkeypatch.setattr(Axes, "plot", record)
+    pp.plot(surface_case, [f"run{i}={surface_case}:400" for i in range(5)])
+    assert labels.count("run4") == 7
+
+
+def test_score_uses_surface_time_for_both_histories(pp, surface_case):
+    result = pp.score(surface_case, "400")
+    assert result["coefficients"]["last_step"] == result["coefficients"]["split_step"] == 400
+    assert result["coefficients"]["CL"] == 0.25
+    # RMS of the 34 Test 2308 station 1 taps against zero.
+    assert result["stations"]["0.20"]["cp_rms"] == pytest.approx(
+        math.sqrt(sum(c**2 for _, _, c in pp.read_experiment()[0.2]) / 34))
+
+
+def test_friction_comparison_is_a_snapshot():
+    medium = json.loads((CASE_DIR / "scorecard.json").read_text(encoding="utf-8"))["levels"][1]
+    delta = 100 * (medium["CD_viscous"] / 0.0053026082347 - 1)
+    assert delta == pytest.approx(2.084627, abs=1e-6)
+    assert f"{delta:.1f} % above" in (CASE_DIR / "README.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="OpenFOAM Bash workflow")
+@pytest.mark.parametrize("plan", ["", "0:1:1", "50:0:2", "50:nan:2", "50:1:3", "100:1:2 50:1:2"])
+def test_invalid_ramp_never_starts_solver(tmp_path, plan):
+    init = tmp_path / "bashrc"
+    init.write_text("foamDictionary() { touch started; }\n", encoding="utf-8")
+    (tmp_path / "0.orig").mkdir()
+    result = subprocess.run(["bash", SCRIPT.with_name("run_case.sh"), "solve", tmp_path, plan],
+                            env={**os.environ, "OPENFOAM_BASHRC": str(init)})
+    assert result.returncode == 2 and not (tmp_path / "started").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="OpenFOAM Bash workflow")
+def test_failed_mesh_check_stops_run(tmp_path):
+    init = tmp_path / "bashrc"
+    init.write_text("gmshToFoam() { :; }\nfoamDictionary() { :; }\n"
+                    "checkMesh() { echo 'Failed 1 mesh checks.'; }\n", encoding="utf-8")
+    result = subprocess.run(["bash", SCRIPT.with_name("run_case.sh"), "mesh", tmp_path, "wing.msh"],
+                            env={**os.environ, "OPENFOAM_BASHRC": str(init)})
+    assert result.returncode != 0
+
+
+def test_shock_large_opposing_pressures(pp):
+    # Equal and opposite values place Cp* at the midpoint to double precision.
+    assert pp.shock_position([0.1, 0.9], [-1e308, 1e308]) == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("value", [True, np.nan, 0, -1, 1e308])
+def test_pr_requires_physical_heat_capacity_and_molar_mass(value):
+    with pytest.raises(ValueError):
+        _pr_modified_eucken(value, 28.97)
+    with pytest.raises(ValueError):
+        _pr_modified_eucken(1004.5088, value)
+
+
+@pytest.mark.parametrize("header", ["4 1 0 0 0 0 0", "4 1 0 0 1 0 0"])
+def test_converter_refuses_empty_volume_or_unordered_pyramids(tmp_path, converter, header):
+    grid, tags = tmp_path / "grid", tmp_path / "tags"
+    tags.write_text("1\n1 4000 wing\n", encoding="utf-8")
+    grid.write_text(header + "\n0 0 0\n2 0 0\n0 1 0\n0 0 1\n1 2 3\n1\n1 2 3 4 5\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        converter.main(grid, tags, tmp_path / "out")
+
+
+def test_station_cut_requires_both_sides(pp):
+    points = np.array([[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]])
+    with pytest.raises(ValueError):
+        pp.cut_station(points, [[0, 1, 2, 3]], np.ones(4), .5)
+
+
+def test_convergence_plot_needs_levels(pp, tmp_path):
+    path = tmp_path / "empty.json"
+    path.write_text('{"levels": []}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        pp.plot_convergence(tmp_path, path)
