@@ -404,7 +404,9 @@ def ballast_list_trim(
     increasing) and free_surface_inertia_m4, free_surface_inertia_long_m4 or
     both (the same columns in every row, m4, from the caller's tank tables);
     the inertias at each part-filled step are interpolated linearly in fill
-    fraction and reported per step in ``free_surface_inertias``. Trim is
+    fraction and reported per step in ``free_surface_inertias``; between rows
+    the chord is an estimate (for a V-section tank it overstates i_T, see
+    tests/process_piping/test_floater_free_surface_table_7720.py). Trim is
     positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
