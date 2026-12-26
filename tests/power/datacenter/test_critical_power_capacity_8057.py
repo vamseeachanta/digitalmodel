@@ -245,6 +245,36 @@ def test_published_wscc9_outage_example():
     assert above["loss_of_load_probability"] == pytest.approx(0.014970593152, abs=1e-14)
 
 
+@pytest.mark.parametrize("rating", [490.0, 700 * 0.7])
+def test_derated_units_carry_exact_load_after_one_outage(rating):
+    # Two 700 kW units at 70% carry 980 kW. As in the MCP hand check
+    # (mcp_ported_functions.yaml), loss requires two or three independent outages.
+    result = power_path_availability([rating] * 3, [0.02] * 3, 980, n_plus_k=1)
+    assert result["units_required_n"] == 2
+    assert result["meets_n_plus_k"] is True
+    # 3 * 0.02**2 * 0.98 + 0.02**3
+    assert result["loss_of_load_probability"] == pytest.approx(0.001184, rel=1e-13)
+
+
+def test_derated_load_boundary():
+    # The adjacent loads on either side of 980 kW must preserve the ordering.
+    ratings = [700 * 0.7] * 3
+    below = power_path_availability(ratings, [0.02] * 3, math.nextafter(980, 0.0), 1)
+    above = power_path_availability(ratings, [0.02] * 3, math.nextafter(980, math.inf), 1)
+    assert below["units_required_n"] == 2
+    assert above["units_required_n"] == 3
+    assert below["loss_of_load_probability"] < above["loss_of_load_probability"]
+
+
+def test_derated_units_beyond_one_float_step_are_short():
+    rating = math.nextafter(700 * 0.7, 0.0)
+    result = power_path_availability([rating] * 3, [0.02] * 3, 980, n_plus_k=1)
+    assert result["units_required_n"] == 3
+    assert result["meets_n_plus_k"] is False
+    # Any outage loses load, P = 1 - 0.98**3.
+    assert result["loss_of_load_probability"] == pytest.approx(0.058808, rel=1e-13)
+
+
 def test_small_deficits_are_failures():
     load = math.nextafter(1.0, math.inf)
     result = power_path_availability([1, 1], [0.1, 0.2], load, 1)

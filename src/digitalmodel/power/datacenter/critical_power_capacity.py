@@ -421,6 +421,17 @@ def _rows(table: dict[Fraction, Fraction]) -> list[dict[str, float]]:
     return rows[::-1]
 
 
+def _carries_load(available: Fraction, load: Fraction) -> bool:
+    """Allow one float step of roundoff in caller-derated capacity."""
+    if available >= load:
+        return True
+    # A product such as 700 * 0.7 can land one float below its decimal
+    # rating. Limit credit to one float step and require the capacity at
+    # binary64's 15 significant decimal digits to cover the unrounded load.
+    kw = float(available)
+    return math.nextafter(kw, math.inf) >= float(load) and Fraction(format(kw, ".15g")) >= load
+
+
 class _Omitted:
     """Distinguish omission of the optional reserve check from an invalid null."""
 
@@ -439,10 +450,11 @@ def power_path_availability(
     Availability here is the probability that the available capacity carries
     ``load_kw`` (1 - LOLP). ``loss_of_load_h_per_yr`` is LOLP times 8,760 h.
     N is the smallest count of units that carries the load whichever units
-    they are (the smallest ratings first); ``meets_n_plus_k`` compares the
-    serviceable count with N + k. Units with q = 1 are always out. Omit
-    ``n_plus_k`` to skip the reserve check. An annual failure frequency is
-    not a dimensionless forced outage probability.
+    they are (the smallest ratings first). Both checks allow up to one float
+    step of roundoff if capacity at 15 significant digits covers the load.
+    ``meets_n_plus_k`` compares the serviceable count with N + k. Units with
+    q = 1 are always out. Omit ``n_plus_k`` to skip the reserve check.
+    An annual failure frequency is not a dimensionless forced outage probability.
     """
     load = _finite("load_kw", load_kw)
     if n_plus_k is not _OMITTED and (
@@ -452,12 +464,12 @@ def power_path_availability(
     units = _units(unit_ratings, forced_outage_rates)
     table = _outages(units)
     installed_cap = sum(c for c, _ in units)
-    lolp = sum(p for out, p in table.items() if installed_cap - out < load)
+    lolp = sum(p for out, p in table.items() if not _carries_load(installed_cap - out, load))
     serviceable = sorted(c for c, q in units if q < 1)
     running, n_req = Fraction(0), None
     for i, u in enumerate(serviceable, start=1):
         running += u
-        if running >= load:
+        if _carries_load(running, load):
             n_req = i
             break
     result: dict[str, Any] = {
