@@ -1,0 +1,29 @@
+{
+  "artifacts": {
+    "README.md": "d8c6a187bf546624695bffce52af2c8e6493aaa29a1043eaa5b444ee3b180082",
+    "changes.json": "f7160db0bd877d8f0284c549a6d281b1d7f6ed7884a907899eab0fe11bf517f0",
+    "index.html": "1c86590b3674592295aca014c93e05ec056910ae01476d3d868fc15f979c4c0d",
+    "results.json": "bff51fe79cb2f3454932e0aed0f8d3c89e376ae62e83bcea8720dbf9142669ef"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_added_resistance_module_report.py",
+  "generator_sha256": "e36e8f8c0207deac9e529a69ada0cc8e4c601e3a3b9c1da9ca83028920fd85ca",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/hydrodynamics/added_resistance/__init__.py": "95ceb5d1b8f0cc4848a5deb2728178e62d206634b9cd33830bd3c4c8ba68086b",
+    "src/digitalmodel/hydrodynamics/added_resistance/models.py": "488083dafb230dd6786a96830419d5083b79c68991b093464600cbaede23fe9d",
+    "src/digitalmodel/hydrodynamics/added_resistance/propulsion.py": "4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91",
+    "src/digitalmodel/hydrodynamics/added_resistance/reflection.py": "c6de693408a1beb7bac8c21c3995e3cc0393d723d08853b5ab2cecb9cc4ffd75",
+    "src/digitalmodel/hydrodynamics/added_resistance/spectra.py": "d751ffcfae564080eac30a8715e01fff376fbc5b06806d22d1d8847b53b7acf0",
+    "tests/reporting/test_added_resistance_module_report.py": "fec06ea25023883ee668d34fd12860b874b9f8c9f513996eafe12abb0a31db13",
+    "tests/unit/hydrodynamics/added_resistance/test_models.py": "9a014d0bc873f61e16dd8c0c04bd90ee6bf7a65062ba1e147de709e10332d951",
+    "tests/unit/hydrodynamics/added_resistance/test_propulsion.py": "10ac6f3c5d4b42fef965ef4154ca06455bb558ac40cf354ea269baf390a4a3cc",
+    "tests/unit/hydrodynamics/added_resistance/test_reflection.py": "6d7fd586a42201fc24916f48e2b0ff86d1e8d49290fe3534a2cc8bc422975302",
+    "tests/unit/hydrodynamics/added_resistance/test_spectra.py": "06a7a687e5c39d8952d05f231c3a54121f5aed67980a5bf464949a909f7822ba"
+  }
+}

@@ -145,7 +145,8 @@ def test_rendered_hand_figures_match_the_closed_forms():
 def test_sources_match_the_reviewed_revision_except_the_f5_correction():
     # Provenance: the manifest binds the corrected bytes. Revision C reviews the
     # main commit that holds fixes F1 and F4; every bound source is
-    # byte-identical there except the two files of fix F5.
+    # byte-identical there except the two files of fix F5 and the source
+    # re-read of revision D.
     import hashlib
     import subprocess
 
@@ -157,7 +158,13 @@ def test_sources_match_the_reviewed_revision_except_the_f5_correction():
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
     corrected = {"src/digitalmodel/wind_propulsion/performance.py",
-                 "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py"}
+                 "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
+                 # revision D: source re-read of the Appendix 2 matrix, F2 and the open top bin
+                 "src/digitalmodel/wind_propulsion/sources.py",
+                 "src/digitalmodel/wind_propulsion/data/README.md",
+                 "src/digitalmodel/wind_propulsion/data/circ896_matrix_reread.json",
+                 "scripts/wind_propulsion/reread_circ896_matrix.py",
+                 "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py"}
     changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
