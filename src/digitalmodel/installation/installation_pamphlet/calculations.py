@@ -4,10 +4,11 @@ Every function here is a composable "workflow" step. They are deterministic:
 no ``datetime.now``, no randomness, no network. The only file IO permitted is
 through the explicit ``load_*`` helpers, which take an explicit path argument.
 
-Physics / numbers are NOT invented here — they are produced by validated
+Crane suitability, motion envelopes and operability come from other
 digitalmodel engines (``vessel_suitability``, ``operation_envelope``,
-``weather_window``, parametric RAO database). This module only orchestrates and
-shapes those engine outputs into the pamphlet data structure.
+``weather_window``, parametric RAO database); this module shapes their outputs
+into the pamphlet data structure. The one calculation made here is the
+closed-form splash-zone slack-sling limit in :func:`compute_splashzone_envelope`.
 """
 
 from __future__ import annotations
@@ -541,7 +542,8 @@ def compute_splashzone_envelope(
     a_bottom = _v.non_negative("bottom_m2", structure["projected_areas"]["bottom_m2"])
     mp = structure["mass_properties"]
     volume = _v.non_negative("displaced_volume_m3", mp["displaced_volume_m3"])
-    w_sub_n = _v.finite("submerged_weight_kn", mp["submerged_weight_kn"]) * 1000.0
+    # A buoyant or weightless object has no slack-sling limit to solve for.
+    w_sub_n = _v.positive("submerged_weight_kn", mp["submerged_weight_kn"]) * 1000.0
 
     v_low = _v.non_negative("v_lowering_ms", v_lowering_ms)
     # max allowable upward hydrodynamic force (N)
@@ -553,6 +555,12 @@ def compute_splashzone_envelope(
         raise ValueError("structure has no slam, drag or inertia term; Hs limit undefined")
 
     periods = [_v.positive(f"tp_grid_s[{i}]", t) for i, t in enumerate(tp_grid_s)]
+    keys = [f"{round(tp, 1):.1f}" for tp in periods]
+    for key in set(keys):
+        if keys.count(key) > 1:
+            raise ValueError(
+                f"tp_grid_s has {keys.count(key)} periods that all report as {key} s"
+            )
     hs_by_tp: dict[str, float] = {}
     gov_by_tp: dict[str, str] = {}
     for tp in periods:
