@@ -20,7 +20,11 @@ Method
 - Repairable koon failure frequency (steady state): the subsystem goes down
   from a state with exactly k units up when one of them fails,
   ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``. This is the frequency balance of
-  the binomial state probabilities (derived here; no published locator held).
+  the binomial state probabilities. The up time per failure ``A_s / w`` equals
+  the repairable koon MTBF of Kuo and Zuo, Optimal Reliability Modeling (Wiley,
+  2003), eq. (7.131), with ``n - k + 1`` repair facilities; ``koon_mtbf`` gives
+  that MTBF directly. (Kuo and Zuo's availability, eq. (7.130), truncates the
+  binomial at ``k - 1`` units up; the truncation cancels in the MTBF.)
 - 2N is two independent trains, each of N units all needed:
   ``A_s = 1 - (1 - A^N)^2``. Mixing units between trains (k-out-of-2N) is a
   different configuration; give it as ``{"n": 2N, "k": N}``.
@@ -51,6 +55,8 @@ import math
 import re
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common import validate
+
 __all__ = [
     "HOURS_PER_YEAR",
     "CONFIGURATIONS",
@@ -58,6 +64,7 @@ __all__ = [
     "koon_availability",
     "koon_mttf",
     "koon_failure_frequency",
+    "koon_mtbf",
     "units_for_configuration",
     "cooling_redundancy_screen",
 ]
@@ -68,6 +75,8 @@ CONFIGURATIONS = ("N", "N+1", "N+2", "2N")
 REFERENCES = [
     "Rausand, System Reliability Theory, Chapter 4 slides (NTNU RAMS Group, v0.1): "
     "slide 12 k-out-of-n binomial; slides 29 and 32 koon MTTF",
+    "Kuo and Zuo, Optimal Reliability Modeling: Principles and Applications "
+    "(Wiley, 2003), Section 7.4.2, eq. (7.131): repairable koon MTBF",
     "Steady-state unit availability A = MTBF / (MTBF + MTTR), exponential failure "
     "and repair, independent repair per unit",
     "Failure-rate data: user supplied (IEEE 493 values not held here: not established)",
@@ -114,6 +123,38 @@ def koon_failure_frequency(n: int, k: int, mtbf_h: float, mttr_h: float) -> floa
     _check_koon(n, k)
     a = unit_availability(mtbf_h, mttr_h)
     return math.comb(n, k) * a**k * (1.0 - a) ** (n - k) * k / mtbf_h
+
+
+def koon_mtbf(n: int, k: int, mtbf_h: float, mttr_h: float) -> float:
+    """Steady-state MTBF of a repairable koon subsystem [h] (up time per failure).
+
+    Kuo and Zuo (2003) eq. (7.131), identical independent units, exponential
+    failure and repair, ``n - k + 1`` repair facilities:
+    ``sum_{j=0}^{n-k} C(n, j) g^j / (k lambda C(n, k) g^(n-k))``,
+    ``lambda = 1 / mtbf_h``, ``g = mttr_h / mtbf_h``.
+
+    Accepted inputs: ``n`` and ``k`` whole real numbers with ``1 <= k <= n``
+    (NumPy integers allowed); ``mtbf_h`` and ``mttr_h`` real, finite and > 0.
+    Booleans, NaN, None, complex values and text are refused.
+    """
+    counts = []
+    for name, value in (("n", n), ("k", k)):
+        number = validate.positive(name, value)
+        if not number.is_integer():
+            raise ValueError(f"{name} must be a whole number, got {value!r}")
+        counts.append(int(number))
+    n_i, k_i = counts
+    if k_i > n_i:
+        raise ValueError("need integers 1 <= k <= n")
+    mtbf = validate.positive("mtbf_h", mtbf_h)
+    mttr = validate.positive("mttr_h", mttr_h)
+    g = mttr / mtbf
+    up = sum(math.comb(n_i, j) * g**j for j in range(n_i - k_i + 1))
+    down = k_i * math.comb(n_i, k_i) * g ** (n_i - k_i)
+    result = up * mtbf / down if down > 0 else math.inf
+    if not math.isfinite(result):
+        raise ValueError("koon MTBF exceeds the float range for these inputs")
+    return result
 
 
 def units_for_configuration(
