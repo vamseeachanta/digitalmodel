@@ -1,0 +1,1 @@
+- `fatigue_screen_case` screens a free-span case spec for VIV fatigue against DNV-RP-F105 (2006) Sec. 2.4.1, eta T_life >= T_exposure. It applies eta (Table 2-2) and gamma_f (Table 2-3) from `data/free_span`: gamma_f sets the design reduced velocity V_R gamma_f, and the cycle rate stays fn (#7298).
