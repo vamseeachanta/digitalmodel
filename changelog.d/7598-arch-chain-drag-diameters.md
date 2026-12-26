@@ -1,0 +1,1 @@
+- Flexible riser catalogue: the A02 arch chain line type now holds its normal and axial drag diameters (the Cd apply to these, not to the OD) and its compression limit, and the loader refuses `arch_moorings` rows whose tethers and bridles name an undefined line type, a missing tether or another buoy, or whose anchor angles are out of range (#7598 after-merge read, #7291).

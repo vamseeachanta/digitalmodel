@@ -970,8 +970,11 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
-          "axial_added_mass_coefficient": 0.5
+          "axial_added_mass_coefficient": 0.5,
+          "compression_is_limited": true
         },
         "tethers": [
           {
@@ -1130,7 +1133,7 @@
       },
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
-        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients; and of the arch chain's line type, its lift coefficient, contact diameter, clash stiffness, axial and torsional damping coefficients (Cs, Ce), Poisson ratio, seabed friction and seabed contact: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower): not catalogued; the West pair is row orcina-a02-steep-s-west",
         "seabed friction policy of the lower line (As laid, lay azimuth 190 deg) and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
@@ -1268,8 +1271,11 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
-          "axial_added_mass_coefficient": 0.5
+          "axial_added_mass_coefficient": 0.5,
+          "compression_is_limited": true
         },
         "tethers": [
           {
@@ -1429,7 +1435,7 @@
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
         "joint at the arch: the upper line's End B is at (0, 2, 0.178) m and the lower line's End A at (0, 2, 0.127) m in the buoy frame, 0.051 m apart; the example gives no reason for the offset, and the East pair joins at one point",
-        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients; and of the arch chain's line type, its lift coefficient, contact diameter, clash stiffness, axial and torsional damping coefficients (Cs, Ce), Poisson ratio, seabed friction and seabed contact: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower): not catalogued",
         "seabed friction policy of the lower line (As laid, lay azimuth 190 deg) and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
@@ -1567,8 +1573,11 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
-          "axial_added_mass_coefficient": 0.5
+          "axial_added_mass_coefficient": 0.5,
+          "compression_is_limited": true
         },
         "tethers": [
           {
@@ -1736,7 +1745,7 @@
       },
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
-        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients; and of the arch chain's line type, its lift coefficient, contact diameter, clash stiffness, axial and torsional damping coefficients (Cs, Ce), Poisson ratio, seabed friction and seabed contact: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower) and its link 'Umb tether': not catalogued",
         "seabed friction policy of the lower line and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
@@ -1874,8 +1883,11 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
-          "axial_added_mass_coefficient": 0.5
+          "axial_added_mass_coefficient": 0.5,
+          "compression_is_limited": true
         },
         "tethers": [
           {
@@ -2043,7 +2055,7 @@
       },
       "gaps": [
         "minimum bend radius and allowable tension: not given in the example (MinRadius and AllowableTension blank)",
-        "arch drag area moments, hydrodynamic inertia and added inertia coefficients, and seabed contact of the arch chain: not catalogued",
+        "arch drag area moments, hydrodynamic inertia and added inertia coefficients; and of the arch chain's line type, its lift coefficient, contact diameter, clash stiffness, axial and torsional damping coefficients (Cs, Ce), Poisson ratio, seabed friction and seabed contact: not catalogued",
         "the umbilical pair on the same arch (Umb upper, Umb lower) and its link 'Umb tether': not catalogued",
         "seabed friction policy of the lower line and the spline statics control points: not catalogued",
         "design pressure, temperature and the flexible pipe structure (layers): not established"
