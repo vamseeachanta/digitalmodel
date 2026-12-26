@@ -89,6 +89,16 @@ def test_bounds_from_mean_use_two_standard_deviations_by_default():
         friction_bounds_from_mean(0.3, 0.2)  # LB would be negative
 
 
+def test_zero_standard_deviation_gives_equal_bounds():
+    # A deterministic friction value: LB = BE = UB.
+    assert friction_bounds_from_mean(0.6, 0.0) == {"LB": 0.6, "BE": 0.6, "UB": 0.6}
+    pairs = friction_pairs_for_scenario("global_buckling", friction_bounds_from_mean(0.5, 0.0),
+                                        friction_bounds_from_mean(0.7, 0.0))
+    assert len(pairs) == 3
+    with pytest.raises(ValueError):
+        friction_bounds_from_mean(0.6, -0.1)
+
+
 def test_expand_cases_takes_the_scenario_pairs_in_place_of_the_product():
     pairs = friction_pairs_for_scenario("global_buckling", AXIAL, LATERAL)
     cases = expand_cases(friction_pairs=pairs, **COMMON)

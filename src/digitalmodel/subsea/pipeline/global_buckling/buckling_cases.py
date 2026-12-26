@@ -137,7 +137,8 @@ def friction_bounds_from_mean(mean: float, sd: float, *, n_sd: float = 2.0) -> d
     within the design procedure. The mean and standard deviation are caller
     inputs; no friction value is held here.
     """
-    mean_, sd_, n_ = _numbers("mean, sd and n_sd", [mean, sd, n_sd], positive=True)
+    mean_, n_ = _numbers("mean and n_sd", [mean, n_sd], positive=True)
+    (sd_,) = _numbers("sd", [sd], positive=False)  # sd = 0: a deterministic value
     lower = mean_ - n_ * sd_
     if lower <= 0.0:
         raise ValueError("the lower bound mean - n_sd * sd must be positive")
