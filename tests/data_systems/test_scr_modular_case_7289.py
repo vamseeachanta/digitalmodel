@@ -54,7 +54,8 @@ def test_row_reproduces_the_cited_a05_example():
     # (test_scr_flowline_section_7289.py). The riser pipe matches the example.
     (flex, _, lt, _), (ref_lt,) = out["line_types"], ref["line_types"]
     assert flex["name"] == "flex_joint"
-    for key in ("outer_diameter_m", "inner_diameter_m", "mass_per_length_te_m",
+    for key in ("outer_diameter_m", "inner_diameter_m", "stress_od_m", "stress_id_m",
+                "mass_per_length_te_m",
                 "bending_stiffness_kn_m2", "axial_stiffness_kn"):
         assert lt[key] == pytest.approx(ref_lt[key], rel=1e-12), key
     for key in ("poisson_ratio", "added_mass_coefficient", "seabed_lateral_friction",
@@ -89,7 +90,9 @@ def test_spot_values_in_orcaflex_units():
     # 9.125 in OD, 7.125 in ID, 6560 ft, 10610 ft (A05, catalogue in SI)
     out = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
     _, _, lt, _ = out["line_types"]
-    assert lt["outer_diameter_m"] == pytest.approx(9.125 * 0.0254, rel=1e-12)
+    # OD over the 0.019685 ft coating: 9.125 in + 2 x 0.23622 in = 9.59744 in
+    assert lt["outer_diameter_m"] == pytest.approx(9.59744 * 0.0254, rel=1e-12)
+    assert lt["stress_od_m"] == pytest.approx(9.125 * 0.0254, rel=1e-12)
     assert out["environment"]["water_depth_m"] == pytest.approx(6560 * 0.3048, rel=1e-12)
     sections = out["structure"]["lines"][0]["sections"]
     first, straked, rest, flowline = sections

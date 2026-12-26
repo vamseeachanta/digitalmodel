@@ -129,7 +129,15 @@
         },
         "line_types.0.outer_diameter_m": {
           "source_id": "S01",
-          "locator": "data/scr_configurations row a05-semisub-flexjoint, od_m"
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, od_m + 2 coating_thickness_m (the source coating raises the buoyancy and drag diameter)"
+        },
+        "line_types.0.stress_od_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, od_m (steel)"
+        },
+        "line_types.0.stress_id_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, riser_pipe_id_m (steel)"
         },
         "line_types.0.inner_diameter_m": {
           "source_id": "S01",
@@ -267,9 +275,11 @@
         "line_types": [
           {
             "name": "riser_pipe",
-            "description": "A05 semisub riser pipe, steel section plus coating mass",
-            "outer_diameter_m": 0.231775,
+            "description": "A05 semisub riser pipe, steel section plus coating mass; OD over the coating",
+            "outer_diameter_m": 0.243774976,
             "inner_diameter_m": 0.180975,
+            "stress_od_m": 0.231775,
+            "stress_id_m": 0.180975,
             "mass_per_length_te_m": 0.13340907166930338,
             "bending_stiffness_kn_m2": 18868.181925078785,
             "axial_stiffness_kn": 3491214.53098176,
