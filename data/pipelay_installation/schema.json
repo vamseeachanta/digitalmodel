@@ -35,6 +35,7 @@
         "stinger.radius_m": "m (bend radius of the curved support-path section)",
         "stinger.curved_length_m": "m",
         "stinger.straight_length_m": "m",
+        "explicit_centreline": "x_m and z_m in m from Stinger Supports Origin, pitch_deg in deg (centreline supports only)",
         "tensioner_set_tension_n": "N (winch specified tension in the final stage, not an equipment capacity)",
         "seabed.normal_stiffness_n_m_m2": "N/m/m^2",
         "seabed.shear_stiffness_n_m_m2": "N/m/m^2",
@@ -477,6 +478,21 @@
             "type": "integer",
             "minimum": 1,
             "description": "number of explicit supports on the vessel (SupportGeometrySpecification Explicit); no bend radius is stated for them"
+          },
+          "explicit_centreline": {
+            "description": "Centreline stations on the downward arc in Stinger Supports Origin, local y = 0",
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x_m", "z_m", "pitch_deg"],
+              "properties": {
+                "x_m": {"type": "number", "minimum": 0},
+                "z_m": {"type": "number"},
+                "pitch_deg": {"type": "number", "minimum": 0, "maximum": 90}
+              }
+            }
           },
           "tensioner_set_tension_n": {
             "anyOf": [

@@ -379,15 +379,21 @@ class StingerSection(BaseModel):
 class StingerRoller(BaseModel):
     """Roller position on stinger for pipeline support."""
 
-    arc_length: float = Field(..., ge=0, description="Arc length from stinger origin (m)")
+    arc_length: float = Field(..., ge=0, strict=True, allow_inf_nan=False,
+                              description="Arc length from stinger origin (m)")
     support_type: str = Field(default="Support type2", description="Support type name")
-    z_offset: float = Field(default=0, description="Vertical offset from stinger path (m)")
+    z_offset: float = Field(default=0, strict=True, allow_inf_nan=False,
+                            description="Vertical offset from stinger path (m)")
+    heading_deg: float = Field(default=0, strict=True, allow_inf_nan=False, ge=0, lt=360,
+                               description="Support heading in vessel axes (deg)")
+    pitch_deg: float = Field(default=0, strict=True, allow_inf_nan=False, ge=0, le=90,
+                             description="Downward angle along the original support path (deg)")
 
 
 class Stinger(BaseModel):
     """Stinger configuration for S-lay vessel."""
 
-    radius: float = Field(..., gt=0, description="Stinger radius (m)")
+    radius: float = Field(..., gt=0, strict=True, allow_inf_nan=False, description="Stinger radius (m)")
     firing_line_length: float = Field(default=0, ge=0, allow_inf_nan=False, description="Level firing line ahead of stinger (m)")
     firing_line_spacing: float = Field(default=5, gt=0, allow_inf_nan=False, description="Firing-line support spacing (m)")
     sections: list[StingerSection] = Field(

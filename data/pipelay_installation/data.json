@@ -19,6 +19,7 @@
     "stinger.radius_m": "m (bend radius of the curved support-path section)",
     "stinger.curved_length_m": "m",
     "stinger.straight_length_m": "m",
+    "explicit_centreline": "x_m and z_m in m from Stinger Supports Origin, pitch_deg in deg (centreline supports only)",
     "tensioner_set_tension_n": "N (winch specified tension in the final stage, not an equipment capacity)",
     "seabed.normal_stiffness_n_m_m2": "N/m/m^2",
     "seabed.shear_stiffness_n_m_m2": "N/m/m^2",
@@ -674,6 +675,15 @@
         "radius_m": null
       },
       "explicit_support_count": 13,
+      "explicit_centreline": [
+        {"x_m": 12.06711879, "z_m": 3.017057652, "pitch_deg": 4.58366236104655},
+        {"x_m": 24.0570492, "z_m": 1.57131979, "pitch_deg": 9.16732472209318},
+        {"x_m": 35.89309659, "z_m": -0.827965797, "pitch_deg": 13.7509870831398},
+        {"x_m": 47.49955065, "z_m": -4.16545187, "pitch_deg": 18.3346494441863},
+        {"x_m": 58.80216969, "z_m": -8.419789906, "pitch_deg": 22.9183118052329},
+        {"x_m": 69.72865551, "z_m": -13.56376666, "pitch_deg": 27.5019741662795},
+        {"x_m": 80.20911589, "z_m": -19.56447824, "pitch_deg": 32.08563653}
+      ],
       "tensioner_set_tension_n": null,
       "seabed": {
         "normal_stiffness_n_m_m2": 100000.0,

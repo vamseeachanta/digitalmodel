@@ -22,9 +22,9 @@ section). E03 gives each support as an explicit position on a frame line, and
 no radius is stated, so its radius is not established. E04 carries the pipe on
 roller boxes (6D buoys with explicit supports) joined by constraints, so its
 radius is not established either. The E01 explicit-geometry variant gives
-13 support positions on the vessel (`explicit_support_count`) and states no
-radius, so its radius is not established; its pipe, line and sea state equal
-the simple-geometry row. The
+13 support positions on the vessel (`explicit_support_count`). Seven give a
+151 m circle through the support origins. The model states no path radius.
+Its pipe, line and sea state equal the simple-geometry row. The
 tension is the winch's specified tension in the example's final stage; it is a
 set point, not a tensioner capacity.
 
@@ -94,7 +94,39 @@ source values. Both have normal and axial drag coefficients 1.2 and 0.008,
 normal and axial added-mass coefficients 1 and 0, seabed lateral friction 0.5
 and Poisson ratio 0.293. The source leaves the y entries of EI, Ca and Cd blank.
 
-Not established: tensioner capacity, ramp angle, stinger radius of the
+## E01 worked geometry checks
+
+Use `structure.explicit_support_arc.radius_m` in the neutral E01 explicit case
+for the circle through the support origins. Keep `stinger.radius_m` unset.
+The explicit path radius would be 150 m **if** the simple model's 1 m outward
+offset were assumed. The explicit model gives no such offset.
+
+Both checks use Orcina E01, OrcaFlex 11.5e, modular conversion dated
+2026-01-18, `includes/06_vessels.yml`, Vessel1 (see `sources.yml`).
+
+1. **Explicit geometry, Supports 5–11.** In Stinger Supports Origin, six U
+   supports and one flat support lie at y = 0. Exclude four vessel supports
+   and two side guides at y = ±1 m. The end chord is 71.78619319 m. With
+   tangent supports assumed, the angle change is 32.08563653° − 4.58366236°
+   = 27.50197417°. The radius is 71.78619319 / (2 sin(27.50197417° / 2))
+   = 151.000000 m. Each station gives a centre (x − R sin θ, z − R cos θ)
+   within 0.000001 m of the first. This tolerance is assumed for rounding.
+   As a position-only check, stations 5, 8 and 11 form a triangle with sides
+   36.15308660, 36.15308661 and 71.78619319 m and area 155.34409438 m².
+   The product of the sides divided by four times the area gives 151.000000 m.
+2. **Simple geometry, SupportPath sections and supports.** The 150 m bend
+   plus the 1 m normal offset gives the same 151 m circle. At 104 m along
+   the path, pitch is (104 − 20) / 150 = 0.56 rad = 32.08563653°, matching
+   explicit support 11. The generator writes heading 180° in vessel axes
+   and uses the original pitch before correcting the station for the vertical
+   offset. The level firing line keeps zero pitch. The seven curved stations
+   agree with the explicit example within 0.0005 m per coordinate and
+   0.00000001° in pitch, allowing for reported precision.
+
+Run `python -m pytest tests/data_systems/test_pipelay_e01_arc_7300.py`.
+These checks cover geometry only. Contact forces and statics are not established.
+
+Not established: tensioner capacity, ramp angle, path radius of the
 explicit-geometry E01, frame-built E03 and articulated E04 stingers, pipe steel grade and SMYS, J-lay and reel-lay rows,
 and published field lay-vessel data. Study axes passed to the generator are the
 caller's and are recorded in each case's `parameters`.

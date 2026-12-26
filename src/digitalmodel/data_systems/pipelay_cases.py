@@ -28,8 +28,9 @@ and the solver's static solution must supply it.
 A row's ``contents_method`` is ``uniform`` (a stated contents density) or
 ``free_flooding`` (E04: sea water below the surface, no density stated).
 
-Not covered (see #7300): tensioner capacity, ramp angle, stinger radius of
-the explicit-geometry stinger (E01 variant, 13 explicit supports), of
+E01 explicit geometry gives a derived support circle, separate from the
+unstated bend radius of its underlying path. Not covered (see #7300):
+tensioner capacity, ramp angle, stinger radius of
 the frame-built stinger (E03, supports on frame lines) and of the articulated
 stinger (E04, roller boxes with explicit supports), steel grade, J-lay and reel-lay rows, and the rest of an OrcaFlex
 modular-generator S-lay spec (vessel; the pipeline grade and coating are caller assumptions).
@@ -132,6 +133,13 @@ def load_pipelay_installation(
         stinger = row["stinger"]
         if (stinger["radius_m"] is None) != (stinger["curved_length_m"] is None):
             raise CatalogueValidationError("stinger radius and curved length are given together")
+        if row["stinger_type"] == "explicit_geometry_rigid":
+            points = row.get("explicit_centreline")
+            if not points or len(points) > row.get("explicit_support_count", 0):
+                raise CatalogueValidationError("missing or inconsistent explicit_centreline stations")
+            row["explicit_support_arc"] = _support_arc(points)
+        elif "explicit_centreline" in row:
+            raise CatalogueValidationError("explicit_centreline needs a rigid explicit stinger")
         names = [support["name"] for support in row["support_types"]]
         if len(names) != len(set(names)):
             raise CatalogueValidationError("support type names must be unique within a row")
@@ -145,6 +153,42 @@ def load_pipelay_installation(
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _support_arc(points: list[dict[str, float]]) -> dict[str, Any]:
+    """Orcina E01 explicit (11.5e), Vessel1 Supports 5–11 in 06_vessels.yml.
+
+    For tangent supports the end chord spans the change in pitch. Independently
+    check that each normal leads to the same centre within source precision.
+    """
+    for a, b in zip(points, points[1:]):
+        if not (a["x_m"] < b["x_m"] and a["z_m"] > b["z_m"]
+                and a["pitch_deg"] < b["pitch_deg"]):
+            raise CatalogueValidationError("explicit_centreline must bend down in station order")
+    first, last = points[0], points[-1]
+    chord = math.hypot(last["x_m"] - first["x_m"], last["z_m"] - first["z_m"])
+    half_angle = math.radians(last["pitch_deg"] - first["pitch_deg"]) / 2
+    if not half_angle:
+        raise CatalogueValidationError("explicit_centreline pitch change is unresolved")
+    radius = chord / (2 * math.sin(half_angle))
+    if not math.isfinite(radius) or radius <= 0:
+        raise CatalogueValidationError("explicit_centreline radius must be finite and positive")
+
+    def centre(point: dict[str, float]) -> tuple[float, float]:
+        angle = math.radians(point["pitch_deg"])
+        return (point["x_m"] - radius * math.sin(angle),
+                point["z_m"] - radius * math.cos(angle))
+
+    origin = centre(first)
+    errors = [math.dist(centre(p), origin) for p in points]
+    if not all(error <= 1e-6 for error in errors):
+        raise CatalogueValidationError("explicit_centreline stations do not share a circle")
+    return {
+        "radius_m": radius,
+        "max_centre_error_m": max(errors),
+        "basis": "Derived from the end chord and pitch change, tangent supports assumed. "
+                 "Support origins only. Underlying path radius not established.",
+    }
 
 
 def _check_line_sections(sections: list[dict[str, Any]], line_length: float) -> None:
@@ -233,8 +277,8 @@ def base_case_spec(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
             "installation_method": row["lay_method"],
             "stinger_type": row["stinger_type"],
             "stinger": dict(row["stinger"]),
-            **({"explicit_support_count": row["explicit_support_count"]}
-               if "explicit_support_count" in row else {}),
+            **{key: row[key] for key in ("explicit_support_count", "explicit_support_arc")
+               if key in row},
             "vessel_end": dict(row["vessel_end"]),
             "vessel_end_axes": "vessel axes; OrcaFlex End A declination, 90 deg = horizontal",
             "line_length_m": row["line_length_m"],
@@ -279,6 +323,11 @@ def expand_matrix(
     ``parameters`` and its basis status is ``synthetic``.
     """
     base = base_case_spec(row_id, directory)
+    if "explicit_support_arc" in base["structure"] and any(
+        isinstance(path, str) and (path == "structure" or path.startswith("structure.explicit_support_arc"))
+        for path in axes
+    ):
+        raise ValueError("the derived explicit support arc cannot be varied independently")
     if any(path in axes for path in _GEOMETRY_PATHS):
         base["structure"]["line_length_m"] = None
         base["structure"]["line_length_note"] = (
@@ -319,7 +368,7 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     ``support_types`` gives the geometry of the roller support types as
     ``equipment.support_types`` entries (``support_type_blocks``). Not carried:
     the support stiffness (the generator writes its defaults; the source unit
-    basis is not established) and the roller orientation. The source z offset
+    basis is not established). The source z offset
     is normal to the path; the generator applies it vertically, so each
     curved-section roller's arc length and offset are rewritten to land on the
     source position (``z_offset_correction`` gives the largest shift a
@@ -393,8 +442,7 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
                  "not established")
     notes.append("roller arc lengths and z offsets are rewritten so that the generator's "
                  "vertical offset places each curved-section roller at the source position, "
-                 "offset normal to the path; the roller orientation is not carried (the "
-                 "generator writes [0, 0, 0], the source supports follow the path)")
+                 "offset normal to the path. Roller pitch follows the original path.")
     return {"stinger": block, "support_types": blocks, "notes": notes,
             "z_offset_correction": shift, "source": _source(row)}
 
@@ -410,7 +458,8 @@ def _normal_offset_rollers(supports: list[dict[str, Any]], straight: float,
     offset z lies at x = -(R + z) sin(theta), z_rel = -R (1 - cos(theta)) +
     z cos(theta) from the curve start. The roller that lands there has
     sin(theta') = (R + z) sin(theta) / R and vertical offset
-    z_rel + R (1 - cos(theta')).
+    z_rel + R (1 - cos(theta')). Use theta for pitch in the aft-facing
+    frame, as in Orcina E01 explicit (11.5e), 06_vessels.yml, Supports 5–11.
     """
     rollers = []
     horizontal = vertical = 0.0
@@ -418,13 +467,15 @@ def _normal_offset_rollers(supports: list[dict[str, Any]], straight: float,
         theta = (support["arc_length_m"] - straight) / radius
         offset = support["z_offset_m"]
         sine = (radius + offset) * math.sin(theta) / radius
-        if not -1.0 <= sine <= 1.0 or theta > math.pi / 2:
+        if radius + offset <= 0 or not 0 <= sine <= 1.0 or theta > math.pi / 2:
             raise ValueError(f"support at arclength {support['arc_length_m']:g} m: its "
                              "path-normal offset cannot be written as a vertical roller "
                              "offset on the generator's curve")
         moved = math.asin(sine)
         target_z = -radius * (1.0 - math.cos(theta)) + offset * math.cos(theta)
         rollers.append({"arc_length": radius * moved,
+                        "heading_deg": 180,
+                        "pitch_deg": math.degrees(theta),
                         "support_type": support["support_type"],
                         "z_offset": target_z + radius * (1.0 - math.cos(moved))})
         horizontal = max(horizontal, abs(offset * math.sin(theta)))
