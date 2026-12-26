@@ -259,14 +259,20 @@ def _magnitude(value: Any, name: str) -> float:
 
 
 def _direction(value: Any, name: str) -> float:
-    """A finite real (``validate.finite``) in degrees, wrapped to [0, 360)."""
+    """A finite real (``validate.finite``) in degrees, wrapped to [0, 360).
+
+    Booleans, NaN, infinities, None, complex, masked, time and text values are
+    refused. ``fmod`` is exact, but adding 360 to a negative remainder above
+    -2.842e-14 (half the spacing of floats at 360) rounds to exactly 360.0,
+    which is the direction 0 and is returned as 0.0.
+    """
     try:
         value = validate.finite(name, value)
     except (TypeError, ValueError) as exc:
         raise ValueError(str(exc)) from None
     wrapped = math.fmod(value, 360.0)
     wrapped = wrapped + 360.0 if wrapped < 0.0 else wrapped
-    return 0.0 if wrapped == 0.0 else wrapped
+    return 0.0 if wrapped == 0.0 or wrapped >= 360.0 else wrapped
 
 
 def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, float]:

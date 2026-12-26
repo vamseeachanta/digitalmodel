@@ -2118,6 +2118,7 @@
     "f7_nan_shaft": "ValueError: shaft_friction_kn must be a finite number, got nan",
     "f7_negative_bearing": "ValueError: unit_bearing_kpa must be nonnegative, got -100.0",
     "f7_negative_diameter": "ValueError: pile_diameter_m must be positive, got -1.0",
+    "f8_clay_without_su": "ValueError: layer 2 (clay) has no su_kpa",
     "mixed": {
       "end_bearing_kn": 5472.952309477329,
       "sand_sources": [
@@ -2872,9 +2873,36 @@
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
     "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",
+    "f3_long_tuple": "ValueError: layer 2 must be (thickness_m, Su_kpa, sigma_v_kpa), got (10.0, 80.0, 200.0, 1.0)",
     "multilayer": {
       "alpha": 0.4728708045015879,
       "end_bearing_kn": 706.8583470577034,
+      "layers": [
+        {
+          "alpha": 0.7071067811865476,
+          "sigma_v_kpa": 60.0,
+          "skin_friction_kn": 666.432440723755,
+          "su_kpa": 30.0,
+          "thickness_m": 10.0,
+          "unit_skin_friction_kpa": 21.213203435596427
+        },
+        {
+          "alpha": 0.7905694150420948,
+          "sigma_v_kpa": 150.0,
+          "skin_friction_kn": 2235.2823598041223,
+          "su_kpa": 60.0,
+          "thickness_m": 15.0,
+          "unit_skin_friction_kpa": 47.43416490252569
+        },
+        {
+          "alpha": 0.4728708045015879,
+          "sigma_v_kpa": 80.0,
+          "skin_friction_kn": 742.7837227596419,
+          "su_kpa": 100.0,
+          "thickness_m": 5.0,
+          "unit_skin_friction_kpa": 47.28708045015879
+        }
+      ],
       "skin_friction_kn": 3644.498523287519,
       "standard": "API RP 2GEO",
       "tip_condition": "closed (stated by the caller)",
@@ -2910,6 +2938,16 @@
     "single": {
       "alpha": 0.7071067811865476,
       "end_bearing_kn": 353.4291735288517,
+      "layers": [
+        {
+          "alpha": 0.7071067811865476,
+          "sigma_v_kpa": 100.0,
+          "skin_friction_kn": 2221.4414690791828,
+          "su_kpa": 50.0,
+          "thickness_m": 20.0,
+          "unit_skin_friction_kpa": 35.35533905932738
+        }
+      ],
       "skin_friction_kn": 2221.4414690791828,
       "standard": "API RP 2GEO",
       "tip_condition": "closed (stated by the caller)",
@@ -2919,6 +2957,16 @@
     "walled": {
       "alpha": 0.7071067811865476,
       "end_bearing_kn": 353.4291735288517,
+      "layers": [
+        {
+          "alpha": 0.7071067811865476,
+          "sigma_v_kpa": 100.0,
+          "skin_friction_kn": 2221.4414690791828,
+          "su_kpa": 50.0,
+          "thickness_m": 20.0,
+          "unit_skin_friction_kpa": 35.35533905932738
+        }
+      ],
       "skin_friction_kn": 2221.4414690791828,
       "standard": "API RP 2GEO",
       "tip_condition": "plugged",
