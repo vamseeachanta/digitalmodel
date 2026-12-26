@@ -383,6 +383,26 @@ def _tolerance_stackup_1d(fn):
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
+def _initial_penetration_curve(fn):
+    curve = fn(penetrations_m=[0.05], k_max=200.0, **_SEABED)
+    resistance = float(curve["resistance_kn_per_m"][0])
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), resistance / 0.05, rel_tol=REL_TOL)
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), 34.54382426169287, rel_tol=REL_TOL)
+    return resistance
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
