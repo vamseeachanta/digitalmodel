@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection.corrosion_rate import (
@@ -120,33 +121,174 @@ class TestDeWaardMilliams1975:
 
 
 class TestNorsokM506:
-    @pytest.mark.xfail(strict=False, reason="published value pending source PDF")
     def test_20c_1bar_ph4_6_19pa_published_point(self):
-        """NORSOK M-506 rev. 2 (2005): CR = K_t f_CO2^0.62 (S/19)^(0.146 + 0.0324 log f_CO2) f(pH)_t.
+        """NORSOK M-506 rev. 2 (2005) Eq. (1), Tables 1 and 2 (#5789).
 
-        Candidate published point (unverified, from memory of the M-506
-        K_t table, K_t(20 degC) = 4.762): f_CO2 = 1 bar, S = 19 Pa, pH 4.6
-        (where the tabulated f(pH) is ~1.0) gives CR ~ 4.8 mm/yr. The module's
-        ``norsok_m506_co2`` is a documented simplification (linear K_t ramp
-        0.42 + 0.066 (T - 15), shear normalised at 10 Pa, its own pH ramp)
-        and returns ~0.8 mm/yr here; the comparison stays xfail until the
-        M-506 tables are read from the source PDF and either the model or
-        this expected value is corrected.
+        f_CO2 = 1 bar and S = 19 Pa make the f_CO2 and shear terms 1.
+        K_t(20 degC) = 4.762; f(pH) at 20 degC, 4.6 <= pH <= 6.5:
+        5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2 = 1.004248.
+        CR = 4.762 x 1.004248 = 4.7822 mm/y.
         """
         result = norsok_m506_co2(
             temperature_c=20.0, co2_partial_pressure_bar=1.0, ph=4.6, wall_shear_stress_Pa=19.0
         )
-        assert result.model_used == "NORSOK_M506_simplified"
-        assert result.corrosion_rate_mm_yr == pytest.approx(4.762, rel=0.05)
+        assert result.model_used == "NORSOK_M506_rev2"
+        assert result.corrosion_rate_mm_yr == pytest.approx(4.7822, abs=1e-4)
+
+    def test_ph_interval_endpoint_takes_the_upper_interval(self):
+        """Implementation choice: at a shared Table 2 endpoint the upper pH
+        interval applies (no M-506 precedence rule confirmed, open-6).
+
+        20 degC, f_CO2 1 bar, S 19 Pa. At pH 4.6 the upper quadratic gives
+        5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2 = 1.004248, CR = 4.7822 mm/y;
+        the lower line would give 2.0676 - 0.2309 x 4.6 = 1.00546,
+        CR = 4.7880 mm/y (0.0058 mm/y higher). Away from the endpoint:
+        pH 4.0: 2.0676 - 0.2309 x 4.0 = 1.144, CR = 4.762 x 1.144 = 5.4477 mm/y;
+        pH 5.5: 5.1885 - 1.2353 x 5.5 + 0.0708 x 5.5^2 = 0.53605,
+        CR = 4.762 x 0.53605 = 2.5527 mm/y.
+        """
+        r46 = norsok_m506_co2(20.0, 1.0, ph=4.6, wall_shear_stress_Pa=19.0)
+        assert r46.corrosion_rate_mm_yr == pytest.approx(4.7822, abs=1e-4)
+        assert r46.corrosion_rate_mm_yr != pytest.approx(4.7880, abs=1e-4)
+        r40 = norsok_m506_co2(20.0, 1.0, ph=4.0, wall_shear_stress_Pa=19.0)
+        assert r40.corrosion_rate_mm_yr == pytest.approx(5.4477, abs=1e-4)
+        r55 = norsok_m506_co2(20.0, 1.0, ph=5.5, wall_shear_stress_Pa=19.0)
+        assert r55.corrosion_rate_mm_yr == pytest.approx(2.5527, abs=1e-4)
+
+    def test_linear_rate_interpolation_between_table_temperatures(self):
+        """Clause 5.2: 30 degC is the mean of the 20 and 40 degC rates.
+
+        pH 4.6 uses the same f(pH) = 1.004248 at 20 and 40 degC:
+        (4.762 + 8.927) / 2 x 1.004248 = 6.8736 mm/y.
+        """
+        r = norsok_m506_co2(30.0, 1.0, ph=4.6, wall_shear_stress_Pa=19.0)
+        assert r.corrosion_rate_mm_yr == pytest.approx(6.8736, abs=1e-4)
+
+    def test_5c_and_15c_use_exponent_0_36(self):
+        """Eqs. (2) and (3): f_CO2^0.36; Eq. (3) at 5 degC has no shear term.
+
+        pH 4.0 (f = 2.0676 - 0.2309 x 4 = 1.144), f_CO2 = 2 bar, S = 50 Pa:
+        5 degC: 0.42 x 2^0.36 x 1.144 = 0.42 x 1.283426 x 1.144 = 0.6167 mm/y.
+        """
+        r5 = norsok_m506_co2(5.0, 2.0, ph=4.0, wall_shear_stress_Pa=50.0)
+        assert r5.corrosion_rate_mm_yr == pytest.approx(
+            0.42 * 2.0**0.36 * 1.144, abs=1e-4
+        )
+        assert r5.corrosion_rate_mm_yr == pytest.approx(0.6167, abs=1e-4)
+        r15 = norsok_m506_co2(15.0, 2.0, ph=4.0, wall_shear_stress_Pa=50.0)
+        shear = (50.0 / 19.0) ** (0.146 + 0.0324 * math.log10(2.0))
+        assert r15.corrosion_rate_mm_yr == pytest.approx(
+            1.59 * 2.0**0.36 * shear * 1.144, abs=1e-4
+        )
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"temperature_c": 4.0},
+            {"temperature_c": 151.0},
+            {"ph": 3.4},
+            {"ph": 6.6},
+            {"wall_shear_stress_Pa": 0.0},
+            {"wall_shear_stress_Pa": 0.5},
+            {"wall_shear_stress_Pa": 151.0},
+        ],
+    )
+    def test_out_of_range_inputs_raise(self, kwargs):
+        args = {"temperature_c": 40.0, "co2_partial_pressure_bar": 1.0, "ph": 4.5,
+                "wall_shear_stress_Pa": 10.0}
+        args.update(kwargs)
+        with pytest.raises(ValueError):
+            norsok_m506_co2(**args)
+
+    def test_result_reports_fugacity_not_partial_pressure(self):
+        """The input is f_CO2 (Eq. 4: f = phi x p). The result must not call it p.
+
+        Partial pressure 5 bar, coefficient 0.8: the caller passes
+        f_CO2 = 5 x 0.8 = 4 bar. 40 degC, pH 4.5 (< 4.6, so
+        f(pH) = 2.0676 - 0.2309 x 4.5 = 1.02855), S 19 Pa (shear term 1):
+        CR = 8.927 x 4^0.62 x 1.02855 = 8.927 x 2.361985 x 1.02855
+        = 21.6874 mm/y. The partial pressure (5 bar) and the coefficient
+        (0.8) are not known to the function, so both are reported as None.
+        """
+        p, phi = 5.0, 0.8
+        r = norsok_m506_co2(40.0, p * phi, ph=4.5, wall_shear_stress_Pa=19.0)
+        assert r.corrosion_rate_mm_yr == pytest.approx(21.6874, abs=1e-4)
+        assert r.corrosion_rate_mm_yr == pytest.approx(
+            8.927 * 4.0**0.62 * (2.0676 - 0.2309 * 4.5), abs=1e-4
+        )
+        assert r.co2_fugacity_bar == pytest.approx(4.0)
+        assert r.co2_pressure_bar is None
+        assert r.fugacity_correction is None
+
+    def test_de_waard_result_keeps_partial_pressure(self):
+        """de Waard-Milliams takes partial pressure; its result keeps that meaning."""
+        r = de_waard_milliams_co2(
+            CO2CorrosionInput(temperature_c=60.0, co2_partial_pressure_bar=12.0, ph=4.0)
+        )
+        assert r.co2_pressure_bar == 12.0
+        assert r.co2_fugacity_bar is None
+        assert r.fugacity_correction == 0.9
+
+    @pytest.mark.parametrize(
+        "f_co2", [math.nan, math.inf, np.float64("nan"), -math.inf, 0.0, -1.0]
+    )
+    def test_nonfinite_or_nonpositive_fugacity_raises(self, f_co2):
+        """NaN and inf passed the old ``<= 0`` guard.
+
+        NaN gave a NaN rate. At 19 Pa, inf gave +inf, because
+        (19/19)**inf is 1; at 10 Pa the shear term is 0 and inf x 0 is NaN.
+        """
+        with pytest.raises(ValueError):
+            norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
+
+    @pytest.mark.parametrize("f_co2", [0.05, 0.0999, 10.001, 11.0, np.float64(11.0)])
+    def test_fugacity_outside_published_range_raises(self, f_co2):
+        """Published application range of the 2005 model: f_CO2 0.01 to 1 MPa,
+        that is 0.1 to 10 bar. Outside it the rate would be an extrapolation
+        (40 degC, pH 4.5, 19 Pa: 1.4332 mm/y at 0.05 bar, 40.6064 at 11 bar).
+        """
+        with pytest.raises(ValueError):
+            norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
+
+    @pytest.mark.parametrize(
+        "f_co2, expected",
+        [(0.1, 2.2026), (np.float32(0.1), 2.2026), (10.0, 38.2764), (np.int32(10), 38.2764)],
+    )
+    def test_fugacity_range_boundaries_accepted(self, f_co2, expected):
+        """40 degC, pH 4.5 (f(pH) = 2.0676 - 0.2309 x 4.5 = 1.02855), S 19 Pa
+        (shear term 1): CR = 8.927 x 1.02855 x f^0.62 = 9.181866 x f^0.62.
+        f = 0.1: 9.181866 x 0.239883 = 2.2026 mm/y.
+        f = 10:  9.181866 x 4.168694 = 38.2764 mm/y.
+        """
+        r = norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
+        assert r.corrosion_rate_mm_yr == pytest.approx(expected, abs=1e-4)
+        assert r.corrosion_rate_mm_yr == pytest.approx(
+            8.927 * float(f_co2) ** 0.62 * (2.0676 - 0.2309 * 4.5), abs=1e-4
+        )
+
+    def test_numpy_integer_inputs(self):
+        """int32/int64 inputs give the same results as Python floats.
+
+        20 degC is a table temperature (the input is converted to float
+        before the table lookup); 30 degC is interpolated. f_CO2 2 bar
+        (np.int64), pH 5 (np.int32), S 19 Pa.
+        """
+        for t in (20, 30):
+            a = norsok_m506_co2(np.int32(t), np.int64(2), ph=np.int32(5),
+                                wall_shear_stress_Pa=np.int32(19))
+            b = norsok_m506_co2(float(t), 2.0, ph=5.0, wall_shear_stress_Pa=19.0)
+            assert a.corrosion_rate_mm_yr == b.corrosion_rate_mm_yr
+            assert a.co2_fugacity_bar == 2.0
+            assert type(a.temperature_c) is float
 
     def test_pco2_exponent_0_62_is_the_published_one(self):
         """The one published M-506 coefficient the module reproduces: f_CO2^0.62.
 
-        Tenfold pCO2 at fixed T, pH and shear multiplies the rate by 10^0.62
-        = 4.169 (the module has no fugacity correction).
+        Tenfold pCO2 at fixed T and pH, with S = 19 Pa (shear term 1),
+        multiplies the rate by 10^0.62 = 4.169 (no fugacity correction).
         """
-        r1 = norsok_m506_co2(40.0, 0.5, ph=4.5, wall_shear_stress_Pa=10.0)
-        r10 = norsok_m506_co2(40.0, 5.0, ph=4.5, wall_shear_stress_Pa=10.0)
+        r1 = norsok_m506_co2(40.0, 0.5, ph=4.5, wall_shear_stress_Pa=19.0)
+        r10 = norsok_m506_co2(40.0, 5.0, ph=4.5, wall_shear_stress_Pa=19.0)
         assert r10.corrosion_rate_mm_yr / r1.corrosion_rate_mm_yr == pytest.approx(
             math.pow(10.0, 0.62), rel=2e-3
         )
