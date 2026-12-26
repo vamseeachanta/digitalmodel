@@ -1,0 +1,1 @@
+- Refuse a negative undrained shear strength or effective cohesion, an interface friction angle outside [0, 90) deg and a friction angle at or near 90 deg in `mudmat_bearing_capacity` with `ValueError` (#5990).

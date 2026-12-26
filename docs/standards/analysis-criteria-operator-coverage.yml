@@ -14,6 +14,45 @@
 # only records a comparator string (analysis_replay.py); exact-decimal parser
 # reconciliation (cylinder_results*.py); and process-time matching
 # (cylinder_absence_collection.py).
+# openfoam is enumerated by sub-package (enumerated_paths). warm_start also excludes
+# time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
+# validation also excludes modules that only compute an error or record a tolerance in a
+# manifest without a Python verdict (dam_break.py, flat_plate.py, floating_body.py,
+# kleefsman.py, cylinder.py, wave_tank.py), modules with no limit comparison
+# (airfoil_polar.py, cylinder_mesh.py, reattachment.py, sloshing_2d.py,
+# sloshing_2d_case.py, sloshing_2d_config.py, sloshing_2d_dicts.py, sloshing_3d.py,
+# sloshing_sweep.py, sloshing_sweep_cli.py, sloshing_sweep_reduction.py,
+# square_cylinder.py, wake_profiles.py, wall_skin_friction.py,
+# wave_excited_body_decay.py), solver step
+# guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
+# resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
+# orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
+# line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
+# mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
+# a rounding bound on each mode that sets no verdict.
+# The small orcaflex sub-packages (analysis, browser, core, examples_integration,
+# format_converter, model_generator, post_process, preprocess, semantic_diff, universal,
+# utils) also exclude the write read-back check (core/model_interface.py:368), result
+# maxima for display (browser/orcaflex_data_server.py, analysis/report_generator.py:323)
+# and download rate limits (examples_integration/*downloader.py:80).
+# The search finds no hit in format_converter, model_generator, post_process, preprocess,
+# semantic_diff or utils.
+# reporting also excludes the section builders that pass within_limit on to uc_colour
+# (design_checks.py, executive_summary.py: covered by the utils.py row), the overall
+# verdict, which only aggregates each check's shown_pass (models/report.py:52), and
+# display rounding against the limit (number_text, display_round).
+# results_analysis also excludes statistical outlier scores against a threshold factor
+# (anomaly_detection.py:230, :250, :540; data_validator.py:804), the missing-data
+# fraction (data_validator.py:323), and effect-size, correlation and p-value
+# classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
+# response with an engineering limit.
+# modular_generator also excludes schema and router input checks (matrix symmetry in
+# schema/generic.py:292, schema/fowt.py:209, routers/fowt_router.py:50; the blade tip
+# station in schema/beam_blade.py:155; the seabed position in schema/root.py:247;
+# wave phase in schema/wave_drift.py:76), iteration caps (schema/campaign.py:403,
+# :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
+# offset input check (slay_probe.py:87) and node and station searches in
+# slay_readback.py; none compares a response with a limit.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -29,11 +68,31 @@ packages:
   - path: src/digitalmodel/ansys
     status: enumerated
   - path: src/digitalmodel/solvers/orcaflex
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/orcaflex/mooring_tension_iteration
+      - src/digitalmodel/solvers/orcaflex/mooring_analysis
+      - src/digitalmodel/solvers/orcaflex/analysis
+      - src/digitalmodel/solvers/orcaflex/browser
+      - src/digitalmodel/solvers/orcaflex/core
+      - src/digitalmodel/solvers/orcaflex/examples_integration
+      - src/digitalmodel/solvers/orcaflex/format_converter
+      - src/digitalmodel/solvers/orcaflex/model_generator
+      - src/digitalmodel/solvers/orcaflex/post_process
+      - src/digitalmodel/solvers/orcaflex/preprocess
+      - src/digitalmodel/solvers/orcaflex/semantic_diff
+      - src/digitalmodel/solvers/orcaflex/universal
+      - src/digitalmodel/solvers/orcaflex/utils
+      - src/digitalmodel/solvers/orcaflex/reporting
+      - src/digitalmodel/solvers/orcaflex/results_analysis
+      - src/digitalmodel/solvers/orcaflex/modular_generator
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/openfoam/warm_start
+      - src/digitalmodel/solvers/openfoam/validation
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -137,6 +196,63 @@ rows:
     reason: >-
       Element size, thickness and span are refused unless positive (line 243); the
       one-sided mesh-size limits raise an advisory warning and set no verdict.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/decision.py
+    line: 85
+    operator: within_limit(margin_full, ev_full) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      Expected-value launch decision: the expected saving must reach the margin. A
+      negative expected value (abort cost above saving) must go cold, so the signed
+      comparison is intended and a magnitude would be wrong.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/record.py
+    line: 39
+    operator: "iterations <= .75 * n_cold (warm success count)"
+    class: signed-by-design
+    reason: >-
+      Iteration counts are non-negative against a one-sided upper limit; fewer
+      iterations is the success, so the signed comparison is the intended one.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
+    line: 85
+    operator: "abs(mean - ref) / max(abs(ref), 1e-12) > .03 (local relative error; also lines 39, 77, 97)"
+    class: gap
+    follow_up: 7055
+  - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
+    line: 270
+    operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"
+    class: gap
+    follow_up: 7056
+  - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
+    line: 496
+    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
+    class: gap
+    follow_up: 7057
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
+    line: 77
+    operator: >-
+      abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
+      line 121)
+    class: gap
+    follow_up: 8226
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
+    line: 135
+    operator: >-
+      within_limit(critical_utilization * 100, util) from digitalmodel.common.limits
+      (overload); util >= warning_utilization * 100 (line 130)
+    class: signed-by-design
+    reason: >-
+      Demand-versus-capacity check: fender force over a capacity refused unless
+      positive (line 115). A fender carries compression only, so a negative force is
+      no load and must not count as an overload; a magnitude would be wrong here.
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
+    line: 177
+    operator: >-
+      min_val <= period <= max_val (typical-period plausibility band; also the
+      frequency band at line 341)
+    class: signed-by-design
+    reason: >-
+      Two-sided bands on a natural period or frequency, which is non-negative (an
+      unstable mode is NaN and fails); the signed comparison is the magnitude
+      comparison.
   - module: src/digitalmodel/ansys/scordelis_lo_deck.py
     line: 128
     operator: "(value - REFERENCE_DEFLECTION) / REFERENCE_DEFLECTION (signed relative error)"
@@ -153,3 +269,162 @@ rows:
       Returns the signed error for reporting and defines PASS_BAND; no comparison in
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
+  - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
+    line: 130
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=) or
+      Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
+    class: shared-operator
+  - module: src/digitalmodel/solvers/orcaflex/analysis/comparative.py
+    line: 96
+    operator: >-
+      Criterion(operator=absolute_residual, comparator=<=, limit 10 %) on
+      tension_diff_percent against 0 % (closed #8293 in #8313)
+    class: shared-operator
+  - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
+    line: 192
+    operator: >-
+      relative_error(quantity, measured) <= tolerance (local relative error, line 185; a zero reference returns abs(measured), line 189)
+    class: gap
+    follow_up: 8261
+  - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
+    line: 99
+    operator: >-
+      abs(cd2 - cd1) < limit * abs(cd2) and abs(a2 - a1) < limit * abs(a2) (local relative change, settled cycles)
+    class: gap
+    follow_up: 8262
+  - module: src/digitalmodel/solvers/openfoam/validation/double_body_form_factor.py
+    line: 375
+    operator: >-
+      max(drift, half_range) <= FORCE_STABILITY_BUDGET (local relative drift over abs(mean); sign check line 219 and band line 262 are signed)
+    class: gap
+    follow_up: 8265
+  - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
+    line: 178
+    operator: >-
+      abs(dev) <= tolerance, dev = (y2 - y2_ref) / y2_ref (local relative error; also line 248)
+    class: gap
+    follow_up: 8266
+  - module: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
+    line: 248
+    operator: >-
+      abs(actual - expected) <= bound, bound relative or absolute (local residual; also lines 140, 154, 359)
+    class: gap
+    follow_up: 8268
+  - module: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    line: 770
+    operator: >-
+      force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE (local relative error; also lines 771, 776)
+    class: gap
+    follow_up: 8272
+  - module: src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py
+    line: 681
+    operator: >-
+      identity_residual <= 1e-9 + 1e-6 * abs(ct) (local absolute residual; also line 532; sign checks lines 699, 712 are signed)
+    class: gap
+    follow_up: 8276
+  - module: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    line: 349
+    operator: >-
+      abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE (local relative error; also lines 394, 447; V2a band line 370 is signed)
+    class: gap
+    follow_up: 8279
+  - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
+    line: 216
+    operator: >-
+      rel_err <= SLOSHING_FREQ_TOLERANCE, rel_err = abs(measured - analytical) / analytical (local relative error)
+    class: gap
+    follow_up: 8282
+  - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
+    line: 1049
+    operator: >-
+      abs(rao - 1.0) <= RAO_TOLERANCE (local residual; also lines 920, 1050, 1051)
+    class: gap
+    follow_up: 8283
+  - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body_rao.py
+    line: 278
+    operator: >-
+      rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
+    class: gap
+    follow_up: 8286
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
+    line: 20
+    operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      The utilisation is a demand over an allowable, a non-negative ratio against a
+      positive upper limit; the signed comparison is the magnitude comparison. The
+      supplied pass_fail is kept only when it agrees (shown_pass, line 33).
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/mesh.py
+    line: 24
+    operator: "max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT (3.0), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      The adjacent segment length ratio is a non-negative mesh-quality measure against
+      a one-sided upper limit; only a high ratio is a defect, and the strict comparison
+      gives WARNING at the limit, as the docstring states.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/aggregator.py
+    line: 157
+    operator: "worst < 3.0 (worst adjacent segment ratio), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      Same one-sided ratio limit as models/mesh.py:24, written as the literal 3.0
+      (equal to MESH_ADJACENT_RATIO_LIMIT); the report shows shown_verdict, which
+      re-derives the verdict from the ratio and the constant.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/mesh_extractor.py
+    line: 42
+    operator: "worst_ratio < 3.0 (worst adjacent segment ratio), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      Same one-sided ratio limit as models/mesh.py:24, written as the literal 3.0
+      (equal to MESH_ADJACENT_RATIO_LIMIT); the report shows shown_verdict, which
+      re-derives the verdict from the ratio and the constant.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/section_builders/utils.py
+    line: 87
+    operator: "not within_limit(0.8, uc) and within_limit(uc, 1.0) (bar colour bands)"
+    class: signed-by-design
+    reason: >-
+      Colour bands of a non-negative utilisation against positive upper bounds; they
+      colour a bar and set no verdict.
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/anomaly_detection.py
+    line: 337
+    operator: >-
+      value < limit.min_value, value > limit.max_value, then the warning_min and
+      warning_max bounds (lines 342, 348, 353)
+    class: signed-by-design
+    reason: >-
+      Separate lower and upper bounds on the signed value form a two-sided band; a
+      value below the minimum and one above the maximum are different violations, so
+      the signed comparison is the criterion.
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/data_validator.py
+    line: 460
+    operator: >-
+      abs(max_val) > typical_max or abs(min_val) > typical_max (local absolute
+      residual against zero, typical_max from ENGINEERING_LIMITS at lines 102-118 in the
+      limit's base unit); the min and max range checks at lines 432 and 444 are signed
+    class: gap
+    follow_up: 8428
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/comparative_analysis.py
+    line: 740
+    operator: >-
+      abs(percent_diff) < 5 (local relative error in percent against the reference
+      mean, line 94; also lines 916, 953)
+    class: gap
+    follow_up: 8425
+  - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
+    line: 468
+    operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
+    class: signed-by-design
+    reason: >-
+      The applied tension is positive by its field constraint (gt=0) and is checked
+      against a positive capacity; only a tension above capacity fails, so the
+      signed comparison is the magnitude comparison.
+  - module: src/digitalmodel/solvers/orcaflex/modular_generator/slay_probe.py
+    line: 249
+    operator: >-
+      abs(lift_off_arc - reference) <= 5 + 1e-12 and abs(departure_angle - reference)
+      <= 3 + 1e-12 (local absolute residuals against Table B, line 251); the wire
+      length band, End A reaction, S1 conformity and grounded tension rows
+      (lines 244-253) are signed bounds
+    class: gap
+    follow_up: 8429

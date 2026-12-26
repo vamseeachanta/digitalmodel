@@ -16,10 +16,19 @@ def _reference(path,digest,base):
 
 def render_snapshot(source,source_sha256,config,config_sha256,output,screening=None,screening_sha256=None,
                     sensitivity=None,sensitivity_sha256=None):
+    """Render pinned evidence to new HTML and JSON files.
+
+    Screening and sensitivity are optional; each one given needs its SHA-256
+    digest, and a digest given without its payload raises ValueError.
+    """
     output=Path(output).resolve();sidecar=output.with_suffix('.json')
     partials=[Path(str(p)+'.partial') for p in (output,sidecar)]
     if any(p.exists() for p in (output,sidecar,*partials)) or output==sidecar:
         raise FileExistsError('Exclusive new HTML and provenance destinations required')
+    # Issue 2141: a digest declared without its payload is refused, never silently dropped.
+    for name,payload,digest in (('Screening',screening,screening_sha256),('Sensitivity',sensitivity,sensitivity_sha256)):
+        if payload is None and digest is not None:
+            raise ValueError(f'{name} SHA-256 digest given without its payload')
     source,raw=read_pinned(source,source_sha256);config_path,config_raw=read_pinned(config,config_sha256)
     summary=json.loads(raw);settings=json.loads(config_raw)
     screen=None

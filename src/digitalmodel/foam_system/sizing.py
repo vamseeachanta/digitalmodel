@@ -34,11 +34,19 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.process_piping.hydraulics import LAMINAR_LIMIT_RE, TURBULENT_LIMIT_RE
 
 G_M_S2 = 9.80665
 """Standard gravity [m/s2]."""
 
 BAR_TO_PA = 1.0e5
+
+
+def _require_finite(label: str, **values: float) -> None:
+    """Refuse NaN and infinite inputs; sign checks alone let NaN through."""
+    for name, value in values.items():
+        if isinstance(value, bool) or not math.isfinite(value):
+            raise ValueError(f"{label}: {name} must be finite, got {value!r}")
 
 
 # -- citations ---------------------------------------------------------------
@@ -80,6 +88,11 @@ class FoamCriterion:
     citation: Citation
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"criterion '{self.key}'",
+            application_rate_lpm_per_m2=self.application_rate_lpm_per_m2,
+            discharge_time_min=self.discharge_time_min,
+        )
         if self.application_rate_lpm_per_m2 <= 0.0:
             raise ValueError(
                 f"criterion '{self.key}': application_rate_lpm_per_m2 must be > 0"
@@ -95,6 +108,7 @@ class ProtectedArea:
     criterion: FoamCriterion
 
     def __post_init__(self) -> None:
+        _require_finite(f"protected area '{self.name}'", area_m2=self.area_m2)
         if self.area_m2 <= 0.0:
             raise ValueError(f"protected area '{self.name}': area_m2 must be > 0")
 
@@ -118,8 +132,14 @@ class HoseStream:
     citation: Citation | None = None
 
     def __post_init__(self) -> None:
+        label = f"hose stream '{self.name}'"
+        _require_finite(label, flow_lpm=self.flow_lpm, duration_min=self.duration_min)
+        if isinstance(self.count, bool) or not isinstance(self.count, int):
+            raise ValueError(f"{label}: count must be an integer, got {self.count!r}")
         if self.flow_lpm <= 0.0 or self.count < 1:
-            raise ValueError(f"hose stream '{self.name}': flow_lpm > 0, count >= 1")
+            raise ValueError(f"{label}: flow_lpm > 0, count >= 1")
+        if self.duration_min < 0.0:
+            raise ValueError(f"{label}: duration_min must be >= 0")
 
     @property
     def total_flow_lpm(self) -> float:
@@ -134,6 +154,7 @@ class FoamDemandResult:
     governing_area_flow_lpm: float
     hose_flow_lpm: float
     design_solution_flow_lpm: float
+    hose_streams: tuple[HoseStream, ...] = ()
 
 
 def foam_demand(
@@ -171,6 +192,7 @@ def foam_demand(
         governing_area_flow_lpm=area_flow,
         hose_flow_lpm=hose_flow,
         design_solution_flow_lpm=area_flow + hose_flow,
+        hose_streams=tuple(hose_streams),
     )
 
 
@@ -187,6 +209,8 @@ class ConcentrateResult:
     reserve_concentrate_l: float
     total_concentrate_l: float
     injection_rate_lpm: float
+    concentrate_area: str = ""
+    warnings: tuple[str, ...] = ()
 
 
 def concentrate_quantity(
@@ -203,21 +227,45 @@ def concentrate_quantity(
     time) is used; with ``sum`` all area volumes add. Hose-stream
     concentrate is flow x count x duration on top. Reserve applies to the
     whole base quantity (main + hose).
+
+    ``hose_streams`` defaults to the streams ``foam_demand`` counted
+    (``demand.hose_streams``); a list that differs from them is refused, so
+    the stored concentrate cannot leave out hose flow the design flow holds.
+    ``concentrate_area`` names the area whose volume governs. Under ``max``,
+    a warning is returned when it is not the area whose flow governs
+    ``demand.governing_area``: the design flow and the stored concentrate
+    then describe different fire scenarios.
     """
     if not 0.0 < concentration_percent < 100.0:
         raise ValueError("concentration_percent must be in (0, 100)")
-    if reserve_percent < 0.0:
-        raise ValueError("reserve_percent must be >= 0")
-    fraction = concentration_percent / 100.0
-    volumes = [a.solution_volume_l for a in demand.per_area]
-    if demand.demand_policy == "max":
-        area_solution_l = max(volumes)
+    if not (math.isfinite(reserve_percent) and reserve_percent >= 0.0):
+        raise ValueError(f"reserve_percent must be finite and >= 0, got {reserve_percent}")
+    if hose_streams is None:
+        hoses = demand.hose_streams
     else:
-        area_solution_l = sum(volumes)
+        hoses = tuple(hose_streams)
+        if hoses != demand.hose_streams:
+            raise ValueError(
+                "hose_streams differ from the hose streams counted in the demand; "
+                "pass None to use demand.hose_streams"
+            )
+    fraction = concentration_percent / 100.0
+    warnings: list[str] = []
+    if demand.demand_policy == "max":
+        volume_area = max(demand.per_area, key=lambda a: a.solution_volume_l)
+        area_solution_l = volume_area.solution_volume_l
+        concentrate_area = volume_area.name
+        if concentrate_area != demand.governing_area:
+            warnings.append(
+                f"design flow is governed by '{demand.governing_area}' but the concentrate "
+                f"volume by '{concentrate_area}': the two describe different fire scenarios"
+            )
+    else:
+        area_solution_l = sum(a.solution_volume_l for a in demand.per_area)
+        concentrate_area = demand.governing_area
     area_concentrate = area_solution_l * fraction
     hose_concentrate = sum(
-        hose.total_flow_lpm * hose.duration_min * fraction
-        for hose in (hose_streams or [])
+        hose.total_flow_lpm * hose.duration_min * fraction for hose in hoses
     )
     base = area_concentrate + hose_concentrate
     reserve = base * reserve_percent / 100.0
@@ -230,6 +278,8 @@ def concentrate_quantity(
         reserve_concentrate_l=reserve,
         total_concentrate_l=base + reserve,
         injection_rate_lpm=demand.design_solution_flow_lpm * fraction,
+        concentrate_area=concentrate_area,
+        warnings=tuple(warnings),
     )
 
 
@@ -362,6 +412,10 @@ def hazen_williams_headloss_m(
     d in m. Valid for water-like fluids in turbulent flow — adequate for
     screening a foam-solution (>= ~94% water) network.
     """
+    _require_finite(
+        "hazen_williams_headloss_m", flow_lpm=flow_lpm, length_m=length_m,
+        diameter_mm=diameter_mm, c_factor=c_factor,
+    )
     if flow_lpm < 0.0 or length_m < 0.0:
         raise ValueError("flow_lpm and length_m must be >= 0")
     if diameter_mm <= 0.0 or c_factor <= 0.0:
@@ -408,6 +462,38 @@ def darcy_weisbach_headloss_m(
     return friction * (length_m / d_m) * velocity**2 / (2.0 * G_M_S2)
 
 
+def darcy_weisbach_regime(
+    flow_lpm: float,
+    diameter_mm: float,
+    kinematic_viscosity_m2_s: float = 1.0e-6,
+) -> str:
+    """Flow regime of a run: ``laminar`` (Re < 2300), ``transitional``
+    (2300 <= Re < 4000), ``turbulent`` (Re >= 4000) or ``no flow``.
+
+    The limits are ``LAMINAR_LIMIT_RE`` and ``TURBULENT_LIMIT_RE`` of
+    ``process_piping.hydraulics``. ``darcy_weisbach_headloss_m`` uses the
+    turbulent Swamee-Jain factor across the transition range (fix F6 of the
+    module report, #7993, flags it; no transition correlation is held).
+    """
+    _require_finite(
+        "darcy_weisbach_regime", flow_lpm=flow_lpm, diameter_mm=diameter_mm,
+        kinematic_viscosity_m2_s=kinematic_viscosity_m2_s,
+    )
+    if flow_lpm < 0.0:
+        raise ValueError("flow_lpm must be >= 0")
+    if diameter_mm <= 0.0 or kinematic_viscosity_m2_s <= 0.0:
+        raise ValueError("diameter_mm and kinematic_viscosity_m2_s must be > 0")
+    if flow_lpm == 0.0:
+        return "no flow"
+    reynolds = (pipe_velocity_m_s(flow_lpm, diameter_mm) * (diameter_mm / 1000.0)
+                / kinematic_viscosity_m2_s)
+    if reynolds < LAMINAR_LIMIT_RE:
+        return "laminar"
+    if reynolds < TURBULENT_LIMIT_RE:
+        return "transitional"
+    return "turbulent"
+
+
 # -- tree-network screening --------------------------------------------------
 
 
@@ -420,6 +506,10 @@ class PipeRun:
     equivalent_length_m: float = 0.0
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"run {self.from_node}->{self.to_node}", length_m=self.length_m,
+            diameter_mm=self.diameter_mm, equivalent_length_m=self.equivalent_length_m,
+        )
         if self.length_m < 0.0 or self.equivalent_length_m < 0.0:
             raise ValueError(
                 f"run {self.from_node}->{self.to_node}: lengths must be >= 0"
@@ -440,6 +530,10 @@ class Terminal:
     elevation_m: float = 0.0
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"terminal '{self.node}'", flow_lpm=self.flow_lpm,
+            required_pressure_bar=self.required_pressure_bar, elevation_m=self.elevation_m,
+        )
         if self.flow_lpm <= 0.0 or self.required_pressure_bar < 0.0:
             raise ValueError(
                 f"terminal '{self.node}': flow_lpm > 0 and "
@@ -455,6 +549,10 @@ class Pump:
     elevation_m: float = 0.0
 
     def __post_init__(self) -> None:
+        _require_finite(
+            f"pump '{self.node}'", rated_flow_lpm=self.rated_flow_lpm,
+            rated_head_m=self.rated_head_m, elevation_m=self.elevation_m,
+        )
         if self.rated_flow_lpm <= 0.0 or self.rated_head_m <= 0.0:
             raise ValueError("pump rated_flow_lpm and rated_head_m must be > 0")
 
@@ -466,6 +564,7 @@ class RunResult:
     flow_lpm: float
     velocity_m_s: float
     headloss_m: float
+    regime: str = ""
 
 
 @dataclass(frozen=True)
@@ -493,6 +592,7 @@ class HydraulicsResult:
     pump_head_ok: bool
     pump_flow_ok: bool
     max_velocity_m_s: float
+    warnings: tuple[str, ...] = ()
 
 
 def solve_tree_network(
@@ -579,7 +679,15 @@ def solve_tree_network(
             flow_lpm=flow,
             velocity_m_s=pipe_velocity_m_s(flow, run.diameter_mm),
             headloss_m=headloss(run, flow),
+            regime=darcy_weisbach_regime(flow, run.diameter_mm, kinematic_viscosity_m2_s),
         )
+    warnings = tuple(
+        f"run {r.from_node}->{r.to_node}: Re in the transition range "
+        f"{LAMINAR_LIMIT_RE:.0f} to {TURBULENT_LIMIT_RE:.0f}; the turbulent Swamee-Jain "
+        "factor is used, no transition correlation is held"
+        for r in (run_results[run.to_node] for run in runs)
+        if method == "darcy_weisbach" and r.regime == "transitional"
+    )
 
     bar_to_m = BAR_TO_PA / (density_kg_m3 * G_M_S2)
     terminal_results: list[TerminalResult] = []
@@ -624,4 +732,5 @@ def solve_tree_network(
         pump_head_ok=within_limit(governing.required_pump_head_m, pump.rated_head_m),
         pump_flow_ok=within_limit(total_flow, pump.rated_flow_lpm),
         max_velocity_m_s=max(r.velocity_m_s for r in run_results.values()),
+        warnings=warnings,
     )

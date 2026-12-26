@@ -158,3 +158,91 @@ def test_unknown_dof_and_non_finite_rao_refused():
     nan_rao = AnalyticRAO({"heave": lambda w, b: complex(np.nan, 0.0)})
     with pytest.raises(ValueError, match="finite"):
         reconstruct_motion_irf(fc, nan_rao, dt=0.2, tau_max=30.0)
+
+
+# After-merge read of #7036: accuracy and band checks (fail-closed).
+
+
+def _light_rao(zeta):
+    return AnalyticRAO({"heave": lambda w, b: 1.0 / (1.0 - (w / WN) ** 2 + 2j * zeta * w / WN)})
+
+
+def test_light_damping_at_defaults_refused_not_returned_low():
+    # zeta = 0.03 at w = wn: |H| = 1/(2*0.03) = 16.667. With tau_max = 60 the
+    # IRF keeps 1 - exp(-0.03*0.6*60) = 1 - 0.3396 of it, 34 % low on main.
+    fc = WaveForecast([WaveComponent(WN, 1.0, 0.0)], horizon=600.0)
+    with pytest.raises(ValueError, match="misses the RAO"):
+        reconstruct_motion_irf(fc, _light_rao(0.03))
+
+
+def test_light_damping_with_long_window_matches_frequency_domain_path():
+    # tau_max = 300: exp(-0.03*0.6*300) = exp(-5.4) = 0.0045 < transfer_tol 0.01.
+    fc = WaveForecast([WaveComponent(WN, 1.0, 0.0)], horizon=1200.0)
+    rao = _light_rao(0.03)
+    mf = reconstruct_motion_irf(fc, rao, tau_max=300.0)
+    ref = reconstruct_motion(fc, rao, t_grid=mf.t)
+    assert np.max(np.abs(mf.dof["heave"])) == pytest.approx(1.0 / 0.06, rel=0.01)
+    assert np.max(np.abs(mf.dof["heave"] - ref.dof["heave"])) < 0.01 * (1.0 / 0.06)
+    assert 0.0 < mf.metadata["transfer_error"] < 0.01
+
+
+def test_dt_above_nyquist_refused():
+    # pi/omega_max = pi/6 = 0.5236 s; dt = 1.0 gave 0.5380 against 0.5267 on main.
+    fc = WaveForecast([WaveComponent(1.0, 1.0, 0.0)], horizon=600.0)
+    with pytest.raises(ValueError, match="pi/omega_max"):
+        reconstruct_motion_irf(fc, RAO, dt=1.0)
+
+
+@pytest.mark.parametrize("omega, omega_max, match", [
+    (0.7, 0.7, "below omega_max"),    # 0.891 against 1.6947 on main
+    (6.0, 6.0, "below omega_max"),    # half amplitude at the band edge on main
+    (0.7, 0.8, "misses the RAO"),     # 0.7 < 0.8 - pi/60 = 0.7476: caught by D-H
+])
+def test_component_at_band_edge_refused(omega, omega_max, match):
+    fc = WaveForecast([WaveComponent(omega, 1.0, 0.0)], horizon=600.0)
+    with pytest.raises(ValueError, match=match):
+        reconstruct_motion_irf(fc, RAO, omega_max=omega_max)
+
+
+def test_coarse_frequency_step_refused():
+    # n_omega = 61: domega = 0.1 >= pi/60 = 0.0524 (period 63 s, window 120 s).
+    fc = WaveForecast([WaveComponent(0.7, 1.0, 0.0)], horizon=600.0)
+    with pytest.raises(ValueError, match="n_omega"):
+        reconstruct_motion_irf(fc, RAO, n_omega=61)
+    with pytest.raises(ValueError, match="n_omega"):
+        motion_irf(RAO, "heave", tau_max=60.0, dtau=0.2, n_omega=2)
+    # Threshold: 6*60/pi = 114.6, so n_omega - 1 = 115 is the smallest accepted step.
+    motion_irf(RAO, "heave", tau_max=60.0, dtau=0.2, n_omega=116)
+    with pytest.raises(ValueError, match="n_omega"):
+        motion_irf(RAO, "heave", tau_max=60.0, dtau=0.2, n_omega=115)
+
+
+@pytest.mark.parametrize("kw", [
+    {"dofs": "heave"}, {"dofs": None}, {"dofs": (True,)}, {"dofs": (["heave"],)},
+    {"transfer_tol": 0.0}, {"transfer_tol": 1.5}, {"transfer_tol": float("nan")},
+    {"transfer_tol": True}, {"transfer_tol": np.bool_(True)}, {"transfer_tol": None},
+    {"transfer_tol": "0.01"}, {"transfer_tol": 0.01j}, {"transfer_tol": np.timedelta64(1, "s")},
+    {"omega_max": True, "dofs": ()}, {"n_omega": np.timedelta64(7001, "s"), "dofs": ()},
+    {"dt": np.ma.masked},
+], ids=repr)
+def test_bad_options_refused_before_work(kw):
+    fc = WaveForecast([WaveComponent(0.7, 1.0, 0.0)], horizon=200.0)
+    with pytest.raises((TypeError, ValueError)):
+        reconstruct_motion_irf(fc, RAO, **kw)
+
+
+@pytest.mark.parametrize("ref", [(0.0, 0.0, 99.0), (), (0.0,)], ids=repr)
+def test_bad_phase_reference_location_refused(ref):
+    fc = WaveForecast([WaveComponent(0.7, 1.0, 0.0)], horizon=200.0,
+                      phase_reference_location=ref)
+    with pytest.raises(ValueError, match="phase_reference_location"):
+        reconstruct_motion_irf(fc, RAO)
+
+
+def test_numpy_integer_transfer_tol_and_dc_component_accepted():
+    # The w = 0 bin: phase 0 gave 1.00062 against 1.0 on main, within 1 %.
+    fc = WaveForecast([WaveComponent(0.0, 1.0, 0.0), WaveComponent(0.7, 1.0, 1.0)],
+                      horizon=200.0)
+    mf = reconstruct_motion_irf(fc, RAO, transfer_tol=np.int64(1))
+    assert mf.metadata["transfer_tol"] == 1.0
+    assert mf.metadata["transfer_error"] < 0.01

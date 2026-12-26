@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, reference-case worked example by hand, tidal-plus-wind sum against an independent quadrature and two sweeps. A sum of sums lost the inner kink depths and integrated across them (relative error 1.4e-7 on the worked sum); kink depths are now collected through nested sums. spread_summary raised ZeroDivisionError at zero current; it now raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

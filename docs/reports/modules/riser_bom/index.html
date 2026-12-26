@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riser BOM module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Riser bill-of-materials module report</h1>
+<p>Quantity-times-rate costing of a steel lazy-wave riser bill of materials, with a citation for every input; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic schedule (rates 2, 3, 5, 7 and 11 in the test currency TEST) and a 25 m riser in 10 m joints, <code>cost_bom</code> gives a total of 131.5 TEST, equal to the hand sum 3 × 2 + 25 × 3 + 4 × 5 + 2 × 7 + 1.5 × 11 [H, S]. A length sweep shows the whole-joint step: 10.000 m needs one joint and 10.001 m needs two [H, S]. A solved lazy-wave length of 1234.5 m plus 100.5 m grounded passes through <code>configuration_from_lazy_wave</code> as 1335.0 m installed and costs 4509.5 TEST [H, S]. Every number is synthetic; no price, vendor quote or project quantity is used.</p>
+<p>The code review found one defect, now fixed: quantities and rates outside the float range were costed exactly, and an exponent such as 1E+1000000 took 13 s in the whole-joint ceiling (1E+10000000 ran past 47 s). Such values now raise ValueError, the rule the lazy-wave adapter already applied to its own geometry inputs. Two findings are open in section 8. Structural adequacy, fatigue, escalation, tax, contingency and currency conversion are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, the synthetic five-line roll-up worked by hand, a riser-length sweep across whole-joint steps and a solved lazy-wave length through the adapter. Quantities and rates outside the float range are now refused with ValueError; exact arithmetic on an exponent such as 1E+1000000 had taken 13 s in the whole-joint ceiling.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/riser_bom</code> rolls up five bill-of-materials lines (riser joints, coating, buoyancy modules, ancillaries and installation spread) as quantity × unit rate in exact decimal arithmetic. Rate tables are never bundled: <code>load_cost_basis</code> reads a JSON basis from outside the repository only, and every rate and the quantity schedule carry a Citation that must resolve when the cost is computed [S]. This report covers the public names in the package <code>__all__</code>, the synthetic example of <code>examples/riser_bom/</code>, a length sweep and the solved-length adapter path.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All quantities are synthetic and chosen for clean hand arithmetic [H]. The rates are the invented public fixture <code>examples/riser_bom/synthetic_cost_basis.json</code>, cited to its synthetic source page [F]. They are not prices.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Installed riser length (worked example)</td><td>25</td><td>m</td><td>[H]</td></tr>
+<tr><td>Joint length</td><td>10</td><td>m</td><td>[H]</td></tr>
+<tr><td>Coated length</td><td>25</td><td>m</td><td>[H]</td></tr>
+<tr><td>Buoyancy modules; ancillaries</td><td>4; 2</td><td>count</td><td>[H]</td></tr>
+<tr><td>Installation spread</td><td>1.5</td><td>day</td><td>[H]</td></tr>
+<tr><td>riser_joints rate</td><td>2</td><td>TEST/joint</td><td>[F]</td></tr><tr><td>coating rate</td><td>3</td><td>TEST/m</td><td>[F]</td></tr><tr><td>buoyancy_modules rate</td><td>5</td><td>TEST/module</td><td>[F]</td></tr><tr><td>ancillaries rate</td><td>7</td><td>TEST/item</td><td>[F]</td></tr><tr><td>installation_spread rate</td><td>11</td><td>TEST/day</td><td>[F]</td></tr>
+<tr><td>Sweep lengths (coated length equal to riser length)</td><td>10, 10.001, 20, 25, 30, 30.5</td><td>m</td><td>[H]</td></tr>
+<tr><td>Adapter: suspended and grounded length</td><td>1234.5; 100.5</td><td>m</td><td>[H]</td></tr>
+<tr><td>Adapter: joint length; coated length</td><td>12; 1335</td><td>m</td><td>[H]</td></tr>
+<tr><td>Adapter: modules; ancillaries; days</td><td>40; 6; 3.5</td><td>count; count; day</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources. TEST is the fixture's test currency.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Each line subtotal is quantity × unit rate, and the total is their sum (OpenStax, Prealgebra 2e, 2020, section 5.6, Unit Rate / Unit Price) [O]. The joint count is the least integer that covers the installed length, ⌈L / L<sub>joint</sub>⌉, computed on exact fractions; this is a declared procurement convention, not a design equation [S]. Buoyancy-module and ancillary counts must be whole, and at least one module is required. Arithmetic runs at a precision that keeps every supplied digit, independent of the caller's decimal context [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>Configuration</code></td><td>Installed riser length, joint length and coated length [m]; buoyancy-module and ancillary counts; installation duration [day]; a Citation.</td><td>Frozen quantity record; no defaults are inferred. [S]</td></tr><tr><td><code>CostBasis</code></td><td>Currency, revision, data kind (synthetic or private) and five Rates.</td><td>Frozen rate-schedule record. [S]</td></tr><tr><td><code>Rate</code></td><td>Component, unit, value [currency per unit] and a Citation.</td><td>Frozen rate record. [S]</td></tr><tr><td><code>cost_bom</code></td><td>Configuration, CostBasis and the root that citation pages resolve against.</td><td>Breakdown of quantity × rate per component, total as an exact decimal string, citation sidecar and limitations. [S]</td></tr><tr><td><code>load_cost_basis</code></td><td>Path to a JSON basis outside the repository.</td><td>Validated CostBasis; refuses repository paths, duplicate fields and unknown fields. [S]</td></tr><tr><td><code>configuration_from_lazy_wave</code></td><td>Solved suspended length [m] or a LazyWaveConfiguration; grounded length [m] and the other quantities.</td><td>Configuration with installed length = suspended + grounded. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Joints: ⌈25 / 10⌉ = ⌈2.5⌉ = 3, × 2 = 6. Coating: 25 × 3 = 75. Buoyancy modules: 4 × 5 = 20. Ancillaries: 2 × 7 = 14. Installation: 1.5 × 11 = 16.5. Total: 6 + 75 + 20 + 14 + 16.5 = 131.5 TEST [H].</p>
+<table><thead><tr><th>Component</th><th>Quantity</th><th>Unit</th><th>Rate [TEST/unit]</th><th>Subtotal [TEST]</th></tr></thead><tbody><tr><td>riser_joints</td><td>3</td><td>joint</td><td>2</td><td>6</td></tr><tr><td>coating</td><td>25</td><td>m</td><td>3</td><td>75</td></tr><tr><td>buoyancy_modules</td><td>4</td><td>module</td><td>5</td><td>20</td></tr><tr><td>ancillaries</td><td>2</td><td>item</td><td>7</td><td>14</td></tr><tr><td>installation_spread</td><td>1.5</td><td>day</td><td>11</td><td>16.5</td></tr></tbody></table>
+<p class="caption">Table 4. Worked-example breakdown from <code>cost_bom</code>; total 131.5 TEST.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_riser_bom_module_report.py</code> recomputes every subtotal and total of the worked example, the sweep and the adapter case by hand, with an independent ceiling, and asserts them against the committed <a href="results.json">results.json</a> and a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/riser_bom/</code> covers input refusals, citation resolution, the external loader and the example script, including finding F1 [T]. The comparator class is hand arithmetic on synthetic inputs; no procurement record or second costing tool is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Riser length [m]</th><th>Joints</th><th>Joint subtotal [TEST]</th><th>Coating subtotal [TEST]</th><th>Total [TEST]</th></tr></thead><tbody><tr><td>10</td><td>1</td><td>2</td><td>30</td><td>82.5</td></tr><tr><td>10.001</td><td>2</td><td>4</td><td>30.003</td><td>84.503</td></tr><tr><td>20</td><td>2</td><td>4</td><td>60</td><td>114.5</td></tr><tr><td>25</td><td>3</td><td>6</td><td>75</td><td>131.5</td></tr><tr><td>30</td><td>3</td><td>6</td><td>90</td><td>146.5</td></tr><tr><td>30.5</td><td>4</td><td>8</td><td>91.5</td><td>150.0</td></tr></tbody></table>
+<p class="caption">Table 5. Riser-length sweep, other quantities as the worked example and coated length equal to riser length. The joint count steps at each whole multiple of 10 m.</p>
+<p>Adapter case: installed length 1234.5 + 100.5 = 1335.0 m; joints ⌈1335 / 12⌉ = ⌈111.25⌉ = 112 [H].</p>
+<table><thead><tr><th>Component</th><th>Quantity</th><th>Unit</th><th>Rate [TEST/unit]</th><th>Subtotal [TEST]</th></tr></thead><tbody><tr><td>riser_joints</td><td>112</td><td>joint</td><td>2</td><td>224</td></tr><tr><td>coating</td><td>1335</td><td>m</td><td>3</td><td>4005</td></tr><tr><td>buoyancy_modules</td><td>40</td><td>module</td><td>5</td><td>200</td></tr><tr><td>ancillaries</td><td>6</td><td>item</td><td>7</td><td>42</td></tr><tr><td>installation_spread</td><td>3.5</td><td>day</td><td>11</td><td>38.5</td></tr></tbody></table>
+<p class="caption">Table 6. Solved lazy-wave length through <code>configuration_from_lazy_wave</code>; total 4509.5 TEST. The suspended length is a supplied number, not a solver run.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>number()</code> accepted any finite decimal. A riser length of 1E+1000000 made <code>ceil(Fraction(L) / Fraction(L_joint))</code> build a million-digit integer in 13 s, and 1E+10000000 ran past 47 s; values such as 1E+400 were costed. Quantities and rates outside the float range (above about 1.8e308, or nonzero and below about 4.9e-324) now raise ValueError, the rule <code>configuration_from_lazy_wave</code> already applied to its geometry inputs [S, T].</li>
+<li><b>F2, open.</b> The number of digits is not bounded: a joint length of 9.999… with 10<sup>6</sup> nines took 10 s in the joint ceiling. A bound would be a new input limit, so it is left for a decision [S].</li>
+<li><b>F3, open.</b> <code>number()</code> parses <code>str(value)</code> with <code>Decimal</code>, which also accepts surrounding spaces and digit-group underscores: <code>"1_0"</code> is read as 10 [S].</li>
+<li>Limit: <code>load_cost_basis</code> refuses paths inside the repository, so this report builds the synthetic CostBasis in memory; the loader itself is exercised by the example script test [S, T].</li>
+<li>NOT_EVALUATED: real rates and their dates, structural adequacy, fatigue, buoyancy-module sizing, escalation, tax, contingency, currency conversion and installation vessel selection.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 and F3 should be decided together as an input contract for quantity strings: a digit limit and a strict numeric grammar would make the refusals predictable for a Deckhand tool. Real rate tables stay external and private; a public cost tool would need a published, dated and cited basis before any value is shown.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, the synthetic five-line roll-up worked by hand, a riser-length sweep across whole-joint steps and a solved lazy-wave length through the adapter. Quantities and rates outside the float range are now refused with ValueError; exact arithmetic on an exponent such as 1E+1000000 had taken 13 s in the whole-joint ceiling.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic quantities and the hand sums in sections 5 and 7.</li>
+<li>[F] Synthetic rate fixture <code>examples/riser_bom/synthetic_cost_basis.json</code> and its source page <code>examples/riser_bom/wikis/engineering/concepts/synthetic-bom.md</code>.</li>
+<li>[O] <a href="https://openstax.org/books/prealgebra-2e/pages/5-6-ratios-and-rate">OpenStax, Prealgebra 2e (2020), section 5.6, Unit Rate / Unit Price</a>.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/riser_bom/__init__.py</code>; SHA-256: <code>d916ab695506f59098cba846cd7c46e14abc95709a7451bda468ffea433a4661</code></li><li><code>src/digitalmodel/riser_bom/adapters.py</code>; SHA-256: <code>b6f251d7e6a576752b2d270d59fcecab3e0feeebd7d63d1173337828d02bc782</code></li><li><code>src/digitalmodel/riser_bom/costing.py</code>; SHA-256: <code>ae479f0d029a54592c43ca0075c3c74f021a0447d5617ab6f85c8e262f441742</code></li><li><code>src/digitalmodel/riser_bom/loader.py</code>; SHA-256: <code>7230c034dad8250b8b789e8c61a3f48ce1424a1dc967b62dc0defd28a1ffe083</code></li><li><code>examples/riser_bom/synthetic_cost_basis.json</code>; SHA-256: <code>d13095019c72e39b5f6306a74efae0d58724dbcfbe9ff4e8a21d51393fd7cc40</code></li><li><code>examples/riser_bom/wikis/engineering/concepts/synthetic-bom.md</code>; SHA-256: <code>226cc3e96b3d51112c40147ab29de6e249652f6f442e1ffd0a111a3da39c4e9f</code></li><li><code>examples/riser_bom/worked_example.py</code>; SHA-256: <code>5d96f5a42186491c353235c9899e4143cf89bd5cbedf1cd5e62144f5e90a5d82</code></li><li><code>scripts/reports/build_riser_bom_module_report.py</code>; SHA-256: <code>6174e22e829cab3da7cd224a2f26c567b55c21a7c71e7506d5cbf18fbeddda54</code></li><li><code>tests/reporting/test_riser_bom_module_report.py</code>; SHA-256: <code>82421c867a474098fad6ee9aa9792109c2855752d9b9ef35a422243a48b324b3</code></li><li><code>tests/riser_bom/test_costing.py</code>; SHA-256: <code>8958501c06761ba716930326c97a19c63ae5461da335e5ad519a635931e53bdb</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"adapter": {"breakdown": [{"component": "riser_joints", "quantity": "112", "subtotal": "224", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "1335", "subtotal": "4005", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "40", "subtotal": "200", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "6", "subtotal": "42", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "3.5", "subtotal": "38.5", "unit": "day", "unit_rate": "11"}], "coated_length_m": "1335", "installed_length_m": "1335.0", "total": "4509.5"}, "inputs": {"adapter": {"ancillary_count": 6, "buoyancy_module_count": 40, "grounded_length_m": "100.5", "installation_days": "3.5", "joint_length_m": "12", "suspended_length_m": "1234.5"}, "sweep_length_m": ["10", "10.001", "20", "25", "30", "30.5"], "worked": {"ancillary_count": 2, "buoyancy_module_count": 4, "coated_length_m": "25", "installation_days": "1.5", "joint_length_m": "10", "riser_length_m": "25"}}, "length_sweep": [{"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "1", "subtotal": "2", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "10", "subtotal": "30", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "riser_length_m": "10", "total": "82.5"}, {"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "2", "subtotal": "4", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "10.001", "subtotal": "30.003", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "riser_length_m": "10.001", "total": "84.503"}, {"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "2", "subtotal": "4", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "20", "subtotal": "60", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "riser_length_m": "20", "total": "114.5"}, {"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "3", "subtotal": "6", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "25", "subtotal": "75", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "riser_length_m": "25", "total": "131.5"}, {"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "3", "subtotal": "6", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "30", "subtotal": "90", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "riser_length_m": "30", "total": "146.5"}, {"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "4", "subtotal": "8", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "30.5", "subtotal": "91.5", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "riser_length_m": "30.5", "total": "150.0"}], "rates": {"ancillaries": {"unit": "item", "value": "7"}, "buoyancy_modules": {"unit": "module", "value": "5"}, "coating": {"unit": "m", "value": "3"}, "installation_spread": {"unit": "day", "value": "11"}, "riser_joints": {"unit": "joint", "value": "2"}}, "worked": {"basis_revision": "1", "breakdown": [{"component": "riser_joints", "quantity": "3", "subtotal": "6", "unit": "joint", "unit_rate": "2"}, {"component": "coating", "quantity": "25", "subtotal": "75", "unit": "m", "unit_rate": "3"}, {"component": "buoyancy_modules", "quantity": "4", "subtotal": "20", "unit": "module", "unit_rate": "5"}, {"component": "ancillaries", "quantity": "2", "subtotal": "14", "unit": "item", "unit_rate": "7"}, {"component": "installation_spread", "quantity": "1.5", "subtotal": "16.5", "unit": "day", "unit_rate": "11"}], "currency": "TEST", "data_kind": "synthetic", "limitations": "Trade-study costing only. Fatigue, structural adequacy, escalation, tax, contingency and currency conversion are NOT_EVALUATED.", "total": "131.5"}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, the synthetic five-line roll-up worked by hand, a riser-length sweep across whole-joint steps and a solved lazy-wave length through the adapter. Quantities and rates outside the float range are now refused with ValueError; exact arithmetic on an exponent such as 1E+1000000 had taken 13 s in the whole-joint ceiling.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
