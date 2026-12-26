@@ -520,6 +520,14 @@ docs/reports/*
 !/docs/reports/modules/plate_capacity/results.json
 !/docs/reports/modules/plate_capacity/manifest.json
 !/docs/reports/modules/plate_capacity/README.md
+# Retain the deterministic subsea/rov module report deliverables (#7988).
+!/docs/reports/modules/rov/
+/docs/reports/modules/rov/*
+!/docs/reports/modules/rov/index.html
+!/docs/reports/modules/rov/changes.json
+!/docs/reports/modules/rov/results.json
+!/docs/reports/modules/rov/manifest.json
+!/docs/reports/modules/rov/README.md
 # Retain the deterministic current_loads module report deliverables (#7986).
 !/docs/reports/modules/current_loads/
 /docs/reports/modules/current_loads/*
@@ -815,6 +823,14 @@ docs/reports/*
 !/docs/reports/modules/on_bottom_stability/results.json
 !/docs/reports/modules/on_bottom_stability/manifest.json
 
+# tank_gauging module report (#7998)
+!/docs/reports/modules/tank_gauging/
+/docs/reports/modules/tank_gauging/*
+!/docs/reports/modules/tank_gauging/README.md
+!/docs/reports/modules/tank_gauging/index.html
+!/docs/reports/modules/tank_gauging/changes.json
+!/docs/reports/modules/tank_gauging/results.json
+!/docs/reports/modules/tank_gauging/manifest.json
 # installation_pamphlet module report (#7992)
 !/docs/reports/modules/installation_pamphlet/
 /docs/reports/modules/installation_pamphlet/*
@@ -1178,6 +1194,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_tank_gauging_module_report.py
 !/scripts/reports/build_control_systems_module_report.py
 !/scripts/reports/build_intervention_module_report.py
 !/scripts/reports/build_riser_bom_module_report.py
@@ -1212,6 +1229,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_rao_tabulation_module_report.py
 !/scripts/reports/build_flange_analysis_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
+!/scripts/reports/build_rov_module_report.py
 !/scripts/reports/build_current_loads_module_report.py
 !/scripts/reports/build_marine_engineering_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py

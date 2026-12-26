@@ -16,6 +16,16 @@
 # (cylinder_absence_collection.py).
 # openfoam is enumerated by sub-package (enumerated_paths). warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
+# validation also excludes modules that only compute an error or record a tolerance in a
+# manifest without a Python verdict (dam_break.py, flat_plate.py, floating_body.py,
+# kleefsman.py, cylinder.py, wave_tank.py), modules with no limit comparison
+# (airfoil_polar.py, cylinder_mesh.py, reattachment.py, sloshing_2d.py,
+# sloshing_2d_case.py, sloshing_2d_config.py, sloshing_2d_dicts.py, sloshing_3d.py,
+# sloshing_sweep.py, sloshing_sweep_cli.py, sloshing_sweep_reduction.py,
+# square_cylinder.py, wake_profiles.py, wall_skin_friction.py,
+# wave_excited_body_decay.py), solver step
+# guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
+# resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
 # line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
@@ -45,6 +55,7 @@ packages:
     status: partly-enumerated
     enumerated_paths:
       - src/digitalmodel/solvers/openfoam/warm_start
+      - src/digitalmodel/solvers/openfoam/validation
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -227,3 +238,69 @@ rows:
       Criterion(operator=relative_error, comparator=<=) or
       Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
     class: shared-operator
+  - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
+    line: 192
+    operator: >-
+      relative_error(quantity, measured) <= tolerance (local relative error, line 185; a zero reference returns abs(measured), line 189)
+    class: gap
+    follow_up: 8261
+  - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
+    line: 99
+    operator: >-
+      abs(cd2 - cd1) < limit * abs(cd2) and abs(a2 - a1) < limit * abs(a2) (local relative change, settled cycles)
+    class: gap
+    follow_up: 8262
+  - module: src/digitalmodel/solvers/openfoam/validation/double_body_form_factor.py
+    line: 375
+    operator: >-
+      max(drift, half_range) <= FORCE_STABILITY_BUDGET (local relative drift over abs(mean); sign check line 219 and band line 262 are signed)
+    class: gap
+    follow_up: 8265
+  - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
+    line: 178
+    operator: >-
+      abs(dev) <= tolerance, dev = (y2 - y2_ref) / y2_ref (local relative error; also line 248)
+    class: gap
+    follow_up: 8266
+  - module: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
+    line: 248
+    operator: >-
+      abs(actual - expected) <= bound, bound relative or absolute (local residual; also lines 140, 154, 359)
+    class: gap
+    follow_up: 8268
+  - module: src/digitalmodel/solvers/openfoam/validation/maccamy_fuchs.py
+    line: 770
+    operator: >-
+      force_rel_error <= MACCAMY_FUCHS_FORCE_TOLERANCE (local relative error; also lines 771, 776)
+    class: gap
+    follow_up: 8272
+  - module: src/digitalmodel/solvers/openfoam/validation/referent_free_resistance.py
+    line: 681
+    operator: >-
+      identity_residual <= 1e-9 + 1e-6 * abs(ct) (local absolute residual; also line 532; sign checks lines 699, 712 are signed)
+    class: gap
+    follow_up: 8276
+  - module: src/digitalmodel/solvers/openfoam/validation/ship_resistance.py
+    line: 349
+    operator: >-
+      abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE (local relative error; also lines 394, 447; V2a band line 370 is signed)
+    class: gap
+    follow_up: 8279
+  - module: src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py
+    line: 216
+    operator: >-
+      rel_err <= SLOSHING_FREQ_TOLERANCE, rel_err = abs(measured - analytical) / analytical (local relative error)
+    class: gap
+    follow_up: 8282
+  - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body.py
+    line: 1049
+    operator: >-
+      abs(rao - 1.0) <= RAO_TOLERANCE (local residual; also lines 920, 1050, 1051)
+    class: gap
+    follow_up: 8283
+  - module: src/digitalmodel/solvers/openfoam/validation/wave_excited_body_rao.py
+    line: 278
+    operator: >-
+      rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
+    class: gap
+    follow_up: 8286
