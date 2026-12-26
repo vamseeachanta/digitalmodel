@@ -46,6 +46,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Context, Decimal, localcontext
 
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
@@ -186,20 +187,39 @@ def bernoulli_coefficient(valve_size: float, pipe_id: float) -> float:
     return 1 - _pipe_ratio(valve_size, pipe_id) ** 4
 
 
+def _fitting_factor(k_name: str, k: float, cv: float, valve_size_in: float,
+                    recovery_factor: float = 1.0) -> float:
+    """Evaluate the common fitting equation with FL = 1 for Fp."""
+    coefficient = non_negative(k_name, k)
+    if coefficient == 0 and k != 0:
+        raise ValueError(f"{k_name} underflows to zero")
+    cv = positive("cv", cv)
+    valve_size_in = positive("valve_size_in", valve_size_in)
+    recovery_factor = finite("recovery_factor", recovery_factor)
+    if recovery_factor > 1 and math.isclose(recovery_factor, 1, rel_tol=1e-9):
+        recovery_factor = 1.0
+    recovery_factor = in_range("recovery_factor", recovery_factor, 0, 1,
+                               low_inclusive=False)
+    if coefficient == 0:
+        return recovery_factor
+    # The loss can exceed float range even when the final factor fits.
+    # Keep the full exponent range through the reciprocal square root.
+    with localcontext(Context(prec=40)):
+        cv_per_area = Decimal.from_float(cv) / Decimal.from_float(valve_size_in) ** 2
+        loss = Decimal.from_float(coefficient) * cv_per_area**2 / Decimal.from_float(N2_INCH)
+        inverse_square = loss + 1 / Decimal.from_float(recovery_factor) ** 2
+        return positive("fitting factor", float(1 / inverse_square.sqrt()))
+
+
 def piping_geometry_factor(sum_k: float, cv: float, valve_size_in: float) -> float:
     """Return Fp = [1 + (SK/N2)*(Cv/d**2)**2]**-0.5 (Fisher 2013, ch. 3 p. 3-4).
 
     SK = K1 + K2 + KB1 - KB2; Cv at full travel; d in inches, N2 = 890.
     Domain: SK >= 0, Cv > 0, d > 0, so 0 < Fp <= 1; SK = 0 gives Fp = 1. A net
     negative SK (Fp above unity) is outside ``liquid_critical_drop_with_fittings``.
-    A result that underflows to zero raises ValueError.
+    A nonzero SK or result that underflows to zero raises ValueError.
     """
-    sum_k = non_negative("sum_k", sum_k)
-    cv = positive("cv", cv)
-    valve_size_in = positive("valve_size_in", valve_size_in)
-    # hypot(1, a) = sqrt(1 + a**2), a = sqrt(SK/N2)*Cv/d**2; avoids overflow.
-    term = math.sqrt(sum_k / N2_INCH) * cv / valve_size_in / valve_size_in
-    return positive("piping_geometry_factor", 1 / math.hypot(1, term))
+    return _fitting_factor("sum_k", sum_k, cv, valve_size_in)
 
 
 def combined_recovery_factor(recovery_factor: float, inlet_k: float, cv: float,
@@ -207,22 +227,13 @@ def combined_recovery_factor(recovery_factor: float, inlet_k: float, cv: float,
     """Return FLP = [(KI/N2)*(Cv/d**2)**2 + 1/FL**2]**-0.5 (Fisher 2013, p. 3-5).
 
     KI = K1 + KB1 of the inlet fittings; FL is the valve's no-fittings
-    recovery factor; Cv at full travel; d in inches, N2 = 890. Evaluated as
-    FL/sqrt(1 + FL**2*(KI/N2)*(Cv/d**2)**2), algebraically identical, so KI = 0
+    recovery factor; Cv at full travel; d in inches, N2 = 890. Equivalently,
+    FL/sqrt(1 + FL**2*(KI/N2)*(Cv/d**2)**2), so KI = 0
     returns FL. Domain: FL in (0, 1] (within rel_tol=1e-9 above 1 counts as 1),
-    KI >= 0, Cv > 0, d > 0. A result that underflows to zero raises ValueError.
+    KI >= 0, Cv > 0, d > 0. A nonzero KI or result that underflows to zero
+    raises ValueError.
     """
-    recovery_factor = finite("recovery_factor", recovery_factor)
-    if recovery_factor > 1 and math.isclose(recovery_factor, 1, rel_tol=1e-9):
-        recovery_factor = 1.0
-    recovery_factor = in_range("recovery_factor", recovery_factor, 0, 1,
-                               low_inclusive=False)
-    inlet_k = non_negative("inlet_k", inlet_k)
-    cv = positive("cv", cv)
-    valve_size_in = positive("valve_size_in", valve_size_in)
-    term = math.sqrt(inlet_k / N2_INCH) * cv / valve_size_in / valve_size_in
-    return positive("combined_recovery_factor",
-                    recovery_factor / math.hypot(1, recovery_factor * term))
+    return _fitting_factor("inlet_k", inlet_k, cv, valve_size_in, recovery_factor)
 
 
 def trim_cv(full_open_cv: float, opening: float, characteristic: str,

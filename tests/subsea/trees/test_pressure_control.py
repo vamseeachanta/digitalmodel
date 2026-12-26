@@ -5,6 +5,7 @@
 
 import importlib
 import math
+from decimal import Decimal
 from itertools import permutations
 
 import numpy as np
@@ -347,7 +348,7 @@ def test_bernoulli_coefficient_hand_values():
 
 @pytest.mark.parametrize("valve, cv, expected", [
     (3, 121, 0.90),    # SK=4537.5/4096: 1/sqrt(1 + SK*(121/9)**2/890) = 0.9035
-    (4, 203, 0.93),    # SK=0.84375: 1/sqrt(1 + 0.84375*(203/16)**2/890) = 0.9315
+    (4, 203, 0.93),    # SK=0.84375: 1/sqrt(1 + 0.84375*(203/16)**2/890) = 0.93145
     (4, 121.7, 0.97),  # 1/sqrt(1 + 0.84375*(121.7/16)**2/890) = 0.9737
 ])
 def test_piping_geometry_factor_matches_source_example(valve, cv, expected):
@@ -465,3 +466,29 @@ def test_fitting_factor_helpers_extreme_magnitudes():
         pc.piping_geometry_factor(1, 1e300, 1e-200)
     with pytest.raises(ValueError):
         pc.combined_recovery_factor(0.8, 1, 1e300, 1e-200)
+
+
+@pytest.mark.parametrize("factor, prefix, inverse_square", [
+    ("piping_geometry_factor", (), 1),
+    ("combined_recovery_factor", (0.5,), 4),
+])
+@pytest.mark.parametrize("k, cv, d, loss", [
+    # In Fisher's K Cv²/(890 d⁴), the powers of two cancel before rounding.
+    (890 * 2.0**200, 2.0**1000, 2.0**550, 1.0),
+    (890 * 2.0**-200, 2.0**-1000, 2.0**-550, 1.0),
+    (2.0**-1074, 2.0**537, 0.125, 4096 / 890),
+])
+def test_fitting_loss_survives_intermediate_overflow_and_underflow(
+    factor, prefix, inverse_square, k, cv, d, loss,
+):
+    # Fisher (2013), pp. 3-4–3-5. FL = 1 for Fp and 1/2 for this FLP case.
+    expected = 1 / math.sqrt(loss + inverse_square)
+    assert getattr(core(), factor)(*prefix, k, cv, d) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("k", [Decimal("-1e-999"), Decimal("1e-999")])
+@pytest.mark.parametrize("func, index", [("piping_geometry_factor", 0),
+                                         ("combined_recovery_factor", 1)])
+def test_nonzero_k_must_not_convert_to_zero(func, index, k):
+    with pytest.raises(ValueError, match="sum_k|inlet_k"):
+        _fitting_call(func, index, k)
