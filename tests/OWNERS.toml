@@ -751,6 +751,7 @@ extras = [
 
 [shards.infrastructure-core]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/benchmarks/test_benchmark_classification.py",
   "tests/benchmarks/test_catenary_closed_form_inputs.py",
   "tests/benchmarks/test_cp_benchmarks.py",
@@ -2706,6 +2707,7 @@ tests = [
 
 [sources."src/digitalmodel/_jonswap.py"]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/drilling_riser/test_twin_loop.py",
   "tests/fatigue/test_c203_consumers.py",
   "tests/fatigue/test_c203_variable_amplitude.py",
@@ -3957,6 +3959,7 @@ tests = [
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/asset_integrity/test_pipeline_ffs_assessment.py",
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/cathodic_protection/test_abs_ships_rebuild.py",
   "tests/cathodic_protection/test_abs_tables.py",
@@ -4281,6 +4284,7 @@ tests = [
 
 [sources."src/digitalmodel/decision_spine.py"]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/drilling_riser/test_twin_loop.py",
   "tests/motion_forecast/",
   "tests/subsea/rov/test_seastate_limits.py",
@@ -6101,6 +6105,7 @@ tests = [
 
 [sources."src/digitalmodel/lifting_lug/"]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/lifting_lug/",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -6119,6 +6124,7 @@ tests = [
   "tests/asset_integrity/test_mooring_chain_degradation.py",
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/cathodic_protection/test_engine_adapter.py",
   "tests/drilling_riser/stackup_drawing/test_workflow.py",
   "tests/drilling_riser/test_riser_stackup_workflow.py",
@@ -6470,6 +6476,7 @@ tests = [
 
 [sources."src/digitalmodel/marine_ops/installation/"]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/drilling_riser/test_twin_loop.py",
   "tests/installation/test_shore_pull_in.py",
   "tests/installation/test_shore_pull_in_geometry.py",
@@ -6584,6 +6591,7 @@ tests = [
 
 [sources."src/digitalmodel/marine_ops/vessel_db/"]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/drilling_riser/test_twin_loop.py",
   "tests/hydrodynamics/diffraction/test_column_pontoon_deck.py",
   "tests/hydrodynamics/diffraction/test_deck_validation.py",
@@ -6831,6 +6839,7 @@ tests = [
 
 [sources."src/digitalmodel/motion_forecast/"]
 tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/motion_forecast/",
   "tests/subsea/rov/test_seastate_limits.py",
 ]
@@ -7584,6 +7593,7 @@ tests = [
   "tests/asset_integrity/test_mooring_chain_degradation.py",
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/cathodic_protection/test_engine_adapter.py",
   "tests/drilling_riser/stackup_drawing/test_workflow.py",
   "tests/drilling_riser/test_riser_stackup_workflow.py",
@@ -7663,6 +7673,7 @@ tests = [
   "tests/asset_integrity/test_mooring_chain_degradation.py",
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/cathodic_protection/test_engine_adapter.py",
   "tests/drilling_riser/stackup_drawing/test_workflow.py",
   "tests/drilling_riser/test_riser_stackup_workflow.py",
@@ -9167,6 +9178,7 @@ tests = [
   "tests/asset_integrity/test_riser_fleet_rollup.py",
   "tests/asset_integrity/test_riser_joint_ffs.py",
   "tests/asset_integrity/test_riser_joint_workflow.py",
+  "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/benchmarks/test_wall_thickness_benchmarks.py",
   "tests/capabilities/test_wall_thickness_3d.py",
   "tests/cathodic_protection/test_engine_adapter.py",
@@ -10172,6 +10184,11 @@ tests = [
 [sources."src/digitalmodel/tug/docs/"]
 tests = [
   "tests/docs/test_tug_agent_pack.py",
+]
+
+[sources."src/digitalmodel/uncertainty/"]
+tests = [
+  "tests/benchmarks/test_bench_signal_statistics.py",
 ]
 
 [sources."src/digitalmodel/units.py"]
