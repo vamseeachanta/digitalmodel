@@ -6,9 +6,9 @@ scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
 - src/digitalmodel/hydrodynamics
-search: 'AST scan in tests/governance/test_solver_control_register.py: calls to subprocess.run, Popen,
-  call, check_call or check_output, as subprocess.X, through an ''import subprocess as'' alias, or imported
-  by name from subprocess'
+search: 'AST scan in tests/governance/test_solver_control_register.py: references to subprocess.run,
+  Popen, call, check_call or check_output, called or handed over (default argument, assignment or or-fallback),
+  as subprocess.X, through an ''import subprocess as'' alias, or imported by name from subprocess'
 controls:
   C1: approved packet bound to the actual staged inputs, runtime and argv
   C2: owned-process timeout containment for the whole process tree (on Windows, job assignment before
@@ -22,8 +22,17 @@ values:
     found is not the same as shown to be defective in use
   not-applicable: the module's subprocess calls do not launch a solver; reason given
   not-assessed: 'left for a later slice of #2096'
-limits: Launches that do not go through subprocess (for example ctypes CreateProcess in solvers/ghs/_owned_process.py)
-  are outside this scan and have no row. No solver was run; C2 was assessed by reading the code only.
+limits: 'Launches that do not go through subprocess are outside this scan and have no row; the test
+  checks that each module the wider search (os.system, os.popen, os.spawn*, os.exec*, posix_spawn, asyncio
+  create_subprocess_*, CreateProcess) finds is named here: solvers/ghs/_owned_process.py and solvers/ghs/_windows_job.py
+  (ctypes CreateProcessW for GHS, not assessed) and solvers/orcaflex/universal/status_reporter.py (os.system
+  color for console colour, not a solver launch). No solver was run; C2 was assessed by reading the code only,
+  and the Windows Job Object path of ansys/cylinder_process.py was not run.'
+c2_counts:
+  absent: 20
+  not-applicable: 13
+  present: 2
+  rows: 35
 licensed_scope:
 - src/digitalmodel/ansys/
 - src/digitalmodel/solvers/benchmark/solvers.py
@@ -44,7 +53,10 @@ routes:
   C3: '#7050'
   C4: '#7149'
   C5: '#7150'
-c1_c3_limits: The ANSYS runner (ansys/runner.py through runner_process) and ghs/_owned_process.py launch outside the subprocess scan; they have no row and were not assessed.
+c1_c3_limits: 'The ANSYS runner (ansys/runner.py and ansys/cylinder_runner.py) launches through the supervisors
+  of ansys/cylinder_process.py, which has a row; C1 and C3 of runner.py and cylinder_runner.py themselves were
+  not assessed. ghs/_owned_process.py launches through ctypes CreateProcessW, outside the subprocess scan; it
+  has no row and was not assessed.'
 rows:
 - module: src/digitalmodel/ansys/analysis_intake.py
   calls:
@@ -101,6 +113,40 @@ rows:
   C4_evidence: [{file: src/digitalmodel/ansys/cylinder_diagnostic_resources.py, line: 87}]
   C5: not-applicable
   C5_note: 'reads an existing bundle for preflight; no fixture written'
+- module: src/digitalmodel/ansys/cylinder_process.py
+  calls:
+  - 24
+  - 73
+  C1: not-applicable
+  C1_note: 'process supervisor only: it starts the argv its caller passes; packet binding is in the callers (ansys/runner.py verify_launch_packet, ansys/cylinder_runner.py runs an already-approved case), not assessed in this row'
+  C2: present
+  finding: 'present on Windows, partial on POSIX. WindowsSupervisor starts the child with creationflags
+    0x08000004 (CREATE_SUSPENDED | CREATE_NO_WINDOW), assigns its handle to a Job Object with KILL_ON_JOB_CLOSE
+    and only then resumes it; terminate kills the job. PosixSupervisor starts a new session and kills the
+    process group, but declares containment_verified False: a descendant that calls setsid escapes. Popen
+    is handed over as a default argument, so the call-only scan missed this module (#6986 after-merge read).
+    Read only; the Windows path was not run'
+  evidence:
+  - file: src/digitalmodel/ansys/cylinder_process.py
+    line: 34
+  - file: src/digitalmodel/ansys/cylinder_process.py
+    line: 37
+  - file: src/digitalmodel/ansys/cylinder_process.py
+    line: 39
+  - file: src/digitalmodel/ansys/cylinder_process_windows.py
+    line: 61
+  - file: src/digitalmodel/ansys/cylinder_process.py
+    line: 71
+  - file: src/digitalmodel/ansys/cylinder_process.py
+    line: 83
+  - file: src/digitalmodel/ansys/cylinder_process.py
+    line: 112
+  C3: not-applicable
+  C3_note: 'no licence handling in the supervisor; licence-failure classification is in ansys/runner.py, not assessed in this row'
+  C4: not-applicable
+  C4_note: 'returns exit status and process counts; no solver output parsed'
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/ansys/cylinder_reference_provenance.py
   calls:
   - 41
@@ -322,6 +368,24 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/mystran/result_parser.py, line: 136}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
+- module: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+  calls:
+  - 219
+  C1: not-assessed
+  C2: absent
+  finding: 'gmshToFoam, changeDictionary and checkMesh run through command_runner or subprocess.run with
+    no timeout; no containment found. subprocess.run is handed over as an or-fallback, so the call-only scan
+    missed this module (#6986 after-merge read)'
+  evidence:
+  - file: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+    line: 219
+  - file: src/digitalmodel/solvers/openfoam/gmsh_bridge.py
+    line: 363
+  C3: not-assessed
+  C4: not-applicable
+  C4_note: 'no parser in this module; checkMesh text goes to validate_poly_mesh_contract and the MSH file to inspect_msh2 in other modules, not assessed in this row'
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/kcs_actuator_disk.py
   calls:
   - 424
@@ -381,6 +445,30 @@ rows:
   C4: absent
   C4_note: 'a stage is a success when its exit code is 0 and no error or divergence marker appears; no positive completion line is required'
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 851}]
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
+- module: src/digitalmodel/solvers/openfoam/smoke.py
+  calls:
+  - 240
+  C1: not-assessed
+  C2: absent
+  finding: 'each stage, including mpirun -np N interFoam -parallel, runs through runner (default subprocess.run)
+    with a plain timeout, which kills only the direct child (mpirun) and can leave MPI ranks running; no
+    process-group, session or job containment found. subprocess.run is handed over as a default argument,
+    so the call-only scan missed this module (#6986 after-merge read)'
+  evidence:
+  - file: src/digitalmodel/solvers/openfoam/smoke.py
+    line: 89
+  - file: src/digitalmodel/solvers/openfoam/smoke.py
+    line: 240
+  - file: src/digitalmodel/solvers/openfoam/smoke.py
+    line: 332
+  - file: src/digitalmodel/solvers/openfoam/smoke.py
+    line: 339
+  C3: not-assessed
+  C4: present
+  C4_note: 'the solver stage passes only with the OpenFOAM End line and a final Time within timePrecision of end_time; a points file passes only when its declared count matches the coordinates read'
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/smoke.py, line: 376}, {file: src/digitalmodel/solvers/openfoam/smoke.py, line: 186}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
