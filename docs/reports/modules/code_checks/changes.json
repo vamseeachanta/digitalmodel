@@ -3,5 +3,10 @@
     "change": "Initial module report for the code_checks core sub-package, storage_tanks: public API review, one-foot shell sizing of a synthetic 30 m tank worked by hand, specific-gravity and diameter sweeps. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Use the lowest-course floor for the diameter sweep. At 10 m the floor is 6.000 mm under 5.6.1.1 Note 4 [S]. The selected plate and mass are unchanged.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]

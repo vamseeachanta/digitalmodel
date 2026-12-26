@@ -25,14 +25,29 @@ def builder():
 
 
 def close(actual, expected):
+    assert type(actual) in (int, float) and math.isfinite(actual)
     assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
 
 
-def hand_course(diameter_m, level_m, bottom_m, g, ca_mm, sd, st):
-    """One-foot equations written out: td = 4.9 D (H - 0.3) G / Sd + CA,
-    tt = 4.9 D (H - 0.3) / St, with H measured from the course bottom."""
-    head = max(level_m - bottom_m - 0.3, 0.0)
-    return 4.9 * diameter_m * head * g / sd + ca_mm, 4.9 * diameter_m * head / st
+def check_course(row, diameter, gravity, k, floor):
+    """API 650 11th, 5.6.3.2 with the synthetic case and Table 5-2a inputs."""
+    head = 18 - 2.4 * k
+    load = 4.9 * diameter * (head - 0.3)
+    design, test = load * gravity / 173 + 1.5, load / 195
+    required = max(design, test, floor)
+    selected = max(6, 2 * math.ceil(required / 2))
+    assert selected <= 40
+    close(row["course"], k + 1)
+    close(row["bottom_m"], 2.4 * k)
+    close(row["top_m"], 2.4 * (k + 1))
+    close(row["design_head_m"], head)
+    close(row["design_mm"], design)
+    close(row["test_mm"], test)
+    close(row["required_mm"], required)
+    close(row["selected_mm"], selected)
+    close(row["utilisation"], required / selected)
+    case = "design" if design >= test else "hydrostatic test"
+    assert row["governing_case"] == ("minimum nominal" if floor > max(design, test) else case)
 
 
 def assert_oracle(data):
@@ -40,13 +55,12 @@ def assert_oracle(data):
     assert (i["diameter_m"], i["design_level_m"], i["specific_gravity"]) == (30.0, 18.0, 0.9)
     assert (i["corrosion_allowance_mm"], i["grade"], i["course_height_m"]) == (1.5, "A516M 485", 2.4)
     assert (i["design_mpa"], i["test_mpa"]) == (173, 195)
+    assert (i["n_courses"], i["plate_density_kg_m3"], i["design_temperature_c"]) == (8, 7850, 40)
+    assert i["plates_mm"] == list(range(6, 42, 2))
     worked = data["worked"]
+    assert len(worked["courses"]) == 8 and worked["floor_mm"] == 6
     for k, row in enumerate(worked["courses"]):
-        design, test = hand_course(30.0, 18.0, 2.4 * k, 0.9, 1.5, 173, 195)
-        close(row["design_mm"], design)
-        close(row["test_mm"], test)
-        floor = 6.0
-        assert row["required_mm"] == pytest.approx(max(design, test, floor), rel=1e-12)
+        check_course(row, 30, 0.9, k, 6)
     bottom = worked["courses"][0]
     # Numbers written out: 4.9 * 30 * 17.7 * 0.9 / 173 + 1.5 = 15.035896 mm.
     assert bottom["design_mm"] == pytest.approx(15.035896, abs=5e-7)
@@ -56,16 +70,25 @@ def assert_oracle(data):
     plates = sum(row["selected_mm"] for row in worked["courses"])
     assert plates == 16 + 14 + 12 + 10 + 8 + 6 + 6 + 6
     close(worked["shell_mass_kg"], math.pi * 30.0 * 2.4 * plates / 1000 * 7850.0)
-    for row in data["gravity_sweep"]:
-        design, test = hand_course(30.0, 18.0, 0.0, row["specific_gravity"], 1.5, 173, 195)
-        close(row["design_mm"], design)
-        close(row["test_mm"], test)
-        assert row["governing_case"] == ("design" if design > test else "hydrostatic test")
-    for row in data["diameter_sweep"]:
-        d = row["diameter_m"]
-        design, test = hand_course(d, 18.0, 0.0, 0.9, 1.5, 173, 195)
-        close(row["design_mm"], design)
-        close(row["test_mm"], test)
+    gravities = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2]
+    assert i["sweep_specific_gravity"] == gravities
+    assert len(data["gravity_sweep"]) == len(gravities)
+    for row, g in zip(data["gravity_sweep"], gravities, strict=True):
+        close(row["specific_gravity"], g)
+        check_course(row, 30, g, 0, 6)
+    # Lowest-course floors from 5.6.1.1 including Note 4. Plate sums in mm
+    # from rounding each of the eight requirements up to even stock >= 6 mm.
+    diameters = [10, 20, 30, 40, 50, 60]
+    assert i["sweep_diameter_m"] == diameters
+    assert len(data["diameter_sweep"]) == len(diameters)
+    for row, d, floor, total in zip(
+        data["diameter_sweep"], diameters, [6, 6, 6, 8, 8, 8], [50, 64, 78, 102, 120, 138],
+        strict=True,
+    ):
+        close(row["diameter_m"], d)
+        close(row["floor_mm"], floor)
+        check_course(row, d, 0.9, 0, floor)
+        close(row["shell_mass_kg"], math.pi * d * 2.4 * total * 7.85)
 
 
 def test_committed_results_match_hand_calculation():
@@ -102,3 +125,52 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "margin of 0.964 mm" in text
+    assert "G ≈ 0.787445" in text
+    assert "<td>10</td><td>6.000</td><td>6.012</td>" in text
+
+
+def test_diameter_sweep_uses_lowest_course_floor():
+    # API 650 (11th), 5.6.1.1 Note 4 as recorded in test_api650_defaults.py.
+    row = builder().calculate()["diameter_sweep"][0]
+    assert (row["diameter_m"], row["floor_mm"], row["selected_mm"]) == (10, 6, 8)
+    close(row["required_mm"], 4.9 * 10 * 17.7 * 0.9 / 173 + 1.5)
+
+
+@pytest.mark.parametrize("field", ["diameter_m", "specific_gravity"])
+@pytest.mark.parametrize("value", [None, True, False, "1", "", [], 0, -1, math.nan, math.inf, 1e308])
+def test_shell_refuses_invalid_overrides(field, value):
+    with pytest.raises(ValueError):
+        builder().shell(**{field: value})
+
+
+def test_empty_output_directory_cannot_overwrite_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
+    with pytest.raises(ValueError, match="output_dir"):
+        builder().main()
+    assert not list(tmp_path.iterdir())
+
+
+def test_render_refuses_inconsistent_example():
+    report = builder()
+    data = report.calculate()
+    data["inputs"]["specific_gravity"] = False
+    with pytest.raises(ValueError):
+        report.render(data)
+
+
+@pytest.mark.parametrize("sweep", ["gravity_sweep", "diameter_sweep"])
+def test_missing_sweep_fails_oracle(sweep):
+    data = builder().calculate()
+    data[sweep] = []
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+@pytest.mark.parametrize("field", ["floor_mm", "selected_mm", "utilisation", "shell_mass_kg"])
+def test_wrong_diameter_result_fails_oracle(field):
+    data = builder().calculate()
+    data["diameter_sweep"][-1][field] = True
+    with pytest.raises(AssertionError):
+        assert_oracle(data)

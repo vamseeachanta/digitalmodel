@@ -23,6 +23,12 @@ CHANGES = [{
         "found in the reviewed functions, so no code is changed; five open findings "
         "are recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Use the lowest-course floor for the diameter sweep. At 10 m the floor "
+        "is 6.000 mm under 5.6.1.1 Note 4 [S]. The selected plate and mass are unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "one_foot.py", "defaults.py")
@@ -39,7 +45,7 @@ INVENTORY = {
     "MaterialAllowables": ("Name; design and test allowable stress [MPa]; source text; optional Citation.", "Material record; the base class makes no plate-thickness check."),
     "OneFootBasis": ("Coefficient [MPa·mm/m²]; head offset [m]; diameter limit [m]; nominal floor [mm]; source; optional Citations.", "Method record; the base class applies one floor to every course."),
     "ShellResult": ("-", "Inputs, course rows, shell mass [kg], status, NOT_EVALUATED gaps and citations."),
-    "TankDesign": ("Diameter [m]; course heights [m]; design and test levels [m]; specific gravity [-]; corrosion allowance [mm]; plate density [kg/m³]; stock plates [mm]; material; basis.", "Validated input record."),
+    "TankDesign": ("Diameter [m]; course heights [m]; design and test levels [m]; specific gravity [-]; corrosion allowance [mm]; plate density [kg/m³]; stock plates [mm]; material; basis.", "Input record validated by design_shell."),
     "api650_11th_basis": ("Diameter [m].", "Basis with 4.9, 0.3 m, the 61 m limit and the 5.6.1.1 floor band for that diameter, as recorded in defaults.py."),
     "api650_11th_material": ("SI grade (A36M, A283M C, A516M 485); maximum design temperature [°C].", "Allowables Sd and St [MPa] and the 4.2.2 plate cap [mm], as recorded in defaults.py."),
     "design_shell": ("TankDesign; optional wiki root for Citation checks.", "ShellResult, sized bottom-up."),
@@ -67,22 +73,20 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
-def shell(diameter_m=None, specific_gravity=None):
+def shell(diameter_m=INPUTS["diameter_m"], specific_gravity=INPUTS["specific_gravity"]):
     """Size the synthetic tank through the public API with the edition defaults."""
     from digitalmodel.code_checks.storage_tanks import (
         TankDesign, api650_11th_basis, api650_11th_material, design_shell,
     )
 
     i = INPUTS
-    d = i["diameter_m"] if diameter_m is None else diameter_m
-    g = i["specific_gravity"] if specific_gravity is None else specific_gravity
     material = api650_11th_material(i["grade"], design_temperature_c=i["design_temperature_c"])
     return design_shell(TankDesign(
-        diameter_m=d, course_heights_m=(i["course_height_m"],) * i["n_courses"],
+        diameter_m=diameter_m, course_heights_m=(i["course_height_m"],) * i["n_courses"],
         design_level_m=i["design_level_m"], test_level_m=i["design_level_m"],
-        specific_gravity=g, corrosion_allowance_mm=i["corrosion_allowance_mm"],
+        specific_gravity=specific_gravity, corrosion_allowance_mm=i["corrosion_allowance_mm"],
         density_kg_m3=i["plate_density_kg_m3"], plate_sizes_mm=tuple(i["plates_mm"]),
-        material=material, basis=api650_11th_basis(d),
+        material=material, basis=api650_11th_basis(diameter_m),
     ))
 
 
@@ -108,7 +112,7 @@ def calculate():
         "gravity_sweep": [dict(course_dict(shell(specific_gravity=g).courses[0]), specific_gravity=g)
                           for g in INPUTS["sweep_specific_gravity"]],
         "diameter_sweep": [dict(course_dict(r.courses[0]), diameter_m=d, shell_mass_kg=r.shell_mass_kg,
-                                floor_mm=r.inputs.basis.minimum_nominal_mm)
+                                floor_mm=r.inputs.basis.nominal_floor_mm(1))
                            for d, r in ((d, shell(diameter_m=d)) for d in INPUTS["sweep_diameter_m"])],
     }
 
@@ -130,6 +134,9 @@ def inventory_rows():
 
 def render(data):
     """Render a self-contained report in the existing house typography."""
+    # The worked arithmetic and plot axes describe only this fixed case.
+    if json_text(data) != json_text(calculate()):
+        raise ValueError("Report data do not match the synthetic example")
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
@@ -173,7 +180,7 @@ def render(data):
               f'<text x="560" y="40">design td</text><text x="560" y="{t1[1] - 6:.1f}">hydrotest tt</text>'
               f'<line x1="70" y1="180" x2="630" y2="180" stroke="currentColor"/>'
               f'<text x="60" y="200">G = 0.6</text><text x="590" y="200">G = 1.2</text>'
-              f'<text x="250" y="215">8 mm at the axis; 22 mm at the top</text></svg>')
+              f'<text x="200" y="215">8.000 mm at the axis, 22.000 mm at the top</text></svg>')
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -182,12 +189,12 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>code_checks module report: storage-tank one-foot shell sizing</h1>
-<p>API 650 one-foot method shell courses through the public <code>storage_tanks</code> API; draft for technical review.</p></header>
+<p>API 650 one-foot method shell courses through the public <code>storage_tanks</code> API; draft for technical review. Screening result. Verify with a qualified engineer before use.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic tank of diameter {i['diameter_m']:.0f} m, design liquid level {i['design_level_m']:.1f} m, specific gravity {i['specific_gravity']:.1f} and corrosion allowance {i['corrosion_allowance_mm']:.3f} mm in {esc(i['grade'])} plate (Sd = {i['design_mpa']} MPa, St = {i['test_mpa']} MPa as recorded in <code>defaults.py</code>), the bottom course needs {b['design_mm']:.3f} mm for the design condition and {b['test_mm']:.3f} mm for the hydrostatic test [H, S]. The design condition governs, and the 16.000 mm stock plate is selected at a utilisation of {b['utilisation']:.3f}. Courses 6 to 8 are set by the 5.6.1.1 nominal floor of {w['floor_mm']:.3f} mm. The shell mass is {w['shell_mass_kg'] / 1000:.1f} t [H, S]. Every thickness agrees with the closed form in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The public result status is <code>{esc(w['status'])}</code>. The edition defaults carry source text but no wiki <code>Citation</code>, so code qualification is not established; section 8, F1. The review found no correctness defect in <code>one_foot.py</code> or <code>defaults.py</code>, and no code is changed. The values in <code>defaults.py</code> were not re-checked against the publisher copy in this run: the host was not reachable from the build session (F2). The other code_checks sub-modules are listed in section 9 as follow-up work.</p>
+<p>For the synthetic tank of diameter {i['diameter_m']:.0f} m, design liquid level {i['design_level_m']:.1f} m, specific gravity {i['specific_gravity']:.1f} and corrosion allowance {i['corrosion_allowance_mm']:.3f} mm in {esc(i['grade'])} plate (Sd = {i['design_mpa']} MPa, St = {i['test_mpa']} MPa as recorded in <code>defaults.py</code>), the bottom course needs {b['design_mm']:.3f} mm for the design condition and {b['test_mm']:.3f} mm for the hydrostatic test [H, S]. The design condition governs. The {b['selected_mm']:.3f} mm stock plate gives a margin of {b['selected_mm'] - b['required_mm']:.3f} mm at a utilisation of {b['utilisation']:.3f}. Courses 6 to 8 are set by the 5.6.1.1 nominal floor of {w['floor_mm']:.3f} mm. The shell mass is {w['shell_mass_kg'] / 1000:.1f} t [H, S]. Every thickness agrees with the closed form in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The public result status is <code>{esc(w['status'])}</code>. The edition defaults carry source text but no wiki <code>Citation</code>, so code qualification is not established; section 8, F1. The corrected diameter sweep uses the floor applied by the unchanged engine. The values in <code>defaults.py</code> were not re-checked against the publisher copy in this run: the host was not reachable from the build session (F2). The other code_checks sub-modules are listed in section 9 as follow-up work.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -211,14 +218,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources. [S, A] values are as recorded in <code>defaults.py</code>; not re-checked in this run (F2).</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Courses are sized from the bottom up. For a course whose bottom lies a height h above the tank bottom, the head is H − h. The design thickness is td = 4.9 D (H − h − 0.3) G / Sd + CA and the hydrostatic test thickness is tt = 4.9 D (H − h − 0.3) / St, in mm with D and heads in m and stresses in MPa; a negative bracket is taken as zero [S]. The required nominal thickness is the largest of td, tt and the nominal floor. The selected plate is the smallest stock plate not below it, with equality judged to a relative 1e-9. The shell mass is π D Σ(course height × selected plate) × density, a thin-shell estimate at the specified diameter [S].</p>
+<p>Courses are sized from the bottom up. For a course whose bottom lies a height h above the tank bottom, the head is H − h. The design thickness is td = 4.9 D (H − h − 0.3) G / Sd + CA and the hydrostatic test thickness is tt = 4.9 D (H − h − 0.3) / St, in mm with D and heads in m and stresses in MPa; a negative bracket is taken as zero [S]. The required nominal thickness is the largest of td, tt and the nominal floor. The selected plate is the smallest stock plate not below it, with equality judged to a relative 1e-9. The shell mass is π D Σ(course height × selected plate) × density, with plate thickness converted from mm to m, a thin-shell estimate at the specified diameter [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of <code>code_checks.storage_tanks</code> (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Bottom course, h = 0: H − 0.3 = 17.7 m. 4.9 × 30 = 147. td = 147 × 17.7 × 0.9 / 173 + 1.5 = 2341.71 / 173 + 1.5 = 13.536 + 1.5 = 15.036 mm. tt = 147 × 17.7 / 195 = 2601.9 / 195 = 13.343 mm. td governs; the next stock plate is 16.000 mm, and the utilisation is 15.036 / 16 = 0.940 [H].</p>
 <p>Course 6, h = 12.0 m: H − h − 0.3 = 5.7 m. td = 147 × 5.7 × 0.9 / 173 + 1.5 = 5.859 mm, below the 6.000 mm floor, so the floor governs [H].</p>
 <p>Mass: the selected plates sum to {selected_sum:.0f} mm over eight 2.4 m courses. π × 30 × 2.4 × {selected_sum / 1000:.3f} × 7850 = {w['shell_mass_kg']:.0f} kg [H].</p>
-<p>The hydrotest governs only when td &lt; tt. With these inputs that happens below G = {g_cross:.3f}, from (tt − CA) × Sd / (4.9 D (H − 0.3)) [H].</p>
+<p>On the bottom course the hydrotest governs only when td &lt; tt. With these inputs that happens below G ≈ {g_cross:.6f}, from (tt − CA) × Sd / (4.9 D (H − 0.3)) [H].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_code_checks_module_report.py</code> writes the two equations out independently and checks every course of the worked example, both sweeps and the committed <a href="results.json">results.json</a>. A perturbed value must fail the oracle; the report must rebuild byte for byte; the manifest digests must match. <code>tests/code_checks/test_one_foot.py</code> and <code>tests/code_checks/test_api650_defaults.py</code> cover input refusals, the floor bands and the plate caps [T]. The comparator is a closed-form hand calculation of the same equations; no published worked tank and no measured result is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -226,9 +233,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 4. Worked-example courses from the public API.</p>
 <table><thead><tr><th>G [-]</th><th>td [mm]</th><th>tt [mm]</th><th>Selected [mm]</th><th>Governing</th></tr></thead><tbody>{g_rows}</tbody></table>
 <p class="caption">Table 5. Bottom course against specific gravity; other inputs as the worked example.</p>
-<figure>{figure}<figcaption>Figure 1. Bottom-course td (solid) and tt (dashed) against G from the public API [S]. The lines cross at G = {g_cross:.3f}.</figcaption></figure>
+<figure>{figure}<figcaption>Figure 1. Bottom-course td (solid) and tt (dashed) against G from the public API [S]. The lines cross at G ≈ {g_cross:.6f}.</figcaption></figure>
 <table><thead><tr><th>D [m]</th><th>Floor [mm]</th><th>td [mm]</th><th>tt [mm]</th><th>Selected [mm]</th><th>Shell mass [t]</th></tr></thead><tbody>{d_rows}</tbody></table>
-<p class="caption">Table 6. Bottom course and shell mass against diameter, with the floor band of each diameter; other inputs as the worked example.</p>
+<p class="caption">Table 6. Bottom course and shell mass against diameter, with the lowest-course floor at each diameter. For 3.2 m &lt; D &lt; 15 m, the lowest course uses 6.000 mm and the upper courses use 5.000 mm [S, A] 5.6.1.1 Note 4. Other inputs match the worked example.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -263,8 +270,9 @@ README = """# code_checks module report: storage-tank one-foot shell sizing
 The [module report](index.html) reviews `src/digitalmodel/code_checks/storage_tanks`,
 the core of `code_checks`. It sizes the shell courses of one synthetic 30 m tank
 by the API 650 one-foot method by hand and through the public API, and sweeps
-specific gravity and diameter. No correctness defect was found; five open
-findings are recorded. The other code_checks modules are not covered yet.
+specific gravity and diameter. Revision B corrects the bottom-course floor
+in the diameter sweep. Five open findings are recorded. Other code_checks
+modules are outside the scope of this report.
 
 Rebuild from the repository root:
 
@@ -281,6 +289,8 @@ against `results.json`, a byte-identical rebuild and the manifest.
 
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if isinstance(output_dir, str) and not output_dir.strip():
+        raise ValueError("output_dir must not be empty")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -299,7 +309,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     build(parser.parse_args().output_dir)
 
 

@@ -3,8 +3,9 @@
 The [module report](index.html) reviews `src/digitalmodel/code_checks/storage_tanks`,
 the core of `code_checks`. It sizes the shell courses of one synthetic 30 m tank
 by the API 650 one-foot method by hand and through the public API, and sweeps
-specific gravity and diameter. No correctness defect was found; five open
-findings are recorded. The other code_checks modules are not covered yet.
+specific gravity and diameter. Revision B corrects the bottom-course floor
+in the diameter sweep. Five open findings are recorded. Other code_checks
+modules are outside the scope of this report.
 
 Rebuild from the repository root:
 
