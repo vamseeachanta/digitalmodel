@@ -1,8 +1,8 @@
 """Published beam wind and current coefficients for the alongside screen (issue 7718).
 
 Source: UFC 4-159-03 *Design: Moorings* (12 March 2020, superseded edition,
-free from the Whole Building Design Guide). Comparators are the document's own
-worked examples, values only:
+free from the Whole Building Design Guide). Example and table readings are
+assumed pending publisher verification.
 
 - Eq. 4-2 destroyer example (Figure 4-5): Cyw = 0.940 C, and 0.958 with C = 1.02;
 - Figure 4-4 tabulated shape function fyw(theta_w);
