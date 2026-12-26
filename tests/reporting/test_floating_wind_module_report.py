@@ -85,6 +85,9 @@ def assert_revision_b(data):
         assert deck[key] == pytest.approx(value, rel=5e-3), key
     assert data["f6_boolean_count"].startswith("ValidationError")
     assert data["f7_boolean_reduction"].startswith("ValidationError")
+    # Revision AD (#7324 after-merge read): NumPy booleans are refused too.
+    for key in ("f7_numpy_boolean_reduction", "f7_numpy_boolean_opex_fraction"):
+        assert data[key].startswith("ValidationError"), key
     assert_revision_c(data)
 
 
@@ -1034,10 +1037,36 @@ def test_report_records_revision_ac_mass_basis_disposition():
     assert above["deviation"] < 0.0
     assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AC"
-    assert changes[-1]["change"].startswith("Fixes F45")
+    assert changes[-2]["revision"] == "AC"
+    assert changes[-2]["change"].startswith("Fixes F45")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AC</td>" in text
     assert "F45, fixed (revision AC)" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AC fixes F45" in readme
+
+
+def test_report_records_revision_ad_numpy_boolean_reliability():
+    """Revision AD: F7 completed, NumPy booleans refused (#7324 after-merge read)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for key, field in (("f7_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_opex_fraction", "failure_related_opex_fraction")):
+        assert data[key].startswith(
+            f"ValidationError: Value error, {field} must be a real scalar"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AD"
+    assert changes[-1]["change"].startswith("Completes F7")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AD</td>" in text
+    assert "Revision AD checks all three coefficients" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AD completes F7" in readme
+    assert "zero-dimensional numeric arrays" in changes[-1]["change"]
+    # Packaged case per kW. Discount 25 years of escalating OPEX and flat energy.
+    annuity = (1 - 1.06**-25) / 0.06
+    opex_factor = (1 - (1.03 / 1.06)**25) / 0.03
+    for reduction, fraction in ((1.0, 0.93), (0.5, 1.0)):
+        cost = 7854 + 140 * (1 - reduction * fraction) * opex_factor + 250 / 1.06**25
+        energy = 4.38 * (1 + 0.033 * reduction / 0.967) * annuity
+        assert f"${cost / energy:.2f}/MWh" in text

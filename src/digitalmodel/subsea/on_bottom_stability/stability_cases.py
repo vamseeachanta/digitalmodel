@@ -347,13 +347,15 @@ def catalogue_pipe_sections(sizes: list[dict[str, Any]]) -> list[dict[str, Any]]
     Raises:
         ValueError: no sizes, or a size repeated.
         KeyError: an NPS or NPS/schedule pair the catalogue does not tabulate.
+        TypeError: an NPS that is a boolean or not a number (``True`` would
+            otherwise find NPS 1).
     """
     if not sizes:
         raise ValueError("sizes must not be empty")
     pipes, seen = [], set()
     for size in sizes:
         nps, schedule = size["nps"], size["schedule"]
-        od_in, wt_in = od_for_nps(float(nps)), wt_for_schedule(float(nps), schedule)
+        od_in, wt_in = od_for_nps(nps), wt_for_schedule(nps, schedule)
         if (od_in, wt_in) in seen:
             raise ValueError(f"size NPS {nps:g} {schedule!r} is repeated")
         seen.add((od_in, wt_in))

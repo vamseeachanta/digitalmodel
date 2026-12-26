@@ -42,8 +42,8 @@
 # verdict, which only aggregates each check's shown_pass (models/report.py:52), and
 # display rounding against the limit (number_text, display_round).
 # results_analysis also excludes statistical outlier scores against a threshold factor
-# (anomaly_detection.py:230, :250, :540; data_validator.py:804), the missing-data
-# fraction (data_validator.py:323), and effect-size, correlation and p-value
+# (anomaly_detection.py:230, :250, :540; data_validator.py:864), the missing-data
+# fraction (data_validator.py:328), and effect-size, correlation and p-value
 # classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
 # response with an engineering limit.
 # modular_generator also excludes schema and router input checks (matrix symmetry in
@@ -397,20 +397,20 @@ rows:
       value below the minimum and one above the maximum are different violations, so
       the signed comparison is the criterion.
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/data_validator.py
-    line: 460
+    line: 527
     operator: >-
-      abs(max_val) > typical_max or abs(min_val) > typical_max (local absolute
-      residual against zero, typical_max from ENGINEERING_LIMITS at lines 102-118 in the
-      limit's base unit); the min and max range checks at lines 432 and 444 are signed
-    class: gap
-    follow_up: 8428
+      Criterion(operator='absolute_residual', comparator='<='): |governing extreme - 0|
+      <= typical_max via _typical_max_record (line 510), typical_max from
+      ENGINEERING_LIMITS at lines 107-144 in the limit's base unit (#8428); the min and
+      max range checks at lines 447 and 459 are signed
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/comparative_analysis.py
-    line: 740
+    line: 56
     operator: >-
-      abs(percent_diff) < 5 (local relative error in percent against the reference
-      mean, line 94; also lines 916, 953)
-    class: gap
-    follow_up: 8425
+      EQUIVALENCE_CRITERION = Criterion('absolute_residual', '<', '%'): |percent_diff -
+      0| < 5 % via equivalence_band (line 118), with a rel_tol 1e-9 edge; used at
+      lines 777, 952 and 989 (#8425, #8436)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
     line: 468
     operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
@@ -420,11 +420,11 @@ rows:
       against a positive capacity; only a tension above capacity fails, so the
       signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/slay_probe.py
-    line: 249
+    line: 308
     operator: >-
-      abs(lift_off_arc - reference) <= 5 + 1e-12 and abs(departure_angle - reference)
-      <= 3 + 1e-12 (local absolute residuals against Table B, line 251); the wire
-      length band, End A reaction, S1 conformity and grounded tension rows
-      (lines 244-253) are signed bounds
-    class: gap
-    follow_up: 8429
+      TABLE_B_CRITERIA (line 16) absolute_residual <= 5 m (lift-off arc) and <= 3 deg
+      (departure angle) against Table B, evaluated by criterion.evaluate in _table_b_row
+      (line 300) with a rel_tol 1e-9 edge (#8429, #8455); the wire length band, End A
+      reaction, S1 conformity and grounded tension rows (lines 272-286) are signed
+      bounds
+    class: shared-operator
