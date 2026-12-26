@@ -19,6 +19,7 @@ topological equivalence: they are a screen only.
 
 from __future__ import annotations
 
+import math
 import numbers
 from dataclasses import dataclass
 from fractions import Fraction
@@ -69,6 +70,16 @@ def _check(name: str, check: object, *, source: bool) -> tuple[bool, int, list[F
     return bool(check.valid), int(count), dims, volume
 
 
+def _report(diff: Fraction) -> float:
+    # Report fields only; the decision is made on the exact Fraction. A
+    # non-negative difference above float max (about 1.8e308) is reported
+    # as infinity, as IEEE round-to-nearest would give.
+    try:
+        return float(diff)
+    except OverflowError:
+        return math.inf
+
+
 def _tolerance(name: str, value: object) -> Fraction:
     return Fraction(validate.non_negative(name, validate.finite(name, value)))
 
@@ -93,6 +104,10 @@ def compare_step_checks(
 
     Both records shall report a valid B-rep; ``failures`` lists, in order,
     ``valid``, ``solid_count``, ``volume`` and ``bbox`` for each that fails.
+    The pass/fail decision is exact; the reported ``volume_rel_diff`` and
+    ``bbox_dim_diff_m`` are the differences rounded to binary64, and a
+    difference above float max (finite inputs can give one, e.g. an extent
+    of 2e308) is reported as ``math.inf``.
     """
     src_valid, src_count, src_dims, src_volume = _check("source", source, source=True)
     out_valid, out_count, out_dims, out_volume = _check("portable", portable, source=False)
@@ -113,6 +128,6 @@ def compare_step_checks(
     return RoundTripCheck(
         passed=not failures,
         failures=tuple(failures),
-        volume_rel_diff=float(volume_diff),
-        bbox_dim_diff_m=tuple(float(d) for d in dim_diffs),
+        volume_rel_diff=_report(volume_diff),
+        bbox_dim_diff_m=tuple(_report(d) for d in dim_diffs),
     )

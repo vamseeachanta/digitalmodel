@@ -168,7 +168,7 @@ def test_invalid_block_coefficient_is_not_evaluated(cb):
     data.update(cb=cb, actual_z_cm3=5000.0)
     direct = check_section_modulus(150.0, 20.0, 7.0, cb, 5000.0)
     report = run_compliance_checks(data)
-    row = next(c for c in report["checks"] if c["code"] == "ABS-SVR")
+    row = next(c for c in report["checks"] if c["code"] == "IACS-UR-S7")
     for result in (direct, row):
         assert result["status"] == "NOT_EVALUATED"
         assert result["pass"] is False

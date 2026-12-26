@@ -11,7 +11,8 @@ Run an analysis from an input file (the engine contract)::
     python -m digitalmodel <input.yml>
 
 A unified riser input (a top-level ``riser_type`` and no ``basename``)
-prints a JSON result::
+prints a JSON result (and, with ``output_dir`` set, writes JSON, CSV and
+HTML files there)::
 
     python -m digitalmodel examples/riser_input/riser_scr.yml
 
@@ -110,9 +111,13 @@ def _run_riser_input() -> bool:
     from digitalmodel.orcaflex.riser_input_schema import (
         run_riser_input,
         validate_riser_input,
+        write_riser_outputs,
     )
 
-    report = run_riser_input(validate_riser_input(cfg))
+    model = validate_riser_input(cfg)
+    report = run_riser_input(model)
+    if model.output_dir is not None:
+        write_riser_outputs(report, Path(sys.argv[1]).parent / model.output_dir)
     print(json.dumps(report, indent=2, allow_nan=False))
     return True
 

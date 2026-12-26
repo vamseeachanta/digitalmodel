@@ -1897,7 +1897,7 @@ The documentation search finds 103 neutrally named text documents: 30 are fully 
 | `docs/domains/catenary/catenary_module_migration_status.md` | Discovery only; issue pending (8) | [docs/domains/catenary/catenary_module_migration_status.md:L9-L9] |
 | `docs/domains/catenary/catenary_port_summary.md` | Discovery only; issue pending (8) | [docs/domains/catenary/catenary_port_summary.md:L9-L9] |
 | `docs/domains/catenary/catenary_test_results.md` | Discovery only; issue pending (8) | [docs/domains/catenary/catenary_test_results.md:L5-L5] |
-| `docs/domains/catenary/catenary_usage_analysis.md` | Discovery only; issue pending (8) | [docs/domains/catenary/catenary_usage_analysis.md:L123-L123] |
+| `docs/domains/catenary/catenary_usage_analysis.md` | Discovery only; issue pending (8) | [docs/domains/catenary/catenary_usage_analysis.md:L20-L20] |
 | `docs/domains/catenary/implementation_status_catenary_solver.md` | Discovery only; issue pending (8) | [docs/domains/catenary/implementation_status_catenary_solver.md:L3-L3] |
 | `docs/domains/catenary/lazy_wave_migration_summary.md` | Discovery only; issue pending (8) | [docs/domains/catenary/lazy_wave_migration_summary.md:L5-L5] |
 | `docs/domains/cathodic_protection/_index.md` | Discovery only; issue pending (8) | [docs/domains/cathodic_protection/_index.md:L230-L230] |

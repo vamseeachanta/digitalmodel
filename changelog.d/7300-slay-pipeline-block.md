@@ -1,0 +1,1 @@
+- Pipelay catalogue: each row holds the source `Pipe` line sections (`line_sections`, read back from the example models), and `pipelay_cases.slay_pipeline` writes the modular generator `Pipeline` block for E01 and E04, with the steel grade and corrosion coating as caller assumptions (part of #7300).

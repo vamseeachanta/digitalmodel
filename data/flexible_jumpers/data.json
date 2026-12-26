@@ -1,0 +1,582 @@
+{
+ "schema_version": 1,
+ "database": "flexible_jumpers",
+ "units": {
+  "length": "m",
+  "mass_per_length": "kg/m",
+  "axial_stiffness": "N",
+  "bending_and_torsional_stiffness": "N.m2",
+  "tension": "N",
+  "density": "kg/m3",
+  "pressure": "Pa (gauge)",
+  "seabed_stiffness": "N/m/m2",
+  "speed": "m/s",
+  "angle": "deg"
+ },
+ "records": [
+  {
+   "id": "orcina-a03-production-jumper",
+   "status": "cited",
+   "citation_id": "orcina-a03-jumper-to-high-tower",
+   "source_dir": "docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower",
+   "line_name": "Product N Out",
+   "service": "production",
+   "host_type": "FPSO",
+   "end_b_support": "riser tower top buoyancy can (6D buoy 'Top Can')",
+   "water_depth_m": 1350.0,
+   "line_types": {
+    "Production Jumper": {
+     "outer_diameter_m": 0.3814,
+     "inner_diameter_m": 0.203,
+     "mass_per_length_kg_m": 180.5,
+     "axial_stiffness_n": 46300000.0,
+     "bending_stiffness_nm2": 46700.0,
+     "torsional_stiffness_nm2": 80000.0,
+     "minimum_bend_radius_m": null,
+     "allowable_tension_n": null,
+     "normal_drag_coefficient": 1.2,
+     "normal_drag_vs_reynolds": [
+      [
+       10000.0,
+       1.2
+      ],
+      [
+       50000.0,
+       1.2
+      ],
+      [
+       240000.0,
+       1.2
+      ],
+      [
+       255000.0,
+       1.19
+      ],
+      [
+       300000.0,
+       1.16
+      ],
+      [
+       340000.0,
+       1.05
+      ],
+      [
+       380000.0,
+       0.8
+      ],
+      [
+       425000.0,
+       0.42
+      ],
+      [
+       510000.0,
+       0.4
+      ],
+      [
+       600000.0,
+       0.42
+      ],
+      [
+       675000.0,
+       0.48
+      ],
+      [
+       850000.0,
+       0.57
+      ],
+      [
+       1300000.0,
+       0.68
+      ],
+      [
+       1700000.0,
+       0.7
+      ],
+      [
+       8500000.0,
+       0.7
+      ],
+      [
+       25000000.0,
+       0.7
+      ]
+     ],
+     "normal_added_mass_coefficient": 1.0,
+     "seabed_lateral_friction": 0.5
+    }
+   },
+   "sections": [
+    {
+     "line_type": "Production Jumper",
+     "length_m": 3.0
+    },
+    {
+     "line_type": "Production Jumper",
+     "length_m": 7.0
+    },
+    {
+     "line_type": "Production Jumper",
+     "length_m": 260.0
+    },
+    {
+     "line_type": "Production Jumper",
+     "length_m": 10.0
+    }
+   ],
+   "end_a": {
+    "host_name": "FPSO",
+    "host_position_m": [
+     93.0,
+     -5.0,
+     -2.0
+    ],
+    "host_heading_deg": 90.0,
+    "position_on_host_m": [
+     21.5,
+     -10.5,
+     -6.0
+    ],
+    "azimuth_deg": 270.0,
+    "declination_deg": 150.0,
+    "fixity": "pinned"
+   },
+   "end_b": {
+    "buoy_name": "Top Can",
+    "buoy_initial_position_m": [
+     288.819479118465,
+     0.0159878659499251,
+     -61.262885511286
+    ],
+    "position_on_buoy_m": [
+     -5.0,
+     2.80031261898868,
+     20.4997919678959
+    ],
+    "azimuth_deg": 0.0,
+    "declination_deg": 30.0,
+    "fixity": "fixed"
+   },
+   "contents": {
+    "density_kg_m3": 860.0,
+    "pressure_pa": 0.0
+   },
+   "seabed": {
+    "normal_stiffness_n_m_m2": 100000.0,
+    "shear_stiffness_n_m_m2": 100000.0,
+    "soil_type": "not established: the example gives linear elastic stiffness only"
+   },
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "wave_trains": [
+     {
+      "name": "Swell",
+      "type": "dean_stream",
+      "height_m": 7.5,
+      "period_s": 16.0,
+      "direction_deg": 270.0
+     },
+     {
+      "name": "Wind Waves",
+      "type": "dean_stream",
+      "height_m": 3.0,
+      "period_s": 9.0,
+      "direction_deg": 0.0
+     }
+    ],
+    "current": {
+     "profile": "power_law",
+     "surface_speed_m_s": 1.5,
+     "seabed_speed_m_s": 0.45,
+     "exponent": 7.0,
+     "direction_deg": 0.0
+    }
+   },
+   "gaps": [
+    "minimum bend radius and allowable tension: not given in the source (MinRadius and AllowableTension are blank)",
+    "design pressure, temperature and the flexible pipe structure (layers): not established",
+    "bend stiffeners and bellmouths at the ends: not carried",
+    "tower can static position: the solver finds it; the row holds the initial position",
+    "normal drag: A03 varies Cd with Reynolds number (its 'Generic Drag' table, held in normal_drag_vs_reynolds: 1.2 up to Re 2.4e5, falling to 0.40 at 5.1e5, then 0.7 from 1.7e6); normal_drag_coefficient holds only the first value, 1.2, which for OD 0.3814 m applies only to normal flow below 0.85 m/s (kinematic viscosity 1.35e-6 m2/s); at the cited 1.5 m/s surface current Re is 4.24e5",
+    "vessel type 'Spread Moored FPSO' and its motion (SuperimposedMotion: RAOs + harmonics): not carried",
+    "Dean stream function orders (5 for 'Swell', 10 for 'Wind Waves'): not carried",
+    "gravity: assumed OrcaFlex SI g taken as standard gravity 9.80665 m/s2; the OrcaFlex help says SI fixes g but does not print the value"
+   ]
+  },
+  {
+   "id": "orcina-a03-gas-injection-jumper",
+   "status": "cited",
+   "citation_id": "orcina-a03-jumper-to-high-tower",
+   "source_dir": "docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower",
+   "line_name": "Gas",
+   "service": "gas_injection",
+   "host_type": "FPSO",
+   "end_b_support": "riser tower top buoyancy can (6D buoy 'Top Can')",
+   "water_depth_m": 1350.0,
+   "line_types": {
+    "Gas Inject": {
+     "outer_diameter_m": 0.3848,
+     "inner_diameter_m": 0.254,
+     "mass_per_length_kg_m": 290.8,
+     "axial_stiffness_n": 28000000.0,
+     "bending_stiffness_nm2": 62090.0,
+     "torsional_stiffness_nm2": 80000.0,
+     "minimum_bend_radius_m": null,
+     "allowable_tension_n": null,
+     "normal_drag_coefficient": 1.2,
+     "normal_drag_vs_reynolds": [
+      [
+       10000.0,
+       1.2
+      ],
+      [
+       50000.0,
+       1.2
+      ],
+      [
+       240000.0,
+       1.2
+      ],
+      [
+       255000.0,
+       1.19
+      ],
+      [
+       300000.0,
+       1.16
+      ],
+      [
+       340000.0,
+       1.05
+      ],
+      [
+       380000.0,
+       0.8
+      ],
+      [
+       425000.0,
+       0.42
+      ],
+      [
+       510000.0,
+       0.4
+      ],
+      [
+       600000.0,
+       0.42
+      ],
+      [
+       675000.0,
+       0.48
+      ],
+      [
+       850000.0,
+       0.57
+      ],
+      [
+       1300000.0,
+       0.68
+      ],
+      [
+       1700000.0,
+       0.7
+      ],
+      [
+       8500000.0,
+       0.7
+      ],
+      [
+       25000000.0,
+       0.7
+      ]
+     ],
+     "normal_added_mass_coefficient": 1.0,
+     "seabed_lateral_friction": 0.5
+    }
+   },
+   "sections": [
+    {
+     "line_type": "Gas Inject",
+     "length_m": 3.0
+    },
+    {
+     "line_type": "Gas Inject",
+     "length_m": 7.0
+    },
+    {
+     "line_type": "Gas Inject",
+     "length_m": 280.0
+    },
+    {
+     "line_type": "Gas Inject",
+     "length_m": 10.0
+    }
+   ],
+   "end_a": {
+    "host_name": "FPSO",
+    "host_position_m": [
+     93.0,
+     -5.0,
+     -2.0
+    ],
+    "host_heading_deg": 90.0,
+    "position_on_host_m": [
+     6.5,
+     -10.5,
+     -6.0
+    ],
+    "azimuth_deg": 270.0,
+    "declination_deg": 150.0,
+    "fixity": "pinned"
+   },
+   "end_b": {
+    "buoy_name": "Top Can",
+    "buoy_initial_position_m": [
+     288.819479118465,
+     0.0159878659499251,
+     -61.262885511286
+    ],
+    "position_on_buoy_m": [
+     -5.0,
+     0.400312618988682,
+     20.4997919678959
+    ],
+    "azimuth_deg": 0.0,
+    "declination_deg": 30.0,
+    "fixity": "fixed"
+   },
+   "contents": {
+    "density_kg_m3": 2.0,
+    "pressure_pa": 0.0
+   },
+   "seabed": {
+    "normal_stiffness_n_m_m2": 100000.0,
+    "shear_stiffness_n_m_m2": 100000.0,
+    "soil_type": "not established: the example gives linear elastic stiffness only"
+   },
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "wave_trains": [
+     {
+      "name": "Swell",
+      "type": "dean_stream",
+      "height_m": 7.5,
+      "period_s": 16.0,
+      "direction_deg": 270.0
+     },
+     {
+      "name": "Wind Waves",
+      "type": "dean_stream",
+      "height_m": 3.0,
+      "period_s": 9.0,
+      "direction_deg": 0.0
+     }
+    ],
+    "current": {
+     "profile": "power_law",
+     "surface_speed_m_s": 1.5,
+     "seabed_speed_m_s": 0.45,
+     "exponent": 7.0,
+     "direction_deg": 0.0
+    }
+   },
+   "gaps": [
+    "minimum bend radius and allowable tension: not given in the source (MinRadius and AllowableTension are blank)",
+    "design pressure, temperature and the flexible pipe structure (layers): not established",
+    "bend stiffeners and bellmouths at the ends: not carried",
+    "tower can static position: the solver finds it; the row holds the initial position",
+    "normal drag: A03 varies Cd with Reynolds number (its 'Generic Drag' table, held in normal_drag_vs_reynolds: 1.2 up to Re 2.4e5, falling to 0.40 at 5.1e5, then 0.7 from 1.7e6); normal_drag_coefficient holds only the first value, 1.2, which for OD 0.3848 m applies only to normal flow below 0.84 m/s (kinematic viscosity 1.35e-6 m2/s); at the cited 1.5 m/s surface current Re is 4.28e5",
+    "vessel type 'Spread Moored FPSO' and its motion (SuperimposedMotion: RAOs + harmonics): not carried",
+    "Dean stream function orders (5 for 'Swell', 10 for 'Wind Waves'): not carried",
+    "gravity: assumed OrcaFlex SI g taken as standard gravity 9.80665 m/s2; the OrcaFlex help says SI fixes g but does not print the value"
+   ]
+  },
+  {
+   "id": "orcina-a03-water-injection-jumper",
+   "status": "cited",
+   "citation_id": "orcina-a03-jumper-to-high-tower",
+   "source_dir": "docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower",
+   "line_name": "Water",
+   "service": "water_injection",
+   "host_type": "FPSO",
+   "end_b_support": "riser tower top buoyancy can (6D buoy 'Top Can')",
+   "water_depth_m": 1350.0,
+   "line_types": {
+    "Water Inj": {
+     "outer_diameter_m": 0.2845,
+     "inner_diameter_m": 0.2032,
+     "mass_per_length_kg_m": 105.1,
+     "axial_stiffness_n": 36600000.0,
+     "bending_stiffness_nm2": 46660.0,
+     "torsional_stiffness_nm2": 80000.0,
+     "minimum_bend_radius_m": null,
+     "allowable_tension_n": null,
+     "normal_drag_coefficient": 1.2,
+     "normal_drag_vs_reynolds": [
+      [
+       10000.0,
+       1.2
+      ],
+      [
+       50000.0,
+       1.2
+      ],
+      [
+       240000.0,
+       1.2
+      ],
+      [
+       255000.0,
+       1.19
+      ],
+      [
+       300000.0,
+       1.16
+      ],
+      [
+       340000.0,
+       1.05
+      ],
+      [
+       380000.0,
+       0.8
+      ],
+      [
+       425000.0,
+       0.42
+      ],
+      [
+       510000.0,
+       0.4
+      ],
+      [
+       600000.0,
+       0.42
+      ],
+      [
+       675000.0,
+       0.48
+      ],
+      [
+       850000.0,
+       0.57
+      ],
+      [
+       1300000.0,
+       0.68
+      ],
+      [
+       1700000.0,
+       0.7
+      ],
+      [
+       8500000.0,
+       0.7
+      ],
+      [
+       25000000.0,
+       0.7
+      ]
+     ],
+     "normal_added_mass_coefficient": 1.0,
+     "seabed_lateral_friction": 0.5
+    }
+   },
+   "sections": [
+    {
+     "line_type": "Water Inj",
+     "length_m": 3.0
+    },
+    {
+     "line_type": "Water Inj",
+     "length_m": 7.0
+    },
+    {
+     "line_type": "Water Inj",
+     "length_m": 260.0
+    },
+    {
+     "line_type": "Water Inj",
+     "length_m": 10.0
+    }
+   ],
+   "end_a": {
+    "host_name": "FPSO",
+    "host_position_m": [
+     93.0,
+     -5.0,
+     -2.0
+    ],
+    "host_heading_deg": 90.0,
+    "position_on_host_m": [
+     3.5,
+     -10.5,
+     -6.0
+    ],
+    "azimuth_deg": 270.0,
+    "declination_deg": 150.0,
+    "fixity": "pinned"
+   },
+   "end_b": {
+    "buoy_name": "Top Can",
+    "buoy_initial_position_m": [
+     288.819479118465,
+     0.0159878659499251,
+     -61.262885511286
+    ],
+    "position_on_buoy_m": [
+     -5.0,
+     -0.399687381011318,
+     20.4997919678959
+    ],
+    "azimuth_deg": 0.0,
+    "declination_deg": 30.0,
+    "fixity": "fixed"
+   },
+   "contents": {
+    "density_kg_m3": 1025.0,
+    "pressure_pa": 0.0
+   },
+   "seabed": {
+    "normal_stiffness_n_m_m2": 100000.0,
+    "shear_stiffness_n_m_m2": 100000.0,
+    "soil_type": "not established: the example gives linear elastic stiffness only"
+   },
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "wave_trains": [
+     {
+      "name": "Swell",
+      "type": "dean_stream",
+      "height_m": 7.5,
+      "period_s": 16.0,
+      "direction_deg": 270.0
+     },
+     {
+      "name": "Wind Waves",
+      "type": "dean_stream",
+      "height_m": 3.0,
+      "period_s": 9.0,
+      "direction_deg": 0.0
+     }
+    ],
+    "current": {
+     "profile": "power_law",
+     "surface_speed_m_s": 1.5,
+     "seabed_speed_m_s": 0.45,
+     "exponent": 7.0,
+     "direction_deg": 0.0
+    }
+   },
+   "gaps": [
+    "minimum bend radius and allowable tension: not given in the source (MinRadius and AllowableTension are blank)",
+    "design pressure, temperature and the flexible pipe structure (layers): not established",
+    "bend stiffeners and bellmouths at the ends: not carried",
+    "tower can static position: the solver finds it; the row holds the initial position",
+    "normal drag: A03 varies Cd with Reynolds number (its 'Generic Drag' table, held in normal_drag_vs_reynolds: 1.2 up to Re 2.4e5, falling to 0.40 at 5.1e5, then 0.7 from 1.7e6); normal_drag_coefficient holds only the first value, 1.2, which for OD 0.2845 m applies only to normal flow below 1.14 m/s (kinematic viscosity 1.35e-6 m2/s); at the cited 1.5 m/s surface current Re is 3.16e5",
+    "vessel type 'Spread Moored FPSO' and its motion (SuperimposedMotion: RAOs + harmonics): not carried",
+    "Dean stream function orders (5 for 'Swell', 10 for 'Wind Waves'): not carried",
+    "gravity: assumed OrcaFlex SI g taken as standard gravity 9.80665 m/s2; the OrcaFlex help says SI fixes g but does not print the value"
+   ]
+  }
+ ]
+}

@@ -18,7 +18,12 @@ from __future__ import annotations
 
 import math
 
-from .models import BoundaryConditionF105, NaturalFrequencyResult, PipeSpanInput
+from .models import (
+    BoundaryConditionF105,
+    NaturalFrequencyResult,
+    PipeSpanInput,
+    hydrodynamic_diameter,
+)
 
 # C1 factors: ω₁ = C1 × √(EI / m_e L⁴)  →  f₁ = C1 / (2π) × √(EI / m_e L⁴)
 _C1 = {
@@ -90,6 +95,12 @@ def _validate_span_input(inp: PipeSpanInput) -> None:
         _validate_finite(name, getattr(inp, name), strictly_positive=True)
     if 2.0 * inp.wt_m >= inp.od_m:
         raise ValueError("wt_m must be less than od_m / 2")
+    _validate_finite("coating_mass_kgm", inp.coating_mass_kgm, minimum=0.0)
+    _validate_finite("concrete_stiffness_factor", inp.concrete_stiffness_factor, minimum=0.0)
+    if inp.hydrodynamic_od_m is not None:
+        _validate_finite("hydrodynamic_od_m", inp.hydrodynamic_od_m, strictly_positive=True)
+        if inp.hydrodynamic_od_m < inp.od_m:
+            raise ValueError("hydrodynamic_od_m must not be less than od_m")
     for name in ("content_density_kgm3", "current_velocity_ms", "seabed_gap_m",
                  "sag_m", "structural_damping", "hydrodynamic_damping"):
         _validate_finite(name, getattr(inp, name), minimum=0.0)
@@ -150,20 +161,22 @@ class SpanNaturalFrequency:
         return self._inp.e_modulus_pa * I
 
     def _effective_mass(self) -> float:
-        """m_e = m_pipe + m_content + m_added  [kg/m].
+        """m_e = m_pipe + m_content + m_coating + m_added  [kg/m].
 
-        m_added = Ca(e/D) × ρ_w × (π/4) × D²
-        Ca includes the seabed proximity effect, DNV-RP-F105 (2006) Sec. 6.9.1.
+        m_added = Ca(e/D) × ρ_w × (π/4) × D², with D the hydrodynamic (coated)
+        diameter. Ca includes the seabed proximity effect, DNV-RP-F105 (2006)
+        Sec. 6.9.1.
         """
         inp = self._inp
         A_steel = math.pi / 4.0 * (inp.od_m**2 - self._id_m**2)
         A_bore = math.pi / 4.0 * self._id_m**2
         m_pipe = inp.steel_density_kgm3 * A_steel
         m_content = inp.content_density_kgm3 * A_bore
-        e_over_D = inp.seabed_gap_m / inp.od_m
+        d_h = hydrodynamic_diameter(inp)
+        e_over_D = inp.seabed_gap_m / d_h
         Ca = _added_mass_coefficient(e_over_D)
-        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * inp.od_m**2
-        return m_pipe + m_content + m_added
+        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * d_h**2
+        return m_pipe + m_content + inp.coating_mass_kgm + m_added
 
     # ------------------------------------------------------------------
     # Core formula
@@ -171,8 +184,12 @@ class SpanNaturalFrequency:
 
     @property
     def critical_compressive_load_N(self) -> float:
-        """Positive Euler compressive load [N] for the selected supports."""
-        return _EULER_FACTORS[self._inp.bc] * self._EI / self._inp.span_length_m**2
+        """Positive Euler compressive load [N] for the selected supports.
+
+        Times (1 + CSF), DNV-RP-F105 (February 2006) Sec. 6.7.2; CSF = 0 by default.
+        """
+        return (_EULER_FACTORS[self._inp.bc] * self._EI
+                * (1.0 + self._inp.concrete_stiffness_factor) / self._inp.span_length_m**2)
 
     @property
     def is_axially_stable(self) -> bool:
@@ -195,7 +212,9 @@ class SpanNaturalFrequency:
             f_n = C1/(2π L²) × √(EI/m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
 
         Se = effective axial force (positive = tension, raises fn)
-        Pcr = k_bc × EI / L², with k_bc from Euler end conditions.
+        Pcr = (1 + CSF) × k_bc × EI / L², with k_bc from Euler end conditions.
+        With concrete stiffening (opt-in, F105 2006 Sec. 6.7.2) f_n is also
+        multiplied by √(1 + CSF).
         The multiplicative axial correction remains an approximation for
         fixed and mixed supports. At and beyond Pcr the straight span has
         buckled and has no natural frequency: ValueError, not 0 Hz.
@@ -209,8 +228,9 @@ class SpanNaturalFrequency:
         # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
         Pcr = self.critical_compressive_load_N
         axial_factor = math.sqrt(1.0 + inp.effective_axial_force_N / Pcr)
+        # Concrete stiffening, F105 (2006) Sec. 6.7.2: sqrt(1 + CSF); 1 when CSF = 0.
         base_freq = (C1 / (_TWO_PI * inp.span_length_m**2)) * math.sqrt(
-            self._EI / self._m_e
+            (1.0 + inp.concrete_stiffness_factor) * self._EI / self._m_e
         )
         return base_freq * sag_factor * axial_factor
 
