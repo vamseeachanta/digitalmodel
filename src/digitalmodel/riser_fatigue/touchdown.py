@@ -39,7 +39,7 @@ from digitalmodel.fatigue import (
 from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.fatigue.damage import validate_histogram
 from digitalmodel.riser_fatigue.validation import (
-    evidence_text, finite_number, histogram_basis, positive_damage,
+    assessment_factor, evidence_text, finite_number, histogram_basis, positive_damage, real_number,
 )
 from digitalmodel.common.limits import within_limit
 
@@ -90,7 +90,7 @@ class TouchdownFatigueInput:
         S-N environment: 'air', 'seawater_cp', or 'free_corrosion'.
     scf : float
         Stress concentration factor applied to every nominal stress range
-        (girth-weld misalignment etc.). Must be supplied; unity requires
+        (girth-weld misalignment etc.). Must be at least 1. Unity requires
         ``scf_basis`` to explain why concentration is already included or absent.
     design_life_years : float
         Required service design life (years).
@@ -181,24 +181,28 @@ def assess_touchdown_fatigue(
     Returns a :class:`TouchdownFatigueResult` with per-bin damage, the
     design-life damage, the D=1 fatigue life, and a DFF-based PASS/FAIL.
     """
+    if not isinstance(inp, TouchdownFatigueInput):
+        raise ValueError("inp must be a TouchdownFatigueInput")
+    if not isinstance(inp.section, RiserSection):
+        raise ValueError("section must be a RiserSection")
     stress, cycles = validate_histogram(inp.stress_ranges_mpa, inp.cycles)
-    period = finite_number(inp.histogram_period_years, "histogram_period_years")
-    life = finite_number(inp.design_life_years, "design_life_years")
-    dff = finite_number(inp.dff, "dff")
-    # DNV-OS-F201 DFFs are 3, 6 and 10; below 1 the allowable damage exceeds Miner's 1.
-    if dff < 1:
-        raise ValueError("dff must be at least 1 (allowable damage 1/DFF must not exceed 1)")
+    for values in (inp.stress_ranges_mpa, inp.cycles):
+        if any(isinstance(v, (str, bytes, np.datetime64, np.timedelta64)) for v in values):
+            raise ValueError("histogram entries must be real numbers")
+    period = real_number(inp.histogram_period_years, "histogram_period_years")
+    life = real_number(inp.design_life_years, "design_life_years")
+    dff = assessment_factor(inp.dff, "dff")
     finite_number(life * dff, "required_life_years")
-    scf = finite_number(inp.scf, "scf")
+    scf = assessment_factor(inp.scf, "scf")
     if scf == 1:
         evidence_text(inp.scf_basis, "scf_basis for unity")
     histogram_basis(inp.histogram_basis, period)
     sn_class = evidence_text(inp.sn_class, "sn_class").upper()
     environment = evidence_text(inp.environment, "environment")
     evidence_text(inp.sn_basis, "sn_basis")
-    diameter = finite_number(inp.section.outer_diameter_mm, "outer_diameter_mm")
-    thickness = finite_number(inp.section.wall_thickness_mm, "wall_thickness_mm")
-    reference = finite_number(inp.thickness_ref_mm, "thickness_ref_mm")
+    diameter = real_number(inp.section.outer_diameter_mm, "outer_diameter_mm")
+    thickness = real_number(inp.section.wall_thickness_mm, "wall_thickness_mm")
+    reference = real_number(inp.thickness_ref_mm, "thickness_ref_mm")
     if 2 * thickness >= diameter:
         raise ValueError("section geometry requires outer diameter > twice wall thickness")
 
@@ -208,7 +212,7 @@ def assess_touchdown_fatigue(
     class_k = _class_thickness_exponent(sn_class, environment)
     k = class_k
     if inp.thickness_exponent is not None:
-        k = finite_number(inp.thickness_exponent, "thickness_exponent", positive=False)
+        k = real_number(inp.thickness_exponent, "thickness_exponent", positive=False)
         if k < class_k:
             raise ValueError("thickness_exponent must not reduce the selected class penalty")
         evidence_text(inp.thickness_exponent_basis, "thickness_exponent_basis")

@@ -1,1 +1,1 @@
-- riser_fatigue: module report for the touchdown core with worked example, builder and rebuild test; assess_touchdown_fatigue refuses a design fatigue factor below 1 (#7867).
+- The riser fatigue report checks both S-N segments against a worked example. Touchdown assessment rejects nonnumeric bins and concentration factors below unity. Both wave and VIV-only assessments reject design fatigue factors below unity (#7867).
