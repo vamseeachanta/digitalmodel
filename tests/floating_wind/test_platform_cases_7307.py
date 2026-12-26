@@ -101,12 +101,15 @@ def test_modular_spec_validates_and_carries_the_sea_state():
     assert modular["metadata"]["name"] == spec["case_id"]
 
 
-def test_oc4_operating_case_has_no_thrust_table_and_says_so():
+def test_oc4_operating_case_carries_the_derived_thrust_and_says_so():
     spec, = expand_cases([rows()["nrel5-oc4-deepcwind"]], sea_states=DEFAULT_SEA_STATES[:1],
                          headings_deg=[0.0])
     assert spec["load_case"]["rotor_thrust"] == (
-        "not established: no rotor performance table in fowt-oc4/generator_data.yml")
-    ProjectInputSpec(**to_modular_spec(spec))
+        "steady thrust interpolated from the derived rotor performance table "
+        "(no independent comparator)")
+    modular = to_modular_spec(spec)
+    ProjectInputSpec(**modular)
+    assert modular["fowt"]["rotor_thrust"]["wind_speed"] == 12.0
 
 
 def test_worked_matrix_case_count_and_unique_ids():

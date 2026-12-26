@@ -1,0 +1,1 @@
+- Floater marine-systems screen, first slice: MCP-ready `line_pressure_drop` (Darcy-Weisbach, Colebrook-White with a Swamee-Jain check) and `ballast_time` with NPSH available (part of #7720).

@@ -16,6 +16,7 @@ arguments even when the selected drainage condition does not use them.
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
 | 5 | 2026-12-23 | #5990: refuse negative strength, an interface angle outside [0, 90) deg, a drained soil angle of 90 deg or more, and any non-finite factor or capacity from overflow. |
 | 6 | 2026-12-24 | #5990: check every numeric argument with the shared `digitalmodel.common.validate.finite`, so NumPy Booleans, `np.timedelta64`, `np.datetime64`, complex values and text are refused with `ValueError`; list `moment_other_axis_knm` (main's two-way eccentricity). |
+| 7 | 2026-12-26 | #5990 review. Reject missing required numbers and Boolean configuration values, check both moments and retain precision near zero friction. |
 
 ## Input contract
 
@@ -26,8 +27,8 @@ validate finiteness. The mudmat numeric arguments are:
 - `submerged_unit_weight_kn_m3`, `undrained_shear_strength_kpa`,
   `friction_angle_deg`, `effective_cohesion_kpa`,
   `interface_friction_angle_deg`;
-- `vertical_load_kn`, `moment_knm`, `moment_other_axis_knm`, `horizontal_load_kn`
-  (zero or positive).
+- positive `vertical_load_kn`, signed `moment_knm` and `moment_other_axis_knm`,
+  and nonnegative `horizontal_load_kn`.
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
@@ -104,15 +105,12 @@ summary. Omitted values retain the defaults of zero horizontal load and a safety
 factor of 2.0. Invalid values must be corrected from an input source; they are
 not replaced with zero or interpreted as missing values.
 
-The calculator's Boolean rejection applies to direct calls. The configuration
-workflow converts numeric fields with `float()` first, so YAML `true` and `false`
-become 1.0 and 0.0 and then undergo numeric range checks. For example, `true` is
-accepted as a horizontal load or safety factor; `false` is rejected as a safety
-factor because zero is not positive. Use numeric values rather than Booleans
-in configuration files. Explicit YAML `null` for `horizontal_kN`,
-`factor_of_safety`, or `effective_cohesion_kpa` raises a `TypeError` without a
-field name. Omit these keys to obtain their defaults instead. The three optional
-soil fields named above retain their existing `None` handling.
+The workflow accepts numeric strings. Boolean values, malformed text and
+explicit nulls in required numeric fields raise a named `ValueError`.
+Omit optional keys to use their defaults. The three optional soil fields
+retain their existing `None` handling. Both `loads.moment_kNm` and
+`loads.moment_other_axis_kNm` default to zero. Each effective dimension and
+their product must remain finite and positive.
 
 The positive safety-factor check accepts values below 1.0; it is an input
 constraint, not a design recommendation. The representative screening test
@@ -136,7 +134,14 @@ Since #5990 the calculator refuses, with `ValueError`, a negative
 `friction_angle_deg` of 90 degrees or more in drained mode. Zero strength and
 a zero interface angle remain accepted. In undrained mode the calculator uses
 phi = 0 and ignores any supplied `friction_angle_deg`, so that angle is not
-range-checked there.
+range-checked there. These limits define the calculation domain. They do
+not establish design limits.
+
+Near zero, with t = tan(phi), the calculator uses
+`Nq - 1 = expm1(pi t + 2 asinh(t))` to avoid subtracting nearly equal
+numbers. Nc tends to 2 + pi. The depth and inclination corrections cancel
+the common t before division. A positive angle that rounds to zero radians
+raises `ValueError`.
 
 Close to 90 degrees the drained result overflows binary64 (maximum
 1.79769e308) before the angle reaches 90 degrees. A float product returns
@@ -157,14 +162,9 @@ Overflow points for the 4 m x 4 m drained fixture.
 
 ## Scope and remaining audit
 
-The runtime guard and its original tests are already present from #2404.
-The expanded tests cover every numeric argument under both drainage conditions
-and eccentricity axes, both Boolean values, optional `None` defaults, and
-configuration strings, including horizontal load and safety factor. Normal
-pytest collection runs this document through `doctest.testfile`. The finite
-eccentricity regressions are retained. The workflow adds horizontal-load and
-safety-factor validation and corrects screening for nonpositive sliding
-resistance; the calculator's finite-input guard remains unchanged.
+The tests cover both drainage conditions, both moment axes, invalid scalars,
+optional soil inputs and workflow screening limits. Normal pytest collection
+runs the worked geometry example through `doctest.testfile`.
 
 Other geotechnical calculators require a separate audit. Reading the current
 source gives the following inventory; it does not establish exhaustive input
@@ -182,4 +182,4 @@ Finite input alone does not guarantee finite output: extreme finite values may
 overflow. Since #5990 this calculator refuses such an overflow (see above) rather
 than report it. Wider physical validity limits, such as a realistic upper soil
 angle, and validation in other calculators remain outside this change.
-Atlas grid values are retained; the calculator source changes only to add the #5990 refusals.
+The undrained atlas retains its grid values.

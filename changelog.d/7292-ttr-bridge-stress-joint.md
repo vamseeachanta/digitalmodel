@@ -1,0 +1,1 @@
+- TTR modular bridge writes the tapered stress joint as stepped line sections (#7292).

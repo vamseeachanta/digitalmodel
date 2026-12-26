@@ -19,6 +19,7 @@ immutability qualification.
 | Update | 2026-12-24 | Give pandas values in the validation cache key and `data_hash` the same exact identity. |
 | Update | 2026-12-24 | `RangeValidator` reports a breach of a single set limit instead of raising a pydantic error, refuses non-finite or non-real limits, and fails NaN, boolean, masked, complex, text and time values instead of passing them. Limits keep their exact int, Decimal or Fraction value, and integer, object and float data (including an `np.longdouble` wider than float64) are compared exactly, so a breach finer than one float step (2**53 + 1 against 2**53) is reported. |
 | Update | 2026-12-24 | Categorical category sets and order are part of the validation-cache key and `data_hash`; non-categorical digests are unchanged. |
+| Update | 2026-12-24 | `KinematicResult` keeps private copies of its time series, summary and processing chain and returns a fresh copy on each read. Its constructor refuses a summary that differs from the record's, record columns that differ from the record's samples, and a column that is not of integer or float dtype or holds NaN or an infinity, so a NaN record no longer integrates into NaN velocity and displacement. |
 
 ## Boundary and method
 
@@ -53,7 +54,7 @@ Paths in this table are relative to `src/digitalmodel/`.
 | Container and location | Retained data and identity | Public and reconstruction paths | Disposition |
 |---|---|---|---|
 | `AccelerogramRecord`, `seismic/readers/ascii.py` | Time and acceleration arrays; file-byte `source_digest`; sample count, time step and peak acceleration depend on the arrays. | Dataclass fields, caller arrays, `acceleration_g`, copy/deepcopy, pickle and default dictionary state. | Implemented and regression tested in the three slices below. |
-| `KinematicResult`, `seismic/response_spectrum/calculations.py` | Record, DataFrame, summary and processing-chain dictionaries; the nested record carries the source digest. | Public mutable fields; default copy/pickle; summary is computed separately from the DataFrame. | NOT_EVALUATED: audit DataFrame/summary consistency separately. Protecting the nested record does not freeze this result. |
+| `KinematicResult`, `seismic/response_spectrum/calculations.py` | Record, DataFrame, summary and processing-chain dictionaries; the nested record carries the source digest. | Public mutable fields; default copy/pickle; summary is computed separately from the DataFrame. | Implemented: the time series, summary and chain are private copies and every read returns a fresh copy; the constructor checks that the summary equals the one computed from the record, that `time_s` and `acceleration_m_s2` equal the record's samples, and that all six columns are of integer or float dtype with finite values. Copy, deepcopy and pickle rebuild through the constructor. Regressions: `tests/seismic/test_kinematic_result_integrity.py`. The derived columns (velocity, displacement) are not recomputed by the constructor. |
 | `TriMesh`, `naval_architecture/mesh_validation.py` | Canonical vertices/faces, cached source digest and scale. | Existing immutable byte backing, public ndarray views and `__setstate__`. | Existing protection inspected; additional mutation qualification NOT_EVALUATED here. |
 | `ClippedMesh`, `naval_architecture/mesh_clipping.py` | Vertices, faces, cap tags, waterline and plane arrays; derived face areas. | Existing snapshot initialization, defensive public views and constructor reduction. | Existing protection inspected; additional mutation qualification NOT_EVALUATED here. |
 | `Quantity` and `HydrostaticsResult`, `naval_architecture/mesh_results.py` | Array-valued quantities beside `input_hash`; quantity and conventions mappings. | Existing snapshot/deepcopy reads and constructor reduction. | Existing protection inspected; additional mutation qualification NOT_EVALUATED here. |
@@ -115,8 +116,7 @@ Retain subclass semantics explicitly or reject the input before coercion when
 extending another provenance-bearing numerical container; a writable-flag test
 alone cannot detect mask loss or mutable header aliases.
 
-Audit the mutable kinematic result and validation cache with independent alias
-and reconstruction regressions. Establish a versioned shape/dtype-aware identity
+Establish a versioned shape/dtype-aware identity
 contract before changing generic ndarray hashing. Requalify existing mesh
 containers and nested metadata separately; their static inventory entries do
 not claim complete mutation coverage.

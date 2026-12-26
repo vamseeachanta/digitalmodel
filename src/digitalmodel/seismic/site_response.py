@@ -202,13 +202,28 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     step = positive("time_step_s", time_step_s)
     column = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed = column[0], column[1]
-    pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    with np.errstate(over="ignore"):
+        pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+    if not math.isfinite(pad):  # h/vs or 20*sum/dt overflowed: far over the limit
+        raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     if math.isclose(pad, round(pad), rel_tol=1e-9):
         pad = float(round(pad))  # a decimal-built travel time on a whole step
     if samples.size + pad > _MAX_FFT_SIZE:
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
     return samples, step, size, column
+
+
+def _scale(samples: np.ndarray) -> tuple[np.ndarray, int]:
+    """Return the record divided by 2**e, with 2**(e-1) <= max|x| < 2**e, and e.
+
+    The column is linear, so the FFT runs on samples of modulus below 1 and
+    the result is multiplied back: a finite record near the float limit
+    (1e307) no longer overflows the FFT sum to inf and NaN. A power of two
+    scales exactly, so an ordinary record gives the same output bit for bit.
+    """
+    exponent = math.frexp(float(np.max(np.abs(samples))))[1]
+    return np.ldexp(samples, -exponent), exponent
 
 
 def propagate_outcrop_record(
@@ -238,12 +253,14 @@ def propagate_outcrop_record(
             The column, as ``layered_column_transfer`` takes it.
 
     Returns:
-        Float array of the record's length: the linear surface motion.
+        Float array of the record's length: the linear surface motion. A
+        finite record of any magnitude is accepted; it is scaled by a power
+        of two before the FFT and the output is scaled back.
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, the padded length exceeds 2**26 samples, or a
-            phase overflows.
+            of the wrong shape, the padded length exceeds 2**26 samples, a
+            phase overflows, or the surface motion exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
     samples, step, size, _ = _padded_record(
@@ -252,7 +269,13 @@ def propagate_outcrop_record(
     transfer = layered_column_transfer(
         frequency, thickness_m=thickness_m, shear_wave_speed_m_s=shear_wave_speed_m_s,
         damping_ratio=damping_ratio, density_kg_m3=density_kg_m3)
-    return np.fft.irfft(np.fft.rfft(samples, size) * transfer, size)[: samples.size]
+    scaled, exponent = _scale(samples)
+    surface = np.fft.irfft(np.fft.rfft(scaled, size) * transfer, size)[: samples.size]
+    with np.errstate(over="ignore"):
+        surface = np.ldexp(surface, exponent)
+    if not np.isfinite(surface).all():
+        raise ValueError("surface motion exceeds floating-point range")
+    return surface
 
 
 def layer_strain_stress(
@@ -270,10 +293,17 @@ def layer_strain_stress(
     displacement, so the strain at z = h/2 is
     gamma = i*k*(A_m*exp(i*k*h/2) - B_m*exp(-i*k*h/2)) and the stress is
     tau = G*·gamma with G* = rho*v*^2. The outcrop displacement spectrum is
-    -a/w**2; the zero-frequency bin is set to zero (no strain from a rigid
-    translation). Padding and wrap-around are as in
-    ``propagate_outcrop_record``; a record that does not end at rest (net
-    velocity change sum(a)*dt not zero) also wraps its residual velocity.
+    -a/w**2. The zero-frequency bin of a is a constant acceleration a0, which
+    strains the column quasi-statically: gamma_m(0) = a0*M_m/G*_m, with
+    M_m = sum_{j<m} rho_j*h_j + rho_m*h_m/2 the mass per unit area above
+    mid-depth, the w -> 0 limit of the expression above (a*z/c**2 in uniform
+    rock). That bin keeps its real part, and the stress bin is a0*M_m. A
+    record that does not end at rest (sum(a)*dt not zero) is then exact when
+    the strain impulse response has died out within the padding, which is
+    as in ``propagate_outcrop_record``. In uniform rock it lasts 2z/c. An
+    undamped or lightly damped column over much stiffer rock rings longer
+    and wraps onto the start of the record, whether or not the record ends
+    at rest.
 
     Args:
         acceleration_m_s2: 1-D, at least two finite real rock-outcrop
@@ -288,7 +318,8 @@ def layer_strain_stress(
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, or the padded length exceeds 2**26 samples.
+            of the wrong shape, the padded length exceeds 2**26 samples, a
+            phase overflows, or the strain or stress exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
     samples, step, size, column = _padded_record(
@@ -297,7 +328,8 @@ def layer_strain_stress(
     v_star = speed * np.sqrt(1.0 + 2.0j * damping)
     impedance = density * v_star
     omega = 2.0 * np.pi * np.fft.rfftfreq(size, step)
-    spectrum = np.fft.rfft(samples, size)
+    scaled, exponent = _scale(samples)
+    spectrum = np.fft.rfft(scaled, size)
     layers = thickness.size
     up = np.ones(omega.shape, dtype=complex)
     down = np.ones(omega.shape, dtype=complex)
@@ -315,15 +347,24 @@ def layer_strain_stress(
         strain = np.empty((layers, samples.size))
         stress = np.empty((layers, samples.size))
         safe = np.where(omega > 0.0, omega, 1.0)
+        mass_above = np.cumsum(density[:-1] * thickness) - 0.5 * density[:-1] * thickness
         for m in range(layers - 1, -1, -1):
             # i*k*U/(2*A_{n+1}) with U = -a/w**2 and k = w/v*.
             gamma = -1j * spectrum * brackets[m] * below / (2.0 * up * safe * v_star[m])
-            gamma[0] = 0.0
+            modulus = density[m] * v_star[m] ** 2
+            tau = gamma * modulus
+            # w = 0: quasi-static strain of a constant acceleration, a0*M_m/G*_m.
+            gamma[0] = (spectrum[0] * mass_above[m] / modulus).real
+            tau[0] = spectrum[0].real * mass_above[m]
             strain[m] = np.fft.irfft(gamma, size)[: samples.size]
-            stress[m] = np.fft.irfft(gamma * density[m] * v_star[m] ** 2, size)[: samples.size]
+            stress[m] = np.fft.irfft(tau, size)[: samples.size]
             below = below * delays[m]
     if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
+    with np.errstate(over="ignore"):
+        strain, stress = np.ldexp(strain, exponent), np.ldexp(stress, exponent)
+    if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
+        raise ValueError("strain or stress exceeds floating-point range")
     return strain, stress
 
 

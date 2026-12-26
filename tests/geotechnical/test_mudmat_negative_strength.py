@@ -221,3 +221,87 @@ def test_non_real_bearing_factor_angle_is_refused(value):
 
     with pytest.raises(ValueError, match="phi_deg"):
         bearing_capacity_factors(value)
+
+
+@pytest.mark.parametrize("argument", sorted(set(_MUDMAT_NUMERIC) - {
+    "undrained_shear_strength_kpa", "friction_angle_deg", "interface_friction_angle_deg",
+}))
+def test_explicit_none_is_not_a_numeric_default(argument):
+    with pytest.raises(ValueError, match=argument):
+        _drained(**{argument: None})
+
+
+def test_missing_factor_angle():
+    from digitalmodel.geotechnical.mudmat import bearing_capacity_factors
+
+    with pytest.raises(ValueError, match="phi_deg"):
+        bearing_capacity_factors(None)
+
+
+def test_invalid_condition():
+    with pytest.raises(ValueError, match="condition"):
+        _drained(condition=None)
+
+
+@pytest.mark.parametrize("axis", ["moment_knm", "moment_other_axis_knm"])
+def test_minimum_integer_moment_is_outside_base(axis):
+    # |M| / 500 exceeds half the 4 m side, even for a signed NumPy integer.
+    with pytest.raises(ValueError, match="overturns"):
+        _drained(**{axis: np.int64(-(2**63))})
+
+
+def test_integer_overburden_does_not_wrap():
+    # At su = 0, only the surcharge 16 kN/m3 x 16 m contributes to pressure.
+    r = _undrained(undrained_shear_strength_kpa=0, embedment_depth_m=np.int8(16),
+                   submerged_unit_weight_kn_m3=np.int8(16))
+    assert r.q_ult_kpa == 256.0
+
+
+@pytest.mark.parametrize("phi", [1e-16, 1e-309, 1e-321])
+def test_small_positive_phi_preserves_drained_limit(phi):
+    # Hansen (1970) factors as phi approaches zero from above. With B/L = 1,
+    # k = 1/4 and H/(A c) = 1/4, use the positive-angle limits of sc, dc and ic.
+    r = _drained(friction_angle_deg=phi, effective_cohesion_kpa=1.0,
+                 embedment_depth_m=1.0, horizontal_load_kn=4.0)
+    nc = 2 + math.pi
+    assert r.Nc == pytest.approx(nc)
+    assert r.shape_factors["sc"] == pytest.approx(1 + 1 / nc)
+    assert r.depth_factors["dc"] == pytest.approx(1 + 0.5 / nc)
+    assert r.inclination_factors["ic"] == pytest.approx(1 - 0.625 / nc)
+
+
+def test_unrepresentable_angle_is_refused():
+    with pytest.raises(ValueError, match="friction_angle_deg"):
+        _drained(friction_angle_deg=math.ulp(0.0))
+
+
+def test_unrepresentable_area_is_refused():
+    with pytest.raises(ValueError, match="area"):
+        _drained(width_b_m=1e-300, length_l_m=1e-300)
+
+
+@pytest.mark.parametrize("section,key", [
+    ("loads", "horizontal_kN"), ("loads", "vertical_kN"), ("loads", "moment_kNm"),
+    ("foundation", "width_B_m"), ("soil", "friction_angle_deg"),
+    ("design", "factor_of_safety"),
+])
+@pytest.mark.parametrize("value", [True, np.bool_(True), None, [], "bad", 10**400])
+def test_workflow_refuses_invalid_scalars_before_writing(tmp_path, section, key, value):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = _workflow_cfg(tmp_path, 30, design={})
+    cfg["mudmat_bearing_capacity"][section][key] = value
+    with pytest.raises(ValueError, match=key):
+        MudmatBearingCapacityWorkflow().router(cfg)
+    assert not list(tmp_path.iterdir())
+
+
+def test_workflow_respects_second_axis_overturning_limit(tmp_path):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = _workflow_cfg(tmp_path, 30)
+    # 1000 / 500 = 2 m eccentricity leaves zero effective length.
+    cfg["mudmat_bearing_capacity"]["loads"]["moment_other_axis_kNm"] = 1000
+    with pytest.raises(ValueError, match="overturns"):
+        MudmatBearingCapacityWorkflow().router(cfg)
+    assert not list(tmp_path.iterdir())

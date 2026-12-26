@@ -156,8 +156,8 @@ def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m
     """One neutral chain segment from ``data/mooring_chain``, with the router mass comparison.
 
     Refuses a grade the modular generator does not hold (``ORQ``) and a chain
-    whose breaking load is not established in the catalogue (R3, R3S, R4S, R5),
-    because the router would otherwise use its own uncited coefficient.
+    whose breaking load is not established in the catalogue, because the
+    router would otherwise use its own uncited coefficient.
     """
     if grade not in CHAIN_DATABASE:
         raise ValueError(f"chain grade {grade!r} has no modular-generator grade "

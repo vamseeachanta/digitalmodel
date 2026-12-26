@@ -113,8 +113,13 @@ def seastate_operability(
     Raises
     ------
     ValueError
-        On negative ``hs``, non-positive ``hs_limit``, or ``alpha`` outside (0, 1].
+        On a non-finite input (an infinite ``hs_limit`` made every sea state
+        operable, #7988 F1), negative ``hs``, non-positive ``hs_limit``, or
+        ``alpha`` outside (0, 1].
     """
+    hs = _v.finite("hs", hs)
+    hs_limit = _v.finite("hs_limit", hs_limit)
+    alpha = _v.finite("alpha", alpha)
     if hs < 0.0:
         raise ValueError(f"hs must be >= 0, got {hs!r}")
     if hs_limit <= 0.0:
@@ -207,11 +212,12 @@ def scatter_operability(
         prob = cell["probability"]
         if hs < 0.0:
             raise ValueError(f"scatter hs must be >= 0, got {hs!r}")
+        prob = _v.finite("scatter probability", prob)  # #7988 F2: NaN or inf gave a NaN percentage
         if prob < 0.0:
             raise ValueError(f"scatter probability must be >= 0, got {prob!r}")
         n_total += 1
         total_weight += prob
-        if hs <= hs_oplim:
+        if within_limit(hs, hs_oplim):  # same tie rule as seastate_operability (#7988 F3)
             operable_weight += prob
             n_operable += 1
 

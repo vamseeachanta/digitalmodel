@@ -32,6 +32,7 @@ from typing import Optional
 
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 
 BASENAME = "drilling_riser_operability"
@@ -131,6 +132,22 @@ def _mismatches(configuration: dict, case: dict) -> list[str]:
     return out
 
 
+def _checked(rule, name: str, value) -> float:
+    """Apply a ``common.validate`` rule; a non-real value raises ValueError (F32)."""
+    try:
+        return rule(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _real_not_nan(name: str, value) -> float:
+    """A real number that is not NaN; +-inf stays, so it escalates as out of range."""
+    number = _checked(_v.real, name, value)
+    if math.isnan(number):
+        raise ValueError(f"{name} must not be NaN")
+    return number
+
+
 def _atlas(atlas_root) -> Atlas:
     root = Path(atlas_root) if atlas_root is not None else DEFAULT_ATLAS_ROOT
     return Atlas.load(root, BASENAME)
@@ -155,7 +172,13 @@ def screen_operability(
     configuration; any difference returns ESCALATE (``in_range=False``) with
     the differences in ``reason`` (#4870). The configuration is returned with
     every verdict.
+
+    ``offset_pct`` and ``current_speed_mps`` must be real numbers and not NaN;
+    a boolean or a string raises ValueError (F32). A negative or infinite value
+    is outside the atlas axes and escalates.
     """
+    offset_pct = _real_not_nan("offset_pct", offset_pct)
+    current_speed_mps = _real_not_nan("current_speed_mps", current_speed_mps)
     atlas = _atlas(atlas_root)
     configuration = atlas_configuration(config)
     provenance = {
@@ -247,6 +270,11 @@ def screen_operability_direct(
     defaults to the water depth. ``criteria`` defaults to the public factors
     the atlas uses (API RP 16Q 2/4 deg, API STD 2RD 0.67). No interpolation,
     so there is no confidence band; the configuration used is returned.
+
+    Every number must be a real, finite value; a boolean or a string raises
+    ValueError (F32). The offset and the current speed must be nonnegative
+    (F33); depth, tensions, length and stroke must be positive. A case whose
+    arithmetic leaves the float range raises ValueError (F34).
     """
     import numpy as np
 
@@ -259,6 +287,17 @@ def screen_operability_direct(
     )
     from digitalmodel.drilling_riser.operability_atlas import load_config
 
+    offset_pct = _checked(_v.non_negative, "offset_pct", offset_pct)
+    current_speed_mps = _checked(_v.non_negative, "current_speed_mps", current_speed_mps)
+    water_depth_m = _checked(_v.positive, "water_depth_m", water_depth_m)
+    tension_n = _checked(_v.positive, "tension_n", tension_n)
+    if bottom_tension_n is not None:
+        bottom_tension_n = _checked(_v.positive, "bottom_tension_n", bottom_tension_n)
+    if length_m is not None:
+        length_m = _checked(_v.positive, "length_m", length_m)
+    if tj_stroke_m is not None:
+        tj_stroke_m = _checked(_v.positive, "tj_stroke_m", tj_stroke_m)
+
     cfg_criteria = load_config()["criteria"]
     if criteria is None:
         criteria = EnvelopeCriteria(
@@ -267,20 +306,26 @@ def screen_operability_direct(
             float(cfg_criteria["von_mises_design_factor"]),
         )
     length = float(water_depth_m if length_m is None else length_m)
-    result = compute_operating_envelope(
-        section=section,
-        water_depth_m=float(water_depth_m),
-        length_m=length,
-        tension_n=float(tension_n),
-        criteria=criteria,
-        offsets_pct=[float(offset_pct)],
-        current_speeds_mps=[float(current_speed_mps)],
-        seastates=[SeaState(hs_m=0.0, tp_s=1.0)],
-        rig_limits=RigEnvelopeLimits(tj_stroke_m=tj_stroke_m),
-        mode=OperatingMode(mode),
-        bottom_tension_n=bottom_tension_n,
-        constant_tension=constant_tension,
-    )
+    try:
+        result = compute_operating_envelope(
+            section=section,
+            water_depth_m=float(water_depth_m),
+            length_m=length,
+            tension_n=float(tension_n),
+            criteria=criteria,
+            offsets_pct=[float(offset_pct)],
+            current_speeds_mps=[float(current_speed_mps)],
+            seastates=[SeaState(hs_m=0.0, tp_s=1.0)],
+            rig_limits=RigEnvelopeLimits(tj_stroke_m=tj_stroke_m),
+            mode=OperatingMode(mode),
+            bottom_tension_n=bottom_tension_n,
+            constant_tension=constant_tension,
+        )
+    except (OverflowError, ZeroDivisionError) as exc:
+        # F34: finite inputs whose arithmetic leaves the float range.
+        raise ValueError(
+            f"case outside the float range of the static envelope: {exc}"
+        ) from exc
     cell = [v[0, 0, 0] for v in result.per_limit_utilisation.values()]
     configuration = {
         "water_depth_m": float(water_depth_m),

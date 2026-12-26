@@ -1,0 +1,1 @@
+- The MCP contract table pins `tolerance_stackup_1d` (RSS half band of the tool example, 0.3), the engine of the Deckhand tool from aceengineer-website#632 (#8063).
