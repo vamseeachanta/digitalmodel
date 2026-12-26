@@ -1,12 +1,12 @@
 {
-  "commit": "919406850ed1f720b2b9a9d04dec4c3661f93850",
+  "commit": "4950dc84ad83a7af5f5aaa277082d3a36a62cc59",
   "dataset": "aceengineer/digitalmodel-corrosion",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "files": {
-    "README.md": "6d91da8ae23c6215cda10ad057af99a1406c3ef994756bd2a0410879157586c1",
+    "README.md": "c0e9416cef3c760d35472af8cdfaa3c30b44bb8f4ed7722f9bf984671c2b32ee",
     "cathodic_protection/train.jsonl": "8813c1c9158038c0d38072e165f730ad0e183df5747eb48d2a81e65796003512",
     "galvanic_compatibility/train.jsonl": "cc2579672084cb2a6025acca2491131373584a825770f52a73f5c82d752baa18",
-    "manifest.json": "20db8339cc72177a51745c456df484cb537fc3294b9637904d6b8d895b553d23",
+    "manifest.json": "ca2779f67ee6d10fd518f8f318e29f8033692e7754a946024bf8cd124734ef47",
     "sources/cathodic_protection.json": "e653d8e90e6450d4e92e33fe28c12681a42edb007dcafcbd8774008fadd845aa",
     "sources/galvanic_compatibility.json": "a7496b8f8a6df3744a13ab103cf6791538108530b55442cea1306e72523efaaf"
   },

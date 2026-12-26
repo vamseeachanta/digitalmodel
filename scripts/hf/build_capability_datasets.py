@@ -300,6 +300,71 @@ def casing_design_profile_rows(doc: dict | None = None) -> list[dict]:
             for i in range(len(columns["depth_ft"]))]
 
 
+#: shape key -> what the curve's x is. scripts/capabilities/build_sloshing_explorer.py
+#: `_norm_curve` always stores x = h / Lc; for the two equivalent-rectangle shapes
+#: that is the fill fraction F (horizontal cylinder, Lc = D) or F / 1.5 (elliptical,
+#: Lc = W, width/height = 1.5). The sidecar's `ratio` text labels the explorer's
+#: shape-lookup readout, not this x, so it is not used here.
+_SLOSHING_X_BASIS = {
+    "rectangular": "h / L",
+    "upright-cylinder": "h / D",
+    "horizontal-cylinder": "h / D (= fill fraction F)",
+    "elliptical": "h / W (= fill fraction F / 1.5 at width/height = 1.5)",
+}
+
+
+def sloshing_master_curve_rows(doc: dict | None = None) -> list[dict]:
+    """shapes[].curve [[x, Omega1]] -> one row per (shape, fill ratio).
+
+    Omega1 = omega_1 * sqrt(Lc / g) is dimensionless and x = fill_ratio = h / Lc
+    for every shape; the basis text comes from `_SLOSHING_X_BASIS` and the
+    characteristic length Lc is kept as a text column.
+    Domain: key one of `_SLOSHING_X_BASIS`, lc non-empty text; each curve a
+    non-empty list of [x, Omega1] pairs, both positive. Values are copied, not
+    solved.
+    """
+    doc = _load("structural/sloshing-explorer.json") if doc is None else doc
+    out: list[dict] = []
+    for s in doc["shapes"]:
+        key = _text("key", s["key"])
+        if key not in _SLOSHING_X_BASIS:
+            raise ValueError(f"unknown sloshing shape {key!r}; x basis undefined")
+        base = {"shape": key,
+                "fill_ratio_basis": _SLOSHING_X_BASIS[key],
+                "characteristic_length": _text("lc", s["lc"])}
+        if not s["curve"]:
+            raise ValueError(f"{base['shape']} curve is empty")
+        for point in s["curve"]:
+            if len(point) != 2:
+                raise ValueError(f"curve point must be [x, Omega1], got {point!r}")
+            out.append({**base, "fill_ratio": positive("fill_ratio", point[0]),
+                        "omega1": positive("omega1", point[1])})
+    return out
+
+
+def sloshing_resonance_rows(doc: dict | None = None) -> list[dict]:
+    """resonance[] -> one row per fill depth of the upright-cylinder roll screen.
+
+    Domain: fill depth, first-mode period, roll period, cylinder diameter and tank
+    height positive; fill percent and tolerance non-negative; resonant a Python
+    bool; at least one point. The flag is the generator's own resonance_check
+    result on the unrounded period and is copied, not re-derived.
+    """
+    doc = _load("structural/sloshing-explorer.json") if doc is None else doc
+    meta = doc["meta"]
+    screen = {"roll_period_s": positive("roll_t", meta["roll_t"]),
+              "tolerance_fraction": non_negative("tol", meta["tol"]),
+              "cylinder_diameter_m": positive("cyl_d", meta["cyl_d"]),
+              "tank_height_m": positive("tank_h", meta["tank_h"])}
+    if not doc["resonance"]:
+        raise ValueError("resonance screen is empty")
+    return [{"fill_depth_m": positive("h", p["h"]),
+             "fill_pct": non_negative("fillpct", p["fillpct"]),
+             "first_mode_period_s": positive("cyl", p["cyl"]),
+             "resonant": _flag("resonant", p["resonant"]), **screen}
+            for p in doc["resonance"]]
+
+
 #: dataset id -> {table name: builder}. Grouped per the epic's decision 1 — one dataset
 #: per coherent projection, several capabilities to a dataset.
 DATASETS = {
@@ -316,6 +381,8 @@ DATASETS = {
     "digitalmodel-hydro": {
         "ship_resistance": ship_resistance_rows,
         "viv": viv_rows,
+        "sloshing_master_curve": sloshing_master_curve_rows,
+        "sloshing_resonance_screen": sloshing_resonance_rows,
     },
     "digitalmodel-well": {
         "pore_pressure": pore_pressure_rows,
