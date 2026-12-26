@@ -345,7 +345,21 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -560,7 +574,21 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -788,7 +816,21 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -1012,7 +1054,21 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
