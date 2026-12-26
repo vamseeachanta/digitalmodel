@@ -1,8 +1,73 @@
 import logging
 
 
+def _not_serializable(value):
+    return TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def _pandas_cell(value):
+    """Map a missing pandas cell (NaN, NaT, NA, None) to None; keep any other value."""
+    import pandas as pd
+
+    if pd.api.types.is_scalar(value) and pd.isna(value):
+        return None
+    return value
+
+
+def _is_default_index(index):
+    """True for an unnamed 0..n-1 RangeIndex (or an empty index): no labels to keep."""
+    import pandas as pd
+
+    if index.name is not None:
+        return False
+    if len(index) == 0:
+        return True
+    return isinstance(index, pd.RangeIndex) and index.start == 0 and index.step == 1
+
+
+def _record_keys_ok(columns):
+    """True when column labels can be unique JSON object keys of a record."""
+    return columns.is_unique and all(isinstance(c, str) for c in columns)
+
+
+def _pandas_to_json(value):
+    """Write a Series or DataFrame cell by cell with the scalar rules of _json_default.
+
+    A default index gives the compact form: a list of values (Series) or of
+    row records (DataFrame). Any other index, or column labels that cannot
+    be unique string keys, gives the split form, which keeps every label:
+    ``{"name", "index", "data"}`` for a Series and
+    ``{"index", "columns", "data"}`` for a DataFrame.
+    """
+    import pandas as pd
+
+    def labels(index):
+        return [_pandas_cell(x) for x in index.tolist()]
+
+    if isinstance(value, pd.Series):
+        data = [_pandas_cell(x) for x in value.astype(object).tolist()]
+        if _is_default_index(value.index):
+            return data
+        return {"name": value.name, "index": labels(value.index), "data": data}
+    rows = [[_pandas_cell(x) for x in row] for row in value.astype(object).values.tolist()]
+    if _is_default_index(value.index) and _record_keys_ok(value.columns):
+        columns = value.columns.tolist()
+        return [dict(zip(columns, row)) for row in rows]
+    return {"index": labels(value.index), "columns": labels(value.columns), "data": rows}
+
+
 def _json_default(value):
-    """Map values json cannot write to JSON types; raise TypeError otherwise."""
+    """Map values json cannot write to JSON types; raise TypeError otherwise.
+
+    Accepted: dates, times and timestamps (ISO 8601 text, full precision),
+    np.datetime64 scalars and arrays of any unit, ps/fs/as included (ISO
+    8601 text at the value's own precision, NaT as null), NumPy real, bool
+    and str scalars, other NumPy arrays, and pandas Series and DataFrames
+    (see _pandas_to_json). pd.NaT and pd.NA are null.
+    Refused with TypeError: every timedelta (datetime.timedelta,
+    pd.Timedelta, np.timedelta64 scalar or array, a timedelta column),
+    complex values, masked arrays with a masked entry, and any other type.
+    """
     import datetime
 
     import numpy as np
@@ -14,18 +79,26 @@ def _json_default(value):
         if np.isnat(value):
             return None
         if isinstance(value, np.datetime64):
+            if np.datetime_data(value.dtype)[0] in ("ps", "fs", "as"):
+                # pd.Timestamp reads these counts as ns (ps) or cuts them to ns.
+                return str(np.datetime_as_string(value))
             return pd.Timestamp(value).isoformat()
-        raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+        raise _not_serializable(value)
     if isinstance(value, (datetime.date, datetime.time)):  # datetime, Timestamp too
         return value.isoformat()
     if isinstance(value, np.generic):
         return value.item()
+    if isinstance(value, np.ma.MaskedArray):
+        if np.ma.getmaskarray(value).any():
+            raise TypeError("A masked array with masked entries is not JSON serializable")
+        return _json_default(np.asarray(value))
     if isinstance(value, np.ndarray):
+        if value.dtype.kind in "Mm":  # each element goes through the scalar branch
+            return value[()] if value.ndim == 0 else list(value)
         return value.tolist()
     if isinstance(value, (pd.DataFrame, pd.Series)):
-        import json
-        return json.loads(value.to_json(orient="records", date_format="iso"))
-    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+        return _pandas_to_json(value)
+    raise _not_serializable(value)
 
 
 class FEComponents():
@@ -253,11 +326,14 @@ class FEComponents():
     def save_report_data_as_json(self):
         """Save report variables as a JSON file to the result folder.
 
-        Dates, times and timestamps are written as ISO 8601 text, numpy
-        scalars and arrays as plain numbers and lists, a DataFrame as a list
-        of row records, and NaT/NA as null. The text is built before the file
-        is opened, so a value JSON cannot hold raises TypeError and leaves any
-        existing file as it was.
+        Dates, times and timestamps are written as ISO 8601 text at full
+        precision, numpy scalars and arrays as plain numbers and lists, and
+        NaT/NA as null. A Series or DataFrame with a default index is a list
+        of values or row records; any other index keeps its labels in the
+        split form (see _pandas_to_json). The text is built before the file
+        is opened, so a value JSON cannot hold (a timedelta, a complex value,
+        a dict key that is not text or a number) raises TypeError and leaves
+        any existing file as it was.
         """
         import json
         file_name_without_extension = self.cfg['Analysis']['result_folder'] + self.cfg.custom_parameters[
