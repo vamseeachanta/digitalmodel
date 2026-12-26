@@ -269,48 +269,6 @@ rows:
       Criterion(operator=absolute_residual, comparator=<=, limit 10 %) on
       tension_diff_percent against 0 % (closed #8293 in #8313)
     class: shared-operator
-  - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
-    line: 20
-    operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
-    class: signed-by-design
-    reason: >-
-      Demand-over-capacity verdict with a one-sided upper limit of 1.0. The one
-      caller in the package (extractors/mooring_extractor.py:90) passes fender
-      utilisation, where a negative force is no load (fender_forces.py row); a
-      magnitude would turn it into an overload.
-  - module: src/digitalmodel/solvers/orcaflex/reporting/section_builders/utils.py
-    line: 87
-    operator: >-
-      not within_limit(0.8, uc) (green), within_limit(uc, 1.0) (amber, line 89),
-      from digitalmodel.common.limits
-    class: signed-by-design
-    reason: >-
-      Bar colour of a utilisation for display; it sets no verdict. The band edge at
-      1.0 uses the same signed comparison as the verdict in models/design_checks.py,
-      so the colour and the PASS/FAIL text agree.
-  - module: src/digitalmodel/solvers/orcaflex/reporting/models/mesh.py
-    line: 24
-    operator: max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT (3.0)
-    class: signed-by-design
-    reason: >-
-      The adjacent segment ratio is max/min of two segment lengths
-      (extractors/mesh_extractor.py:27), so it is at least 1 for positive lengths,
-      against a one-sided upper limit; the verdict is PASS or an advisory WARNING.
-  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/mesh_extractor.py
-    line: 42
-    operator: worst_ratio < 3.0 (supplied mesh verdict)
-    class: signed-by-design
-    reason: >-
-      Same ratio and limit as models/mesh.py, written as the literal 3.0; the
-      model's derived_verdict corrects a supplied PASS that the ratio contradicts.
-  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/aggregator.py
-    line: 157
-    operator: worst < 3.0 (supplied mesh verdict over all lines)
-    class: signed-by-design
-    reason: >-
-      Same ratio and limit as models/mesh.py, written as the literal 3.0, over
-      the ratios of every line; the model's derived_verdict corrects a supplied
-      PASS that the ratio contradicts.
   - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
     line: 192
     operator: >-
@@ -377,3 +335,45 @@ rows:
       rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
     class: gap
     follow_up: 8286
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
+    line: 20
+    operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      Demand-over-capacity verdict with a one-sided upper limit of 1.0. The one
+      caller in the package (extractors/mooring_extractor.py:90) passes fender
+      utilisation, where a negative force is no load (fender_forces.py row); a
+      magnitude would turn it into an overload.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/section_builders/utils.py
+    line: 87
+    operator: >-
+      not within_limit(0.8, uc) (green), within_limit(uc, 1.0) (amber, line 89),
+      from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      Bar colour of a utilisation for display; it sets no verdict. The band edge at
+      1.0 uses the same signed comparison as the verdict in models/design_checks.py,
+      so the colour and the PASS/FAIL text agree.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/mesh.py
+    line: 24
+    operator: max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT (3.0)
+    class: signed-by-design
+    reason: >-
+      The adjacent segment ratio is max/min of two segment lengths
+      (extractors/mesh_extractor.py:27), so it is at least 1 for positive lengths,
+      against a one-sided upper limit; the verdict is PASS or an advisory WARNING.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/mesh_extractor.py
+    line: 42
+    operator: worst_ratio < 3.0 (supplied mesh verdict)
+    class: signed-by-design
+    reason: >-
+      Same ratio and limit as models/mesh.py, written as the literal 3.0; the
+      model's derived_verdict corrects a supplied PASS that the ratio contradicts.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/aggregator.py
+    line: 157
+    operator: worst < 3.0 (supplied mesh verdict over all lines)
+    class: signed-by-design
+    reason: >-
+      Same ratio and limit as models/mesh.py, written as the literal 3.0, over
+      the ratios of every line; the model's derived_verdict corrects a supplied
+      PASS that the ratio contradicts.
