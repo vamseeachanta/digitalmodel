@@ -154,7 +154,7 @@ CS_BASES = fd.CS_BASES  # pianc2002, tfadm-2024
 #: Trelleborg only; SFT prints an asterisk there.
 RANGES = {
     "ce": (0.0, 1.0),  # Ce <= 1 by definition (both manuals); 0 excluded
-    "ce_practice": (0.3, 1.0),  # "in practice 0.3 to 1.0" (Trelleborg p. 25)
+    "ce_practice": (0.3, 1.0),  # typical values (Trelleborg p. 25)
     "cm_pianc": (1.5, 1.8),  # keel-clearance rule (both manuals)
     "cs": (0.9, 1.0),
     "cc_pianc": (0.9, 1.0),
@@ -227,6 +227,13 @@ def _f(x, name: str = "input") -> float:
 # ---------------------------------------------------------------------------
 # Cells
 # ---------------------------------------------------------------------------
+def _check_positive_results(**values: float) -> None:
+    """Reject overflow and underflow before reporting a value or a verdict."""
+    for name, value in values.items():
+        if not 0 < value < math.inf:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
+
+
 def energy_cell(
     displacement_t: float,
     velocity_m_s: float,
@@ -248,13 +255,20 @@ def energy_cell(
     """
     m, v = _f(displacement_t, "displacement_t"), _f(velocity_m_s, "velocity_m_s")
     ce, cm, cs, cc = _f(ce, "ce"), _f(cm, "cm"), _f(cs, "cs"), _f(cc, "cc")
-    e = _energy(m, v, ce=ce, cm=cm, cs=cs, cc=cc)
+    if v <= 0:
+        raise ValueError("velocity_m_s must be positive")
+    try:
+        e = _energy(m, v, ce=ce, cm=cm, cs=cs, cc=cc)
+    except OverflowError as exc:
+        raise ValueError("velocity_m_s squared exceeds the float range") from exc
     rated = _f(rated_energy_knm, "rated_energy_knm")
     tug = _tug_energy(m, v, rated, mass_coefficient=cm,
                       eccentricity_coefficient=ce, softness_coefficient=cs)
+    _check_positive_results(energy_knm=e, energy_tug_kj=tug.berthing_energy_kj,
+                            utilisation=e / rated, tug_utilisation=tug.utilisation)
     return {
         "energy_knm": e,
-        "log10_energy": math.log10(e) if e > 0 else -math.inf,
+        "log10_energy": math.log10(e),
         "energy_tug_kj": tug.berthing_energy_kj,
         "utilisation": e / rated,
         "passes": bool(within_limit(e, rated)),
@@ -268,7 +282,7 @@ def ship_dimensions(displacement_t: float, cb: float,
     """LBP, beam and draught (m) of a ship of ``displacement_t`` and ``cb``.
 
     M = rho Cb L B T with B = L / (L/B) and T = B / (B/T). Every input must be
-    a finite positive number (``ValueError`` otherwise).
+    a finite positive number, and Cb cannot exceed 1.
     """
     m, cb = _f(displacement_t, "displacement_t"), _f(cb, "cb")
     lb, bt = _f(lbp_over_beam, "lbp_over_beam"), _f(beam_over_draft, "beam_over_draft")
@@ -276,9 +290,13 @@ def ship_dimensions(displacement_t: float, cb: float,
                     ("beam_over_draft", bt)):
         if val <= 0.0:
             raise ValueError(f"{nm} must be positive, got {val!r}")
+    if cb > 1:
+        raise ValueError("cb cannot exceed 1")
     lbp = (m * lb * lb * bt / (SEAWATER_DENSITY_T_M3 * cb)) ** (1.0 / 3.0)
     beam = lbp / lb
-    return {"lbp_m": lbp, "beam_m": beam, "draft_m": beam / bt}
+    dims = {"lbp_m": lbp, "beam_m": beam, "draft_m": beam / bt}
+    _check_positive_results(**dims)
+    return dims
 
 
 def pianc_cell(
@@ -309,6 +327,10 @@ def pianc_cell(
     m, v = _f(displacement_t, "displacement_t"), _f(velocity_m_s, "velocity_m_s")
     cb_req, x, a = _f(cb, "cb"), _f(x_over_lbp, "x_over_lbp"), _f(berthing_angle_deg, "berthing_angle_deg")
     kcd, d = _f(kc_over_d, "kc_over_d"), _f(fender_deflection_m, "fender_deflection_m")
+    if not 0 <= x <= 0.5:
+        raise ValueError("x_over_lbp must be in [0, 0.5]")
+    if a < 0:
+        raise ValueError("berthing_angle_deg must be non-negative")
     dims = ship_dimensions(m, cb_req)
     ship = fd.Ship(displacement_t=m, ship_type=SHIP_TYPE, **dims)
     berth_kw = dict(
@@ -317,10 +339,15 @@ def pianc_cell(
         berthing_angle_deg=a,
         fender_deflection_m=d,
     )
-    res = fd.energy_by_method(ship, fd.Berth(structure=structure, **berth_kw), "pianc2002",
-                              velocity_m_s=v, citations="off")
+    try:
+        res = fd.energy_by_method(ship, fd.Berth(structure=structure, **berth_kw), "pianc2002",
+                                  velocity_m_s=v, citations="off")
+    except OverflowError as exc:
+        raise ValueError("PIANC energy calculation exceeds the float range") from exc
     closed = fd.energy_by_method(ship, fd.Berth(structure="closed", **berth_kw), "pianc2002",
                                  velocity_m_s=v, citations="off")
+    _check_positive_results(energy_knm=res.normal_energy_knm, design_energy_knm=res.design_energy_knm,
+                            energy_closed_knm=closed.normal_energy_knm)
     g = res.geometry
     flags = [x for x in res.flags if not x.startswith("citations not checked")]
     cb_module = any(x.startswith("block coefficient") for x in flags)
@@ -363,6 +390,8 @@ def velocity_cell(size_t: float) -> dict:
 def cc_cell(cc_kc_over_d: float, cc_angle_deg: float) -> dict:
     """Cc for every structure, basis and added-mass method."""
     r, a = _f(cc_kc_over_d, "cc_kc_over_d"), _f(cc_angle_deg, "cc_angle_deg")
+    if not 0 <= a < 90:
+        raise ValueError("cc_angle_deg must be in [0, 90)")
     out = {}
     for s in STRUCTURES:
         for b in CC_BASES:
@@ -393,7 +422,9 @@ _RENAME = {"p_displacement_t": "displacement_t", "p_velocity_m_s": "velocity_m_s
 
 
 def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
-    over = dict(overrides or {})
+    if overrides is not None and not isinstance(overrides, Mapping):
+        raise TypeError("grid must be a mapping of axes to values")
+    over = overrides or {}
     known = {_RENAME.get(k, k) for k in _GRID_KEYS[name]}
     unknown = sorted(set(over) - known)
     if unknown:
@@ -401,7 +432,8 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     out = {}
     for key in _GRID_KEYS[name]:
         axis = _RENAME.get(key, key)
-        out[axis] = list(over.get(axis, AXES[key]))
+        # sweep() casts to float before calling the cell, losing booleans and time units.
+        out[axis] = [_f(v, axis) for v in over.get(axis, AXES[key])]
     return out
 
 
@@ -425,6 +457,11 @@ def build_table(
         raise ValueError(f"name must be one of {TABLES}, got {name!r}")
     if max_cells is None:
         max_cells = MAX_CELLS[name]
+    if (isinstance(max_cells, (bool, np.timedelta64)) or not isinstance(max_cells, numbers.Integral)
+            or max_cells <= 0):
+        raise ValueError("max_cells must be a positive integer")
+    if not _is_bool(refine):
+        raise TypeError("refine must be a boolean")
     g = _grid(name, grid)
     if name == "energy":
         func, flags, tol = energy_cell, ("passes", "passes_tool"), {"log10_energy": 0.25}
@@ -465,6 +502,15 @@ def build_table(
 def build_all(refine: bool = True, max_cells: Optional[Mapping[str, int]] = None,
               grid: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
     """All five tables, keyed by name."""
+    if grid is not None and not isinstance(grid, Mapping):
+        raise TypeError("grid must be a mapping of axes to values")
+    if max_cells is not None and not isinstance(max_cells, Mapping):
+        raise TypeError("max_cells must be a mapping of tables to limits")
+    known = {_RENAME.get(k, k) for keys in _GRID_KEYS.values() for k in keys}
+    if unknown := set(grid or {}) - known:
+        raise ValueError(f"unknown grid axes: {unknown}")
+    if unknown := set(max_cells or {}) - set(TABLES):
+        raise ValueError(f"unknown tables in max_cells: {unknown}")
     caps = dict(MAX_CELLS)
     caps.update(max_cells or {})
     out = {}
@@ -487,8 +533,11 @@ class Scaling(Invariant):
 
     def __init__(self, output: str, along: str, power: float, *, rel_tol: float = 1e-12,
                  name: Optional[str] = None) -> None:
-        self.output, self.along, self.power, self.rel_tol = output, along, power, rel_tol
-        self.name = name or f"{output} proportional to {along}^{power:g}"
+        self.output, self.along = output, along
+        self.power, self.rel_tol = _f(power, "power"), _f(rel_tol, "rel_tol")
+        if self.rel_tol < 0:
+            raise ValueError("rel_tol must be non-negative")
+        self.name = name or f"{output} proportional to {along}^{self.power:g}"
 
     def evaluate(self, table: Table) -> tuple[list, int]:
         out, n = [], 0
@@ -496,9 +545,11 @@ class Scaling(Invariant):
             for i, j in zip(line, line[1:]):
                 a, b = _num(table[i][self.output]), _num(table[j][self.output])
                 xa, xb = _num(table[i][self.along]), _num(table[j][self.along])
-                if not all(math.isfinite(t) for t in (a, b, xa, xb)) or a == 0 or xa == 0:
-                    continue
                 n += 1
+                if not all(math.isfinite(t) for t in (a, b, xa, xb)) or a == 0 or xa == 0:
+                    out.append(Violation(self.name, [table.inputs_of(table[i]), table.inputs_of(table[j])],
+                                         "undefined scaling ratio", [a, b]))
+                    continue
                 want = (xb / xa) ** self.power
                 got = b / a
                 if abs(got / want - 1.0) > self.rel_tol:
@@ -583,7 +634,7 @@ def invariants(name: str) -> list:
     """The declared invariants of table ``name``."""
     if name == "energy":
         return [
-            NoNaN(["energy_knm", "energy_tug_kj", "utilisation"]),
+            NoNaN(),
             Scaling("energy_knm", "velocity_m_s", 2.0, name="E proportional to v^2"),
             Scaling("energy_knm", "displacement_t", 1.0, name="E proportional to M"),
             Scaling("energy_tug_kj", "velocity_m_s", 2.0, name="E (Deckhand function) proportional to v^2"),
@@ -801,10 +852,19 @@ def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
         if v < 0 or (v == 0 and a not in may_be_zero):
             raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
         clean[a] = v
+    if outputs is not None and (isinstance(outputs, (str, bytes)) or not isinstance(outputs, Sequence)):
+        raise TypeError("outputs must be a sequence of column names")
     unknown = [c for c in (outputs or ()) if c not in table.outputs]
     if unknown:
         raise KeyError(f"outputs {unknown} are not columns of this table: {table.outputs}")
     res = lookup(table, clean, outputs)
+    # On a coarse custom grid both Cb endpoints can be outside the advisory
+    # range on opposite sides. Their common flag then misses an interior crossing.
+    if "cb_flagged" in res.flags and "cb" in clean:
+        lo, hi = fd.CB_PLAUSIBLE
+        if res.flags["cb_flagged"] != (not lo <= clean["cb"] <= hi):
+            del res.flags["cb_flagged"]
+            res.flag_boundary.append("cb_flagged")
     if STEP_INPUTS & set(table.inputs):
         for c in list(res.values):
             vals = _corner_values(table, clean, c)

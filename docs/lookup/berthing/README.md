@@ -5,7 +5,7 @@
 - **#6288, fixed by #6501.** `hydrodynamics.berthing_energy.berthing_energy` and `tug.fendering.berthing_energy` accepted Ce, Cs or Cc above 1 and Cm below 1, and returned an energy. Ce = 1.2 gave 360 kNm where Ce = 0.5 gives 150 kNm.
 - **#6289, fixed by #6510.** `tug.fendering.berthing_energy` read `True` as 1 (1 t, or 1 m/s).
 
-The Deckhand tool `berthing_energy` matches the table at all 24 nodes checked. 14 energies are equal to the last bit, the other 10 differ by at most 3.51e-16 (relative), and all 24 verdicts agree. Five sets of spot checks, H1 to H7 below, agree with hand calculations.
+The Deckhand tool `berthing_energy` matches the table at all 24 nodes checked. 14 energies are equal to the last bit, the other 10 differ by at most 3.51e-16 (relative), and all 24 verdicts agree. The seven worked cases H1 to H7 agree with hand calculations.
 
 Screening result. Verify with a qualified engineer before use.
 
@@ -57,7 +57,7 @@ All 99 declared invariants hold on every cell or neighbouring pair:
 
 **Ce and the contact position.** A first version of the check required Ce never to fall as the contact moved toward midships. It failed at 528 neighbour pairs, all at 20° between x/LBP 0.45 and 0.5. That is the physics, not the module. Ce = 1 where the velocity passes through both the contact and the centre of mass, at xg = (B/2) tan α. At 20° with L/B = 6.5 that point is x/LBP = 0.472, so Ce falls between 0.472 and 0.5. The check now in use follows the peak.
 
-**Ce in practice.** The Trelleborg manual says Ce "often varies between 0.3 and 1.0". 7,172 of the 59,136 `pianc2002` cells have Ce below 0.3, down to 0.139. (The first build counted 7,216. Its Cb midpoint at 0.875 held 264 such cells, and the new midpoint at 0.90000000045 holds 220.) All of them have the contact within 0.15 LBP of the bow. This is information, not a break: the formula and its inputs are inside their ranges. At quarter-point contact (Cb 0.72–0.85, 0–10°) the table gives Ce 0.517–0.619; the manual gives about 0.4–0.6. At third-point contact the table gives 0.706–0.788; the manual gives about 0.6–0.8.
+**Ce in practice.** The typical Ce range in the Trelleborg manual is 0.3–1.0. 7,172 of the 59,136 `pianc2002` cells have Ce below 0.3, down to 0.139. (The first build counted 7,216. Its Cb midpoint at 0.875 held 264 such cells, and the new midpoint at 0.90000000045 holds 220.) All of them have the contact within 0.15 LBP of the bow. This is information, not a break: the formula and its inputs are inside their ranges. At quarter-point contact (Cb 0.72–0.85, 0–10°) the table gives Ce 0.517–0.619; the manual gives about 0.4–0.6. At third-point contact the table gives 0.706–0.788; the manual gives about 0.6–0.8.
 
 ## Hand calculations
 
@@ -90,7 +90,8 @@ The tool `berthing_energy` (server aceengineer 1.0.0; checked at commit c6f946f,
 
 - **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here. The full build took 13 to 21 s on the machines measured.
 - **Look up.** `berthing.lookup_energy(table, outputs, **point)` interpolates multilinearly.
-  - **Accepted input.** Each point value must be a finite real number: `int`, `float`, or a NumPy integer or float scalar, also as a 0-d array. Booleans, wrapped or not (`True`, `np.bool_`, `np.array(True)`), raise `ValueError`. Masked arrays (masked or not, including `np.ma.masked`), arrays of one or more elements, complex numbers, NumPy timedeltas and datetimes (scalars or 0-d arrays, in any unit), strings and `None` raise `TypeError`. NaN, infinity, an integer too large for a float, negative values, and zero where the input must be positive raise `ValueError`. Zero is allowed only for the berthing angle and contact position (`pianc2002`) and the `cc` table's KC/D and angle. The cell functions apply the same rules, and `ship_dimensions` refuses a non-positive displacement, Cb or ratio.
+  - **Accepted input.** Each point value must be a finite real number: `int`, `float`, or a NumPy integer or float scalar, also as a 0-d array. Booleans, wrapped or not (`True`, `np.bool_`, `np.array(True)`), raise `ValueError`. Masked arrays (masked or not, including `np.ma.masked`), arrays of one or more elements, complex numbers, NumPy timedeltas and datetimes (scalars or 0-d arrays, in any unit), strings and `None` raise `TypeError`. NaN, infinity, an integer too large for a float, negative values, and zero where the input must be positive raise `ValueError`. Zero is allowed only for the berthing angle and contact position (`pianc2002`) and the `cc` table's KC/D and angle. The cell functions and grid values follow the same rules. `ship_dimensions` requires positive displacement and proportions, with 0 < Cb ≤ 1. Direct cells require angles from 0° up to but excluding 90° and a contact in the forward half (0 ≤ x/LBP ≤ 0.5). Zero or non-finite dimensions, energies and utilisation raise `ValueError` before a verdict is returned.
+  - A custom grid can span both Cb advisory limits with both endpoints flagged. If their flag disagrees with the requested Cb, the lookup is untrusted.
   - A missing input raises `KeyError` naming it. A point key that the table does not sweep (for example `rated_energy_knm`, `structure` or a misspelt name) raises `ValueError`; it is never dropped. Call the cell function for such an input.
   - Its result has `trusted = False` outside the grid or across a flag edge. In the step tables (`cc`, `cs`) it is also untrusted when the cell's corners differ in a requested output (`"step in <output>"` in `flag_boundary`). Example: Cs at 0.150000000075 m, between the probes 0.15 and 0.15000000015 m. Interpolation would give 0.95, where the direct value is 1.0. Then call the cell function directly (`energy_cell`, `pianc_cell`, `cc_cell`, `cs_cell`). Where the corners agree, their value is returned exactly.
   - A non-finite interpolated value raises `ValueError`.
@@ -104,10 +105,12 @@ The tool `berthing_energy` (server aceengineer 1.0.0; checked at commit c6f946f,
 
   All 400 `pianc2002` points are trusted. In the first build, 14 and 18 of them fell in the band between Cb 0.85 and 0.90, where the module's roundoff flag flipped. Main now treats any bool output as a lookup flag (#6527), so `cb_flag_module` is stored as a number; as a bool it would make 30 and 46 of these points untrusted again.
 
-  E is quadratic in v, so the `energy` table is a verification table. A direct call takes 5 to 7 µs. In `pianc2002`, interpolate `factor_product` (Ce × Cm × Cs × Cc) and multiply it by 0.5 M v². Do not interpolate the energy across the two-value velocity axis.
+  E is quadratic in v, so the `energy` table is a verification table. The recorded direct call took 18.8 µs on average. Timings depend on the machine. In `pianc2002`, interpolate `factor_product` (Ce × Cm × Cs × Cc) and multiply it by 0.5 M v². Do not interpolate the energy across the two-value velocity axis.
 - **Ranges and refusals.** `range_probes()` lists what each energy function does with an out-of-range factor or a boolean; today both refuse all 10 probes. `KNOWN_CAUSES` records the issue that each gap was filed under, and `FIXED_BY` the pull request that fixed it. A test compares the published `summary.json` probes with the live ones.
 
 ## Sources
+
+The status column records the original manual comparisons. The independent recalculation used the published [fender design guide, revision 7](../../reports/modules/fender_design/fender-design-generic.md), sections 3 and 4, for the energy equation, geometry, factor rules and selected velocity knots. The bulk abnormal factor of 1.75 is the smallest-ship assumption from PIANC WG33 (2002), Table 4.2.5, as reported in that guide. The publisher PDFs were unavailable for this check. Independent confirmation of the manual page references, the attribution of each velocity knot and the exact wording of the boundary rules is not established.
 
 | Value | Source 1 | Source 2 | Status |
 |---|---|---|---|
@@ -123,4 +126,4 @@ The tool `berthing_energy` (server aceengineer 1.0.0; checked at commit c6f946f,
 | Cb plausibility range 0.45–0.90 (module flag) | module constant | — | **assumed**: the module itself marks it ASSUMED |
 | Ship proportions L/B 6.5, B/T 2.5 | — | — | **assumed** (table inputs) |
 
-Both manuals are the publishers' own PDFs, from trelleborg.com and shibata-fender.team. PIANC WG33 (2002) itself is not freely available and was not read; the manuals print its values. Only values are quoted here, not text of any standard. PIANC WG211 (2024) supersedes WG33 with a semi-probabilistic format; this table covers WG33 only.
+This table covers the WG33 (2002) method as implemented. PIANC WG33 itself was unavailable for this review. WG211 (2024) uses a semi-probabilistic method. Formal supersession of WG33 is not established here because the publisher notice was unavailable.

@@ -450,3 +450,116 @@ def test_numpy_integer_and_float_types_are_accepted(v):
 def test_build_table_refuses_unknown_grid_axis():
     with pytest.raises(ValueError, match="unknown grid axis"):
         bl.build_table("cs", {"fender_deflection": [0.1, 0.2]}, refine=False)
+
+
+@pytest.mark.parametrize("bad", [True, np.array(True), "0.15", np.array(np.timedelta64(1, "ns")), 10**400])
+def test_grid_checks_values_before_sweep_converts_them(bad):
+    with pytest.raises((TypeError, ValueError), match="fender_deflection_m"):
+        bl.build_table("cs", {"fender_deflection_m": [bad]})
+
+
+@pytest.mark.parametrize("options", [
+    {"grid": {"velocty_m_s": [0.2]}}, {"max_cells": {"enrgy": 20}},
+])
+def test_build_all_refuses_unknown_overrides(options):
+    grid = {bl._RENAME.get(k, k): [v[0]] for k, v in bl.AXES.items()}
+    options["grid"] = grid | options.get("grid", {})
+    with pytest.raises(ValueError, match="unknown"):
+        bl.build_all(refine=False, **options)
+
+
+@pytest.mark.parametrize("options", [
+    {"max_cells": True}, {"max_cells": math.nan}, {"refine": "False"}, {"grid": False},
+])
+def test_build_refuses_invalid_controls(options):
+    with pytest.raises((ValueError, TypeError)):
+        bl.build_table("cs", **({"grid": {"fender_deflection_m": [0.15]}} | options))
+
+
+@pytest.mark.parametrize("speed", [0.0, 1e-308, 1e308])
+def test_energy_refuses_zero_or_unrepresentable_energy(speed):
+    with pytest.raises(ValueError):
+        bl.energy_cell(50_000, speed, 0.7, 1.8, 1, 1)
+
+
+@pytest.mark.parametrize("mass,rated", [(1e308, 1000), (50_000, 1e-308)])
+def test_energy_checks_tug_energy_and_utilisation(mass, rated):
+    with pytest.raises(ValueError):
+        bl.energy_cell(mass, 0.15, 0.7, 1.8, 1, 1, rated_energy_knm=rated)
+
+
+@pytest.mark.parametrize("speed", [1e-308, 1.6e152, 1e308])
+def test_pianc_requires_representable_normal_and_design_energy(speed):
+    with pytest.raises(ValueError):
+        bl.pianc_cell(10_000, speed, 0.8, 0.25, 0, 0.3)
+
+
+@pytest.mark.parametrize("args", [(10_000, 1.01), (1e308, 0.8), (1, 1, 1e-250)])
+def test_ship_requires_physical_cb_and_representable_dimensions(args):
+    with pytest.raises(ValueError):
+        bl.ship_dimensions(*args)
+
+
+@pytest.mark.parametrize("x,angle", [(0.51, 0), (0.5, -1)])
+def test_pianc_uses_forward_half_and_nonnegative_angle(x, angle):
+    with pytest.raises(ValueError):
+        bl.pianc_cell(10_000, 0.1, 0.8, x, angle, 0.3)
+
+
+@pytest.mark.parametrize("angle", [-1, 90, 1e308])
+def test_cc_requires_approach_angle_below_ninety(angle):
+    with pytest.raises(ValueError, match="cc_angle_deg"):
+        bl.cc_cell(0.3, angle)
+
+
+def test_nonfinite_log_energy_is_a_break():
+    t = _small("energy")
+    t[0]["log10_energy"] = -math.inf
+    assert not check(t, bl.invariants("energy")).ok
+
+
+@pytest.mark.parametrize("power,tol", [(math.nan, 0), (2, math.nan), (2, -1), (True, 0)])
+def test_scaling_refuses_invalid_check_parameters(power, tol):
+    with pytest.raises(ValueError):
+        bl.Scaling("energy_knm", "velocity_m_s", power, rel_tol=tol)
+
+
+def test_scaling_cannot_skip_zero_energy():
+    t = _small("energy")
+    t[0]["energy_knm"] = 0
+    assert not check(t, [bl.Scaling("energy_knm", "velocity_m_s", 2)]).ok
+
+
+@pytest.mark.parametrize("points", ["0", "-1", str(10**400)])
+def test_build_script_requires_positive_sample_size(points, monkeypatch):
+    from scripts.lookup import build_berthing_table as build
+
+    monkeypatch.setattr(bl, "build_all", lambda: pytest.fail("invalid sample count reached build"))
+    with pytest.raises(SystemExit, match="2"):
+        build.main(["--points", points])
+
+
+def test_cb_advisory_across_both_limits_is_not_trusted():
+    t = bl.build_table("pianc2002", dict(cb=[0.4, 0.95], x_over_lbp=[0.25],
+                                        berthing_angle_deg=[0], kc_over_d=[0.3]), refine=False)
+    p = t.inputs_of(t[0]) | {"cb": 0.8}
+    assert not bl.pianc_cell(**p)["cb_flagged"]
+    assert not bl.lookup_energy(t, **p).trusted
+
+
+@pytest.mark.parametrize("outputs", [False, 0, "", {}])
+def test_invalid_output_selector_cannot_request_every_column(outputs):
+    with pytest.raises(TypeError):
+        bl.lookup_energy(bl.build_table("cs"), outputs, fender_deflection_m=0.15)
+
+
+def test_build_script_refuses_unknown_table():
+    from scripts.lookup import build_berthing_table as build
+
+    with pytest.raises(ValueError, match="unknown"):
+        build._direct("typo", {"fender_deflection_m": 0.15})
+
+
+def test_time_interval_is_not_a_cell_count():
+    with pytest.raises(ValueError, match="max_cells"):
+        bl.build_table("cs", max_cells=np.timedelta64(20, "ns"))

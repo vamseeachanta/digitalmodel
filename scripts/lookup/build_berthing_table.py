@@ -85,7 +85,9 @@ def _direct(name, point):
         return bl.velocity_cell(**point)
     if name == "cc":
         return bl.cc_cell(**point)
-    return bl.cs_cell(**point)
+    if name == "cs":
+        return bl.cs_cell(**point)
+    raise ValueError(f"unknown table {name!r}")
 
 
 def _random_point(table, rng):
@@ -100,6 +102,8 @@ def _random_point(table, rng):
 
 
 def accuracy(table, name, output, n, rng):
+    if type(n) is not int or not 0 < n <= sys.maxsize:
+        raise ValueError("points must be a positive integer")
     errs, n_untrusted, t_lookup, t_direct = [], 0, 0.0, 0.0
     for _ in range(n):
         p = _random_point(table, rng)
@@ -134,6 +138,8 @@ def main(argv=None):
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "berthing"))
     ap.add_argument("--points", type=int, default=400)
     args = ap.parse_args(argv)
+    if not 0 < args.points <= sys.maxsize:
+        ap.error(f"--points must be between 1 and {sys.maxsize}")
     out, docs = Path(args.out), Path(args.docs)
     out.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)
