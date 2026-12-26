@@ -1,1 +1,2 @@
 - Flexible riser bridge: the A02 steep-S rows (East and West) now write an OrcaFlex modular-generator spec with the free 6D buoy 'Arch', the upper and lower lines, two chain tethers and four bridles; the chain keeps the example's drag diameters (normal 0.05 m, axial 0.0159 m) as `Cd_OD = Cd D_drag / OD`. The pliant-S rows are still refused (#7291).
+- Flexible riser catalogue: rows with a lower line hold the end bending stiffness of the upper line's buoy end and both lower-line ends (`infinite`, a fixed end, in the A02 rows), and the arch bridge writes it (#7291).

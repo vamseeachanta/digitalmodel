@@ -112,6 +112,24 @@ def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
     return float(value)
 
 
+_END_STIFFNESS = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+
+
+def _end_stiffness(line: dict[str, Any], index: int) -> float | str:
+    """End bending stiffness (N.m/rad, or ``infinite``) of connection ``index``.
+
+    Read only where y is blank (``~``, the same as x).
+    """
+    x, y = line[_END_STIFFNESS][index]
+    if y is not None:
+        raise ValueError("extract_row reads an end bending stiffness with y = ~ only")
+    if x == "Infinity":
+        return "infinite"
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        raise ValueError(f"extract_row reads a numeric or Infinity end stiffness, got {x!r}")
+    return float(x) * 1000.0
+
+
 def extract_row(source_dir: str | Path, line_name: str, *,
                 lower_line_name: str | None = None) -> dict[str, Any]:
     """Read the catalogue fields of one example line, in SI units.
@@ -217,6 +235,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     if arch is not None:
         row["mid_water_arch"] = arch
     if lower is not None:
+        row["end_b"]["bending_stiffness_n_m_per_rad"] = _end_stiffness(line, 1)
         buoy = buoys[end_b[0]]
         if buoy.get("BuoyType") == "Spar buoy":
             row["clamp_buoy"] = _spar_clamp(buoy)
@@ -238,10 +257,12 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             "end_a": {"buoy": lower_a[0],
                       "position_on_buoy_m": [float(v) for v in lower_a[1:4]],
                       "azimuth_deg": float(lower_a[4]),
-                      "declination_deg": float(lower_a[5])},
+                      "declination_deg": float(lower_a[5]),
+                      "bending_stiffness_n_m_per_rad": _end_stiffness(lower, 0)},
             "end_b": {"position_m": [float(v) for v in lower_b[1:4]],
                       "azimuth_deg": float(lower_b[4]),
-                      "declination_deg": float(lower_b[5])},
+                      "declination_deg": float(lower_b[5]),
+                      "bending_stiffness_n_m_per_rad": _end_stiffness(lower, 1)},
             "contents": {"density_kg_m3": float(lower["ContentsDensity"]) * 1000.0,
                          "pressure_pa": float(lower["ContentsPressure"]) * 1000.0},
         }
@@ -928,7 +949,10 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
     buoy to the seabed anchor; the tethers run from a free End A to the
     anchor and the bridles from the buoy to each tether's End A. The chain's
     drag acts on its drag diameters, so the bridge keeps the drag per metre
-    on the OD: ``Cd_OD = Cd D_drag / OD``. Segment lengths are 1 m or the
+    on the OD: ``Cd_OD = Cd D_drag / OD``. The end bending stiffness of
+    the upper line's buoy end and both lower-line ends is the catalogue's
+    (``infinite`` is a fixed end, written as OrcaFlex ``Infinity``); the host
+    end and the chain ends keep the generator's 0 (pinned), as in the example. Segment lengths are 1 m or the
     section length if shorter. ``ARCH_BRIDGE_GAPS`` names what is not carried.
     """
     geometry, materials, env, soil = (case["geometry"], case["materials"],
@@ -979,6 +1003,11 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
                            "z_relative_to": b["end_b"]["line_end"]})
                for b in moorings["bridles"]]
     lower_contents = lower["contents"]
+
+    def stiffness(end: dict[str, Any]) -> float:
+        """Catalogue N.m/rad (or ``infinite``, a fixed end) in kN.m/rad."""
+        value = end["bending_stiffness_n_m_per_rad"]
+        return math.inf if value == "infinite" else value / 1000.0
     # The generator has no steep-S label; the label does not change the built
     # lines (the umbilical writer uses the same one).
     label = {"steep_s": "steep_wave"}[geometry["configuration"]]
@@ -1024,7 +1053,8 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
                            "declination": end_a["declination_deg"]},
                  "end_b": {"type": "buoy", "name": buoy, "position": list(end_b["position_m"]),
                            "azimuth": end_b["azimuth_deg"],
-                           "declination": end_b["declination_deg"]},
+                           "declination": end_b["declination_deg"],
+                           "bending_stiffness": stiffness(end_b)},
                  "sections": sections(geometry["sections"]),
                  "contents": {"density": materials["contents"]["density_kg_m3"] / 1000.0,
                               "pressure": materials["contents"]["pressure_pa"] / 1000.0},
@@ -1034,10 +1064,12 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
                  "end_a": {"type": "buoy", "name": buoy,
                            "position": list(lower["end_a"]["position_on_buoy_m"]),
                            "azimuth": lower["end_a"]["azimuth_deg"],
-                           "declination": lower["end_a"]["declination_deg"]},
+                           "declination": lower["end_a"]["declination_deg"],
+                           "bending_stiffness": stiffness(lower["end_a"])},
                  "end_b": {"type": "anchor", "position": list(lower["end_b"]["position_m"]),
                            "azimuth": lower["end_b"]["azimuth_deg"],
-                           "declination": lower["end_b"]["declination_deg"]},
+                           "declination": lower["end_b"]["declination_deg"],
+                           "bending_stiffness": stiffness(lower["end_b"])},
                  "sections": sections(lower["sections"]),
                  "contents": {"density": lower_contents["density_kg_m3"] / 1000.0,
                               "pressure": lower_contents["pressure_pa"] / 1000.0},

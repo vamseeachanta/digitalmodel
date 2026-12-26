@@ -695,7 +695,8 @@
           0.49999999999999245
         ],
         "azimuth_deg": 89.99990690068459,
-        "declination_deg": 179.99999999460283
+        "declination_deg": 179.99999999460283,
+        "bending_stiffness_n_m_per_rad": "infinite"
       },
       "contents": {
         "density_kg_m3": 1025.0,
@@ -744,7 +745,8 @@
             -0.4999999999999955
           ],
           "azimuth_deg": 89.99990693365761,
-          "declination_deg": 179.99999999460283
+          "declination_deg": 179.99999999460283,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "end_b": {
           "position_m": [
@@ -753,7 +755,8 @@
             0.1963
           ],
           "azimuth_deg": 360.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": 0.0
         },
         "contents": {
           "density_kg_m3": 1025.0,
@@ -899,7 +902,8 @@
           0.177999999999997
         ],
         "azimuth_deg": 0.0,
-        "declination_deg": 90.0
+        "declination_deg": 90.0,
+        "bending_stiffness_n_m_per_rad": "infinite"
       },
       "contents": {
         "density_kg_m3": 1000.0,
@@ -1114,7 +1118,8 @@
             0.177999999999997
           ],
           "azimuth_deg": 0.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "end_b": {
           "position_m": [
@@ -1123,7 +1128,8 @@
             5.0
           ],
           "azimuth_deg": 10.0,
-          "declination_deg": 170.0
+          "declination_deg": 170.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "contents": {
           "density_kg_m3": 1000.0,
@@ -1199,7 +1205,8 @@
           0.177999999999997
         ],
         "azimuth_deg": 0.0,
-        "declination_deg": 90.0
+        "declination_deg": 90.0,
+        "bending_stiffness_n_m_per_rad": "infinite"
       },
       "contents": {
         "density_kg_m3": 1000.0,
@@ -1414,7 +1421,8 @@
             0.127
           ],
           "azimuth_deg": 0.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "end_b": {
           "position_m": [
@@ -1423,7 +1431,8 @@
             5.0
           ],
           "azimuth_deg": 10.0,
-          "declination_deg": 170.0
+          "declination_deg": 170.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "contents": {
           "density_kg_m3": 1000.0,
@@ -1500,7 +1509,8 @@
           0.177999999999997
         ],
         "azimuth_deg": 0.0,
-        "declination_deg": 90.0
+        "declination_deg": 90.0,
+        "bending_stiffness_n_m_per_rad": "infinite"
       },
       "contents": {
         "density_kg_m3": 1000.0,
@@ -1711,7 +1721,8 @@
             0.177999999999997
           ],
           "azimuth_deg": 0.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "end_b": {
           "position_m": [
@@ -1720,7 +1731,8 @@
             0.1778
           ],
           "azimuth_deg": 10.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "contents": {
           "density_kg_m3": 1000.0,
@@ -1809,7 +1821,8 @@
           0.177999999999997
         ],
         "azimuth_deg": 0.0,
-        "declination_deg": 90.0
+        "declination_deg": 90.0,
+        "bending_stiffness_n_m_per_rad": "infinite"
       },
       "contents": {
         "density_kg_m3": 1000.0,
@@ -2020,7 +2033,8 @@
             0.177999999999997
           ],
           "azimuth_deg": 0.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "end_b": {
           "position_m": [
@@ -2029,7 +2043,8 @@
             0.1778
           ],
           "azimuth_deg": 10.0,
-          "declination_deg": 90.0
+          "declination_deg": 90.0,
+          "bending_stiffness_n_m_per_rad": "infinite"
         },
         "contents": {
           "density_kg_m3": 1000.0,

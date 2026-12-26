@@ -9,6 +9,7 @@ reads the files itself; it does not call extract_row for these values.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pytest
@@ -92,6 +93,15 @@ def test_steep_s_row_builds_buoy_lines_tethers_and_bridles(rows, tmp_path, row_i
     lower_end_b = held_lines[lower][CONNECTION][1]
     assert by_name[lower].end_b.type.value == "anchor"
     assert by_name[lower].end_b.position == pytest.approx(lower_end_b[1:4])
+    # End bending stiffness: held 'Infinity' (fixed) at the upper line's Arch end and
+    # at both ends of the lower line, 0 (pinned) at the host end.
+    stiff = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+    assert [held_lines[upper][stiff][i][0] for i in (0, 1)] == [0, "Infinity"]
+    assert [held_lines[lower][stiff][i][0] for i in (0, 1)] == ["Infinity", "Infinity"]
+    assert by_name[upper].end_a.bending_stiffness == 0
+    assert by_name[upper].end_b.bending_stiffness == math.inf
+    assert by_name[lower].end_a.bending_stiffness == math.inf
+    assert by_name[lower].end_b.bending_stiffness == math.inf
     tether_e = held_lines["Tether E"][CONNECTION]
     assert by_name["Tether E"].end_a.type.value == "free"
     assert by_name["Tether E"].end_a.position == pytest.approx(tether_e[0][1:4])
@@ -110,6 +120,12 @@ def test_steep_s_row_builds_buoy_lines_tethers_and_bridles(rows, tmp_path, row_i
 
     out = tmp_path / case["case_id"]
     ModularModelGenerator.from_spec(spec).generate(out)
+    written = {x["Name"]: x for x in yaml.safe_load(
+        (out / "includes" / "07_riser_lines.yml").read_text())["Lines"]}
+    written_stiff = ("ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
+                     "ConnectionTwistingStiffness, ConnectionDamping")
+    for name, ends in ((upper, [0, "Infinity"]), (lower, ["Infinity", "Infinity"])):
+        assert [row[0] for row in written[name][written_stiff]] == ends
     built = "\n".join(p.read_text() for p in (out / "includes").glob("*.yml"))
     for name in ("Arch", upper, lower, "Tether W", "Bridle SW"):
         assert name in built
