@@ -38,6 +38,22 @@ class SpectralAnalyzer:
         self.method = method
         self.last_spectrum = None
         
+    def _resolve_rate(self, sampling_rate):
+        """Rate for one call: the argument, else the constructor rate.
+
+        Only a missing rate (None) falls back to the constructor rate. An
+        explicit 0 used to be read as "not given" by ``sampling_rate or
+        self.sampling_rate`` and silently replaced (#7847).
+        """
+        fs = self.sampling_rate if sampling_rate is None else sampling_rate
+        if fs is None:
+            raise ValueError("Sampling rate must be provided")
+        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
+            raise ValueError(
+                f"Sampling rate must be positive and finite, got {fs!r}"
+            )
+        return fs
+
     def compute_spectrum(self, signal: Union[list, np.ndarray],
                         sampling_rate: Optional[float] = None,
                         **kwargs) -> pd.DataFrame:
@@ -58,10 +74,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             DataFrame with columns: frequency, magnitude, power, phase
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)
@@ -106,7 +119,11 @@ class SpectralAnalyzer:
                 f"Sampling rate must be positive and finite, got {fs!r}"
             )
 
-        # Detrend signal
+        # Detrend signal; any other string used to mean "none" silently.
+        if detrend not in ('none', 'mean', 'linear'):
+            raise ValueError(
+                f"detrend must be 'none', 'mean' or 'linear', got {detrend!r}"
+            )
         if detrend == 'mean':
             signal = signal - np.mean(signal)
         elif detrend == 'linear':
@@ -271,10 +288,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             Averaged spectrum DataFrame
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)

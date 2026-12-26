@@ -1,0 +1,50 @@
+source_type: paper
+source_description: Small-angle flexible riser screen at synthetic terminations. Case 1 uses the inputs of the riser study, Table 3.
+category: subsea_risers
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Numerical rounding of the linearised relations only. Error from linearisation is excluded.
+  source: Y. Drobyshevski, Investigation into non-linear bending of elastic bars with application to design of bend stiffeners
+  source_version: Marine Structures 31 (2013), pp. 102-130
+  source_url: https://www.sciencedirect.com/science/article/abs/pii/S0951833912000706
+  source_section: Section 4, Eq. (36), linearised as in docs/domains/risers/subsea-risers-method-selection.md, Table 3
+  formula: With 2 sin(theta/2) approximated by theta, R = sqrt(EI/T)/theta and EI_req = T (theta MBR)^2
+  input_units: {EI: N m^2, T: N, theta: rad, MBR: m}
+  output_units: {r_min: m, ei_required: N m^2, u_curvature: '-'}
+
+worked_examples:
+  - <<: *case
+    id: riser_bend_1
+    description: Worked example 2
+    inputs: {EI: 50000, T: 500000, theta: 0.2, MBR: 2.5}
+    outputs: {r_min: 1.58113883008419, ei_required: 125000.0, u_curvature: 1.58113883008419}
+  - <<: *case
+    id: riser_bend_2
+    description: At the required stiffness
+    inputs: {EI: 125000, T: 500000, theta: 0.2, MBR: 2.5}
+    outputs: {r_min: 2.5, ei_required: 125000.0, u_curvature: 1.0}
+  - <<: *case
+    id: riser_bend_3
+    description: Reduced rotation
+    inputs: {EI: 50000, T: 500000, theta: 0.1, MBR: 2.5}
+    outputs: {r_min: 3.162277660168379, ei_required: 31250.0, u_curvature: 0.7905694150420948}
+  - <<: *case
+    id: riser_bend_4
+    description: Reduced tension
+    inputs: {EI: 50000, T: 250000, theta: 0.2, MBR: 2.5}
+    outputs: {r_min: 2.23606797749979, ei_required: 62500.0, u_curvature: 1.118033988749895}
+  - <<: *case
+    id: riser_bend_5
+    description: Longer target radius
+    inputs: {EI: 125000, T: 500000, theta: 0.2, MBR: 3}
+    outputs: {r_min: 2.5, ei_required: 180000.0, u_curvature: 1.2}
+  - <<: *case
+    id: riser_bend_6
+    description: Low rotation at high tension
+    inputs: {EI: 80000, T: 1000000, theta: 0.05, MBR: 4}
+    outputs: {r_min: 5.65685424949238, ei_required: 40000.0, u_curvature: 0.7071067811865475}
