@@ -1,0 +1,1 @@
+- `wind_propulsion` module report, revision C: `performance` worked by hand (speed estimate, route saving, Circ.896 para 2.3.1 available effective power), and fix F5. `WindBin`, `HullResistance`, the `route_saving` hours and SFOC, and `available_effective_power` now refuse NaN and infinite inputs (part of #7994).
