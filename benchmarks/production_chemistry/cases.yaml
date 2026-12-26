@@ -1373,7 +1373,6 @@ cases:
 
 - id: co2-dwm-continuous-at-10bar
   function: digitalmodel.cathodic_protection.corrosion_rate:de_waard_milliams_co2
-  known_gap: "#6051"
   adapter: de_waard_ratio
   inputs: {temperature_c: 60.0, p1_bar: 10.0, p2_bar: 10.001, ph: 4.0}
   expected: {rate_ratio: 1.000066998894549}
