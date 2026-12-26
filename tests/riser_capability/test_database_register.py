@@ -1094,6 +1094,40 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7297: the seabed roughness catalogue (DNV-RP-F109 2010 Table 3-1) is a register row too.
+def test_seabed_roughness_catalogue_is_registered_and_recounted(builder):
+    path = "data/seabed_roughness/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # Table 3-1: eight seabed classes, silt and clay to boulder.
+    assert row["count"] == len(records) == 8
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
+def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
+    path = "data/steel_lazy_wave_risers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load(
+        (ROOT / "data/steel_lazy_wave_risers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The one row is read from a public example model, not from a design basis or field data.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Steel lazy-wave risers"
+    # Orcina example A05 "Lazy wave with FPSO" (#7372).
+    assert row["count"] == len(records) == 1
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7319: the mudmat soil profiles are a Soil register row; each parameter names a geotechnical database row.
 def test_mudmat_soil_profiles_are_registered_and_recounted(builder):
     path = "data/mudmat_soil/data.json"

@@ -121,10 +121,13 @@ def test_arch_buoy_equals_native(generated):
     for key in ("InitialPosition", "InitialAttitude", "MomentsOfInertia", "CentreOfMass",
                 "CentreOfVolume", "DragArea", "DragAreaMoment", "DragForceCoefficient",
                 "DragMomentCoefficient", "HydrodynamicInertia", "AddedMassCoefficient",
-                "AddedInertiaCoefficient"):
+                "AddedInertiaCoefficient", "UnitDampingForce", "UnitDampingMoment"):
         assert arch[key] == pytest.approx(native[key], abs=1e-9), key
-    for key in ("Mass", "Volume", "Height"):
+    for key in ("Mass", "Volume", "Height", "LumpedBuoySlamArea",
+                "LumpedBuoySlamForceDataEntry", "LumpedBuoySlamForceDataExit",
+                "SeabedFrictionCoefficient"):
         assert arch[key] == pytest.approx(native[key], abs=1e-12), key
+    assert arch["DampingRelativeTo"] == native["DampingRelativeTo"] == "Fluid"
 
 
 def test_line_types_equal_native():
@@ -171,10 +174,13 @@ def test_host_vessel_equals_native():
 
 def test_gaps_are_named():
     gaps = " ".join(ssa.MODULAR_BRIDGE_GAPS)
-    for word in ("vessel type", "spline", "breaking load", "HydrodynamicMass"):
+    for word in ("vessel type", "spline", "breaking load", "HydrodynamicMass",
+                 "applied-load", "TotalContactArea", "FluidAccelerationForceCoefficient"):
         assert word in gaps
-    # Written since #7296 (arch attitude and moment hydrodynamics): no longer gaps.
-    for word in ("initial attitude", "hydrodynamic inertia", "drag area moments"):
+    # Written since #7296 (arch attitude, moment hydrodynamics, damping, slam and
+    # seabed friction): no longer gaps.
+    for word in ("initial attitude", "hydrodynamic inertia", "drag area moments",
+                 "damping", "slam", "seabed contact", "DampingRelativeTo"):
         assert word not in gaps
 
 
