@@ -75,7 +75,8 @@ class Database:
             factor = 1 - a.mud_weight_basis.to('kg/m^3') / a.material_density.to('kg/m^3')
         below = 0.0
         for section, c in zip(sections, parts):
-            if c.type == 'hwdp':
+            # Weight on bit comes from the collars; HWDP and drill pipe are excluded.
+            if c.type in ('hwdp', 'drill_pipe'):
                 break
             below += section['length']['value'] * c.weight_per_length.to('N/m')
         r7, messages = wob_advisory(a, below, factor, keys)
@@ -98,7 +99,7 @@ def wob_advisory(assembly, below_weight, factor, keys):
     planned = assembly.planned_wob.to('N')
     state = 'EXCEEDED' if not within_limit(planned, available) else 'WITHIN_ASSUMED_LIMIT'
     advisory = {'state': state, 'available_wob_N': derived(
-        available, 'N', 'below_HWDP_air_weight*(1-rho_mud/rho_material)*(1-margin)', keys)}
+        available, 'N', 'below_HWDP_or_drill_pipe_air_weight*(1-rho_mud/rho_material)*(1-margin)', keys)}
     messages = [] if within_limit(planned, available) else [
         f'R7 EXCEEDED: planned WOB {planned:.3f} N > available {available:.3f} N (assumed margin)']
     return advisory, messages
