@@ -1,0 +1,1 @@
+- Equipment support load screen: factored reactions, governing combination and a W-shape shortlist by required plastic modulus (#8061).

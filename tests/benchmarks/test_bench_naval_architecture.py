@@ -27,13 +27,7 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "cfr170-weather-half-freeboard-angle":
-        "#6054: 46 CFR 170.170 T is the half-freeboard immersion angle; the module takes the "
-        "deck-edge angle, so GM_req is 0.1077 m instead of 0.1433 m",
-    "stab-workflow-box-barge-weather":
-        "#6054: the workflow passes the vessel deck-edge angle to the 170.170 weather criterion",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 

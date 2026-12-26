@@ -280,6 +280,46 @@ def _hull_resistance_holtrop(fn):
     )["rows"][0]
 
 
+def _hs_persistence(fn):
+    # Issue #7835 golden case 1: Weibull k = 1.8, lam = 2.0 m, Hs limit 2.5 m.
+    return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
+
+
+def _cooling_redundancy_screen(fn):
+    # Issue #8044: 2-out-of-3 chillers, unit A = 990 / (990 + 10) = 0.99.
+    return fn(
+        1000.0,
+        [
+            {
+                "name": "chillers",
+                "unit_capacity_kw": 500.0,
+                "configuration": {"n": 3, "k": 2},
+                "mtbf_h": 990.0,
+                "mttr_h": 10.0,
+            }
+        ],
+        header="looped",
+    )
+
+
+def _fire_water_demand_screen(fn):
+    path = {"length_ft": 250, "equivalent_length_ft": 60, "diameter_in": 4.026, "c_factor": 120, "elevation_ft": 20}
+    return fn("ordinary_1", sprinkler_k=5.6, sprinkler_coverage_ft2=130, path=path)
+
+
+def _critical_power_capacity_screen(fn):
+    # Tool example: four 500 kW modules in N+1 at 0.95 ambient derating, 1350 kW load.
+    return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
+
+
+
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

@@ -28,7 +28,9 @@ DATABASES = frozenset(
         "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "rigid_jumpers",
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
-        "on_bottom_stability", "scr_design_bases", "scr_touchdown_soil",
+        "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
+        "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
+        "f109_peak_load_coefficients",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -37,6 +39,10 @@ DATABASES = frozenset(
 # Basis: docs/plans/engineering-databases-plan-lite.md, Numerical validation basis;
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
+# DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
+F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
+# M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
+F109_PEAK_COEFFICIENT_M_ROWS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 2.0, 5.0, 10.0)
 # Mooring chain coefficient forms (#7303): breaking and proof loads are
 # c d^2 (44 - 0.08 d); mass in air and axial stiffness are c d^2 (d in mm).
 MOORING_CHAIN_FORMULAS = {
@@ -137,6 +143,26 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+    elif database == "f110_friction_bounds":
+        if citation["table"] != "Table 4-1":
+            raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
+    elif database == "f109_peak_load_coefficients":
+        expected = F109_PEAK_COEFFICIENT_TABLES[row["coefficient"]]
+        if citation["table"] != expected:
+            raise CatalogueValidationError(
+                f"{row['coefficient']} citation table must be {expected}"
+            )
+    elif database == "seabed_roughness":
+        if citation["table"] != "Table 3-1":
+            raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
+    elif database == "seawater_properties":
+        _check_seawater_row(row, citation)
+    elif database == "marine_growth":
+        if not row["latitude_min_deg"] < row["latitude_max_deg"]:
+            raise CatalogueValidationError("latitude band must have min below max")
+        bottom = row["bottom_elevation_m"]
+        if bottom is not None and not bottom < row["top_elevation_m"]:
+            raise CatalogueValidationError("elevation band must have bottom below top")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -171,10 +197,32 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_axial_drag(row["axial_drag"], row)
     elif database == "scr_design_bases":
         _check_scr_design_basis(row)
+    elif database == "scr_field_installations":
+        _check_scr_field_installation(row)
     elif database == "scr_touchdown_soil":
         _check_scr_touchdown_soil(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+def _half_last_digit(value: float, significant: int) -> float:
+    """Half a unit in the last place of ``value`` printed to ``significant`` figures."""
+    return 0.5 * 10.0 ** (math.floor(math.log10(abs(value))) - significant + 1)
+
+
+def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
+    """ITTC 7.5-02-01-03 (2011) Table 3: nu = mu / rho to the printed rounding.
+
+    Table 3 prints mu to 1e-6 Pa s and nu to five significant figures, so
+    |nu rho - mu| may reach 0.5e-6 Pa s plus half a last digit of nu times rho.
+    """
+    if citation["table"] != "Table 3":
+        raise CatalogueValidationError("seawater properties citation table must be Table 3")
+    nu, rho, mu = (row[k] for k in (
+        "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
+    bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
+    if abs(nu * rho - mu) > bound:
+        raise CatalogueValidationError("kinematic viscosity must equal mu / rho to print rounding")
 
 
 def _check_end_stiffness_table(table: dict[str, Any]) -> None:
@@ -379,10 +427,18 @@ PRINTED_SI_REL_TOL = 5e-3
 def _check_scr_design_basis(row: dict[str, Any]) -> None:
     """Checks for a published SCR design-basis row (#7289).
 
-    The SI values equal the imperial primary values times the exact unit
-    definitions; the wall is less than half the OD; the SI values printed in
-    the source agree with them within ``PRINTED_SI_REL_TOL``.
+    Report rows (no ``kind``): the SI values equal the imperial primary
+    values times the exact unit definitions; the wall is less than half the
+    OD; the SI values printed in the source agree with them within
+    ``PRINTED_SI_REL_TOL``. Paper rows (``kind`` ``si_paper_design_basis``)
+    hold SI values as printed and a nominal size, not an OD: the wall in m
+    equals the printed wall in mm times 0.001.
     """
+    if row.get("kind") == "si_paper_design_basis":
+        if not math.isclose(row["wall_thickness_m"], row["wall_thickness_mm"] * 1e-3,
+                            rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
+            raise CatalogueValidationError("wall_thickness_m must equal wall_thickness_mm x 0.001")
+        return
     pairs = (
         ("od_m", "od_in", INCH_M, "inch"),
         ("wall_thickness_m", "wall_thickness_in", INCH_M, "inch"),
@@ -445,6 +501,17 @@ def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
                 raise CatalogueValidationError(f"{si} must equal {imperial} times the {unit}")
     else:  # the schema admits no other kind
         raise CatalogueValidationError("unknown touchdown-soil row kind")
+
+
+def _check_scr_field_installation(row: dict[str, Any]) -> None:
+    """Checks for a named-field SCR installation row (#7289).
+
+    The water depth in metres equals the report's primary value in feet times
+    the exact foot (``FOOT_M``).
+    """
+    if not math.isclose(row["water_depth_m"], row["water_depth_ft"] * FOOT_M,
+                        rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
+        raise CatalogueValidationError("water_depth_m must equal water_depth_ft times the foot")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:
@@ -623,6 +690,125 @@ def load_on_bottom_stability(
     return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
 
 
+def load_seabed_roughness(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the seabed roughness catalogue, DNV-RP-F109 Table 3-1 (#7297).
+
+    Rows run from the finest to the coarsest seabed; grain size d50 and
+    roughness z0 must both increase strictly from row to row, as in the table.
+    """
+    rows = load_database("seabed_roughness", directory, allow_synthetic=allow_synthetic)
+    for key in ("grain_size_d50_mm", "roughness_z0_m"):
+        values = [row[key] for row in rows]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"{key} must increase from row to row")
+    seabeds = [row["seabed"] for row in rows]
+    if len(set(seabeds)) != len(seabeds):
+        raise CatalogueValidationError("duplicate seabed class")
+    return rows
+
+
+def load_f110_friction_bounds(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load DNV-RP-F110 (2007) Table 4-1 friction bound pairs (#7299).
+
+    Each row is one axial and lateral bound pair (LB, BE or UB) to analyse for
+    a design scenario of a pipeline left exposed on the seabed. A scenario may
+    not list the same pair twice.
+    """
+    rows = load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
+    keys = [(row["design_scenario"], row["axial_bound"], row["lateral_bound"]) for row in rows]
+    if len(set(keys)) != len(keys):
+        raise CatalogueValidationError("duplicate design scenario bound pair")
+    return rows
+
+
+def load_seawater_properties(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the standard seawater catalogue, ITTC 7.5-02-01-03 (2011) Table 3 (#7314).
+
+    Rows run from the coldest to the warmest temperature at one salinity;
+    temperature must increase strictly, and density, dynamic and kinematic
+    viscosity must fall from row to row, as in the table (1 to 30 degC).
+    """
+    rows = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
+    temperatures = [row["temperature_c"] for row in rows]
+    if any(b <= a for a, b in zip(temperatures, temperatures[1:])):
+        raise CatalogueValidationError("temperature_c must increase from row to row")
+    for key in ("density_kg_m3", "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s"):
+        values = [row[key] for row in rows]
+        if any(b >= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"{key} must fall as temperature rises")
+    if len({row["absolute_salinity_g_kg"] for row in rows}) != 1:
+        raise CatalogueValidationError("Table 3 rows share one absolute salinity")
+    return rows
+
+
+def load_marine_growth(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the marine growth catalogue, DNV-RP-C205 (2010) Sec. 6.7.4.2 (#7314).
+
+    Within each latitude band the elevation zones must be contiguous from the
+    top down, the last reaching the seabed (``bottom_elevation_m`` null), and
+    each lower zone must be thinner than the one above it, as in the clause.
+    """
+    rows = load_database("marine_growth", directory, allow_synthetic=allow_synthetic)
+    bands: dict[tuple[float, float], list[dict[str, Any]]] = {}
+    for row in rows:
+        bands.setdefault((row["latitude_min_deg"], row["latitude_max_deg"]), []).append(row)
+    edges = sorted(bands)
+    if any(b[0] < a[1] for a, b in zip(edges, edges[1:])):
+        raise CatalogueValidationError("latitude bands must not overlap")
+    for zones in bands.values():
+        if zones[-1]["bottom_elevation_m"] is not None:
+            raise CatalogueValidationError("the deepest zone must reach the seabed")
+        for upper, lower in zip(zones, zones[1:]):
+            if lower["top_elevation_m"] != upper["bottom_elevation_m"]:
+                raise CatalogueValidationError("elevation zones must be contiguous")
+            if not lower["thickness_mm"] < upper["thickness_mm"]:
+                raise CatalogueValidationError("a lower zone must be thinner than the one above")
+    return rows
+
+
+def load_f109_peak_load_coefficients(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> dict[str, dict[str, Any]]:
+    """Load DNV-RP-F109 (2010) Tables 3-9 (C_Y*) and 3-10 (C_Z*) (#7297).
+
+    Returns one grid per coefficient: ``{"C_Y": {"table", "citation", "k_star",
+    "m_star", "values"}, "C_Z": {...}}``, where ``values[i][j]`` belongs to
+    ``m_star[i]`` and ``k_star[j]``. Each table must hold every M* row of the
+    standard once, in order. The first K* column is K* = 2.5 in Table 3-9 and
+    K* <= 2.5 in Table 3-10; the last column is K* >= 140 in both.
+    """
+    rows = load_database(
+        "f109_peak_load_coefficients", directory, allow_synthetic=allow_synthetic
+    )
+    k_star = json.loads((Path(directory) / "data.json").read_text(encoding="utf-8"))[
+        "k_star_columns"
+    ]
+    tables: dict[str, dict[str, Any]] = {}
+    for coefficient, table in F109_PEAK_COEFFICIENT_TABLES.items():
+        own = [row for row in rows if row["coefficient"] == coefficient]
+        m_star = [row["m_star"] for row in own]
+        if m_star != list(F109_PEAK_COEFFICIENT_M_ROWS):
+            raise CatalogueValidationError(
+                f"{table} must hold the M* rows {list(F109_PEAK_COEFFICIENT_M_ROWS)} once, in order"
+            )
+        tables[coefficient] = {
+            "table": table,
+            "citation": own[0]["citation"],
+            "k_star": list(k_star),
+            "m_star": m_star,
+            "values": [list(row["values"]) for row in own],
+        }
+    return tables
+
+
 def load_riser_buoyancy(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -670,9 +856,11 @@ def load_scr_design_bases(
 ) -> list[dict[str, Any]]:
     """Load published SCR case-study design bases from a catalogue directory (#7289).
 
-    Each row holds the host, region, riser type, service, water depth, OD and
-    wall of one published case study, imperial primary values with their SI
-    equivalents, and the SI values as the source printed them;
+    Each report row holds the host, region, riser type, service, water depth,
+    OD and wall of one published case study, imperial primary values with
+    their SI equivalents, and the SI values as the source printed them. Each
+    paper row (``kind`` ``si_paper_design_basis``) holds SI values as printed,
+    a nominal size and no OD;
     ``_check_scr_design_basis`` gives the checks applied. The rows are not
     full model inputs: :func:`digitalmodel.data_systems.scr_cases.cited_design_basis_ranges`
     reads cited parametric ranges from them.
@@ -693,6 +881,20 @@ def load_scr_touchdown_soil(
     evaluates the backbone bearing factor from them.
     """
     return load_database("scr_touchdown_soil", directory, allow_synthetic=allow_synthetic)
+
+
+def load_scr_field_installations(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load named-field SCR installations from a catalogue directory (#7289).
+
+    Each row holds the field, host type, protraction-area block, water depth
+    (feet as reported, with metres), riser type and the size, count, fluid,
+    top termination and first-installed year where the source states them,
+    else ``null`` with a ``gaps`` entry. The rows are not model inputs: the
+    source gives no wall thickness, hang-off angle or line length.
+    """
+    return load_database("scr_field_installations", directory, allow_synthetic=allow_synthetic)
 
 
 def load_scr_configurations(

@@ -38,6 +38,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE
 from digitalmodel.geotechnical.pile_load_transfer import case_load_transfer, mobilised
 
@@ -45,6 +46,7 @@ METHOD = ("Load-transfer marching from the tip over t-z and Q-z springs; "
           "springs by API RP 2GEO (2011) Sec. 8.4")
 _MAX_ITERATIONS = 200
 _TOLERANCE_M = 1e-14
+_LOAD_MATCH_REL = 1e-9
 
 
 def _positive(name: str, value: Any) -> float:
@@ -155,8 +157,22 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
     is bisected until the head load matches. A load above the highest traced
     head load returns status ``not established``: the load-displacement
     curve does not reach it in the traced range.
+
+    The answer is ``established`` only when the head load reached matches the
+    target to a relative 1e-9 (``math.isclose``). Otherwise it is ``not
+    established`` with ``reached_head_load_kn``. The bisection stops on a
+    relative bracket width (1e-13 of the upper tip displacement) with no
+    absolute floor, so a small head load on a compressible pile (large lam L,
+    lam = sqrt(k p / EA), k the initial t-z slope), where the upper shaft
+    carries the load with the tip almost at rest (1e-17 m in the #8324 case),
+    is still resolved. The 1e-9 check is a guard for the most compressible
+    piles, where the tip displacement needed is below what 200 halvings of
+    the bracket reach (about 1e-125 m at lam = 2 /m over 150 m).
+
+    ``head_load_kn`` must be a finite positive real scalar (Python or NumPy);
+    booleans, NaN, None, text, complex and time values are refused.
     """
-    target = _positive("head_load_kn", head_load_kn)
+    target = validate.positive("head_load_kn", head_load_kn)
     model = result["model"]
     free = model.get("free_length_m", 0.0)
     points = result["points"]
@@ -180,10 +196,17 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
             low = mid
         else:
             high = mid
-        if high - low <= 1e-15 + 1e-13 * high:
+        if high - low <= 1e-13 * high:
             break
     answer = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], high,
                     free)
+    reached = answer["head_load_kn"]
+    if not math.isclose(reached, target, rel_tol=_LOAD_MATCH_REL):
+        return {"status": "not established", "head_load_kn": target,
+                "head_displacement_m": None, "reached_head_load_kn": reached,
+                "reason": (f"the march from the tip reaches {reached:.1f} kN, not the "
+                           f"target; the pile is too compressible for this load "
+                           f"(check the element length against lam = sqrt(k p / EA))")}
     answer["status"] = "established"
     return answer
 

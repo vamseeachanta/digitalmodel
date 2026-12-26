@@ -23,7 +23,7 @@
         "citation_id": {"type": "string", "minLength": 1},
         "locator": {"type": "string", "minLength": 1},
         "series_file": {"type": "string", "minLength": 1},
-        "height_m": {"type": "number", "exclusiveMinimum": 0},
+        "height_m": {"type": ["number", "null"], "exclusiveMinimum": 0},
         "height_status": {"type": "string", "minLength": 1},
         "averaging": {"type": "string", "minLength": 1},
         "speed_resolution_m_s": {"type": "number", "exclusiveMinimum": 0},
@@ -109,6 +109,7 @@
             }
           },
           "basis": {"type": "string", "minLength": 1},
+          "basis_status": {"type": "string", "pattern": "^(cited|assumed: .+)$"},
           "citation_id": {"type": "string", "minLength": 1},
           "locator": {"type": "string", "minLength": 1},
           "applicability": {

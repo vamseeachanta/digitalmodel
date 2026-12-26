@@ -1,0 +1,1 @@
+- `structural.stress.plane_stress.plane_stress_state`: stresses on a turned element, in-plane principal stresses and direction, in-plane and overall largest shear, von Mises and Tresca equivalent stress and optional utilisation for a plane stress state; engine of the Deckhand tool `plane_stress_state` (aceengineer-website#649).

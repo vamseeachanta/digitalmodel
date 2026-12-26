@@ -263,3 +263,43 @@ functions:
     output: rt_n
     expected: 1792190.5516663478
     source: website parity, H82 p. 170 numerical example at 25 kn (printed RT 1793.26 kN; this value is -0.06 %), aceengineer-website#573 tests/parity/mcp-parity/hull_resistance_holtrop.json first case, by_speed[2].rt_n; tests/naval_architecture/test_hull_resistance_holtrop_7715.py::test_published_example_at_25_knots
+
+  - path: digitalmodel.weather_window.persistence.hs_persistence
+    tool: hs_persistence
+    tool_file: mcp-server/tools/hs-persistence.js
+    parameters: [k, lam, h_t, x]
+    output: tau_calm_mean_days
+    expected: 4.4649173791022045
+    source: issue golden case 1 (digitalmodel#7835), k = 1.8, lam = 2.0 m, h_t = 2.5 m gives P = 0.77559454 and tau_l = P/(1 - P) A (-ln(1 - P))^(-beta) / 24 = 4.46491738 days with C = 0.80960888, A = 38.8982813 h, beta = 0.564711 (Kuwashima and Hogben 1986 form, constants not established against the paper; tests/weather_window/test_persistence.py::test_hs_persistence_screen_case1; aceengineer-website#599)
+
+  - path: digitalmodel.thermal.cooling_redundancy.cooling_redundancy_screen
+    tool: cooling_redundancy_screen
+    tool_file: mcp-server/tools/cooling-redundancy-screen.js
+    parameters: [it_load_kw, subsystems, header, header_mtbf_h, header_mttr_h]
+    output: availability
+    expected: 0.999702
+    source: hand, 2-out-of-3 chillers of 500 kW on a 1000 kW load, MTBF 990 h and MTTR 10 h give A = 990/1000 = 0.99 and A_s = 3 A^2 - 2 A^3 = 0.999702 (Rausand, System Reliability Theory, Chapter 4 slides, NTNU RAMS Group v0.1, slide 12 k-out-of-n binomial); header MTBF not given, so the header is left out of the product (aceengineer-website#608 tool test, digitalmodel#8044)
+
+  - path: digitalmodel.thermal.fire_water_demand_screen.fire_water_demand_screen
+    tool: fire_water_demand_screen
+    tool_file: mcp-server/tools/fire-water-demand-screen.js
+    parameters: [hazard_class, criteria, system_type, design_area_ft2, ceiling_height_ft, supervised_monitored, hose_from_tank, overage_factor, sprinkler_flow_gpm, sprinkler_k, sprinkler_coverage_ft2, path]
+    output: base_of_riser_pressure_psi
+    expected: 25.864775072922022
+    source: website parity, fire_water_demand_screen "Ordinary Hazard Group 1 with a K 5.6 remote sprinkler and a 4 in feed path, 20 ft rise" (aceengineer-website#609); by hand, q = 0.15 x 130 = 19.5 gpm, p_end = (19.5/5.6)^2 = 12.1253 psi, Q = 0.15 x 1500 = 225 gpm, f = 4.52 x 225^1.85/(120^1.85 x 4.026^4.87) = 0.0163853 psi/ft over 250 + 60 ft = 5.0795 psi, elevation 0.433 x 20 = 8.66 psi, total 25.8648 psi
+
+  - path: digitalmodel.power.datacenter.critical_power_capacity.critical_power_capacity_screen
+    tool: critical_power_capacity_screen
+    tool_file: mcp-server/tools/critical-power-capacity-screen.js
+    parameters: [design_it_load_kw, topology, path_ratings_kw, derating_factors, maintenance_mode]
+    output: usable_kw
+    expected: 1900.0
+    source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
+
+  - path: digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients.box_hydro_coefficients
+    tool: box_hydro_coefficients
+    tool_file: mcp-server/tools/box-hydro-coefficients.js
+    parameters: [weight_air_te, weight_water_te, length_m, width_m, height_m, perforation_pct, xg_m, yg_m, zg_m, rotation_branch_ratio]
+    output: z
+    expected: 65.06172035169753
+    source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)

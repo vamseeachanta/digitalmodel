@@ -7,7 +7,7 @@
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.8) and the allowable span by
+:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -22,8 +22,8 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
-region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k.
+region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
+classes low, normal and high (gamma_k by class; gamma_s and gamma_on for all).
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -57,6 +57,7 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
@@ -109,24 +110,29 @@ def factors_from_catalogue(
     if missing:
         raise ValueError(
             f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
-            "in data/free_span (the catalogue holds safety class normal only)"
+            "in data/free_span (the catalogue holds safety classes low, normal and high)"
         )
     return result
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
+    """Return a non-empty 1-D sequence of finite reals as floats.
+
+    Accepted domain: Python or NumPy real numbers (NumPy integer and float
+    types included), each greater than zero when ``positive`` and at least
+    zero otherwise. ``digitalmodel.common.validate`` refuses booleans,
+    masked entries, NaN, infinities, None, time values, complex values and
+    text; a scalar where a sequence is due, and an empty sequence, are
+    refused here.
+    """
+    numbers = validate.non_negative_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    if numbers.size == 0:
         raise ValueError(f"{name} must not be empty")
-    out = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (positive and value == 0):
-            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
-        out.append(float(value))
-    return out
+    if positive:
+        return [validate.positive(name, value) for value in numbers]
+    return [validate.non_negative(name, value) for value in numbers]
 
 
 _COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
@@ -200,13 +206,14 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    _numbers("densities", [steel_density_kgm3, content_density_kgm3, water_density_kgm3],
-             positive=True)
+    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # is a valid case, as in the engine; steel and water must be positive.
+    steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
+    content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
+    water_density_kgm3 = validate.positive("water_density_kgm3", water_density_kgm3)
     if water_depth_m is not None:
-        _numbers("water_depth_m", [water_depth_m], positive=True)
-    if isinstance(effective_axial_force_n, bool) or not isinstance(
-            effective_axial_force_n, (int, float)) or not math.isfinite(effective_axial_force_n):
-        raise ValueError("effective_axial_force_n must be a finite number")
+        water_depth_m = validate.positive("water_depth_m", water_depth_m)
+    effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
     factors = factors_from_catalogue(safety_class, catalogue)
     states = _sea_states(sea_states, water_depth_m)
@@ -246,7 +253,8 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in FACTORS}},
-            "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
+            "method": f"{STANDARD} Sec. 2.3 screening, "
+                      "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
     return cases
 
@@ -283,10 +291,11 @@ def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "probability" in state:
         value = state["probability"]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
-            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
-        out["probability"] = float(value)
+        try:
+            out["probability"] = validate.in_range(
+                f"sea_states[{index}] probability", value, 0.0, 1.0)
+        except TypeError as exc:
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]") from exc
     if "hours" in state:
         value = state["hours"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:

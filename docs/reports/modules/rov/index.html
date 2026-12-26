@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROV intervention module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>ROV intervention module report</h1>
+<p>Launch-and-recovery sea-state screens, interface and tool selection, and serial campaign planning; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic Hs of 1.8 m against a caller limit of 2.5 m with alpha = 0.8, the operational limit is 2.00 m, the utilisation 0.900 and the margin 0.20 m; the launch is operable on this screen [H, S]. Over a six-cell synthetic scatter the operability is 80.0 % (4 of 6 cells). The torque interface passes kind, class, envelope, approach and reach at a reach demand of 1.500 m against 1.8 m; tool T-B is the only tool meeting 2000 N m and 10 turns. A three-task campaign on twelve 3 h samples completes in 21.0 h with a waiting fraction of 0.2857 [H, S]. Every value equals the hand result of section 5 [T].</p>
+<p>The code review found three defects, now fixed: an infinite Hs limit made every finite sea state operable (F1); a NaN or infinite scatter weight gave a NaN percentage (F2); the scatter counted a cell at the limit by a different tie rule from the single check (F3). Three findings are open in section 8. All limits, ratings and alpha factors are caller inputs; the package holds no standard value and makes no compliance check.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, a synthetic launch-and-recovery, scatter, interface, tool-selection and campaign-planning example worked by hand, and an alpha sweep. seastate_operability accepted an infinite Hs limit and reported every finite sea state operable; it now refuses non-finite inputs. scatter_operability returned a NaN percentage for a NaN or infinite weight and now refuses it, and it counts a cell at the limit with the same 1e-9 relative tie rule as the single-sea-state check.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/rov</code> screens whether a work-class ROV dive can start on significant wave height at the launch-and-recovery system, whether a tool fits an interface and reaches it, which caller-supplied tools meet a duty, and when serial tasks fit weather windows [S]. This report covers every public name in the package <code>__all__</code>. The module-level <code>rao_based_operability</code> path, which reuses <code>motion_forecast</code>, is not in <code>__all__</code> and is NOT_EVALUATED here.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. None is a vessel, LARS, tool or interface rating, and no value is taken from API 17H, IMCA guidance or DNV-ST-N001.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Sea state Hs; Hs limit; alpha</td><td>1.8; 2.5; 0.8</td><td>m; m; -</td><td>[H]</td></tr>
+<tr><td>Scatter cells</td><td>six cells, Table 4</td><td>m; -</td><td>[H]; weights sum to 1.00</td></tr>
+<tr><td>Target location from manipulator base</td><td>(1.2, 0.9, 0.0)</td><td>m</td><td>[H]</td></tr>
+<tr><td>Manipulator reach</td><td>1.8</td><td>m</td><td>[H]</td></tr>
+<tr><td>Tool box; target box</td><td>0.30 × 0.30 × 0.40; 0.35 × 0.35 × 0.50</td><td>m</td><td>[H]</td></tr>
+<tr><td>Required approach; approach clearance</td><td>0.6; 0.8</td><td>m</td><td>[H]</td></tr>
+<tr><td>Duty torque; turns</td><td>2000; 10</td><td>N m; -</td><td>[H]</td></tr>
+<tr><td>Campaign Hs samples; step; limit</td><td>twelve samples, Table 7; 3; 2.0</td><td>m; h; m</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Single sea state: operable when Hs is within alpha × Hs<sub>limit</sub>; utilisation = Hs / (alpha Hs<sub>limit</sub>), margin = alpha Hs<sub>limit</sub> − Hs. Scatter: operability = 100 × Σ p<sub>i</sub>(operable) / Σ p<sub>i</sub>. Both use <code>common.limits.within_limit</code>, which treats equality to 1e-9 relative as within [S]. Interface: kinds and class labels must match, each tool box dimension must fit the target box, the approach clearance must cover the required approach, and the target distance from the manipulator base must be within the spherical reach. Tool selection keeps tools whose every stated rating meets the duty; an unknown rating fails a stated requirement. Planning orders tasks by dependency and starts each at the first run of operable samples as long as its window, after the previous task ends [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>OperabilityResult</code></td><td>-</td><td>Scatter result: operability [%], Hs operational limit [m], operable and total cell counts. [S]</td></tr><tr><td><code>SeaStateResult</code></td><td>-</td><td>Single sea state: Hs and its operational limit [m], utilisation [-], margin [m], operable. [S]</td></tr><tr><td><code>scatter_operability</code></td><td>Cells of Hs [m] and weight [-]; Hs limit [m]; alpha [-].</td><td>Weighted share of cells with Hs within alpha x limit. [S]</td></tr><tr><td><code>seastate_operability</code></td><td>Hs [m]; Hs limit [m]; alpha [-].</td><td>SeaStateResult against alpha x limit. [S]</td></tr><tr><td><code>InterfaceKind</code></td><td>-</td><td>Interface family labels; no geometry or capacity. [S]</td></tr><tr><td><code>InterfaceSpec</code></td><td>Kind, class label, box [m], approach clearance [m], location from the manipulator base [m].</td><td>Available interface record. [S]</td></tr><tr><td><code>InterfaceResult</code></td><td>-</td><td>Compatible flag and the failed categories. [S]</td></tr><tr><td><code>ToolInterface</code></td><td>Kind, class label, box [m], required approach [m].</td><td>Interface demand of a tool. [S]</td></tr><tr><td><code>check_interface</code></td><td>Tool interface; target interface; spherical reach [m].</td><td>Kind, class, envelope, approach and reach screen. [S]</td></tr><tr><td><code>TaskDuty</code></td><td>Kind; optional torque [N m], turns, flow [m³/s], pressure [Pa], line pull [N].</td><td>Required capacities. [S]</td></tr><tr><td><code>ToolKind</code></td><td>-</td><td>Tool function labels. [S]</td></tr><tr><td><code>ToolSpec</code></td><td>Name, kind, interface and caller ratings in SI units.</td><td>Tool record; None means unknown. [S]</td></tr><tr><td><code>find_tools</code></td><td>Tools; duty.</td><td>Tools meeting every stated capacity, in input order. [S]</td></tr><tr><td><code>InterventionPlan</code></td><td>-</td><td>Schedule, unscheduled tasks with reasons, campaign duration [h] and waiting fraction [-]. [S]</td></tr><tr><td><code>InterventionTask</code></td><td>Labels; duration and weather-window sample counts; dependencies.</td><td>Task record; from_operation_periods adds planned and contingency counts. [S]</td></tr><tr><td><code>ScheduledTask</code></td><td>-</td><td>Task start and end [h] from the forecast origin. [S]</td></tr><tr><td><code>plan_intervention</code></td><td>Tasks; Hs samples [m]; Hs limit [m]; step [h]; alpha [-].</td><td>Serial earliest-window schedule. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p><b>Single sea state.</b> alpha Hs<sub>limit</sub> = 0.8 × 2.5 = 2.0 m. Utilisation 1.8 / 2.0 = 0.900; margin 2.0 − 1.8 = 0.2 m; operable [H].</p>
+<p><b>Scatter.</b> Cells at 0.5, 1.0, 1.5 and 2.0 m are within 2.0 m; their weights sum to 0.10 + 0.25 + 0.25 + 0.20 = 0.80 of 1.00, so the operability is 80.0 % with 4 of 6 cells [H].</p>
+<p><b>Interface.</b> Reach demand √(1.2² + 0.9² + 0²) = √2.25 = 1.500 m within 1.8 m. Boxes 0.30 ≤ 0.35, 0.30 ≤ 0.35, 0.40 ≤ 0.50; approach 0.6 ≤ 0.8 m; kind torque and class label 4 match: compatible. A target box 0.25 m wide fails "envelope"; a reach of 1.4 m fails "reach" [H].</p>
+<p><b>Tools.</b> T-A: 1500 &lt; 2000 N m, rejected. T-B: 2700 ≥ 2000 N m and 10 ≥ 10 turns, selected. T-C: 4000 N m but turns unknown, rejected because a stated requirement needs a stated rating [H].</p>
+<p><b>Campaign.</b> Samples within 2.0 m (Table 7) are indices 1, 2, 4, 5, 6, 7, 9, 10 and 11. Survey needs a 2-sample window from index 0: first run 1-2, so 3 to 9 h. Valve needs 3 samples from index 3: 4-6, so 12 to 18 h (duration 2). Hot-stab needs 2 samples from index 6: 6-7, so 18 to 21 h. Duration 7 × 3 = 21 h; working 5 samples; waiting (7 − 5) / 7 = 0.2857 [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_rov_module_report.py</code> asserts each value of section 5 from the arithmetic written out there, checks the alpha sweep cell by cell, rebuilds the report byte for byte and checks the manifest digests. <code>tests/subsea/rov/test_review_7988.py</code> pins the three fixes; the other files in <code>tests/subsea/rov/</code> hold the existing checks [T]. The comparator is independent hand arithmetic; no measured or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Hs [m]</th><th>Weight [-]</th><th>Within 2.0 m</th></tr></thead><tbody><tr><td>0.5</td><td>0.10</td><td>yes</td></tr><tr><td>1.0</td><td>0.25</td><td>yes</td></tr><tr><td>1.5</td><td>0.25</td><td>yes</td></tr><tr><td>2.0</td><td>0.20</td><td>yes</td></tr><tr><td>2.5</td><td>0.12</td><td>no</td></tr><tr><td>3.0</td><td>0.08</td><td>no</td></tr></tbody></table>
+<p class="caption">Table 4. Synthetic scatter cells and the alpha = 0.8 screen.</p>
+<table><thead><tr><th>alpha [-]</th><th>Operational limit [m]</th><th>Cells operable</th><th>Operability [%]</th></tr></thead><tbody><tr><td>0.6</td><td>1.50</td><td>3 of 6</td><td>60.0</td></tr><tr><td>0.7</td><td>1.75</td><td>3 of 6</td><td>60.0</td></tr><tr><td>0.8</td><td>2.00</td><td>4 of 6</td><td>80.0</td></tr><tr><td>0.9</td><td>2.25</td><td>4 of 6</td><td>80.0</td></tr><tr><td>1.0</td><td>2.50</td><td>5 of 6</td><td>92.0</td></tr></tbody></table>
+<p class="caption">Table 5. Alpha sweep over the synthetic scatter, Hs limit 2.5 m.</p>
+<figure><svg viewBox="0 0 640 215" role="img" aria-label="Scatter operability against alpha"><line x1="70" y1="180" x2="570" y2="180" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="180" stroke="currentColor"/><polyline points="70.0,90.0 195.0,90.0 320.0,60.0 445.0,60.0 570.0,42.0" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="70.0" cy="90.0" r="4" fill="currentColor"/><circle cx="195.0" cy="90.0" r="4" fill="currentColor"/><circle cx="320.0" cy="60.0" r="4" fill="currentColor"/><circle cx="445.0" cy="60.0" r="4" fill="currentColor"/><circle cx="570.0" cy="42.0" r="4" fill="currentColor"/><text x="60" y="184" text-anchor="end">0 %</text><text x="60" y="34" text-anchor="end">100 %</text><text x="70" y="200">alpha = 0.6</text><text x="520" y="200">1.0</text></svg><figcaption>Figure 1. Scatter operability against alpha from the public API [S].</figcaption></figure>
+<table><thead><tr><th>Tool</th><th>Torque [N m]</th><th>Turns</th><th>Duty 2000 N m, 10 turns</th></tr></thead><tbody><tr><td>T-A</td><td>1500</td><td>20</td><td>not selected</td></tr><tr><td>T-B</td><td>2700</td><td>10</td><td>selected</td></tr><tr><td>T-C</td><td>4000</td><td>unknown</td><td>not selected</td></tr></tbody></table>
+<p class="caption">Table 6. Synthetic tools and the selection by <code>find_tools</code>.</p>
+<table><thead><tr><th>Sample</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th></tr></thead><tbody><tr><td>Hs [m]</td><td>2.4</td><td>1.6</td><td>1.8</td><td>2.2</td><td>1.2</td><td>1.4</td><td>1.9</td><td>1.7</td><td>2.6</td><td>1.1</td><td>1.0</td><td>1.3</td></tr><tr><td>Within 2.0 m</td><td>-</td><td>ok</td><td>ok</td><td>-</td><td>ok</td><td>ok</td><td>ok</td><td>ok</td><td>-</td><td>ok</td><td>ok</td><td>ok</td></tr></tbody></table>
+<p class="caption">Table 7. Campaign Hs samples, 3 h each from the forecast origin.</p>
+<table><thead><tr><th>Task</th><th>Start [h]</th><th>End [h]</th></tr></thead><tbody><tr><td>survey</td><td>3.0</td><td>9.0</td></tr><tr><td>valve</td><td>12.0</td><td>18.0</td></tr><tr><td>hot-stab</td><td>18.0</td><td>21.0</td></tr></tbody></table>
+<p class="caption">Table 8. Schedule from <code>plan_intervention</code>; campaign 21.0 h, waiting fraction 0.2857.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>seastate_operability(1.0, inf)</code> returned operable with utilisation 0 and margin inf; NaN inputs returned NaN results. Non-finite Hs, limit and alpha now raise ValueError. <code>plan_intervention</code> already refused them [S, T].</li>
+<li><b>F2, fixed.</b> <code>scatter_operability</code> checked a weight only for sign; NaN or inf gave operability_pct = nan. It now raises ValueError [S, T].</li>
+<li><b>F3, fixed.</b> The scatter compared Hs ≤ limit exactly while the single check used <code>within_limit</code>; Hs = 2.000000000001 m against 2 m was operable alone and not counted in the scatter. Both now use <code>within_limit</code> [S, T].</li>
+<li><b>F4, open.</b> <code>rao_based_operability</code> is public in its module but not exported in <code>__all__</code>, and accepts an infinite or NaN velocity limit, the pattern F1 fixed; it is not covered by this report [S].</li>
+<li><b>F5, open.</b> <code>find_tools</code> calls <code>name.strip()</code> without a type check; a non-string name raises AttributeError rather than ValueError [S].</li>
+<li><b>F6, open.</b> The module docstrings name API 17H, IMCA R 004 / R 015 and DNV-ST-N001 as the framework; their editions and clauses are marked unverified in the source, and no clause value is implemented [S].</li>
+<li>NOT_EVALUATED: LARS dynamics and snatch loads, splash-zone vessel motion, wave period and current limits, tether management, manipulator kinematics and collisions, tool ratings, forecast alpha qualification and any standard compliance.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F4 is recommended as an export decision plus the F1 input checks on the velocity path. F5 is a small input-validation change. Rated Hs limits, alpha factors and tool ratings belong in a caller's qualified source; this package should keep taking them as inputs.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, a synthetic launch-and-recovery, scatter, interface, tool-selection and campaign-planning example worked by hand, and an alpha sweep. seastate_operability accepted an infinite Hs limit and reported every finite sea state operable; it now refuses non-finite inputs. scatter_operability returned a NaN percentage for a NaN or infinite weight and now refuses it, and it counts a cell at the limit with the same 1e-9 relative tie rule as the single-sea-state check.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and <code>common/limits.py</code>; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/rov/__init__.py</code>; SHA-256: <code>c60a0408a66e4cffac180e4d902635a73e3f0dce459eb0e3105f2f8c82cd140d</code></li><li><code>src/digitalmodel/subsea/rov/interface_checks.py</code>; SHA-256: <code>1949536825d86a303ad2e9be1fac3096c592059c1ef23bce4ce3d741189af1f1</code></li><li><code>src/digitalmodel/subsea/rov/intervention_sequence.py</code>; SHA-256: <code>a119b200ed53655656b4ca730741beceae16f42da9f974d0b953c649a07b916c</code></li><li><code>src/digitalmodel/subsea/rov/seastate_limits.py</code>; SHA-256: <code>13a829bfad28b7d4a489506d48a36cf9e10553f710a6bb32b76a00888bbb749c</code></li><li><code>src/digitalmodel/subsea/rov/tool_library.py</code>; SHA-256: <code>02cb6fc9a480b76f9b37995908e123e1c05815318454cd3c6d4f67586dcca1bf</code></li><li><code>src/digitalmodel/common/limits.py</code>; SHA-256: <code>e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db</code></li><li><code>scripts/reports/build_rov_module_report.py</code>; SHA-256: <code>0ddcfe3748ddb6671c22219e2e21447eb2bb56a94e96fb065198de0c2954a4fd</code></li><li><code>tests/reporting/test_rov_module_report.py</code>; SHA-256: <code>ce1138048692819f0f80b356e5446ee111e0f05ccf509c186e3bb99a687b6cf6</code></li><li><code>tests/subsea/rov/test_review_7988.py</code>; SHA-256: <code>96016bdfcdaf913ff3b2ca8ba24f900e64622e8b9e1f0dab7b13c0eb17519956</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"alpha_sweep": [{"hs_oplim": 1.5, "n_operable": 3, "n_total": 6, "operability_pct": 60.0}, {"hs_oplim": 1.75, "n_operable": 3, "n_total": 6, "operability_pct": 60.0}, {"hs_oplim": 2.0, "n_operable": 4, "n_total": 6, "operability_pct": 80.0}, {"hs_oplim": 2.25, "n_operable": 4, "n_total": 6, "operability_pct": 80.0}, {"hs_oplim": 2.5, "n_operable": 5, "n_total": 6, "operability_pct": 92.0}], "inputs": {"alpha": 0.8, "approach_clearance_m": 0.8, "duty_torque_nm": 2000.0, "duty_turns": 10.0, "hs_limit_m": 2.5, "hs_m": 1.8, "plan_hs_limit_m": 2.0, "plan_hs_m": [2.4, 1.6, 1.8, 2.2, 1.2, 1.4, 1.9, 1.7, 2.6, 1.1, 1.0, 1.3], "plan_step_h": 3.0, "plan_tasks": [{"deps": [], "duration": 2, "id": "survey", "window": 2}, {"deps": ["survey"], "duration": 2, "id": "valve", "window": 3}, {"deps": ["valve"], "duration": 1, "id": "hot-stab", "window": 2}], "reach_m": 1.8, "required_approach_m": 0.6, "scatter": [{"hs": 0.5, "probability": 0.1}, {"hs": 1.0, "probability": 0.25}, {"hs": 1.5, "probability": 0.25}, {"hs": 2.0, "probability": 0.2}, {"hs": 2.5, "probability": 0.12}, {"hs": 3.0, "probability": 0.08}], "sweep_alpha": [0.6, 0.7, 0.8, 0.9, 1.0], "target_box_m": [0.35, 0.35, 0.5], "target_location_m": [1.2, 0.9, 0.0], "tool_box_m": [0.3, 0.3, 0.4], "tools": [{"name": "T-A", "torque_nm": 1500.0, "turns": 20.0}, {"name": "T-B", "torque_nm": 2700.0, "turns": 10.0}, {"name": "T-C", "torque_nm": 4000.0, "turns": null}]}, "interface": {"compatible": true, "reasons": []}, "interface_narrow": {"compatible": false, "reasons": ["envelope"]}, "interface_short_reach": {"compatible": false, "reasons": ["reach"]}, "plan": {"campaign_duration_hours": 21.0, "complete": true, "schedule": [{"end_hours": 9.0, "start_hours": 3.0, "task_id": "survey"}, {"end_hours": 18.0, "start_hours": 12.0, "task_id": "valve"}, {"end_hours": 21.0, "start_hours": 18.0, "task_id": "hot-stab"}], "unscheduled": [], "waiting_on_weather_fraction": 0.2857142857142857}, "scatter": {"hs_oplim": 2.0, "n_operable": 4, "n_total": 6, "operability_pct": 80.0}, "seastate": {"hs": 1.8, "hs_oplim": 2.0, "margin": 0.19999999999999996, "operable": true, "utilisation": 0.9}, "tools_found": ["T-B"]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, a synthetic launch-and-recovery, scatter, interface, tool-selection and campaign-planning example worked by hand, and an alpha sweep. seastate_operability accepted an infinite Hs limit and reported every finite sea state operable; it now refuses non-finite inputs. scatter_operability returned a NaN percentage for a NaN or infinite weight and now refuses it, and it counts a cell at the limit with the same 1e-9 relative tie rule as the single-sea-state check.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
