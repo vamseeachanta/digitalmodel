@@ -141,6 +141,7 @@ paths = [
     "tests/floating_wind/test_mit_nrel_tlp_generator_data_7307.py",
     "tests/floating_wind/test_oc3_orcaflex_spec_7307.py",
     "tests/floating_wind/test_iti_barge_orcaflex_spec_7307.py",
+    "tests/floating_wind/test_mit_nrel_tlp_orcaflex_spec_7307.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_qualification_inputs_7105.py",
     "tests/floating_wind/test_fowt_static_checks_inputs_7105.py",
