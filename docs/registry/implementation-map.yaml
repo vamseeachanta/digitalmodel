@@ -20733,27 +20733,15 @@ families:
     module: tests
     file_sha256: eff8ccbf0ac0b94a71c19bb1bd2356185aa8def3fc50bd9d1624cd1feff24a4c
     body_sha256: 09d266cb1d30a312e3a5298387abdf296a981bb62feda0a2fc4f6b65ee7eec60
-  - path: &acd52fa979c tests/signal_processing/signal_analysis/test_rainflow_timeseries1.py
-    symbol: &a912058ba32 run_rainflow_for_timeseries
-    line: 19
-    kind: function
-    what: *a7503bcdb06
-    signals: *a811d300025
-    relation: test_helper
-    module: tests
-    file_sha256: 77937ab13a6ecca8633ac517e07fbb44997d84b5e2c043dce86a243cdd550398
-    body_sha256: f1b64475ef55d7f20dfcacd9f583101836738589a3f1f5cccb2f03430c06e7ef
-  - path: *acd52fa979c
+  - path: tests/signal_processing/signal_analysis/test_rainflow_timeseries1.py
     symbol: test_rainflow_for_timeseries
-    line: 74
+    line: 58
     kind: function
     what: *a7503bcdb06
     signals: *a811d300025
     relation: test_helper
     module: tests
     file_sha256: 77937ab13a6ecca8633ac517e07fbb44997d84b5e2c043dce86a243cdd550398
-    delegates_to:
-    - {path: *acd52fa979c, symbol: *a912058ba32}
     body_sha256: 3527bd7d0ede2d0385ac8c5ea5853d046e89d2141ca2dc81cc002314aa7fa76c
   - path: &ac15c4b08c4 tests/signal_processing/signal_analysis/validate_module.py
     symbol: main
@@ -27426,7 +27414,7 @@ families:
     what: Routes anchor-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 5d78ea81cb58539b41ef4d13029e445a30d7f1fefdba443cecf55d7abe7c444d
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: 1b71a8cb44843bba91351a52ded6c7c0f45b1bb5bd2074c2a5abfd843c4ad6c2
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27436,7 +27424,7 @@ families:
     what: Routes pile-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 5d78ea81cb58539b41ef4d13029e445a30d7f1fefdba443cecf55d7abe7c444d
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27446,7 +27434,7 @@ families:
     what: Routes foundation-capacity configuration to the mudmat calculator.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 5d78ea81cb58539b41ef4d13029e445a30d7f1fefdba443cecf55d7abe7c444d
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: b0a1864b4df1809a23f1e2b9c3ed7babc740f92ddb84f13a5e5227719c466a47
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27456,8 +27444,8 @@ families:
     what: Routes soil-layer configuration to liquefaction screening.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 5d78ea81cb58539b41ef4d13029e445a30d7f1fefdba443cecf55d7abe7c444d
-    body_sha256: 60079031f10d394116eebaa26f5953b8312483132bab33b6cca6e6fd64ea43b8
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: a7cdb4964fe9897a0a3b0131184f4fd3eea6b1b2ddb826395b870c0264dc71e2
     signals: []
   - path: src/digitalmodel/geotechnical/workflow.py
     symbol: GeotechnicalWorkflow.router
@@ -27578,7 +27566,7 @@ families:
     what: Routes configuration to pipeline and monopile scour calculators and records results.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 5d78ea81cb58539b41ef4d13029e445a30d7f1fefdba443cecf55d7abe7c444d
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
     signals: []
   identical_groups: []
@@ -53884,13 +53872,6 @@ rejected_candidates:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/riser_capability/build_bsr_worked_configurations.py
-  symbol: solve
-  line: 35
-  families:
-  - *ada1ca9f368
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/riser_capability/build_orcaflex_riser_provenance_evidence.py
   symbol: _MemoLoader.resolve
   line: 65
@@ -58710,13 +58691,6 @@ rejected_candidates:
 - path: scripts/reports/build_passing_ship_module_report.py
   symbol: calculate.forces
   line: 159
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/riser_capability/build_bsr_worked_configurations.py
-  symbol: solve.forces
-  line: 39
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

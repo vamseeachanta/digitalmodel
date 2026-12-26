@@ -329,3 +329,26 @@ def test_published_file_sizes_match_generated_summary():
     readme = (docs / "README.md").read_text(encoding="utf-8")
     for label in ("CSV", "Parquet"):
         assert f"{label} {sizes[label.lower()] / 1e6:.1f} MB" in readme
+
+
+def test_sources_text_agrees_with_table_4():
+    docs = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "ovality_collapse"
+    readme = (docs / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Sources of the values", 1)[1].split("Table 4:", 1)[0]
+    lead = " ".join(section.split("\n|", 1)[0].split())
+    rows = [line for line in section.splitlines() if line.startswith("|")]
+    dnv_rows = [r for r in rows if "DNV-OS-F101" in r]
+    assert dnv_rows and all(
+        any(w in r.rsplit("|", 2)[1] for w in ("confirmed", "checked")) for r in dnv_rows)
+    # The lead-in must agree with the DNV rows and name only sources it marks as unchecked.
+    assert "not established" not in lead
+    assert "DNV rows were checked against the rules.dnv.com PDFs" in lead
+    assert "(EPRG 2022, TU Delft 2016) were not checked" in lead
+    for note in ("access was blocked", "this review", "independent numerical review",
+                 "text layer", "not re-read"):
+        assert note not in readme
+    (bsee,) = [r for r in rows if "BSEE TAP 321" in r]
+    assert "Report 4 (Bea and Xu, 2000), Sec. 4.1.1, Eqs. 4-4 to 4-6, p. 23" in bsee
+    assert bsee.rstrip(" |").endswith("confirmed")
+    flat = " ".join(readme.split())
+    assert "g(delta) appears only in Eq. 4.23" in flat and "(Sec. 4.3.1, p. 48)" in flat

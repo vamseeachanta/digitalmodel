@@ -637,6 +637,72 @@ def _icp05_axial_capacity(fn):
     return result
 
 
+def _package_thermal_resistance_stack(fn):
+    # Issue #8060 tool example: 100 W die (0.5 mm, k 100) under a 0.05 mm TIM (k 5), 100 mm2, 0.5 K/W sink.
+    result = fn(
+        100.0,
+        [
+            {"name": "die", "thickness_mm": 0.5, "conductivity_w_mk": 100.0, "area_mm2": 100.0},
+            {"name": "TIM", "thickness_mm": 0.05, "conductivity_w_mk": 5.0, "area_mm2": 100.0},
+        ],
+        {"rth_k_w": 0.5},
+        25.0,
+        105.0,
+    )
+    # R = t / (k A): 0.05 + 0.10 K/W junction to case.
+    assert math.isclose(result["theta_jc_k_w"], 0.5e-3 / (100.0 * 100e-6) + 0.05e-3 / (5.0 * 100e-6),
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["junction_temp_c"], 25.0 + 100.0 * 0.65, rel_tol=REL_TOL)
+    assert math.isclose(result["margin_k"], 15.0, rel_tol=REL_TOL)
+    return result
+
+
+def _package_warpage_screen(fn):
+    # Issue #8060 tool example: two equal 0.5 mm layers, 100 GPa, CTE 3 and 17 ppm/K, heated 200 K.
+    result = fn([10.0, 10.0], [40.0, 30.0], [3.0, 17.0], [100.0, 100.0], [0.5, 0.5], 200.0)
+    assert math.isclose(result["cte_mismatch_strain"], 14e-6 * 200.0, rel_tol=REL_TOL)
+    radius = 1.0 / 4.2
+    sagitta_um = (radius - math.sqrt(radius**2 - 0.025**2)) * 1e6
+    assert math.isclose(result["warpage"]["substrate"]["warpage_um"], sagitta_um, rel_tol=REL_TOL)
+    return result
+
+
+def _fault_current_point_to_point(fn):
+    # Issue #8056 tool example (IAEI Magazine, July/August 2018): 1500 kVA, 5.75 %Z, 480 V on 13200 V at 6740 A.
+    result = fn(transformer_kva=1500.0, transformer_percent_z=5.75, secondary_volts_ll=480.0,
+                primary_volts_ll=13200.0, primary_short_circuit_a=6740.0)
+    fla = 1500e3 / (math.sqrt(3.0) * 480.0)
+    assert math.isclose(result.full_load_current_a, fla, rel_tol=REL_TOL)
+    assert math.isclose(result.fault_current_infinite_source_a, fla * 100.0 / 5.75, rel_tol=REL_TOL)
+    assert result.x_over_r is None
+    return result
+
+
+def _stiff_over_soft_clay_screen(fn):
+    # Issue #7713 tool example: 12 m spudcan, 3 m crust of 80 kPa over 15 kPa, 30000 kN preload.
+    result = fn(diameter_m=12.0, crust_thickness_m=3.0, su_crust_kpa=80.0, su_soft_kpa=15.0,
+                soft_bottom_m=24.0, crust_weight_kn_m3=7.0, soft_weight_kn_m3=6.0, preload_kn=30000.0)
+    area_m2 = math.pi * 12.0**2 / 4.0
+    # Cylindrical punching at the seabed: N su_soft + 3 su_crust t / D, N = 6.05 and 6.34.
+    assert math.isclose(result["peak_load_kn"], (6.05 * 15.0 + 3.0 * 80.0 * 3.0 / 12.0) * area_m2,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["methods"]["punching_6.34"]["peak_load_kn"],
+                        (6.34 * 15.0 + 60.0) * area_m2, rel_tol=REL_TOL)
+    assert result["governing_method"] == "punching_6.05"
+    assert result["punch_through_flag"] is True
+    return result
+
+
+def _zheng_2016_peak_screen(fn):
+    # Issue #7713 tool example: Lee et al. (2022) Table 2 test T1 geometry, 36 kPa over 14 kPa, t / D = 1.
+    result = fn(diameter_m=12.0, crust_thickness_m=12.0, su_crust_kpa=36.0, su_soft_kpa=14.0)
+    assert math.isclose(result["peak_load_kn"], result["q_peak_kpa"] * math.pi * 12.0**2 / 4.0,
+                        rel_tol=REL_TOL)
+    assert result["normalised_inputs"] == {"strength_ratio": 14.0 / 36.0, "thickness_ratio": 1.0,
+                                           "gradient_ratio": 0.0}
+    return result
+
+
 def _alpha_method_capacity(fn):
     # Issue #7316 tool example of pile_axial_capacity_clay: open-ended 1 m pile, wall 25 mm, 30 m in
     # Su 60 kPa clay with sigma_v' 150 kPa.
