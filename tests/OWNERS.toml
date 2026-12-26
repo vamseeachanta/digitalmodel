@@ -1530,6 +1530,7 @@ tests = [
   "tests/solvers/openfoam/validation/test_wave_excited_body_decay.py",
   "tests/solvers/openfoam/validation/test_wave_excited_body_rao.py",
   "tests/solvers/openfoam/validation/test_wave_tank.py",
+  "tests/solvers/opensees/test_pile_chain.py",
   "tests/solvers/smoke/test_bar_value_readback.py",
   "tests/solvers/smoke/test_ci_registration.py",
   "tests/solvers/smoke/test_model_data_readback.py",
@@ -1556,6 +1557,7 @@ tests = [
 ]
 extras = [
   "cfd",
+  "opensees",
   "test",
 ]
 
@@ -4136,6 +4138,7 @@ tests = [
   "tests/solver/test_parametric_spec_generator.py",
   "tests/solvers/gmsh_meshing/test_spool_pilot.py",
   "tests/solvers/openfoam/test_workflow_router.py",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/file_preparation/",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_physics.py",
@@ -7935,6 +7938,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8274,6 +8278,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8582,6 +8587,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8742,6 +8748,11 @@ tests = [
   "tests/workflows/test_vessel_capability_report.py",
   "tests/workflows/test_vessel_capability_screening.py",
   "tests/workflows/test_viv_screening_workflow.py",
+]
+
+[sources."src/digitalmodel/solvers/opensees/"]
+tests = [
+  "tests/solvers/opensees/",
 ]
 
 [sources."src/digitalmodel/solvers/orcaflex/"]
