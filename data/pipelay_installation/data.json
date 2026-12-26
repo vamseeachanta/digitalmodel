@@ -32,7 +32,13 @@
     "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
     "support_path.supports.arc_length_m": "m (from the support path origin)",
     "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
-    "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded"
+    "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded",
+    "vessel.type_length_m": "m (OrcaFlex vessel type Length)",
+    "vessel.mass_kg": "kg (OrcaFlex Draught1 Mass, te x 1000)",
+    "vessel.inertia_diagonal_kg_m2": "kg.m^2 (diagonal of the Draught1 moment of inertia tensor about the centre of mass, te.m^2 x 1000)",
+    "vessel.centre_of_mass_m": "m (vessel axes, Draught1 CentreOfMass)",
+    "vessel.initial_position_m": "m (global, OrcaFlex vessel InitialPosition)",
+    "vessel.orientation_deg": "deg (OrcaFlex vessel Orientation; the third is the heading)"
   },
   "records": [
     {
@@ -84,6 +90,30 @@
         "x_m": -30.0,
         "z_m": 10.325,
         "declination_deg": 90.0
+      },
+      "vessel": {
+        "type_length_m": 103.0,
+        "mass_kg": 9017950.0,
+        "inertia_diagonal_kg_m2": [
+          254937446.5,
+          5979802645.0,
+          5979802645.0
+        ],
+        "centre_of_mass_m": [
+          2.53,
+          0,
+          -1.974
+        ],
+        "initial_position_m": [
+          50,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          0
+        ]
       },
       "stinger": {
         "straight_length_m": 20.0,
@@ -269,6 +299,30 @@
         "z_m": 14.0,
         "declination_deg": 94.0
       },
+      "vessel": {
+        "type_length_m": 103.0,
+        "mass_kg": 9017950.0,
+        "inertia_diagonal_kg_m2": [
+          254937446.5,
+          5979802645.0,
+          5979802645.0
+        ],
+        "centre_of_mass_m": [
+          2.53,
+          0,
+          -1.974
+        ],
+        "initial_position_m": [
+          -50,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          180
+        ]
+      },
       "stinger": {
         "radius_m": 124.0,
         "curved_length_m": 50.0,
@@ -372,6 +426,30 @@
         "z_m": 7.35,
         "declination_deg": 90.0
       },
+      "vessel": {
+        "type_length_m": 103.0,
+        "mass_kg": 9017950.0,
+        "inertia_diagonal_kg_m2": [
+          254937446.5,
+          5979802645.0,
+          5979802645.0
+        ],
+        "centre_of_mass_m": [
+          2.53,
+          0,
+          -1.974
+        ],
+        "initial_position_m": [
+          50,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          0
+        ]
+      },
       "stinger": {
         "radius_m": null,
         "curved_length_m": null,
@@ -461,6 +539,30 @@
         "z_m": 7.5,
         "declination_deg": 90.0
       },
+      "vessel": {
+        "type_length_m": 103.0,
+        "mass_kg": 9017950.0,
+        "inertia_diagonal_kg_m2": [
+          254937446.5,
+          5979802645.0,
+          5979802645.0
+        ],
+        "centre_of_mass_m": [
+          2.53,
+          0,
+          -1.974
+        ],
+        "initial_position_m": [
+          50,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          0
+        ]
+      },
       "stinger": {
         "radius_m": null,
         "curved_length_m": null,
@@ -541,6 +643,30 @@
         "x_m": -30.0,
         "z_m": 10.325,
         "declination_deg": 90.0
+      },
+      "vessel": {
+        "type_length_m": 103.0,
+        "mass_kg": 9017950.0,
+        "inertia_diagonal_kg_m2": [
+          254937446.5,
+          5979802645.0,
+          5979802645.0
+        ],
+        "centre_of_mass_m": [
+          2.53,
+          0,
+          -1.974
+        ],
+        "initial_position_m": [
+          50,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          0
+        ]
       },
       "stinger": {
         "straight_length_m": null,
