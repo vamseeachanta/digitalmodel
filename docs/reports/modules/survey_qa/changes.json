@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: public API inventory; a synthetic five-beam roll fit with a datum offset and residuals, the roll correction, the generator and the pitch, yaw and latency inverses worked by hand; open findings F1 to F3 (booleans and text accepted as numbers, pitch overflow returned as 90 degrees) and limit F4 (ill-conditioned roll fit). The module is unchanged.",
+    "date": "2026-12-26",
+    "revision": "A"
+  }
+]

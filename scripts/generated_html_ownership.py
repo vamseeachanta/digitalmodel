@@ -135,6 +135,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_nde_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_survey_qa_module_report.py": (
+        "renders the subsea survey QA patch-test analysis under "
+        "docs/reports/modules/survey_qa, not docs/api; "
+        "tests/reporting/test_survey_qa_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_tank_gauging_module_report.py": (
         "renders the tank gauging sounding-to-GM-loss analysis under "
         "docs/reports/modules/tank_gauging, not docs/api; "
