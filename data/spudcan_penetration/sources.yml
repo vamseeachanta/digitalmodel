@@ -30,3 +30,36 @@ citations:
     table: "Tables 1-2"
     source_class: "public_paper"
     reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan.py; no text, table or figure reproduced"
+  hossain-2019-site-4:
+    title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); manuscript submitted July 2018 and revised October 2018; publication day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Table 1 (p. 29) and Table 2 (p. 30), Site 4 rows; section 4.1(d), p. 17: preload, Bow-leg punch-through, final penetration of the other legs and the Hu estimate; equation 1 (p. 5) interface strength datum"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan_cases_7321.py; no text, table or figure reproduced"
+  hossain-2019-site-5:
+    title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); manuscript submitted July 2018 and revised October 2018; publication day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Table 1 (p. 29) and Table 2 (p. 30), Site 5 rows (statistical-average clay strength); section 4.1(e), pp. 17-18: preload, punch-through on all three legs, final embedment and the Hu comparison; equation 1 (p. 5) interface strength datum"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan_cases_7321.py; no text, table or figure reproduced"
+  hossain-2019-site-5-weighted:
+    title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); manuscript submitted July 2018 and revised October 2018; publication day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Table 1 (p. 29), Site 5 footnote (weighted-average clay strength), and Table 2 (p. 30), Site 5 row; section 4.1, p. 13 and section 4.1(e), pp. 17-18: basis of the weighted average, field record and the Hu comparison; equation 1 (p. 5) interface strength datum"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan_cases_7321.py; no text, table or figure reproduced"
