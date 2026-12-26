@@ -2,9 +2,10 @@
 
 [index.html](index.html) inventories the public API of `src/digitalmodel/wind_propulsion`,
 checks the apparent-wind, height-correction, sail-force, rotor and heel functions of
-`aero` against hand calculations on synthetic polars and records fix F1 and open
-findings F2 to F4. `performance` (speed, route saving, Circ.896 available power)
-is inventoried only. Real rig polars and physical validation are `NOT_EVALUATED`.
+`aero` and `performance` (speed, route saving, Circ.896 available power) against hand
+calculations on synthetic polars and a synthetic resistance curve, and records fixes
+F1, F4 and F5, finding F2 (settled at the source) and open finding F3. The Appendix 2 matrix is
+re-read from the circular. Real rig polars and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
 

@@ -4,7 +4,7 @@ source_of_entries: research note on the issue
 checked: '2026-10-11'
 limits:
 - this pass is strong on offshore-wind power cables, adequate on property derivation, and thin on umbilicals and unbonded flexible pipe, where the manufacturer brochures and the public handbook were found but could not be read. Rigid pipelines were not researched in this pass. Sixteen source entries are recorded (section 6), eleven read and five opened but unreadable or refused; the "at least 12 across all four asset families" criterion is therefore not yet met for umbilicals, flexible pipe and rigid pipe.
-- 'Could not verify: any bending stiffness, torsional stiffness or minimum bend radius value for any family; any range for single-core AC, DC export, umbilical, unbonded flexible pipe or bonded hose; layer build-up for umbilicals and unbonded flexible pipe from a read page; the seed anchors named in the issue (manufacturer 66 kV cable document, society umbilical presentation, power and optical umbilical document) were not found by search in this pass; rigid pipelines were out of this pass.'
+- 'Could not verify: any bending stiffness, torsional stiffness or minimum bend radius value for any family, except the torsional stiffness and minimum bend radius of the one 66 kV reference cable of source 7, read on 2026-12-26 (reference_cable_66kv; its bending stiffness is printed only as curves); any range for single-core AC, DC export, umbilical, unbonded flexible pipe or bonded hose; layer build-up for umbilicals and unbonded flexible pipe from a read page; the seed anchors named in the issue (manufacturer 66 kV cable document, society umbilical presentation, power and optical umbilical document) were not found by search in this pass; rigid pipelines were out of this pass.'
 sources:
 - id: 1
   source: Guide to a floating offshore wind farm, B.1.1 array cable
@@ -53,10 +53,10 @@ sources:
   source: Janocha, Ong, Lee, Chen and Ye, Sustainability 16(7), 2024, doi 10.3390/su16072899
   type: Journal paper
   family: 33, 66, 132 kV dynamic cables
-  usable_fields: Structural property database
-  access: Record read; article refused automated access
+  usable_fields: Structural property database; 66 kV reference cable (Tables 1 and 5, pp. 4, 5, 12, 15, 19)
+  access: Open, read 2026-12-26 from the publisher PDF (CC BY 4.0)
   doi: 10.3390/su16072899
-  url: null
+  url: https://www.mdpi.com/2071-1050/16/7/2899
 - id: 10
   source: Manufacturer page, bonded production flexible lines
   type: Product page
@@ -193,6 +193,69 @@ dynamic_cable_66kv:
     statement: The deliverable notes that both designs use the same armour wire size in each layer, so they are not fully torque balanced.
     source_id: 4
     locator: Table 3.3-2, p. 27
+reference_cable_66kv:
+  descriptor:
+    statement: 66 kV three-core reference dynamic cable modelled in UFLEX v2.8.9 (finite element cross-section model, not a tested product); three 630 mm2 copper conductors, two cross-wound galvanised steel armour layers of 3.15 mm wire
+    source_id: 7
+    locator: section 2.1, p. 4; Table 1, pp. 4-5
+  source_id: 7
+  locator: section 2.1, p. 4; Table 1, pp. 4-5; Table 5, p. 15
+  conductor_mm2: 630
+  armour_wire_diameter_mm: 3.15
+  properties:
+    outer_diameter:
+      value: 184.0
+      unit: mm
+      source_id: 7
+      locator: Table 1, row 12 (outer sheath), p. 5; Table 5 gives 0.184 m, p. 15
+      basis: printed
+    weight_in_air:
+      value: 547.0
+      unit: N/m
+      source_id: 7
+      locator: Table 5, p. 15
+      basis: printed
+    torsional_stiffness:
+      value: 152.0
+      unit: kN.m2
+      source_id: 7
+      locator: p. 12, text under Figure 10 (slope of Figure 11, applied tension 50 kN)
+      basis: printed
+    conductor_plastic_limit_curvature:
+      value: 0.5
+      unit: 1/m
+      source_id: 7
+      locator: p. 19, text above Figure 19; Figure 21 (100 % utilisation curve at zero tension), p. 20
+      basis: printed as the curvature at which the copper conductor exceeds its plastic limit (120 MPa, p. 5); governs the capacity curve
+    minimum_bend_radius:
+      value: 2.0
+      unit: m
+      source_id: 7
+      locator: p. 19, MBR definition below Figure 19
+      basis: derived here as the reciprocal of conductor_plastic_limit_curvature, the source's MBR definition (zero tension, 100 % utilisation curve); the source prints no MBR number
+    conductor_plastic_limit_tension:
+      value: 600.0
+      unit: kN
+      source_id: 7
+      locator: p. 19, text above Figure 19; Figure 21, p. 20
+      basis: printed as approximately 600 kN, the axial force at which the copper conductor reaches its plastic limit (armour yield at approximately 1000 kN); the source defines the maximum handling tension as this limit at zero bending
+  with_buoyancy_modules:
+    outer_diameter:
+      value: 390.0
+      unit: mm
+      source_id: 7
+      locator: Table 5 gives 0.390 m, p. 15
+      basis: printed
+    weight_in_air:
+      value: 948.0
+      unit: N/m
+      source_id: 7
+      locator: Table 5, p. 15
+      basis: printed
+  bending_stiffness:
+    statement: Bending moment against curvature is given only as curves at 10, 100 and 200 kN tension, approximately bi-linear (stick then slip); no bending stiffness number is printed, so the value is not established here.
+    source_id: 7
+    locator: Figure 12(b), p. 13; text below Figure 11, p. 12
 layer_buildups:
   three_core_array_cable:
     source_id: 1

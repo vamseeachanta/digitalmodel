@@ -78,7 +78,9 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/riser_buoyancy/", ("infrastructure-core", "subsea")),
     ("data/riser_coatings/", ("infrastructure-core", "subsea")),
     ("data/flexible_riser_configurations/", ("subsea",)),
+    ("data/hybrid_riser_towers/", ("subsea",)),
     ("data/steel_lazy_wave_risers/", ("subsea",)),
+    ("data/slwr_design_bases/", ("infrastructure-core", "subsea")),
     ("data/drilling_riser_stackups/", ("subsea",)),
     ("data/landing_strings/", ("subsea",)),
     ("data/landing_string_joints/", ("subsea",)),
@@ -102,8 +104,11 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/jacket_frames/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
     ("data/spudcan_penetration/", ("subsea",)),
+    # Read by geotechnical/spudcan_clay_crust_cases.py (specialized), #7713.
+    ("data/spudcan_clay_crust/", ("specialized",)),
     # Read by subsea/pipeline/free_span/span_cases.py and counted by the register (both subsea), #7298.
     ("data/free_span/", ("subsea",)),
+    ("data/f110_friction_bounds/", ("subsea",)),
     # Read by data_systems/environmental_load_cases.py (infrastructure-core) and counted by the register (subsea), #7288.
     ("data/environmental_load_cases/", ("infrastructure-core", "subsea")),
     # Read by geotechnical/lateral_pile_cases.py (specialized) and counted by the register (subsea), #7317.
@@ -126,8 +131,13 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/on_bottom_stability/", ("subsea",)),
     # Read by subsea/on_bottom_stability/stability_cases.py (seabed roughness, Table 3-1), #7297.
     ("data/seabed_roughness/", ("subsea",)),
+    ("data/f109_peak_load_coefficients/", ("subsea",)),
+    # Read by data_systems/seawater_properties.py (infrastructure-core) and counted by the register (subsea), #7314.
+    ("data/seawater_properties/", ("infrastructure-core", "subsea")),
+    ("data/marine_growth/", ("infrastructure-core", "subsea")),
     ("data/mudmat_soil/", ("subsea",)),
     ("data/rigid_jumpers/", ("subsea",)),
+    ("data/flexible_jumpers/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),

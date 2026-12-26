@@ -41,6 +41,10 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, positive
+from digitalmodel.tug._inputs import _checked
+
 REFERENCE = "UFC 4-159-03 (12 March 2020) Design: Moorings"
 
 #: Table 4-2 empirical coefficient C for Eq. 4-2.
@@ -81,19 +85,24 @@ K_EXPONENTS = (2.0, 3.0, 5.0)
 
 
 def _pos(name: str, value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v <= 0:
-        raise ValueError(f"{name} must be positive and finite, got {value!r}")
-    return v
+    """Finite and positive: a Python or NumPy integer or float, also in a 0-d array.
+
+    Other types are refused with ValueError (``tug._inputs._checked``).
+    """
+    return _checked(positive, name, value)
+
+
+def _finite(name: str, value) -> float:
+    return _checked(finite, name, value)
 
 
 def _angle(theta_deg) -> float:
-    if isinstance(theta_deg, bool) or not isinstance(theta_deg, (int, float)) \
-            or not math.isfinite(theta_deg):
-        raise ValueError(f"angle must be a finite number of degrees, got {theta_deg!r}")
-    return float(theta_deg) % 360.0
+    return _checked(finite, "angle", theta_deg) % 360.0
+
+
+def _all_finite(what: str, *values: float) -> None:
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(f"{what} is not finite: the inputs overflow a float")
 
 
 def transverse_wind_coefficient(*, empirical_c: float, superstructure_height_m: float,
@@ -107,7 +116,9 @@ def transverse_wind_coefficient(*, empirical_c: float, superstructure_height_m: 
     a_h = _pos("hull_area_m2", hull_area_m2)
     a_y = _pos("longitudinal_area_m2", longitudinal_area_m2)
     hr = REFERENCE_HEIGHT_M
-    return c * ((0.5 * (hs + hh) / hr) ** (2 / 7) * a_s + (0.5 * hh / hr) ** (2 / 7) * a_h) / a_y
+    cyw = c * ((0.5 * (hs + hh) / hr) ** (2 / 7) * a_s + (0.5 * hh / hr) ** (2 / 7) * a_h) / a_y
+    _all_finite("Cyw", cyw)
+    return cyw
 
 
 def transverse_wind_shape(theta_deg: float) -> float:
@@ -125,6 +136,7 @@ def wind_yaw_coefficient(theta_deg: float, *, zero_moment_angle_deg: float,
     tz = _pos("zero_moment_angle_deg", zero_moment_angle_deg)
     if tz >= 180.0:
         raise ValueError("zero_moment_angle_deg must be below 180")
+    a1, a2 = _finite("a1", a1), _finite("a2", a2)
     if t <= tz:
         return -a1 * math.sin(math.radians(t * 180.0 / tz))
     return a2 * math.sin(math.radians((t - tz) * 180.0 / (180.0 - tz)))
@@ -138,17 +150,25 @@ def ship_parameter_chi(*, waterline_length_m: float, beam_m: float, draft_m: flo
     t = _pos("draft_m", draft_m)
     cm = _pos("midship_coefficient", midship_coefficient)
     v = _pos("displaced_volume_m3", displaced_volume_m3)
-    return lwl**2 * (cm * b * t) / (b * v)
+    chi = lwl * lwl * (cm * b * t) / (b * v)  # a product, not **, overflows to inf
+    _all_finite("chi", chi)
+    return chi
 
 
 def transverse_current_coefficient(t_over_d: float, *, chi: float,
                                    c1: float = C1_SHALLOW, k: float = 2.0) -> float:
-    """Eq. 4-10 transverse current drag coefficient Cyc for 0 <= T/d <= 1."""
-    if isinstance(t_over_d, bool) or not isinstance(t_over_d, (int, float)) \
-            or not 0.0 <= t_over_d <= 1.0:
+    """Eq. 4-10 transverse current drag coefficient Cyc for 0 <= T/d <= 1.
+
+    A T/d within 1e-9 relative of 1 counts as 1 (``common.limits.within_limit``).
+    """
+    r = _finite("t_over_d", t_over_d)
+    if not (within_limit(0.0, r) and within_limit(r, 1.0)):
         raise ValueError(f"t_over_d must be within 0 to 1, got {t_over_d!r}")
+    r = min(r, 1.0)
     c0 = 0.22 * math.sqrt(_pos("chi", chi))
-    return c0 + (_pos("c1", c1) - c0) * t_over_d ** _pos("k", k)
+    cyc = c0 + (_pos("c1", c1) - c0) * r ** _pos("k", k)
+    _all_finite("Cyc", cyc)
+    return cyc
 
 
 def current_eccentricity_ratio(theta_deg: float, *, hull: str) -> float:
@@ -178,21 +198,19 @@ def screen_yaw_moment_coefficient(*, ufc_yaw_coefficient: float, ufc_lateral_coe
         raise ValueError(f"tug_side must be one of {sorted(TUG_SIDES)}, got {tug_side!r}")
     if about not in MOMENT_ORIGINS:
         raise ValueError(f"about must be one of {list(MOMENT_ORIGINS)}, got {about!r}")
-    vals = {"ufc_yaw_coefficient": ufc_yaw_coefficient,
-            "ufc_lateral_coefficient": ufc_lateral_coefficient,
-            "cg_forward_of_midships_m": cg_forward_of_midships_m}
-    for name, v in vals.items():
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-            raise ValueError(f"{name} must be a finite number, got {v!r}")
+    ufc_yaw_coefficient = _finite("ufc_yaw_coefficient", ufc_yaw_coefficient)
+    ufc_lateral_coefficient = _finite("ufc_lateral_coefficient", ufc_lateral_coefficient)
+    cg_forward_of_midships_m = _finite("cg_forward_of_midships_m", cg_forward_of_midships_m)
     length = _pos("ship_length_m", ship_length_m)
     sign = TUG_SIDES[tug_side]
     if sign * ufc_lateral_coefficient <= 0:
         raise ValueError(
             f"the UFC lateral coefficient {ufc_lateral_coefficient!r} does not point away from "
             f"the tugs on the {tug_side} side (Figure 3-3: Y positive to port)")
-    cn = float(ufc_yaw_coefficient)
+    cn = ufc_yaw_coefficient
     if about == "centre_of_gravity":
-        cn += float(cg_forward_of_midships_m) / length * float(ufc_lateral_coefficient)
+        cn += cg_forward_of_midships_m / length * ufc_lateral_coefficient
+    _all_finite("the yaw coefficient", cn)
     return sign * cn
 
 
@@ -229,8 +247,9 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
             ship_length_m=waterline_length_m)
 
     t_over_d = _pos("draft_m", draft_m) / _pos("water_depth_m", water_depth_m)
-    if t_over_d > 1.0:
-        raise ValueError(f"draft exceeds water depth (T/d = {t_over_d:.3f})")
+    if not within_limit(t_over_d, 1.0):
+        raise ValueError(f"draft exceeds water depth (T/d = {t_over_d!r})")
+    t_over_d = min(t_over_d, 1.0)  # within 1e-9 relative of 1 counts as 1
     chi = ship_parameter_chi(waterline_length_m=waterline_length_m, beam_m=beam_m, draft_m=draft_m,
                              midship_coefficient=midship_coefficient,
                              displaced_volume_m3=displaced_volume_m3)
@@ -239,13 +258,13 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
     ecc = current_eccentricity_ratio(90.0, hull=current_hull)
     return {
         "wind": {
-            "lateral_area_m2": float(longitudinal_area_m2),
+            "lateral_area_m2": _pos("longitudinal_area_m2", longitudinal_area_m2),
             "lateral_coefficient": cyw[wind_ship_type],
             "yaw_moment_coefficient": cn_w,
             "spread": {"lateral_coefficient": [min(cyw.values()), max(cyw.values())]},
         },
         "current": {
-            "lateral_area_m2": float(waterline_length_m) * float(draft_m),
+            "lateral_area_m2": _pos("waterline_length_m", waterline_length_m) * _pos("draft_m", draft_m),
             "lateral_coefficient": cyc,
             "yaw_moment_coefficient": cyc * ecc,
             "t_over_d": t_over_d,
@@ -253,7 +272,7 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
             "eccentricity_ratio": ecc,
             "spread": {"lateral_coefficient": [min(cyc_k), max(cyc_k)]},
         },
-        "ship_length_m": float(waterline_length_m),
+        "ship_length_m": _pos("waterline_length_m", waterline_length_m),
         "references": [
             f"{REFERENCE}: Eq. 4-2, 4-3 and Table 4-2 (transverse wind); Eq. 4-8 and Table 4-5 "
             "(wind yaw); Eq. 4-10 (transverse current, Seelig et al. 1992); Eq. 4-25 and "

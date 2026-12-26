@@ -2,7 +2,8 @@
 
 [index.html](index.html) inventories the public API of `src/digitalmodel/foam_system`, works the
 `sizing` core on a synthetic two-area deck against hand calculations and
-records fixes F1 to F3 and open findings F4 to F6. All rates are synthetic;
+works `pump_redundancy` on a synthetic four-system set and records
+fixes F1 to F7. All rates are synthetic;
 values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`.
 
 ## Rebuild

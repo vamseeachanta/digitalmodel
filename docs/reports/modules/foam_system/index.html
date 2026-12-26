@@ -96,39 +96,41 @@ figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px sol
 code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
 .refs li{font-size:.86rem;margin:.35em 0}</style></head>
 <body class="hs-doc"><main class="wrap">
-<header><h1>Foam system sizing module report</h1><p>Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics</p></header>
+<header><h1>Foam system sizing module report</h1><p>Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics and fire-water pump redundancy</p></header>
 <nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at 2600.000 L/min, and the hose streams bring the design solution flow to 3400.000 L/min [H1]. The 3 % concentrate with a 100 % reserve totals 3300.000 L [H2]. The proportioner runs at 85.000 % of its rated flow [H3]. The Hazen-Williams network needs 99.612 m at the helideck, which leaves 20.388 m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3). Findings F4 to F6 are open. No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>
-<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7993: public API inventory of foam_system, a synthetic two-area deck worked by hand through demand, concentrate, proportioner and Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and impossible inputs refused) and open findings F4 to F6.</td></tr><tr><td>B</td><td>2026-12-26</td><td>Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash merge left out of main. No reported value changes. F4 to F6 stay open.</td></tr></tbody></table>
+<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at 2600.000 L/min, and the hose streams bring the design solution flow to 3400.000 L/min [H1]. The 3 % concentrate with a 100 % reserve totals 3300.000 L [H2]. The proportioner runs at 85.000 % of its rated flow [H3]. The Hazen-Williams network needs 99.612 m at the helideck, which leaves 20.388 m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts 2 independent systems that each deliver 3400.000 L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7993: public API inventory of foam_system, a synthetic two-area deck worked by hand through demand, concentrate, proportioner and Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and impossible inputs refused) and open findings F4 to F6.</td></tr><tr><td>B</td><td>2026-12-26</td><td>Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash merge left out of main. No reported value changes. F4 to F6 stay open.</td></tr><tr><td>C</td><td>2026-12-26</td><td>Fixes F4 and F5. concentrate_quantity now takes the hose streams counted in the demand when none are passed (3300.000 L, not 2340.000 L) and refuses a list that differs; it names the area whose volume governs and warns, in its result and in the routed workflow, when that is not the area whose flow governs. F6 stays open. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.</td></tr><tr><td>D</td><td>2026-12-26</td><td>Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional to 4000, turbulent above) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.</td></tr><tr><td>E</td><td>2026-12-26</td><td>Works pump_redundancy on a synthetic four-system set against hand calculation H6 and fixes F7: common-mode identifiers that differ only in case or spacing (gen-1, Gen-1) were judged independent, so two systems on one generator were both counted (3 instead of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D&#x27;s reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No earlier reported value changes.</td></tr></tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>Reviewed source revision: <code>a55c07bd648bf407c24353304a3dfb3df913b752</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core: demand, concentrate, the proportioner check and the tree-network hydraulics. The cited criteria library, the fire-water pump redundancy screen and the routed workflow are inventoried here but not worked; they are follow-up scope for #7993.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/foam_system/sizing.py">sizing</a></td><td><code>Citation [line 55]<br>Citation.label() [line 72]<br>FoamCriterion [line 81]<br>ProtectedArea [line 104]<br>ProtectedArea.solution_flow_lpm() [line 115]<br>ProtectedArea.solution_volume_l() [line 119]<br>HoseStream [line 124]<br>HoseStream.total_flow_lpm() [line 144]<br>FoamDemandResult [line 149]<br>foam_demand(areas, hose_streams, demand_policy) [line 158]<br>ConcentrateResult [line 200]<br>concentrate_quantity(demand, concentration_percent, reserve_percent, hose_streams) [line 211]<br>Proportioner [line 259]<br>ProportionerCheck [line 281]<br>proportioner_check(proportioner, design_solution_flow_lpm, injection_rate_lpm, concentration_percent) [line 292]<br>pipe_velocity_m_s(flow_lpm, diameter_mm) [line 362]<br>hazen_williams_headloss_m(flow_lpm, length_m, diameter_mm, c_factor) [line 372]<br>darcy_weisbach_headloss_m(flow_lpm, length_m, diameter_mm, roughness_mm, kinematic_viscosity_m2_s) [line 399]<br>PipeRun [line 438]<br>Terminal [line 461]<br>Pump [line 482]<br>RunResult [line 498]<br>TerminalResult [line 507]<br>HydraulicsResult [line 518]<br>solve_tree_network(pump, runs, terminals, method, hazen_williams_c, roughness_mm, kinematic_viscosity_m2_s, density_kg_m3) [line 533]</code></td><td>m², L/min/m², min, L/min, mm, m, bar → L/min, L, %, m of head</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/criteria_library.py">criteria_library</a></td><td><code>LibraryEntry [line 53]<br>load_criteria_library(path) [line 62]<br>get_criterion(key, path) [line 93]<br>list_criteria(path) [line 109]</code></td><td>library key → cited FoamCriterion from the shipped YAML</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">pump_redundancy</a></td><td><code>PumpRedundancyCriteria [line 99]<br>PumpRedundancyCriteria.require() [line 130]<br>get_pump_criteria(key, path) [line 189]<br>FireWaterDemand [line 217]<br>FireWaterDemand.from_units() [line 230]<br>FireWaterPumpSystem [line 246]<br>FireWaterPumpSystem.from_units() [line 276]<br>independent(a, b) [line 299]<br>PumpSystemCheck [line 312]<br>PumpSystemCheck.qualifies() [line 320]<br>PumpSystemCheck.flow_margin_lpm() [line 324]<br>PumpRedundancyResult [line 329]<br>PumpRedundancyResult.required_flow_lpm() [line 340]<br>PumpRedundancyResult.independent_count() [line 345]<br>PumpRedundancyResult.meets_requirement() [line 349]<br>PumpRedundancyResult.shortfall() [line 356]<br>screen_pump_redundancy(demand, systems, criteria, allow_test_criteria) [line 363]</code></td><td>fire-water demand and pump set → redundancy screen (not worked here)</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/workflow.py">workflow</a></td><td><code>router(cfg) [line 102]</code></td><td>routed YAML config → CSV outputs (not worked here)</td></tr></tbody></table>
+<p>Reviewed source revision: <code>11a7187b28ed5410d590042e4085fa35d3d6c3b5</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics) and the fire-water pump redundancy screen. The cited criteria library and the routed workflow are inventoried here but not worked; they are follow-up scope for #7993.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/foam_system/sizing.py">sizing</a></td><td><code>Citation [line 56]<br>Citation.label() [line 73]<br>FoamCriterion [line 82]<br>ProtectedArea [line 105]<br>ProtectedArea.solution_flow_lpm() [line 116]<br>ProtectedArea.solution_volume_l() [line 120]<br>HoseStream [line 125]<br>HoseStream.total_flow_lpm() [line 145]<br>FoamDemandResult [line 150]<br>foam_demand(areas, hose_streams, demand_policy) [line 160]<br>ConcentrateResult [line 203]<br>concentrate_quantity(demand, concentration_percent, reserve_percent, hose_streams) [line 216]<br>Proportioner [line 290]<br>ProportionerCheck [line 312]<br>proportioner_check(proportioner, design_solution_flow_lpm, injection_rate_lpm, concentration_percent) [line 323]<br>pipe_velocity_m_s(flow_lpm, diameter_mm) [line 393]<br>hazen_williams_headloss_m(flow_lpm, length_m, diameter_mm, c_factor) [line 403]<br>darcy_weisbach_headloss_m(flow_lpm, length_m, diameter_mm, roughness_mm, kinematic_viscosity_m2_s) [line 430]<br>darcy_weisbach_regime(flow_lpm, diameter_mm, kinematic_viscosity_m2_s) [line 465]<br>PipeRun [line 501]<br>Terminal [line 524]<br>Pump [line 545]<br>RunResult [line 561]<br>TerminalResult [line 571]<br>HydraulicsResult [line 582]<br>solve_tree_network(pump, runs, terminals, method, hazen_williams_c, roughness_mm, kinematic_viscosity_m2_s, density_kg_m3) [line 598]</code></td><td>m², L/min/m², min, L/min, mm, m, bar → L/min, L, %, m of head</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/criteria_library.py">criteria_library</a></td><td><code>LibraryEntry [line 53]<br>load_criteria_library(path) [line 62]<br>get_criterion(key, path) [line 93]<br>list_criteria(path) [line 109]</code></td><td>library key → cited FoamCriterion from the shipped YAML</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">pump_redundancy</a></td><td><code>PumpRedundancyCriteria [line 107]<br>PumpRedundancyCriteria.require() [line 138]<br>get_pump_criteria(key, path) [line 197]<br>FireWaterDemand [line 225]<br>FireWaterDemand.from_units() [line 238]<br>FireWaterPumpSystem [line 254]<br>FireWaterPumpSystem.from_units() [line 284]<br>independent(a, b) [line 307]<br>PumpSystemCheck [line 325]<br>PumpSystemCheck.qualifies() [line 333]<br>PumpSystemCheck.flow_margin_lpm() [line 337]<br>PumpRedundancyResult [line 342]<br>PumpRedundancyResult.required_flow_lpm() [line 353]<br>PumpRedundancyResult.independent_count() [line 358]<br>PumpRedundancyResult.meets_requirement() [line 362]<br>PumpRedundancyResult.shortfall() [line 369]<br>screen_pump_redundancy(demand, systems, criteria, allow_test_criteria) [line 376]</code></td><td>fire-water demand, pump set and common modes → largest independent qualifying set</td></tr><tr><td><a href="../../../../src/digitalmodel/foam_system/workflow.py">workflow</a></td><td><code>router(cfg) [line 102]</code></td><td>routed YAML config → CSV outputs (not worked here)</td></tr></tbody></table>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic round numbers. They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Helideck</td><td>300 m², 6.5 L/min/m², 10 min</td><td>Synthetic</td></tr><tr><td>Drill floor</td><td>400 m², 6.5 L/min/m², 15 min</td><td>Synthetic</td></tr><tr><td>Hose streams</td><td>2 × 400 L/min for 20 min</td><td>Synthetic</td></tr><tr><td>Concentrate</td><td>3 %, reserve 100 %</td><td>Synthetic</td></tr><tr><td>Proportioner</td><td>500 to 4000 L/min solution, 150 L/min concentrate, rated 3 %</td><td>Synthetic</td></tr><tr><td>Pump</td><td>3600 L/min, 120 m, elevation 0 m</td><td>Synthetic</td></tr><tr><td>Runs</td><td>PUMP–J1 100 m 200 mm; J1–HELIDECK 50 m 150 mm; J1–HOSE 60 m 100 mm; C = 120</td><td>Synthetic</td></tr><tr><td>Terminals</td><td>HELIDECK 1950 L/min, 7 bar, +25 m; HOSE 1450 L/min, 5 bar, +10 m</td><td>Synthetic</td></tr><tr><td>Darcy-Weisbach run</td><td>3400 L/min, 100 m, 200 mm, roughness 0.045 mm, ν = 10⁻⁶ m²/s</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<p>All inputs are synthetic round numbers. They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Helideck</td><td>300 m², 6.5 L/min/m², 10 min</td><td>Synthetic</td></tr><tr><td>Drill floor</td><td>400 m², 6.5 L/min/m², 15 min</td><td>Synthetic</td></tr><tr><td>Hose streams</td><td>2 × 400 L/min for 20 min</td><td>Synthetic</td></tr><tr><td>Concentrate</td><td>3 %, reserve 100 %</td><td>Synthetic</td></tr><tr><td>Proportioner</td><td>500 to 4000 L/min solution, 150 L/min concentrate, rated 3 %</td><td>Synthetic</td></tr><tr><td>Pump</td><td>3600 L/min, 120 m, elevation 0 m</td><td>Synthetic</td></tr><tr><td>Runs</td><td>PUMP–J1 100 m 200 mm; J1–HELIDECK 50 m 150 mm; J1–HOSE 60 m 100 mm; C = 120</td><td>Synthetic</td></tr><tr><td>Terminals</td><td>HELIDECK 1950 L/min, 7 bar, +25 m; HOSE 1450 L/min, 5 bar, +10 m</td><td>Synthetic</td></tr><tr><td>Darcy-Weisbach run</td><td>3400 L/min, 100 m, 200 mm, roughness 0.045 mm, ν = 10⁻⁶ m²/s</td><td>Synthetic</td></tr><tr><td>Fire-water demand</td><td>3400 L/min at 100 m; capacity fraction 1.0; N = 2, then N = 3</td><td>Synthetic</td></tr><tr><td>FP-A</td><td>3600 L/min at 120 m; power gen-1, room-A, caisson-1</td><td>Synthetic</td></tr><tr><td>FP-B</td><td>3400 L/min at 100 m; power gen-2, room-B, caisson-2</td><td>Synthetic</td></tr><tr><td>FP-C</td><td>4000 L/min at 130 m; power Gen-1, room-C, caisson-3</td><td>Synthetic</td></tr><tr><td>FP-D</td><td>3000 L/min at 140 m; power gen-3, room-D, caisson-4</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
 <h2 id="s4">4. Method</h2>
-<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s².</p>
+<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems.</p>
 <h2 id="s5">5. Worked calculation</h2>
-<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p><p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p><p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p><p>[H4] The run flows are the downstream terminal sums: 3400, 1950 and 1450 L/min. The Hazen-Williams losses are 1.874, 1.358 and 6.783 m. 7 bar = 7 × 10⁵ / (1000 × 9.80665) = 71.380 m, and 5 bar = 50.986 m. HELIDECK: 1.874 + 1.358 + 25 + 71.380 = 99.612 m, which governs. HOSE: 1.874 + 6.783 + 10 + 50.986 = 69.642 m. Margins: 120 − 99.612 = 20.388 m of head and 3600 − 3400 = 200 L/min of flow.</p><p>[H5] v = (3400/60 000) / (π 0.2²/4) = 1.804 m/s and Re = 1.804 × 0.2 / 10⁻⁶ = 3.61 × 10⁵. The Swamee-Jain f with ε/d = 2.25 × 10⁻⁴ gives h = f (100/0.2) v²/(2g). The report test recomputes f from the closed form.</p>
+<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p><p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p><p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p><p>[H4] The run flows are the downstream terminal sums: 3400, 1950 and 1450 L/min. The Hazen-Williams losses are 1.874, 1.358 and 6.783 m. 7 bar = 7 × 10⁵ / (1000 × 9.80665) = 71.380 m, and 5 bar = 50.986 m. HELIDECK: 1.874 + 1.358 + 25 + 71.380 = 99.612 m, which governs. HOSE: 1.874 + 6.783 + 10 + 50.986 = 69.642 m. Margins: 120 − 99.612 = 20.388 m of head and 3600 − 3400 = 200 L/min of flow.</p><p>[H5] v = (3400/60 000) / (π 0.2²/4) = 1.804 m/s and Re = 1.804 × 0.2 / 10⁻⁶ = 3.61 × 10⁵. The Swamee-Jain f with ε/d = 2.25 × 10⁻⁴ gives h = f (100/0.2) v²/(2g). The report test recomputes f from the closed form.</p><p>[H6] Required flow: 1.0 × 3400 = 3400 L/min at 100 m. Flow margins: FP-A 3600 − 3400 = 200, FP-B 3400 − 3400 = 0 (at the limit, counted), FP-C 4000 − 3400 = 600 and FP-D 3000 − 3400 = −400 L/min, so FP-D does not qualify although its head of 140 m does. FP-A and FP-C name the same generator (gen-1, Gen-1), so they are not independent. No three of FP-A, FP-B and FP-C are pairwise independent; FP-A with FP-B is, so the set holds 2 systems. N = 2 is met; N = 3 is short by 1.</p>
 <h2 id="s6">6. Checks</h2>
-<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5. The test evaluates the Hazen-Williams and Swamee-Jain forms itself at relative 1e-12. A negative control regenerates a consistent report with a wrong total concentrate and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The regression tests of F1 to F3 are in <code>tests/fire_safety/test_foam_sizing_input_checks.py</code>.</p>
+<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H6. The test evaluates the Hazen-Williams and Swamee-Jain forms itself at relative 1e-12. A negative control regenerates a consistent report with a wrong total concentrate and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The regression tests of F1 to F3 are in <code>tests/fire_safety/test_foam_sizing_input_checks.py</code>.</p>
 <h2 id="s7">7. Results</h2>
-<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Governing area flow (drill floor)</td><td>2600.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Design solution flow</td><td>3400.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Design flow, sum policy</td><td>5350.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Area concentrate</td><td>1170.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Hose concentrate</td><td>480.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Total concentrate with 100 % reserve</td><td>3300.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Injection rate</td><td>102.000</td><td>L/min</td><td>[Z, H2]</td></tr><tr><td>Proportioner utilisation</td><td>85.000</td><td>%</td><td>[Z, H3]</td></tr><tr><td>Head loss PUMP → J1</td><td>1.874</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Head loss J1 → HELIDECK</td><td>1.358</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Head loss J1 → HOSE</td><td>6.782</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Required pump head (HELIDECK)</td><td>99.612</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Required pump head (HOSE)</td><td>69.642</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Pump head margin</td><td>20.388</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Darcy-Weisbach loss, 100 m of 200 mm at 3400 L/min</td><td>1.344</td><td>m</td><td>[Z, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Governing area flow (drill floor)</td><td>2600.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Design solution flow</td><td>3400.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Design flow, sum policy</td><td>5350.000</td><td>L/min</td><td>[Z, H1]</td></tr><tr><td>Area concentrate</td><td>1170.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Hose concentrate</td><td>480.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Total concentrate with 100 % reserve</td><td>3300.000</td><td>L</td><td>[Z, H2]</td></tr><tr><td>Injection rate</td><td>102.000</td><td>L/min</td><td>[Z, H2]</td></tr><tr><td>Proportioner utilisation</td><td>85.000</td><td>%</td><td>[Z, H3]</td></tr><tr><td>Head loss PUMP → J1</td><td>1.874</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Head loss J1 → HELIDECK</td><td>1.358</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Head loss J1 → HOSE</td><td>6.782</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Required pump head (HELIDECK)</td><td>99.612</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Required pump head (HOSE)</td><td>69.642</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Pump head margin</td><td>20.388</td><td>m</td><td>[Z, H4]</td></tr><tr><td>Darcy-Weisbach loss, 100 m of 200 mm at 3400 L/min</td><td>1.344</td><td>m</td><td>[Z, H5]</td></tr><tr><td>Flow each counted pump system must deliver</td><td>3400.000</td><td>L/min</td><td>[P, H6]</td></tr><tr><td>Flow margin FP-A</td><td>200.000</td><td>L/min</td><td>[P, H6]</td></tr><tr><td>Flow margin FP-B</td><td>0.000</td><td>L/min</td><td>[P, H6]</td></tr><tr><td>Flow margin FP-C</td><td>600.000</td><td>L/min</td><td>[P, H6]</td></tr><tr><td>Flow margin FP-D</td><td>-400.000</td><td>L/min</td><td>[P, H6]</td></tr><tr><td>Independent qualifying systems</td><td>2</td><td>count</td><td>[P, H6]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
-<p>F1 (fixed). <code>FoamCriterion</code>, <code>ProtectedArea</code> and <code>HoseStream</code> checked only the sign. NaN fails every comparison, so a NaN rate, time, area or flow was accepted and the demand came out as NaN. Infinite values were accepted too. A hose stream also accepted a negative duration, which gave a negative hose concentrate, and a bool or fractional count. All of these now raise <code>ValueError</code>.</p><p>F2 (fixed). <code>concentrate_quantity</code> accepted a NaN or infinite <code>reserve_percent</code>, so the total concentrate came out as NaN or infinite. It now refuses both.</p><p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p><p>F4 (open). <code>concentrate_quantity</code> takes the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list is left out, the total is 2340.000 L instead of 3300.000 L, with no warning. The routed workflow passes the list.</p><p>F5 (open). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these are different areas, the design flow and the stored concentrate describe different fire scenarios. The behaviour is documented in the docstring, but nothing reports it.</p><p>F6 (open). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covers the transition range without a flag.</p><p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library (several are flagged VERIFY AGAINST SOURCE); the pump redundancy screen and the workflow; foam-solution properties other than water-like flow.</p>
+<p>F1 (fixed). <code>FoamCriterion</code>, <code>ProtectedArea</code> and <code>HoseStream</code> checked only the sign. NaN fails every comparison, so a NaN rate, time, area or flow was accepted and the demand came out as NaN. Infinite values were accepted too. A hose stream also accepted a negative duration, which gave a negative hose concentrate, and a bool or fractional count. All of these now raise <code>ValueError</code>.</p><p>F2 (fixed). <code>concentrate_quantity</code> accepted a NaN or infinite <code>reserve_percent</code>, so the total concentrate came out as NaN or infinite. It now refuses both.</p><p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p><p>F4 (corrected, revision C). <code>concentrate_quantity</code> took the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list was left out, the total was 2340.000 L instead of 3300.000 L, with no warning. It now takes <code>demand.hose_streams</code> when none are passed (3300.000 L here) and refuses a list that differs from them. Tests [T] fail on the revision before the fix.</p><p>F5 (corrected, revision C). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these were different areas, the design flow and the stored concentrate described different fire scenarios and nothing reported it. <code>ConcentrateResult</code> now names the volume-governing area in <code>concentrate_area</code> (drill floor here) and returns a warning when it differs from <code>demand.governing_area</code>; the deck gives 0 warnings. Tests [T].</p><p>F6 (flagged, revision D). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covered the transition range without a flag. The loss is unchanged, since no transition correlation is held. <code>solve_tree_network</code> now gives each run its regime (<code>darcy_weisbach_regime</code>: laminar below Re = 2300, transitional to 4000, turbulent above, the limits of <code>process_piping.hydraulics</code>) and a warning for each Darcy-Weisbach run in the transition range. Tests [T6] fail on the revision before the fix.</p><p>F7 (corrected, revision E). <code>independent</code> and <code>screen_pump_redundancy</code> compared common-mode identifiers byte for byte, so one generator written gen-1 and Gen-1, or gen 1 and gen  1, was read as two sources. The screen then counted both systems on it, a result on the unsafe side: here it counted 3 independent systems where 2 are. Identifiers are now matched with case and inner spacing ignored, and the spelling given is kept for display. Different names for one source (gen-1 and main generator) are still read as different; the caller must use one name per source. Tests [T7] fail on the revision before the fix.</p><p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library (several are flagged VERIFY AGAINST SOURCE); the number of independent systems and the capacity fraction from a current standard (the bundled NORSOK S-DP-001 values are superseded and tests-only); physical separation, start logic and fuel endurance of the pump systems, which the screen does not calculate; the workflow; foam-solution properties other than water-like flow.</p>
 <h2 id="s9">9. Way forward</h2>
-<p>A follow-up report should work <code>pump_redundancy</code> and <code>criteria_library</code>. F4 to F6 should each get an issue with a failing test. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>
+<p>A follow-up report should work <code>criteria_library</code> and the routed workflow. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>
 <h2 id="s10">10. References and evidence</h2>
-<ul><li>[Z] <a href="../../../../src/digitalmodel/foam_system/sizing.py">src/digitalmodel/foam_system/sizing.py</a>: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li><li>[L] <a href="../../../../src/digitalmodel/foam_system/criteria_library.py">src/digitalmodel/foam_system/criteria_library.py</a>: cited criteria library loader (inventory only).</li><li>[P] <a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">src/digitalmodel/foam_system/pump_redundancy.py</a>: fire-water pump redundancy (inventory only).</li><li>[W] <a href="../../../../src/digitalmodel/foam_system/workflow.py">src/digitalmodel/foam_system/workflow.py</a>: routed workflow (inventory only).</li><li>Swamee, P. K. and Jain, A. K. (1976), Explicit equations for pipe-flow problems, J. Hydraulics Div. ASCE 102(5): the friction-factor form named in <code>sizing.py</code>.</li><li>[Q] <a href="../../../../tests/reporting/test_foam_system_module_report.py">tests/reporting/test_foam_system_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
-<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/foam_system/__init__.py">src/digitalmodel/foam_system/__init__.py</a>; SHA-256: <code>4c9b7aa5f0acbf6d7ebdc4a5449efccf6b0b5fbe9898a36c093dfce0a9f2ccbf</code></li><li><a href="../../../../src/digitalmodel/foam_system/sizing.py">src/digitalmodel/foam_system/sizing.py</a>; SHA-256: <code>3daf4b8398b3bdf6979b3903257f21389239f48c2761f2e93d39c340c3a225cf</code></li><li><a href="../../../../src/digitalmodel/foam_system/criteria_library.py">src/digitalmodel/foam_system/criteria_library.py</a>; SHA-256: <code>222f4d4c27352cce73fd48496f56100165898a0a33a87469ee863d7866a0f02d</code></li><li><a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">src/digitalmodel/foam_system/pump_redundancy.py</a>; SHA-256: <code>b8551d1ce3383f417b62a8cf4a32a4c3f6180052b46b94d24dc0f46d41ee58e2</code></li><li><a href="../../../../src/digitalmodel/foam_system/workflow.py">src/digitalmodel/foam_system/workflow.py</a>; SHA-256: <code>a0e26fabf479a2995354431a8a7d6d2c987602c0f72eefc67cfa2c5afe7b76eb</code></li><li><a href="../../../../tests/reporting/test_foam_system_module_report.py">tests/reporting/test_foam_system_module_report.py</a>; SHA-256: <code>49c795d134e8ffb5b77062b8cb7615ec7ee4ca7421d97413905a3d407daa9383</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<ul><li>[Z] <a href="../../../../src/digitalmodel/foam_system/sizing.py">src/digitalmodel/foam_system/sizing.py</a>: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li><li>[L] <a href="../../../../src/digitalmodel/foam_system/criteria_library.py">src/digitalmodel/foam_system/criteria_library.py</a>: cited criteria library loader (inventory only).</li><li>[P] <a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">src/digitalmodel/foam_system/pump_redundancy.py</a>: fire-water pump redundancy screen.</li><li>[W] <a href="../../../../src/digitalmodel/foam_system/workflow.py">src/digitalmodel/foam_system/workflow.py</a>: routed workflow (inventory only).</li><li>Swamee, P. K. and Jain, A. K. (1976), Explicit equations for pipe-flow problems, J. Hydraulics Div. ASCE 102(5): the friction-factor form named in <code>sizing.py</code>.</li><li>[T] <a href="../../../../tests/fire_safety/test_foam_concentrate_scenario_7993.py">tests/fire_safety/test_foam_concentrate_scenario_7993.py</a>: tests of fixes F4 and F5.</li><li>[T6] <a href="../../../../tests/fire_safety/test_foam_transition_flag_7993.py">tests/fire_safety/test_foam_transition_flag_7993.py</a>: tests of fix F6.</li><li>[T7] <a href="../../../../tests/fire_safety/test_pump_common_mode_spelling_7993.py">tests/fire_safety/test_pump_common_mode_spelling_7993.py</a>: tests of fix F7.</li><li>[Q] <a href="../../../../tests/reporting/test_foam_system_module_report.py">tests/reporting/test_foam_system_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H6]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/foam_system/__init__.py">src/digitalmodel/foam_system/__init__.py</a>; SHA-256: <code>4c9b7aa5f0acbf6d7ebdc4a5449efccf6b0b5fbe9898a36c093dfce0a9f2ccbf</code></li><li><a href="../../../../src/digitalmodel/foam_system/sizing.py">src/digitalmodel/foam_system/sizing.py</a>; SHA-256: <code>157b103489ec486ef2c1eae66fe1a9d2b6c14f6d3c9cb404b8016811086479e1</code></li><li><a href="../../../../src/digitalmodel/foam_system/criteria_library.py">src/digitalmodel/foam_system/criteria_library.py</a>; SHA-256: <code>222f4d4c27352cce73fd48496f56100165898a0a33a87469ee863d7866a0f02d</code></li><li><a href="../../../../src/digitalmodel/foam_system/pump_redundancy.py">src/digitalmodel/foam_system/pump_redundancy.py</a>; SHA-256: <code>9379b71b5cd68a32419f648370fba5f638022279746877b7154deee3da7b81ed</code></li><li><a href="../../../../src/digitalmodel/foam_system/workflow.py">src/digitalmodel/foam_system/workflow.py</a>; SHA-256: <code>e354e892bf01045f4aeb1933edb700dc9621cbe43dd6be200cff1401946bf993</code></li><li><a href="../../../../tests/reporting/test_foam_system_module_report.py">tests/reporting/test_foam_system_module_report.py</a>; SHA-256: <code>31717c0c947ae2fcd0e5cb8ab2b05ba697580d1b6a8588f967f510ac6c6695ce</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
 <details><summary>Canonical calculation data</summary><pre>{
   &quot;concentrate&quot;: {
     &quot;area_l&quot;: 1170.0,
     &quot;base_l&quot;: 1650.0,
+    &quot;concentrate_area_F5&quot;: &quot;drill floor&quot;,
     &quot;hose_l&quot;: 480.0,
     &quot;injection_lpm&quot;: 102.0,
     &quot;reserve_l&quot;: 1650.0,
+    &quot;total_hose_list_defaulted_F4_l&quot;: 3300.0,
     &quot;total_l&quot;: 3300.0,
-    &quot;total_without_hose_list_F4_l&quot;: 2340.0
+    &quot;warnings_F5&quot;: []
   },
   &quot;darcy_weisbach_headloss_m&quot;: 1.343871583202,
   &quot;demand&quot;: {
@@ -185,6 +187,51 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
       &quot;node&quot;: &quot;PUMP&quot;,
       &quot;rated_flow_lpm&quot;: 3600.0,
       &quot;rated_head_m&quot;: 120.0
+    },
+    &quot;pump_redundancy&quot;: {
+      &quot;capacity_fraction&quot;: 1.0,
+      &quot;demand&quot;: {
+        &quot;flow_lpm&quot;: 3400.0,
+        &quot;head_m&quot;: 100.0
+      },
+      &quot;required_systems&quot;: [
+        2,
+        3
+      ],
+      &quot;systems&quot;: [
+        [
+          &quot;FP-A&quot;,
+          3600.0,
+          120.0,
+          &quot;gen-1&quot;,
+          &quot;room-A&quot;,
+          &quot;caisson-1&quot;
+        ],
+        [
+          &quot;FP-B&quot;,
+          3400.0,
+          100.0,
+          &quot;gen-2&quot;,
+          &quot;room-B&quot;,
+          &quot;caisson-2&quot;
+        ],
+        [
+          &quot;FP-C&quot;,
+          4000.0,
+          130.0,
+          &quot;Gen-1&quot;,
+          &quot;room-C&quot;,
+          &quot;caisson-3&quot;
+        ],
+        [
+          &quot;FP-D&quot;,
+          3000.0,
+          140.0,
+          &quot;gen-3&quot;,
+          &quot;room-D&quot;,
+          &quot;caisson-4&quot;
+        ]
+      ]
     },
     &quot;reserve_percent&quot;: 100.0,
     &quot;runs&quot;: [
@@ -262,6 +309,52 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
   &quot;proportioner&quot;: {
     &quot;ok&quot;: true,
     &quot;utilization_percent&quot;: 85.0
+  },
+  &quot;pump_redundancy&quot;: {
+    &quot;checks&quot;: {
+      &quot;FP-A&quot;: {
+        &quot;flow_margin_lpm&quot;: 200.0,
+        &quot;flow_ok&quot;: true,
+        &quot;head_ok&quot;: true,
+        &quot;qualifies&quot;: true
+      },
+      &quot;FP-B&quot;: {
+        &quot;flow_margin_lpm&quot;: 0.0,
+        &quot;flow_ok&quot;: true,
+        &quot;head_ok&quot;: true,
+        &quot;qualifies&quot;: true
+      },
+      &quot;FP-C&quot;: {
+        &quot;flow_margin_lpm&quot;: 600.0,
+        &quot;flow_ok&quot;: true,
+        &quot;head_ok&quot;: true,
+        &quot;qualifies&quot;: true
+      },
+      &quot;FP-D&quot;: {
+        &quot;flow_margin_lpm&quot;: -400.0,
+        &quot;flow_ok&quot;: false,
+        &quot;head_ok&quot;: true,
+        &quot;qualifies&quot;: false
+      }
+    },
+    &quot;common_mode_pairs&quot;: [
+      [
+        &quot;FP-A&quot;,
+        &quot;FP-C&quot;,
+        [
+          &quot;power&quot;
+        ]
+      ]
+    ],
+    &quot;independent_set&quot;: [
+      &quot;FP-A&quot;,
+      &quot;FP-B&quot;
+    ],
+    &quot;meets_requirement_n2&quot;: true,
+    &quot;meets_requirement_n3&quot;: false,
+    &quot;required_flow_lpm&quot;: 3400.0,
+    &quot;shortfall_n2&quot;: 0,
+    &quot;shortfall_n3&quot;: 1
   }
 }
 </pre></details>
@@ -275,6 +368,21 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
     &quot;change&quot;: &quot;Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash merge left out of main. No reported value changes. F4 to F6 stay open.&quot;,
     &quot;date&quot;: &quot;2026-12-26&quot;,
     &quot;revision&quot;: &quot;B&quot;
+  },
+  {
+    &quot;change&quot;: &quot;Fixes F4 and F5. concentrate_quantity now takes the hose streams counted in the demand when none are passed (3300.000 L, not 2340.000 L) and refuses a list that differs; it names the area whose volume governs and warns, in its result and in the routed workflow, when that is not the area whose flow governs. F6 stays open. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.&quot;,
+    &quot;date&quot;: &quot;2026-12-26&quot;,
+    &quot;revision&quot;: &quot;C&quot;
+  },
+  {
+    &quot;change&quot;: &quot;Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional to 4000, turbulent above) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.&quot;,
+    &quot;date&quot;: &quot;2026-12-26&quot;,
+    &quot;revision&quot;: &quot;D&quot;
+  },
+  {
+    &quot;change&quot;: &quot;Works pump_redundancy on a synthetic four-system set against hand calculation H6 and fixes F7: common-mode identifiers that differ only in case or spacing (gen-1, Gen-1) were judged independent, so two systems on one generator were both counted (3 instead of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D&#x27;s reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No earlier reported value changes.&quot;,
+    &quot;date&quot;: &quot;2026-12-26&quot;,
+    &quot;revision&quot;: &quot;E&quot;
   }
 ]
 </pre><a href="changes.json">Machine-readable change history</a></details>
@@ -282,11 +390,13 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
   "concentrate": {
     "area_l": 1170.0,
     "base_l": 1650.0,
+    "concentrate_area_F5": "drill floor",
     "hose_l": 480.0,
     "injection_lpm": 102.0,
     "reserve_l": 1650.0,
+    "total_hose_list_defaulted_F4_l": 3300.0,
     "total_l": 3300.0,
-    "total_without_hose_list_F4_l": 2340.0
+    "warnings_F5": []
   },
   "darcy_weisbach_headloss_m": 1.343871583202,
   "demand": {
@@ -343,6 +453,51 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
       "node": "PUMP",
       "rated_flow_lpm": 3600.0,
       "rated_head_m": 120.0
+    },
+    "pump_redundancy": {
+      "capacity_fraction": 1.0,
+      "demand": {
+        "flow_lpm": 3400.0,
+        "head_m": 100.0
+      },
+      "required_systems": [
+        2,
+        3
+      ],
+      "systems": [
+        [
+          "FP-A",
+          3600.0,
+          120.0,
+          "gen-1",
+          "room-A",
+          "caisson-1"
+        ],
+        [
+          "FP-B",
+          3400.0,
+          100.0,
+          "gen-2",
+          "room-B",
+          "caisson-2"
+        ],
+        [
+          "FP-C",
+          4000.0,
+          130.0,
+          "Gen-1",
+          "room-C",
+          "caisson-3"
+        ],
+        [
+          "FP-D",
+          3000.0,
+          140.0,
+          "gen-3",
+          "room-D",
+          "caisson-4"
+        ]
+      ]
     },
     "reserve_percent": 100.0,
     "runs": [
@@ -420,6 +575,52 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
   "proportioner": {
     "ok": true,
     "utilization_percent": 85.0
+  },
+  "pump_redundancy": {
+    "checks": {
+      "FP-A": {
+        "flow_margin_lpm": 200.0,
+        "flow_ok": true,
+        "head_ok": true,
+        "qualifies": true
+      },
+      "FP-B": {
+        "flow_margin_lpm": 0.0,
+        "flow_ok": true,
+        "head_ok": true,
+        "qualifies": true
+      },
+      "FP-C": {
+        "flow_margin_lpm": 600.0,
+        "flow_ok": true,
+        "head_ok": true,
+        "qualifies": true
+      },
+      "FP-D": {
+        "flow_margin_lpm": -400.0,
+        "flow_ok": false,
+        "head_ok": true,
+        "qualifies": false
+      }
+    },
+    "common_mode_pairs": [
+      [
+        "FP-A",
+        "FP-C",
+        [
+          "power"
+        ]
+      ]
+    ],
+    "independent_set": [
+      "FP-A",
+      "FP-B"
+    ],
+    "meets_requirement_n2": true,
+    "meets_requirement_n3": false,
+    "required_flow_lpm": 3400.0,
+    "shortfall_n2": 0,
+    "shortfall_n3": 1
   }
 }
 </script>
