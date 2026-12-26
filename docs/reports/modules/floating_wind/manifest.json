@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "130dac1000252ee90670f7cd581c2d6f952483f9ed1d21e99fd30382714c16e3",
     "changes.json": "11b67e15e2c225ce7fc8b2e176585cdf1b10c49d9e72541190d1b078d352408c",
-    "index.html": "ee26bff0da4f33c32ab95c0142fef104dc2a5a5e2477b8aa5ddf251288f5464b",
+    "index.html": "c16099c8754f471b0639664d0a49fd612b2bd5b88f0cddaa2af8ca7eed5500ab",
     "results.json": "8db3792fd8ce4275be3d75823d4095e090dc5a658c655da1f531df861b464782"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_floating_wind_module_report.py": "a5f89c7e93af96f2374741d0c27422854cd27a174586266dd75aa55cd4806ad9",
+    "scripts/reports/build_floating_wind_module_report.py": "b88481c3816f56ab92c947bb61e512b6b8591dfe690d6c49bf8dc5a76c0d9a35",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",
@@ -41,6 +41,7 @@
     "tests/floating_wind/test_fowt_spread_stiffness_7105.py": "7d8cb23cfac8ac6de4b22c79644032698d76e563128c042ecf26f4b376e546f5",
     "tests/floating_wind/test_fowt_static_checks_inputs_7105.py": "9305161fd726d632f62914e1c0ef0370e47512e09dc281ba40fd5c76c813594d",
     "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py": "648c59f0f2ea28893a60cd4b8a6c901a95f1a36fd52ebacb5321e7600d7d2b54",
+    "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py": "30ad044e952a94615aa2739e5795af0b4ffcc890c688f1b94e2721a1fe9d8972",
     "tests/floating_wind/test_qualification_inputs_7105.py": "d1eae01ce1894a1f2bd9a3e06001d735ec57b38227f8f627ac25b933f5568f11",
     "tests/floating_wind/test_scaling_reliability_inputs_7105.py": "58878fb1236843a6e92c1d47bd4fbad2e495a17f7aec9cbbbdb68d8f66ed4a28",
     "tests/floating_wind/test_screening_inputs_7105.py": "95a651ddaaceb74199ab5b4440e644ef2cbbf65beca0c92ec9a758125400cc71",

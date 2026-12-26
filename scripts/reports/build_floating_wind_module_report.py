@@ -349,6 +349,7 @@ SOURCES = [
     "tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py",
     "tests/floating_wind/test_fowt_natural_periods_7105.py",
     "tests/floating_wind/test_fowt_natural_periods_frequency_7105.py",
+    "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
