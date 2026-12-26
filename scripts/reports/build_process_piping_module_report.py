@@ -873,7 +873,7 @@ def sections(data):
         f"<li>[X] {kit.source_link(PACKAGE + '/pipe_flexibility.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a) and (1b), 319.4.1, and the fixed-guided beam M = 6 E I δ/L², as the module cites them (K1 is caller input).</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/_basis.py')}: public citation register and scalar checks.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        f"<li>[Y] {kit.source_link(PACKAGE + '/flexibility_screen.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a) through pressure_thickness, 302.3.5(d) eq. (1a) and 319.4.1(c) eq. (16) (edition not checked, cycle curve and 138 MPa displacement cap assumed), and the Kellogg (1956) guided cantilever, as the module cites them.</li>"
+        f"<li>[Y] {kit.source_link(PACKAGE + '/flexibility_screen.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a) through pressure_thickness, 302.3.5(d) eq. (1a) and 319.4.1(c) eq. (16) (edition not checked, U and SI limit, cycle curve and 138 MPa displacement cap assumed), and the Kellogg (1956) guided cantilever, as the module cites them.</li>"
         "<li>[H1] to [H19]: hand calculations and the cross-solver check in section 5.</li></ul>",
     ]
 

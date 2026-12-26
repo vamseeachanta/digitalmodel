@@ -36,16 +36,16 @@ Method
   intensification and the bending of the run itself are not included.
 * Anchor force: the guided-cantilever lateral force F above. With no leg the
   run is fully restrained and F = E A alpha dT (reported for every case).
-* Assumed exemption criterion: ASME B31.3 319.4.1(c) eq. (16),
-  D y/(L - U)^2 <= K1 = 208 000 SA/Ea, with D in mm, y the resultant
-  displacement in mm, L the developed length in m and U the straight-line
-  distance between the anchors in m. U equals ``anchor_spacing_m`` only where
-  the legs return the run to the anchor line, which this screen takes as two
-  legs of equal length (a symmetric loop). With no legs L = U, so the ratio
-  is undefined. For other layouts U is not established from these inputs.
-  In either case ``eq16_assessed`` is False, ``eq16_value`` is None and
-  a formal stress analysis is required. The guided-cantilever displacement
-  stress is still reported for every configuration.
+* Exemption from formal analysis (assumed ASME B31.3 319.4.1(c) eq. (16),
+  pending confirmation against the governing edition): D y/(L - U)^2 <=
+  K1 = 208 000 SA/Ea. D and resultant displacement y are in mm. Developed
+  length L and straight-line anchor distance U are in m. The screen evaluates
+  only an assumed symmetric two-leg loop, with equal legs in opposite directions
+  and U = anchor_spacing_m. Other layouts may also return to the anchor line.
+  They require formal analysis here, as does a straight run where L = U.
+  In these cases eq16_assessed is False and eq16_value is None. The
+  guided-cantilever displacement stress is still reported for every
+  configuration.
 
 No allowable stress, modulus, expansion coefficient, quality or weld factor and
 no Y coefficient is built in: the caller gives them from the governing code
@@ -72,7 +72,7 @@ MATERIAL_KEYS = (
     "weld_strength_factor",
     "y",
 )
-K1_SI = 208000.0  # B31.3 319.4.1(c) eq. (16) constant, D and y in mm, L and U in m
+K1_SI = 208000.0  # Assumed B31.3 319.4.1(c) eq. (16) constant, D and y in mm, L and U in m
 F_MIN, F_MAX = 0.15, 1.0
 DISPLACEMENT_CAP_MPA = 138.0  # Assumed from the 2022 comparison in docs/domains/fatigue
 
@@ -86,7 +86,7 @@ REFERENCES = (
     "ASME B31.3 302.3.5(d) eq. (1a), SA = f(1.25Sc + 0.25Sh). Assumed 138 MPa "
     "cap on Sc and Sh for displacement from the Stressman 2022 comparison. "
     "The older cycle curve is assumed unless the caller supplies edition_confirmed_f.",
-    "ASME B31.3 319.4.1(c) eq. (16): assumed exemption criterion, "
+    "ASME B31.3 319.4.1(c) eq. (16) assumed for U (anchor distance) and SI limit, "
     "D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
     "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided "
     "cantilever, S = 3ED delta/L^2",
@@ -226,24 +226,23 @@ def pipe_flexibility_screen(
     restrained_kn = ea * area * alpha * abs(d_t) / 1000.0
     n = max(len(legs), 1)
     l_req_m = math.sqrt(3.0 * ea * d * delta_mm / (n * s_a)) / 1000.0
-    returns_to_line = len(legs) == 2 and legs[0] == legs[1]
+    symmetric_loop = len(legs) == 2 and legs[0] == legs[1]
     if legs:
         legs_mm = [v * 1000.0 for v in legs]
         sum_cubes = sum(v ** 3 for v in legs_mm)
         s_leg = 3.0 * ea * d * delta_mm * max(legs_mm) / sum_cubes
         force_kn = 12.0 * ea * inertia * delta_mm / sum_cubes / 1000.0
         developed = spacing + sum(legs)
-        eq16 = d * delta_mm / (developed - spacing) ** 2 if returns_to_line else None
-        if not returns_to_line:
+        eq16 = d * delta_mm / (developed - spacing) ** 2 if symmetric_loop else None
+        if not symmetric_loop:
             warnings.append(
-                "the legs given do not return the run to the anchor line, so the straight-line "
-                "anchor distance U of eq. (16) is not established from these inputs: the "
-                "exemption is withheld and a formal stress analysis is required. Give a "
-                "symmetric loop (two legs of equal length) to use the exemption")
+                "eq. (16) is evaluated only for an assumed symmetric two-leg loop "
+                "with equal legs returning to the anchor line. The exemption is withheld "
+                "and a formal stress analysis is required.")
     else:
         s_leg = math.inf if delta_mm > 0.0 else 0.0
         force_kn = restrained_kn
-        eq16 = None  # L = U, even when the displacement is zero.
+        eq16 = None  # L = U, so the exemption ratio is undefined.
         warnings.append("no expansion leg: the run is fully restrained between anchors")
     k1 = K1_SI * s_a / ea
     utilisation = s_leg / s_a

@@ -171,7 +171,7 @@ def test_wall_below_required_is_flagged_and_mawp_below_design():
 
 
 def test_exemption_is_withheld_where_the_legs_do_not_return_to_the_anchor_line():
-    """One leg leaves the anchors off the run line, so eq. (16) has no consistent U.
+    """One leg leaves the anchors off the run line, so U exceeds the run length.
 
     Codex review of PR #8075: with a single 6.1 m leg the screen reported
     D y/(L - U)^2 = 206.4 against K1 = 211.7 and called formal analysis
@@ -261,3 +261,25 @@ def test_no_legs_at_zero_growth_cannot_exempt_a_straight_run():
     assert r["eq16_value"] is None
     assert r["eq16_assessed"] is False
     assert r["formal_stress_analysis_required"] is True
+
+
+@pytest.mark.parametrize("design_temp_c", [20, 150])
+def test_straight_run_has_no_eq16_denominator(design_temp_c):
+    r = screen(leg_lengths_m=[], design_temp_c=design_temp_c)
+    assert r["eq16_value"] is None
+    assert not r["eq16_assessed"]
+    assert r["formal_stress_analysis_required"]
+
+
+@pytest.mark.parametrize("legs", [[3, 6, 3], [6, 6, 6, 6]])
+def test_returning_runs_outside_the_assumed_loop(legs):
+    assert sum(legs[::2]) == sum(legs[1::2])
+    r = screen(leg_lengths_m=legs)
+    assert not r["eq16_assessed"]
+    assert r["formal_stress_analysis_required"]
+    assert any("assumed symmetric two-leg loop" in w for w in r["warnings"])
+
+
+def test_eq16_source_is_identified_as_assumed():
+    refs = screen()["method_references"]
+    assert any("319.4.1(c)" in ref and "assumed" in ref and "U" in ref for ref in refs)
