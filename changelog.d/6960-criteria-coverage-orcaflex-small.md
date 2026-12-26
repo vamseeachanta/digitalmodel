@@ -1,1 +1,1 @@
-- Criterion-operator coverage register: eleven small `solvers/orcaflex` sub-packages are enumerated (one gap row, `analysis/comparative.py`, follow-up #8293); the write read-back check, display maxima and download rate limits are excluded on reading (#6960).
+- Criterion-operator coverage register: eleven small `solvers/orcaflex` sub-packages are enumerated (one row, `analysis/comparative.py`, shared-operator since #8313 closed #8293); the write read-back check, display maxima and download rate limits are excluded on reading (#6960).

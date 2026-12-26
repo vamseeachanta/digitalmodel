@@ -257,12 +257,11 @@ rows:
       Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
     class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/analysis/comparative.py
-    line: 65
+    line: 96
     operator: >-
-      abs(tension_diff_percent) <= CONVERGED_PERCENT (local comparison of a relative
-      error in percent, built by mooring_analysis/comprehensive_analysis/pretension.py)
-    class: gap
-    follow_up: 8293
+      Criterion(operator=absolute_residual, comparator=<=, limit 10 %) on
+      tension_diff_percent against 0 % (closed #8293 in #8313)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
     line: 192
     operator: >-
