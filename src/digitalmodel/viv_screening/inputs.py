@@ -1,6 +1,7 @@
 """Fail-closed parsing without physics or verdict defaults in package data."""
 
 import math
+from numbers import Integral
 
 from digitalmodel.orcaflex.viv_screening import BeamProperties, VIVScreeningInput
 from digitalmodel.viv_screening import in_line_f105
@@ -144,9 +145,10 @@ def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:
     settings["design_life_years"] = _positive_float(settings, "design_life_years")
     settings["dff"] = _positive_float(settings, "dff")
     count = settings.get("n_modes", 10)
-    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+    # A NumPy integer is a valid count (#6234, #7121); a bool or float is not.
+    if isinstance(count, bool) or not isinstance(count, Integral) or count < 1:
         raise ValueError("viv_screening n_modes must be a positive integer")
-    settings["n_modes"] = count
+    settings["n_modes"] = int(count)
     beam = _beam(settings)
     diameter = _hydrodynamic_diameter(settings, beam)
     environment = _mapping(settings, "environment")

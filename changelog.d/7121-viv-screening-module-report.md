@@ -1,0 +1,1 @@
+- `viv_screening`: module report with a worked example and current-speed sweep; `InLineResponse.maximum_amplitude` refuses a reversed or non-finite V_R range, and `n_modes` accepts a NumPy integer (#7121).

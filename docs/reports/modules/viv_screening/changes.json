@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated worked example (cross-flow envelope screen that fails, DNV-RP-F105 in-line screen that passes, long-riser unit modal stress) and a current-speed sweep. InLineResponse.maximum_amplitude gave the amplitude at the wrong end of a reversed V_R range, below the peak; reversed and non-finite bounds are now refused. n_modes refused a NumPy integer; it is now accepted.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
