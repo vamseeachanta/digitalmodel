@@ -99,7 +99,8 @@ class RiserLineTypeBuilder(BaseBuilder):
         line_type_def["ClashStiffness"] = 0
 
         # Hydrodynamic coefficients
-        line_type_def["Ca"] = [lt.added_mass_coefficient, None, 0]
+        line_type_def["Ca"] = [lt.added_mass_coefficient, None,
+                               lt.axial_added_mass_coefficient]
         line_type_def["Cm"] = [None, None, None]
         line_type_def["Cs"] = 0
         line_type_def["Ce"] = 0

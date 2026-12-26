@@ -849,6 +849,26 @@ def _vessel_screening_envelope(kind: str, tmp: Path) -> Probe:
     return Probe(_screening_envelope([case], screening))
 
 
+def _seastate_matrix(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.installation_seastate_report import _html
+
+    case = {"index": 0, "hs_m": 1.5, "tp_s": 8.0, "seed": 7}
+    if kind == "failed":
+        case.update(status="FAILED", reason="Evidence verification failed: digest")
+    else:
+        case.update(
+            status="NOT EVALUATED",
+            reason="Component capacities and slack/snap criteria unverified",
+            settings={"buildup_s": NAN, "duration_s": None},
+            heading_degrees=NAN,
+            minimum_signed_tension_kN=NAN,
+            peak_tension_kN=NAN,
+            maximum_low_tension_duration_s=None,
+        )
+    page = _html({"matrix_sha256": "a" * 64, "cases": [case]})
+    return Probe(page, _tr(page, "<th>1.5</th>"))
+
+
 _VALIDATION_REPORTERS = (
     "digitalmodel.solvers.orcaflex.modular_input_validation.reporters"
 )
@@ -1040,6 +1060,12 @@ WRITERS: tuple[Writer, ...] = (
         ("_screening_envelope",),
         _vessel_screening_envelope,
     ),
+    Writer(
+        "installation sea-state response matrix",
+        "digitalmodel.workflows.installation_seastate_report",
+        ("_html", "_matrix_table", "_details"),
+        _seastate_matrix,
+    ),
 )
 
 
@@ -1155,7 +1181,6 @@ EXCLUDED: dict[str, str] = {
     "workflows/installation_pdf_appendices.py": _NOT_YET + "; PDF output",
     "workflows/installation_replay_diagnostic.py": _NOT_YET,
     "workflows/installation_replay_report.py": _NOT_YET,
-    "workflows/installation_seastate_report.py": _NOT_YET,
     "workflows/openfoam_batch_config.py": _DECK,
     "workflows/subsea_lowering.py": _NOT_YET,
     "workflows/vessel_capability_report.py": _NOT_YET + "; renders through "
