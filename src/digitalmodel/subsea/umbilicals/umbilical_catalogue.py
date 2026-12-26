@@ -32,7 +32,11 @@ position in the buoy frame. ``base_case_spec`` writes it to
 ``structure.arch_buoy`` with the closed-form net buoyancy
 ``rho_w V - m``. Each ``arch_buoy`` also holds the buoy's ``hydrodynamics``
 (height, centres of mass and volume, moments of inertia, drag areas and
-coefficients, added mass and hydrodynamic inertia, buoy frame), its two seabed
+coefficients, added mass and hydrodynamic inertia, unit damping force and
+moment and their frame (``damping_relative_to``), hydrodynamic mass and
+fluid acceleration force coefficients, global and local applied loads, slam
+area and slam force data, seabed friction coefficient, total contact area,
+buoy frame; null where the example is blank, ``~``), its two seabed
 ``tethers``, the four ``bridles`` from the buoy to the tethers and their chain
 ``tether_line_type``; ``base_case_spec`` adds the chain's submerged mass per
 metre. Tether and bridle breaking load and the anchors are not held. The A02

@@ -31,7 +31,8 @@ SPEC = kit.ReportSpec(
              {"revision": "B", "date": "2026-12-26", "change":
               "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
               "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
-              "which the squash merge dropped. No reported value changes."}],
+              "which the squash merge dropped, so the reviewed-revision test failed on main "
+              "(#8189). No reported value changes."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1 and F2 and open findings F3 to F5. All inputs\n"
