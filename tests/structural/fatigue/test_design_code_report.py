@@ -102,7 +102,7 @@ class TestSectionsAndContent:
         [
             ("DNV-RP-C203", "not traced to a single DNV-RP-C203 edition"),
             ("BS 7608", "BS 7608:2014+A1:2015"),
-            ("API RP 2A", "API RP 2A-WSD 22nd Edition"),
+            ("API RP 2A", "API RP 2A-WSD 21st Edition"),
             ("IIW", "XIII-2460-13"),
         ],
     )

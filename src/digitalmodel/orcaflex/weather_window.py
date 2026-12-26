@@ -383,10 +383,19 @@ class WoWEstimate(BaseModel):
         """Screen using the operability fraction, ignoring storm clustering.
 
         Return the historical estimates rounded to one decimal place.
+        Raise ValueError when operability_pct is so small that the wait is
+        not a finite number of hours (#8420).
         """
         op_frac = self.operability_pct / 100.0
-        wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
-        return {k: round(v, 1) for k, v in self._duration_summary(wow_base).items()}
+        summary = None
+        if op_frac > 0.0:
+            wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+            summary = self._duration_summary(wow_base)
+        if summary is None or not all(math.isfinite(v) for v in summary.values()):
+            raise ValueError(
+                f"operability_pct={self.operability_pct!r} gives no finite wait in hours"
+            )
+        return {k: round(v, 1) for k, v in summary.items()}
 
     def screening_wow_hours(self) -> Dict[str, float]:
         """Alias for the operability screening estimate."""

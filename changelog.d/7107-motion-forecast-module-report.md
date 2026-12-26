@@ -1,0 +1,1 @@
+- The `motion_forecast` core report works through crane-tip velocity and a wave-amplitude sweep. Grid queries reject out-of-range coordinates, criteria require finite numbers and velocity uses second-order endpoints when at least three samples are available (#7107).
