@@ -222,7 +222,7 @@ def test_wrong_sand_value_fails_oracle():
 
 def test_wrong_resistance_value_fails_oracle():
     data = builder().calculate()
-    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
+    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # the cap, which does not bind
     with pytest.raises(AssertionError):
         assert_oracle(data)
 
