@@ -1,0 +1,1 @@
+- Installation pamphlet splash-zone module report, with builder and rebuild test (`docs/reports/modules/installation_pamphlet/`, #7992). `compute_splashzone_envelope` now returns the linear root when a structure has no slam or drag area (it returned 0 m) and refuses a non-positive Tp or DAF and negative coefficients.

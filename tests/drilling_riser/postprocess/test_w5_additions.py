@@ -204,3 +204,31 @@ def test_burst_row_without_pi_is_a_missing_channel():
     doc["channels"]["w5"]["points"]["lfj"]["extremes"][0].pop("pi")
     r = evaluate_case({None: doc}, ROW_BURST, {"pipe": PIPE, "pressure_points": ["riser_top", "lfj"]})
     assert r.status == "NOT_EVALUATED" and r.missing_channel == "points.lfj.te.max.pi"
+
+
+def test_limiting_angle_past_the_old_search_cap_is_the_contact_angle():
+    """#6517 item 7: with h about 0 the contact angle is acos(d / D), which can exceed 89.9 deg.
+
+    d = 1e-3, D = 2 gives acos(5e-4) = 89.97135 deg; the old search returned its 89.9 cap.
+    A member of zero size at the pivot (h = d = 0) never touches: 90 deg.
+    """
+    exact = math.degrees(math.acos(5e-4))
+    assert exact == pytest.approx(89.97135, abs=1e-5)
+    assert limiting_angle_deg(0.0, 1e-3, 2.0) == pytest.approx(exact, abs=1e-9)
+    th = limiting_angle_deg(1e-12, 1e-3, 2.0)  # tiny h: contact where reach = D / 2
+    x = math.radians(th)
+    assert th > 89.9
+    assert 1e-12 * math.tan(x) + 1e-3 / (2.0 * math.cos(x)) == pytest.approx(1.0, rel=1e-6)
+    assert limiting_angle_deg(0.0, 0.0, 2.0) == 90.0
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, "1.0"])
+def test_limiting_angle_refuses_bad_h(bad):
+    with pytest.raises((TypeError, ValueError)):
+        limiting_angle_deg(bad, 1e-3, 2.0)
+
+
+def test_limiting_angle_accepts_numpy_scalars():
+    import numpy as np
+
+    assert limiting_angle_deg(np.int32(1), np.float32(0.0), np.int64(2)) == pytest.approx(45.0)

@@ -16,6 +16,8 @@ linear segment.
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from typing import Sequence
 
@@ -50,6 +52,9 @@ class CurrentProfile:
 
     def _check_depth(self, depth: float) -> float:
         depth = float(depth)
+        # Both bound comparisons are false for NaN, so check it first (#6213).
+        if not math.isfinite(depth):
+            raise ValueError(f"depth must be finite, got {depth}")
         if depth < -1e-12 or depth > self.water_depth * (1 + 1e-12):
             raise ValueError(f"depth {depth} outside 0..{self.water_depth} m")
         return min(max(depth, 0.0), self.water_depth)
@@ -200,9 +205,7 @@ class SumProfile(CurrentProfile):
 
     def _integrals(self, s1: float, s2: float) -> tuple[float, float]:
         breaks = {s1, s2}
-        for c in self.components:
-            if isinstance(c, TabulatedProfile):
-                breaks.update(z for z in c.depths if s1 < z < s2)
+        breaks.update(z for z in _breakpoints(self) if s1 < z < s2)
         nodes = sorted(breaks)
         x, w = np.polynomial.legendre.leggauss(64)
         i0 = i1 = 0.0
@@ -215,3 +218,12 @@ class SumProfile(CurrentProfile):
                 i0 += 0.5 * (hi - lo) * float(np.sum(w * v2))
                 i1 += 0.5 * (hi - lo) * float(np.sum(w * s * v2))
         return i0, i1
+
+
+def _breakpoints(profile: CurrentProfile) -> set[float]:
+    """Kink depths of a profile, through nested sums (#7986 F1)."""
+    if isinstance(profile, TabulatedProfile):
+        return set(profile.depths)
+    if isinstance(profile, SumProfile):
+        return set().union(*(_breakpoints(c) for c in profile.components))
+    return set()

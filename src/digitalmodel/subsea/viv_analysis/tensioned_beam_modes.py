@@ -50,6 +50,7 @@ Units: any consistent set (SI: N, m, kg/m, N m2 give rad/s and Hz).
 from __future__ import annotations
 
 import math
+import numbers
 from typing import Sequence
 
 __all__ = [
@@ -135,6 +136,15 @@ def tensioned_beam_circular_frequency(
     if inner < 0.0:
         raise ValueError("compression exceeds the buckling load for this wavenumber")
     return k * math.sqrt(inner)
+
+
+def _is_scalar(value: object) -> bool:
+    """True for any real scalar, including NumPy scalars and 0-d arrays (#6236)."""
+    return isinstance(value, numbers.Real) or getattr(value, "ndim", None) == 0
+
+
+def _per_segment(value: Sequence[float] | float, n: int) -> list:
+    return [value] * n if _is_scalar(value) else list(value)
 
 
 def _check_ends_for_string(ends: str, stiffnesses: Sequence[float]) -> None:
@@ -244,8 +254,8 @@ def wkb_phase_integral(
     n = len(segment_lengths)
     if n == 0 or len(tensions) != n:
         raise ValueError("segment_lengths and tensions must be non-empty and of equal length")
-    ei = [bending_stiffnesses] * n if isinstance(bending_stiffnesses, (int, float)) else list(bending_stiffnesses)
-    ms = [masses_per_length] * n if isinstance(masses_per_length, (int, float)) else list(masses_per_length)
+    ei = _per_segment(bending_stiffnesses, n)
+    ms = _per_segment(masses_per_length, n)
     if len(ei) != n or len(ms) != n:
         raise ValueError("property sequences must match segment_lengths")
     return math.fsum(
@@ -270,9 +280,7 @@ def wkb_natural_circular_frequency(
     free ends are rejected if any segment has ``EI = 0`` (see module notes).
     """
     target = mode_phase(n, ends)
-    stiff = ([bending_stiffnesses] if isinstance(bending_stiffnesses, (int, float))
-             else list(bending_stiffnesses))
-    _check_ends_for_string(ends, stiff)
+    _check_ends_for_string(ends, _per_segment(bending_stiffnesses, 1))
 
     def residual(w: float) -> float:
         return wkb_phase_integral(w, segment_lengths, tensions, bending_stiffnesses, masses_per_length) - target

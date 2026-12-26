@@ -1,0 +1,1 @@
+- The GIGO detector now assigns `GAS_BREAKOUT` when a supplied model GOR differs from the test GOR by more than 25%, and `SCALE_OR_DAMAGE` when a supplied skin is positive and the model over-predicts the test rate (#6280). Both inputs are optional keywords on `GigoDetector.compare`; omitted, the diagnosis is unchanged.

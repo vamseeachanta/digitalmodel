@@ -1,0 +1,1 @@
+- The seismic knowledge pack lists the Eurocode 8, spectral matching, record scaling and equivalent-linear functions, and its source line ranges match the code again (`tests/docs/test_routed_pack_functions.py`).
