@@ -114,7 +114,11 @@ def test_edges_built_from_decimal_inputs_count_as_on_them():
     with pytest.raises(ValueError):
         ufc.transverse_current_coefficient(-1e-12, chi=10.0)
     # Speed fraction 1 built as ten 0.1 steps (0.9999999999999999) and as 1 + 2e-16.
-    total = sum([0.1] * 10)
+    # A plain loop, not sum(): sum() is compensated on Python 3.12+ and gives 1.0.
+    total = 0.0
+    for _ in range(10):
+        total += 0.1
+    assert total < 1.0
     for s in (total, 1.0000000000000002, 1.0):
         out = st.ahead_thrust_at_speed(propeller="schottel", speed_fraction=s)
         assert out["status"] == "common" and out["thrust_percent"] == pytest.approx(0.0, abs=1e-9)
@@ -136,3 +140,42 @@ def test_fleet_exactly_at_capacity_passes():
                                 tugs_forward=2, tugs_aft=10)
     row = out["positions"]["forward"]
     assert row["utilisation"] > 1.0 and row["status"] == "pass"
+
+
+@pytest.mark.parametrize("e", [0.0, 2e-16, 1e-11, 5e-10, 2e-9])
+def test_tugs_needed_follows_the_verdict(e):
+    # Bollard pull req/(2*0.8)/(1+e): the ratio req/capacity is 2(1+e). Up to
+    # 1e-9 relative the verdict passes with 2 tugs, so 2 are needed; at 2e-9 it
+    # fails and 3 are needed. Before the fix, e = 1e-11 and 5e-10 counted 3
+    # needed next to 2 available and "pass".
+    req = pa.tug_push_alongside(**PUSH)["positions"]["forward"]["push_required_tf"]
+    case = {**PUSH, "tug_bollard_pull_tf": req / (2 * 0.8) / (1 + e)}
+    fleet = pa.tug_push_alongside(**case, tugs_forward=2, tugs_aft=10)
+    row = fleet["positions"]["forward"]
+    passes = e < 1e-9
+    assert row["status"] == ("pass" if passes else "fail")
+    assert row["tugs_needed"] == (2 if passes else 3)
+    if row["status"] == "pass":
+        assert row["tugs_needed"] <= row["tugs_available"]
+    sized = pa.tug_push_alongside(**case)["positions"]["forward"]
+    assert sized["status"] == "sized" and sized["tugs_needed"] == row["tugs_needed"]
+    assert fleet["tugs_needed_total"] == row["tugs_needed"] + fleet["positions"]["aft"]["tugs_needed"]
+
+
+def test_push_fraction_on_the_limit_is_clamped_to_one():
+    out = pa.tug_push_alongside(**{**PUSH, "push_fraction_of_bollard_pull": 1 + 5e-10})
+    assert out["positions"]["forward"]["push_capacity_per_tug_tf"] == 50.0
+
+
+@pytest.mark.parametrize("count", [np.int32(2), np.int64(2), np.uint8(2), 2])
+def test_tug_counts_as_numpy_integers_give_the_same_row(count):
+    ref = pa.tug_push_alongside(**PUSH, tugs_forward=2, tugs_aft=2)
+    out = pa.tug_push_alongside(**PUSH, tugs_forward=count, tugs_aft=count)
+    assert out["positions"] == ref["positions"]
+    assert out["tugs_needed_total"] == ref["tugs_needed_total"]
+
+
+def test_tug_count_that_overflows_is_a_value_error():
+    # 5e-324 x 50 t is a capacity so small that push over capacity is inf.
+    with pytest.raises(ValueError, match="not finite"):
+        pa.tug_push_alongside(**{**PUSH, "push_fraction_of_bollard_pull": 5e-324})

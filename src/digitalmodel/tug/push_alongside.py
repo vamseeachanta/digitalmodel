@@ -14,7 +14,10 @@ between the positions x_fwd and x_aft (from midships, forward positive):
 
     F_fwd = (M - F x_aft) / (x_fwd - x_aft),     F_aft = F - F_fwd
 
-Push capacity per tug = push fraction x bollard pull.
+Push capacity per tug = push fraction x bollard pull. A push fraction within
+1e-9 relative of 1 counts as 1. Tugs needed is the fewest tugs whose
+utilisation passes, by the same 1e-9 relative rule as the verdict
+(``common.limits.within_limit``).
 
 The force and moment coefficients and the push fraction are inputs. The source
 of each value is not established here: ROM 3.1 coefficients, published tug
@@ -68,6 +71,25 @@ def _count(name: str, value) -> int | None:
     return int(value)
 
 
+def _tugs_needed(req_tf: float, capacity_tf: float) -> int:
+    """Fewest tugs whose utilisation passes ``within_limit(util, 1.0)``.
+
+    ``req_tf`` is finite and non-negative, ``capacity_tf`` finite and positive
+    (both checked by the caller). The count uses the same rule as the verdict,
+    so a row never reads "pass" with fewer tugs available than needed.
+    """
+    if req_tf <= 0:
+        return 0
+    ratio = req_tf / capacity_tf
+    if not math.isfinite(ratio):
+        raise ValueError("tugs needed is not finite: push required over capacity per tug "
+                         f"overflows a float ({req_tf!r} tf over {capacity_tf!r} tf)")
+    needed = math.ceil(ratio)
+    while needed > 1 and within_limit(req_tf / ((needed - 1) * capacity_tf), 1.0):
+        needed -= 1
+    return needed
+
+
 def tug_push_alongside(
     *,
     ship_length_m: float,
@@ -110,6 +132,7 @@ def tug_push_alongside(
         raise ValueError("tug_forward_position_m must be forward of tug_aft_position_m")
     if not within_limit(frac, 1.0):  # within 1e-9 relative of 1 counts as 1
         raise ValueError(f"push_fraction_of_bollard_pull must not exceed 1, got {frac}")
+    frac = min(frac, 1.0)  # on the limit counts as 1, as speed fraction and T/d do
 
     span = x_f - x_a
     # Wind per V^2 and the current part, so the limiting wind speed is exact.
@@ -151,7 +174,7 @@ def tug_push_alongside(
                 "pulling tugs are outside this screen"
             )
         else:
-            needed = math.ceil(req_tf / capacity_tf - 1e-12) if req_tf > 0 else 0
+            needed = _tugs_needed(req_tf, capacity_tf)
             row["tugs_needed"] = needed
             if n is not None:
                 util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
