@@ -3,8 +3,10 @@ data_class: REAL-EXTERNAL
 source_of_entries: research note on the issue
 checked: '2026-10-11'
 limits:
-- 'Other contractors: zero verified rig rows.'
-- 'Semisubmersibles: zero verified rows. No semisubmersible specification or contract was verified in this pass.'
+- 'Other contractors: zero verified rig rows in the research note. The separate other_contractor_floaters block lists Valaris floaters from S7, read on 2026-12-25,
+  with no BOP pressure rating or water depth.'
+- 'Semisubmersibles: zero verified rows in the research note. No semisubmersible specification or contract was verified in this pass. other_contractor_floaters lists one
+  Valaris semisubmersible (S7) with no rating.'
 - '"Only two 20K rigs worldwide" is not proven by this note: it verifies that these two have 20K stacks, not that no other rig does. Other contractors'' rigs were not verified (see Coverage).'
 - 15K coverage is partial by construction. Most modern ultra-deepwater floaters carry 15,000 psi stacks; this note verifies nine Transocean drillships only. It must not be read as a
   census of the 15K fleet.
@@ -265,6 +267,29 @@ fleet_operating_statistics:
   - {segment: Ultra-deepwater floaters, quarter_ended: '2026-06-30', utilization_pct: 72.6, average_daily_revenue_usd: 455500, revenue_efficiency_pct: 95.7}
   - {segment: Ultra-deepwater floaters, quarter_ended: '2026-03-31', utilization_pct: 82.1, average_daily_revenue_usd: 480700, revenue_efficiency_pct: 97.6}
   - {segment: Ultra-deepwater floaters, quarter_ended: '2025-06-30', utilization_pct: 64.7, average_daily_revenue_usd: 457200, revenue_efficiency_pct: 96.7}
+other_contractor_floaters:
+  contractor: Valaris
+  source_key: S7
+  as_published_on: '2026-08-05'
+  checked: '2026-12-25'
+  page: 3
+  scope: Valaris floater rows of the S7 rig table (printed page 3, sections Drillships, Stacked and Semisubmersible), with rig, design and year delivered as printed. S7 prints
+    no BOP pressure rating, water depth rating or generation, so none is recorded. Contract rows are not transcribed. One contractor only; not a census of the floater market.
+  rows:
+  - {rig: VALARIS DS-18, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2015, section: Drillships}
+  - {rig: VALARIS DS-17, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships}
+  - {rig: VALARIS DS-16, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships}
+  - {rig: VALARIS DS-15, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships, status_as_published: 'Rig is warm stacked in Las Palmas, Spain'}
+  - {rig: VALARIS DS-12, rig_type: drillship, design: 'DSME 12000', year_delivered: 2013, section: Drillships}
+  - {rig: VALARIS DS-10, rig_type: drillship, design: 'Samsung GF12000', year_delivered: 2017, section: Drillships}
+  - {rig: VALARIS DS-9, rig_type: drillship, design: 'Samsung GF12000', year_delivered: 2015, section: Drillships}
+  - {rig: VALARIS DS-8, rig_type: drillship, design: 'Samsung GF12000', year_delivered: 2015, section: Drillships}
+  - {rig: VALARIS DS-7, rig_type: drillship, design: 'Samsung 96K', year_delivered: 2013, section: Drillships}
+  - {rig: VALARIS DS-4, rig_type: drillship, design: 'Samsung 96K', year_delivered: 2010, section: Drillships}
+  - {rig: VALARIS DS-14, rig_type: drillship, design: 'DSME 12000', year_delivered: 2023, section: Stacked, stacked_location: Spain}
+  - {rig: VALARIS DS-13, rig_type: drillship, design: 'DSME 12000', year_delivered: 2023, section: Stacked, stacked_location: Spain}
+  - {rig: VALARIS DS-11, rig_type: drillship, design: 'DSME 12000', year_delivered: 2013, section: Stacked, stacked_location: Spain}
+  - {rig: VALARIS MS-1, rig_type: semisubmersible, design: 'F&G ExD Millennium, Moored', year_delivered: 2011, section: Semisubmersible, stacked_location: Malaysia, status_as_published: 'Warm stacked'}
 secondary_reports:
 - source_key: S6
   as_published_on: '2024-07-10'
@@ -279,12 +304,14 @@ narrative_items:
   statement: Valaris reported a letter of award for a two-well exploration program for VALARIS DS-18, expected to start in the fourth quarter of 2026 and last up to seven months. No
     dayrate is published for it.
 not_verified:
-- statement: 'Semisubmersibles: zero verified rows. No semisubmersible specification or contract was verified in this pass.'
+- statement: 'Semisubmersibles: zero verified rows in the research note. No semisubmersible specification or contract was verified in that pass. S7 was read again on
+    2026-12-25 for other_contractor_floaters, which lists one Valaris semisubmersible (VALARIS MS-1) with no BOP pressure rating or water depth.'
   status: unverified
-- statement: 'Other contractors: zero verified rig rows. Valaris (S7) and the Seadrill August 2026 fleet status report were opened, but their PDF tables did not extract with reliable
-    row alignment, and neither states a BOP pressure rating, so no rig row is reported from them. The only item taken from S7 is narrative text: "Letter of Award (LOA) for a two-well
-    exploration program for VALARIS DS-18. The program is expected to commence in the fourth quarter of 2026 with a duration of up to seven months." No dayrate is published for it. Noble''s
-    fleet status report was not located.'
+- statement: 'Other contractors: zero verified rig rows in the research note. For the note, Valaris (S7) and the Seadrill August 2026 fleet status report were opened, but
+    their PDF tables did not extract with reliable row alignment, and neither states a BOP pressure rating, so the note reports no rig row from them. Its only item from S7
+    is narrative text: "Letter of Award (LOA) for a two-well exploration program for VALARIS DS-18. The program is expected to commence in the fourth quarter of 2026 with
+    a duration of up to seven months." No dayrate is published for it. S7 was read again on 2026-12-25 for other_contractor_floaters, which lists its Valaris floater
+    rows (rig, design, year delivered) with no BOP pressure rating or water depth. Seadrill rows were not transcribed. Noble''s fleet status report was not located.'
   status: unverified
 - statement: 15K coverage is partial by construction. Most modern ultra-deepwater floaters carry 15,000 psi stacks; this note verifies nine Transocean drillships only. It must not be
     read as a census of the 15K fleet.
