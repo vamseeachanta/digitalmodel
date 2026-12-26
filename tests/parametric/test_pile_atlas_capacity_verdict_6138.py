@@ -15,7 +15,7 @@ import pytest
 
 from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
 from digitalmodel.parametric import refresh
-from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.parametric.atlas import Atlas, Prediction
 from digitalmodel.parametric.query import _handle_capacity_demand
 
 TIP = "open_lower_bound"  # the atlas's response_kwargs
@@ -137,6 +137,8 @@ def test_r3_fail_confirmed_by_direct_kernel_stays_fail(atlas):
         atlas, {**FAIL_POINT, "demand_kN": np.int32(1300), "factor_of_safety": 2})
     assert result["screening_status"] == "fail"
     assert result["direct_check"]["utilisation"] == pytest.approx(1.079192, rel=1e-6)
+    low, high = result["confidence"]["band"]
+    assert low <= result["direct_check"]["utilisation"] <= high
     assert result["direct_check"]["capacity_kN"] == pytest.approx(2409.208866, rel=1e-6)
 
 
@@ -181,3 +183,52 @@ def test_r4_direct_recheck_reads_only_axis_keys(atlas, extra):
         atlas, {**FAIL_POINT, **extra, "demand_kN": 1300, "factor_of_safety": 2})
     assert result["screening_status"] == "fail"
     assert result["direct_check"]["capacity_kN"] == pytest.approx(2409.208866, rel=1e-6)
+
+
+@pytest.mark.parametrize("diameter", [True, np.bool_(True), "1", np.complex128(1 + 1j),
+                                      None, "", [], 10**400])
+@pytest.mark.parametrize("demand", [1, 100000])
+def test_invalid_axis_cannot_decide_capacity(atlas, diameter, demand):
+    result = _handle_capacity_demand(
+        atlas, {**FAIL_POINT, "diameter_m": diameter, "demand_kN": demand, "factor_of_safety": 1})
+    assert result["action"] == "escalate"
+    assert "diameter_m" in result["reason"]
+
+
+@pytest.mark.parametrize("capacity", [True, "1", np.complex128(1 + 1j), 5e-324,
+                                      None, float("nan"), float("inf"), 0, -1])
+def test_unusable_direct_result_withholds_failure(atlas, monkeypatch, capacity):
+    from digitalmodel.parametric.generate import RESPONSE_FUNCS
+
+    monkeypatch.setitem(RESPONSE_FUNCS, atlas.basename, lambda point, **kwargs: capacity)
+    result = _handle_capacity_demand(
+        atlas, {**FAIL_POINT, "demand_kN": 1300, "factor_of_safety": 2})
+    assert result["action"] == "escalate"
+    assert result["in_range"] and result["value"] is None
+
+
+@pytest.mark.parametrize("basename", ["pile_capacity", "anchor_capacity"])
+def test_factored_load_overflow_cannot_confirm_failure(basename):
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, basename)
+    point = {ax.name: ax.grid[0] for ax in atlas.axes}
+    result = _handle_capacity_demand(
+        atlas, {**point, "demand_kN": 1e308, "factor_of_safety": 2})
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+
+
+def test_exact_direct_limit_withholds_the_atlas_failure(atlas):
+    # API RP 2GEO (2011), 8.1.3. At psi = 0.25 the shaft mobilises all of Su.
+    limit = np.pi * (30 * 0.5 * 50 + 9 * 30 * 0.5**2 / 4)
+    result = _handle_capacity_demand(
+        atlas, {**FAIL_POINT, "demand_kN": limit, "factor_of_safety": 1})
+    assert result["action"] == "escalate"
+    assert "direct" in result["reason"]
+
+
+def test_infinite_interpolation_cannot_pass(atlas, monkeypatch):
+    monkeypatch.setattr(atlas, "predict", lambda point: Prediction(float("inf"), True))
+    result = _handle_capacity_demand(
+        atlas, {**FAIL_POINT, "demand_kN": 1300, "factor_of_safety": 2})
+    assert result["action"] == "escalate"
+    assert result["value"] is None
