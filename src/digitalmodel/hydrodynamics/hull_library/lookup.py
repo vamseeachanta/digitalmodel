@@ -155,16 +155,18 @@ def _displacement_ratio(target: HullLookupTarget, entry: Any) -> Optional[float]
         known = entry.profile.displacement
     else:
         known = entry.displacement_t
-    if target.displacement_t is None or not known:
+    if target.displacement_t is None or known is None:
         return None
-    return target.displacement_t / known
+    if isinstance(known, (bool, np.bool_)) or not math.isfinite(known) or known <= 0:
+        raise ValueError("catalog displacement_t must be a finite positive number")
+    return float(target.displacement_t) / float(known)
 
 
 def _validate_target(target: HullLookupTarget) -> None:
     """Require finite positive dimensions and any supplied displacement."""
     for name in ("loa_m", "beam_m", "draft_m"):
         value = getattr(target, name)
-        if value is None or not math.isfinite(value) or value <= 0:
+        if value is None or isinstance(value, (bool, np.bool_)) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be a finite positive number")
 
     displacement = target.displacement_t
@@ -181,7 +183,7 @@ def _validate_target(target: HullLookupTarget) -> None:
             raise ValueError("displacement_t must be a finite positive number")
         # Archimedes: a hull inside the box L x B x T cannot displace more than
         # the box does in seawater.
-        limit = target.loa_m * target.beam_m * target.draft_m * _SEAWATER_T_M3
+        limit = float(target.loa_m) * float(target.beam_m) * float(target.draft_m) * _SEAWATER_T_M3
         if displacement > limit:
             raise ValueError(
                 f"displacement_t {displacement} exceeds the {limit:.0f} t of the box "

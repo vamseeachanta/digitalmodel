@@ -200,6 +200,8 @@ class CurvatureSignature(BaseModel):
             reasons.append("mesh reliability is poor")
         if not all(math.isfinite(value) for value in self.as_vector()):
             reasons.append("a curvature metric is not finite")
+        if any(not 0 <= f <= 1 for f in (*self.as_vector()[3:], self.valid_area_fraction)):
+            reasons.append("area fraction outside [0, 1]")
         if not self.valid_area_fraction >= MIN_VALID_AREA_FRACTION:
             reasons.append(
                 f"valid area fraction {self.valid_area_fraction:.2f} is below "
@@ -280,6 +282,15 @@ def _triangles_from_panels(
                 d13 = float(np.sum((vertices[b] - vertices[d]) ** 2))
                 if not np.isclose(d02, d13, rtol=1e-12, atol=0):
                     other = d13 < d02
+            # An exterior diagonal gives one triangle opposing the polygon
+            # area vector. Test the two splits before accepting the preference.
+            points = vertices[idx]
+            edges = np.roll(points, -1, axis=0) - points
+            turns = np.cross(edges, np.roll(edges, -1, axis=0))
+            signs = turns @ (turns[0] + turns[2])
+            valid = [np.all(signs[::2] > 0), np.all(signs[1::2] > 0)]
+            if not valid[other] and valid[not other]:
+                other = not other
             faces.extend(([a, b, d], [b, c, d]) if other else ([a, b, c], [a, c, d]))
         elif len(idx) == 3:
             faces.append(idx)

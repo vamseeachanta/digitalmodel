@@ -175,9 +175,9 @@ def compute_aspect_ratios(mesh: PanelMesh) -> np.ndarray:
     """
     ratios = []
     for panel in mesh.panels:
-        verts = mesh.vertices[panel]
+        verts = mesh.vertices[panel[panel >= 0]]
         edges = [
-            np.linalg.norm(verts[(k + 1) % 4] - verts[k]) for k in range(4)
+            np.linalg.norm(verts[(k + 1) % len(verts)] - verts[k]) for k in range(len(verts))
         ]
         edges = [e for e in edges if e > 1e-14]
         if len(edges) < 2:

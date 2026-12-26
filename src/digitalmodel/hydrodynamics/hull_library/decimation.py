@@ -82,14 +82,16 @@ def decimate_mesh(
     """
     if not target_panels >= 1:
         raise ValueError(f"target_panels must be >= 1, got {target_panels!r}")
+    if not np.isfinite(mesh.vertices).all():
+        raise ValueError("mesh vertices must be finite")
     if target_panels >= mesh.n_panels:
         return mesh
 
-    is_quad = mesh.panels.shape[1] == 4
     tris = quads_to_tris(mesh.panels)
-    target_tris = target_panels * 2 if is_quad else target_panels
+    is_quad = len(tris) > mesh.n_panels
+    target_tris = round(target_panels * len(tris) / mesh.n_panels)
 
-    vertices = mesh.vertices.copy()
+    vertices = mesh.vertices.astype(np.float64)
     n_verts = len(vertices)
 
     quadrics = compute_vertex_quadrics(vertices, tris)
@@ -145,7 +147,15 @@ def decimate_mesh(
                 seen_edges.add(key)
                 push_edge(va, vb)
 
-    while n_live > target_tris and heap:
+    while n_live > target_panels and heap:
+        if n_live <= target_tris:
+            # Curved patches may have few coplanar pairs. Reassess the
+            # remaining budget using the actual number of eligible merges.
+            current = np.array([t for t in live_tris if t is not None])
+            count = len(merge_tris_to_quads(current, vertices))
+            if count <= target_panels:
+                break
+            target_tris = max(target_panels, n_live - (count - target_panels))
         cost, ver_a, ver_b, va, vb, ox, oy, oz = heapq.heappop(heap)
 
         va_c, vb_c = find(va), find(vb)
@@ -243,9 +253,11 @@ def decimate_mesh(
     new_vertices = vertices[used_verts]
     tri_arr = remap[tri_arr]
 
-    out_panels = merge_tris_to_quads(tri_arr, len(new_vertices)) if is_quad else tri_arr
+    out_panels = merge_tris_to_quads(tri_arr, new_vertices) if is_quad else tri_arr
     out_panels, new_vertices = filter_degenerate_panels(out_panels, new_vertices)
 
+    if is_quad and np.all(out_panels[:, 3] == -1):
+        out_panels = out_panels[:, :3]
     if len(out_panels) == 0:
         raise _collapsed(mesh, target_panels)
 

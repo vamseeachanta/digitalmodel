@@ -24,6 +24,8 @@ from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     PanelMesh,
 )
 
+from ._panel_geometry import symmetry_reference
+
 if TYPE_CHECKING:
     from digitalmodel.hydrodynamics.hull_library.profile_schema import (
         HullProfile,
@@ -617,9 +619,12 @@ class HullMeshGenerator:
         for component in components:
             indices = np.unique(mesh.panels[component])
             centroid = np.mean(mesh.vertices[indices[indices >= 0]], axis=0)
+            centroid = symmetry_reference(centroid, mesh.symmetry_plane)
             outward = mesh.panel_centers[component] - centroid
             dots = np.einsum("ij,ij->i", mesh.normals[component], outward)
-            if np.sum(mesh.panel_areas[component] * dots) < 0:
+            areas = mesh.panel_areas[component]
+            scale = np.sum(areas * np.linalg.norm(outward, axis=1))
+            if np.dot(areas, dots) < -1e-12 * scale:
                 flip_mask[component] = ~flip_mask[component]
                 global_flip = True
         if global_flip:

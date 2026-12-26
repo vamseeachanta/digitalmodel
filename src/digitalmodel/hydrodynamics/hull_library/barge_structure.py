@@ -22,6 +22,8 @@ import math
 import numbers
 from dataclasses import asdict, dataclass, field, replace
 
+from digitalmodel.common import validate
+
 RULE = "ABS Rules for Building and Classing Steel Barges, 2021"
 STEEL_DENSITY_T_M3 = 7.85
 SEAWATER_DENSITY_T_M3 = 1.025
@@ -454,6 +456,10 @@ def framing(inp: BargeInput, plates, k=1.0):
         depth, tw = (float(v) for v in web_part.split("x"))
         flange, tf = (float(v) for v in flange_part.split("x"))
         geometry[name] = ("tee", (depth, tw, flange, tf), plate_key, width)
+    bottom, deck = (geometry[key][1] for key in ("bottom_transverse", "deck_transverse"))
+    required = bottom[0] + bottom[3] + deck[0] + deck[3]
+    if required > D * 1000:
+        raise ValueError(f"bottom and deck transverses overlap: {required:g} mm exceeds {D*1000:g} mm")
     return members, h_deck, geometry
 
 
@@ -598,6 +604,27 @@ def estimate(inp: BargeInput) -> StructureEstimate:
         "collision_bulkhead": ((B * D * t["collision_bulkhead"]
                                 + n_bottom * D * a("collision_bulkhead_stiffener")) * rho, D / 2),
     }
+    # ABS 2021 3-2-4/3.15. One aligned bar per crossing on slender webs.
+    # Assume full web depth and 100 x 10 mm flat stock for mass only.
+    web_bars = 0
+    aligned = {}
+    bar_mass = bar_moment = 0.0
+    for name, crossings in (("bottom_transverse", n_bottom), ("deck_transverse", n_deck),
+                            ("side_transverse", 2 * n_side),
+                            ("long_bulkhead_web", inp.n_long_bulkheads * n_lbhd_stiff)):
+        if not crossings:
+            continue
+        depth, tw, _, _ = geometry[name][1]
+        if depth > 80 * tw:
+            count = crossings * n_rings
+            mass = count * depth / 1000 * 0.100 * 0.010 * rho
+            z = {"bottom_transverse": depth / 2000, "deck_transverse": D - depth / 2000}.get(name, D / 2)
+            bar_mass += mass
+            bar_moment += mass * z
+            web_bars += count
+            aligned[name] = {"count": count, "section_mm": [100, 10], "length_mm": depth}
+    if web_bars:
+        items["web_stiffeners"] = (bar_mass, bar_moment / bar_mass)
     structural = sum(w for w, _ in items.values())
     kg = sum(w * z for w, z in items.values()) / structural
     steel = structural * MINOR_STEEL_FACTOR
@@ -623,11 +650,36 @@ def estimate(inp: BargeInput) -> StructureEstimate:
                               "and a face per longitudinal-bulkhead web and four corner brackets; one vertical stiffener per bottom longitudinal on each "
                               "transverse bulkhead, the collision bulkhead and the end plates (assumed rule); "
                               "longitudinals counted per bay"}
+    assumptions = dict(ASSUMPTIONS)
+    if web_bars:
+        parts["web_stiffeners_by_member"] = aligned
+        parts["web_stiffeners"] = web_bars
+        parts["total"] += web_bars
+        parts["counting_rule"] += "; one aligned stiffener per crossing for web depth/thickness > 80"
+        assumptions["web_stiffeners"] = (
+            "3-2-4/3.15 alignment. Full-depth 100 x 10 mm flat bars assumed for weight. "
+            "Stiffener section adequacy is not established."
+        )
     warnings = []
+    # Material screen after all girder thickness increments. The estimator
+    # uses a single grade and a single side thickness including the sheer strake.
+    for plate, material_class, minimum in (("bottom", "III", "B"), ("deck", "III", "B"),
+                                            ("side", "IV", "D")):
+        thickness = plates[plate]
+        if thickness <= 20:
+            continue
+        location = "sheer strake" if plate == "side" else plate
+        basis = f"3-1-2/3 Tables 1-2: {location} {thickness:.3f} mm"
+        if inp.grade == "A" and thickness <= 25:
+            warnings.append(f"{basis}, screened as amidships class {material_class}, requires grade {minimum} or better, "
+                            "selected grade A is inadequate.")
+        else:
+            warnings.append(f"{basis}, grade {inp.grade} suitability is not established. "
+                            "Verify material class and grade.")
     if B / D > 4.0:
         warnings.append(f"B/D = {B / D:.2f} exceeds the approximately 4 of 3-2-1/1 accepted with longitudinal "
                         "bulkheads and trusses; a greater ratio is specially considered by ABS.")
-    return StructureEstimate(inputs=asdict(inp), plates_mm=plates, plate_clauses=plate_clauses,
+    return StructureEstimate(inputs=asdict(inp), assumptions=assumptions, plates_mm=plates, plate_clauses=plate_clauses,
                              members=[asdict(m) for m in members.values()], hull_girder=girder,
                              weights_t=weights, weight_band_t=band, steel_kg_above_base_m=round(kg, 3),
                              part_count=parts, plate_list=plate_list, warnings=warnings,
@@ -679,6 +731,9 @@ def _plate_list(inp: BargeInput, plates, n_tbhd):
 
 def box_hydrostatics_closed_form(length, beam, draft):
     """Closed-form box values: V, KB, BMt, BMl and waterplane area."""
+    length = validate.positive("length", length)
+    beam = validate.positive("beam", beam)
+    draft = validate.positive("draft", draft)
     volume = length * beam * draft
     return {"volume_m3": volume, "kb_m": draft / 2, "bmt_m": beam ** 2 / (12 * draft),
             "bml_m": length ** 2 / (12 * draft), "awp_m2": length * beam}
@@ -732,6 +787,7 @@ def loading_condition(inp: BargeInput, est: StructureEstimate, cargo_vcg_above_d
     """GM at the stated loading: draft T, deck cargo makes up the displacement.
 
     Lightship VCG is the computed steel centroid (outfit assumed at the same height).
+    Operating draft may differ from the estimate draft. The original design deck load governs.
     The deck cargo centroid is ``cargo_vcg_above_deck_m`` above deck (stated input).
     No free-surface correction: all compartments are void. The check and the moments use the
     unrounded lightship and KG; only the returned values are rounded. The input is cleaned first,
@@ -739,6 +795,12 @@ def loading_condition(inp: BargeInput, est: StructureEstimate, cargo_vcg_above_d
     Python float values instead of rounding it in their own precision.
     """
     inp = inp.cleaned()
+    design = BargeInput(**est.inputs)
+    # Operating draft can differ from the design draft. Keep the as-built
+    # scantlings and the pressure limit from the original design.
+    if replace(inp, draft_m=design.draft_m) != design:
+        raise ValueError("estimate inputs do not match the supplied barge")
+    cargo_vcg_above_deck_m = validate.non_negative("cargo_vcg_above_deck_m", cargo_vcg_above_deck_m)
     hs = box_hydrostatics_closed_form(inp.length_m, inp.beam_m, inp.draft_m)
     displacement = hs["volume_m3"] * SEAWATER_DENSITY_T_M3
     lightship, steel_kg = est.lightship_exact_t, est.steel_kg_exact_m
@@ -747,6 +809,10 @@ def loading_condition(inp: BargeInput, est: StructureEstimate, cargo_vcg_above_d
     cargo = displacement - lightship
     if cargo < 0:
         raise ValueError("Lightship exceeds displacement at the stated draft")
+    pressure = cargo * GRAVITY_M_S2 / hs["awp_m2"]
+    limit = deck_load_kpa(design)
+    if pressure > limit:
+        raise ValueError(f"deck cargo pressure {pressure:.3f} kPa exceeds design load {limit:g} kPa")
     kg = (lightship * steel_kg
           + cargo * (inp.depth_m + cargo_vcg_above_deck_m)) / displacement
     km = hs["kb_m"] + hs["bmt_m"]

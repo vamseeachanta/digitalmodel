@@ -64,7 +64,7 @@ def _validated_inputs(
         raise ValueError("vertex_area must be nonnegative")
     if not np.isfinite(k[mask]).all():
         raise ValueError("valid curvature must be finite; mask unavailable samples explicitly")
-    if not np.isfinite(lref) or lref <= 0:
+    if isinstance(lref, (bool, np.bool_)) or not np.isfinite(lref) or lref <= 0:
         raise ValueError("lref must be finite and positive in coordinate units")
     # Two disjoint end intervals require 2 * end_fraction <= 1 by construction.
     if not np.isfinite(end_fraction) or not 0 < end_fraction <= 0.5:

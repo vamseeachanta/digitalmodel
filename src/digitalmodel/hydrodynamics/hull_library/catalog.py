@@ -20,6 +20,7 @@ from scipy.interpolate import interp1d
 
 logger = logging.getLogger(__name__)
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.hull_library.curvature_screen import (
     CurvatureSignature,
 )
@@ -306,7 +307,10 @@ class HullCatalog:
         self.get_hull(hull_id)
 
         # 1. Build wave spectrum
-        omega, s_wave = self._generate_spectrum(sea_state)
+        max_uncovered_m0_fraction = validate.in_range(
+            "max_uncovered_m0_fraction", max_uncovered_m0_fraction, 0, 1
+        )
+        omega, s_wave = self._response_grid(sea_state, rao_data)
 
         # 2. Find nearest heading direction index in RAO data
         dir_idx = self._check_rao_applicability(
@@ -318,6 +322,7 @@ class HullCatalog:
             heading_tolerance_deg,
         )
 
+        omega, s_wave = self._covered_grid(omega, s_wave, rao_data.frequencies)
         significant_values: dict[str, float] = {}
 
         for dof_idx, dof_name in enumerate(_DOF_NAMES):
@@ -392,7 +397,10 @@ class HullCatalog:
         self.get_hull(hull_id)
 
         # 1. Generate wave spectrum
-        omega, s_wave = self._generate_spectrum(sea_state)
+        max_uncovered_m0_fraction = validate.in_range(
+            "max_uncovered_m0_fraction", max_uncovered_m0_fraction, 0, 1
+        )
+        omega, s_wave = self._response_grid(sea_state, rao_data)
 
         # 2. Lever arms
         for name, position in (("point", point), ("cog", cog)):
@@ -412,11 +420,18 @@ class HullCatalog:
             heading_tolerance_deg,
         )
 
+        omega, s_wave = self._covered_grid(omega, s_wave, rao_data.frequencies)
+
         # Interpolate complex transfers so relative phase survives the rigid-body sum.
         phases = np.deg2rad(rao_data.phases[:, dir_idx, :])
         transfers = rao_data.amplitudes[:, dir_idx, :] * np.exp(1j * phases)
-        if rao_data.rotation_unit == "deg/m":
-            transfers[:, 3:] *= np.deg2rad(1.0)
+        unit = rao_data.rotation_unit
+        if unit is not None:
+            label = str(unit).strip().lower()
+            if label in {"deg/m", "degree/m", "degrees/m", "°/m"}:
+                transfers[:, 3:] *= np.deg2rad(1.0)
+            elif label not in {"rad/m", "radian/m", "radians/m"}:
+                raise ValueError(f"Unknown rotation_unit {unit!r}")
         rao_interp = np.empty((len(omega), 6), dtype=complex)
         for dof_idx in range(6):
             rao_interp[:, dof_idx] = self._interpolate_rao(
@@ -483,16 +498,39 @@ class HullCatalog:
     ) -> tuple[np.ndarray, np.ndarray]:
         """Generate a wave spectrum from a ``SeaStateDefinition``."""
         spectrum_type = WaveSpectrumType(sea_state.spectrum_type)
-        # Qualified response grid (#4094, PRO-93): converged to 1 % for Tp 3-20 s.
+        # Resolve the spectral slope at arbitrary RAO band boundaries.
         params = WaveParameters(
             spectrum_type=spectrum_type,
             significant_height=sea_state.significant_height,
             peak_period=sea_state.peak_period,
             gamma=sea_state.gamma,
             freq_max=RESPONSE_FREQ_MAX,
-            n_frequencies=RESPONSE_N_POINTS,
+            n_frequencies=20 * (RESPONSE_N_POINTS - 1) + 1,
         )
         return self._wave_spectra.generate_spectrum(params)
+
+    @staticmethod
+    def _covered_grid(omega, energy, frequencies):
+        # Avoid trapezoids across the jump to zero outside the measured band.
+        if len(frequencies) == 1:
+            return omega, energy
+        mask = (omega >= np.min(frequencies)) & (omega <= np.max(frequencies))
+        return omega[mask], energy[mask]
+
+    def _response_grid(self, sea_state, rao_data):
+        """Resolve narrow RAO peaks even between adjacent spectral samples."""
+        omega, energy = self._generate_spectrum(sea_state)
+        knots = np.unique(rao_data.frequencies)
+        # A constant transfer only needs its band endpoints.
+        if len(knots) > 2 and all(np.all(a == a[:1]) for a in (rao_data.amplitudes, rao_data.phases)):
+            knots = knots[[0, -1]]
+        knots = np.unique(np.clip(knots, omega[0], omega[-1]))
+        # For a linear gain, 128 trapezoids integrate its square to within
+        # 2/128**2 relative error even when the transfer crosses zero.
+        if len(knots) >= 2 and np.any((knots > omega[0]) & (knots < omega[-1])):
+            knots = np.linspace(knots[:-1], knots[1:], 129).ravel()
+        grid = np.union1d(omega, knots)
+        return grid, np.interp(grid, omega, energy)
 
     @staticmethod
     def _check_rao_applicability(
@@ -527,7 +565,7 @@ class HullCatalog:
         m0_total = _trapz(s_wave, omega)
         if m0_total > 0:
             in_band = (omega >= freqs.min()) & (omega <= freqs.max())
-            m0_in = _trapz(np.where(in_band, s_wave, 0.0), omega)
+            m0_in = _trapz(s_wave[in_band], omega[in_band])
             uncovered = 1.0 - m0_in / m0_total
             if not uncovered <= max_uncovered_m0_fraction:
                 raise ValueError(

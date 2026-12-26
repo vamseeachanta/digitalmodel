@@ -26,6 +26,8 @@ from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     PanelMesh,
 )
 
+from ._panel_geometry import corners
+
 try:
     import pyvista as pv
     VTK_AVAILABLE = True
@@ -54,12 +56,12 @@ def panel_mesh_to_pyvista(mesh: PanelMesh) -> "pv.PolyData":
             "Install with: pip install pyvista"
         )
 
-    n_verts_per_face = mesh.panels.shape[1]
     # pyvista cell format: [n_verts, v0, v1, ..., vN, n_verts, ...]
     cells = []
     for panel in mesh.panels:
-        cells.append(n_verts_per_face)
-        cells.extend(panel.tolist())
+        indices = corners(panel)
+        cells.append(len(indices))
+        cells.extend(indices)
 
     faces = np.array(cells, dtype=np.int32)
     return pv.PolyData(mesh.vertices, faces)
@@ -95,17 +97,18 @@ def pyvista_to_panel_mesh(
     while i < len(faces):
         n = int(faces[i])
         i += 1
+        if n not in (3, 4) or i + n > len(faces):
+            raise ValueError("VTK faces must be triangles or quadrilaterals")
         panel = [int(faces[i + k]) for k in range(n)]
-        # Pad triangles to 4 vertices by repeating last vertex
-        if n == 3:
-            panel.append(panel[-1])
-        panels.append(panel[:4])
+        panels.append(panel if n == 4 else panel + [-1])
         i += n
 
     if len(panels) == 0:
         panels_arr = np.empty((0, 4), dtype=np.int32)
     else:
         panels_arr = np.array(panels, dtype=np.int32)
+        if np.all(panels_arr[:, 3] == -1):
+            panels_arr = panels_arr[:, :3]
 
     return PanelMesh(
         vertices=vertices,

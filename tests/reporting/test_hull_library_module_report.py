@@ -29,7 +29,7 @@ def builder():
 
 def hand_vertical_acceleration():
     """H5, fixed JONSWAP case. The constant frequency step cancels in m4/m0."""
-    hs, tp, gamma, w_min, w_max, n = 4.0, 10.0, 3.3, 0.02, 8.0, 400
+    hs, tp, gamma, w_min, w_max, n = 4.0, 10.0, 3.3, 0.02, 8.0, 7981
     wp = 2 * math.pi / tp
     w = [w_min + (w_max - w_min) * i / (n - 1) for i in range(n)]
     shape = [x**-5 * math.exp(-1.25 * (wp / x) ** 4)

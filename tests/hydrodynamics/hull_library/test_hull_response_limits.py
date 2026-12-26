@@ -1,0 +1,179 @@
+"""Analytic spectra, registry selection and physical input domains."""
+
+import numpy as np
+import pytest
+
+from digitalmodel.hydrodynamics.hull_library import analysis_setup as setup
+from digitalmodel.hydrodynamics.hull_library.catalog import (
+    HullCatalog,
+    SeaStateDefinition,
+)
+from digitalmodel.hydrodynamics.hull_library.lookup import (
+    HullLookup,
+    HullLookupTarget,
+    _displacement_ratio,
+)
+from digitalmodel.hydrodynamics.hull_library.panel_catalog import (
+    PanelCatalogEntry,
+    RaoReference,
+)
+from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabaseEntry
+from digitalmodel.hydrodynamics.hull_library.rao_registry import RaoRegistry
+from digitalmodel.hydrodynamics.models import RAOData
+
+from .test_catalog_additional import _profile
+
+
+def register(path, draft):
+    amps = np.ones((2, 1, 6))
+    RaoRegistry(path).register_rao(
+        "BOX-50", "test", draft, [0], np.array([1.0, 2.0]), amps, np.zeros_like(amps)
+    )
+
+
+@pytest.mark.parametrize("limit", [0, 0.05])
+def test_selected_draft_controls_applicability(tmp_path, limit):
+    register(tmp_path, 2.5)
+    result = setup.setup_hull_analysis(
+        setup.HullAnalysisInput(50, 12, 2),
+        raos_dir=tmp_path,
+        max_rao_scale_deviation=limit,
+    )
+    assert result.rao_status == "NOT_APPLICABLE"  # abs(2/2.5 - 1) = 0.2
+    assert not result.rao_available and result.rao_data is None
+
+
+def test_exact_draft_first(tmp_path):
+    register(tmp_path, 2)
+    register(tmp_path, 2.5)
+    result = setup.setup_hull_analysis(
+        setup.HullAnalysisInput(50, 12, 2), raos_dir=tmp_path
+    )
+    assert result.rao_data["draft_m"] == 2
+
+
+@pytest.mark.parametrize("draft", [True, np.bool_(True), "2"])
+def test_setup_dimensions(draft):
+    with pytest.raises(ValueError):
+        setup.setup_hull_analysis(setup.HullAnalysisInput(50, 12, draft))
+
+
+@pytest.mark.parametrize("flag", ["false", np.nan])
+def test_explicit_rao_switch(flag, tmp_path):
+    register(tmp_path, 2)
+    with pytest.raises(ValueError):
+        setup.setup_hull_analysis(
+            setup.HullAnalysisInput(50, 12, 2, include_rao=flag), raos_dir=tmp_path
+        )
+
+
+def test_registry_string(tmp_path):
+    register(tmp_path, 2)
+    target = setup.HullAnalysisInput(50, 12, 2)
+    assert setup.setup_hull_analysis(target, raos_dir=str(tmp_path)).rao_available
+    with pytest.raises(ValueError):
+        setup.setup_hull_analysis(target, raos_dir="")
+
+
+def response(freq, heave=1.0, pitch=0.0, unit=None, limit=0.05):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(
+        significant_height=2, peak_period=16, heading=0, spectrum_type="bretschneider"
+    )
+    amps = np.zeros((len(freq), 1, 6))
+    amps[:, 0, 2] = heave
+    amps[:, 0, 4] = pitch
+    data = RAOData(np.array(freq), np.array([0.0]), amps, np.zeros_like(amps))
+    if unit is not None:
+        data = RAODatabaseEntry("case", {}, data, {"rotation_unit": unit}).rao_data
+        return cat.compute_accelerations(
+            "synthetic_box", sea, data, point=(10, 0, 0), cog=(0, 0, 0)
+        )["vertical"]
+    return cat.compute_motions(
+        "synthetic_box", sea, data, max_uncovered_m0_fraction=limit
+    ).significant_values["heave_sig"]
+
+
+def test_rotational_acceleration():
+    # Band-limited Bretschneider fourth moment, Hs=2 m, times 1 - dx*pitch.
+    assert response([0.02, 8], pitch=0.1, unit="degrees/m") == pytest.approx(
+        0.578460 * (1 - np.pi / 180), abs=2e-6
+    )
+    with pytest.raises(ValueError):
+        response([0.02, 8], pitch=0.1, unit="turns")
+
+
+@pytest.mark.parametrize("width", [0.01, 0.001])
+def test_narrow_resonance(width):
+    # Independent integral of piecewise-linear gain squared times dF/dw.
+    from scipy.integrate import quad
+
+    knots = [0.02, 0.39 - width, 0.39, 0.39 + width, 8]
+    gains = [1, 1, 5, 1, 1]
+    c = 1.25 * (2 * np.pi / 16) ** 4
+
+    def integrand(w):
+        return np.interp(w, knots, gains) ** 2 * np.exp(-c / w**4) * 4 * c / w**5
+
+    m0 = quad(integrand, 0.02, 8, points=knots)[0] / np.exp(-c / 8**4)
+    assert response(knots, gains) == pytest.approx(np.sqrt(m0), rel=1e-4)
+
+
+def test_coverage_at_endpoints():
+    # 1 - (F(3)-F(.32))/F(8) = 0.05908 for F(w)=exp(-1.25*(2*pi/(16*w))**4).
+    with pytest.raises(ValueError, match="uncovered"):
+        response([0.32, 3])
+    assert response([0.32, 3], limit=0.06) == pytest.approx(
+        np.sqrt(1 - 0.05908), abs=1e-5
+    )
+
+
+def test_invalid_coverage_limit():
+    with pytest.raises(ValueError):
+        response([0.7, 1], limit=5)
+
+
+def test_box_displacement_limit():
+    dims = tuple(map(np.int16, (300, 50, 13)))
+    lookup = HullLookup()
+    assert lookup.find_closest(HullLookupTarget(*dims, 150000))
+    with pytest.raises(ValueError, match="199875"):
+        lookup.find_closest(HullLookupTarget(*dims, 199876))
+
+
+@pytest.mark.parametrize("known", [-1000, np.nan, np.inf, 0])
+def test_bad_displacement_denominator(known):
+    with pytest.raises(ValueError):
+        _displacement_ratio(
+            HullLookupTarget(50, 12, 2, 1000), {"displacement_t": known}
+        )
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        dict(length_m=np.nan),
+        dict(beam_m=-5),
+        dict(draft_m=True),
+        dict(panel_count=-1),
+        dict(vertex_count=np.bool_(True)),
+    ],
+)
+def test_catalog_numbers(values):
+    with pytest.raises(ValueError):
+        PanelCatalogEntry(
+            hull_id="box",
+            hull_type="barge",
+            name="box",
+            source="test",
+            panel_format="gdf",
+            file_path="box.gdf",
+            **values,
+        )
+
+
+@pytest.mark.parametrize("draft, count", [(True, 1), (2, -2), (2, True)])
+def test_reference_numbers(draft, count):
+    with pytest.raises(ValueError):
+        RaoReference(solver="test", draft_m=draft, n_frequencies=count)

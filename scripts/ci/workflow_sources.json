@@ -2229,6 +2229,7 @@
    "src/digitalmodel/hydrodynamics/diffraction/workflow.py",
    "src/digitalmodel/hydrodynamics/hull_library/__init__.py",
    "src/digitalmodel/hydrodynamics/hull_library/_cutout_geometry.py",
+   "src/digitalmodel/hydrodynamics/hull_library/_panel_geometry.py",
    "src/digitalmodel/hydrodynamics/hull_library/catalog.py",
    "src/digitalmodel/hydrodynamics/hull_library/coarsen_mesh.py",
    "src/digitalmodel/hydrodynamics/hull_library/column_pontoon_flip.py",
