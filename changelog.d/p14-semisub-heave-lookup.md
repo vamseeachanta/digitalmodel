@@ -1,0 +1,1 @@
+- Add four deep-water semisubmersible heave lookup tables covering 161,676 cells. The screening guide in `docs/lookup/semisub_heave/README.md` gives the period checks and the interpolation errors near cancellation and resonance.

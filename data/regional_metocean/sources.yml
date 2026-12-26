@@ -1,6 +1,7 @@
 # Sources of the regional metocean values in data.json. The values were
 # transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json and
-# are carried unchanged; they were not re-read from the PDF in this change.
+# are carried unchanged. The API 2INT-MET values were re-read on 2026-12-26
+# (see reread under api_2int_met_2007).
 # Values only, with locators.
 schema_version: 1
 sources:
@@ -27,7 +28,24 @@ sources:
       Cited bibliographically (API Bulletin 2INT-MET, 1st ed., May 2007, Tables
       4.5.1-1A and 4.5.2-1A). The 2026-06-18 transcription was made from a
       non-publisher copy of the bulletin; the values were not checked against an API
-      copy.
+      copy. The 2026-12-26 re-read (below) used a scan of the printed bulletin posted
+      by Public.Resource.Org, which is also not a publisher copy.
+    reread:
+      date: "2026-12-26"
+      copy_url: https://law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf
+      copy_sha256: 9efe95008a081b965245c54fe3107ef0cbcf9656a5a103231d83359e8503c420
+      copy_description: >-
+        Scan of the printed bulletin (title metadata "Incorporated into U.S. Law in
+        30 CFR 250.901(a)(6)"), posted by Public.Resource.Org; read on the page images
+      pages:
+        gom_west: "Table 4.5.1-1A, p. 11 (PDF page 21)"
+        gom_west_central: "Table 4.5.2-1A, p. 17 (PDF page 27); the table title prints 'West Gulf of Mexico (94.0W to 90.5W)' under Sec. 4.5.2 West Central"
+        regions: "Sec. 3, p. 3: regions north of 26N, water depths of 10 m MLLW and more"
+      result: >-
+        56 of 56 held values match (7 parameters x 8 return periods x 2 tables):
+        1-hour and 3-s gust wind at 10 m, Hs, Hmax, crest elevation, Tp and surface
+        current. The row headings confirm waves for water depth >= 1000 m, currents
+        for >= 150 m and wind for all water depths.
   ndbc_42002_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
@@ -41,6 +59,20 @@ sources:
       The region holds no values of its own: its scatter is the data/wave_scatter
       row ndbc-42002-2019-2023, whose citation (same source, with file hashes and the
       station page read for position and depth) is in data/wave_scatter/sources.yml.
+  ndbc_44025_stdmet_2015_2022:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 44025 (Long Island, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    edition_or_date: "Annual historical files 44025h2015, 44025h2016, 44025h2017, 44025h2018, 44025h2019, 44025h2020, 44025h2021 and 44025h2022, as fetched 26 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      us_east_ny_bight_44025: "data/wave_scatter row ndbc-44025-2015-2022: columns WVHT, DPD and MWD, hourly extracts data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row ndbc-44025-2015-2022, whose citation (same source, with file hashes and
+      the station page read for position and depth) is in
+      data/wave_scatter/sources.yml.
   ndbc_42001_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42001 (Mid Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
@@ -260,3 +292,25 @@ sources:
       (cm/s, converted to m/s); they agree with CS_300 within 0.0011 m/s. Site water depth
       4091 m: GEBCO 2020 grid at 6S 8E read through https://api.opentopodata.org/v1/gebco2020
       on 2026-12-26, not the mooring's recorded depth.
+  gtmba_pirata_6s8e_daily_wind:
+    publisher: NOAA Pacific Marine Environmental Laboratory (PMEL), Global Tropical Moored Buoy Array (GTMBA) Project Office; PIRATA array
+    title: "TAO/TRITON, RAMA, and PIRATA Buoys, Daily, 1977-present, Wind (ERDDAP dataset pmelTaoDyW), station 6s8e"
+    edition_or_date: ERDDAP refresh of 2026-12-03 (dataset history attribute); station record 2006-06-28 to 2019-08-08
+    url: "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/pmelTaoDyW.csv?station,longitude,latitude,time,depth,WU_422,WV_423,WS_401,QWS_5401,SWS_6401,WD_410,QWD_5410,SWD_6410&station=%226s8e%22"
+    locators:
+      west_africa_pirata_6s8e: "file data/regional_metocean/pirata_6s8e_daily_wind.csv (ERDDAP tabledap pmelTaoDyW, station 6s8e, depth -4.0 m), columns time, WU_422, WV_423, WS_401, QWS_5401, QWD_5410; quality codes 1 to 3 only; processing in summarise_daily_wind_file"
+    retrieved: "2026-12-26"
+    licence: "Free use and redistribution, per the dataset licence attribute; acknowledgement of the GTMBA Project Office of NOAA/PMEL requested"
+    note: >-
+      The held file is the ERDDAP CSV response for the URL above, unchanged
+      (sha256 82afc3236364275dc3d3491bb60315c67e7d14b27af62490ea7be54d26a825cf).
+      The data.pmel.noaa.gov ERDDAP answers this dataset with an HTTP 302 to the
+      coastwatch.pfeg.noaa.gov copy, which was read. 4,790 daily rows, all at depth
+      -4.0 m (positive down: 4 m above the sea surface). QWS_5401: 2,050 rows code 2,
+      11 code 1, 311 code 5 (bad) and 2,418 code 0 (missing); codes 1 to 3 are used,
+      2,061 days. Quality codes per the QWS_5401 description:
+      0 missing, 1 highest, 2 standard, 3 lower, 4 questionable, 5 bad. Daily averages
+      are computed from 00:00Z and stamped 12:00Z (dataset summary). WD_410 equals
+      atan2(WU_422, WV_423) within 4.5 deg (rounding at low speed), the direction the
+      wind blows toward; the stored sectors use the direction it blows from. No valid
+      daily wind speed falls in 2008 to 2012.
