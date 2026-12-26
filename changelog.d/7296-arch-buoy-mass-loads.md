@@ -1,0 +1,1 @@
+- Umbilicals: the Arch buoy's hydrodynamic mass, contact area, fluid acceleration coefficients and applied loads in the typed buoy (part of #7296).
