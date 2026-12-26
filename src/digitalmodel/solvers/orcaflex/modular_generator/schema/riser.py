@@ -139,9 +139,8 @@ class EndConnection(BaseModel):
         azimuth: Azimuth angle (deg). Default 0.
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
-        bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned).
-            ``math.inf`` (YAML ``.inf``) is a fixed end, emitted as OrcaFlex
-            ``Infinity`` (#7296).
+        bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned);
+            ``math.inf`` is a fixed end, written as OrcaFlex ``Infinity`` (#7296).
         z_relative_to: For ``line`` only, and required there: the end of the
             connected line, ``End A`` or ``End B``, that the position is
             measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the
@@ -261,6 +260,47 @@ class EndStiffnessTable(BaseModel):
             )
         if any(b <= a for a, b in zip(self.angle, self.angle[1:])):
             raise ValueError(f"end stiffness table {self.name!r}: angles must increase")
+        return self
+
+
+class DragCoefficientTable(BaseModel):
+    """
+    Normal drag coefficient against Reynolds number.
+
+    Emitted as an OrcaFlex ``VariableData`` ``Dragcoefficient`` source
+    (``IndependentValue, DependentValue`` rows, as in the public Orcina A05
+    "Generic Drag" table) and named by a line type's ``drag_coefficient``.
+    Both columns are dimensionless; the Reynolds number uses the
+    environment's kinematic viscosity.
+
+    Attributes:
+        name: Variable-data source name.
+        reynolds_number: Reynolds numbers, positive and strictly increasing.
+        drag_coefficient: Normal drag coefficients, one per Reynolds number.
+    """
+
+    name: str = Field(..., min_length=1, description="Variable-data source name")
+    reynolds_number: list[float] = Field(..., min_length=2, description="Reynolds number (-)")
+    drag_coefficient: list[float] = Field(..., min_length=2, description="Normal Cd (-)")
+
+    @model_validator(mode="after")
+    def validate_table(self) -> "DragCoefficientTable":
+        """Equal lengths, finite values, positive increasing Re, non-negative Cd."""
+        if len(self.reynolds_number) != len(self.drag_coefficient):
+            raise ValueError(
+                f"drag table {self.name!r}: {len(self.reynolds_number)} Reynolds numbers but "
+                f"{len(self.drag_coefficient)} drag coefficients"
+            )
+        if not all(math.isfinite(v) for v in (*self.reynolds_number, *self.drag_coefficient)):
+            raise ValueError(f"drag table {self.name!r}: values must be finite")
+        if self.reynolds_number[0] <= 0 or any(
+            b <= a for a, b in zip(self.reynolds_number, self.reynolds_number[1:])
+        ):
+            raise ValueError(
+                f"drag table {self.name!r}: Reynolds numbers must be positive and increase"
+            )
+        if any(c < 0 for c in self.drag_coefficient):
+            raise ValueError(f"drag table {self.name!r}: a drag coefficient is negative")
         return self
 
 
@@ -672,6 +712,9 @@ class Riser(BaseModel):
     end_stiffness_tables: list[EndStiffnessTable] = Field(
         default_factory=list, description="Nonlinear end bending stiffness tables"
     )
+    drag_tables: list[DragCoefficientTable] = Field(
+        default_factory=list, description="Normal drag coefficient against Reynolds number"
+    )
     lines: list[RiserLine] = Field(..., min_length=1, description="Riser lines")
 
     @model_validator(mode="after")
@@ -687,6 +730,26 @@ class Riser(BaseModel):
                     raise ValueError(
                         f"Line '{line.name}' {label} references unknown "
                         f"bending_stiffness_table '{ref}'. Available: {names}"
+                    )
+        return self
+
+    @model_validator(mode="after")
+    def validate_drag_tables(self) -> "Riser":
+        """Table names are unique; with tables given, a named line-type Cd names one.
+
+        Without ``drag_tables`` a text ``drag_coefficient`` passes through as
+        before, for models whose table is written elsewhere.
+        """
+        names = [t.name for t in self.drag_tables]
+        if len(names) != len(set(names)):
+            raise ValueError(f"drag_tables names must be unique, got {names}")
+        if names:
+            for lt in self.line_types:
+                ref = lt.drag_coefficient
+                if isinstance(ref, str) and ref not in names:
+                    raise ValueError(
+                        f"Line type '{lt.name}' drag_coefficient names unknown drag table "
+                        f"'{ref}'. Available: {names}"
                     )
         return self
 

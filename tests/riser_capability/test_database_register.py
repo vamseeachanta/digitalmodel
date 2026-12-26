@@ -1,11 +1,13 @@
 """Independent counts, integrity failures and reproducibility for #3954."""
 import csv
+import datetime
 import importlib.util
 import json
 import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -395,6 +397,25 @@ def test_unclassified_members_stop_generation(builder, inputs, defect):
         builder.build_register(inputs)
 
 
+def test_fatigue_margin_citations_are_excluded_not_counted(builder):
+    """#8080: the citation tuples of fatigue_margin.py are not S-N records; any new table still stops."""
+    relative = "src/digitalmodel/fatigue/fatigue_margin.py"
+    tables, _ = builder._source(ROOT, relative)
+    names = {"METHOD_REFERENCES_MARGIN", "METHOD_REFERENCES_RAINFLOW"}
+    assert set(tables) == names
+    assert set(builder.NON_CATALOGUE[relative]) == names
+    assert relative not in {r["path"] for r in builder.build_register()["rows"]}
+
+
+def test_new_table_in_fatigue_margin_stops_generation(builder, tmp_path):
+    shutil.copytree(ROOT / "src/digitalmodel/fatigue", tmp_path / "src/digitalmodel/fatigue",
+                    ignore=shutil.ignore_patterns("__pycache__", "docs", "basis"))
+    target = tmp_path / "src/digitalmodel/fatigue/fatigue_margin.py"
+    target.write_text(target.read_text(encoding="utf-8") + "\nNEW_CURVES = {'a': 1}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="fatigue_margin.py: unclassified literal table NEW_CURVES"):
+        builder.check_roots(tmp_path)
+
+
 def test_list_of_record_mappings_counts_records_not_fields(builder, inputs, monkeypatch):
     """Only a mapping of mappings counts inner entries; a list of two 3-field records is 2 records."""
     path = inputs / "src/digitalmodel/fatigue/fatg.py"
@@ -603,7 +624,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
 def test_environmental_load_case_rules_are_registered_with_resolved_citations(builder):
     path = "data/environmental_load_cases/data.json"
     data = json.loads((ROOT / path).read_text(encoding="utf-8"))
-    rules = [row for key in ("return_period_rules", "combination_rules", "direction_count_rules") for row in data[key]]
+    keys = ("return_period_rules", "combination_rules", "direction_count_rules",
+            "associated_return_period_rules", "alignment_rules", "dominant_effect_candidate_rules")
+    rules = [row for key in keys for row in data[key]]
     citations = yaml.safe_load((ROOT / "data/environmental_load_cases/sources.yml").read_text(encoding="utf-8"))["citations"]
     assert {row["citation_id"] for row in rules} <= set(citations)
     rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
@@ -611,8 +634,11 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "rules"
-    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004).
-    assert row["count"] == len(rules) == 9
+    # 5 return-period, 3 combination and 1 direction-count rule (ISO/DIS 19901-7, 2004), 1 associated
+    # return-period rule (DNV-OS-E301, 2010, Ch.2 Sec.1 A205), 2 alignment rules (B507) and
+    # 4 dominant-effect candidates (A206: squall with 1-year or absent others; current with 5 % or 95 %).
+    assert [len(data[key]) for key in keys] == [5, 3, 1, 1, 2, 4]
+    assert row["count"] == len(rules) == 16
     assert row["unit"] == "load-case rule rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -627,6 +653,17 @@ def test_environmental_load_case_unresolved_citation_stops_generation(builder, i
         builder.build_register(inputs)
 
 
+# #7288: the DNV-OS-E301 tables are counted, so an unresolved citation_id in either of them stops generation.
+@pytest.mark.parametrize("key", ["associated_return_period_rules", "alignment_rules"])
+def test_environmental_load_case_dnv_table_unresolved_citation_stops_generation(builder, inputs, key):
+    path = inputs / "data/environmental_load_cases/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data[key][-1]["citation_id"] = "missing-dnv-clause"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-dnv-clause"):
+        builder.build_register(inputs)
+
+
 # #7317: the lateral pile p-y method catalogue is a Soil register row; each source id resolves in sources.yml.
 def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     path = "data/lateral_pile/data.json"
@@ -638,9 +675,9 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     row = rows[0]
     assert row["category"] == "Soil"
     assert row["selector"] == "methods"
-    # 17 implemented springs (p-y, PISA moment and base) plus reese_1975_stiff_clay and pisa_monopile, both not_established.
-    assert row["count"] == len(methods) == 19
-    assert sum(1 for m in methods if m["status"] == "not_established") == 2
+    # 20 implemented springs (p-y, PISA moment and base) plus pisa_monopile, not_established.
+    assert row["count"] == len(methods) == 21
+    assert sum(1 for m in methods if m["status"] == "not_established") == 1
     assert row["unit"] == "soil-reaction method rows"
     assert row["status"] == "populated"
     assert row["provenance"] == "source_ids per row resolved in sources.yml"
@@ -806,8 +843,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023 and 2019-2023), NDBC 42002 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 6
+    # NDBC 44008 (2023, 2015-2018 and 2019-2023), NDBC 42002 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 7
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -820,3 +857,170 @@ def test_wave_scatter_unresolved_citation_id_stops_generation(builder, inputs):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-citation"):
         builder.build_register(inputs)
+
+
+# #7289: record schemas that hold one of several row kinds (oneOf) still declare their fields.
+def test_record_fields_follow_one_of_row_kinds(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    rows = [{"id": "a", "kind": "x", "citation_id": "s"}, {"id": "b", "kind": "y", "citation_id": "s"}]
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  s: {}\n", encoding="utf-8")
+    kind_x = {"type": "object", "properties": {"id": {}, "kind": {"const": "x"}, "citation_id": {}}}
+    kind_y = {"type": "object", "properties": {"id": {}, "kind": {"const": "y"}, "citation_id": {}}}
+    schema = {"properties": {"records": {"items": {"oneOf": [kind_x, {"$ref": "#/$defs/y"}]}}},
+              "$defs": {"y": kind_y}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    assert builder.count_input(tmp_path, "data/example/data.json", "records") == (
+        2, "citation_id per row resolved in sources.yml", "populated")
+    rows[1]["citation_id"] = "missing-citation"
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+    schema["properties"]["records"]["items"] = {"oneOf": [kind_x, {"$ref": "https://example.org/y.json"}]}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    with pytest.raises(ValueError, match="local"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+# #7289: the SCR touchdown soil catalogue is a Soil register row with recounted, cited records.
+def test_scr_touchdown_soil_is_registered_with_resolved_citations(builder):
+    path = "data/scr_touchdown_soil/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/scr_touchdown_soil/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {r["citation_id"] for r in records} <= set(citations)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    # MMS project 510 (2006): smooth and rough backbones (Table 1), Dunlap basin P-y (Table 2), STRIDE seabed (p. 20).
+    assert row["count"] == len(records) == 4
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7304: the floating host catalogue is a Vessels register row; every citation_ids entry resolves.
+def test_floating_host_catalogue_is_registered_with_resolved_citation_ids(builder):
+    path = "data/floating_hosts/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/floating_hosts/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" for r in records)
+    assert {c for r in records for c in r["citation_ids"]} <= set(citations)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Vessels"
+    # 3 FPSO, 1 FDPSO, 1 FSRU, 3 drillships and 1 semi-submersible (data/floating_hosts/README.md).
+    assert row["count"] == len(records) == 9
+    assert row["unit"] == "floating host records"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_ids per row resolved in sources.yml"
+
+
+# #7304: a citation_ids entry missing from sources.yml stops the count.
+def test_unresolved_citation_ids_entry_stops_the_count(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    rows = [{"id": "a", "citation_ids": ["s1", "s2"]}, {"id": "b", "citation_ids": ["s1"]}]
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  s1: {}\n  s2: {}\n", encoding="utf-8")
+    schema = {"properties": {"records": {"items": {"properties": {"id": {}, "citation_ids": {}}}}}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    assert builder.count_input(tmp_path, "data/example/data.json", "records") == (
+        2, "citation_ids per row resolved in sources.yml", "populated")
+    rows[1]["citation_ids"] = ["s1", "missing-citation"]
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+    rows[1]["citation_ids"] = []
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="no citation_ids"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+# Follow-up to #7613: a records row with no usable citation_id, or a row that is not a mapping,
+# must stop generation, not pass as "citation_id per row resolved in sources.yml".
+def _lift_records(inputs):
+    path = inputs / "data/subsea_lift_structures/data.json"
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["null_first", "null_last", "key_missing", "nan", "true", "int", "list",
+     "dict", "stray_string_row", "null_row"],
+)
+def test_subsea_lift_structure_row_without_citation_id_stops_generation(builder, inputs, case):
+    path, data = _lift_records(inputs)
+    records = data["records"]
+    if case == "null_first":
+        records[0]["citation_id"] = None
+    elif case == "null_last":
+        records[-1]["citation_id"] = None
+    elif case == "key_missing":
+        del records[0]["citation_id"]
+    elif case == "nan":
+        records[0]["citation_id"] = float("nan")
+    elif case == "true":
+        records[0]["citation_id"] = True
+    elif case == "int":
+        records[0]["citation_id"] = 1
+    elif case == "list":
+        records[0]["citation_id"] = ["orcina-f01"]
+    elif case == "dict":
+        records[0]["citation_id"] = {"id": "orcina-f01"}
+    elif case == "stray_string_row":
+        records.append("stray")
+    elif case == "null_row":
+        records.append(None)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records")
+
+
+def test_subsea_lift_structure_citation_id_column_missing_in_every_row_stops_generation(builder, inputs):
+    path, data = _lift_records(inputs)
+    for row in data["records"]:
+        del row["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.build_register(inputs)
+
+
+@pytest.mark.parametrize("citations", [None, "orcina-f01", 3])
+def test_subsea_lift_structure_malformed_sources_citations_stop_generation(builder, inputs, citations):
+    path = inputs / "data/subsea_lift_structures/sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sources["citations"] = citations
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="citations must be a mapping or a list"):
+        builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records")
+
+
+def test_subsea_lift_structure_missing_records_key_stops_generation(builder, inputs):
+    path, data = _lift_records(inputs)
+    del data["records"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no records array"):
+        builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records")
+
+
+def test_subsea_lift_structure_resolved_rows_still_count(builder, inputs):
+    assert builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records") == (
+        3, "citation_id per row resolved in sources.yml", "populated")
+
+
+# JSON cannot carry NumPy, datetime or complex values; feed them in-memory to show they are refused too.
+@pytest.mark.parametrize(
+    "value",
+    [np.int64(1), np.bool_(True), np.float64("nan"), np.timedelta64(1, "D"), np.datetime64("2026-12-25"),
+     datetime.date(2026, 12, 25), datetime.timedelta(days=1), 1 + 2j, b"orcina-f01", np.ma.masked],
+    ids=repr,
+)
+def test_subsea_lift_structure_non_text_citation_id_in_memory_is_refused(builder, inputs, monkeypatch, value):
+    relative = "data/subsea_lift_structures/data.json"
+    data = json.loads((inputs / relative).read_text(encoding="utf-8"))
+    data["records"][1]["citation_id"] = value
+    original = builder.read_json
+    monkeypatch.setattr(builder, "read_json", lambda root, rel: data if rel == relative else original(root, rel))
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.count_input(inputs, relative, "records")

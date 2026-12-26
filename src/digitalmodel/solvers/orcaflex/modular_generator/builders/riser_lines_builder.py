@@ -240,8 +240,13 @@ class RiserLinesBuilder(BaseBuilder):
 
     @staticmethod
     def _end_stiffness(end_conn) -> float | str:
-        # An infinite constant stiffness is a fixed end: OrcaFlex text data
-        # writes it as "Infinity" (A02 Steep S "Umb lower", #7296).
+        """Constant stiffness, table name, or ``Infinity`` for a fixed end.
+
+        OrcaFlex writes a fixed end's stiffness as the string ``Infinity``
+        (public Orcina example "A02 Steep S", ``includes/07_lines.yml``,
+        Arch ends of ``Umb upper`` and ``Umb lower``, #7296); YAML would
+        otherwise emit ``math.inf`` as ``.inf``.
+        """
         table = end_conn.bending_stiffness_table
         if table is not None:
             return table

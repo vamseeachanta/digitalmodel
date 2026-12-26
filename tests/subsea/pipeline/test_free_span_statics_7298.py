@@ -4,7 +4,8 @@
 :func:`span_cases.to_modular_spec` as an extensible beam-column with a sine
 series. Comparators are independent: the closed-form hyperbolic (tension) and
 trigonometric (compression) solutions of EI v'''' - T v'' = q with
-v = v'' = 0 at both ends (each checked by substitution when written), the
+v = v'' = 0 at both ends (each checked by substitution when written) at the
+effective tension (see test_free_span_pressure_poisson_7298.py), the
 axial strain of the deflected shape by numerical quadrature of
 the closed-form slope, and the drag-to-weight ratio of the lateral load.
 Pipe sizes, gaps, currents and bridge inputs are synthetic, assumed values.
@@ -72,7 +73,7 @@ def test_sag_and_moment_match_the_closed_form_beam_column(force):
     ei, _ = _props(spec)
     w = span_cases.submerged_weight_n_per_m(case)
     assert out["weight_n_per_m"] == pytest.approx(w, rel=1e-12)
-    sag, moment, _ = _closed_form(w, 40.0, ei, out["axial_force_n"])
+    sag, moment, _ = _closed_form(w, 40.0, ei, out["effective_tension_n"])
     assert out["midspan_sag_m"] == pytest.approx(sag, rel=1e-9)
     assert out["midspan_moment_n_m"] == pytest.approx(moment, rel=1e-6)
 
@@ -83,7 +84,7 @@ def test_axial_force_is_the_case_force_plus_the_sag_stretch(force):
     out = span_cases.predicted_statics(spec)
     ei, ea = _props(spec)
     w = out["weight_n_per_m"]
-    _, _, slope = _closed_form(w, 40.0, ei, out["axial_force_n"])
+    _, _, slope = _closed_form(w, 40.0, ei, out["effective_tension_n"])
     x = np.linspace(0.0, 40.0, 200001)
     stretch = 0.5 * _TRAPZ(slope(x) ** 2, x)
     length = spec["riser"]["lines"][0]["sections"][0]["length"]
@@ -101,7 +102,7 @@ def test_light_line_in_compression_matches_the_trigonometric_closed_form():
     assert out["weight_n_per_m"] == pytest.approx(5.0, rel=1e-9)
     assert -1.0e5 < out["axial_force_n"] < 0
     ei, ea = _props(spec)
-    sag, moment, slope = _closed_form(5.0, 40.0, ei, out["axial_force_n"])
+    sag, moment, slope = _closed_form(5.0, 40.0, ei, out["effective_tension_n"])
     assert out["midspan_sag_m"] == pytest.approx(sag, rel=1e-9)
     assert out["midspan_moment_n_m"] == pytest.approx(moment, rel=1e-6)
     x = np.linspace(0.0, 40.0, 200001)
