@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from numbers import Real
 from typing import Optional
+
+from digitalmodel.common.validate import positive
 
 from .grades import MaterialGrade, get as _get_grade
 
@@ -154,12 +155,6 @@ UNSCHEDULED_WT_IN: dict[float, tuple[float, ...]] = {
     36.0: (0.344, 0.406, 0.438, 0.469, 0.562, 0.688, 0.875, 1.000),
 }
 
-def _check_nps(nps) -> None:
-    """Refuse a boolean NPS: ``True`` hashes as 1.0 and would find NPS 1."""
-    if isinstance(nps, bool) or not isinstance(nps, Real):
-        raise TypeError(f"nps must be a real number, got {nps!r}")
-
-
 # Density used for the plain-end weight (matches the materials matrix default).
 _RHO_KG_M3 = 7850.0
 
@@ -188,23 +183,47 @@ class LinePipe:
     schedule: Optional[str] = None
 
     def __post_init__(self) -> None:
-        # A boolean or text value is not a dimension; refuse it before the
-        # numeric checks. NaN fails every comparison below, so refuse
-        # non-finite values first.
-        for name in ("od_in", "wt_in"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, Real):
-                raise TypeError(f"{name} must be a real number, got {value!r}")
-            if not math.isfinite(getattr(self, name)):
+        """Check every field and store the dimensions and NPS as floats.
+
+        Accepted domain:
+            od_in, wt_in: real, finite and > 0 (Python or NumPy integer or
+                float, Fraction, Decimal or a 0-d numeric array), with
+                wt_in < od_in / 2.
+            nps: ``None``, or a real, finite, positive catalog NPS whose
+                ASME B36.10M outside diameter equals ``od_in``.
+            schedule: ``None`` or non-blank text.
+            grade: a :class:`MaterialGrade` (any standard; only
+                :func:`line_pipe` requires API 5L).
+
+        Booleans, NumPy booleans, masked entries, None (for a dimension),
+        time values, complex values, text and arrays with a dimension raise
+        TypeError (``digitalmodel.common.validate.positive``); NaN,
+        infinities, zero and negative values raise ValueError.
+        """
+        od = positive("od_in", self.od_in)
+        wt = positive("wt_in", self.wt_in)
+        if wt >= od / 2.0:
+            raise ValueError(f"wt_in ({wt}) must be < od_in/2 ({od / 2.0})")
+        object.__setattr__(self, "od_in", od)
+        object.__setattr__(self, "wt_in", wt)
+        if self.nps is not None:
+            # True hashes as 1.0 and would be labelled NPS 1; NaN as NPS nan.
+            nps = positive("nps", self.nps)
+            if NPS_OD_IN.get(nps) != od:
                 raise ValueError(
-                    f"{name} must be finite, got {getattr(self, name)}")
-        if self.od_in <= 0.0:
-            raise ValueError(f"od_in must be > 0, got {self.od_in}")
-        if self.wt_in <= 0.0:
-            raise ValueError(f"wt_in must be > 0, got {self.wt_in}")
-        if self.wt_in >= self.od_in / 2.0:
-            raise ValueError(
-                f"wt_in ({self.wt_in}) must be < od_in/2 ({self.od_in / 2.0})")
+                    f"nps {nps:g} is not an ASME B36.10M size with "
+                    f"od_in {od:g}")
+            object.__setattr__(self, "nps", nps)
+        if self.schedule is not None:
+            if not isinstance(self.schedule, str):
+                raise TypeError(
+                    f"schedule must be text, got {self.schedule!r}")
+            if not self.schedule.strip():
+                raise ValueError(
+                    f"schedule must not be blank, got {self.schedule!r}")
+        if not isinstance(self.grade, MaterialGrade):
+            raise TypeError(
+                f"grade must be a MaterialGrade, got {self.grade!r}")
 
     # --- geometry -------------------------------------------------------
     @property
@@ -283,17 +302,24 @@ def od_for_nps(nps: float) -> float:
 
     Raises:
         KeyError: if the NPS is not in the catalog.
-        TypeError: if the NPS is a boolean or not a number.
+        TypeError: if the NPS is not a real scalar (booleans, time values,
+            complex values, text, None and masked entries included).
+        ValueError: if the NPS is not finite and positive.
     """
-    _check_nps(nps)
+    nps = positive("nps", nps)
     if nps not in NPS_OD_IN:
         raise KeyError(f"NPS {nps} not in ASME B36.10M catalog")
     return NPS_OD_IN[nps]
 
 
 def available_schedules(nps: float) -> list[str]:
-    """Schedule labels tabulated for a Nominal Pipe Size."""
-    _check_nps(nps)
+    """Schedule labels tabulated for a Nominal Pipe Size.
+
+    ``nps`` must be a real, finite, positive scalar (TypeError or
+    ValueError otherwise, as in :func:`od_for_nps`). An NPS outside the
+    catalog gives an empty list.
+    """
+    nps = positive("nps", nps)
     return list(SCHEDULE_WT_IN.get(nps, {}))
 
 
@@ -301,9 +327,11 @@ def available_walls(nps: float) -> list[float]:
     """Distinct catalog walls in inches, including those without a schedule.
 
     Pass a thickness to ``line_pipe(..., nps=nps, wt_in=...)``. An empty list
-    means the catalog has no wall data for this NPS.
+    means the catalog has no wall data for this NPS. ``nps`` must be a real,
+    finite, positive scalar (TypeError or ValueError otherwise, as in
+    :func:`od_for_nps`).
     """
-    _check_nps(nps)
+    nps = positive("nps", nps)
     named = SCHEDULE_WT_IN.get(nps, {}).values()
     return sorted(set(named).union(UNSCHEDULED_WT_IN.get(nps, ())))
 
@@ -311,10 +339,17 @@ def available_walls(nps: float) -> list[float]:
 def wt_for_schedule(nps: float, schedule: str) -> float:
     """Wall thickness (inches) for an NPS + schedule.
 
+    ``nps`` must be a real, finite, positive scalar, as in :func:`od_for_nps`;
+    ``schedule`` must be text.
+
     Raises:
         KeyError: if the NPS/schedule combination is not tabulated.
+        TypeError: if the NPS is not a real scalar or the schedule is not text.
+        ValueError: if the NPS is not finite and positive.
     """
-    _check_nps(nps)
+    nps = positive("nps", nps)
+    if not isinstance(schedule, str):
+        raise TypeError(f"schedule must be text, got {schedule!r}")
     table = SCHEDULE_WT_IN.get(nps)
     if not table:
         raise KeyError(f"No schedule table for NPS {nps}")
