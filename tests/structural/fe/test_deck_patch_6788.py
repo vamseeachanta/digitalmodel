@@ -260,6 +260,12 @@ def test_pedestal_decks_identical_and_load_totals(tmp_path):
     dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=(0.0,) * 5),
     dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=(math.nan,) * 6),
     dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), pedestal_load=(False,) * 6),
+    dict(pedestal=(math.nan,) * 5),                        # every value missing
+    dict(pedestal=(None,) * 5),
+    dict(pedestal=(math.nan, 250.0, 120.0, 300.0, 15.0)),  # centre missing
+    dict(pedestal=(-500.0, 250.0, 120.0, 300.0, 15.0)),    # outside the patch (#6911 read)
+    dict(pedestal=(250.0, -400.0, 120.0, 300.0, 15.0)),
+    dict(pedestal=(1600.0, 250.0, 120.0, 300.0, 15.0)),
 ])
 def test_refuses_bad_pedestal(kw):
     with pytest.raises(ValueError):
@@ -272,6 +278,79 @@ def test_pedestal_accepts_numpy_integers_and_no_load():
     assert patch.pedestal_load == (0.0,) * 6
     mesh = build_mesh(patch, per_bay=2)
     assert mesh.n_pedestal > 0 and not any(any(v) for v in mesh.nodal_f.values())
+
+
+# After-merge read of #6911: pedestal inside the patch, area-weighted footprint load.
+@pytest.mark.parametrize("ped", [(-500.0, 250.0, 120.0, 300.0, 15.0),
+                                 (250.0, -400.0, 120.0, 300.0, 15.0),
+                                 (1600.0, 250.0, 120.0, 300.0, 15.0),
+                                 (250.0, 1600.0, 120.0, 300.0, 15.0),
+                                 (np.int64(-500), 250, 120, 300, 15)])
+def test_refuses_pedestal_outside_patch(ped):
+    # Each centre clears every web plane by more than 1.25 r = 150 mm but lies
+    # outside the 1000 x 1000 mm patch; the plate would grow past its edges.
+    with pytest.raises(ValueError, match="inside the patch"):
+        _patch(pedestal=ped)
+
+
+def test_pedestal_clearance_inside_patch_boundary():
+    # 1.25 r = 150 mm: cx = 850 is refused, the next float below it accepted.
+    with pytest.raises(ValueError):
+        _patch(pedestal=(850.0, 250.0, 120.0, 300.0, 15.0))
+    assert _patch(pedestal=(np.nextafter(850.0, 0.0), 250.0, 120.0, 300.0, 15.0)).pedestal
+
+
+def _load_centroid(mesh):
+    n = np.array(list(mesh.nodal_fz))
+    f = np.array(list(mesh.nodal_fz.values()))
+    return f.sum(), (mesh.nodes[n, 0] * f).sum() / f.sum(), (mesh.nodes[n, 1] * f).sum() / f.sum()
+
+
+@pytest.mark.parametrize("kw, centre", [
+    # Uniform pressure puts the resultant at the area centroid of the loaded
+    # elements. Pedestal (250, 250, r 120), 125 mm target size: x lines 0, 75,
+    # 150, 250, 350 (cx - a, cx, cx + a; a = 100), then 6 x 108.33 mm to 1000. The
+    # centroid rule loads x 250..783.33 (centroid 1550 / 3) and y 250..750
+    # (rows 250-350, 350-425, 425-500, 500-625, 625-750; centroid 500). Lines
+    # x = cx and y = cy stay straight under the radial map and the other
+    # boundaries lie outside its fade zone (cx +- 150), so these are exact.
+    (dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0)), (1550.0 / 3.0, 500.0)),
+    # cx = 500: a = 120 / 1.2 = 100 mm, so x lines are 10 x 100 mm; the centroid
+    # rule loads x 300..700, centroid 500.
+    (dict(pedestal=(500.0, 250.0, 120.0, 300.0, 15.0)), (500.0, 500.0)),
+    (dict(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0), footprint=(0.0, 1000.0, 0.0, 1000.0)),
+     (500.0, 500.0)),
+    # Girder at 600: 5 x 120 mm elements to 600, then 4 x 100 mm. Footprint
+    # x 240..700 is 3 x 120 + 1 x 100; area centroid (240 + 700) / 2 = 470 mm.
+    # Equal load per element gave (300 + 420 + 540 + 650) / 4 = 477.5 mm.
+    (dict(girder_x=(600.0,), girder_h=400.0, girder_t=12.0,
+          footprint=(240.0, 700.0, 250.0, 750.0)), (470.0, 500.0)),
+    # Girder and pedestal, NumPy integers: x lines 150, 250, 350, 475, 600,
+    # 700; footprint x 250..700 -> centroid 475 mm.
+    (dict(girder_x=(np.int32(600),), girder_h=np.int32(400), girder_t=12.0,
+          footprint=(250.0, 700.0, 250.0, 750.0),
+          pedestal=(np.int64(250), 250, 120, 300, 15)), (475.0, 500.0)),
+    (dict(), (500.0, 500.0)),
+])
+def test_footprint_load_is_uniform_pressure(kw, centre):
+    mesh = build_mesh(_patch(**kw), per_bay=4)
+    fz, xc, yc = _load_centroid(mesh)
+    assert fz == pytest.approx(-1.0e5, rel=1e-12)
+    assert (xc, yc) == pytest.approx(centre, rel=0, abs=1e-9)
+    assert all(math.isfinite(v) for v in mesh.nodal_fz.values())
+
+
+def test_footprint_load_matches_element_areas():
+    # Pedestal (250, 250, r 120), per_bay 4: loaded area x 250..783.33,
+    # y 250..750 = (1600 / 3) * 500 mm^2. The corner (783.33, 750) belongs to
+    # one rectangle, 108.33 x 125 mm, outside the mapped zone, so it takes
+    # -1/12 of that element's load: +1e5 * (40625 / 3) / (800000 / 3) / 12
+    # = 1e5 * 0.05078125 / 12 = 423.177 N. Equal load per element (25
+    # elements) gave 1e5 / 25 / 12 = 333.333 N.
+    mesh = build_mesh(_patch(pedestal=(250.0, 250.0, 120.0, 300.0, 15.0)), per_bay=4)
+    (n,) = [i for i in mesh.nodal_fz if mesh.nodes[i, 1] == 750.0
+            and mesh.nodes[i, 0] == pytest.approx(2350.0 / 3.0, abs=1e-9)]
+    assert mesh.nodal_fz[n] == pytest.approx(1.0e5 * 0.05078125 / 12.0, rel=1e-12)
 
 
 # After-merge read of #6869, note 3: a girder within np.isclose's 0.01 mm of
@@ -312,3 +391,38 @@ def test_y_support_sets_hold_girder_web_ends():
 def test_refuses_girder_planes_that_collapse_nodes(kw):
     with pytest.raises(ValueError, match="coincide"):
         build_mesh(_patch(girder_h=400.0, girder_t=12.0, **kw), per_bay=2)
+
+
+# Round 3 read: np.timedelta64 is a NumPy integer and passed numbers.Real, so
+# load_n and footprint read year, month, ns and finer, unit-less and very
+# large values as tick counts (other units raised TypeError).
+_FP = (250, 750, 250, 750)
+
+
+@pytest.mark.parametrize("kw", [
+    dict(load_n=np.timedelta64(100000, "ns")),
+    dict(load_n=np.timedelta64(100000)),
+    dict(load_n=np.timedelta64(100000, "s")),
+    dict(load_n=np.timedelta64("NaT")),
+    dict(load_n=np.datetime64(100000, "ns")),
+    dict(load_n=np.array(np.timedelta64(100000, "ns"))),
+    dict(load_n=complex(1e5, 0)),
+    dict(load_n=np.ma.masked),
+    dict(load_n=10**400),
+    dict(footprint=np.array(_FP, dtype="m8[ns]")),
+    dict(footprint=tuple(np.timedelta64(v) for v in _FP)),
+    dict(footprint=(250.0, 750.0, 250.0, np.timedelta64(750, "ns"))),
+    dict(footprint=(250.0, 750.0, 250.0, math.nan)),
+    dict(footprint=(250.0, 750.0, 250.0, None)),
+    dict(footprint=(250.0, 750.0, np.bool_(False), 750.0)),
+])
+def test_refuses_time_and_odd_load_and_footprint(kw):
+    with pytest.raises(ValueError):
+        _patch(**kw)
+
+
+def test_load_and_footprint_accept_numpy_integers():
+    patch = _patch(load_n=np.int32(100000), footprint=np.array(_FP, dtype=np.int32))
+    assert patch.load_n == 100000.0 and patch.footprint == (250.0, 750.0, 250.0, 750.0)
+    fz = math.fsum(build_mesh(patch, per_bay=2).nodal_fz.values())
+    assert math.isclose(fz, -100000.0)
