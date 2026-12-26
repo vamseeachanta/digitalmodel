@@ -143,3 +143,68 @@ def test_fixed_platform_subsidence_row_uses_the_air_gap_engine(catalog):
     fixed = next(s for s in catalog["industries"] if s["id"] == "upstream-offshore-fixed")
     rows = [d for a in fixed["assets"] for d in a["defects"] if "subsidence" in d["mechanism"]]
     assert len(rows) == 1 and "air-gap" in rows[0]["engines"]
+
+
+def test_empty_ffs_catalog(tmp_path):
+    empty = tmp_path / "empty.yml"
+    empty.write_text("", encoding="utf-8")
+    with pytest.raises(oc.CatalogError, match="mapping"):
+        oc.load(ffs_path=empty)
+
+
+@pytest.mark.parametrize("engine,claim", [
+    ("riser-fatigue", "validated"),
+    ("circumferential", "workflow"),
+])
+def test_workflow_and_validation_require_distinct_evidence(cat, monkeypatch, engine, claim):
+    # Each row has one engine. A workflow alone supplies zero validation records
+    # and a validation record alone supplies zero registered workflows.
+    row = next(d for i in cat.ffs["industries"] for a in i["assets"]
+               for d in a["defects"] if d.get("engines") == [engine])
+    monkeypatch.setitem(row, "status", claim)
+    assert any(row["mechanism"] in problem for problem in oc.validate(cat))
+
+
+@pytest.mark.parametrize("record", [".", True])
+def test_validation_requires_a_file(cat, monkeypatch, record):
+    monkeypatch.setitem(cat.ffs["engines"]["circumferential"], "validation", record)
+    assert any("validation record" in problem for problem in oc.validate(cat))
+
+
+@pytest.mark.parametrize("target", ["row", "engine"])
+@pytest.mark.parametrize("status", [None, False, "unknown", []])
+def test_bad_status_is_reported_before_ranking(cat, monkeypatch, target, status):
+    item = (cat.ffs["industries"][0]["assets"][0]["defects"][0] if target == "row"
+            else cat.ffs["engines"]["circumferential"])
+    monkeypatch.setitem(item, "status", status)
+    assert any("status" in problem for problem in oc.validate(cat))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("parts", 9), ("engines", None), ("tiers", False), ("codes", None),
+])
+def test_malformed_row_lists(cat, monkeypatch, field, value):
+    row = cat.ffs["industries"][0]["assets"][0]["defects"][0]
+    monkeypatch.setitem(row, field, value)
+    with pytest.raises(oc.CatalogError, match=field):
+        oc.validate(cat)
+
+
+def test_crosswalk_requires_the_declared_source_code(cat, monkeypatch):
+    monkeypatch.setitem(cat.crosswalk, "taxonomy", "api-579-1")
+    assert any("taxonomy" in problem for problem in oc.validate(cat))
+
+
+@pytest.mark.parametrize("value", [[], None, False])
+@pytest.mark.parametrize("field", ["categories", "mechanisms"])
+def test_missing_crosswalk_lists(cat, monkeypatch, value, field):
+    group = cat.crosswalk if field == "categories" else cat.crosswalk["categories"][0]
+    monkeypatch.setitem(group, field, value)
+    assert oc.validate(cat)
+
+
+@pytest.mark.parametrize("value", [None, 9])
+def test_malformed_crosswalk_part_list(cat, monkeypatch, value):
+    mechanism = cat.crosswalk["categories"][0]["mechanisms"][0]
+    monkeypatch.setitem(mechanism, "parts", value)
+    assert any(mechanism["name"] in problem for problem in oc.validate(cat))

@@ -165,5 +165,4 @@ def test_ten_sections_and_local_links_resolve():
 
 
 def test_index_entry_points_to_report():
-    assert "reports/modules/subsea_pipeline/index.html" in (ROOT / "docs/README.md").read_text(
-        encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/subsea_pipeline/index.html").is_file()

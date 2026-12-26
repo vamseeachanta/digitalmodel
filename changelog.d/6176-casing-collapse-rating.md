@@ -1,0 +1,1 @@
+- `Casing.collapse_rating_psi` estimates table ratings using D/t rounded to two decimals and pressure rounded to 10 psi (#6176). The 7 in, 29 lb/ft L80 rating is 7,020 psi. Design checks retain the full-precision `collapse_psi` value of 7,025.598 psi.
