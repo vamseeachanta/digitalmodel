@@ -1,0 +1,1 @@
+- Umbilical catalogue holds the seabed tether `Umb tether` on the A02 Pliant S lower umbilical, read from the example's links, and writes it to the case spec structure (part of #7296).

@@ -1,0 +1,1 @@
+- Box subsea structure hydrodynamic coefficients from DNV-RP-H103 tables as one pure function (part of #7737).

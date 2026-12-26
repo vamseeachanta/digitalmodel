@@ -21,10 +21,11 @@ Case format (see cases.yaml for the full description):
 * ``args`` / ``kwargs``: inputs. A value ``{new: "module:Callable", args, kwargs}``
   calls a class or function and passes the result; ``{const: "module:NAME"}``
   reads a module constant; ``{attr: NAME, of: SPEC}`` is an attribute (for
-  example a bound method) of a built object; ``{array: [...]}`` is a numpy array;
+  example a bound method) of a built object; ``{item: KEY, of: SPEC}`` is
+  ``SPEC[KEY]`` (an entry of the wind code-value register); ``{array: [...]}`` is a numpy array;
   ``{linspace: [start, stop, num]}`` is ``numpy.linspace``; ``{int64: n}`` is
-  ``numpy.int64(n)`` and ``{int_array: [...]}`` an int64 array, for the NumPy
-  integer cases. YAML ``.nan`` is a NaN.
+  ``numpy.int64(n)``, ``{int_array: [...]}`` an int64 array and
+  ``{int32_array: [...]}`` an int32 array, for the NumPy integer cases. YAML ``.nan`` is a NaN.
 * ``adapter``: name of an adapter below, for cases whose inputs need more than
   one call (a spectrum built, then reduced to periods). It prepares ``inputs``,
   calls the generator named in ``function`` and reduces the result to a dict of
@@ -81,6 +82,8 @@ def _build(value: Any) -> Any:
             return _resolve(value["const"])
         if "attr" in value:
             return getattr(_build(value["of"]), value["attr"])
+        if "item" in value:
+            return _build(value["of"])[value["item"]]
         if "array" in value:
             return np.asarray(value["array"], dtype=float)
         if "linspace" in value:
@@ -90,6 +93,8 @@ def _build(value: Any) -> Any:
             return np.int64(value["int64"])
         if "int_array" in value:
             return np.asarray(value["int_array"], dtype=np.int64)
+        if "int32_array" in value:
+            return np.asarray(value["int32_array"], dtype=np.int32)
         return {k: _build(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_build(v) for v in value]
@@ -227,6 +232,70 @@ def _orcawave_spectrum(inp: dict) -> Callable[[], Any]:
         args = (w, hs, inp["tp"])
     getattr(ow, kind)  # an unknown kind is a broken case, found while preparing
     return lambda: getattr(ow, kind)(*args)
+
+
+_STATISTICS_UNITS = {
+    "kind": "-", "start": "-", "step_hours": "h", "values": "m", "field": "-", "parameter": "-",
+    "thresholds": "m", "years": "-", "maxima": "m", "first_year": "-", "last_year": "-",
+    "peaks": "-", "threshold": "m", "return_periods": "yr", "distribution": "-",
+    "declustering": "-",
+}
+
+
+def _reduce_statistics(inp: dict, result: Any) -> dict:
+    """Flatten {T: level} to T<T>, and {threshold: {year: hours}} to below_<thr>_<year>."""
+    out = {}
+    for key, value in result.items():
+        if isinstance(value, dict):
+            out.update({f"below_{key:g}_{year}": hours for year, hours in value.items()})
+        else:
+            out[f"T{key:g}"] = value
+    return out
+
+
+@adapter("metocean_statistics", _STATISTICS_UNITS, _reduce_statistics,
+         "digitalmodel.data_systems.metocean_statistics:{kind}")
+def _metocean_statistics(inp: dict) -> Callable[[], Any]:
+    """Build dated records or a dated series, then call a data_systems.metocean_statistics adapter.
+
+    ``hours_below_threshold``: records every ``step_hours`` from ``start`` carry
+    ``values`` under ``field`` (default ``hs``); ``parameter`` defaults to ``field``.
+    ``annual_maxima_return_levels``: one series of two samples a year (1 Jan: 0,
+    1 Jul: the year's maximum) for ``years`` and ``maxima``.
+    ``pot_return_levels``: a daily series of zeros from 1 Jan ``first_year`` to
+    31 Dec ``last_year``, with ``peaks`` ([date, value]) set.
+    """
+    from datetime import datetime, timedelta
+
+    import pandas as pd
+
+    from digitalmodel.data_systems import metocean_statistics as ms
+
+    kind = inp["kind"]
+    func = getattr(ms, kind)
+    if kind == "hours_below_threshold":
+        start, step = datetime.fromisoformat(inp["start"]), timedelta(hours=inp["step_hours"])
+        field = inp.get("field", "hs")
+        records = [{"timestamp": start + i * step, field: _build(v)}
+                   for i, v in enumerate(inp["values"])]
+        kwargs = {"parameter": inp.get("parameter", field),
+                  "thresholds": _build(inp["thresholds"])}
+        return lambda: func(records, **kwargs)
+    periods = _build(inp["return_periods"])
+    if kind == "annual_maxima_return_levels":
+        index, values = [], []
+        for year, peak in zip(inp["years"], inp["maxima"]):
+            index += [pd.Timestamp(year, 1, 1), pd.Timestamp(year, 7, 1)]
+            values += [0.0, _build(peak)]
+        series = pd.Series(values, index=pd.DatetimeIndex(index), dtype=float)
+        return lambda: func(series, periods, distribution=inp["distribution"])
+    index = pd.date_range(f"{inp['first_year']}-01-01", f"{inp['last_year']}-12-31", freq="D")
+    series = pd.Series(0.0, index=index)
+    for date, value in inp["peaks"]:
+        series[pd.Timestamp(date)] = value
+    threshold = _build(inp["threshold"])
+    return lambda: func(series, threshold, periods, distribution=inp["distribution"],
+                        declustering=inp.get("declustering", "48h"))
 
 
 def _run_adapter(case: dict) -> dict:
