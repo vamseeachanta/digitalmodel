@@ -1,0 +1,1 @@
+- structural_analysis: `MemberCapacityChecker.check_combined_loading` takes optional `buckling_curve_y` and `buckling_curve_z`. When both are given, chi comes from the EN 1993-1-1 6.3.1.2 curves. Without them the Euler-ratio screen is unchanged. The sum stays linear, without the 6.3.3 interaction factors (#6740).

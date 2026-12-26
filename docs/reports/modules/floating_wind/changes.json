@@ -103,5 +103,20 @@
     "change": "Adds the natural periods of a whole fowt_static_checks model: the revision P spread on a synthetic hull with its centre of mass at the origin and a constant added mass, checked against the closed-form heave and yaw periods and the 2x2 surge-pitch eigenvalues with the revision R closed-form mooring stiffness (H28). Two defects are fixed. iterations=0 returned the starting guesses as the periods and a boolean count was taken (F39). Each mode was the eigenvalue nearest a fixed guess, so a hull with a 16 s heave and a 6.6 s pitch reported 16 s for both; the coupled modes are now assigned one to one to surge, heave and pitch by the largest total mass-weighted share, and a non-positive stiffness eigenvalue or a period that does not settle is refused (F40).",
     "date": "2026-12-25",
     "revision": "U"
+  },
+  {
+    "change": "Adds the natural periods of the revision U hull with its centre of mass moved to (3, 0, -8) m and an added mass that changes with frequency (rows at 100, 40 and 15 s, a zero-frequency matrix and a surge-pitch a15), checked against independent roots of det(K - w^2 (M + A(w))) = 0 with a hand mass matrix, a hand interpolation of the table and the revision R closed-form stiffness (H29). No defect was found in this path. The uncoupled yaw leaves out the m c_x sway-yaw coupling; on this hull the coupled sway-roll-yaw period is 0.085 % longer.",
+    "date": "2026-12-26",
+    "revision": "V"
+  },
+  {
+    "change": "Completes F1. Revision A refused a Python boolean count, but a NumPy boolean (np.True_, a 0-d boolean array or a 0-d object array holding True) still passed, so design_life_years=np.True_ gave a one-year life and $1,989.78/MWh for the base case, and a boolean in any float field was read as 1 or 0. Every numeric field of FinancialParameters, CapexBreakdown and ProjectEconomics, and the year of opex_year_usd, now pass digitalmodel.common.validate first, which refuses every boolean kind, NaN, infinities, None, text, complex, masked and time values. Every value that is still accepted gives the same result; numeric text, one-element arrays and 0-d object arrays, which were read as numbers before, are now refused.",
+    "date": "2026-12-26",
+    "revision": "W"
+  },
+  {
+    "change": "Fixes F41 with a note in the result. natural_periods now returns yaw_coupling: the yaw column of M + A(w) and of K at the yaw frequency (M16 to M56, K16 to K56), the terms larger than 1e-6 sqrt(|X_ii X_66|) and, when any is listed, a note that the yaw period is uncoupled and the coupled mode is not solved. On the revision V hull the note names M26 = m c_x and M46 = -m c_x c_z; with the centre of mass on the yaw axis no term is listed and the note is None. The periods are unchanged.",
+    "date": "2026-12-26",
+    "revision": "X"
   }
 ]

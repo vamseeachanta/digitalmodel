@@ -2,4 +2,4 @@
 
 from __future__ import annotations
 
-__all__ = ["fault_current", "relay_coordination"]
+__all__ = ["arc_flash", "fault_current", "relay_coordination"]

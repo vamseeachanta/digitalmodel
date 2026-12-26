@@ -37,9 +37,15 @@ Method
   run is fully restrained and F = E A alpha dT (reported for every case).
 * Exemption from formal analysis: ASME B31.3 319.4.1(c) eq. (16),
   D y/(L - U)^2 <= K1 = 208 000 SA/Ea, with D in mm, y the resultant
-  displacement in mm, L the developed length in m and U the anchor distance in
-  m. Here U = anchor_spacing_m (the anchors lie on the run line), L = U + sum
-  of the legs and y = delta.
+  displacement in mm, L the developed length in m and U the straight-line
+  distance between the anchors in m. U equals ``anchor_spacing_m`` only where
+  the legs return the run to the anchor line, which this screen takes as two
+  legs of equal length (a symmetric loop). With one leg, an odd number of legs
+  or two unequal legs the anchors lie off the run line, U is not established
+  from these inputs, and the exemption is withheld rather than evaluated on
+  inconsistent geometry: ``eq16_assessed`` is False, ``eq16_value`` is None and
+  a formal stress analysis is required. The guided-cantilever displacement
+  stress is still reported for every configuration.
 
 No allowable stress, modulus, expansion coefficient, quality or weld factor and
 no Y coefficient is built in: the caller gives them from the governing code
@@ -195,16 +201,20 @@ def pipe_flexibility_screen(
     restrained_kn = ea * area * alpha * abs(d_t) / 1000.0
     n = max(len(legs), 1)
     l_req_m = math.sqrt(3.0 * ea * d * delta_mm / (n * s_a)) / 1000.0
+    returns_to_line = len(legs) == 2 and legs[0] == legs[1]
     if legs:
         legs_mm = [v * 1000.0 for v in legs]
         sum_cubes = sum(v ** 3 for v in legs_mm)
         s_leg = 3.0 * ea * d * delta_mm * max(legs_mm) / sum_cubes
         force_kn = 12.0 * ea * inertia * delta_mm / sum_cubes / 1000.0
         developed = spacing + sum(legs)
-        eq16 = d * delta_mm / (developed - spacing) ** 2
-        if len(legs) % 2:
-            warnings.append("an odd number of legs does not return to the anchor line; "
-                            "eq. (16) takes U = anchor_spacing_m")
+        eq16 = d * delta_mm / (developed - spacing) ** 2 if returns_to_line else None
+        if not returns_to_line:
+            warnings.append(
+                "the legs given do not return the run to the anchor line, so the straight-line "
+                "anchor distance U of eq. (16) is not established from these inputs: the "
+                "exemption is withheld and a formal stress analysis is required. Give a "
+                "symmetric loop (two legs of equal length) to use the exemption")
     else:
         s_leg = math.inf if delta_mm > 0.0 else 0.0
         force_kn = restrained_kn
@@ -214,7 +224,8 @@ def pipe_flexibility_screen(
     utilisation = s_leg / s_a
     flex_ok = utilisation <= 1.0
     wall_ok = t_nom >= t_req
-    formal = (not flex_ok) or eq16 > k1 or not wall_ok
+    eq16_assessed = eq16 is not None
+    formal = (not flex_ok) or not eq16_assessed or eq16 > k1 or not wall_ok
 
     return {
         "pressure_thickness_mm": t_press,
@@ -235,6 +246,7 @@ def pipe_flexibility_screen(
         "anchor_force_kn": force_kn,
         "fully_restrained_force_kn": restrained_kn,
         "eq16_value": eq16,
+        "eq16_assessed": eq16_assessed,
         "eq16_limit": k1,
         "formal_stress_analysis_required": formal,
         "edition_basis": {

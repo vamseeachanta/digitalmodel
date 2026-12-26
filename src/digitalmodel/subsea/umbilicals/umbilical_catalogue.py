@@ -32,7 +32,9 @@ position in the buoy frame. ``base_case_spec`` writes it to
 ``structure.arch_buoy`` with the closed-form net buoyancy
 ``rho_w V - m``. Each ``arch_buoy`` also holds the buoy's ``hydrodynamics``
 (height, centres of mass and volume, moments of inertia, drag areas and
-coefficients, added mass and hydrodynamic inertia, buoy frame), its two seabed
+coefficients, added mass and hydrodynamic inertia, unit damping force and
+moment and their frame (``damping_relative_to``), slam area and slam force
+data, seabed friction coefficient, buoy frame), its two seabed
 ``tethers``, the four ``bridles`` from the buoy to the tethers and their chain
 ``tether_line_type``; ``base_case_spec`` adds the chain's submerged mass per
 metre. Tether and bridle breaking load and the anchors are not held. The A02
@@ -47,9 +49,9 @@ is global x, y and height above the seabed), azimuth, declination, gamma and
 the end bending stiffness in N.m/rad, held as the string ``infinite`` where
 the model gives ``Infinity``. The upper rows hold the ``host`` vessel's
 initial position and orientation. ``base_case_spec`` writes both to
-``structure``. A solver writer for the A02 assembly is not yet held. The
-modular generator's ``EndConnection`` takes ``math.inf`` for an ``infinite``
-end and writes it as OrcaFlex ``Infinity``, as the source model does.
+``structure``. ``steep_s_assembly.to_modular_spec`` writes the A02 steep-S
+assembly for the OrcaFlex modular generator; an ``infinite`` end stiffness
+is written as ``math.inf`` and emitted as OrcaFlex ``Infinity``.
 """
 
 from __future__ import annotations
