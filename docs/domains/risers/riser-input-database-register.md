@@ -67,6 +67,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |
 | 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |
 | 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |
+| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -90,6 +91,7 @@ Table 1. Register revision history.
 | Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
 | Steel lazy-wave risers | `data/steel_lazy_wave_risers/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Steel lazy-wave risers | `data/slwr_design_bases/data.json` | json | 6 | published design bases | populated | citation_id per row resolved in sources.yml | none |
+| Top-tensioned risers | `data/ttr_design_bases/data.json` | json | 1 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
