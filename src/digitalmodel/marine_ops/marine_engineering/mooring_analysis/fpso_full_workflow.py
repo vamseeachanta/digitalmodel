@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import least_squares
 
-from digitalmodel.common import validate
+from digitalmodel.common.validate import finite, non_negative, positive, real
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     EnvironmentalConditions,
@@ -88,6 +88,8 @@ class FPSOMooringFullWorkflow:
         environment: dict,
         spectrum: dict,
     ) -> dict:
+        geometry = self._vessel_geometry(vessel)
+        displacement = positive("vessel.displacement", vessel.get("displacement"))
         database = self._ocimf_database(cfg)
         calculator = EnvironmentalForces(database)
         conditions = EnvironmentalConditions(
@@ -96,12 +98,7 @@ class FPSOMooringFullWorkflow:
             current_speed=float(environment["current_speed"]),
             current_direction=float(environment["current_heading"]),
         )
-        geometry = self._vessel_geometry(vessel)
-        steady = calculator.calculate_total_forces(
-            conditions,
-            geometry,
-            float(vessel["displacement"]),
-        )
+        steady = calculator.calculate_total_forces(conditions, geometry, displacement)
         wave = self._wave_drift_force(environment, spectrum)
         total_fx = steady.total_fx + wave["force_N"] * wave["unit_x"]
         total_fy = steady.total_fy + wave["force_N"] * wave["unit_y"]
@@ -126,10 +123,11 @@ class FPSOMooringFullWorkflow:
         return OCIMFDatabase(path)
 
     def _vessel_geometry(self, vessel: dict) -> VesselGeometry:
-        loa = float(vessel["loa"])
-        beam = float(vessel["beam"])
-        draft = float(vessel["draft"])
-        freeboard = float(vessel.get("freeboard", 10.0))
+        """Validate raw lengths in metres before conversion (#8571)."""
+        loa = positive("vessel.loa", vessel.get("loa"))
+        beam = positive("vessel.beam", vessel.get("beam"))
+        draft = positive("vessel.draft", vessel.get("draft"))
+        freeboard = positive("vessel.freeboard", vessel.get("freeboard", 10.0))
         return VesselGeometry(
             loa=loa,
             beam=beam,
@@ -156,7 +154,9 @@ class FPSOMooringFullWorkflow:
     def _force_output(
         self, steady, wave: dict, total_fx: float, total_fy: float
     ) -> dict:
-        total_force = math.hypot(total_fx, total_fy)
+        total_fx = finite("force.total_fx_N", total_fx)
+        total_fy = finite("force.total_fy_N", total_fy)
+        total_force = finite("total_force_N", math.hypot(total_fx, total_fy))
         return {
             "wind_fx_N": steady.wind_fx,
             "wind_fy_N": steady.wind_fy,
@@ -188,7 +188,7 @@ class FPSOMooringFullWorkflow:
     )
 
     def _chain_properties(self, mooring: dict) -> ChainProperties:
-        diameter = validate.real("chain_diameter", mooring["chain_diameter"])
+        diameter = real("chain_diameter", mooring["chain_diameter"])
         if not math.isfinite(diameter) or diameter <= 0:
             raise ValueError("chain_diameter must be finite and positive")
         grade = str(mooring.get("chain_grade", "R4"))
@@ -219,7 +219,11 @@ class FPSOMooringFullWorkflow:
         water_depth = float(mooring["water_depth"])
         line_length = float(mooring["line_length"])
         pretension = float(mooring["pretension"])
-        fairlead_radius = float(mooring.get("fairlead_radius", vessel["loa"] / 2.0))
+        loa = positive("vessel.loa", vessel.get("loa"))
+        if "fairlead_radius" in mooring:
+            fairlead_radius = non_negative("mooring.fairlead_radius", mooring["fairlead_radius"])
+        else:
+            fairlead_radius = positive("vessel.loa / 2", loa / 2.0)
         return {
             "n_lines": int(mooring["n_lines"]),
             "line_length": line_length,
@@ -415,8 +419,8 @@ class FPSOMooringFullWorkflow:
     ) -> dict:
         # A later NaN can be silently ignored by both min and max.
         for line in line_tensions:
-            validate.positive("top_tension_N", line["top_tension_N"])
-            validate.positive("safety_factor", line["safety_factor"])
+            positive("top_tension_N", line["top_tension_N"])
+            positive("safety_factor", line["safety_factor"])
         max_line = max(line_tensions, key=lambda item: item["top_tension_N"])
         max_tension = max_line["top_tension_N"]
         result = {
