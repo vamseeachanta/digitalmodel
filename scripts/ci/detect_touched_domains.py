@@ -78,6 +78,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/riser_buoyancy/", ("infrastructure-core", "subsea")),
     ("data/riser_coatings/", ("infrastructure-core", "subsea")),
     ("data/flexible_riser_configurations/", ("subsea",)),
+    ("data/hybrid_riser_towers/", ("subsea",)),
     ("data/steel_lazy_wave_risers/", ("subsea",)),
     ("data/slwr_design_bases/", ("infrastructure-core", "subsea")),
     ("data/drilling_riser_stackups/", ("subsea",)),
