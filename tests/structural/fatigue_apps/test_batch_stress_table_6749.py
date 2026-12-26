@@ -1,6 +1,7 @@
 """Batch tension-stress converters need an explicit table and refuse values off it (#6749)."""
 
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -93,3 +94,58 @@ def test_processors_use_the_given_table(tmp_path):
                  IntegratedFatigueProcessorWithNaming(handler, str(tmp_path),
                                                       stress_table_path=table)):
         assert proc.stress_converter.convert_to_stress(3000.0) == pytest.approx(750.0)
+
+
+@pytest.mark.parametrize("csv", [
+    "Tension Range (kN),Stress Range (Mpa),Stress Range (Mpa)\n0,0,0\n1000,250,999\n",
+    "Tension Range (kN),Stress Range (Mpa)\n0,0,0\n10,1000,250\n",
+    "Tension Range (kN),Stress Range (Mpa)\n0,0\n10,-1e-400\n",
+])
+def test_ambiguous_or_negative_csv_refused(tmp_path, csv):
+    path = tmp_path / "table.csv"
+    path.write_text(csv)
+    with pytest.raises(ValueError):
+        rsp.TensionToStressConverter(path)
+
+
+@pytest.mark.parametrize("high,stress", [(0.1, 1e308), (1e308, 1e-20)])
+def test_extreme_finite_midpoint(tmp_path, high, stress):
+    # A straight line through the origin has half its end stress at half the range.
+    conv = rsp.TensionToStressConverter(_table(tmp_path, (0, high), (0, stress)))
+    assert conv.convert_to_stress(high / 2) == pytest.approx(stress / 2, abs=0, rel=1e-12)
+
+
+@pytest.mark.parametrize("off", [Decimal("-1e-400"), Decimal("3000.00000000000001")])
+def test_off_table_value_cannot_be_rounded_onto_knot(tmp_path, off):
+    conv = rsp.TensionToStressConverter(_table(tmp_path, (0, 3000), (0, 750)))
+    with pytest.raises(ValueError):
+        conv.convert_array([0, off])
+
+
+def test_exact_knots_survive_csv_round_trip(tmp_path):
+    high = 0.12345678901234567
+    conv = rsp.TensionToStressConverter(_table(tmp_path, (0, high), (0, 1)))
+    np.testing.assert_array_equal(conv.convert_array([0, high]), [0, 1])
+    assert conv.convert_array([]).size == 0
+    with pytest.raises(ValueError):
+        conv.convert_to_stress(np.nextafter(high, np.inf))
+
+
+@pytest.mark.parametrize("driver", ["integrated_processor", "integrated_processor_with_naming"])
+def test_drivers_refuse_implicit_table(driver, tmp_path, monkeypatch):
+    from importlib import import_module
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "input").mkdir()
+    (tmp_path / "input/tension_range_to_stress_range_function.csv").write_text(
+        "Tension Range (kN),Stress Range (Mpa)\n0,0\n2000,500\n")
+    with pytest.raises(ValueError, match="stress_table_path"):
+        import_module(f"digitalmodel.structural.fatigue_apps.{driver}").main(str(tmp_path))
+
+
+def test_exact_csv_limit_above_binary64_integer_precision(tmp_path):
+    high = 2**53 + 3
+    conv = rsp.TensionToStressConverter(_table(tmp_path, (0, high), (0, 1)))
+    assert conv.convert_to_stress(high) == 1
+    with pytest.raises(ValueError, match="outside"):
+        conv.convert_to_stress(high + 1)

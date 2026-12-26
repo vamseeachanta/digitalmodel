@@ -6,20 +6,20 @@ This module provides command-line interface for fatigue analysis of strut founda
 using reference seastate scaling methodology with rainflow counting and S-N curves.
 
 Usage:
-    python -m digitalmodel.structural.fatigue_apps [options]
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv [options]
     
 Examples:
     # Run with default production data
-    python -m digitalmodel.structural.fatigue_apps
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv
     
     # Run with specific input directory
-    python -m digitalmodel.structural.fatigue_apps --input-directory ./data
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv --input-directory ./data
     
     # Run with sample data for testing
-    python -m digitalmodel.structural.fatigue_apps --sample --timesteps 1000
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv --sample --timesteps 1000
     
     # Run specific configurations
-    python -m digitalmodel.structural.fatigue_apps --configs fsts_l015,fsts_l095
+    python -m digitalmodel.structural.fatigue_apps --stress-table table.csv --configs fsts_l015,fsts_l095
 """
 
 import argparse
@@ -46,7 +46,6 @@ from digitalmodel.structural.fatigue_apps.integrated_processor import (
     FatigueCondition as IntegratedFatigueCondition,
     IntegratedFatigueProcessor,
     ProductionDataHandler,
-    STRESS_TABLE_PATH,
     main as run_integrated_analysis,
 )
 from digitalmodel.structural.fatigue_apps.reference_seastate_processor import (
@@ -80,11 +79,11 @@ def parse_arguments():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s                              # Run with default production data
-  %(prog)s --input-directory ./data    # Use specific input directory
-  %(prog)s --sample --timesteps 1000   # Run with sample data
-  %(prog)s --configs fsts_l015         # Process specific configuration
-  %(prog)s --struts 1,2,3,4           # Process specific struts
+  %(prog)s --stress-table table.csv                              # Run with default production data
+  %(prog)s --stress-table table.csv --input-directory ./data    # Use specific input directory
+  %(prog)s --stress-table table.csv --sample --timesteps 1000   # Run with sample data
+  %(prog)s --stress-table table.csv --configs fsts_l015         # Process specific configuration
+  %(prog)s --stress-table table.csv --struts 1,2,3,4           # Process specific struts
   %(prog)s --dry-run                   # Preview without processing
         """
     )
@@ -134,7 +133,7 @@ Examples:
     parser.add_argument(
         '--stress-table',
         type=str,
-        help=f'Tension-to-stress lookup CSV; the run stops if it is missing (default: {STRESS_TABLE_PATH})'
+        help='Tension-to-stress lookup CSV (required for analysis)'
     )
     
     # Sample data options
@@ -230,7 +229,9 @@ def validate_inputs(args):
     if args.weights and not Path(args.weights).exists():
         errors.append(f"Weights file not found: {args.weights}")
     
-    if args.stress_table and not Path(args.stress_table).exists():
+    if not args.dry_run and not args.stress_table:
+        errors.append("--stress-table is required for analysis")
+    elif args.stress_table is not None and not Path(args.stress_table).is_file():
         errors.append(f"Stress table file not found: {args.stress_table}")
     
     # Validate struts
@@ -251,6 +252,10 @@ def validate_inputs(args):
 def run_analysis(args):
     """Run the fatigue analysis with given arguments"""
     
+    if not args.dry_run and not args.stress_table:
+        logging.error("--stress-table is required for analysis")
+        return False
+
     # Determine data source
     if args.sample:
         data_path = "sample_data"
@@ -292,7 +297,7 @@ def run_analysis(args):
         # Create processor
         curve = FatigueDamageCalculator.CURVES[args.sn_curve]
         processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life,
-                                               stress_table_path=args.stress_table or STRESS_TABLE_PATH)
+                                               stress_table_path=args.stress_table)
         
         # Load custom conditions if provided
         if args.conditions:
@@ -379,7 +384,7 @@ def run_analysis(args):
                 sample_timesteps=args.timesteps,
                 # Same stress table as the sequential path, so the worker count
                 # does not change the damage.
-                stress_table_path=args.stress_table or STRESS_TABLE_PATH,
+                stress_table_path=args.stress_table,
             )
             
             # Create appropriate parallel processor

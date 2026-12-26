@@ -392,7 +392,7 @@ class IntegratedFatigueProcessorWithNaming:
         return pd.DataFrame(), {}
 
 
-def main(data_path=None, use_sea_states=False):
+def main(data_path=None, use_sea_states=False, *, stress_table_path=None):
     """Main execution with proper naming convention
     
     Args:
@@ -404,10 +404,10 @@ def main(data_path=None, use_sea_states=False):
     logger.info(f"FATIGUE ANALYSIS WITH {naming_type}")
     logger.info("=" * 60)
     
-    # Initialize handlers
+    if not stress_table_path:
+        raise ValueError("stress_table_path is required for analysis")
     data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)
-    from .integrated_processor import STRESS_TABLE_PATH
-    processor = IntegratedFatigueProcessorWithNaming(data_handler, stress_table_path=STRESS_TABLE_PATH)
+    processor = IntegratedFatigueProcessorWithNaming(data_handler, stress_table_path=stress_table_path)
     
     # Run complete analysis
     if use_sea_states:
@@ -438,18 +438,13 @@ def main(data_path=None, use_sea_states=False):
 
 
 if __name__ == "__main__":
-    import sys
-    
+    import argparse
+
     logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
-    
-    # Check command line arguments for naming convention
-    use_new_naming = '--sea-states' in sys.argv or '--ss' in sys.argv
-    data_path = "sample_data"
-    
-    if len(sys.argv) > 1 and not sys.argv[1].startswith('--'):
-        data_path = sys.argv[1]
-    
-    logger.info(f"Data path: {data_path}")
-    logger.info(f"Using new naming convention: {use_new_naming}")
-    
-    results, summary = main(data_path, use_sea_states=use_new_naming)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data_path", nargs="?", default="sample_data")
+    parser.add_argument("--sea-states", "--ss", action="store_true")
+    parser.add_argument("--stress-table", required=True)
+    args = parser.parse_args()
+    results, summary = main(args.data_path, use_sea_states=args.sea_states,
+                            stress_table_path=args.stress_table)

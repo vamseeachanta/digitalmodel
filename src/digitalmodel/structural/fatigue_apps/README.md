@@ -10,7 +10,7 @@ The Fatigue Analysis Module provides comprehensive fatigue assessment capabiliti
 - **Rainflow Counting**: ASTM E1049-compliant cycle counting algorithm
 - **S-N Curve Analysis**: Multiple curve options (ABS, DNV) with bi-linear support
 - **Configuration Weighting**: Support for multiple vessel configurations with operational time distribution
-- **Tension-to-Stress Conversion**: Flexible conversion using lookup tables or formulas
+- **Tension-to-Stress Conversion**: Linear interpolation within a supplied lookup table
 - **Comprehensive Visualization**: Automated dashboard generation with damage histograms, S-N curves, and configuration comparisons
 - **CLI Interface**: Full-featured command-line interface for batch processing
 
@@ -28,16 +28,16 @@ uv add numpy pandas matplotlib seaborn
 
 ```bash
 # Run with sample data
-python -m digitalmodel.structural.fatigue_apps --sample
+python -m digitalmodel.structural.fatigue_apps --sample --stress-table table.csv
 
 # Run with production data
-python -m digitalmodel.structural.fatigue_apps --input-directory /path/to/data
+python -m digitalmodel.structural.fatigue_apps --input-directory /path/to/data --stress-table table.csv
 
 # Process specific configurations
-python -m digitalmodel.structural.fatigue_apps --configs fsts_l015,fsts_l095
+python -m digitalmodel.structural.fatigue_apps --configs fsts_l015,fsts_l095 --stress-table table.csv
 
 # Use different S-N curve
-python -m digitalmodel.structural.fatigue_apps --sn-curve DNV_D_AIR --scf 1.2
+python -m digitalmodel.structural.fatigue_apps --sn-curve DNV_D_AIR --scf 1.2 --stress-table table.csv
 
 # Preview without processing
 python -m digitalmodel.structural.fatigue_apps --dry-run
@@ -183,7 +183,11 @@ fsts_l015_125km3_l100_pb,3.75
 fsts_l095_125km3_l000_pb,3.75
 ```
 
-#### Tension-to-Stress Conversion (`tension_range_to_stress_range_function.csv`)
+#### Tension-to-Stress Conversion (`table.csv`)
+
+Supply a project table with at least two finite, non-negative rows and strictly increasing tension.
+The batch converters reject ranges outside the table. The following values are synthetic.
+
 ```csv
 Tension Range (kN),Stress Range (Mpa)
 0,0

@@ -33,7 +33,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-STRESS_TABLE_PATH = "input/tension_range_to_stress_range_function.csv"
 
 @dataclass
 class Configuration:
@@ -361,7 +360,7 @@ def summarize_struts(weight_pct, strut_damages):
 
 
 def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1, 2),
-         max_conditions: Optional[int] = 3):
+         max_conditions: Optional[int] = 3, stress_table_path: Optional[str] = None):
     """Main execution function with integrated fatigue analysis.
 
     The defaults are the demonstration subset: struts 1 and 2 and the first
@@ -373,8 +372,10 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
     
     # Initialize handlers
     if processor is None:
+        if not stress_table_path:
+            raise ValueError("stress_table_path is required for analysis")
         processor = IntegratedFatigueProcessor(ProductionDataHandler(base_path=data_path, sample_timesteps=1000),
-                                               stress_table_path=STRESS_TABLE_PATH)
+                                               stress_table_path=stress_table_path)
     data_handler = processor.data_handler
     
     # Create output directories
@@ -470,6 +471,10 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
     return all_results, config_summary
 
 if __name__ == "__main__":
-    import sys
-    data_path = sys.argv[1] if len(sys.argv) > 1 else None
-    results, summary = main(data_path)
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data_path", nargs="?")
+    parser.add_argument("--stress-table", required=True)
+    args = parser.parse_args()
+    results, summary = main(args.data_path, stress_table_path=args.stress_table)

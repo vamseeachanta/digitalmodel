@@ -22,6 +22,8 @@ from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
 import json
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 
 # Import existing modules
 from .rainflow_counter import RainflowCounter
@@ -81,17 +83,34 @@ class TensionToStressConverter:
         path = Path(lookup_table_path)
         if not path.is_file():
             raise FileNotFoundError(f"tension-stress lookup table not found: {path}")
-        self.lookup_df = pd.read_csv(path)
+        # Read the header as data so pandas cannot rename duplicate columns
+        # or silently consume an extra field as the row index.
+        rows = pd.read_csv(path, header=None, dtype=str, engine="python", keep_default_na=False)
+        self.lookup_df = rows.iloc[1:].reset_index(drop=True)
+        self.lookup_df.columns = rows.iloc[0].tolist()
         for column in ('Tension Range (kN)', 'Stress Range (Mpa)'):
-            if column not in self.lookup_df.columns:
-                raise ValueError(f"lookup table {path} has no '{column}' column")
-        self.tension_values = non_negative_values(
-            'Tension Range (kN)', self.lookup_df['Tension Range (kN)'].to_numpy())
-        self.stress_values = non_negative_values(
-            'Stress Range (Mpa)', self.lookup_df['Stress Range (Mpa)'].to_numpy())
+            if list(self.lookup_df.columns).count(column) != 1:
+                raise ValueError(f"lookup table {path} needs exactly one '{column}' column")
+            try:
+                entries = [Decimal(cell) for cell in self.lookup_df[column]]
+            except (InvalidOperation, TypeError) as exc:
+                raise ValueError(f"invalid value in {column}") from exc
+            if any(not x.is_finite() or x < 0 or (x and not float(x)) for x in entries):
+                raise ValueError(f"{column} must be finite, non-negative and representable")
+            if column == 'Tension Range (kN)' and entries:
+                self._limits = entries[0], entries[-1]
+            self.lookup_df[column] = non_negative_values(column, entries)
+        self.tension_values = self.lookup_df['Tension Range (kN)'].to_numpy()
+        self.stress_values = self.lookup_df['Stress Range (Mpa)'].to_numpy()
         if self.tension_values.size < 2 or np.any(np.diff(self.tension_values) <= 0):
             raise ValueError(
                 f"lookup table {path} needs at least two rows with tension strictly increasing")
+        # np.interp forms a slope first. Use exact ratios if that intermediate
+        # would overflow or lose precision below the normal float range.
+        delta = np.diff(self.stress_values)
+        with np.errstate(over="ignore", under="ignore"):
+            slopes = np.abs(delta / np.diff(self.tension_values))
+        self._extreme = np.any(~np.isfinite(slopes) | ((delta != 0) & (slopes < np.finfo(float).tiny)))
         logger.info(f"Loaded tension-stress lookup table from {path}")
 
     def convert_to_stress(self, tension_range):
@@ -101,12 +120,34 @@ class TensionToStressConverter:
         values = non_negative_values('tension range (kN)', tension_range)
         low, high = self.tension_values[0], self.tension_values[-1]
         off = (values < low) | (values > high)
+        # Decimal, wide floats and large integers can round onto a limit.
+        at_limit = (values == low) | (values == high)
+        if at_limit.any() and not isinstance(tension_range, (float, np.float64)):
+            for original in np.asarray(tension_range, dtype=object)[at_limit].flat:
+                if isinstance(original, np.integer):
+                    original = int(original)
+                if isinstance(original, (Decimal, int, Fraction)):
+                    outside = not self._limits[0] <= original <= self._limits[1]
+                else:
+                    outside = original < float(low) or original > float(high)
+                if outside:
+                    raise ValueError(f"tension range {original!r} kN is outside the table")
         if off.any():
             raise ValueError(
                 f"tension range {values[off].flat[0]!r} kN is outside the table "
                 f"({low!r} to {high!r} kN)")
-        stress = np.interp(values, self.tension_values, self.stress_values)
+        if self._extreme:
+            stress = np.array([self._exact_stress(x) for x in values.flat]).reshape(values.shape)
+        else:
+            stress = np.interp(values, self.tension_values, self.stress_values)
         return float(stress) if stress.ndim == 0 else stress
+
+    def _exact_stress(self, value):
+        """Interpolate an already validated, in-range float without slope overflow."""
+        i = max(1, self.tension_values.searchsorted(value))
+        a, b = map(Fraction, self.tension_values[i - 1:i + 1])
+        left, right = map(Fraction, self.stress_values[i - 1:i + 1])
+        return float(left + (right - left) * (Fraction(value) - a) / (b - a))
 
     def convert_array(self, tension_ranges: np.ndarray) -> np.ndarray:
         """Convert an array of tension ranges (kN) to stress ranges (MPa)."""
