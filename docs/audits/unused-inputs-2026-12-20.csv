@@ -1595,7 +1595,7 @@ weather-window-atlas-query,1,parametric_query.point.required_window_hours,change
 weather-window-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 ffs-metal-loss,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 ffs-metal-loss,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-ffs-metal-loss,1,ffs_assessment.zz_misspelled_key,added,accepted silently,open
+ffs-metal-loss,1,ffs_assessment.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 ffs-metal-loss,1,default.config.overwrite.output,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.component.nominal_od_in,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.component.nominal_wt_in,changed,changed the result,used
@@ -1719,8 +1719,8 @@ ffs-campaign-demo,1,ffs_campaign.components.4.grid.2,changed,refused (ValueError
 ffs-campaign-demo,1,ffs_campaign.components.4.grid.3,changed,refused (ValueError),refused with a message
 api579-part9-crack-fad,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 api579-part9-crack-fad,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-api579-part9-crack-fad,1,part9_inspection.zz_misspelled_key,added,accepted silently,open
-api579-part9-crack-fad,1,part9_report.zz_misspelled_key,added,accepted silently,open
+api579-part9-crack-fad,1,part9_inspection.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
+api579-part9-crack-fad,1,part9_report.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 api579-part9-crack-fad,1,default.config.overwrite.output,changed,changed the result,used
 api579-part9-crack-fad,1,part9_inspection.geometry.thickness_mm,changed,changed the result,used
 api579-part9-crack-fad,1,part9_inspection.geometry.inside_radius_mm,changed,changed the result,used
@@ -1743,7 +1743,7 @@ api579-part9-crack-fad,1,part9_inspection.environment.hydrogen_service,changed,c
 api579-part9-crack-fad,1,part9_inspection.growth.assessment_period_years,changed,changed the result,used
 api579-pitting-screen,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 api579-pitting-screen,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-api579-pitting-screen,1,pitting_assessment.zz_misspelled_key,added,accepted silently,open
+api579-pitting-screen,1,pitting_assessment.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 api579-pitting-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-pitting-screen,1,pitting_assessment.nominal_od_in,changed,changed the result,used
 api579-pitting-screen,1,pitting_assessment.nominal_wt_in,changed,changed the result,used
@@ -1767,7 +1767,7 @@ api579-coverage-screen,1,coverage_requests.2.part,changed,changed the result,use
 api579-coverage-screen,1,coverage_requests.3.part,changed,refused (ValueError),refused with a message
 api579-dent-screen,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 api579-dent-screen,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-api579-dent-screen,1,dent_assessment.zz_misspelled_key,added,accepted silently,open
+api579-dent-screen,1,dent_assessment.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 api579-dent-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.od_in,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.wt_in,changed,changed the result,used
