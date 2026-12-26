@@ -117,14 +117,14 @@ def run_analysis(model: SacsModel) -> dict:
             cross = (x[1] * r[2] - x[2] * r[1], x[2] * r[0] - x[0] * r[2], x[0] * r[1] - x[1] * r[0])
             force = [force[i] + r[i] for i in range(3)]
             moment = [moment[i] + mr[i] + cross[i] for i in range(3)]
-        top = max(math.hypot(frame.nodes[j].DX[combo], frame.nodes[j].DY[combo])
-                  for j in model.joints if j not in supports)
+        top = max((math.hypot(frame.nodes[j].DX[combo], frame.nodes[j].DY[combo])
+                   for j in model.joints if j not in supports), default=None)
         results[combo] = {
             "label": "self-weight (members and plates)" if combo == SELF_WEIGHT_CASE
             else model.case_labels.get(combo, ""),
             "base_reaction_kn": [round(v, 4) for v in force],
             "base_moment_about_origin_knm": [round(v, 3) for v in moment],
-            "max_horizontal_displacement_free_joint_m": round(top, 6),
+            "max_horizontal_displacement_free_joint_m": None if top is None else round(top, 6),
         }
     return results
 

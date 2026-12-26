@@ -10,13 +10,13 @@ is missing, non-finite, malformed or different.
 
 from __future__ import annotations
 
-import math
 import numbers
 from pathlib import Path
 
 import yaml
 
 from digitalmodel.orcaflex.sacs_input import parse_sacinp
+from digitalmodel.orcaflex.sacs_matched_case import _real, _within, check_model, load_orcaflex_yml, tally
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 REGISTRY_PATH = DATA_DIR / "structural_model_registry.yml"
@@ -31,7 +31,9 @@ TOL_BOX_M = 1.0e-6
 def load_registry(path: str | Path = REGISTRY_PATH) -> list[dict]:
     """Return the registry entries; raise ValueError on a malformed entry."""
     doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    entries = doc.get("models", [])
+    entries = doc.get("models") if isinstance(doc, dict) else None
+    if not isinstance(entries, list) or not entries or not all(isinstance(e, dict) for e in entries):
+        raise ValueError("expected a non-empty list of models")
     ids = [e.get("id") for e in entries]
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate registry id")
@@ -56,13 +58,6 @@ def entry_file(entry: dict, key: str, data_dir: Path = DATA_DIR) -> Path:
     return data_dir / entry["files"][key]
 
 
-def _real(value) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
-        return None
-    value = float(value)
-    return value if math.isfinite(value) else None
-
-
 def _corners(value) -> list[float] | None:
     """Six finite coordinates from [[x, y, z], [x, y, z]], else None."""
     try:
@@ -77,7 +72,24 @@ def _corners(value) -> list[float] | None:
 def verify_entry(entry: dict, data_dir: Path = DATA_DIR) -> list[str]:
     """Return mismatches between the entry and its sacinp (empty when all agree)."""
     problems = [f"file {k} missing" for k in entry["files"] if not entry_file(entry, k, data_dir).is_file()]
-    model = parse_sacinp(entry_file(entry, "sacinp", data_dir))
+    if "sacinp" not in entry["files"]:
+        return problems + ["missing sacinp path"]
+    sacinp = entry_file(entry, "sacinp", data_dir)
+    if not sacinp.is_file():
+        return problems
+    model = parse_sacinp(sacinp)
+
+    if "orcaflex_yml" not in entry["files"]:
+        problems.append("missing orcaflex_yml path")
+    else:
+        path = entry_file(entry, "orcaflex_yml", data_dir)
+        if path.is_file():
+            recorded = entry["checks"].get("matched_case")
+            actual = tally(check_model(model, load_orcaflex_yml(path)))
+            if recorded != actual or any(
+                isinstance(v, bool) or not isinstance(v, numbers.Integral) for v in recorded.values()
+            ):
+                problems.append(f"matched_case: registry {recorded!r}, conversion {actual}")
     sw = model.self_weight()
     counts = {"node_count": len(model.joints), "member_count": len(model.members),
               "plate_count": len(model.plates)}
@@ -91,10 +103,10 @@ def verify_entry(entry: dict, data_dir: Path = DATA_DIR) -> list[str]:
                             ("plate_mass_t", sw["plate_mass_t"], TOL_MASS_T),
                             ("applied_vertical_load_kn", downward, TOL_LOAD_KN)):
         given = _real(entry.get(key))
-        if given is None or abs(given - value) > tol:
+        if given is None or not _within(given, value, tol):
             problems.append(f"{key}: registry {entry.get(key)!r}, sacinp {value:.4f}")
     lo, hi = model.bounding_box()
     given_box = _corners(entry.get("bounding_box_m"))
-    if given_box is None or any(abs(a - b) > TOL_BOX_M for a, b in zip([*lo, *hi], given_box)):
+    if given_box is None or any(not _within(b, a, TOL_BOX_M) for a, b in zip([*lo, *hi], given_box)):
         problems.append(f"bounding_box_m: registry {entry.get('bounding_box_m')!r}, sacinp {[lo, hi]}")
     return problems

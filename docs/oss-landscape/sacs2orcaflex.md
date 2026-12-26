@@ -60,9 +60,10 @@ Of the 27 checks, 25 pass, 0 fail and 2 are unsupported. The checks cover:
 - line end positions in global axes, within 0.001 m;
 - line lengths, within 0.0001 m;
 - the offset member and the bounding box;
-- section OD, ID, density and E, within a relative 1e-6;
+- pipe OD, ID, density and E within a relative 1e-6, and Poisson ratio
+  within 0.00005 of E/(2G) − 1 (the converter writes four decimals);
 - each line's section line types against its member's GRUP;
-- line and plate masses, and the plate centroid;
+- line mass and each plate buoy’s mass and centroid;
 - the total vertical load and each load buoy's mass and global position;
 - water depth and horizontal loads (the two unsupported checks).
 
@@ -200,6 +201,26 @@ The Bentley column numbers come from the SACS v26 input reference pages
 for these cards: OPTIONS, LDOPT, GRUP, MEMBER, MEMBER OFFSETS, PGRUP, PLATE,
 LOAD JOIN, LOAD UNIF, and LOADCN in both its SACS IV and Seastate forms. The JOINT fixity columns 55-60 and the `FIXED` and `PINNED`
 keywords come from the SACS model components page.
+
+### Independent calculation
+
+The equilibrium, centroid and tube calculations follow
+[Engineering Statics](https://engineeringstatics.org/), chapters 4, 7 and 10.
+Integrating a linearly varying intensity over length L gives force
+L(w1 + w2)/2 and first moment L²(w1 + 2w2)/6 about the start. The
+first moment remains relevant when the force cancels.
+
+An independent cubic beam stiffness calculation with the same stiff
+offset links gives 0.140434 m wind sway. The repository's PyNiteFEA
+2.0.2 reproduces the four cases at the recorded precision. A frame with
+no free joint reports null for maximum free-joint displacement.
+
+Independent confirmation of the Bentley field conventions and Orcina
+connection rules is not established. The vendor manuals were unavailable
+for this check. Assumptions include 7.85 t/m³ for blank steel density,
+a zero factor suppressing the load, and UNIF distances measured from the
+offset end. The tripod specifies density, uses blank factors and loads
+a brace without offsets.
 
 ## Continual improvement
 

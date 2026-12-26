@@ -434,3 +434,150 @@ def test_line_without_a_section_table_fails_not_raises():
     (c,) = [c for c in checks if c.name.startswith("line types = member GRUP")]
     assert c.status == "failed" and c.note == "201-202"
     assert all_passed(checks) is False
+
+def test_no_checks_is_not_a_pass():
+    assert not all_passed([])
+
+
+@pytest.mark.parametrize("parent", ["Free", "Fixed", None, "None"])
+def test_line_end_must_reach_cog(parent):
+    from digitalmodel.orcaflex.sacs_matched_case import K_CONNECTION
+
+    doc = load_orcaflex_yml(YML)
+    doc["Lines"][0][K_CONNECTION][0][0] = parent
+    assert any(c.name.startswith("parent connections") and not c.passed
+               for c in check_model(parse_sacinp(TEXT), doc))
+
+
+@pytest.mark.parametrize("table", ["6DBuoys", "LineTypes", "Lines"])
+def test_duplicate_objects_are_not_hidden_by_name(table):
+    doc = load_orcaflex_yml(YML)
+    doc[table].append(doc[table][-1])
+    assert any(c.status == "failed" for c in check_model(parse_sacinp(TEXT), doc))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("OD", "1.2"), ("OD", None), ("OD", 1e308), ("E", 10**400),
+    ("Category", "General"), ("Category", ""), ("PoissonRatio", float("nan")),
+    ("PoissonRatio", 0.4), ("PoissonRatio", True),
+])
+def test_invalid_pipe_properties_fail(field, value):
+    # E = 200 GPa, G = 80 GPa give nu = E/(2G) - 1 = 0.25.
+    doc = load_orcaflex_yml(YML)
+    doc["LineTypes"][0][field] = value
+    checks = check_model(parse_sacinp(TEXT), doc)
+    assert any(c.name.startswith("GRUP LEG") and c.status == "failed" for c in checks)
+
+
+@pytest.mark.parametrize("length", [True, 0, -1, None, float("nan"), "1", 10**400])
+def test_bad_section_cannot_hide_in_total_length(length):
+    from digitalmodel.orcaflex.sacs_matched_case import K_LINE_TYPE
+
+    doc = load_orcaflex_yml(YML)
+    rows = doc["Lines"][0][K_LINE_TYPE]
+    # A compensating second section keeps the original mass and length for -1, 0 and True.
+    rows[0][1] -= length if length in (True, 0, -1) else 1
+    rows.append(["LEG", length, 1])
+    checks = check_model(parse_sacinp(TEXT), doc)
+    assert any(c.name.startswith("line length") and not c.passed for c in checks)
+
+
+def test_invalid_target_segment_length_fails():
+    from digitalmodel.orcaflex.sacs_matched_case import K_LINE_TYPE
+
+    doc = load_orcaflex_yml(YML)
+    doc["Lines"][0][K_LINE_TYPE][0][2] = 0
+    assert any(c.status == "failed" for c in check_model(parse_sacinp(TEXT), doc))
+
+
+def test_plate_mass_cannot_be_split_across_unrelated_buoys():
+    doc = load_orcaflex_yml(YML)
+    plate = _buoy(doc, "PLATE_P001")
+    plate["Mass"] -= 1
+    doc["6DBuoys"].append(dict(plate, Name="PLATE_extra", Mass=1, InitialPosition=[1, 0, 12]))
+    assert any(c.name.startswith("plate mass") and not c.passed for c in check_model(parse_sacinp(TEXT), doc))
+
+
+def test_colocated_loads_match_by_mass_in_either_order():
+    # Two loads at 201 of 500 and 250 kN, with the smaller buoy first.
+    card = next(line for line in TEXT.splitlines() if line.startswith("LOAD    201") and "-500" in line)
+    model = parse_sacinp(TEXT.replace(card, card + "\n" + card.replace("-500", "-250")))
+    doc = load_orcaflex_yml(YML)
+    doc["6DBuoys"].insert(0, dict(_buoy(doc, "TOPS_201"), Name="second", Mass=250 / 9.80665))
+    assert tally(check_model(model, doc)) == {"passed": 26, "failed": 0, "unsupported": 2}
+
+
+def test_negative_buoy_mass_cannot_represent_uplift():
+    text = _edit_line(TEXT, "LOAD    201       0.000", 31, 37, "500")
+    doc = load_orcaflex_yml(YML)
+    _buoy(doc, "TOPS_201")["Mass"] *= -1
+    assert any(c.status == "failed" for c in check_model(parse_sacinp(text), doc))
+
+
+def test_frame_with_every_joint_fixed_has_no_free_sway():
+    pytest.importorskip("Pynite")
+    from digitalmodel.orcaflex.sacs_frame_analysis import run_analysis
+
+    model = parse_sacinp(TEXT)
+    model.fixity = dict.fromkeys(model.joints, "111111")
+    wind = run_analysis(model)["3"]
+    assert wind["max_horizontal_displacement_free_joint_m"] is None
+    assert wind["base_reaction_kn"] == pytest.approx([-120, 0, 0])
+
+
+def test_shared_node_at_position_limit_is_still_one_node():
+    from digitalmodel.orcaflex.sacs_matched_case import K_CONNECTION, TOL_POSITION_M
+
+    doc = load_orcaflex_yml(YML)
+    for line in doc["Lines"]:
+        for end in line[K_CONNECTION]:
+            if end[1:4] == [14, 0, -45]:
+                end[2] = TOL_POSITION_M
+    assert tally(check_model(parse_sacinp(TEXT), doc)) == EXPECTED_TALLY
+
+
+def test_zero_resultant_axial_horizontal_load_is_not_carried():
+    # 102-103 runs along Y. Opposite triangular loads have no net force or moment,
+    # but 2 x 12.12 x 0.5 / 2 = 6.06 kN of absolute horizontal load is absent.
+    text = TEXT.split("LOADCN   3")[0].replace("LOAD Z  101 102", "LOAD Y  102 103") + "END\n"
+    model = parse_sacinp(_edit_line(text, "LOAD Y", 38, 44, "0.500"))
+    doc = load_orcaflex_yml(YML)
+    _depth45(doc)
+    doc["6DBuoys"].remove(_buoy(doc, "ANODE_101-102"))
+    checks = check_model(model, doc)
+    assert not all_passed(checks)
+    assert any(c.name.startswith("horizontal") and c.expected == 6.06 and c.status == "unsupported"
+               for c in checks)
+
+
+@pytest.mark.parametrize("section", ["Environment", "General"])
+def test_malformed_settings_fail(section):
+    doc = load_orcaflex_yml(YML)
+    doc[section] = "invalid"
+    assert any(c.status == "failed" for c in check_model(parse_sacinp(TEXT), doc))
+
+
+def test_tiny_joint_moment_is_still_unsupported():
+    model = parse_sacinp(_edit_line(TEXT, "LOAD    201       40.00", 38, 44, "1e-200"))
+    checks = check_model(model, load_orcaflex_yml(YML))
+    assert any(c.name.startswith("load couples") and c.expected > 0 and c.status == "unsupported" for c in checks)
+
+
+def test_length_at_inclusive_limit_and_just_outside():
+    from digitalmodel.orcaflex.sacs_matched_case import K_LINE_TYPE, TOL_LENGTH_M
+
+    model = parse_sacinp(TEXT)
+    doc = load_orcaflex_yml(YML)
+    row = doc["Lines"][0][K_LINE_TYPE][0]
+    limit = math.hypot(57, 7.5) + TOL_LENGTH_M
+    for length, expected in [(limit, True), (math.nextafter(limit, math.inf), False)]:
+        row[1] = length
+        check = next(c for c in check_model(model, doc) if c.name.startswith("line length"))
+        assert check.passed is expected
+
+
+def test_relative_limit_includes_rounded_endpoint():
+    from digitalmodel.orcaflex.sacs_matched_case import TOL_REL, _close
+
+    assert _close(1.0, 1.0 - TOL_REL)
+    assert not _close(1.0, math.nextafter(1.0 - TOL_REL, 0.0))

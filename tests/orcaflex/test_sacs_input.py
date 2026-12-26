@@ -376,3 +376,59 @@ def test_lcfac_case_factor_is_refused():
     # read case 1 as -1500 kN where the factored deck gives -3000 kN.
     with pytest.raises(SacsInputError, match="LCFAC"):
         parse_sacinp(TEXT.replace("END\n", "LCFAC ST   2.000   1\nEND\n"))
+
+@pytest.mark.parametrize("prefix,first,last,value", [
+    ("GRUP LEG", 18, 23, "0"), ("GRUP LEG", 24, 29, "60"),
+    ("GRUP LEG", 31, 35, "-1"), ("GRUP LEG", 36, 40, "0"),
+    ("GRUP LEG", 71, 76, "0"), ("PGRUP PL1", 73, 80, "-1"),
+    ("PGRUP PL1", 11, 16, "0"), ("LDOPT", 25, 32, "0"),
+    ("LDOPT", 41, 48, "-1"), ("LDOPT", 17, 24, "NaN"),
+    ("LOADCN   1", 12, 18, "1e308"), ("GRUP LEG", 31, 35, "1e308"),
+    ("LOAD Z  101", 24, 30, "1e308"), ("JOINT  201", 12, 18, "1_000"),
+    ("JOINT  201", 12, 18, "6.5\t"), ("JOINT  201", 7, 10, ""),
+    ("MEMBER  101 201", 12, 15, "101"), ("PLATE P001", 20, 23, "202"),
+])
+def test_unusable_frame_fields_are_refused(prefix, first, last, value):
+    with pytest.raises(SacsInputError):
+        parse_sacinp(replace_line(prefix, put(line_of(prefix), first, last, value)))
+
+
+def test_missing_offsets_do_not_silently_lengthen_brace():
+    # The offset brace is 10.058774 m. Without its continuation it becomes 11.258748 m.
+    with pytest.raises(SacsInputError, match="OFFSETS"):
+        parse_sacinp(replace_line("MEMBER OFFSETS", ""))
+
+
+@pytest.mark.parametrize("prefix", ["PGRUP PL1", "MEMBER  101 201", "PLATE P001"])
+def test_duplicate_definition_is_refused(prefix):
+    with pytest.raises(SacsInputError):
+        parse_sacinp(replace_line(prefix, (line_of(prefix) + "\n") * 2))
+
+
+def test_unknown_load_case_is_not_zero_force():
+    with pytest.raises(SacsInputError, match="case"):
+        parse_sacinp(TEXT).load_resultant("missing")
+
+
+def test_unif_cannot_start_at_end_even_inside_roundoff_allowance():
+    # 102-103 is exactly 24.24 m. Clipping the upper bound leaves zero loaded length.
+    with pytest.raises(SacsInputError, match="UNIF"):
+        parse_sacinp(add_case([unif("24.24", "-1", "1e-7", "-1", "102", "103")]))
+
+
+def test_offset_extents_use_actual_member_ends():
+    text = TEXT.replace("MEMBER  101 201 LEG", "MEMBER1 101 201 LEG\n" + put("MEMBER OFFSETS", 36, 41, "100"))
+    # 14 m at 101 plus a 100 cm global x offset
+    assert parse_sacinp(text).bounding_box()[1][0] == pytest.approx(15.0)
+
+
+def test_bow_tie_plate_does_not_double_count_overlapping_triangles():
+    # Crossed edges on a 4 m by 2 m rectangle do not enclose a simple plate.
+    text = TEXT
+    for jid, (x, y) in zip(("201", "202", "203"), ((0, 0), (4, 2), (4, 0))):
+        old = line_of(f"JOINT  {jid}")
+        text = replace_line(f"JOINT  {jid}", put(put(old, 12, 18, str(x)), 19, 25, str(y)), text)
+    text = text.replace("JOINT  203", "JOINT  204    0.00   2.00  12.00\nJOINT  203")
+    text = text.replace("PLATE P001  201 202 203    PL1", "PLATE P001  201 202 203 204PL1")
+    with pytest.raises(SacsInputError, match="plate"):
+        parse_sacinp(text)

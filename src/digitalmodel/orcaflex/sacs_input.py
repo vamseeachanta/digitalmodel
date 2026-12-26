@@ -226,11 +226,16 @@ class SacsModel:
         """Triangle fan from the first corner: (corner ids, area [m2]) per triangle."""
         ids = plate.joints
         out = []
+        previous = None
         for p, q in zip(ids[1:-1], ids[2:]):
             o, u, v = self.joints[ids[0]], self.joints[p], self.joints[q]
             d1 = [u[i] - o[i] for i in range(3)]
             d2 = [v[i] - o[i] for i in range(3)]
-            out.append(((ids[0], p, q), 0.5 * math.sqrt(sum(c * c for c in _cross(d1, d2)))))  # type: ignore[arg-type]
+            normal = _cross(d1, d2)  # type: ignore[arg-type]
+            if previous is not None and sum(x * y for x, y in zip(previous, normal)) <= 0:
+                raise SacsInputError(f"plate {plate.name}: inconsistent triangle orientation")
+            previous = normal
+            out.append(((ids[0], p, q), 0.5 * math.hypot(*normal)))
         return out
 
     def plate_area_m2(self, plate: Plate) -> float:
@@ -266,8 +271,8 @@ class SacsModel:
         return shares
 
     def bounding_box(self) -> tuple[Point, Point]:
-        used = {m.joint_a for m in self.members} | {m.joint_b for m in self.members}
-        pts = [self.joints[j] for j in used]
+        """Extents of the offset member ends, matching the converted lines."""
+        pts = [point for m in self.members for point in self.member_ends(m)]
         lo = tuple(min(p[i] for p in pts) for i in range(3))
         hi = tuple(max(p[i] for p in pts) for i in range(3))
         return lo, hi  # type: ignore[return-value]
@@ -310,7 +315,7 @@ class SacsModel:
         start = load.start_m
         end = length if load.span_length_m is None else start + load.span_length_m
         w1, w2 = load.w1_kn_m, load.w2_kn_m
-        if start < 0.0 or end <= start or end > length + SPAN_TOL_M:
+        if not (0.0 <= start < length and start < end <= length + SPAN_TOL_M):
             raise SacsInputError(f"UNIF {load.joints[0]}-{load.joints[1]} case {load.case}: span "
                                  f"{start:g}..{end:g} m is outside the member length {length:.6f} m")
         end = min(end, length)
@@ -357,6 +362,8 @@ class SacsModel:
         Force and moment together are exact for any set of loads; a single
         point of action exists only for parallel forces, so none is returned.
         """
+        if case not in self.cases():
+            raise SacsInputError(f"unknown load case {case!r}")
         force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
         for ld in (ld for ld in self.loads if ld.case == case):
             for f, x in self.load_parts(ld):
@@ -367,6 +374,8 @@ class SacsModel:
             couple = self.load_couple(ld)
             for i in range(3):
                 moment[i] += couple[i]
+        if not all(math.isfinite(v) for v in force + moment):
+            raise SacsInputError(f"load case {case}: non-finite force or moment")
         return tuple(force), tuple(moment)  # type: ignore[return-value]
 
     def find_member(self, joint_a: str, joint_b: str) -> Member:
@@ -382,6 +391,8 @@ def _num(text: str, where: str = "", default: float | None = None) -> float | No
     if not text:
         return default
     try:
+        if "_" in text:
+            raise ValueError
         value = float(text)
     except ValueError as exc:
         raise SacsInputError(f"{where}: {text!r} is not a number") from exc
@@ -432,6 +443,10 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             continue
         line = raw.rstrip("\r\n").ljust(80)
         where = f"line {number}"
+        if "\t" in raw:
+            raise SacsInputError(f"{where}: tab in a fixed-column card")
+        if last_member and not line.startswith("MEMBER OFFSETS"):
+            raise SacsInputError(f"{where}: missing MEMBER OFFSETS for {last_member.name}")
         if stripped in HEADERS:
             continue
         if line.startswith("OPTIONS"):
@@ -450,11 +465,16 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             if _cols(line, 49, 52).strip() not in ("", "GLOB"):
                 raise SacsInputError(f"{where}: LDOPT {_cols(line, 49, 52)!r} axes; GLOB only")
             seastate = True
+            water_density = _num(_cols(line, 17, 24), where)
+            if water_density is not None and water_density <= 0:
+                raise SacsInputError(f"{where}: water density must be positive")
             model.steel_density_t_m3 = _num(_cols(line, 25, 32), where)
             model.mudline_z_m = _num(_cols(line, 33, 40), where)
             model.water_depth_m = _num(_cols(line, 41, 48), where)
         elif line.startswith("JOINT "):
             jid = _cols(line, 7, 10).strip()
+            if not jid:
+                raise SacsInputError(f"{where}: blank JOINT id")
             if jid in model.joints:
                 raise SacsInputError(f"{where}: second JOINT card for {jid} is not supported")
             xyz = tuple(_req(_cols(line, s, s + 6), where) + (_num(_cols(line, s + 21, s + 27), where, 0.0) or 0.0) * CM
@@ -501,7 +521,10 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             _blank(line, 36, 41, "PGRUP plate group z offset", where)
             _blank(line, 42, 48, "PGRUP stiffener", where)
             _blank(line, 58, 64, "PGRUP stiffener", where)
-            raw_pgroups[_cols(line, 7, 9).strip()] = (_req(_cols(line, 11, 16), where), _num(_cols(line, 73, 80), where))
+            pid = _cols(line, 7, 9).strip()
+            if not pid or pid in raw_pgroups:
+                raise SacsInputError(f"{where}: blank or duplicate PGRUP {pid}")
+            raw_pgroups[pid] = (_req(_cols(line, 11, 16), where), _num(_cols(line, 73, 80), where))
         elif line.startswith("PLATE ") and not line.startswith("PLATE  OFFSETS"):
             joints = tuple(j for j in (_cols(line, s, s + 3).strip() for s in (12, 16, 20, 24)) if j)
             if len(joints) < 3:
@@ -525,12 +548,18 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             raise SacsInputError(f"{where}: card {stripped.split()[0]!r} is not read by this reader")
     if model.units != METRIC_KN:
         raise SacsInputError("no OPTIONS line with metric kN units (columns 14-15 'MN')")
-    density = model.steel_density_t_m3 or 7.85
+    if last_member:
+        raise SacsInputError(f"missing MEMBER OFFSETS for {last_member.name}")
+    if model.water_depth_m is not None and model.water_depth_m <= 0:
+        raise SacsInputError("LDOPT water depth must be positive")
+    density = 7.85 if model.steel_density_t_m3 is None else model.steel_density_t_m3
+    if density <= 0:
+        raise SacsInputError("LDOPT steel density must be positive")
     for gid, (od, wt, e, g, rho) in raw_groups.items():
         model.groups[gid] = Group(gid, od * CM, wt * CM, e * SACS_MODULUS_TO_KPA, g * SACS_MODULUS_TO_KPA,
-                                  rho or density)
+                                  density if rho is None else rho)
     for pid, (t, rho) in raw_pgroups.items():
-        model.plate_groups[pid] = PlateGroup(pid, t * CM, rho or density)
+        model.plate_groups[pid] = PlateGroup(pid, t * CM, density if rho is None else rho)
     _validate(model)
     return model
 
@@ -578,17 +607,48 @@ def _parse_load(line: str, case: str, where: str) -> Load:
 
 
 def _validate(model: SacsModel) -> None:
+    if not model.members:
+        raise SacsInputError("frame has no members")
+    for g in model.groups.values():
+        if not g.name or not 0 < g.wt_m < g.od_m / 2 or not all(
+            math.isfinite(x) and x > 0 for x in (g.young_kpa, g.shear_kpa, g.density_t_m3)
+        ):
+            raise SacsInputError(f"invalid GRUP {g.name}: check tube dimensions, moduli and density")
+        try:
+            section = g.section
+        except (ArithmeticError, ValueError) as exc:
+            raise SacsInputError(f"invalid GRUP {g.name} section") from exc
+        if not all(math.isfinite(x) and x > 0 for x in section.values()):
+            raise SacsInputError(f"invalid GRUP {g.name} section")
+    for pg in model.plate_groups.values():
+        if pg.thickness_m <= 0 or pg.density_t_m3 <= 0:
+            raise SacsInputError(f"PGRUP {pg.name}: thickness and density must be positive")
+    pairs = set()
     for m in model.members:
+        pair = frozenset((m.joint_a, m.joint_b))
+        if pair in pairs or len(pair) != 2:
+            raise SacsInputError(f"duplicate or coincident member {m.name}")
+        pairs.add(pair)
         for j in (m.joint_a, m.joint_b):
             if j not in model.joints:
                 raise SacsInputError(f"member {m.name}: joint {j} not defined")
         if m.group not in model.groups:
             raise SacsInputError(f"member {m.name}: group {m.group} not defined")
+        mass = model.member_mass_t(m)
+        if not math.isfinite(mass) or mass <= 0:
+            raise SacsInputError(f"member {m.name}: invalid length or mass")
+    plates = set()
     for p in model.plates:
+        if not p.name or p.name in plates or len(set(p.joints)) != len(p.joints):
+            raise SacsInputError(f"plate {p.name}: blank or duplicate id or repeated corner")
+        plates.add(p.name)
         if p.group not in model.plate_groups or any(j not in model.joints for j in p.joints):
             raise SacsInputError(f"plate {p.name}: group or joint not defined")
+        mass = model.plate_mass_t(p)
+        if not math.isfinite(mass) or mass <= 0:
+            raise SacsInputError(f"plate {p.name}: invalid area or mass")
     for ld in model.loads:
         if any(j not in model.joints for j in ld.joints):
             raise SacsInputError(f"load case {ld.case}: joint {ld.joints} not defined")
-        if ld.kind == "UNIF":
-            model.unif_span(ld)  # raises on a span outside the member
+    for case in model.cases():
+        model.load_resultant(case)  # also validates spans and factored loads

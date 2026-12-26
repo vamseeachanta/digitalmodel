@@ -105,3 +105,46 @@ def test_malformed_registry_is_rejected(tmp_path):
     path.write_text("models:\n  - id: x\n    structure_type: frame\n")
     with pytest.raises(ValueError, match="missing"):
         load_registry(path)
+
+def test_overflowing_mass_is_a_mismatch():
+    entry = _tripod()
+    entry["member_mass_t"] = 10**400
+    assert any("member_mass_t" in p for p in verify_entry(entry))
+
+
+@pytest.mark.parametrize("value", [None, {}, {"models": []}, {"models": [None]}])
+def test_empty_registry_cannot_pass_by_vacuous_parametrization(tmp_path, value):
+    import yaml
+
+    path = tmp_path / "registry.yml"
+    path.write_text(yaml.safe_dump(value))
+    with pytest.raises(ValueError):
+        load_registry(path)
+
+
+def test_boolean_failed_count_is_not_zero():
+    entry = _tripod()
+    entry["checks"]["matched_case"]["failed"] = False
+    assert any("matched_case" in p for p in verify_entry(entry))
+
+
+def test_missing_sacinp_is_reported(tmp_path):
+    assert any("sacinp" in p for p in verify_entry(_tripod(), tmp_path))
+
+
+def test_missing_conversion_cannot_validate_a_recorded_tally():
+    entry = _tripod()
+    del entry["files"]["orcaflex_yml"]
+    assert any("orcaflex_yml" in p for p in verify_entry(entry))
+
+
+def test_registry_tolerances_include_both_endpoints():
+    from digitalmodel.orcaflex.structural_model_registry import TOL_BOX_M, TOL_MASS_T
+
+    entry = _tripod()
+    # Independent sum of rho pi t (D - t) L for the nine tubes.
+    entry["member_mass_t"] = 199.88278638508933 + TOL_MASS_T
+    entry["bounding_box_m"][0][0] -= TOL_BOX_M
+    assert verify_entry(entry) == []
+    entry["bounding_box_m"][0][0] = np.nextafter(entry["bounding_box_m"][0][0], -np.inf)
+    assert any("bounding_box_m" in problem for problem in verify_entry(entry))

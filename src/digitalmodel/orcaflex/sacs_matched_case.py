@@ -69,18 +69,34 @@ def _status(ok: bool) -> str:
 
 
 def _close(a: float, b: float, rel: float = TOL_REL, abs_: float = 0.0) -> bool:
-    return math.isclose(a, b, rel_tol=rel, abs_tol=abs_)
+    # Compare endpoints directly: subtracting two nearby values can put
+    # an inclusive endpoint just outside the tolerance.
+    if _real(a) is None or _real(b) is None:
+        return False
+    if abs(a) < abs(b):
+        a, b = b, a
+    tolerance = max(abs_, rel * abs(a))
+    return a - tolerance <= b <= a + tolerance
+
+
+def _within(actual: float, expected: float, tolerance: float) -> bool:
+    return math.isfinite(actual) and expected - tolerance <= actual <= expected + tolerance
 
 
 def _real(value) -> float | None:
     """A finite real number (NumPy scalars included), else None."""
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         return None
-    value = float(value)
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
     return value if math.isfinite(value) else None
 
 
 def _vec(value) -> Point | None:
+    if isinstance(value, dict):
+        return None
     try:
         vals = [_real(v) for v in value]
     except TypeError:
@@ -95,18 +111,45 @@ def load_orcaflex_yml(path: str | Path) -> dict:
     return yaml.safe_load(text)
 
 
+def _positive(value) -> float:
+    number = _real(value)
+    return number if number is not None and number > 0 else math.nan
+
+
+def _pipe_area(line_type: dict) -> float:
+    od, inner = _positive(line_type.get("OD")), _positive(line_type.get("ID"))
+    if line_type.get("Category") != "Homogeneous pipe" or not od > inner:
+        return math.nan
+    return math.pi / 4 * (od - inner) * (od + inner)
+
+
 def _line_type_mass_per_m(line_type: dict) -> float:
     if line_type.get("Category") == "General":
-        return float(line_type["MassPerUnitLength"])
-    od, id_ = float(line_type["OD"]), float(line_type["ID"])
-    return float(line_type["MaterialDensity"]) * math.pi / 4.0 * (od * od - id_ * id_)
+        return _positive(line_type.get("MassPerUnitLength"))
+    return _positive(line_type.get("MaterialDensity")) * _pipe_area(line_type)
+
+
+def _sections(line: dict) -> list[tuple[str, float]]:
+    """Invalid rows invalidate both length and mass, even when totals agree."""
+    rows = line.get(K_LINE_TYPE)
+    invalid = [("", math.nan)]
+    if not isinstance(rows, list) or not rows:
+        return invalid
+    sections = []
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) != 3 or not isinstance(row[0], str):
+            return invalid
+        if not math.isfinite(_positive(row[2])):
+            return invalid
+        sections.append((row[0], _positive(row[1])))
+    return sections
 
 
 def converted_line_mass_t(doc: dict) -> float:
     """Total line mass [t] of the converted model: sum of rho*A*L per section."""
     types = {t["Name"]: t for t in doc.get("LineTypes") or []}
-    return sum(_line_type_mass_per_m(types[name]) * length if name in types else math.nan
-               for line in doc.get("Lines") or [] for name, length, _ in line.get(K_LINE_TYPE) or [])
+    return sum(_line_type_mass_per_m(types.get(name, {})) * length
+               for line in doc.get("Lines") or [] for name, length in _sections(line))
 
 
 # ---- placement through parents ---------------------------------------------------
@@ -185,7 +228,8 @@ class _Placement:
         ends: list[Point | None] = []
         for k in range(2):
             name = f"line {line.get('Name')} end {'AB'[k]}"
-            if len(rows) < 2:
+            if (not isinstance(rows, list) or len(rows) != 2 or not isinstance(rows[k], (list, tuple))
+                    or len(rows[k]) < 4):
                 self._problem(f"{name}: connection table missing")
                 ends.append(None)
                 continue
@@ -200,6 +244,8 @@ class _Placement:
                 self._problem(f"{name}: Anchored ends (z from seabed) are not checked")
                 ends.append(None)
                 continue
+            if parent != COG_BUOY and not self.reaches(parent, COG_BUOY):
+                self._problem(f"{name}: not connected to {COG_BUOY}")
             origin = self.origin(parent, name)
             if local is None:
                 self._problem(f"{name}: coordinates are not three finite numbers")
@@ -217,13 +263,28 @@ def check_converted_model(sacinp: str | Path, yml: str | Path) -> list[Check]:
 def check_model(model: SacsModel, doc: dict) -> list[Check]:
     checks: list[Check] = []
     add = checks.append
-    lines = {ln["Name"]: ln for ln in doc.get("Lines") or []}
-    types = {t["Name"]: t for t in doc.get("LineTypes") or []}
-    buoys = {b["Name"]: b for b in doc.get("6DBuoys") or []}
+    if not isinstance(doc, dict):
+        return [Check("OrcaFlex model", "mapping", "missing or malformed", "exact", FAILED)]
+
+    def index(key):
+        rows = doc.get(key, [])
+        if not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get("Name"), str) or not row["Name"].strip()
+            for row in rows
+        ):
+            add(Check(key, "named objects", "malformed", "exact", FAILED))
+            return {}
+        objects = {row["Name"]: row for row in rows}
+        if len(objects) != len(rows):
+            add(Check(f"{key} unique names", len(rows), len(objects), "exact", FAILED))
+        return objects
+
+    lines, types, buoys = index("Lines"), index("LineTypes"), index("6DBuoys")
     place = _Placement(buoys)
 
     # units and reference frame ------------------------------------------------------
-    units = (doc.get("General") or {}).get("UnitsSystem", "missing")
+    general = doc.get("General")
+    units = general.get("UnitsSystem", "missing") if isinstance(general, dict) else "missing"
     add(Check("units: OrcaFlex UnitsSystem vs sacinp metric kN (OPTIONS MN)", "SI", units, "exact",
               _status(units == "SI" and model.units == "MN"), "SI here means m, t, kN, s"))
     cog = buoys.get(COG_BUOY, {})
@@ -245,15 +306,20 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     names_match = sorted(m.name for m in model.members) == sorted(lines)
     add(Check("line names = SACS member labels", "all", "all" if names_match else "differ", "exact",
               _status(names_match)))
-    expected_nodes = {tuple(round(c, 3) for c in p) for m in model.members for p in model.member_ends(m)}
-    actual_nodes = {tuple(round(c, 3) for c in p) for pair in ends.values() for p in pair if p is not None}
+    # Count distinct points here. The per-member check below applies the position tolerance.
+    expected_nodes = {p for m in model.members for p in model.member_ends(m)}
+    actual_nodes = {p for pair in ends.values() for p in pair if p is not None}
     add(Check("node count (joints and offset ends, global)", len(expected_nodes), len(actual_nodes), "exact",
-              _status(expected_nodes == actual_nodes), f"{len(model.joints)} joints in the sacinp"))
+              _status(len(expected_nodes) == len(actual_nodes)), f"{len(model.joints)} joints in the sacinp"))
 
     # geometry, offsets and lengths (global) ----------------------------------------
+    sections = {name: _sections(line) for name, line in lines.items()}
+    lengths = {name: sum(length for _, length in rows) for name, rows in sections.items()}
     worst_pos, worst_len = 0.0, 0.0
+    lengths_ok = True
     for m in model.members:
         if m.name not in lines:
+            lengths_ok = False
             worst_pos = worst_len = math.inf
             continue
         exp_a, exp_b = model.member_ends(m)
@@ -262,24 +328,28 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
             worst_pos = math.inf
         else:
             worst_pos = max(worst_pos, math.dist(exp_a, act_a), math.dist(exp_b, act_b))
-        length = sum(float(s[1]) for s in lines[m.name].get(K_LINE_TYPE) or [])
-        worst_len = max(worst_len, abs(length - model.member_length(m)))
+        length = lengths[m.name]
+        if not math.isfinite(length):
+            length = math.inf
+        expected_length = model.member_length(m)
+        lengths_ok &= _within(length, expected_length, TOL_LENGTH_M)
+        worst_len = max(worst_len, abs(length - expected_length))
     add(Check("line end positions vs joints + offsets (max error, m)", 0.0, round(worst_pos, 6),
               f"<= {TOL_POSITION_M} m", _status(worst_pos <= TOL_POSITION_M)))
     add(Check("line length vs member length (max error, m)", 0.0, round(worst_len, 6),
-              f"<= {TOL_LENGTH_M} m", _status(worst_len <= TOL_LENGTH_M)))
+              f"<= {TOL_LENGTH_M} m", _status(lengths_ok)))
     for m in (m for m in model.members if m.has_offsets):
         joint_len = math.dist(model.joints[m.joint_a], model.joints[m.joint_b])
-        act = sum(float(s[1]) for s in lines[m.name].get(K_LINE_TYPE) or []) if m.name in lines else math.nan
+        act = lengths.get(m.name, math.nan)
         add(Check(f"offset member {m.name} length (m)", round(model.member_length(m), 5), act,
-                  f"<= {TOL_LENGTH_M} m", _status(abs(act - model.member_length(m)) <= TOL_LENGTH_M),
+                  f"<= {TOL_LENGTH_M} m", _status(_within(act, model.member_length(m), TOL_LENGTH_M)),
                   f"joint-to-joint {joint_len:.3f} m"))
     lo, hi = model.bounding_box()
     pts = [p for pair in ends.values() for p in pair if p is not None]
     if pts:
         act_lo = tuple(min(p[i] for p in pts) for i in range(3))
         act_hi = tuple(max(p[i] for p in pts) for i in range(3))
-        bbox_ok = all(abs(a - b) <= TOL_POSITION_M for a, b in zip(lo + hi, act_lo + act_hi))
+        bbox_ok = all(_within(b, a, TOL_POSITION_M) for a, b in zip(lo + hi, act_lo + act_hi))
         actual_box = str([act_lo, act_hi])
     else:
         bbox_ok, actual_box = False, "no line ends"
@@ -291,33 +361,40 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
         if lt is None:
             add(Check(f"GRUP {gid} line type", gid, "missing", "exact", FAILED))
             continue
-        ok = (_close(float(lt["OD"]), g.od_m) and _close(float(lt["ID"]), g.od_m - 2 * g.wt_m)
-              and _close(float(lt["MaterialDensity"]), g.density_t_m3) and _close(float(lt["E"]), g.young_kpa))
-        add(Check(f"GRUP {gid} OD, ID, density, E", f"{g.od_m:.4f}, {g.od_m - 2 * g.wt_m:.4f}, "
-                  f"{g.density_t_m3}, {g.young_kpa:.4g}",
-                  f"{lt['OD']}, {lt['ID']}, {lt['MaterialDensity']}, {float(lt['E']):.4g}", f"rel {TOL_REL}",
-                  _status(ok)))
-        area = math.pi / 4.0 * (float(lt["OD"]) ** 2 - float(lt["ID"]) ** 2)
+        # The pinned converter rounds isotropic Poisson ratios to four decimals.
+        expected = (g.od_m, g.od_m - 2 * g.wt_m, g.density_t_m3, g.young_kpa)
+        actual = tuple(_positive(lt.get(k)) for k in ("OD", "ID", "MaterialDensity", "E"))
+        nu = g.young_kpa / (2 * g.shear_kpa) - 1
+        actual_nu = _real(lt.get("PoissonRatio"))
+        area = _pipe_area(lt)
+        ok = (math.isfinite(area) and all(_close(x, y) for x, y in zip(actual, expected))
+              and actual_nu is not None and _within(actual_nu, nu, 5e-5))
+        add(Check(f"GRUP {gid} pipe OD, ID, density, E, Poisson ratio",
+                  str((*expected, nu)), str((*actual, actual_nu)), f"rel {TOL_REL}, nu abs 5e-5", _status(ok)))
         add(Check(f"GRUP {gid} area (m2)", round(g.section["A"], 8), round(area, 8), f"rel {TOL_REL}",
                   _status(_close(area, g.section["A"]))))
 
     # each line's sections use its member's GRUP, so that swapped sections cannot pass
-    wrong_type = [m.name for m in model.members if m.name in lines
-                  and any(str(s[0]) != m.group for s in lines[m.name].get(K_LINE_TYPE) or [[None]])]
+    wrong_type = [m.name for m in model.members if m.name not in sections
+                  or any(name != m.group for name, _ in sections[m.name])]
     add(Check("line types = member GRUP, every section (lines that differ)", 0, len(wrong_type), "exact",
               _status(not wrong_type), ", ".join(wrong_type[:3])))
 
     # masses -------------------------------------------------------------------
     sw = model.self_weight()
-    line_mass = converted_line_mass_t(doc)
+    line_mass = converted_line_mass_t({"Lines": lines.values(), "LineTypes": types.values()})
     add(Check("member mass vs converted line mass (t)", round(sw["member_mass_t"], 4), round(line_mass, 4),
               f"rel {TOL_REL}", _status(_close(line_mass, sw["member_mass_t"]))))
     plate_buoys = {n: b for n, b in buoys.items() if n.startswith("PLATE_")}
-    plate_masses = [_real(b.get("Mass")) for b in plate_buoys.values()]
-    plate_mass = math.nan if None in plate_masses else sum(plate_masses)  # type: ignore[arg-type]
+    plate_masses = {n: _positive(b.get("Mass")) for n, b in plate_buoys.items()}
+    plate_mass = sum(plate_masses.values())
+    plates_ok = len(plate_buoys) == len(model.plates) and all(
+        _within(plate_masses.get(f"PLATE_{p.name}", math.nan), model.plate_mass_t(p), TOL_MASS_ROUNDING_T)
+        for p in model.plates
+    )
     add(Check("plate mass vs plate buoys (t)", round(sw["plate_mass_t"], 4), round(plate_mass, 4),
               f"<= {TOL_MASS_ROUNDING_T} t per buoy",
-              _status(abs(plate_mass - sw["plate_mass_t"]) <= TOL_MASS_ROUNDING_T * max(1, len(model.plates)))))
+              _status(plates_ok)))
     for p in model.plates:
         name = f"PLATE_{p.name}"
         at = place.mass_point(name) if name in plate_buoys else None
@@ -332,12 +409,15 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
 
     # environment --------------------------------------------------------------
     if model.water_depth_m is not None:
-        env = doc.get("Environment") or {}
+        env = doc.get("Environment")
+        if not isinstance(env, dict):
+            add(Check("Environment", "mapping", "missing or malformed", "exact", FAILED))
+            env = {}
         depth = _real(env.get("WaterDepth"))
         surface = _real(env.get("WaterSurfaceZ", 0.0))
         exp_surface = (model.mudline_z_m or 0.0) + model.water_depth_m
-        ok = depth is not None and surface is not None and abs(depth - model.water_depth_m) <= TOL_POSITION_M \
-            and abs(surface - exp_surface) <= TOL_POSITION_M
+        ok = depth is not None and surface is not None and _within(depth, model.water_depth_m, TOL_POSITION_M) \
+            and _within(surface, exp_surface, TOL_POSITION_M)
         add(Check("water depth (m): LDOPT vs OrcaFlex Environment", model.water_depth_m,
                   depth if depth is not None else "missing", f"<= {TOL_POSITION_M} m",
                   PASSED if ok else UNSUPPORTED,
@@ -370,14 +450,19 @@ def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Place
         for cand in unused:
             at = place.mass_point(cand)
             d = math.dist(point, at) if at is not None else math.inf
+            # Several cases may put different loads at the same joint.
+            if (d <= TOL_POSITION_M and masses[cand] is not None
+                    and _within(masses[cand], mass, TOL_MASS_ROUNDING_T) and place.reaches(cand, COG_BUOY)):
+                best, best_d = cand, d
+                break
             if d < best_d:
                 best, best_d = cand, d
         if best is not None:
             del unused[best]
         act_mass = masses.get(best) if best else None
         carried = best is not None and place.reaches(best, COG_BUOY)
-        ok = (best is not None and best_d <= TOL_POSITION_M and act_mass is not None
-              and abs(act_mass - mass) <= TOL_MASS_ROUNDING_T and carried)
+        ok = (best is not None and best_d <= TOL_POSITION_M and act_mass is not None and act_mass > 0 and mass > 0
+              and _within(act_mass, mass, TOL_MASS_ROUNDING_T) and carried)
         note = f"position error {best_d:.6f} m" if best else ""
         if best is not None and not carried:
             note += f"; {best} is not connected to {COG_BUOY}, so its weight does not load the structure"
@@ -388,14 +473,26 @@ def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Place
               ", ".join(unused)))
 
     # Per load, before any summing, so that opposing loads cannot cancel.
-    horizontal = sum(math.hypot(f[0], f[1]) for ld in model.loads for f, _ in model.load_parts(ld))
-    couples = sum(math.sqrt(sum(c * c for c in model.load_couple(ld))) for ld in model.loads)
+    horizontal = 0.0
+    for ld in model.loads:
+        if ld.kind == "JOIN":
+            horizontal += math.hypot(*ld.force_kn[:2])
+        elif ld.direction in ("X", "Y"):
+            span = model.unif_span(ld)
+            a, b = span.w_start, span.w_end
+            if a < 0 < b or b < 0 < a:
+                # Integrate |w| as two triangles split at the zero crossing.
+                fraction = abs(a) / (abs(a) + abs(b))
+                horizontal += (span.end_m - span.start_m) * (abs(a) * fraction + abs(b) * (1 - fraction)) / 2
+            else:
+                horizontal += abs(span.total_kn)
+    couples = sum(math.hypot(*model.load_couple(ld)) for ld in model.loads)
     if horizontal > 0.0:
-        add(Check("horizontal applied loads carried (sum of |F| per load, kN)", round(horizontal, 4), 0.0,
+        add(Check("horizontal applied loads carried (sum of |F| per load, kN)", round(horizontal, 4) or horizontal, 0.0,
                   "exact", UNSUPPORTED,
                   "the converted model has no applied-force objects; horizontal loads are not converted"))
     if couples > 0.0:
-        add(Check("load couples carried (sum of |M| per load, kN m)", round(couples, 4), 0.0, "exact",
+        add(Check("load couples carried (sum of |M| per load, kN m)", round(couples, 4) or couples, 0.0, "exact",
                   UNSUPPORTED, "joint moments and zero-net UNIF couples; the converter writes weights only"))
 
 
@@ -406,4 +503,4 @@ def tally(checks: list[Check]) -> dict[str, int]:
 
 def all_passed(checks: list[Check]) -> bool:
     """True only when every check passed; an unsupported check is not a pass."""
-    return all(c.status == PASSED for c in checks)
+    return bool(checks) and all(c.status == PASSED for c in checks)
