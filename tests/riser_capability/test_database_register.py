@@ -753,9 +753,9 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     assert row["selector"] == "regions"
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
-    # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
+    # Albacora P-25 (#7310). NDBC 42002 West Gulf, 42001 Mid Gulf and 42040 shelf edge (#7308).
     # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309).
-    assert row["count"] == len(regions) == 15
+    assert row["count"] == len(regions) == 17
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -849,8 +849,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 8
+    # NDBC 44008 (2023, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 11
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1236,7 +1236,7 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
 
 
-# #7314: the ITTC 7.5-02-01-03 (2011) Tables 3 and 4 seawater catalogue is a register row.
+# #7314: the ITTC 7.5-02-01-03 (2011) Tables 3, 4 and Appendix B seawater catalogue is a register row.
 def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
     path = "data/seawater_properties/data.json"
     records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
@@ -1245,8 +1245,9 @@ def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
     assert len(rows) == 1
     row = rows[0]
     assert row["category"] == "Metocean"
-    # Table 3: 1 to 30 degC in 1 degC steps; Table 4: 15 degC, 10 to 40 g/kg in 1 g/kg steps.
-    assert row["count"] == len(records) == 61
+    # Table 3: 1 to 30 degC in 1 degC steps; Table 4: 15 degC, 10 to 40 g/kg in 1 g/kg steps;
+    # Appendix B: the whole-degree rows 31 to 50 degC.
+    assert row["count"] == len(records) == 81
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 

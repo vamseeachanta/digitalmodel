@@ -1,0 +1,1 @@
+- `alt_fuel_ship_sizing`: module report revision B adds the `lh2_fuel_chain` worked example (three-leg LH2 voyage with port dwell, consumed and lost boil-off); `cylindrical_tank_geometry` refuses non-finite volume and L/D, and `size_fuel_chain_voyage` and `size_fuel_chain` refuse a non-finite fuel margin; the new report numbers are the revision B worked example (#7115).

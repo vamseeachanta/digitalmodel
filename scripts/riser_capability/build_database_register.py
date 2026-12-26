@@ -27,6 +27,7 @@ INPUTS = (
     ("Stack-ups and rig interface", "data/riser_database/rig_riser_interface.csv", "", "rows"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "rigs", "rigs"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "contracts", "contracts"),
+    ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_riser_systems.yml", "rigs", "rig riser systems"),
     ("Flexible pipe", "data/flexible_pipe/data.json", "records", "records"),
     ("Structural sections", "data/riser_database/structure_properties/data.json", "records", "records"),
     ("Buoyancy modules", "data/riser_buoyancy/data.json", "records", "records"),
@@ -375,6 +376,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             provenance = ", ".join(k for k in ("source_id", "locator", "source_keys") if any(k in r for r in selected)) or "none"
             if selector == "rigs" and data.get("sources"):
                 provenance = "file-level sources list"
+                if any("source_key" in row for row in selected):
+                    # Per-rig keys (#7293): each must name an entry of the file's own sources list.
+                    keys = {source.get("key") for source in array(data["sources"], "sources")}
+                    for row in selected:
+                        if row.get("source_key") not in keys:
+                            raise ValueError(f"{relative}: rig {row.get('rig')!r} source_key "
+                                             f"{row.get('source_key')!r} is not in the sources list")
+                    provenance = "source_key per rig resolved in the file's sources list"
     status = inventory.population(count).split(" ", 1)[0]
     if records and all(row.get("status") == "synthetic" for row in records):
         status = "seeded"
@@ -617,7 +626,9 @@ def render(register: dict) -> dict[str, bytes]:
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
              "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
              "| 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |",
-             "| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |", "",
+             "| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |",
+             "| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |",
+             "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
