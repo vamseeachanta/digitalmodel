@@ -37,6 +37,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
+    ("Steel lazy-wave risers", "data/slwr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
