@@ -5,12 +5,18 @@ This module provides comprehensive analysis capabilities for comparing multiple
 mooring system configurations including pretension, stiffness, and force distributions.
 """
 
+import math
+from decimal import Decimal
+
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 from datetime import datetime
 from typing import Optional, Dict, List, Union
+
+from digitalmodel.common.validate import finite_values
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from .report_generator import configuration_label
 
@@ -25,6 +31,16 @@ except:
 # limit is inclusive, as in Mooring.get_tension_criteria and the force summary
 # of visualization.py, and as the report states it ("within 10%").
 CONVERGED_PERCENT = 10.0
+
+# tension_diff_percent is already a relative error in percent,
+# (T - T_target) / T_target x 100, so the criterion is its residual from zero:
+# |tension_diff_percent - 0| <= 10 %.
+CONVERGED_CRITERION = Criterion(
+    "absolute_residual", "<=", "%",
+    Quantity(Decimal(repr(CONVERGED_PERCENT)), "%"),
+    "comparative analysis pretension convergence limit (module constant)",
+)
+_ZERO_PERCENT = Quantity("0", "%")
 
 
 def _stat(df: pd.DataFrame, column: str, how: str) -> Optional[float]:
@@ -52,17 +68,35 @@ def _abs_max(df: pd.DataFrame, column: str) -> Optional[float]:
 
 
 def _converged_lines(df: pd.DataFrame) -> Optional[float]:
-    """Number of lines with |tension difference| <= 10 %.
+    """Number of lines that meet CONVERGED_CRITERION, |tension difference| <= 10 %.
 
-    NaN when any line has no tension difference: such a line is neither
-    converged nor not converged, so the rate is not established.
+    A value on the limit within rel_tol 1e-9 counts as on it, so float
+    round-off in the percent column does not drop a line at exactly 10 %.
+
+    Accepted cells: finite real numbers, including NumPy integers. NaN or
+    None in any cell gives NaN: such a line is neither converged nor not
+    converged, so the rate is not established. None when the column is
+    absent. Booleans, complex, time values, infinities and text that is not
+    a number raise ValueError.
     """
     if 'tension_diff_percent' not in df.columns:
         return None
-    values = pd.to_numeric(df['tension_diff_percent'], errors='coerce')
-    if values.empty or values.isna().any():
+    column = df['tension_diff_percent']
+    missing = column.isna().to_numpy()
+    present = column[~missing]
+    if column.dtype.kind in 'mM' or present.dtype.kind in 'mM':
+        raise ValueError(f"tension_diff_percent must be finite numbers, got {column.dtype}")
+    values = finite_values('tension_diff_percent', present.to_numpy(dtype=object))
+    if column.empty or missing.any():
         return np.nan
-    return int((values.abs() <= CONVERGED_PERCENT).sum())
+    return sum(_meets_limit(value) for value in values)
+
+
+def _meets_limit(percent: float) -> bool:
+    result = CONVERGED_CRITERION.evaluate(
+        Quantity(Decimal(repr(float(percent))), "%"), _ZERO_PERCENT)
+    return result.status == "PASS" or math.isclose(
+        float(result.metric), CONVERGED_PERCENT, rel_tol=1e-9)
 
 
 class MooringComparativeAnalysis:
