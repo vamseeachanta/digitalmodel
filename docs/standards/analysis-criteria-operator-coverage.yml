@@ -14,6 +14,12 @@
 # only records a comparator string (analysis_replay.py); exact-decimal parser
 # reconciliation (cylinder_results*.py); and process-time matching
 # (cylinder_absence_collection.py).
+# openfoam is enumerated by sub-package (enumerated_paths). warm_start also excludes
+# time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
+# orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
+# line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
+# mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
+# a rounding bound on each mode that sets no verdict.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -29,11 +35,16 @@ packages:
   - path: src/digitalmodel/ansys
     status: enumerated
   - path: src/digitalmodel/solvers/orcaflex
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/orcaflex/mooring_tension_iteration
+      - src/digitalmodel/solvers/orcaflex/mooring_analysis
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/openfoam/warm_start
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -137,6 +148,63 @@ rows:
     reason: >-
       Element size, thickness and span are refused unless positive (line 243); the
       one-sided mesh-size limits raise an advisory warning and set no verdict.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/decision.py
+    line: 85
+    operator: within_limit(margin_full, ev_full) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      Expected-value launch decision: the expected saving must reach the margin. A
+      negative expected value (abort cost above saving) must go cold, so the signed
+      comparison is intended and a magnitude would be wrong.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/record.py
+    line: 39
+    operator: "iterations <= .75 * n_cold (warm success count)"
+    class: signed-by-design
+    reason: >-
+      Iteration counts are non-negative against a one-sided upper limit; fewer
+      iterations is the success, so the signed comparison is the intended one.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
+    line: 85
+    operator: "abs(mean - ref) / max(abs(ref), 1e-12) > .03 (local relative error; also lines 39, 77, 97)"
+    class: gap
+    follow_up: 7055
+  - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
+    line: 270
+    operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"
+    class: gap
+    follow_up: 7056
+  - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
+    line: 496
+    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
+    class: gap
+    follow_up: 7057
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
+    line: 77
+    operator: >-
+      abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
+      line 121)
+    class: gap
+    follow_up: 8226
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
+    line: 135
+    operator: >-
+      within_limit(critical_utilization * 100, util) from digitalmodel.common.limits
+      (overload); util >= warning_utilization * 100 (line 130)
+    class: signed-by-design
+    reason: >-
+      Demand-versus-capacity check: fender force over a capacity refused unless
+      positive (line 115). A fender carries compression only, so a negative force is
+      no load and must not count as an overload; a magnitude would be wrong here.
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
+    line: 177
+    operator: >-
+      min_val <= period <= max_val (typical-period plausibility band; also the
+      frequency band at line 341)
+    class: signed-by-design
+    reason: >-
+      Two-sided bands on a natural period or frequency, which is non-negative (an
+      unstable mode is NaN and fails); the signed comparison is the magnitude
+      comparison.
   - module: src/digitalmodel/ansys/scordelis_lo_deck.py
     line: 128
     operator: "(value - REFERENCE_DEFLECTION) / REFERENCE_DEFLECTION (signed relative error)"
@@ -153,3 +221,9 @@ rows:
       Returns the signed error for reporting and defines PASS_BAND; no comparison in
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
+  - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
+    line: 130
+    operator: >-
+      Criterion(operator=relative_error, comparator=<=) or
+      Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
+    class: shared-operator

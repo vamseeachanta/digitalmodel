@@ -101,7 +101,7 @@ def test_without_pressures_axial_stress_stays_not_established():
     dict(top_internal_pressure_pa=True),
 ])
 def test_bad_pressure_inputs_are_refused(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises((TypeError, ValueError), match="top_internal_pressure_pa"):
         screen_ttr_tapered_stress_joint(**CASE, **bad)
 
 

@@ -1,0 +1,1 @@
+- Count the rigid jumper and spool family templates (`data/rigid_jumpers/`, #7301) as a register row; route the dataset to the subsea gate.

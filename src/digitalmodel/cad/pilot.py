@@ -173,11 +173,14 @@ def _convert(
         if kind == "dwg":
             # The converter reads the digest-identified snapshot and keeps its
             # DXF and log in a fresh cad-converter-* subfolder of this input's
-            # directory, not the caller's work_dir. mkdtemp returns an absolute
-            # folder (Python 3.12), so ``output`` must be absolute here too.
+            # directory, not the caller's work_dir. On Python 3.12 mkdtemp
+            # returns os.path.abspath of that folder, so the entry is built from
+            # the folder and file names, not by comparing path text.
             converted = convert_dwg(snapshot, replace(converter, work_dir=directory))
             row["checks"]["dwg_to_dxf"] = "pass"
-            row["outputs"]["dxf"] = converted.relative_to(output).as_posix()
+            row["outputs"]["dxf"] = (
+                f"{index:04d}/{converted.parent.name}/{converted.name}"
+            )
             geometry = replace(read_dxf(converted, units), format="dwg")
         else:
             geometry = read_cad(snapshot, units=units)
@@ -242,12 +245,15 @@ def run_dxf_pilot(
     (``validate.in_range``; booleans are refused). Each conversion runs in, and
     keeps its DXF and log in, a fresh ``cad-converter-*`` subfolder of that input's
     numbered directory, and ``outputs.dxf`` records that path; the converter's
-    ``work_dir`` is unused. A relative ``output`` is resolved against the current
-    directory once, before any input is read.
+    ``work_dir`` is unused. ``output`` is made absolute once, before any input is
+    read, with ``os.path.abspath``: a relative path is taken from the current
+    directory and ``..`` is removed as text (``a/link/..`` is ``a``, as ``cd``
+    in a shell gives), the same rule ``tempfile.mkdtemp`` applies on Python 3.12.
     A converted DXF shows the tool ran, not that its geometry is faithful.
 
     ``paths`` is a sequence (not one ``str``, bytes or path) of ``str`` or
-    ``os.PathLike`` entries; ``output`` is one ``str`` or path; ``units`` is None
+    ``os.PathLike`` entries; ``output`` is one ``str`` or ``os.PathLike`` text path
+    (bytes, None, numbers and booleans raise ``TypeError``); ``units`` is None
     or one of m, mm, cm, in, ft. Other values raise before the destination exists.
 
     Only inputs passing all of their checks (five for DXF and STEP, six for DWG)
@@ -278,7 +284,9 @@ def run_dxf_pilot(
         )
     elif any(path.suffix.casefold() == ".dwg" for path in sources):
         raise ValueError("dwg_converter is required for DWG inputs")
-    destination = Path(output).absolute()
+    # Path() first: it refuses bytes, None, numbers and booleans with TypeError,
+    # and os.path.abspath would return bytes for bytes.
+    destination = Path(os.path.abspath(Path(output)))
     destination.mkdir(parents=True, exist_ok=False)
     rows = [
         _convert(path, index, destination, units, deflection, dwg_converter)
