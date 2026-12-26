@@ -10,6 +10,7 @@ import math
 from typing import Any
 
 from ..schema.mooring import (
+    EXPLICIT_FIBRE_TYPES,
     ChainGrade,
     MooringLine,
     MooringSegment,
@@ -208,7 +209,7 @@ class MooringRouter(BaseRouter):
         mbl = seg.breaking_load if seg.breaking_load else (
             db["mbl_coeff"] * d_mm ** 2 * (44 - 0.08 * d_mm)
         )
-        mass = db["mass_coeff"] * d_mm ** 2
+        mass = self._mass(seg, db["mass_coeff"] * d_mm ** 2)
         ea = seg.axial_stiffness if seg.axial_stiffness else db["ea_coeff"] * d_mm ** 2 * 100
 
         # Chain OD for hydrodynamics = 2 * bar diameter (studless convention)
@@ -242,7 +243,7 @@ class MooringRouter(BaseRouter):
         """Build LineType for wire rope segment."""
         d_mm = seg.diameter * 1000
         mbl = seg.breaking_load if seg.breaking_load else 0
-        mass = WIRE_ROPE_DEFAULTS["mass_coeff"] * d_mm ** 2
+        mass = self._mass(seg, WIRE_ROPE_DEFAULTS["mass_coeff"] * d_mm ** 2)
         # EA from diameter (0.78e8 * d^2 kN, d in m), not from MBL: an
         # EA/MBL ratio of 0.45 would imply >200% elongation at break.
         ea = seg.axial_stiffness if seg.axial_stiffness else (
@@ -282,7 +283,7 @@ class MooringRouter(BaseRouter):
         """
         d_mm = seg.diameter * 1000
         mbl = seg.breaking_load if seg.breaking_load else 0
-        mass = POLYESTER_DEFAULTS["mass_coeff"] * d_mm ** 2
+        mass = self._mass(seg, POLYESTER_DEFAULTS["mass_coeff"] * d_mm ** 2)
         displaced_area = mass / POLYESTER_DEFAULTS["fibre_density_te_m3"]
         displacement_od = math.sqrt(4 * displaced_area / math.pi)
         # EA from diameter (0.07e8 * d^2 kN, d in m), not from MBL.
@@ -477,6 +478,11 @@ class MooringRouter(BaseRouter):
         return "Free"
 
     @staticmethod
+    def _mass(seg: MooringSegment, default: float) -> float:
+        """Cited ``mass_per_length`` (te/m) if given, else the router default (#7303)."""
+        return default if seg.mass_per_length is None else float(seg.mass_per_length)
+
+    @staticmethod
     def _linetype_name(seg: MooringSegment) -> str:
         """Generate a consistent line type name for deduplication.
 
@@ -493,6 +499,8 @@ class MooringRouter(BaseRouter):
         * ``_ea``: ``axial_stiffness`` for every material, which replaces the
           diameter-based EA (#4015).
         * ``_mu``: ``seabed_lateral_friction`` (#3989).
+        * ``_m``: chain, wire or polyester ``mass_per_length``, which replaces
+          the router mass coefficient (#7303).
 
         Values are written with ``repr`` (shortest string that round-trips the
         float), so distinct values give distinct names. A segment without
@@ -512,6 +520,8 @@ class MooringRouter(BaseRouter):
             name += f"_mbl{float(seg.breaking_load)!r}"
         if seg.axial_stiffness:
             name += f"_ea{float(seg.axial_stiffness)!r}"
+        if seg.mass_per_length is not None and seg.type not in EXPLICIT_FIBRE_TYPES:
+            name += f"_m{float(seg.mass_per_length)!r}"
         if seg.seabed_lateral_friction is not None:
             name += f"_mu{float(seg.seabed_lateral_friction)!r}"
         return name

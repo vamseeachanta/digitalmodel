@@ -16,12 +16,14 @@ azimuth) are caller inputs; none is defaulted here. ``expand_matrix`` expands
 rope rows, water depths and sea states into cases, and ``to_orcaflex`` builds the
 modular-generator ``ProjectInputSpec`` through ``case_spec_orcaflex``.
 
-The bridge passes nominal diameter, breaking load and axial stiffness. Mass
-is not passed: ``MooringSegment`` refuses ``mass_per_length`` for wire and
-polyester, and the router applies its own coefficients (``WIRE_ROPE_DEFAULTS``
-0.00437 d^2 kg/m and ``POLYESTER_DEFAULTS`` 0.000555 d^2 kg/m, d in mm). Each
-segment therefore carries ``mass_note`` with the catalogue mass, the router mass
-and their difference (wire 32 mm: router 17.4 % below the catalogue). Nylon is
+The bridge passes nominal diameter, breaking load, axial stiffness and the
+catalogue mass in air (``mass_per_length`` with its source in
+``property_basis``), so the OrcaFlex line type carries the cited mass in place
+of the router coefficients (``WIRE_ROPE_DEFAULTS`` 0.00437 d^2 kg/m and
+``POLYESTER_DEFAULTS`` 0.000555 d^2 kg/m, d in mm). Polyester keeps the
+router's free-flooding displacement diameter, now from the catalogue mass. Each
+segment's ``mass_note`` records the catalogue mass, the router default it
+replaces and their difference (wire 32 mm: router 17.4 % below the catalogue). Nylon is
 not bridged: the router needs drag and added-mass coefficients and a fibre
 density that the seed does not hold, so they are not established.
 
@@ -30,9 +32,9 @@ catalogue ``data/mooring_chain`` (``mooring_chain_cases.chain_properties``) and
 ``composite_spread_case`` writes legs of several segments, ordered from the
 anchor (End A) to the fairlead (End B), as the modular-generator router builds
 them. A chain bridges only with a cited breaking load (R4 today) and a grade the
-modular generator knows (ORQ is refused). The chain mass is the router's
-0.0219 d^2 kg/m for every grade, and ``mass_note`` reports the difference from
-the catalogue (studless 0.0199 d^2: router 10.05 % above). A leg shorter than
+modular generator knows (ORQ is refused). The chain mass is the catalogue's
+(studless 0.0199 d^2 kg/m); ``mass_note`` reports the router default 0.0219 d^2
+it replaces (10.05 % above the catalogue). A leg shorter than
 the straight anchor-to-fairlead distance is refused; no catenary or
 pretension check is made here.
 
@@ -70,6 +72,8 @@ _MATERIALS = {
     "polyester": ("line", "material", "polyester", "polyester"),
     "nylon": ("line", "material", "nylon", None),
 }
+_MASS_STATUS = ("OrcaFlex model uses the catalogue mass; router_kg_per_m is the router "
+                "default it replaces")
 _ROUTER_MASS_TE_PER_MM2 = {"wire_rope": WIRE_ROPE_DEFAULTS["mass_coeff"],
                            "polyester": POLYESTER_DEFAULTS["mass_coeff"]}
 
@@ -139,7 +143,7 @@ def rope_segment(material: str, diameter_mm: float, *, length_m: float,
         router = _ROUTER_MASS_TE_PER_MM2[seg_type] * props["nominal_diameter_mm"] ** 2 * 1000.0
         note["router_kg_per_m"] = router
         note["router_minus_catalogue_pct"] = 100.0 * (router / props["mass_in_air_kg_per_m"] - 1.0)
-        note["status"] = "OrcaFlex model uses the router mass, not the catalogue mass"
+        note["status"] = _MASS_STATUS
     return {
         "material": material,
         "segment_type": seg_type,
@@ -147,6 +151,7 @@ def rope_segment(material: str, diameter_mm: float, *, length_m: float,
         "length_m": _positive("length_m", length_m),
         "segment_length_m": _positive("segment_length_m", segment_length_m),
         "mass_note": note,
+        "mass_basis": f"mass_in_air_kg_per_m: {props['source']}",
     }
 
 
@@ -180,7 +185,8 @@ def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m
         "segment_length_m": _positive("segment_length_m", segment_length_m),
         "mass_note": {"catalogue_kg_per_m": catalogue, "router_kg_per_m": router,
                       "router_minus_catalogue_pct": 100.0 * (router / catalogue - 1.0),
-                      "status": "OrcaFlex model uses the router mass, not the catalogue mass"},
+                      "status": _MASS_STATUS},
+        "mass_basis": f"mass_in_air_kg_per_m: {sources['mass_in_air_kg_per_m']}",
     }
 
 
@@ -195,6 +201,9 @@ def _neutral_segment(segment: dict[str, Any]) -> dict[str, Any]:
         out = {"type": segment["segment_type"], **out}
     if segment["segment_type"] == "chain":
         out["grade"] = props["grade"]
+    if segment["segment_type"] is not None:
+        out["mass_per_length_te_m"] = props["mass_in_air_kg_per_m"] / 1000.0
+        out["property_basis"] = segment["mass_basis"]
     return out
 
 
