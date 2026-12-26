@@ -13,7 +13,11 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-GATE_PACKS = {"src/digitalmodel/solvers/orcawave/docs/agent-pack.md"}
+GATE_PACKS = {
+    "src/digitalmodel/solvers/orcawave/docs/agent-pack.md",
+    # Gates G0 and G2 cite their test nodes (#2744 item 8).
+    "src/digitalmodel/synthetic_rope_mooring_fatigue/docs/agent-pack.md",
+}
 PACKS = sorted((ROOT / "src/digitalmodel").glob("**/docs/agent-pack.md"))
 
 

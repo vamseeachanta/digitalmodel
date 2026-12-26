@@ -3,9 +3,13 @@
 
 """Durable workflow for synthetic mooring-rope service-life screening.
 
-All numeric scalar inputs accept finite numbers or numeric strings convertible
-by float(), subject to each field's positive or nonnegative constraint.
-Booleans are rejected. Temperature is optional and permits negative values.
+All numeric scalar inputs accept a finite Python or NumPy real scalar (int,
+float, Decimal, NumPy int or float, or a zero-dimensional numeric array, read by
+digitalmodel.common.validate.finite) or a numeric string convertible by float(),
+subject to each field's positive or nonnegative constraint. Booleans (Python
+and NumPy), bytes, complex values, arrays with one or more dimensions, masked
+entries, dates and durations are refused, as is a model block or line that is
+not a mapping. Temperature is optional and permits negative values.
 """
 
 from __future__ import annotations
@@ -15,8 +19,11 @@ import math
 import sys
 from decimal import Decimal
 from fractions import Fraction
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+from digitalmodel.common import validate
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
@@ -394,6 +401,12 @@ def _lines(settings: dict[str, Any]) -> list[dict[str, Any]]:
         raise ValueError(
             "synthetic_rope_mooring_fatigue lines must be a non-empty list"
         )
+    for index, line in enumerate(lines):
+        if not isinstance(line, Mapping):
+            raise ValueError(
+                f"synthetic_rope_mooring_fatigue lines[{index}] must be a mapping, "
+                f"got {type(line).__name__}"
+            )
     return lines
 
 
@@ -458,22 +471,27 @@ def _min_tension(source: dict[str, Any]) -> dict[str, float]:
 
 def _finite_float(source: dict[str, Any], name: str, label: str) -> float:
     """Convert a scalar while preserving field context for invalid inputs."""
+    if not isinstance(source, Mapping):
+        raise ValueError(
+            f"synthetic_rope_mooring_fatigue {label}: the block holding it must be "
+            f"a mapping, got {type(source).__name__}"
+        )
     value = source.get(name)
     if value is None:
         raise ValueError(f"synthetic_rope_mooring_fatigue {label} is required")
     error = f"synthetic_rope_mooring_fatigue {label} must be a finite number"
-    # Booleans represent flags, even though float() accepts them as magnitudes.
-    if isinstance(value, bool):
-        raise ValueError(error)
+    # YAML may quote a number; only str is parsed as text (bytes are refused).
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError as exc:
+            raise ValueError(error) from exc
+    # validate.finite refuses Python and NumPy booleans, complex, bytes,
+    # arrays with ndim >= 1, masked entries, NaN and both infinities (#2744 item 1).
     try:
-        value = float(value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(error) from exc
-    # Python 3.11 Library Reference (2022), math.isfinite: excludes NaN and
-    # both infinities. https://docs.python.org/3.11/library/math.html#math.isfinite
-    if not math.isfinite(value):
-        raise ValueError(error)
-    return value
+        return validate.finite(label, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{error}, got {type(value).__name__}") from exc
 
 
 def _positive_float(source: dict[str, Any], name: str, label: str) -> float:
