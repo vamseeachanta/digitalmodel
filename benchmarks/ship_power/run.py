@@ -205,7 +205,9 @@ def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
 
 def _tolerance_for(case: dict, name: str) -> dict:
     tol = case.get("tolerance", {"rel": 1e-6})
-    if name in tol and isinstance(tol[name], dict):
+    if name in tol and name not in ("rel", "abs"):
+        if not isinstance(tol[name], dict):
+            raise ValueError(f"tolerance for {name} requires a mapping")
         return tol[name]
     return {k: v for k, v in tol.items() if k in ("rel", "abs")}
 
@@ -221,7 +223,7 @@ def _check_units(case: dict) -> None:
                 raise ValueError(f"unit of {key!r} is {units[key]!r}; adapter takes {declared[key]!r}")
     else:
         keys |= set(case.get("kwargs", {}))
-    missing = sorted(k for k in keys if k not in units)
+    missing = sorted(k for k in keys if not isinstance(units.get(k), str) or not units[k].strip())
     if missing:
         raise ValueError(f"units missing for {missing}")
 
@@ -378,6 +380,8 @@ def scored(results: list[dict], cases: list[dict]) -> list[dict]:
 def report(results: list[dict], out=sys.stdout, cases: list[dict] | None = None) -> int:
     assumed = {c["id"] for c in (cases or []) if c.get("assumed") is True}
     counted = [r for r in results if r["id"] not in assumed]
+    if any(type(r["passes"]) is not bool for r in results):
+        raise ValueError("case verdicts must be boolean")
     passed = sum(r["passes"] for r in counted)
     for r in results:
         tag = "PASS" if r["passes"] else "FAIL"

@@ -379,3 +379,23 @@ def test_non_data_descriptor_returning_a_callable_is_not_a_refusal(monkeypatch):
     result = run.run_case(case)
     assert not result["passes"]
     assert result["rows"][0]["actual"].startswith("returned ")
+
+@pytest.mark.parametrize("value", [float("nan"), 2, -1, 1e308])
+def test_report_requires_boolean_verdicts(value):
+    result = {"id": "probe", "passes": value, "rows": []}
+    with pytest.raises(ValueError):
+        run.report([result], out=io.StringIO())
+
+
+@pytest.mark.parametrize("unit", ["", None, False])
+def test_units_require_a_nonempty_label(unit):
+    case = _case("ittc57-re1e7")
+    case["units"]["rn"] = unit
+    assert not run.run([case])[0]["passes"]
+
+
+def test_malformed_override_cannot_fall_back_to_looser_tolerance():
+    case = _case("ittc57-re1e7")
+    case["expected"]["cf"] = 0.00301
+    case["tolerance"] = {"rel": 0.01, "cf": 0}
+    assert not run.run([case])[0]["passes"]
