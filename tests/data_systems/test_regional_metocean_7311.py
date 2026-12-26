@@ -1,0 +1,126 @@
+"""Regional metocean, Asia-Pacific first slice (#7311): North West Shelf current profile."""
+
+import json
+import shutil
+
+import numpy as np
+import pytest
+
+from digitalmodel.data_systems.regional_metocean import (
+    CURRENT_STATISTICS,
+    DATA_DIR,
+    NOT_ESTABLISHED,
+    RegionalMetoceanError,
+    current_profile_cases,
+    expand_current_profile_matrix,
+    extreme_values,
+    load_regional_metocean,
+    summarise_current_profile,
+)
+
+REGION = "nw_australia_pilbara_pil200"
+PROFILE = "pil200-2012-2014-hourly"
+
+
+@pytest.fixture(scope="module")
+def catalogue():
+    return load_regional_metocean()
+
+
+def _profile(catalogue):
+    (profile,) = [p for p in catalogue.regions[REGION]["current_profiles"] if p["id"] == PROFILE]
+    return profile
+
+
+def test_spot_values_of_the_stored_profile(catalogue):
+    # Computed by scripts/data/imos_current_profile.py from the IMOS ANMN PIL200 hourly
+    # velocity product (FV02, 2012-02-20 to 2014-08-17, sha256 021e363e...).
+    profile = _profile(catalogue)
+    assert profile["site_water_depth_m"] == 200
+    assert profile["record_hours"] == 21522
+    by_depth = {b["depth_m"]: b for b in profile["bins"]}
+    assert by_depth[35.0]["mean_m_s"] == 0.247
+    assert by_depth[35.0]["p90_m_s"] == 0.425
+    assert by_depth[35.0]["p99_m_s"] == 0.63
+    assert by_depth[175.0]["p50_m_s"] == 0.112
+    assert by_depth[175.0]["max_m_s"] == 0.656
+
+
+def test_bins_are_ordered_and_statistics_increase(catalogue):
+    bins = _profile(catalogue)["bins"]
+    depths = [b["depth_m"] for b in bins]
+    assert depths == sorted(depths) and len(set(depths)) == len(depths)
+    for b in bins:
+        assert b["mean_m_s"] > 0
+        assert b["p50_m_s"] <= b["p90_m_s"] <= b["p99_m_s"] <= b["max_m_s"]
+
+
+def test_summariser_method_on_a_hand_checked_record():
+    # Two 10 m bins; speeds 3-4-5 triangles so the magnitudes are exact.
+    time = np.array([0, 1, 2, 3]) / 24.0
+    depth = np.array([5.0, 5.0, 15.0, 15.0])
+    u = np.array([0.3, 0.6, 0.0, 0.8])
+    v = np.array([0.4, 0.8, 0.5, 0.6])
+    bins, hours = summarise_current_profile(time, depth, u, v, bin_edges_m=[0, 10, 20],
+                                            min_coverage=0.5)
+    assert hours == 4
+    assert [b["depth_m"] for b in bins] == [5.0, 15.0]
+    assert bins[0]["samples"] == 2 and bins[0]["mean_m_s"] == 0.75 and bins[0]["max_m_s"] == 1.0
+    assert bins[1]["p50_m_s"] == 0.75
+
+
+def test_summariser_drops_bins_below_the_coverage_limit():
+    time = np.arange(10) / 24.0
+    depth = np.array([5.0] * 9 + [15.0])
+    u = np.full(10, 0.3)
+    v = np.full(10, 0.4)
+    bins, _ = summarise_current_profile(time, depth, u, v, bin_edges_m=[0, 10, 20],
+                                        min_coverage=0.9)
+    assert [b["depth_m"] for b in bins] == [5.0]
+
+
+def test_region_holds_no_extremes(catalogue):
+    with pytest.raises(RegionalMetoceanError, match=NOT_ESTABLISHED):
+        extreme_values(catalogue, REGION, 100)
+    assert "cyclone" in catalogue.regions[REGION]["not_established"]
+
+
+def test_cases_carry_the_profile_and_its_citation(catalogue):
+    cases = current_profile_cases(REGION, statistics=["p90_m_s"], directions_deg=[0.0],
+                                  catalogue=catalogue)
+    (case,) = cases
+    current = case["environment"]["current"]
+    assert current["statistic"] == "p90_m_s"
+    assert current["direction_source"] == "caller input"
+    assert current["profile"][0] == {"depth_m": 25.0, "speed_m_s": 0.395}
+    assert "IMOS" in current["citation"]
+    assert case["environment"]["water_depth_m"] == 200
+    assert "cyclone" in case["not_covered"]
+
+
+def test_worked_matrix_case_count(catalogue):
+    cases = expand_current_profile_matrix(
+        [REGION], statistics=CURRENT_STATISTICS, directions_deg=[0.0, 90.0, 180.0],
+        catalogue=catalogue)
+    assert len(cases) == len(CURRENT_STATISTICS) * 3 == 15
+    assert len({c["case_id"] for c in cases}) == 15
+
+
+def test_unknown_statistic_and_bad_direction_are_refused(catalogue):
+    with pytest.raises(RegionalMetoceanError, match="statistic"):
+        current_profile_cases(REGION, statistics=["p95_m_s"], directions_deg=[0.0],
+                              catalogue=catalogue)
+    with pytest.raises(RegionalMetoceanError, match="direction"):
+        current_profile_cases(REGION, statistics=["p90_m_s"], directions_deg=[400.0],
+                              catalogue=catalogue)
+
+
+def test_loader_refuses_a_decreasing_statistic(tmp_path):
+    for name in ("schema.json", "data.json", "sources.yml"):
+        shutil.copy(DATA_DIR / name, tmp_path / name)
+    data = json.loads((tmp_path / "data.json").read_text(encoding="utf-8"))
+    (region,) = [r for r in data["regions"] if r["id"] == REGION]
+    region["current_profiles"][0]["bins"][0]["p99_m_s"] = 0.01
+    (tmp_path / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(RegionalMetoceanError, match="increase"):
+        load_regional_metocean(tmp_path)

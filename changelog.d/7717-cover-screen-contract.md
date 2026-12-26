@@ -1,0 +1,1 @@
+- The MCP contract table pins `buried_pipe_cover_screen` (overburden block of the tool example, 7091.43 N/m), the engine of its Deckhand tool (#7717).

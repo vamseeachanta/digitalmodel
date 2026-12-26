@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "database": "anchors",
+  "description": "Anchor holding-capacity methods and where their numbers live. Drag-anchor coefficients are held once, in digitalmodel.geotechnical.anchors.DRAG_ANCHOR_POWER_LAW, transcribed from the cited table.",
+  "methods": [
+    {
+      "id": "drag_embedment",
+      "anchor_class": "drag embedment (fluke) anchor",
+      "quantity": "ultimate holding capacity H = m W^b, line parallel to the seafloor, anchor and buried chain together, no factor of safety",
+      "status": "implemented",
+      "source_id": "navfac_sp2209",
+      "locator": "Section 7.5.2, Equation 7-2, Table 7.5-1",
+      "implementation": "digitalmodel.geotechnical.anchors.drag_anchor_capacity",
+      "anchor_models": [
+        "boss", "bruce_cast", "bruce_ffts", "bruce_ffts_mk4", "bruce_twin_shank",
+        "danforth", "flipper_delta", "gs_ac14", "hook", "lwt", "moorfast", "navmoor",
+        "offdrill_ii", "stato", "stevdig", "stevfix", "stevin", "stevmud",
+        "stevpris_mk3", "stevpris_mk5", "stockless_fixed_fluke",
+        "stockless_movable_fluke", "stockless_movable_fluke_48deg"
+      ],
+      "gap": "trajectory and embedment depth during drag are not established; DNV-RP-E301 method not implemented"
+    },
+    {
+      "id": "suction_caisson_installation",
+      "anchor_class": "suction caisson (skirted anchor) in clay",
+      "quantity": "skirt penetration resistance, required and allowable underpressure, soil plug heave",
+      "status": "implemented",
+      "source_id": "dnv_rp_e303",
+      "locator": "Appendix A, Eq. (A-1), (A-2), (A-3), Section A2.4",
+      "implementation": "digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation",
+      "anchor_models": [],
+      "gap": "stiffeners (A2.2, A2.3), thixotropy after a stop, cavitation, wall buckling and layered soil are not implemented; holding capacity under horizontal and inclined load is not established"
+    },
+    {
+      "id": "vertically_loaded_plate",
+      "anchor_class": "vertically loaded plate anchor",
+      "quantity": "static resistance Rs = eta Nc sc su A in one clay layer with linear strength, or with su,mean of Eqs. (3.7)-(3.8) in two-layer clay (plate_anchor_static_resistance_layered); no cyclic factor and no partial factor",
+      "status": "implemented",
+      "source_id": "dnv_rp_e302",
+      "locator": "Sec. 3.2.1 Eq. (3.2), Sec. 3.2.2 Eq. (3.4), Sec. 3.2.3, Sec. 3.2.4 Eqs. (3.5)-(3.8)",
+      "implementation": "digitalmodel.geotechnical.plate_anchors.plate_anchor_static_resistance",
+      "anchor_models": [],
+      "gap": "cyclic loading factor Ucy (Sec. 3.2.5) and design resistance (Sec. 3.3) not implemented; su,mean for a plate exactly on the layer boundary or with Zone I above the seabed is not established; keying distance not implemented (Appendix I2 Eq. (I-2) gives a tentative dz_k = (0.60 +/- 0.20) WF for push-in anchors with a keying flap); the April 2017 edition was not read"
+    },
+    {
+      "id": "dynamically_installed",
+      "anchor_class": "dynamically installed (torpedo) anchor",
+      "quantity": "penetration depth from impact velocity and holding capacity",
+      "status": "not established",
+      "source_id": null,
+      "locator": "not read",
+      "implementation": null,
+      "anchor_models": [],
+      "gap": "no open-access published method is recorded in the repository source lists"
+    }
+  ]
+}

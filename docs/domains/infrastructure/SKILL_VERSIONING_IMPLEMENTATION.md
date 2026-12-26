@@ -67,7 +67,7 @@ Successfully implemented comprehensive skill versioning and dependency managemen
 
 ### 4. Skills Catalog ✅
 
-**File**: `.claude/skills/skills-catalog.json`
+**File**: formerly `.claude/skills/skills-catalog.json`; no longer held in the repository (see `.claude/skills/README.md`)
 
 **Content**:
 - ✅ All 17 skills registered
