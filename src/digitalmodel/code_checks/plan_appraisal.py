@@ -297,7 +297,9 @@ def _propagation_range(d: float, t: float) -> tuple[float, bool]:
     within 1e-9 of an edge counts as on the edge, so outside."""
     ratio = d / t
     low, high = PROPAGATION_D_OVER_T_RANGE
-    on_edge = any(math.isclose(ratio, edge, rel_tol=LIMIT_REL_TOL) for edge in (low, high))
+    on_edge = any(
+        math.isclose(ratio, edge, rel_tol=LIMIT_REL_TOL) for edge in (low, high)
+    )
     return ratio, (low < ratio < high) and not on_edge
 
 
@@ -475,14 +477,28 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         if safety_class == "low":
             demands.append(("system_pressure_test", net, p_b))
         if "propagation_buckling" in extra:
-            demands.append(("propagation_buckling", max(p_e - p_min, Fraction(0)), p_pr))
+            demands.append(
+                ("propagation_buckling", max(p_e - p_min, Fraction(0)), p_pr)
+            )
         if "local_buckling" in extra:
             demands.append(("local_buckling", None, None))
         for check, demand, capacity in demands:
-            lcc = (*loads, p_i, p_e, p_min, m_p, s_p, p_b, p_c) \
-                if check == "local_buckling" else None
-            row, exact = _row(name, check, demand, capacity, factors.get(check),
-                              safety_class, submitted.get(check), tolerance, lcc)
+            lcc = (
+                (*loads, p_i, p_e, p_min, m_p, s_p, p_b, p_c)
+                if check == "local_buckling"
+                else None
+            )
+            row, exact = _row(
+                name,
+                check,
+                demand,
+                capacity,
+                factors.get(check),
+                safety_class,
+                submitted.get(check),
+                tolerance,
+                lcc,
+            )
             if check == "propagation_buckling":
                 row.update(d_over_t=d_over_t, d_over_t_in_range=in_range)
                 if not in_range:  # Ppr extrapolated outside Eq. 5.16's range
@@ -535,10 +551,12 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 "poisson_ratio": nu,
                 "propagation_buckling": "t used as t2 (no corrosion allowance "
                 "removed); Ppr = 35 fy alpha_fab (t/D)^2.5"
-                if "propagation_buckling" in extra else None,
+                if "propagation_buckling" in extra
+                else None,
                 "local_buckling": "Mp, Sp and Pb used without alpha_c or "
                 "alpha_p; validity limits of Eq. 5.20 and 5.28 not checked"
-                if "local_buckling" in extra else None,
+                if "local_buckling" in extra
+                else None,
             },
         },
     }
