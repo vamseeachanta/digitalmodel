@@ -245,7 +245,7 @@ def size_monopile(inp: SupportInputs, diameters=None) -> dict:
             f1 = first_frequency_hz(inp, D, t)
             governs = "frequency"
         z = np.pi * (D**4 - (D - 2 * t)**4) / (32 * D)
-        ok = (2 * t < D and within_limit(z_req, z)
+        ok = (not within_limit(D, 2 * t) and within_limit(z_req, z)
               and within_limit(f_lo, f1) and within_limit(f1, f_hi))
         L = inp.embedment_over_d * D + h + inp.interface_elevation_m
         mass_t = STEEL_RHO * np.pi * (D - t) * t * L / 1000.0
