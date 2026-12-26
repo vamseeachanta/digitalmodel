@@ -42994,21 +42994,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/offering_catalog.py
   symbol: validate
-  line: 479
+  line: 490
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/part9_inspection.py
   symbol: _valid
-  line: 95
+  line: 97
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/part9_inspection.py
   symbol: _growth_parameters_valid
-  line: 157
+  line: 159
   families:
   - irregular-frequency-treatment
   disposition: needs_review
