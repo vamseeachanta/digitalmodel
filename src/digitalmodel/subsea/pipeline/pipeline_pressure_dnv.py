@@ -73,25 +73,29 @@ def dnv_collapse_pressure(
     https://repository.tudelft.nl/file/File_09e16762-ff32-49eb-bff8-85cffa889063
 
     The plastic term uses f_y = (SMYS - temp_derating) * alpha_U
-    (DNV-OS-F101, October 2013, Eq. 5.4, alpha_U = ``ALPHA_U`` = 0.96) and
-    the fabrication factor alpha_fab (Eq. 5.12; default 1.0, seamless), the
-    basis of the burst and propagating-buckle routes. SMYS was used before
-    #5792 and overstated p_c (3.1 % for D 0.3239 m, t 0.0159 m, X65). Legacy
-    ovality and elastic-property defaults are assumed, based on previous
-    experience; they are not qualified project inputs. ``f_0`` is used as
-    given, including zero; the 0.005 floor is applied by
-    ``dnv_external_collapse_check``. The value 0.96, its clause mapping and
-    the 2013 clause and equation numbers are assumed pending verification
-    against the licensed text. This function alone leaves compliance with
+    (DNV-OS-F101, October 2013, Sec. 5 C302, Eq. 5.4; Table 5-4,
+    alpha_U = ``ALPHA_U`` = 0.96) and the fabrication factor alpha_fab
+    (Sec. 5 D402, Eq. 5.13; Table 5-5; default 1.0, seamless), the basis of
+    the burst and propagating-buckle routes. SMYS was used before #5792 and
+    overstated p_c (3.1 % for D 0.3239 m, t 0.0159 m, X65). Legacy ovality
+    and elastic-property defaults are assumed, based on previous experience;
+    they are not qualified project inputs. ``f_0`` is used as given,
+    including zero; the 0.005 floor (Eq. 5.14) is applied by
+    ``dnv_external_collapse_check``. The DNV-OS-F101 clause, equation and
+    table numbers above and below are checked against the official October
+    2013 PDF (rules.dnv.com); the EPRG and TU Delft equation numbers are
+    not part of that check.
+    This function alone leaves compliance with
     DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
 
-    Solved numerically from the cubic interaction equation::
+    Solved numerically from the cubic interaction equation (Sec. 5 D402,
+    Eq. 5.11)::
 
         (p_c - p_el) * (p_c^2 - p_p^2) = p_c * p_el * p_p * f_0 * (D/t)
 
     where::
-        p_el = 2 * E * (t/D)^3 / (1 - nu^2)
-        p_p  = f_y * alpha_fab * 2 * t / D
+        p_el = 2 * E * (t/D)^3 / (1 - nu^2)      (Eq. 5.12)
+        p_p  = f_y * alpha_fab * 2 * t / D       (Eq. 5.13)
 
     Args:
         D:    Outside diameter [m].
@@ -190,18 +194,25 @@ def dnv_external_collapse_check(
     1.26), not the pressure containment row. Before #5792 the check also
     divided by gamma_inc (1.1) and used the containment row, and p_c used
     SMYS in place of f_y. Internal pressure is taken as zero (empty pipe).
-    Clause, equation and factor values are assumed pending verification
-    against the licensed 2013 text.
+    Clause, equation and factor values are checked against the official
+    October 2013 PDF (rules.dnv.com): Sec. 5 D401, Eq. 5.10; Table 5-2
+    (gamma_m 1.15); Table 5-3, row "Other" (gamma_sc).
 
     ``t`` is used as supplied; for D401 pass the minimum wall t1 (the
     sizing workflow does). ``f_0`` below ``MINIMUM_OVALITY`` (0.005, the
     floor of ``code_checks.dnv_os_f101.collapse_pressure``) is raised to
     0.005 before p_c is solved; the value used is returned as ``f_0``.
 
-    ``alpha_fab`` goes to :func:`dnv_collapse_pressure` (p_p, Eq. 5.12;
-    before #6383 the check always used 1.0). Sec. 5 C307, Table 5-5 maximum
-    values: 1.00 seamless, 0.93 UO, TRB and ERW, 0.85 UOE. It is used as
-    supplied, so ``fabrication_factor`` stays in ``not_evaluated``.
+    ``alpha_fab`` goes to :func:`dnv_collapse_pressure` (p_p, Sec. 5 D402,
+    Eq. 5.13; before #6383 the check always used 1.0). Sec. 5 C307,
+    Table 5-5 maximum values: 1.00 seamless, 0.93 UO, TRB and ERW, 0.85 UOE.
+    Table 5-5 rows are forming routes. By Sec. 7 A401, HFW pipe is
+    electric-resistance welded, so the ERW row (0.93) applies. SAWL pipe
+    takes the row of its forming route (UO or TRB 0.93, UOE 0.85). SAWH is
+    not named. For SAWH, and for a factor raised by documented heat treatment
+    or external cold sizing (C307), the user supplies and documents the
+    value. It is used as supplied and not checked against the forming route,
+    so ``fabrication_factor`` stays in ``not_evaluated``.
 
     Args:
         depth:         Water depth [m].

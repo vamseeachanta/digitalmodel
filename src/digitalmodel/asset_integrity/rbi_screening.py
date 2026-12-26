@@ -209,7 +209,12 @@ def _band_descending(value: float, edges: Sequence[float]) -> int:
 
 
 def cof_category(consequence_class: str | int) -> tuple[int, str]:
-    """Map an operator consequence class (A-E or 1-5) to (category, class)."""
+    """Map an operator consequence class (A-E or 1-5) to (category, class).
+
+    A letter A-E (any case, surrounding spaces stripped) or a finite whole
+    number 1-5 (Python or NumPy; 3.0 is accepted). A bool, a non-whole or
+    non-finite number, None and NA are refused (TypeError or ValueError).
+    """
     if isinstance(consequence_class, str):
         cls = consequence_class.strip().upper()
         if cls not in _COF_CLASS_TO_CATEGORY:
@@ -217,9 +222,14 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
                 f"consequence class must be A-E or 1-5, got {consequence_class!r}"
             )
         return _COF_CLASS_TO_CATEGORY[cls], cls
-    cat = int(consequence_class)
-    if not 1 <= cat <= 5:
-        raise ValueError(f"consequence category must be 1-5, got {consequence_class!r}")
+    # A bool, a non-whole or an infinite number must not truncate to a class
+    # (int(1.9) is 1, int(True) is 1, int(inf) raises OverflowError).
+    value = _v.finite("consequence class", consequence_class)
+    if not (value.is_integer() and 1 <= value <= 5):
+        raise ValueError(
+            f"consequence category must be a whole number 1-5, got {consequence_class!r}"
+        )
+    cat = int(value)
     return cat, "ABCDE"[cat - 1]
 
 

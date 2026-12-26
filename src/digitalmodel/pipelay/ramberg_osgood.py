@@ -47,8 +47,13 @@ _XT, _WT = np.polynomial.legendre.leggauss(_NT)
 
 
 def _real(name: str, value) -> float:
-    """Finite real number; refuses bool, None, text and NaN/inf."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+    """Finite real number; refuses bool, None, text, times and NaN/inf.
+
+    ``np.timedelta64`` subclasses ``np.signedinteger`` (so it passes
+    ``numbers.Real``) and ``float()`` returns its raw count for the ``ns`` and
+    generic units; it is refused as a time, as in ``_real_array``.
+    """
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
         raise TypeError(f"{name} must be a real number; got {value!r}")
     value = float(value)
     if not math.isfinite(value):
@@ -263,13 +268,14 @@ def ro_straightener_curvature_for_zero_residual(
     """Straightener curvature (1/m) that leaves the pipe straight on release.
 
     Root of ``ro_residual_curvature`` by brentq on ``[-kr, 0]``; returns
-    ``0.0`` for a zero reel curvature.
+    ``0.0`` for a zero reel curvature (after the tube is checked).
     """
     mat = _material(material)
     kr = _real("reel_curvature", reel_curvature)
+    d, t = outer_diameter_m, wall_thickness_m
+    _tube(d, t)  # before the short-cut: a bad tube fails even at kr = 0
     if kr == 0.0:
         return 0.0
-    d, t = outer_diameter_m, wall_thickness_m
     a = abs(kr)
     ks = brentq(
         lambda s: ro_residual_curvature(d, t, mat, a, s), -a, 0.0, xtol=1e-12 * a, rtol=1e-12

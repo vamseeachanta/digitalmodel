@@ -1,0 +1,1 @@
+- `fatigue.weld_fsrf.weld_fatigue_life` refuses every S-N library curve, not only `ASME-VIII:*`. No library curve is recorded as a Division 2 smooth-bar curve, and the factor on a welded-joint curve such as DNV-RP-C203 class D counted the weld notch twice (K = 2, m = 3: life divided by a further 8). Pass a checked smooth-bar curve record with its own `curve_id` (#5621).

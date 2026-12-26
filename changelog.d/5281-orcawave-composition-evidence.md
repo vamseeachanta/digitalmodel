@@ -1,0 +1,1 @@
+- Added an OrcaWave extractor that binds one body's settings to its GDF mesh, mirrors it by the stated symmetry planes and names solver-added panels for verification composition (#5281).

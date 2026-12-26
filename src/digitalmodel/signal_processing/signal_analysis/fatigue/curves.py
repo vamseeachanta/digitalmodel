@@ -4,13 +4,15 @@ S-N curve implementations for fatigue analysis
 Provides various S-N curve models and material databases.
 """
 
+import numbers
+
 import numpy as np
 import pandas as pd
 from typing import Dict, Optional, Union, Tuple
 import logging
 
 from digitalmodel.fatigue import c203_sn_tables as _c203
-from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.fatigue.sn_library import get_library_curve, require_confirmed_curve
 
 logger = logging.getLogger(__name__)
 _bs_c = get_library_curve("BS7608:C:air")
@@ -34,6 +36,53 @@ def _bs_catalogue_params(curve_id: str) -> Dict:
         "N_transition": rec.n_transition, "fatigue_limit": rec.endurance_limit,
         "a2_mode": "tabulated", "cutoff": False,
     }
+
+
+def _api_catalogue_params(curve_id: str) -> Dict:
+    """Bilinear parameters of an API RP 2A catalogue record (tabulated A2).
+
+    The record states no fatigue limit, so the second segment runs down to
+    zero stress (``cutoff`` False).
+    """
+    rec = get_library_curve(curve_id)
+    return {
+        "curve_id": rec.curve_id, "standard_edition": rec.standard_edition,
+        "source": rec.source,
+        "A": 10**rec.log_a1, "m": rec.m1, "A1": 10**rec.log_a1, "m1": rec.m1,
+        "A2": 10**rec.log_a2, "m2": rec.m2,
+        "N_transition": rec.n_transition, "fatigue_limit": 0.0,
+        "a2_mode": "tabulated", "cutoff": False,
+    }
+
+
+#: Catalogue records whose lives signal_analysis takes from the record itself,
+#: so that the segment switch at the knee is the library's (#6281).
+_DELEGATED_RECORDS = {"API-RP-2A:WJ:air": get_library_curve("API-RP-2A:WJ:air")}
+
+
+def _record_cycles(record, S: np.ndarray) -> np.ndarray:
+    """Lives from a catalogue record, with NaN life for a NaN stress (#6282).
+
+    The library refuses NaN (ValueError, #6489), so NaN entries are replaced
+    by a placeholder stress before the call and set to NaN afterwards.
+    """
+    S = np.asarray(S, dtype=float)
+    nan = np.isnan(S)
+    N = np.array(record.cycles(np.where(nan, 1.0, S)), dtype=float,
+                 ndmin=1).reshape(S.shape)
+    N[nan] = np.nan
+    return N
+
+
+def _matches_record(params: Dict, record) -> bool:
+    """True when the curve parameters are still those of ``record``."""
+    expected = {"A": 10**record.log_a1, "m": record.m1, "A2": 10**record.log_a2,
+                "m2": record.m2, "N_transition": record.n_transition}
+    try:
+        return all(np.isclose(float(params.get(k, np.nan)), v, rtol=1e-12, atol=0)
+                   for k, v in expected.items())
+    except (TypeError, ValueError):
+        return False
 
 
 def resolve_bilinear_parameters(params: Dict, expected: Optional[Dict] = None) -> Dict:
@@ -88,12 +137,17 @@ class SNCurve:
         for name, p in _c203.BILINEAR.items()
     }
 
-    # API RP 2A curves
+    # API RP 2A-WSD curves from the shared catalogue (#6281). WJ is
+    # 'API-RP-2A:WJ:air', 21st edition with Supplements 1 to 3, clause 5.5.1,
+    # Table 5.5.1-1: log a = 12.48, m = 3 to 1e7 cycles, then log a = 16.13,
+    # m = 5, no fatigue limit. The former single-slope WJ (A = 4.24e11,
+    # m = 3.17) and the X and X' rows had no cited source. X and X' are not
+    # confirmed against a held edition in the catalogue (#4265), so they
+    # refuse to run (UnconfirmedSNCurveError); see API_REFUSED.
     API_CURVES = {
-        'X': {'A': 1.01e12, 'm': 3.0, 'fatigue_limit': 48.0},
-        'X_prime': {'A': 1.52e11, 'm': 3.0, 'fatigue_limit': 32.7},
-        'WJ': {'A': 4.24e11, 'm': 3.17, 'fatigue_limit': 0},  # Welded joints
+        "WJ": _api_catalogue_params("API-RP-2A:WJ:air"),
     }
+    API_REFUSED = {"X": "API-RP-2A:X:air", "X_prime": "API-RP-2A:X':air"}
 
     # BS 7608:2014 (+A1:2015) clause 16.2, Table 18 design curves in air, both
     # segments (clause 16.4 slope m + 2 below the knee, no cut-off), from the
@@ -167,9 +221,12 @@ class SNCurve:
                 raise ValueError(f"Unknown DNV curve class: {curve_class}")
 
         elif standard.upper() == 'API':
+            if curve_class in self.API_REFUSED:
+                require_confirmed_curve(self.API_REFUSED[curve_class])
+                raise ValueError(f"API curve class {curve_class} is not confirmed")
             if curve_class in self.API_CURVES:
                 self.params.update(self.API_CURVES[curve_class])
-                self.curve_type = 'power_law'
+                self.curve_type = 'bilinear'
             else:
                 raise ValueError(f"Unknown API curve class: {curve_class}")
 
@@ -191,15 +248,51 @@ class SNCurve:
         Parameters
         ----------
         stress_range : float or array-like
-            Stress range(s) in MPa
-            
+            Stress range(s) in MPa: Python or NumPy int/float, scalar or
+            array of any shape, including an object-dtype array or pandas
+            Series whose elements are all such numbers (Python ints beyond
+            int64 too). NaN gives NaN life; zero, negative and -inf give
+            infinite life; +inf gives zero life.
+
         Returns
         -------
         float or array
             Allowable number of cycles
+
+        Raises
+        ------
+        TypeError
+            For None, booleans, text, dates, times or any other non-real
+            dtype (as in the S-N library, #6489 and #6626).
+        OverflowError
+            For a Python int beyond float range.
         """
         self._resolve_class_c_parameters()
-        stress_range = np.asarray(stress_range)
+        # Real numbers only, as in the S-N library (#6489): dates, times,
+        # booleans, text and None are refused, not read as MPa. Then float,
+        # so that an integer stress can hold the infinite life below the
+        # fatigue limit and take negative powers (#6282).
+        raw = np.asarray(stress_range)
+        # An object array or Series of real numbers (mixed int/float, Python
+        # ints beyond int64) is converted first, as in the S-N library (#6626);
+        # bool and np.timedelta64 pass numbers.Real but are not MPa.
+        if raw.dtype.kind == "O" and all(
+            isinstance(x, numbers.Real)
+            and not isinstance(x, (bool, np.bool_, np.timedelta64))
+            for x in raw.flat
+        ):
+            try:
+                raw = raw.astype(float)
+            except OverflowError:
+                raise OverflowError(
+                    "stress_range is too large to convert to float"
+                ) from None
+        if raw.dtype.kind not in "iuf":
+            raise TypeError(
+                f"stress_range must be real numbers in MPa, got "
+                f"{type(stress_range).__name__} (dtype {raw.dtype})"
+            )
+        stress_range = raw.astype(float)
 
         if self.curve_type == 'power_law':
             N = self._power_law(stress_range)
@@ -230,14 +323,15 @@ class SNCurve:
         m = self.params.get('m', 3.0)
         fatigue_limit = self.params.get('fatigue_limit', 0)
 
-        N = np.zeros_like(S)
+        S = np.asarray(S, dtype=float)
+        N = np.full_like(S, np.nan)  # NaN stress gives NaN life
 
         # Above fatigue limit
         above_limit = S > fatigue_limit
         N[above_limit] = A * (S[above_limit] ** (-m))
 
-        # Below fatigue limit - infinite life
-        N[~above_limit] = np.inf
+        # At or below fatigue limit - infinite life
+        N[S <= fatigue_limit] = np.inf
 
         return N
 
@@ -257,7 +351,10 @@ class SNCurve:
         """
         if self.params.get('curve_id') == _bs_c.curve_id:
             self._resolve_class_c_parameters()
-            return np.asarray(_bs_c.cycles(S))
+            return _record_cycles(_bs_c, S)
+        record = _DELEGATED_RECORDS.get(self.params.get('curve_id'))
+        if record is not None and _matches_record(self.params, record):
+            return _record_cycles(record, S)
 
         A = self.params.get('A', 1e12)
         m = self.params.get('m', 3.0)
@@ -270,7 +367,8 @@ class SNCurve:
         # Calculate transition stress
         S_transition = (A / N_transition) ** (1 / m)
 
-        N = np.zeros_like(S)
+        S = np.asarray(S, dtype=float)
+        N = np.full_like(S, np.nan)  # NaN stress gives NaN life
 
         # High stress regime (low cycle)
         high_stress = S > S_transition
@@ -317,13 +415,17 @@ class SNCurve:
 
     def _basquin(self, S: np.ndarray) -> np.ndarray:
         """
-        Basquin's equation: S = sigma_f * (2N)^b
-        
+        Basquin's equation: S_a = sigma_f * (2N)^b, with S_a = S / 2
+
+        Basquin's law is written in the alternating stress (amplitude),
+        half the stress range (Dowling, Mechanical Behavior of Materials,
+        4th ed., 2013, Sec. 9.7), so N = 0.5 * (S / (2 sigma_f))^(1/b) (#6143).
+
         Parameters
         ----------
         S : np.ndarray
             Stress range
-            
+
         Returns
         -------
         np.ndarray
@@ -332,7 +434,7 @@ class SNCurve:
         sigma_f = self.params.get('sigma_f', 1000)  # Fatigue strength coefficient
         b = self.params.get('b', -0.1)  # Fatigue strength exponent
 
-        N = 0.5 * ((S / sigma_f) ** (1 / b))
+        N = 0.5 * ((0.5 * S / sigma_f) ** (1 / b))
 
         return N
 
@@ -380,7 +482,8 @@ class SNCurve:
         elif self.curve_type == 'basquin':
             sigma_f = self.params.get('sigma_f', 1000)
             b = self.params.get('b', -0.1)
-            S = sigma_f * (2 * n_cycles) ** b
+            # sigma_f * (2N)^b is the amplitude; the range is twice it (#6143).
+            S = 2.0 * sigma_f * (2 * n_cycles) ** b
 
         else:
             raise ValueError(f"Unknown curve type: {self.curve_type}")
