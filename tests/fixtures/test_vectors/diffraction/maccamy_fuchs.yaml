@@ -1,0 +1,46 @@
+source_type: paper
+source_description: Linear wave diffraction by a vertical circular pile at selected dimensionless radii.
+category: diffraction
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: 45-digit Hankel recurrence rounded to 16 significant digits, allowing double precision Bessel evaluation.
+  source: R. C. MacCamy and R. A. Fuchs, Wave Forces on Piles, A Diffraction Theory
+  source_version: US Army Corps of Engineers, Beach Erosion Board TM 69 (1954)
+  source_url: https://usace.contentdm.oclc.org/digital/api/collection/p266001coll1/id/7401/download
+  source_section: Definition of A(ka) immediately below Eq. (7)
+  pdf_page: 8
+  description: Diffraction amplitude factor for wavenumber k times pile radius a
+  formula: A(x) = 1 / abs(H1'(x)), with H1' = (H0 - H2)/2 for Hankel functions of the first kind
+  input_units: {ka: '-'}
+  output_units: {amplitude_factor: '-'}
+
+worked_examples:
+  - <<: *case
+    id: tm69_pile_1
+    inputs: {ka: 0.01}
+    outputs: {amplitude_factor: 0.000157112789987309}
+  - <<: *case
+    id: tm69_pile_2
+    inputs: {ka: 0.1}
+    outputs: {amplitude_factor: 0.0158586072401393}
+  - <<: *case
+    id: tm69_pile_3
+    inputs: {ka: 0.5}
+    outputs: {amplitude_factor: 0.3938049411195077}
+  - <<: *case
+    id: tm69_pile_4
+    inputs: {ka: 1}
+    outputs: {amplitude_factor: 1.077264554944564}
+  - <<: *case
+    id: tm69_pile_5
+    inputs: {ka: 2}
+    outputs: {amplitude_factor: 1.761911028700983}
+  - <<: *case
+    id: tm69_pile_6
+    inputs: {ka: 4}
+    outputs: {amplitude_factor: 2.512276142981633}

@@ -213,8 +213,9 @@ def test_neutral_spec_carries_the_end_a_stiffness_table(rows):
     assert end_a["moment_n_m"] == rows[0]["flex_joint_stiffness"]["moment_n_m"]
     # The bridge writes the table at End A (test_slwr_flexjoint_bridge_7290.py).
     spec = to_modular_spec(case)
-    table = spec["riser"]["lines"][0]["end_a"]["bending_stiffness_table"]
-    assert table["angle_deg"] == end_a["angle_deg"]
+    (table,) = spec["riser"]["end_stiffness_tables"]
+    assert spec["riser"]["lines"][0]["end_a"]["bending_stiffness_table"] == table["name"]
+    assert table["angle"] == end_a["angle_deg"]
 
 
 @pytest.mark.parametrize("change", [

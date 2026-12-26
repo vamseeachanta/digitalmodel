@@ -8,13 +8,15 @@
    - `5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti.fst`
    - `NRELOffshrBsline5MW_MIT_NREL_TLP_HydroDyn.dat`
    - `NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn.dat`
+   - `NRELOffshrBsline5MW_MIT_NREL_TLP_ElastoDyn_Tower.dat`
+   - `../5MW_Baseline/NRELOffshrBsline5MW_Blade.dat` (distributed blade mass, recorded in `../nrel5mw-rotor/blade_mass.yml`)
    - `NRELOffshrBsline5MW_MIT_NREL_TLP_MAP.dat`
 
    They were retrieved on 2026-12-25 under the Apache License 2.0. Only the numerical values are used.
 
 ## Not established
 
-- System mass: the files give the platform mass only.
+- Comparison of the system mass with the definition report. The system mass in `basis.yml` is the sum of the ElastoDyn masses (`mass_components`); the blade mass depends on the integration rule by 0.41 % (see `../nrel5mw-rotor/blade_mass.yml`), and mooring line mass is excluded.
 - Nominal line diameter: the MAP input gives the volume-equivalent diameter only.
 - Minimum breaking load.
 - Fairlead pretension.

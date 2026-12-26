@@ -7,7 +7,6 @@ Survey applicability, uncertainty and plan additions are never inferred.
 from __future__ import annotations
 
 import math
-import numbers
 from decimal import Decimal
 
 from digitalmodel.asset_integrity.assessment.ffs_decision import Verdict, action_for
@@ -15,6 +14,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     SectionElement,
     section_properties,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 CSR_SOURCE = (
@@ -28,13 +28,24 @@ Z7_SOURCE = (
 
 
 def number(data, key, *, positive=False):
-    """Require a finite real input (NumPy scalars included); booleans and strings are rejected."""
+    """Return ``data[key]`` as a finite float, >= 0 (or > 0 when ``positive``).
+
+    Accepted domain: a Python or NumPy real scalar (int, float, Decimal,
+    Fraction, NumPy integer or float, or a 0-d numeric array), checked with
+    digitalmodel.common.validate. Refused with ValueError: a missing key, None,
+    booleans and NumPy booleans, text, complex, NaN and infinities, masked
+    entries, datetime, timedelta, np.datetime64 and np.timedelta64 (a NumPy
+    signed integer that passes numbers.Real).
+    """
     value = data.get(key)
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
-        raise ValueError(f"{key} must be a finite number")
-    if not math.isfinite(value) or (value <= 0 if positive else value < 0):
-        raise ValueError(f"{key} must be {'positive' if positive else 'nonnegative'} and finite")
-    return float(value)
+    try:
+        validate.real(key, value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{key} must be a finite number") from error
+    try:
+        return (validate.positive if positive else validate.non_negative)(key, value)
+    except ValueError as error:
+        raise ValueError(f"{key} must be {'positive' if positive else 'nonnegative'} and finite") from error
 
 
 def source(data):
@@ -128,20 +139,30 @@ def local_screen(item, family, limits):
             "diminution_mm": float(built - decimal(measured)), "status": status}
 
 
-def _member(member, item, thickness):
-    span = number(member, "span_m", positive=True)
-    z = number(member, "z_m")
-    orientation = member.get("orientation")
+def _member(element_id, orientation, span, z, thickness):
+    """One section member; span and centroid z in m, thickness in mm (> 0)."""
     # SI prefix definition: 1000 mm = 1 m (exact unit conversion).
     t = thickness / 1000.
     if orientation == "horizontal":
-        return SectionElement.horizontal(item["id"], span, t, z)
+        return SectionElement.horizontal(element_id, span, t, z)
     if orientation == "vertical":
-        return SectionElement.vertical(item["id"], span, t, z)
+        return SectionElement.vertical(element_id, span, t, z)
     raise ValueError("orientation must be horizontal or vertical")
 
 
 def global_screen(block, items, local, family):
+    """CSR Ch13 Sec2 [2.2] hull-girder check of the supplied section.
+
+    Accepted domain: depth_m > 0; modulus_fraction and na_corrosion_fraction
+    in (0, 1]; each member's span_m > 0, z_m >= 0 and gross_offered_mm > 0;
+    age_years >= 0 when given. Every number goes through ``number``, so
+    booleans, NaN, None, masked, time and complex values and text are refused
+    (common.validate). Flags (complete_section, special_survey) must be the
+    Python booleans; zone, orientation and element_id must be the listed text.
+    A member whose lower bound is 0 mm makes the section RENEW: it is
+    reported before any section property, because a zero-thickness strake
+    has none.
+    """
     if block is None:
         return not_evaluated("Complete section geometry and gross offered basis required")
     if family != "csr":
@@ -152,7 +173,8 @@ def global_screen(block, items, local, family):
     depth = number(block, "depth_m", positive=True)
     modulus_fraction = fraction(block, "modulus_fraction")
     corrosion_fraction = fraction(block, "na_corrosion_fraction")
-    gross, measured, na_current, na_required = [], [], 0., 0.
+    age = age_applicability(block)
+    gross, measured, consumed, na_current, na_required = [], [], [], 0., 0.
     zones, seen = set(), set()
     members = block.get("members", [])
     if not isinstance(members, list) or any(not isinstance(m, dict) for m in members):
@@ -163,49 +185,54 @@ def global_screen(block, items, local, family):
             raise ValueError("section members require unique known element_id values")
         seen.add(key)
         zone = member.get("zone")
-        if zone not in {"deck", "bottom", "neutral_axis", "other"}:
+        if not isinstance(zone, str) or zone not in {"deck", "bottom", "neutral_axis", "other"}:
             raise ValueError("unknown section zone")
         zones.add(zone)
         item = items[key]
+        span = number(member, "span_m", positive=True)
+        z = number(member, "z_m")
+        orientation = member.get("orientation")
         supplied_offered = number(member, "gross_offered_mm", positive=True)
         # CSR Pt1 Ch3 Sec2 [1.2.2]; absolute input tolerance is 0.000001 mm.
-        offered = float(decimal(item["as_built_mm"]) - decimal(item["voluntary_mm"]))
+        offered = float(decimal(number(item, "as_built_mm", positive=True))
+                        - decimal(number(item, "voluntary_mm")))
         if offered <= 0 or not math.isclose(supplied_offered, offered, rel_tol=0., abs_tol=1e-6):
             raise ValueError("gross offered thickness must equal as-built minus voluntary addition")
         current = local[key]["lower_bound_mm"]
-        g, m = _member(member, item, offered), _member(member, item, current)
-        if member["z_m"] > depth:
+        g = _member(key, orientation, span, z, offered)
+        if z > depth:
             raise ValueError("member centroid exceeds section depth")
-        if member["orientation"] == "vertical" and (
-            member["z_m"] - member["span_m"] / 2 < 0
-            or member["z_m"] + member["span_m"] / 2 > depth
-        ):
+        if orientation == "vertical" and (z - span / 2 < 0 or z + span / 2 > depth):
             raise ValueError("vertical member extends beyond section depth")
         # CSR Ch13 Sec2 [1.2.1]: above OR crossed by the 0.9D line.
-        top = member["z_m"]
-        if member["orientation"] == "vertical":
-            top += member["span_m"] / 2
-        else:
-            top += offered / 2000.  # Half the horizontal plate thickness, in m.
+        top = z + (span / 2 if orientation == "vertical" else offered / 2000.)  # t/2 in m.
         if (zone == "deck") != (top >= .9 * depth):
             raise ValueError("deck zone must match geometry above or crossing the 0.9D line")
         gross.append(g)
-        measured.append(m)
+        # A lower bound of 0 mm has no section; the section is RENEW below.
+        m = _member(key, orientation, span, z, current) if current > 0 else None
+        if m is None:
+            consumed.append(key)
+        else:
+            measured.append(m)
         if zone == "neutral_axis":
             # The zone area resists vertical shear. No projection factor is
             # inferred, so a horizontal plate cannot earn area credit.
-            if member["orientation"] != "vertical":
+            if orientation != "vertical":
                 raise ValueError("neutral_axis zone members must be vertical")
             # CSR 2025 Ch13 Sec2 [2.2.2 b]: area at gross - selected fraction * tc.
-            reference = float(decimal(offered) - decimal(corrosion_fraction) * decimal(item["corrosion_mm"]))
+            reference = float(decimal(offered) - decimal(corrosion_fraction)
+                              * decimal(number(item, "corrosion_mm")))
             if reference <= 0:
                 raise ValueError("neutral-axis reference thickness must be positive")
-            na_current += m.area_m2
-            na_required += _member(member, item, reference).area_m2
+            na_current += m.area_m2 if m is not None else 0.
+            na_required += _member(key, orientation, span, z, reference).area_m2
     if not {"deck", "bottom", "neutral_axis"} <= zones:
         return not_evaluated("Deck, bottom and neutral-axis zones must all be represented")
-    if any(local[key]["lower_bound_mm"] == 0 for key in seen):
-        return {"status": "RENEW", "reason": "Section contains a fully consumed member"}
+    if consumed:
+        return {"status": "RENEW", "reason": "Section contains a fully consumed member",
+                "consumed_members": consumed, "source": block["source"],
+                "age_applicability": age}
     g = section_properties(gross, depth_m=depth)
     m = section_properties(measured, depth_m=depth)
     # CSR 2025 Ch13 Sec2 [2.2.2 a]: both extreme-fibre moduli must pass.
@@ -220,7 +247,7 @@ def global_screen(block, items, local, family):
             "measured": m, "modulus_ratios": ratios,
             "modulus_fraction": modulus_fraction, "na_area_m2": na_current,
             "na_required_m2": na_required, "source": block["source"],
-            "age_applicability": age_applicability(block)}
+            "age_applicability": age}
 
 
 def _selected_inputs(data, family):

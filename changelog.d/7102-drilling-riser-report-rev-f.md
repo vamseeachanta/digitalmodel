@@ -1,0 +1,2 @@
+- drilling_riser module report revision F: `landing_string` and `oilfield_weight_buildup` worked by hand; the oilfield conversion, tension and pressure helpers refuse non-finite and negative inputs and non-finite results (F14) (#7102).
+- The regenerated `docs/reports/modules/drilling_riser/` results, changes and manifest add the revision F values (hook load 874.717 kN, wet weight 108,618 lb) and new source digests (#7102).
