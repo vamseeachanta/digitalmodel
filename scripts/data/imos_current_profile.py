@@ -12,6 +12,11 @@ PIL100 (ADCP cells 8 m apart, so 8 m bins from 6 m hold one cell each)::
 
     python scripts/data/imos_current_profile.py <PIL100 file.nc> --bin-size 8 --first-edge 6 --top 86
 
+KIM200 (ADCP cells 10 m apart; the five deployments put the deepest cell between
+176.5 m and 179.6 m, so 10 m bins from 3 m hold one cell each)::
+
+    python scripts/data/imos_current_profile.py <KIM200 file.nc> --bin-size 10 --first-edge 3 --top 183
+
 The printed ``bins``, ``record_hours`` and ``source_file_sha256`` must equal
 the stored profile in ``data/regional_metocean/data.json``. The statistics
 come from :func:`digitalmodel.data_systems.regional_metocean.summarise_current_profile`.
