@@ -3,6 +3,8 @@ import json
 import math
 import shutil
 
+import numpy as np
+import pandas as pd
 import pytest
 import yaml
 
@@ -70,6 +72,42 @@ def test_nine_case_matrix_and_baltic_surface_to_101_dbar_by_hand():
     assert bottom["density_kg_m3"] - top["density_kg_m3"] == pytest.approx(3.806108)
     top["temperature_c"] = 0
     assert water[-2]["levels"][0]["temperature_c"] == 10.046
+
+
+@pytest.mark.parametrize("scalar", [np.int64, np.float32])
+def test_numpy_scalars_select_the_published_rows(scalar):
+    # ITTC 7.5-02-01-03 (2011) Tables 3 and 4, DNV-RP-C205 (2010) §6.7.4.2.
+    assert seawater_at(scalar(15))["density_kg_m3"] == 1026.0210
+    assert seawater_at_salinity(scalar(35))["density_kg_m3"] == 1025.8944
+    assert marine_growth_at(scalar(57), scalar(-50))["thickness_mm"] == 50
+
+
+@pytest.mark.parametrize("depths", [
+    np.arange(100, 400, 100), range(100, 400, 100), pd.Series([100, 200, 300]),
+])
+def test_uniform_cases_accept_one_dimensional_depth_sequences(depths):
+    cases = seawater_environment_cases([15], depths)
+    assert cases == seawater_environment_cases([15], [100, 200, 300])
+    assert yaml.safe_load(yaml.safe_dump(cases)) == cases
+
+
+def test_profile_cases_accept_numpy_regions_and_pressures():
+    cases = seawater_profile_cases(np.array(REGIONS), np.array([10, 101], dtype=np.float32))
+    assert cases == seawater_profile_cases(REGIONS, [10, 101])
+
+
+def test_float32_depth_must_match_the_catalogue_exactly():
+    # The nearest float32 is not the published Baltic 101 dbar depth.
+    with pytest.raises(ValueError, match="depth_m not established"):
+        seawater_profile_at("baltic-sea", np.float32(100.031447))
+
+
+@pytest.mark.parametrize("axis", [
+    np.array([]), np.array(15), np.array([[15]]), range(0), b"15", {15}, {15: "value"},
+])
+def test_refuse_empty_or_malformed_temperature_axes(axis):
+    with pytest.raises(ValueError, match="temperatures_c"):
+        seawater_environment_cases(axis, [100])
 
 
 @pytest.mark.parametrize("bad", INVALID)

@@ -29,12 +29,15 @@ shared band edge at 59 deg N are ``not established``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence, Sized
 from copy import deepcopy
 from itertools import product
 from pathlib import Path
-from sys import float_info
 from typing import Any
 
+import numpy as np
+
+from digitalmodel.common.validate import finite
 from digitalmodel.data_systems.engineering_databases import (
     load_marine_growth,
     load_seawater_properties,
@@ -56,15 +59,24 @@ _FIELDS = (
 )
 
 
-def _number(name: str, value: float) -> None:
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not -float_info.max <= value <= float_info.max):
-        raise ValueError(f"{name} must be a finite number")
+def _number(name: str, value: object) -> float:
+    try:
+        return finite(name, value)
+    except TypeError as exc:
+        # The catalogue API reports invalid inputs as ValueError.
+        raise ValueError(str(exc)) from exc
 
 
-def _axis(name: str, values: list) -> None:
-    if not isinstance(values, (list, tuple)) or not values:
-        raise ValueError(f"{name} must be a non-empty sequence")
+def _axis(name: str, values: object) -> None:
+    # Arrays and Series implement the sequence protocol without registering as Sequence.
+    if (
+        isinstance(values, (str, bytes, bytearray, Mapping))
+        or not isinstance(values, Sized)
+        or not hasattr(values, "__getitem__")
+        or getattr(values, "ndim", 1) != 1
+        or len(values) == 0
+    ):
+        raise ValueError(f"{name} must be a non-empty one-dimensional sequence")
 
 
 def _tag(value: float) -> str:
@@ -79,7 +91,7 @@ def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE)
     Raises:
         ValueError: The temperature is not a tabulated row (not established).
     """
-    _number("temperature_c", temperature_c)
+    temperature_c = _number("temperature_c", temperature_c)
     for table in _TEMPERATURE_TABLES:
         for row in load_seawater_properties(directory, table=table):
             if row["temperature_c"] == temperature_c:
@@ -99,7 +111,7 @@ def seawater_at_salinity(
     Raises:
         ValueError: The salinity is not a tabulated row (not established).
     """
-    _number("absolute_salinity_g_kg", absolute_salinity_g_kg)
+    absolute_salinity_g_kg = _number("absolute_salinity_g_kg", absolute_salinity_g_kg)
     for row in load_seawater_properties(directory, table="Table 4"):
         if row["absolute_salinity_g_kg"] == absolute_salinity_g_kg:
             return row
@@ -111,8 +123,8 @@ def seawater_at_salinity(
 
 
 def seawater_environment_cases(
-    temperatures_c: list[float],
-    water_depths_m: list[float],
+    temperatures_c: Sequence[float] | np.ndarray,
+    water_depths_m: Sequence[float] | np.ndarray,
     directory: str | Path = DEFAULT_CATALOGUE,
 ) -> list[dict[str, Any]]:
     """Expand temperatures x water depths into solver-neutral case specs.
@@ -127,15 +139,14 @@ def seawater_environment_cases(
     """
     _axis("temperatures_c", temperatures_c)
     _axis("water_depths_m", water_depths_m)
-    for depth in water_depths_m:
-        _number("water_depths_m", depth)
-        if depth <= 0:
-            raise ValueError("water depth must be positive")
+    depths = [_number("water_depths_m", depth) for depth in water_depths_m]
+    if any(depth <= 0 for depth in depths):
+        raise ValueError("water depth must be positive")
     cases = []
-    for temperature, depth in product(temperatures_c, water_depths_m):
+    for temperature, depth in product(temperatures_c, depths):
         row = seawater_at(temperature, directory)
         source = f"ITTC 7.5-02-01-03 (2011) {row['citation']['table']}"
-        water = {"depth_m": float(depth), **{key: row[key] for key in _FIELDS}, "source": source}
+        water = {"depth_m": depth, **{key: row[key] for key in _FIELDS}, "source": source}
         cases.append({
             "case_id": f"sw-t{_tag(temperature)}-d{_tag(depth)}",
             "environment": {"water": water},
@@ -160,8 +171,8 @@ def marine_growth_at(
     Raises:
         ValueError: No single row holds the point (not established).
     """
-    _number("latitude_deg", latitude_deg)
-    _number("elevation_m", elevation_m)
+    latitude_deg = _number("latitude_deg", latitude_deg)
+    elevation_m = _number("elevation_m", elevation_m)
     rows = load_marine_growth(directory)
     band_top: dict[tuple[float, float], float] = {}
     for row in rows:
@@ -202,7 +213,7 @@ def seawater_profile_at(
     Region IDs label reference casts. No interpolation or extrapolation.
     Depth = -z_from_p, density = rho_t_exact (TEOS-10, 2010, Eq. 3.32.3 and §2.8).
     """
-    _number("depth_m", depth_m)
+    depth_m = _number("depth_m", depth_m)
     cast = _cast(load_seawater_profiles(directory), region)
     for level in cast.pop("levels"):
         if level["depth_m"] == depth_m:
@@ -211,7 +222,9 @@ def seawater_profile_at(
 
 
 def seawater_profile_cases(
-    regions: list[str], end_pressures_dbar: list[float], directory: str | Path = DEFAULT_PROFILES
+    regions: Sequence[str] | np.ndarray,
+    end_pressures_dbar: Sequence[float] | np.ndarray,
+    directory: str | Path = DEFAULT_PROFILES,
 ) -> list[dict[str, Any]]:
     """Expand regions × last sea pressures into YAML-ready environment cases.
 
@@ -226,7 +239,7 @@ def seawater_profile_cases(
     seen = set()
     for region, pressure in product(regions, end_pressures_dbar):
         cast = _cast(rows, region)
-        _number("end_pressures_dbar", pressure)
+        pressure = _number("end_pressures_dbar", pressure)
         levels = cast["levels"]
         for index, level in enumerate(levels):
             if pressure > 0 and level["sea_pressure_dbar"] == pressure:
