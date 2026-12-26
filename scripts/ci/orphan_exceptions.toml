@@ -26,6 +26,7 @@ paths = [
     "tests/riser_database/test_flexible_riser_pliant_tether_domain_7462.py",
     "tests/riser_database/test_flexible_riser_steep_s_7291.py",
     "tests/riser_database/test_flexible_riser_steep_s_west_7291.py",
+    "tests/riser_database/test_hybrid_riser_tower_bridge_7295.py",
     "tests/riser_database/test_hybrid_riser_tower_cases_7295.py",
     "tests/riser_database/test_landing_string_bridge_7294.py",
     "tests/riser_database/test_landing_string_dogleg_7294.py",
@@ -113,6 +114,7 @@ paths = [
     "tests/floating_wind/test_fowt_iea15_results.py",
     "tests/floating_wind/test_fowt_oc4.py",
     "tests/floating_wind/test_fowt_static_checks.py",
+    "tests/floating_wind/test_oc4_raft_periods.py",
     "tests/floating_wind/test_openfast_decay.py",
     "tests/floating_wind/test_openfast_decay_deck.py",
     "tests/floating_wind/test_openfast_decay_run.py",
@@ -134,6 +136,8 @@ paths = [
     "tests/floating_wind/test_fowt_spread_stiffness_7105.py",
     "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py",
     "tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py",
+    "tests/floating_wind/test_fowt_natural_periods_7105.py",
+    "tests/floating_wind/test_fowt_natural_periods_frequency_7105.py",
     "tests/floating_wind/test_standardization_inputs_7105.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",
@@ -425,6 +429,13 @@ paths = [
     "tests/workflow_api/test_run_workflow_viv_screening.py",
     "tests/workflow_api/test_run_workflow_wall_thickness.py",
     "tests/workflow_api/test_viv_screening_publication.py",
+]
+
+[[unselected]]
+issue = 7993
+reason = "No automatic domain command selects tests/fire_safety; its sibling foam tests are in the baseline list above. Enrol this file with the directory."
+paths = [
+    "tests/fire_safety/test_foam_sizing_input_checks.py",
 ]
 
 [[divergence]]

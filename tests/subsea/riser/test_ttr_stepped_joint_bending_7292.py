@@ -101,3 +101,17 @@ def test_result_reports_section_count_grid_change_and_base_section_stiffness():
 def test_joint_inputs_are_checked_as_in_the_bridge():
     with pytest.raises(ValueError, match="below the riser wall"):
         ttr_cases.stress_joint_step_bending(_case(), stress_joint=_joint(4, base_wall=WT / 2))
+
+
+def test_unloaded_riser_gives_zero_bending_and_zero_differences():
+    # No top offset and no current: no bending in either model; the comparison stays defined.
+    case = ttr_cases.ttr_case(
+        host_type="tlp", water_depth_m=1000.0, top_elevation_m=20.0,
+        seawater_density_kg_m3=1025.0, tension_factor=1.5, top_offset_m=0.0,
+        current_load_n_per_m=0.0, riser=RISER, criteria=CRITERIA, basis=BASIS)
+    r = ttr_cases.stress_joint_step_bending(case, stress_joint=_joint(4))
+    assert r["screen_base_moment_nm"] == 0.0 and r["stepped_base_moment_nm"] == 0.0
+    assert r["screen_peak_stress_pa"] == 0.0 and r["stepped_peak_stress_pa"] == 0.0
+    assert r["base_moment_relative_difference"] == 0.0
+    assert r["peak_stress_relative_difference"] == 0.0
+    assert r["grid_relative_change"] == 0.0
