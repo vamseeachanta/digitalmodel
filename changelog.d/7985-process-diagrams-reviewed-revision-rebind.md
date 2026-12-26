@@ -1,0 +1,1 @@
+- The `process_diagrams` module report names main commit 640d3625 as its reviewed source revision (revision B); revision A named a branch commit the squash merge dropped (#7985).

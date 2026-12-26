@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="81e74a4d567c8481e6e05e128514d09b358deeee",
+    reviewed_revision="640d3625081082bcfe1c768ccc3b7d82cca91497",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -27,7 +27,11 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7985: public API inventory, a synthetic tag, line-number, "
               "pipe-run, connected-sheet and sheet-lint example checked against hand derivations, "
               "fixes F1 (S, Q or X before a bare function modifier is the function letter) and F2 "
-              "(zero line size and zero denominator refused with TagError), open findings F3 to F5."}],
+              "(zero line size and zero denominator refused with TagError), open findings F3 to F5."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
+              "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
+              "which the squash merge dropped. No reported value changes."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1 and F2 and open findings F3 to F5. All inputs\n"
