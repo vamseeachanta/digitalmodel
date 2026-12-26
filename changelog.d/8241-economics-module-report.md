@@ -1,0 +1,1 @@
+- `economics`: module report revision A on `pipeline_cost_model`; `estimate_pipeline_capex` refuses a mobilisation cost without the vessel inputs and a tie-in end count without a per-end cost, which it had dropped (#8241).

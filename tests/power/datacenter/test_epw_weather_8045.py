@@ -128,6 +128,13 @@ def test_missing_value_code_rejected(tmp_path):
         read_epw(bad)
 
 
+def test_subhourly_file_rejected(tmp_path):
+    # DATA PERIODS field 3 is records per hour; two per hour would double the bin hours.
+    text = FIXTURE.read_text().replace("DATA PERIODS,1,1,", "DATA PERIODS,1,2,", 1)
+    with pytest.raises(ValueError, match="records per hour"):
+        read_epw(text)
+
+
 def test_short_header_rejected():
     with pytest.raises(ValueError, match="DATA PERIODS"):
         read_epw("LOCATION,x,,,,1,0,0,0,0\n1999,7,6,1,0,x,14,8,67,82700\n")

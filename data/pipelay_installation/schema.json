@@ -48,7 +48,13 @@
         "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
         "support_path.supports.arc_length_m": "m (from the support path origin)",
         "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
-        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded"
+        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded",
+        "vessel.type_length_m": "m (OrcaFlex vessel type Length)",
+        "vessel.mass_kg": "kg (OrcaFlex Draught1 Mass, te x 1000)",
+        "vessel.inertia_diagonal_kg_m2": "kg.m^2 (diagonal of the Draught1 moment of inertia tensor about the centre of mass, te.m^2 x 1000)",
+        "vessel.centre_of_mass_m": "m (vessel axes, Draught1 CentreOfMass)",
+        "vessel.initial_position_m": "m (global, OrcaFlex vessel InitialPosition)",
+        "vessel.orientation_deg": "deg (OrcaFlex vessel Orientation; the third is the heading)"
       }
     },
     "records": {
@@ -71,6 +77,7 @@
           "line_sections",
           "slider_line_types",
           "vessel_end",
+          "vessel",
           "stinger",
           "tensioner_set_tension_n",
           "seabed",
@@ -309,6 +316,62 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 180
+              }
+            }
+          },
+          "vessel": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "source vessel type Draught1 and vessel placement (04_vessel_types.yml, 06_vessels.yml); the source holds no beam or draft",
+            "required": [
+              "type_length_m",
+              "mass_kg",
+              "inertia_diagonal_kg_m2",
+              "centre_of_mass_m",
+              "initial_position_m",
+              "orientation_deg"
+            ],
+            "properties": {
+              "type_length_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "mass_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "inertia_diagonal_kg_m2": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "centre_of_mass_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "initial_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
               }
             }
           },

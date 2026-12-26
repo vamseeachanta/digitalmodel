@@ -6,6 +6,30 @@
   },
   "records": [
     {
+      "id": "f109-2010-t3-5-low-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-5",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-5",
+      "safety_class": "low",
+      "soil": "sand_rock",
+      "condition": "winter storms, North Sea",
+      "value": 0.98
+    },
+    {
+      "id": "f109-2010-t3-5-low-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-5",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-5",
+      "safety_class": "low",
+      "soil": "clay",
+      "condition": "winter storms, North Sea",
+      "value": 1.0
+    },
+    {
       "id": "f109-2010-t3-5-normal-sand-rock",
       "status": "cited",
       "citation_id": "dnv-rp-f109-2010-table-3-5",
@@ -14,7 +38,7 @@
       "table": "3-5",
       "safety_class": "normal",
       "soil": "sand_rock",
-      "condition": null,
+      "condition": "winter storms, North Sea",
       "value": 1.32
     },
     {
@@ -26,8 +50,56 @@
       "table": "3-5",
       "safety_class": "normal",
       "soil": "clay",
-      "condition": null,
+      "condition": "winter storms, North Sea",
       "value": 1.4
+    },
+    {
+      "id": "f109-2010-t3-5-high-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-5",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-5",
+      "safety_class": "high",
+      "soil": "sand_rock",
+      "condition": "winter storms, North Sea",
+      "value": 1.67
+    },
+    {
+      "id": "f109-2010-t3-5-high-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-5",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-5",
+      "safety_class": "high",
+      "soil": "clay",
+      "condition": "winter storms, North Sea",
+      "value": 1.83
+    },
+    {
+      "id": "f109-2010-t3-6-low-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-6",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-6",
+      "safety_class": "low",
+      "soil": "sand_rock",
+      "condition": "winter storms, Gulf of Mexico and Southern Ocean",
+      "value": 0.95
+    },
+    {
+      "id": "f109-2010-t3-6-low-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-6",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-6",
+      "safety_class": "low",
+      "soil": "clay",
+      "condition": "winter storms, Gulf of Mexico and Southern Ocean",
+      "value": 0.97
     },
     {
       "id": "f109-2010-t3-6-normal-sand-rock",
@@ -38,7 +110,7 @@
       "table": "3-6",
       "safety_class": "normal",
       "soil": "sand_rock",
-      "condition": "winter storms, Gulf of Mexico",
+      "condition": "winter storms, Gulf of Mexico and Southern Ocean",
       "value": 1.41
     },
     {
@@ -50,8 +122,56 @@
       "table": "3-6",
       "safety_class": "normal",
       "soil": "clay",
-      "condition": "winter storms, Gulf of Mexico",
+      "condition": "winter storms, Gulf of Mexico and Southern Ocean",
       "value": 1.5
+    },
+    {
+      "id": "f109-2010-t3-6-high-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-6",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-6",
+      "safety_class": "high",
+      "soil": "sand_rock",
+      "condition": "winter storms, Gulf of Mexico and Southern Ocean",
+      "value": 1.99
+    },
+    {
+      "id": "f109-2010-t3-6-high-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-6",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-6",
+      "safety_class": "high",
+      "soil": "clay",
+      "condition": "winter storms, Gulf of Mexico and Southern Ocean",
+      "value": 2.16
+    },
+    {
+      "id": "f109-2010-t3-7-low-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-7",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-7",
+      "safety_class": "low",
+      "soil": "sand_rock",
+      "condition": "cyclonic conditions, North West Shelf",
+      "value": 0.95
+    },
+    {
+      "id": "f109-2010-t3-7-low-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-7",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-7",
+      "safety_class": "low",
+      "soil": "clay",
+      "condition": "cyclonic conditions, North West Shelf",
+      "value": 0.95
     },
     {
       "id": "f109-2010-t3-7-normal-sand-rock",
@@ -62,7 +182,7 @@
       "table": "3-7",
       "safety_class": "normal",
       "soil": "sand_rock",
-      "condition": null,
+      "condition": "cyclonic conditions, North West Shelf",
       "value": 1.5
     },
     {
@@ -74,8 +194,56 @@
       "table": "3-7",
       "safety_class": "normal",
       "soil": "clay",
-      "condition": null,
+      "condition": "cyclonic conditions, North West Shelf",
       "value": 1.56
+    },
+    {
+      "id": "f109-2010-t3-7-high-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-7",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-7",
+      "safety_class": "high",
+      "soil": "sand_rock",
+      "condition": "cyclonic conditions, North West Shelf",
+      "value": 2.16
+    },
+    {
+      "id": "f109-2010-t3-7-high-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-7",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-7",
+      "safety_class": "high",
+      "soil": "clay",
+      "condition": "cyclonic conditions, North West Shelf",
+      "value": 2.31
+    },
+    {
+      "id": "f109-2010-t3-8-low-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-8",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-8",
+      "safety_class": "low",
+      "soil": "sand_rock",
+      "condition": "cyclonic conditions, Gulf of Mexico",
+      "value": 0.95
+    },
+    {
+      "id": "f109-2010-t3-8-low-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-8",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-8",
+      "safety_class": "low",
+      "soil": "clay",
+      "condition": "cyclonic conditions, Gulf of Mexico",
+      "value": 0.93
     },
     {
       "id": "f109-2010-t3-8-normal-sand-rock",
@@ -86,7 +254,7 @@
       "table": "3-8",
       "safety_class": "normal",
       "soil": "sand_rock",
-      "condition": "cyclonic conditions",
+      "condition": "cyclonic conditions, Gulf of Mexico",
       "value": 1.64
     },
     {
@@ -98,8 +266,32 @@
       "table": "3-8",
       "safety_class": "normal",
       "soil": "clay",
-      "condition": "cyclonic conditions",
+      "condition": "cyclonic conditions, Gulf of Mexico",
       "value": 1.64
+    },
+    {
+      "id": "f109-2010-t3-8-high-sand-rock",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-8",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-8",
+      "safety_class": "high",
+      "soil": "sand_rock",
+      "condition": "cyclonic conditions, Gulf of Mexico",
+      "value": 2.46
+    },
+    {
+      "id": "f109-2010-t3-8-high-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-8",
+      "factor": "gamma_SC",
+      "symbol": "γ_SC",
+      "table": "3-8",
+      "safety_class": "high",
+      "soil": "clay",
+      "condition": "cyclonic conditions, Gulf of Mexico",
+      "value": 2.54
     }
   ]
 }

@@ -85,6 +85,9 @@ def assert_revision_b(data):
         assert deck[key] == pytest.approx(value, rel=5e-3), key
     assert data["f6_boolean_count"].startswith("ValidationError")
     assert data["f7_boolean_reduction"].startswith("ValidationError")
+    # Revision AD (#7324 after-merge read): NumPy booleans are refused too.
+    for key in ("f7_numpy_boolean_reduction", "f7_numpy_boolean_opex_fraction"):
+        assert data[key].startswith("ValidationError"), key
     assert_revision_c(data)
 
 
@@ -1017,30 +1020,82 @@ def test_report_records_revision_ab_platform_builder():
     assert "Revision AB records F44" in readme
 
 
+def test_report_records_revision_ac_mass_basis_disposition():
+    """Revision AC: the F45 iea15_mass_basis sentence follows its own flags (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    mb = data["mass_basis_disposition"]
+    packaged = mb["packaged"]
+    assert packaged["deviation"] > 0.0
+    assert not packaged["draft_at_model_mass_within_tolerance"]
+    assert packaged["draft_at_published_mass_within_tolerance"]
+    assert "outside the 0.05 m draft tolerance" in packaged["disposition"]
+    equal = mb["f45_published_equal_to_model"]
+    assert equal["published_system_mass"] == packaged["system_mass"]
+    assert not equal["draft_at_published_mass_within_tolerance"]
+    assert "also outside it" in equal["disposition"]
+    above = mb["f45_published_one_percent_above_model"]
+    assert above["deviation"] < 0.0
+    assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-3]["revision"] == "AC"
+    assert changes[-3]["change"].startswith("Fixes F45")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AC</td>" in text
+    assert "F45, fixed (revision AC)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AC fixes F45" in readme
+
+
+def test_report_records_revision_ad_numpy_boolean_reliability():
+    """Revision AD: F7 completed, NumPy booleans refused (#7324 after-merge read)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for key, field in (("f7_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_opex_fraction", "failure_related_opex_fraction")):
+        assert data[key].startswith(
+            f"ValidationError: Value error, {field} must be a real scalar"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-2]["revision"] == "AD"
+    assert changes[-2]["change"].startswith("Completes F7")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AD</td>" in text
+    assert "Revision AD checks all three coefficients" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AD completes F7" in readme
+    assert "zero-dimensional numeric arrays" in changes[-2]["change"]
+    # Packaged case per kW. Discount 25 years of escalating OPEX and flat energy.
+    annuity = (1 - 1.06**-25) / 0.06
+    opex_factor = (1 - (1.03 / 1.06)**25) / 0.03
+    for reduction, fraction in ((1.0, 0.93), (0.5, 1.0)):
+        cost = 7854 + 140 * (1 - reduction * fraction) * opex_factor + 250 / 1.06**25
+        energy = 4.38 * (1 + 0.033 * reduction / 0.967) * annuity
+        assert f"${cost / energy:.2f}/MWh" in text
+
+
 OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
 
 
-def assert_revision_ac(data):
-    """Revision AC: the trade-space margins name their one sea state (#7660 read)."""
+def assert_revision_ae(data):
+    """Revision AE: the trade-space margins name their one sea state (#7660 read)."""
     assert data["inputs"]["tradespace"]["load_case"] == "operational"
     assert data["tradespace"]["load_case"] == OPERATIONAL
     # Revision C used two sea states; the trade space uses only the first.
     assert [c["tp_s"] for c in data["inputs"]["load_cases"]] == [10.0, 14.0]
 
 
-def test_committed_revision_ac_records_tradespace_load_case():
-    assert_revision_ac(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+def test_committed_revision_ae_records_tradespace_load_case():
+    assert_revision_ae(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-def test_api_replay_revision_ac():
-    assert_revision_ac(builder().calculate())
+def test_api_replay_revision_ae():
+    assert_revision_ae(builder().calculate())
 
 
-def test_wrong_revision_ac_load_case_fails_oracle():
+def test_wrong_revision_ae_load_case_fails_oracle():
     data = builder().calculate()
     data["tradespace"]["load_case"] = dict(OPERATIONAL, tp_s=14.0)
     with pytest.raises(AssertionError):
-        assert_revision_ac(data)
+        assert_revision_ae(data)
 
 
 def test_report_states_tradespace_sea_state():
@@ -1056,10 +1111,10 @@ def test_report_states_tradespace_sea_state():
         assert "operational sea state only" in part or "operational load case only" in part
         assert "Hs 3 m, Tp 10 s" in part
         assert "Tp 14 s" in part
-    assert "<td>AC</td>" in text
+    assert "<td>AE</td>" in text
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AC"
-    assert "Revision AC states" in (REPORT / "README.md").read_text(encoding="utf-8")
+    assert changes[-1]["revision"] == "AE"
+    assert "Revision AE states" in (REPORT / "README.md").read_text(encoding="utf-8")
 
 
 def test_tradespace_load_case_must_name_one_case(monkeypatch):
