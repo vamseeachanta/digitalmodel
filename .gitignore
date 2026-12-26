@@ -488,6 +488,14 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic marine_engineering module report deliverables (#7849).
+!/docs/reports/modules/marine_engineering/
+/docs/reports/modules/marine_engineering/*
+!/docs/reports/modules/marine_engineering/index.html
+!/docs/reports/modules/marine_engineering/changes.json
+!/docs/reports/modules/marine_engineering/results.json
+!/docs/reports/modules/marine_engineering/manifest.json
+!/docs/reports/modules/marine_engineering/README.md
 # Retain the deterministic plate_capacity module report deliverables (#7844).
 !/docs/reports/modules/plate_capacity/
 /docs/reports/modules/plate_capacity/*
@@ -522,6 +530,15 @@ docs/reports/*
 !/docs/reports/modules/process_piping/changes.json
 !/docs/reports/modules/process_piping/results.json
 !/docs/reports/modules/process_piping/manifest.json
+
+# riser_results module report (#7991)
+!/docs/reports/modules/riser_results/
+/docs/reports/modules/riser_results/*
+!/docs/reports/modules/riser_results/README.md
+!/docs/reports/modules/riser_results/index.html
+!/docs/reports/modules/riser_results/changes.json
+!/docs/reports/modules/riser_results/results.json
+!/docs/reports/modules/riser_results/manifest.json
 # hull_wastage_screen module report (#7120)
 !/docs/reports/modules/hull_wastage_screen/
 /docs/reports/modules/hull_wastage_screen/*
@@ -586,6 +603,14 @@ docs/reports/*
 !/docs/reports/modules/well_barriers/changes.json
 !/docs/reports/modules/well_barriers/results.json
 !/docs/reports/modules/well_barriers/manifest.json
+# jumper_installation module report (#8000)
+!/docs/reports/modules/jumper_installation/
+/docs/reports/modules/jumper_installation/*
+!/docs/reports/modules/jumper_installation/README.md
+!/docs/reports/modules/jumper_installation/index.html
+!/docs/reports/modules/jumper_installation/changes.json
+!/docs/reports/modules/jumper_installation/results.json
+!/docs/reports/modules/jumper_installation/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -594,6 +619,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# signal_processing core module report (#7847)
+!/docs/reports/modules/signal_processing/
+/docs/reports/modules/signal_processing/*
+!/docs/reports/modules/signal_processing/README.md
+!/docs/reports/modules/signal_processing/index.html
+!/docs/reports/modules/signal_processing/changes.json
+!/docs/reports/modules/signal_processing/results.json
+!/docs/reports/modules/signal_processing/manifest.json
 # cathodic_protection module report (#7101)
 !/docs/reports/modules/cathodic_protection/
 /docs/reports/modules/cathodic_protection/*
@@ -602,6 +635,14 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# viv_analysis vortex shedding module report (#7850)
+!/docs/reports/modules/viv_analysis/
+/docs/reports/modules/viv_analysis/*
+!/docs/reports/modules/viv_analysis/README.md
+!/docs/reports/modules/viv_analysis/index.html
+!/docs/reports/modules/viv_analysis/changes.json
+!/docs/reports/modules/viv_analysis/results.json
+!/docs/reports/modules/viv_analysis/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -659,6 +700,15 @@ docs/reports/*
 !/docs/reports/modules/aqwa/results.json
 !/docs/reports/modules/aqwa/manifest.json
 !/docs/reports/modules/aqwa/README.md
+
+# on_bottom_stability module report (#7858)
+!/docs/reports/modules/on_bottom_stability/
+/docs/reports/modules/on_bottom_stability/*
+!/docs/reports/modules/on_bottom_stability/README.md
+!/docs/reports/modules/on_bottom_stability/index.html
+!/docs/reports/modules/on_bottom_stability/changes.json
+!/docs/reports/modules/on_bottom_stability/results.json
+!/docs/reports/modules/on_bottom_stability/manifest.json
 
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
@@ -1015,6 +1065,9 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_jumper_installation_module_report.py
+!/scripts/reports/build_signal_processing_module_report.py
+!/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
@@ -1027,11 +1080,13 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
+!/scripts/reports/build_riser_results_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
+!/scripts/reports/build_marine_engineering_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
@@ -1039,6 +1094,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
+!/scripts/reports/build_on_bottom_stability_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

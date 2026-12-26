@@ -30,6 +30,7 @@ import numpy as np
 
 from digitalmodel.drilling_riser.riser_response import RiserResponse, solve_static_response
 from digitalmodel.drilling_riser.riser_response_base_spring import solve_static_response_base_spring
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.riser.ttr_tensioner import NOT_ESTABLISHED as _TENSIONER_GAPS
 from digitalmodel.subsea.riser.ttr_tensioner import tensioner_stiffness_n_per_m, tensioner_tension_n
@@ -214,8 +215,9 @@ TENSIONER_NOT_ESTABLISHED = (
 #: Gaps when the elastic stretch change is coupled into the tensioner stroke:
 #: the first rigid-riser line is replaced by the limits of the stretch model.
 TENSIONER_STRETCH_NOT_ESTABLISHED = (
-    "Elastic stretch counts the outer casing only (inner strings carry no tension change); "
-    "pressure and thermal stretch changes and the stretch of the bent shape beyond first order are not established.",
+    "Elastic stretch counts the outer casing only; inner strings are assumed to carry no tension change. "
+    "Where they share it, the stretch is overstated and the stroke and tension are understated. "
+    "Pressure and thermal stretch changes and the stretch of the bent shape beyond first order are not established.",
 ) + TENSIONER_NOT_ESTABLISHED[1:]
 
 
@@ -297,15 +299,51 @@ def screen_ttr_with_tensioner(
     in ``d``, so the root is unique and lies between zero and the rigid-riser
     stroke; it is found by bisection. Without ``elastic_stretch`` the riser is
     rigid in the stroke, as before.
+
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
+    bool, NumPy bool, None, NaN, infinity, text, complex, masked, datetime or
+    timedelta value is refused for every number): ``length_m``,
+    ``outer_diameter_m``, ``wall_thickness_m``, ``steel_density_kg_m3``,
+    ``youngs_modulus_pa``, ``seawater_density_kg_m3``,
+    ``minimum_tension_factor``, ``stroke_capacity_m``,
+    ``nominal_tension_factor`` and the three gas inputs are finite and
+    positive; ``contents_density_kg_m3`` is finite and nonnegative;
+    ``top_offset_m``, ``current_load_n_per_m`` and ``host_set_down_m`` are
+    finite and of either sign; ``inner_strings`` is empty or (OD, wall) pairs,
+    each finite and positive; ``n_nodes`` is a Python or NumPy integer of at
+    least 3; ``arrangement`` is ``"push_up"`` or ``"pull_up"``;
+    ``elastic_stretch`` is ``True`` or ``False``.
     """
-    if arrangement not in ROD_MOTION_ON_RISER_DOWN:
+    if not isinstance(arrangement, str) or arrangement not in ROD_MOTION_ON_RISER_DOWN:
         raise ValueError(f"arrangement must be one of {tuple(ROD_MOTION_ON_RISER_DOWN)}, got {arrangement!r}")
-    for name, value in (("nominal_tension_factor", nominal_tension_factor),
-                        ("host_set_down_m", host_set_down_m), ("top_offset_m", top_offset_m)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise ValueError(f"{name} must be a finite number")
-    if nominal_tension_factor <= 0 or length_m <= 0:
-        raise ValueError("nominal_tension_factor and length_m must be positive")
+    if not isinstance(elastic_stretch, bool):
+        raise ValueError("elastic_stretch must be True or False")
+    length_m = validate.positive("length_m", length_m)
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    youngs_modulus_pa = validate.positive("youngs_modulus_pa", youngs_modulus_pa)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    top_offset_m = validate.finite("top_offset_m", top_offset_m)
+    current_load_n_per_m = validate.finite("current_load_n_per_m", current_load_n_per_m)
+    minimum_tension_factor = validate.positive("minimum_tension_factor", minimum_tension_factor)
+    stroke_capacity_m = validate.positive("stroke_capacity_m", stroke_capacity_m)
+    nominal_tension_factor = validate.positive("nominal_tension_factor", nominal_tension_factor)
+    host_set_down_m = validate.finite("host_set_down_m", host_set_down_m)
+    nominal_gas_pressure_pa = validate.positive("nominal_gas_pressure_pa", nominal_gas_pressure_pa)
+    gas_volume_m3 = validate.positive("gas_volume_m3", gas_volume_m3)
+    polytropic_exponent = validate.positive("polytropic_exponent", polytropic_exponent)
+    validate.positive("n_nodes", n_nodes)  # refuses bool, timedelta64, NaN and text
+    if not isinstance(n_nodes, (int, np.integer)):
+        raise ValueError(f"n_nodes must be a whole number, got {n_nodes!r}")
+    n_nodes = int(n_nodes)
+    pairs = validate.finite_values("inner_strings", inner_strings)
+    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+        raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
+    if (pairs <= 0).any():
+        raise ValueError("inner_strings OD and wall must be finite and positive")
+    inner_strings = [(float(od), float(wall)) for od, wall in pairs.reshape(-1, 2)]
     w_s = submerged_weight_n_per_m(
         outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
         inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
@@ -313,18 +351,13 @@ def screen_ttr_with_tensioner(
         seawater_density_kg_m3=seawater_density_kg_m3)
     if w_s <= 0:
         raise ValueError(f"submerged weight {w_s:.3f} N/m is not positive; tension factor undefined")
-    t0 = float(nominal_tension_factor) * w_s * length_m
-    x = float(top_offset_m)
-    stroke = x * x / (math.hypot(length_m, x) + length_m) - float(host_set_down_m)
+    t0 = nominal_tension_factor * w_s * length_m
+    x = top_offset_m
+    stroke = x * x / (math.hypot(length_m, x) + length_m) - host_set_down_m
     gas = {"nominal_tension_n": t0, "nominal_gas_pressure_pa": nominal_gas_pressure_pa,
            "gas_volume_m3": gas_volume_m3, "polytropic_exponent": polytropic_exponent}
-    if not isinstance(elastic_stretch, bool):
-        raise ValueError("elastic_stretch must be True or False")
     stretch = 0.0
     if elastic_stretch:
-        if (isinstance(youngs_modulus_pa, bool) or not isinstance(youngs_modulus_pa, (int, float))
-                or not math.isfinite(youngs_modulus_pa) or youngs_modulus_pa <= 0):
-            raise ValueError("youngs_modulus_pa must be a positive finite number")
         compliance = length_m / (youngs_modulus_pa * _annulus_area(outer_diameter_m, wall_thickness_m))
         stroke = _stretch_coupled_stroke(stroke, t0, compliance, gas)
         stretch = (tensioner_tension_n(stroke, **gas) - t0) * compliance

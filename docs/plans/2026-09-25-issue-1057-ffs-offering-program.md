@@ -167,7 +167,7 @@ Parallelism: Wave 0 items are disjoint and can run concurrently on separate work
 | r1.1 | Gemini (`plan-review-fanout.sh --providers=gemini`, CLI 0.61.0 installed) | no verdict: the run was stopped by the host under memory pressure after producing empty artifacts (`2026-09-25-plan-1057-gemini.md`, `.err`, 0 bytes) | owner chose D6 = A; re-run requested 2026-09-25 |
 | r1.3 | owner decisions | D1 A, D2 A, D4 order, D5 B, D6 A applied; D3 resolved on secondary sources | catalog split, Wave 2 reordered, serialization updated |
 | r1.4 | owner (approval gate, 2026-09-26) | **Exception accepted by owner:** two-provider review (Claude + Codex) suffices for this plan after two Gemini failures on the host | plan approved |
-| r1.3 | Gemini re-run (D6 A, `plan-review-fanout.sh --providers=gemini`, 2026-09-25 11:19) | UNAVAILABLE: the CLI exited rc=0 with empty provider output; fanout wrote a no-signal artifact (`review-gemini2/2026-09-25-plan-1057-gemini.md`) | Gemini has now failed twice on this host (memory kill, then empty output); a third attempt needs a different host (ace-linux-1) from the owner's shell, or the owner accepts the two-provider review |
+| r1.3 | Gemini re-run (D6 A, `plan-review-fanout.sh --providers=gemini`, 2026-09-25 11:19) | UNAVAILABLE: the CLI exited rc=0 with empty provider output; fanout wrote a no-signal artifact (`review-gemini2/2026-09-25-plan-1057-gemini.md`) | Gemini has now failed twice on this host (memory kill, then empty output); a third attempt needs a different host (the Linux development workstation) from the owner's shell, or the owner accepts the two-provider review |
 
 **r1.1 → r1.2 (Codex confirming pass):**
 
@@ -199,7 +199,7 @@ Next: Wave 0 plan-lites on #1094, #2160, #2171, #2180, #2197, #2205; owner batch
 | Risk | Mitigation |
 |---|---|
 | Rights: reduction rules and thresholds for new asset classes come from licensed texts | Thresholds are inputs with documented public defaults; goldens from published papers; rights card per issue; catalog test rejects numerics |
-| Solver host: no CalculiX on Windows hosts; SSH to hosts blocked from agent sessions | Solver work scheduled on ace-linux-1 by the user's own shell; workflows fail soft to a Level 3 handoff |
+| Solver host: no CalculiX on Windows hosts; SSH to hosts blocked from agent sessions | Solver work scheduled on the Linux development workstation by the user's own shell; workflows fail soft to a Level 3 handoff |
 | API 579 Level 2 curve confirmed only on secondary sources (2016 copy DRM-protected) | D3: implement the Level 2A form with the open-literature citation; primary-source read is a verification item |
 | Scope breadth: 14 `none` rows after triage | Waves ordered by demand; catalog makes deferrals explicit and dated |
 | Duplicate implementations recur | #2160 first; catalog CI checks one engine per (code, mechanism) once #2197 lands |
