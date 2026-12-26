@@ -174,7 +174,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds five modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. <code>lng_export_economics</code> and <code>lng_terminal_cost</code> are left for later revisions; <code>energy_tech_screen</code> and <code>ppa_vs_grid_screen</code> are under issue #8068 and are not reviewed here.</p>
+<p>The package <code>{PACKAGE}</code> holds six modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. <code>lng_export_economics</code> and <code>lng_terminal_cost</code> are left for later revisions; <code>energy_tech_screen</code>, <code>ppa_vs_grid_screen</code> and <code>interconnection_queue_screen</code> are under issue #8068 and are not reviewed here.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic [H]. They are not a project, a quotation or a market rate.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -214,7 +214,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, fixed.</b> <code>tie_in_ends</code> was read only with <code>tie_in_cost_per_end</code>. A count of 4, or of −1, without the per-end cost was dropped. A count other than the default 2 is now refused without the per-end cost [S, T].</li>
 <li><b>F3, open.</b> <code>capex_sensitivity</code> passes case keys through; a misspelt key such as <code>vesel_day_rate</code> raises TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use [S].</li>
 <li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
-<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other four modules of the package.</li>
+<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other five modules of the package.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>F3 is recommended to raise ValueError naming the unknown key. Later revisions should cover <code>lng_terminal_cost</code> and <code>lng_export_economics</code>; any rate used in a project estimate needs a cited, dated source.</p>
