@@ -173,16 +173,53 @@ def _positive_finite(name: str, value: Any) -> float:
         raise PipeSoilInputError(str(exc)) from None
 
 
+# Characters Windows refuses in a file name, besides the path separators.
+_WINDOWS_RESERVED_CHARS = frozenset('<>:"|?*')
+# Windows device names; one stays a device when an extension follows it
+# ("NUL.txt"). Microsoft, "Naming Files, Paths, and Namespaces"; the set matches
+# Python 3.12 ``PureWindowsPath.is_reserved`` (superscript digits included).
+_WINDOWS_DEVICE_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"{p}{d}" for p in ("COM", "LPT") for d in "123456789\u00b9\u00b2\u00b3"})
+
+
 def _plain_name(what: str, value: Any) -> str:
-    """Return ``value`` when it can be one part of a ``<case_id>.yml`` file name."""
+    """Return ``value`` when it can be one part of a ``<case_id>.yml`` file name.
+
+    Accepted domain: a ``str`` that is non-empty and printable, with no
+    surrounding space, no ``/`` or ``\\``, no ``..``, and none of the Windows
+    reserved characters ``< > : " | ? *``. Anything else (None, bytes, numbers,
+    booleans) raises ``PipeSoilInputError``.
+    """
     if not isinstance(value, str):
         raise PipeSoilInputError(f"{what} must be text, got {value!r}")
     if (not value or value != value.strip() or not value.isprintable()
-            or "/" in value or "\\" in value or ".." in value or value == "."):
+            or "/" in value or "\\" in value or ".." in value or value == "."
+            or _WINDOWS_RESERVED_CHARS.intersection(value)):
         raise PipeSoilInputError(
             f"{what} {value!r} must be a plain file name: non-empty printable text "
-            "with no surrounding space, no path separator and no '..'")
+            "with no surrounding space, no path separator, no '..' and none of "
+            "the characters < > : \" | ? *")
     return value
+
+
+def _case_file_name(case_id: Any) -> str:
+    """Return ``<case_id>.yml`` when Windows would keep it as an ordinary file.
+
+    Accepted domain: a ``case_id`` that ``_plain_name`` accepts and whose
+    complete file name does not start with a Windows device name (the part
+    before the first dot, without trailing spaces, in any letter case, e.g.
+    ``NUL.pipe-...yml`` or ``com1.yml``). Anything else raises
+    ``PipeSoilInputError``.
+    """
+    file_name = f"{_plain_name('case id', case_id)}.yml"
+    stem = file_name.partition(".")[0].rstrip(" ").upper()
+    if stem in _WINDOWS_DEVICE_NAMES:
+        raise PipeSoilInputError(
+            f"case id {case_id!r} gives the file name {file_name!r}, which Windows "
+            f"opens as the {stem} device (a Windows device name stays reserved "
+            "when an extension follows it)")
+    return file_name
 
 
 def _names(what: str, values: Any) -> list[str]:
@@ -222,8 +259,11 @@ def pipe_soil_case_matrix(
     Accepted domain. ``pipes``: a sequence (not text, not a mapping) of
     mappings. A pipe id, a seabed id and a load-case name: text usable as part
     of a file name (non-empty, printable, no surrounding space, no ``/``,
-    ``\\`` or ``..``), unique within its list. Every resulting ``case_id`` is
-    unique too. ``outer_diameter_m``, each weight, ``bending_stiffness_n_m2``,
+    ``\\``, ``..`` or any of ``< > : " | ? *``), unique within its list. Every
+    resulting ``case_id`` is unique too, ignoring letter case, and its file
+    name ``<case_id>.yml`` does not start with a Windows device name (``CON``,
+    ``PRN``, ``AUX``, ``NUL``, ``COM1``-``COM9``, ``LPT1``-``LPT9``, ``CONIN$``,
+    ``CONOUT$``, in any letter case, before the first dot). ``outer_diameter_m``, each weight, ``bending_stiffness_n_m2``,
     ``lay_tension_n`` and ``water_unit_weight_kn_m3``: a real, finite scalar
     greater than zero (``digitalmodel.common.validate.positive``: Python or
     NumPy integers and floats; booleans, NaN, None, complex, text, time and
@@ -287,6 +327,8 @@ def pipe_soil_case_matrix(
                for k in _LAY_KEYS if pipe.get(k) is not None}
         checked.append((pid, od, w, lay))
     case_ids = [f"{pid}-{sid}-{lc}" for (pid, *_), sid, lc in product(checked, ids, load_cases)]
+    for cid in case_ids:
+        _case_file_name(cid)
     _unique_case_ids(case_ids)
     cases = []
     for (pid, od, w, lay), sid, lc in product(checked, ids, load_cases):
@@ -479,8 +521,11 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
 
     Accepted domain: ``directory`` is a non-empty ``str`` or ``os.PathLike``;
     ``cases`` is a sequence of mappings, each with a ``case_id`` that is a
-    plain file name (as in ``pipe_soil_case_matrix``) and unique, ignoring
-    letter case. Every case is checked before any file is written; anything
+    plain file name (as in ``pipe_soil_case_matrix``), unique ignoring
+    letter case, and whose ``<case_id>.yml`` does not start with a Windows
+    device name (such as ``NUL.pipe-...yml``), and every case can be written
+    as plain YAML (``yaml.safe_dump``). Every case is checked before any file
+    is written; anything
     else raises ``PipeSoilInputError``.
     """
     if isinstance(directory, bool) or not isinstance(directory, (str, os.PathLike)) or (
@@ -492,15 +537,21 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
     for case in cases:
         if not isinstance(case, Mapping) or "case_id" not in case:
             raise PipeSoilInputError(f"each case must be a mapping with a case id, got {case!r}")
-        _plain_name("case id", case["case_id"])
+        _case_file_name(case["case_id"])
     _unique_case_ids([case["case_id"] for case in cases])
+    texts = []
+    for case in cases:
+        try:
+            texts.append(yaml.safe_dump(dict(case), sort_keys=False, allow_unicode=True))
+        except yaml.YAMLError as exc:
+            raise PipeSoilInputError(
+                f"case {case['case_id']!r} cannot be written as YAML: {exc}") from None
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     paths = []
-    for case in cases:
-        path = directory / f"{case['case_id']}.yml"
-        path.write_text(yaml.safe_dump(dict(case), sort_keys=False, allow_unicode=True),
-                        encoding="utf-8")
+    for case, text in zip(cases, texts):
+        path = directory / _case_file_name(case["case_id"])
+        path.write_text(text, encoding="utf-8")
         paths.append(path)
     return paths
 

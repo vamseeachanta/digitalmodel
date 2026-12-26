@@ -81,6 +81,13 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_offshore_container_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_structural_analysis_buckling_module_report.py": (
+        "renders the structural_analysis buckling analysis under "
+        "docs/reports/modules/structural_analysis_buckling, not docs/api; it "
+        "matches only through the DNV-RP-C201 PDF link (rules.dnv.com/docs/...); "
+        "tests/reporting/test_structural_analysis_buckling_module_report.py "
+        "verifies byte-identical rebuilds, digest bindings and hand values"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
@@ -445,6 +452,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_capytaine_module_report.py": (
+        "renders the Capytaine analysis under docs/reports/modules/capytaine, "
+        "not docs/api; tests/reporting/test_capytaine_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_wind_energy_module_report.py": (
         "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "

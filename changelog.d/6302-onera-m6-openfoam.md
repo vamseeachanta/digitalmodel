@@ -1,0 +1,1 @@
+- benchmarks/cfd/onera_m6 (#6302): agent-run ONERA M6 case (OpenFOAM v2606 rhoPimpleFoam LTS, Spalart-Allmaras, NASA TMR hex grids) scored against Schmitt and Charpin (1979) Cp and NASA SA-neg forces. Medium mesh (1.08 M cells): CL 0.2670 (-0.9 % against CFL3D 0.2693), CD 0.0207 (+22 % against 0.01696, target 5 % not met); two mesh levels only, no GCI.
