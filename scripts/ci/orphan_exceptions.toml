@@ -252,6 +252,7 @@ paths = [
     "tests/marine_ops/test_batch_envelope.py",
     "tests/marine_ops/test_failure_sequence.py",
     "tests/marine_ops/test_floating_hosts_7304.py",
+    "tests/marine_ops/test_floating_hosts_reread_7304.py",
     "tests/marine_ops/test_jackup_failure_sequence.py",
     "tests/marine_ops/test_jackup_inputs.py",
     "tests/marine_ops/test_jackup_screening.py",
