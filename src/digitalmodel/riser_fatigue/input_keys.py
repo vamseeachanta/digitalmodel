@@ -10,7 +10,9 @@ from typing import Any
 
 from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 
-SETTINGS_KEYS = ("design_life_years", "dff", "sn_curve", "output_dir", "segments")
+SETTINGS_KEYS = (
+    "design_life_years", "dff", "safety_class", "sn_curve", "output_dir", "segments",
+)
 SEGMENT_KEYS = (
     "id", "name", "material", "outer_diameter_mm", "wall_thickness_mm", "wave",
     "viv_cases", "sn_curve", "wave_exclusion", "viv_exclusion",
@@ -32,6 +34,9 @@ def refuse_and_list(cfg: dict[str, Any]) -> list[dict[str, str]]:
     not_used: list[dict[str, str]] = []
     if not isinstance(settings, dict):
         return not_used
+    if settings.get("dff") is not None and settings.get("safety_class") is not None:
+        not_used += inputs_not_used("riser_fatigue", settings, {
+            "safety_class": "not used: the explicit dff wins over the safety-class value"})
     for segment in settings.get("segments") or []:
         if isinstance(segment, dict):
             where = f"riser_fatigue.segments[{segment.get('id', segment.get('name', 'segment'))}]"

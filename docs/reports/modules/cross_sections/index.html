@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsea cross-sections module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Subsea cross-sections module report</h1>
+<p>Schema, validation, layer mass and bonded axial rigidity of cable, umbilical and pipeline cross-sections; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic three-layer bonded section of outside diameter 50.000 mm, the module gives a material area of 1.963495e-03 m², a dry mass of 4.162610 kg/m and an axial rigidity EA of 3.306526e+07 N, an equivalent modulus of 1.684000e+10 Pa [H, S]. These agree with the closed forms of section 5 to a relative tolerance of 1e-12 [T]. The five bundled fixtures validate [S, T].</p>
+<p>The code review found three schema defects, now fixed. A wall thicker than the radius gave a negative derived bore and the definition was reported valid (F1). Two dimensions in different units were combined without conversion (F2). A boolean was read as 1.0 (F3). Each now raises a validation error. Three findings stay open (section 8). The module computes geometry, mass and elementary axial rigidity only; no strength, bending, buoyancy, thermal, electrical or code acceptance check is made.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: public API inventory, a three-layer bonded section worked by hand (area, dry mass, axial rigidity EA and equivalent modulus), the five bundled fixtures validated. The schema now refuses a wall thicker than the radius (F1: OD 10 mm with a 6 mm wall had a -2 mm bore and was reported valid), two dimensions in different units (F2: 100 mm + 2 x 0.01 m was added as 100.02 mm) and a boolean value (F3: True was read as 1.0).</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/cross_sections</code> defines source-backed cross-sections for offshore wind cables, umbilicals and rigid flowlines, validates them and renders a fixture comparison [S]. <code>calculations.py</code> adds the area and mass of one annular layer and the equal-strain axial rigidity of fully bonded layers; these two functions are not in the package <code>__all__</code> and are imported from the submodule. This report covers the public names, the two calculation functions, one worked example and the bundled fixtures.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a catalogue cable, a material grade or a design case. The calculation functions accept metres and Pa only; no unit conversion or material lookup is made [S].</p>
+<table><thead><tr><th>Layer</th><th>Inner diameter [mm]</th><th>Outer diameter [mm]</th><th>Density [kg/m³]</th><th>E [Pa]</th><th>Source</th></tr></thead><tbody><tr><td>core</td><td>0.000</td><td>20.000</td><td>8000</td><td>1.000e+11</td><td>[H]</td></tr><tr><td>insulation</td><td>20.000</td><td>40.000</td><td>1000</td><td>1.000e+09</td><td>[H]</td></tr><tr><td>sheath</td><td>40.000</td><td>50.000</td><td>1000</td><td>1.000e+09</td><td>[H]</td></tr></tbody></table>
+<p class="caption">Table 2. Numbers used, with sources. Dimensions are entered in metres; millimetres are shown.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Each layer is a concentric annulus: A = π (D² − d²) / 4 and m/L = ρ A (circle area and density, OpenStax Prealgebra 2e §9.5 and University Physics Vol. 1 §14.1, as cited in the module) [S]. Fully bonded layers under one axial strain carry additive forces, so EA = Σ E<sub>i</sub> A<sub>i</sub> and E<sub>eq</sub> = Σ E<sub>i</sub> A<sub>i</sub> / Σ A<sub>i</sub> (University Physics Vol. 1 §12.3) [S]. Layers must touch exactly; gaps and overlaps are refused.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>CrossSectionDefinition</code></td><td>Id, name, family, duty, radial layers, packed components, provenance list.</td><td>Validated definition; layer sources declared, radial layers contiguous within 1e-6 in their own unit. [S]</td></tr><tr><td><code>RadialLayer</code></td><td>Name, role, material; two or three of inner diameter, outer diameter, thickness [mm, m or inch]; density [kg/m^3]; provenance.</td><td>Validated layer with derived inner and outer diameter in the given unit. [S]</td></tr><tr><td><code>PackedComponent</code></td><td>Name, type, service role, material, count; diameter and wall [length]; pressure [bar, MPa]; voltage [kV, V].</td><td>Validated umbilical bundle element; no packing geometry is computed. [S]</td></tr><tr><td><code>Provenance</code></td><td>Source id and type; citation, path, note, derived_from.</td><td>Traceability record. [S]</td></tr><tr><td><code>UnitValue</code></td><td>Finite number and a controlled unit string.</td><td>Value record; no unit conversion. [S]</td></tr><tr><td><code>ValidationIssue</code></td><td>Code, path, message, severity.</td><td>Issue record. [S]</td></tr><tr><td><code>ValidationReport</code></td><td>Validity flag, errors, warnings, summary.</td><td>Report record. [S]</td></tr><tr><td><code>validate_cross_section</code></td><td>Definition object or mapping.</td><td>ValidationReport; never raises for a schema error. [S]</td></tr><tr><td><code>load_cross_section_fixture</code></td><td>YAML or JSON path.</td><td>CrossSectionDefinition. [S]</td></tr><tr><td><code>dump_cross_section_fixture</code></td><td>Definition and output path.</td><td>Stable YAML or JSON file. [S]</td></tr><tr><td><code>CrossSectionReport</code></td><td>-</td><td>Fixtures, de-duplicated provenance and caveats. [S]</td></tr><tr><td><code>ReportFixture</code></td><td>-</td><td>Definition, SVG sketch and caveat tags. [S]</td></tr><tr><td><code>build_report_model</code></td><td>Fixture paths, or the bundled fixtures.</td><td>CrossSectionReport. [S]</td></tr><tr><td><code>render_markdown_report</code></td><td>CrossSectionReport.</td><td>Markdown comparison text. [S]</td></tr><tr><td><code>render_html_report</code></td><td>CrossSectionReport.</td><td>HTML comparison page. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Core, 0 to 20 mm: A = π × 0.02² / 4 = π × 1.0e-4 = 3.141593e-4 m²; m/L = 8000 × A = 2.513274 kg/m; EA = 1.0e11 × A = 3.141593e7 N. Insulation, 20 to 40 mm: A = π (0.04² − 0.02²) / 4 = 3π × 1.0e-4 = 9.424778e-4 m²; m/L = 0.942478 kg/m; EA = 9.424778e5 N. Sheath, 40 to 50 mm: A = π (0.05² − 0.04²) / 4 = 2.25π × 1.0e-4 = 7.068583e-4 m²; m/L = 0.706858 kg/m; EA = 7.068583e5 N [H].</p>
+<p>Totals: A = 6.25π × 1.0e-4 = 1.963495e-3 m², the full 50 mm disk; dry mass 4.162610 kg/m; EA = (10.0 + 0.3 + 0.225)π × 1.0e6 = 3.306525e7 N; E<sub>eq</sub> = 3.306525e7 / 1.963495e-3 = 1.684000e10 Pa. The core carries 95.0 % of EA with 16.0 % of the area [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_cross_sections_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the closed forms above written with numbers, shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/subsea/cross_sections/test_schema_review_7866.py</code> holds the F1 to F3 counterexamples [T]. The comparator class is closed-form hand calculation; no measured or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Layer</th><th>Area [m²]</th><th>Mass [kg/m]</th><th>E A [N]</th></tr></thead><tbody><tr><td>core</td><td>3.141593e-04</td><td>2.513274</td><td>3.141593e+07</td></tr><tr><td>insulation</td><td>9.424778e-04</td><td>0.942478</td><td>9.424778e+05</td></tr><tr><td>sheath</td><td>7.068583e-04</td><td>0.706858</td><td>7.068583e+05</td></tr></tbody></table>
+<p class="caption">Table 4. Worked-example layers from the public API.</p>
+<table><thead><tr><th>Fixture</th><th>Family</th><th>Radial layers</th><th>Packed components</th><th>Validation</th></tr></thead><tbody><tr><td><code>220kv_hvac_export_cable.yml</code></td><td>offshore_wind_hvac_export_cable</td><td>4</td><td>0</td><td>valid</td></tr><tr><td><code>66kv_inter_array_cable.yml</code></td><td>offshore_wind_inter_array_cable</td><td>4</td><td>0</td><td>valid</td></tr><tr><td><code>concrete_coated_pipeline.yml</code></td><td>rigid_pipeline_flowline</td><td>4</td><td>0</td><td>valid</td></tr><tr><td><code>power_optical_hybrid_umbilical.yml</code></td><td>power_optical_hybrid_umbilical</td><td>0</td><td>2</td><td>valid</td></tr><tr><td><code>steel_tube_electro_hydraulic_umbilical.yml</code></td><td>steel_tube_electro_hydraulic_umbilical</td><td>0</td><td>3</td><td>valid</td></tr></tbody></table>
+<p class="caption">Table 5. Bundled fixtures through <code>validate_cross_section</code>. The fixtures are in millimetres; the calculation functions refuse them until converted (finding F4).</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> A layer given by outer diameter and thickness accepted a wall thicker than the radius: OD 10 mm with a 6 mm wall derived a −2 mm bore, and <code>validate_cross_section</code> reported the definition valid. The schema now requires the derived inner diameter to be non-negative; a wall of exactly D / 2 is a solid core [S, T].</li>
+<li><b>F2, fixed.</b> With only two dimensions the unit check was skipped: an inner diameter of 100 mm and a thickness of 0.01 m derived an outer diameter of 100.02 mm instead of 120 mm. All given dimensions of a layer must now share one unit [S, T].</li>
+<li><b>F3, fixed.</b> <code>UnitValue</code> read <code>True</code> as 1.0. A boolean is now refused [S, T].</li>
+<li><b>F4, open.</b> The bundled fixtures are in millimetres, while the calculation functions accept metres only; no converter exists, so fixture mass and EA are NOT_EVALUATED [S].</li>
+<li><b>F5, open.</b> Text such as "1e2" is accepted as a number by Pydantic's lax mode [S]. YAML fixtures give numbers, so no fixture is affected; strict mode is left for a decision.</li>
+<li><b>F6, open.</b> The contiguity tolerance is a fixed 1e-6 in the layer's own unit, so it is 25.4 times wider in inches than in millimetres [S].</li>
+<li>NOT_EVALUATED: submerged weight, bending stiffness, packed-bundle geometry, armour and unbonded-layer behaviour, thermal and electrical ratings, and any code acceptance check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F4 is recommended next: a length conversion to metres at the calculation boundary would let each fixture report mass and EA. F5 and F6 need a decision on intended behaviour before results change. Submerged weight should reuse this module's layer areas rather than recompute them.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: public API inventory, a three-layer bonded section worked by hand (area, dry mass, axial rigidity EA and equivalent modulus), the five bundled fixtures validated. The schema now refuses a wall thicker than the radius (F1: OD 10 mm with a 6 mm wall had a -2 mm bore and was reported valid), two dimensions in different units (F2: 100 mm + 2 x 0.01 m was added as 100.02 mm) and a boolean value (F3: True was read as 1.0).</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below. The OpenStax citations are those in <code>calculations.py</code>.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/cross_sections/__init__.py</code>; SHA-256: <code>672637bc64c707cd040f80b5663cacb36cf2fa315ebe8a0c5d2f766438965408</code></li><li><code>src/digitalmodel/subsea/cross_sections/schema.py</code>; SHA-256: <code>e5a248195e79ff2d86acfa4813bb21eebb32dfe20ef3a379ad17f8f87a516b87</code></li><li><code>src/digitalmodel/subsea/cross_sections/calculations.py</code>; SHA-256: <code>bfaf9264222588bdf0daf149684e78c3e35ef822b37cefe26065dc3a96a0cbed</code></li><li><code>src/digitalmodel/subsea/cross_sections/validation.py</code>; SHA-256: <code>ad1721319e48d881ae055bdced49ce7aa91d9fd66fc8084b022e0c5c32b9cc77</code></li><li><code>src/digitalmodel/subsea/cross_sections/io.py</code>; SHA-256: <code>6dfa6c1b9e16195c4f379d5907a6c1d9e4e4d9f49281b55e4461d936961e262b</code></li><li><code>src/digitalmodel/subsea/cross_sections/reporting.py</code>; SHA-256: <code>a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e</code></li><li><code>scripts/reports/build_cross_sections_module_report.py</code>; SHA-256: <code>0d107d128b2b1b8b89e5b2d6346e725a617a54b3b3e7e15d55bab2e702b061ce</code></li><li><code>tests/reporting/test_cross_sections_module_report.py</code>; SHA-256: <code>e71fd8d27ee10542bdfbd2e19b7a559e27aef3248c1a881bbd17c5e9d7339685</code></li><li><code>tests/subsea/cross_sections/test_schema_review_7866.py</code>; SHA-256: <code>e7518a283dc988e3253155b85b5d9106c153c383439eb118165538275f62dbbd</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"bonded": {"area_m2": 0.001963495408493621, "axial_stiffness_n": 33065262.67903258, "equivalent_modulus_pa": 16840000000.000002}, "dry_mass_kg_m": 4.162610266006476, "fixtures": [{"family": "offshore_wind_hvac_export_cable", "file": "220kv_hvac_export_cable.yml", "id": "220kv-hvac-export-cable", "is_valid": true, "packed_components": 0, "radial_layers": 4}, {"family": "offshore_wind_inter_array_cable", "file": "66kv_inter_array_cable.yml", "id": "66kv-inter-array-cable", "is_valid": true, "packed_components": 0, "radial_layers": 4}, {"family": "rigid_pipeline_flowline", "file": "concrete_coated_pipeline.yml", "id": "concrete-coated-pipeline", "is_valid": true, "packed_components": 0, "radial_layers": 4}, {"family": "power_optical_hybrid_umbilical", "file": "power_optical_hybrid_umbilical.yml", "id": "power-optical-hybrid-umbilical", "is_valid": true, "packed_components": 2, "radial_layers": 0}, {"family": "steel_tube_electro_hydraulic_umbilical", "file": "steel_tube_electro_hydraulic_umbilical.yml", "id": "steel-tube-electro-hydraulic-umbilical", "is_valid": true, "packed_components": 3, "radial_layers": 0}], "inputs": {"layers": [{"density": 8000.0, "inner_m": 0.0, "modulus_pa": 100000000000.0, "name": "core", "outer_m": 0.02}, {"density": 1000.0, "inner_m": 0.02, "modulus_pa": 1000000000.0, "name": "insulation", "outer_m": 0.04}, {"density": 1000.0, "inner_m": 0.04, "modulus_pa": 1000000000.0, "name": "sheath", "outer_m": 0.05}]}, "layers": [{"area_m2": 0.00031415926535897936, "mass_kg_m": 2.513274122871835, "name": "core"}, {"area_m2": 0.000942477796076938, "mass_kg_m": 0.942477796076938, "name": "insulation"}, {"area_m2": 0.0007068583470577035, "mass_kg_m": 0.7068583470577036, "name": "sheath"}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: public API inventory, a three-layer bonded section worked by hand (area, dry mass, axial rigidity EA and equivalent modulus), the five bundled fixtures validated. The schema now refuses a wall thicker than the radius (F1: OD 10 mm with a 6 mm wall had a -2 mm bore and was reported valid), two dimensions in different units (F2: 100 mm + 2 x 0.01 m was added as 100.02 mm) and a boolean value (F3: True was read as 1.0).", "date": "2026-12-25", "revision": "A"}]</script></body></html>

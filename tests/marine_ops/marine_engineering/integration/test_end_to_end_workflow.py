@@ -125,9 +125,9 @@ class TestEndToEndWorkflow:
     """End-to-end integration workflow tests."""
 
     @pytest.fixture
-    def output_dir(self):
+    def output_dir(self, tmp_path):
         """Create output directory."""
-        output_path = Path(__file__).parent / "charts" / "end_to_end"
+        output_path = tmp_path / "charts" / "end_to_end"
         output_path.mkdir(parents=True, exist_ok=True)
         return output_path
 

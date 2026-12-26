@@ -33,7 +33,7 @@
         "LOA_m": "292.2",
         "LBP_m": "gap",
         "beam_m": "45.5",
-        "depth_m": "27.94",
+        "height_m": "27.94",
         "draft_operating_m": "gap",
         "draft_transit_m": "gap",
         "displacement_t": "193000",
@@ -48,6 +48,7 @@
       },
       "gaps": [
         "LBP",
+        "moulded depth (the infobox gives a height of 27.94 m, not a depth; re-read 2026-12-26, #7304)",
         "operating draft",
         "transit draft",
         "block coefficient (LBP & T missing)",
@@ -61,7 +62,7 @@
           "fields": [
             "LOA_m",
             "beam_m",
-            "depth_m",
+            "height_m",
             "displacement_t",
             "year_built",
             "owner_operator",
@@ -389,7 +390,7 @@
       "vessel_id": "Builder: Daewoo Shipbuilding & Marine Engineering, Okpo; water depth 1,840 m, Gulf of Mexico",
       "fields": {
         "length_m": "136",
-        "beam_width_m": "112",
+        "beam_m": "112",
         "draft_operating_m": "30",
         "draft_transit_m": "gap",
         "displacement_t": "130000",
@@ -414,7 +415,7 @@
         {
           "fields": [
             "length_m",
-            "beam_width_m",
+            "beam_m",
             "draft_operating_m",
             "displacement_t",
             "topsides_hull_weight_t",

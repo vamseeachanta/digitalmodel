@@ -30,6 +30,7 @@ from pathlib import Path
 import json
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common import validate
 
 try:
     import yaml
@@ -128,7 +129,8 @@ class PowerLawSNCurve(SNCurveBase):
             Constant amplitude fatigue limit (CAFL) in MPa. With a second
             segment it is kept for reporting only and is not a cut-off.
         cutoff_cycles : float, default=1e7
-            Cycle cutoff for fatigue limit application (single slope only)
+            Cycle cap (single slope only): above the fatigue limit the life
+            is min(A * S^(-m), cutoff_cycles). Pass ``math.inf`` for no cap.
         material : MaterialProperties, optional
             Material properties
         citations : tuple of Citation, optional
@@ -204,9 +206,30 @@ class PowerLawSNCurve(SNCurveBase):
         return float(N[0]) if scalar_input else N
 
     def get_stress_range(self, cycles: StressCycles) -> StressCycles:
-        """Calculate stress range for given cycles"""
+        """Return the largest stress range whose allowable life is at least N.
+
+        ``cycles`` is a real scalar or array; each entry is positive and
+        finite, ``+inf`` (result: ``fatigue_limit``) or NaN for a missing
+        count (result: NaN). Zero, negatives, ``-inf``, booleans, complex,
+        masked, time and text values are refused (``ValueError``), and so is
+        an object-dtype array, even one holding only numbers and NaN: pass a
+        float array for missing counts.
+
+        A single-slope curve caps life at ``cutoff_cycles`` above the
+        fatigue limit, so for N above the cap only ranges at or below the
+        fatigue limit reach it: the result is ``fatigue_limit`` (#6738).
+        """
         self._validate_citations()
-        N = np.asarray(cycles, dtype=float)
+        try:
+            N = validate.finite_values("cycles", cycles)
+        except ValueError as exc:
+            # A cause means not real numbers; an object array may hide None.
+            if exc.__cause__ is not None or np.asarray(cycles).dtype.kind not in "iuf":
+                raise
+            # Real numbers with a non-finite entry: +inf and NaN are allowed.
+            N = np.asarray(cycles, dtype=float)
+        if np.nan_to_num(N, nan=1.0, posinf=1.0, neginf=-1.0).min(initial=1.0) <= 0:
+            raise ValueError("cycles must be positive, +inf or NaN")
 
         # Handle scalar input
         if N.ndim == 0:
@@ -232,6 +255,9 @@ class PowerLawSNCurve(SNCurveBase):
             (self.A / N[finite_mask]) ** (1/self.m),
             self.fatigue_limit
         )
+        # Above the cycle cap no range over the fatigue limit has that life.
+        S[N > self.cutoff_cycles] = self.fatigue_limit
+        S[np.isnan(N)] = np.nan
 
         return float(S[0]) if scalar_input else S
 
@@ -910,6 +936,8 @@ class ThicknessCorrection:
         """
         Apply thickness correction to S-N curve
 
+        A thickness at or below the reference leaves the curve unchanged.
+
         Parameters
         ----------
         base_curve : PowerLawSNCurve
@@ -924,7 +952,8 @@ class ThicknessCorrection:
         Returns
         -------
         PowerLawSNCurve
-            Thickness-corrected S-N curve
+            Thickness-corrected S-N curve. Below the reference thickness the
+            curve is returned unchanged (factor max(1, (t / t_ref)^k)).
         """
         _validate_thicknesses(base_curve, actual_thickness, reference_thickness)
 
@@ -932,9 +961,19 @@ class ThicknessCorrection:
         class_exponent = base_curve._dnv_thickness_exponent
         if thickness_exponent is _DEFAULT_THICKNESS_EXPONENT and class_exponent is not None:
             thickness_exponent = class_exponent
-        thickness_factor = (actual_thickness / reference_thickness) ** thickness_exponent
-        if class_exponent is not None:
-            thickness_factor = max(thickness_factor, 1.0)
+        # No credit below the reference thickness, for any curve: a thinner
+        # detail uses t_ref (DNV-RP-C203 (October 2011) Sec. 2.4.3). The other
+        # members of this family (fatigue.damage.thickness_correction, the
+        # ANSYS post-processor and the free-span engine) already do this. A
+        # non-DNV curve used to get (t_ref/t)^(k*m) times the life: 1.988 at
+        # 10 mm with k = 0.25 and m = 3, 3.144 with m = 5 (#5433 D3).
+        # The factor is the shared max(1, (t / t_ref)^k) helper. This is the
+        # shared default: BS 7608 (combined thickness and bending) and IIW
+        # (with test evidence) can give thin-section credit, but this helper
+        # has no bending or evidence input.
+        thickness_factor = _shared_thickness_factor(
+            actual_thickness, reference_thickness, thickness_exponent
+        )
 
         # Apply to fatigue strength coefficient
         corrected_A = base_curve.A / (thickness_factor ** base_curve.m)
@@ -1079,7 +1118,8 @@ def plot_sn_curve(curve: SNCurveBase,
     cycles : np.ndarray
         Cycle values
     stress : np.ndarray
-        Corresponding stress range values
+        Corresponding stress range values; points with a non-finite or
+        zero range are dropped from both arrays.
     """
     if log_scale:
         cycles = np.logspace(np.log10(cycles_range[0]), np.log10(cycles_range[1]), n_points)
@@ -1088,8 +1128,9 @@ def plot_sn_curve(curve: SNCurveBase,
 
     stress = curve.get_stress_range(cycles)
 
-    # Remove infinite values for plotting
-    finite_mask = np.isfinite(stress)
+    # Keep finite positive ranges; past a single-slope cycle cap with no
+    # fatigue limit the range is zero (#6738), which a log axis cannot show.
+    finite_mask = np.isfinite(stress) & (stress > 0)
 
     return cycles[finite_mask], stress[finite_mask]
 
@@ -1135,6 +1176,7 @@ def get_bs_curve(curve_class: str) -> PowerLawSNCurve:
 # DNV-RP-C203 values come from the verified tables (#2165). Imported here, after
 # every class above is defined, because digitalmodel.fatigue imports this module
 # back (a top-of-module import is circular).
+from digitalmodel.fatigue.sn_curve_algebra import thickness_factor as _shared_thickness_factor  # noqa: E402
 from digitalmodel.fatigue import c203_sn_tables as _c203  # noqa: E402
 from digitalmodel.fatigue.sn_library import BS7608_BASIS_ROOT, get_library_curve  # noqa: E402
 

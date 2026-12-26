@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_pipe_capacity_module_report.py",
   "generator_sha256": "a4215897fd29badc25430fe9152173e1ba7999ac3901601bb41f047b791535ce",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "3a810851c491de3cc2f5c341991d77fa5aad8c75a0119b1d00c121d8f5520ebb",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {

@@ -1,0 +1,1 @@
+- Added the cited pile axial capacity catalogue (API RP 2GEO Table 1 sand values), its loader and a solver-neutral case generator with an evaluated worked matrix (#7316).

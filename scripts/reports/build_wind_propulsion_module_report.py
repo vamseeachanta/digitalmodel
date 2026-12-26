@@ -1,0 +1,281 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Build the wind_propulsion module report (#7994) from committed code.
+
+Revision A covers ``aero`` (apparent wind, height correction, sail and rotor
+forces, heel) and ``sources``; revision B adds fix F4 (the side force keeps
+the side of the wind); revision C works ``performance`` by hand (speed
+estimate, route saving, Circ.896 para 2.3.1 available power) and adds fix F5;
+revision D re-reads the Appendix 2 matrix and the F2 and F3 locators in the
+IMO-hosted copy of the circular.
+Both --scratch (outside the checkout) and --output-dir must be explicit.
+"""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import module_report_kit as kit  # noqa: E402
+
+PACKAGE = "src/digitalmodel/wind_propulsion"
+SPEC = kit.ReportSpec(
+    slug="wind_propulsion",
+    title="Wind-assisted propulsion module analysis",
+    subtitle="Apparent wind, Circ.896 height correction, sail and rotor forces, steady heel, speed and route saving",
+    package=PACKAGE,
+    reviewed_revision="71aa4269f815c83a7fe66f778c8526640ca701be",
+    builder="scripts/reports/build_wind_propulsion_module_report.py",
+    report_test="tests/reporting/test_wind_propulsion_module_report.py",
+    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "aero", "performance", "sources")]
+            + [f"{PACKAGE}/data/README.md",
+               "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py",
+               "tests/naval_architecture/test_wind_propulsion_side_sign_7994.py",
+               "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
+               f"{PACKAGE}/data/circ896_matrix_reread.json",
+               "scripts/wind_propulsion/reread_circ896_matrix.py",
+               "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py"],
+    changes=[{"revision": "A", "date": "2026-12-25", "change":
+              "Initial module report for #7994, covering aero and sources: API inventory, the "
+              "Circ.896 power-law height correction, the apparent-wind triangle, wing-sail and rotor "
+              "forces, the CFx route and the steady heel angle worked by hand on synthetic polars; "
+              "fix F1 (NaN and infinite inputs passed the sign checks), open findings F2 to F4. "
+              "performance is inventoried and left to revision B."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel "
+              "moment for a port and a starboard wind; both now carry the side of the wind angle "
+              "(positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg), and so do the "
+              "side columns of performance.unit_coefficient_table. The worked "
+              "example (TWA 90 deg) is unchanged. performance moves to a later revision."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "performance worked by hand on synthetic inputs: speed estimate against a caller "
+              "resistance curve [H7], route saving with a beam and a head wind bin [H8], and the "
+              "Circ.896 para 2.3.1 available effective power on three cells [H9]; the Appendix 2 "
+              "wind matrix run is reported as computed. Fix F5: NaN and infinite inputs passed "
+              "WindBin, HullResistance, route_saving hours and SFOC, and available_effective_power "
+              "(which also divided by eta_D = 0); each now raises ValueError."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Source re-read in the IMO-hosted copy of MEPC.1/Circ.896 (SHA-256 recorded): the "
+              "Appendix 2 Table 1 CSV matches the circular in all 1872 cells (independent parse, "
+              "record bound to the CSV by SHA-256); F2 is settled: para 2.4.4.2 leaves the "
+              "operational domain to the validated operations manual and does not state apparent "
+              "or true wind, so the apparent-wind stowage limit is the module's own basis; the "
+              "open top bin centre is recorded as to verify, with no effect on the matrix result. "
+              "F3 stays open for the ITTC clauses. No computed value changes."}],
+    readme_intro=("inventories the public API of `src/digitalmodel/wind_propulsion`,\n"
+                  "checks the apparent-wind, height-correction, sail-force, rotor and heel functions of\n"
+                  "`aero` and `performance` (speed, route saving, Circ.896 available power) against hand\n"
+                  "calculations on synthetic polars and a synthetic resistance curve, and records fixes\n"
+                  "F1, F4 and F5, finding F2 (settled at the source) and open finding F3. The Appendix 2 matrix is\n"
+                  "re-read from the circular. Real rig polars and physical validation are `NOT_EVALUATED`."),
+)
+INPUTS = {
+    "ship_speed_mps": 6.0, "tws10_mps": 10.0, "twa_deg": 90.0,
+    "heights_m": [10.0, 30.0, 400.0],
+    "wing": {"area_m2": 500.0, "count": 2, "z_ref_m": 30.0, "heel_lever_m": 25.0,
+             "cl": 1.5, "cd": 0.3, "max_aws_mps": 25.0},
+    "stow_aws_mps": 26.0,
+    "rotor": {"height_m": 30.0, "diameter_m": 5.0, "z_ref_m": 20.0, "heel_lever_m": 20.0,
+              "spin_ratio": 2.0, "table_spin_ratio": [0.0, 4.0], "table_cl": [0.0, 10.0],
+              "table_cd": [0.5, 0.9], "table_cp": [0.0, 0.2], "aws_mps": 10.0, "awa_deg": 90.0},
+    "heel": {"displacement_t": 20000.0, "gm_m": 1.5},
+    "hull": {"speed_mps": [2.0, 4.0, 6.0, 8.0], "resistance_kn": [40.0, 160.0, 360.0, 640.0]},
+    "route": {"ship_speed_mps": 6.0, "eta_d": 0.7, "hours": 1000.0, "sfoc_g_per_kwh": 180.0,
+              "bins": [[10.0, 90.0, 0.5], [10.0, 0.0, 0.2]]},
+    "aep": {"v_ref_kn": 12.0, "eta_d": 0.7,
+            "cells": [[100.0, 0.0, 0.3], [50.0, 5.0, 0.3], [10.0, 0.0, 0.4]]},
+    "refused": [["sail_forces aws", "nan"], ["sail_forces rho", "inf"],
+                ["heel_angle_deg displacement", "nan"], ["Rig area", "nan"]],
+}
+
+
+def calculate(scratch):
+    """Run the public functions on the synthetic inputs."""
+    kit.check_scratch(scratch)
+    import math
+    from digitalmodel.wind_propulsion.aero import (
+        AngleCoefficients, Rig, RotorCoefficients, apparent_wind, force_from_coefficient,
+        heel_angle_deg, sail_forces, sail_forces_true_wind, wind_at_height,
+    )
+    from digitalmodel.wind_propulsion.performance import (
+        ForceCell, HullResistance, WindBin, available_effective_power, force_matrix,
+        load_circ896_wind_matrix, route_saving, speed_estimate,
+    )
+    from digitalmodel.wind_propulsion.sources import REFERENCES, Source
+
+    src = Source("synthetic polar of this report", "section 3, Table 3.1", "confirmed")
+    w = INPUTS["wing"]
+    polar = AngleCoefficients((0.0, 180.0), (w["cl"], w["cl"]), (w["cd"], w["cd"]), src)
+    wing = Rig("wing_sail", w["area_m2"], polar, w["z_ref_m"], w["heel_lever_m"], count=w["count"],
+               max_aws_mps=w["max_aws_mps"])
+    tws = wind_at_height(INPUTS["tws10_mps"], w["z_ref_m"])
+    aw = apparent_wind(INPUTS["ship_speed_mps"], tws, INPUTS["twa_deg"])
+    f = sail_forces_true_wind(wing, INPUTS["ship_speed_mps"], INPUTS["tws10_mps"], INPUTS["twa_deg"])
+    stowed = sail_forces(wing, INPUTS["stow_aws_mps"], 90.0)
+    r = INPUTS["rotor"]
+    rotor = Rig("rotor_sail", r["height_m"] * r["diameter_m"],
+                RotorCoefficients(tuple(r["table_spin_ratio"]), tuple(r["table_cl"]),
+                                  tuple(r["table_cd"]), src, tuple(r["table_cp"])),
+                r["z_ref_m"], r["heel_lever_m"], spin_ratio=r["spin_ratio"])
+    rf = sail_forces(rotor, r["aws_mps"], r["awa_deg"])
+    h = INPUTS["heel"]
+    heel = heel_angle_deg(f.heel_moment_nm, h["displacement_t"], h["gm_m"])
+    refused = []
+    for label, call in (("sail_forces aws = nan", lambda: sail_forces(wing, math.nan, 90.0)),
+                        ("sail_forces rho = inf", lambda: sail_forces(wing, 10.0, 90.0, math.inf)),
+                        ("heel_angle_deg displacement = nan", lambda: heel_angle_deg(1.0, math.nan, 1.0)),
+                        ("Rig area = nan", lambda: Rig("wing_sail", math.nan, polar, 30.0, 25.0))):
+        try:
+            call()
+        except ValueError:
+            refused.append(label)
+    hull_in = INPUTS["hull"]
+    hull = HullResistance(tuple(hull_in["speed_mps"]), tuple(hull_in["resistance_kn"]),
+                          Source("synthetic resistance curve of this report", "section 3, Table 3.1",
+                                 "confirmed"))
+    se = speed_estimate(wing, hull, INPUTS["tws10_mps"], INPUTS["twa_deg"])
+    ro = INPUTS["route"]
+    rs = route_saving(wing, [WindBin(*b) for b in ro["bins"]], ro["ship_speed_mps"], hull,
+                      ro["eta_d"], hours=ro["hours"], sfoc_g_per_kwh=ro["sfoc_g_per_kwh"])
+    ae_in = INPUTS["aep"]
+    aep = available_effective_power([ForceCell(10.5, 90.0, p, fk, pk) for fk, pk, p in ae_in["cells"]],
+                                    ae_in["v_ref_kn"], ae_in["eta_d"])
+    matrix = load_circ896_wind_matrix()
+    aep_matrix = available_effective_power(
+        force_matrix(wing, ae_in["v_ref_kn"], matrix, resistance_kn=hull.at(ae_in["v_ref_kn"] * 0.5144)),
+        ae_in["v_ref_kn"], ae_in["eta_d"])
+    f5_refused = []
+    for label, call in (("WindBin tws10 = nan", lambda: WindBin(math.nan, 90.0, 0.5)),
+                        ("HullResistance resistance = nan",
+                         lambda: HullResistance((2.0, 4.0), (math.nan, 1.0), hull.source)),
+                        ("available_effective_power eta_d = 0",
+                         lambda: available_effective_power([ForceCell(10.5, 90.0, 0.6, 1.0, 0.0)], 12.0, 0.0))):
+        try:
+            call()
+        except ValueError:
+            f5_refused.append(label)
+    return kit.canonical({
+        "inputs": INPUTS,
+        "speed_estimate": {"speed_mps": se.speed_mps, "sail_thrust_kn": se.sail_thrust_kn,
+                           "resistance_kn": se.resistance_kn, "converged": se.converged},
+        "route_saving": {"required_shaft_power_kw": rs.required_shaft_power_kw,
+                         "expected_power_saving_kw": rs.expected_power_saving_kw,
+                         "saving_fraction": rs.saving_fraction, "drag_penalty_kw": rs.drag_penalty_kw,
+                         "fuel_saved_t": rs.fuel_saved_t, "max_heel_moment_knm": rs.max_heel_moment_knm,
+                         "bins": [{"thrust_kn": b.thrust_kn, "power_saving_kw": b.power_saving_kw}
+                                  for b in rs.bins]},
+        "available_effective_power": {"feff_peff_kw": aep.feff_peff_kw, "q": aep.q,
+                                      "probability_used": aep.probability_used},
+        "circ896_matrix": {"cells": len(matrix), "probability_total": sum(c.probability for c in matrix),
+                           "feff_peff_kw": aep_matrix.feff_peff_kw, "q": aep_matrix.q,
+                           "probability_used": aep_matrix.probability_used},
+        "wind_at_height_mps": {f"{z:g}": wind_at_height(INPUTS["tws10_mps"], z) for z in INPUTS["heights_m"]},
+        "apparent_wind": {"tws_at_zref_mps": tws, "aws_mps": aw.speed_mps, "awa_deg": aw.angle_deg},
+        "wing": {"lift_n": f.lift_n, "drag_n": f.drag_n, "thrust_n": f.thrust_n,
+                 "side_force_n": f.side_force_n, "heel_moment_nm": f.heel_moment_nm,
+                 "cfx": f.cfx, "thrust_per_m2": f.thrust_per_m2, "total_area_m2": f.total_area_m2,
+                 "thrust_from_cfx_n": force_from_coefficient(f.cfx, f.aws_mps, f.total_area_m2)},
+        "stowed": {"operating": stowed.operating, "thrust_n": stowed.thrust_n, "notes": list(stowed.notes)},
+        "rotor": {"cl": rf.cl, "cd": rf.cd, "thrust_n": rf.thrust_n, "side_force_n": rf.side_force_n,
+                  "drive_power_w": rf.drive_power_w, "area_m2": rf.total_area_m2},
+        "heel_deg": heel,
+        "reference_keys": sorted(REFERENCES),
+        "to_verify": sorted(k for k, v in REFERENCES.items() if v.status == "to verify"),
+        "f1_refused": refused,
+        "f5_refused": f5_refused,
+    })
+
+
+def sections(data):
+    """The ten section bodies."""
+    wz, aw, w, r = data["wind_at_height_mps"], data["apparent_wind"], data["wing"], data["rotor"]
+    se, rs, ae, mx = (data["speed_estimate"], data["route_saving"], data["available_effective_power"],
+                      data["circ896_matrix"])
+    numbers = kit.number_rows([
+        ("True wind at 30 m from 10 m/s at 10 m", f'{wz["30"]:.6f}', "m/s", "[A, H1]"),
+        ("True wind at 400 m (held at 300 m)", f'{wz["400"]:.6f}', "m/s", "[A, H1]"),
+        ("Apparent wind speed", f'{aw["aws_mps"]:.6f}', "m/s", "[A, H2]"),
+        ("Apparent wind angle", f'{aw["awa_deg"]:.6f}', "deg", "[A, H2]"),
+        ("Wing lift, two units", f'{w["lift_n"]:.3f}', "N", "[A, H3]"),
+        ("Wing drag, two units", f'{w["drag_n"]:.3f}', "N", "[A, H3]"),
+        ("Wing thrust X", f'{w["thrust_n"]:.3f}', "N", "[A, H3]"),
+        ("Wing side force Y", f'{w["side_force_n"]:.3f}', "N", "[A, H3]"),
+        ("Heel moment Y × 25 m", f'{w["heel_moment_nm"]:.1f}', "N m", "[A, H3]"),
+        ("CFx", f'{w["cfx"]:.6f}', "dimensionless", "[A, H4]"),
+        ("Thrust per m² of sail", f'{w["thrust_per_m2"]:.4f}', "N/m²", "[A, H4]"),
+        ("Rotor CL, CD at spin ratio 2", f'{r["cl"]:.3f}, {r["cd"]:.3f}', "dimensionless", "[A, H5]"),
+        ("Rotor thrust at AWA 90°", f'{r["thrust_n"]:.3f}', "N", "[A, H5]"),
+        ("Rotor drive power", f'{r["drive_power_w"]:.3f}', "W", "[A, H5]"),
+        ("Steady heel, Δ 20 000 t, GM 1.5 m", f'{data["heel_deg"]:.6f}', "deg", "[A, H6]"),
+        ("Sail-only speed, beam wind, R = 10 V² kN curve", f'{se["speed_mps"]:.6f}', "m/s", "[P, H7]"),
+        ("Sail thrust at that speed", f'{se["sail_thrust_kn"]:.3f}', "kN", "[P, H7]"),
+        ("Required shaft power at 6 m/s", f'{rs["required_shaft_power_kw"]:.3f}', "kW", "[P, H8]"),
+        ("Expected shaft-power saving", f'{rs["expected_power_saving_kw"]:.3f}', "kW", "[P, H8]"),
+        ("Saving fraction", f'{rs["saving_fraction"]:.6f}', "dimensionless", "[P, H8]"),
+        ("Head-wind drag penalty (not subtracted)", f'{rs["drag_penalty_kw"]:.3f}', "kW", "[P, H8]"),
+        ("Fuel saved, 1000 h at 180 g/kWh", f'{rs["fuel_saved_t"]:.3f}', "t", "[P, H8]"),
+        ("f_eff P_eff, three synthetic cells", f'{ae["feff_peff_kw"]:.3f}', "kW", "[P, H9]"),
+        ("f_eff P_eff, Appendix 2 matrix (computed, not hand-checked)", f'{mx["feff_peff_kw"]:.3f}', "kW", "[P, D]"),
+    ])
+    inventory = kit.inventory(PACKAGE, [
+        ("aero", "ship speed m/s, true wind m/s at 10 m, angle deg, rig area m², caller CL/CD polar → apparent wind m/s and deg, lift, drag, thrust, side force N, heel moment N m, rotor power W, heel deg"),
+        ("performance", "rig forces, caller hull resistance curve kN, wind bins → speed m/s, shaft-power saving kW, fuel t, Circ.896 f_eff P_eff kW"),
+        ("sources", "document and locator text → Source records; REFERENCES of the Circ.896 values"),
+    ])
+    to_verify = ", ".join(f"<code>{k}</code>" for k in data["to_verify"]) or "none"
+    return [
+        f"<p>The <code>aero</code> functions of <code>wind_propulsion</code> reproduce independent hand values for a synthetic two-unit wing sail and a synthetic rotor. The 10 m/s true wind becomes {wz['30']:.6f} m/s at 30 m by the 1/9 power law [H1]. The apparent wind is {aw['aws_mps']:.6f} m/s at {aw['awa_deg']:.6f}° [H2]. The wing gives thrust {w['thrust_n']:.3f} N and side force {w['side_force_n']:.3f} N [H3], and the CFx route returns the same thrust [H4]. The rotor results are in [H5] and the steady heel of {data['heel_deg']:.6f}° in [H6]. Fix F1: NaN and infinite inputs passed the sign checks of <code>sail_forces</code>, <code>force_from_coefficient</code>, <code>heel_angle_deg</code> and <code>Rig</code> and gave NaN forces and angles; they now raise <code>ValueError</code>. The polars are synthetic, so no rig is assessed. In <code>performance</code> the sail-only speed against a synthetic 10 V² kN resistance curve is {se['speed_mps']:.6f} m/s [H7]. At 6 m/s the route saving is {rs['expected_power_saving_kw']:.3f} kW of {rs['required_shaft_power_kw']:.3f} kW [H8]. The Circ.896 para 2.3.1 value on three synthetic cells is {ae['feff_peff_kw']:.3f} kW [H9]. Fix F5: NaN and infinite inputs passed <code>WindBin</code>, <code>HullResistance</code>, the route hours and SFOC and <code>available_effective_power</code>; they now raise <code>ValueError</code>. Real rig polars and physical validation are NOT_EVALUATED.</p>",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction F5 of this report (F1 and F4 are on the reviewed revision). The package is a concept-design screen of wind-assisted propulsion after IMO MEPC.1/Circ.896 [S]. Every lift and drag polar is a caller input carrying a <code>Source</code>; the package holds only the Circ.896 values listed in <code>REFERENCES</code>. This revision covers <code>aero</code>, <code>performance</code> and <code>sources</code>; the data files [D] are inventoried, and the Appendix 2 matrix is re-read from the circular in revision D [M].</p>{inventory}",
+        "<p>All rig inputs are synthetic; the constant polars are not a published rig.</p>"
+        + kit.table(["Input", "Value and units", "Basis"], [
+            ("Ship speed; true wind at 10 m; true wind angle", "6 m/s; 10 m/s; 90° (beam)", "Synthetic"),
+            ("Wing sail", "2 units × 500 m², z_ref 30 m, heel lever 25 m, CL 1.5 and CD 0.3 at every angle, stowed above 25 m/s", "Synthetic polar"),
+            ("Rotor", "30 m × 5 m (150 m²), z_ref 20 m, lever 20 m, spin ratio 2; table SR 0 and 4: CL 0 and 10, CD 0.5 and 0.9, CP 0 and 0.2; AWS 10 m/s at 90°", "Synthetic polar"),
+            ("Heel", "Δ 20 000 t, GM 1.5 m, g 9.80665 m/s²", "Synthetic"),
+            ("Hull resistance", "2, 4, 6, 8 m/s: 40, 160, 360, 640 kN (10 V², linear between points)", "Synthetic curve"),
+            ("Route", "6 m/s, η_D 0.7; bins TWS10 10 m/s at TWA 90° (p 0.5) and 0° (p 0.2), calm 0.3; 1000 h, SFOC 180 g/kWh", "Synthetic"),
+            ("Circ.896 cells", "F 100, 50, 10 kN; P 0, 5, 0 kW; W 0.3, 0.3, 0.4; V_ref 12 kn, η_D 0.7", "Synthetic"),
+            ("Air density; height exponent; cap", "1.225 kg/m³; 1/9; 300 m", "[S] paras 2.4.3.1.6.2 and 2.4.3.1.3"),
+        ], "Table 3.1. Synthetic inputs and the Circ.896 values used."),
+        "<p>[A] U(z) = U10 (min(z, 300)/10)^(1/9). With heading along +x and angles from the bow: u = V + U cos TWA, v = U sin TWA, AWS = √(u² + v²), AWA = atan2(v, u). With q = ½ ρ AWS²: L = q A CL, D = q A CD, X = L sin AWA − D cos AWA, Y = L cos AWA + D sin AWA, M = Y z_lever. CFx = CL sin AWA − CD cos AWA and F = CFx q A [S para 2.4.3.1.6]. Rotor: A = height × diameter, P = CP q AWS A. Steady heel φ = asin(M/(Δ g GM)), valid while GZ is linear in heel.</p>"
+        "<p>[P] Speed: bisection on X(V)/1000 + T_prop − R(V) = 0 over [0, top of the curve]. Route: per bin, credit min(max(X, 0), R); saving credit V/η_D − P_drive; expected saving Σ p saving; required power R V/η_D; head-wind drag penalty Σ p (−X) V/η_D, reported and not subtracted; fuel = saving × hours × SFOC/10⁶. Circ.896 para 2.3.1: elements sorted by F, descending; q the smallest count with Σ W ≥ 1/2; f_eff P_eff = (0.5144 V_ref/η_D Σ_q F W − Σ_q P W)/Σ_q W [S].</p>",
+        "<p>[H1] 3^(1/9) = 1.129831; U(30) = 11.298310 m/s. At 400 m the 300 m cap applies: 30^(1/9) = 1.459233, U = 14.592328 m/s.</p>"
+        "<p>[H2] u = 6 m/s (cos 90° = 0), v = 11.298310 m/s; AWS = √(36 + 127.651801) = 12.792646 m/s; AWA = atan2(11.298310, 6) = 62.029334°.</p>"
+        "<p>[H3] q = 0.6125 × 12.792646² = 100.237 Pa; A = 1000 m²; L = 1.5 q A and D = 0.3 q A. sin AWA = 11.298310/12.792646 and cos AWA = 6/12.792646, so X = q A (1.5 × 11.298310 − 0.3 × 6)/12.792646 = 118 687.896 N and Y = q A (1.5 × 6 + 0.3 × 11.298310)/12.792646 = 97 077.821 N; M = 25 Y.</p>"
+        "<p>[H4] CFx = (1.5 × 11.298310 − 0.3 × 6)/12.792646; CFx q A must equal X; X/A gives the thrust per m².</p>"
+        "<p>[H5] Spin ratio 2 is the mid-point of the table: CL 5, CD 0.7, CP 0.1. q = 0.6125 × 100 = 61.25 Pa, A = 150 m². At AWA 90° X = L = 61.25 × 150 × 5 = 45 937.5 N, Y = D = 6431.25 N, P = 0.1 × 61.25 × 10 × 150 = 9187.5 W.</p>"
+        "<p>[H6] φ = asin(25 Y/(20 000 000 × 9.80665 × 1.5)) = 0.472657°.</p>"
+        "<p>Above 25 m/s the wing is stowed: thrust 0 and <code>operating</code> false [S para 2.4.4.2].</p>"
+        f"<p>[H7] With U = 11.298310 m/s at 30 m and beam wind, X(V) = q A (1.5 U − 0.3 V)/AWS. At 3 m/s, X = 114.900 kN against R = 100 kN (linear between 2 and 4 m/s), and the sail drives the ship faster. At 4 m/s, X = 115.604 kN against R = 160 kN, and it slows. The root is at {se['speed_mps']:.6f} m/s, where R = 40 + 60 (V − 2) = {se['resistance_kn']:.3f} kN and the closed-form X is {se['sail_thrust_kn']:.3f} kN.</p>"
+        "<p>[H8] R(6) = 360 kN, so the required power is 360 × 6/0.7 = 3085.714 kW. The beam bin's X is the 118.688 kN of H3 (below R), and its saving is 118.688 × 6/0.7 = 1017.325 kW. In the head bin u = 6 + 11.298310 = 17.298310 m/s and AWA = 0, so X = −D = −0.6125 × 17.298310² × 1000 × 0.3 = −54.984 kN. That bin gets no credit, and its penalty is 0.2 × 54.984 × 6/0.7 = 94.258 kW. The expected saving is 0.5 × 1017.325 = 508.662 kW, which is 0.164844 of the required power. The fuel saved is 508.662 × 1000 × 180/10⁶ = 91.559 t.</p>"
+        "<p>[H9] Sorted by F: 100 and 50 kN reach Σ W = 0.6 ≥ 0.5, so q = 2. f_eff P_eff = (0.5144 × 12/0.7 × (100 × 0.3 + 50 × 0.3) − 5 × 0.3)/0.6 = (396.823 − 1.5)/0.6 = 658.871 kW.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H6 at relative 1e-12. A negative control regenerates a consistent report with a wrong thrust and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision of revision A (21 failed, 1 passed). Fix F5 has its own tests [T], which fail on the reviewed revision of this report (21 failed, 2 passed). H7 to H9 are checked at relative 1e-12, except the speed root. That root is checked through the residual of the closed-form thrust against the hand-interpolated resistance, within the bisection tolerance.</p>",
+        "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
+        + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
+        "<p>F1 (corrected). The sign checks <code>aws_mps &lt; 0</code>, <code>rho &lt;= 0</code>, <code>area_m2 &lt;= 0</code> and <code>displacement_t &lt;= 0</code> are false for NaN, so <code>sail_forces</code> returned NaN forces for a NaN wind or angle, <code>force_from_coefficient</code> a NaN force, <code>heel_angle_deg</code> a NaN or zero heel for a NaN or infinite displacement, and <code>Rig</code> held a NaN area or heel lever. Each now raises <code>ValueError</code>; <code>Rig.count</code> refuses <code>True</code>. Tests [T] fail on the reviewed revision.</p>"
+        "<p>F2 (settled at the source, revision D). <code>sail_forces</code> applies the stowage limit to the apparent wind at <code>z_ref</code>. Circ.896 para 2.4.4.2 (Annex page 16) sets F(V_ref)_k to zero for any (wind direction; wind force) pair outside the operational domain validated in the operations manual, and paras 2.4.4.1 and 2.4.4.4 tie that domain to the system and the ship. The circular does not state whether the domain is on apparent or true wind. The apparent-wind limit is therefore the module's own basis, recorded as <code>operational_domain_basis</code> in [R]; a caller whose operations manual states the limit on true wind at 10 m must convert it. No code change.</p>"
+        f"<p>F3 (open). <code>REFERENCES</code> entries still marked <code>to verify</code>: {to_verify}. The ITTC 7.5-04-01-01.1 clause behind the 1/9 exponent is also noted as to verify: Circ.896 footnote 5 (Annex page 15) names the procedure (2017) but no clause, and no copy of the procedure was reached. The other Circ.896 locators of [R] were read again in the same copy and match.</p>"
+        "<p>F4 (corrected, revision B). <code>apparent_wind</code> and <code>sail_forces</code> fold the wind angle to [0, 180] for the polar, so a port wind gave the same side force and heel moment as the starboard wind. <code>side_force_n</code> and <code>heel_moment_nm</code> now carry <code>side_sign</code> of the input angle: positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg, with the rig taken as mirror-symmetric. Circ.896 states no side convention; this one is the module's own. <code>performance.unit_coefficient_table</code> carries the same sign in its side columns. Thrust and the folded angle are unchanged. Tests [T] fail on the reviewed revision.</p>"
+        "<p>F5 (corrected, revision C). The sign checks of <code>performance</code> are false for NaN. <code>WindBin</code> held a NaN wind speed or angle, and <code>HullResistance</code> a NaN or infinite speed or resistance; a negative resistance was also accepted. <code>route_saving</code> returned a NaN fuel mass for NaN hours or SFOC. <code>available_effective_power</code> returned NaN for a NaN reference speed or η_D, and raised ZeroDivisionError for η_D = 0. Each now raises <code>ValueError</code>. Tests [T] fail on the reviewed revision.</p>"
+        f"<p>The Appendix 2 matrix [D] holds {mx['cells']} cells with a total probability of {mx['probability_total']:.4f} (the printed rounding). Over it, the synthetic wing at V_ref 12 kn gives f_eff P_eff {mx['feff_peff_kw']:.3f} kW with q = {mx['q']}. This value is computed and not hand-checked. Revision D re-reads the matrix [M]: an independent block-wise parse of Appendix 2 Table 1 (Annex page 23) in the IMO-hosted copy (SHA-256 bed74335…72754f6b6) matches the CSV in all 1872 cells, with a printed sum of 0.9960. Every entry of the open top bin (≥ 25 m/s) is 0.0000, so its assumed centre of 25.5 m/s changes no matrix result.</p>"
+        "<p>NOT_EVALUATED: real rig polars (none is built in), rig-rig and hull-rig interaction, wind gradient across the rig height, added resistance from leeway, heel and rudder (not modelled), a hand check of the matrix run, and physical validation.</p>",
+        "<p>A later revision should verify the F3 locators in the ITTC documents and hand-check the matrix run.</p>",
+        f"<ul><li>[A] {kit.source_link(PACKAGE + '/aero.py')}: apparent wind, height correction, forces and heel.</li>"
+        f"<li>[P] {kit.source_link(PACKAGE + '/performance.py')}: speed, route saving and available power.</li>"
+        f"<li>[R] {kit.source_link(PACKAGE + '/sources.py')}: Source records and REFERENCES.</li>"
+        f"<li>[D] {kit.source_link(PACKAGE + '/data/README.md')}: data files and their sources.</li>"
+        "<li>[S] IMO MEPC.1/Circ.896 (14 December 2021), Annex part 2: paras 2.3.1, 2.4.2, 2.4.3.1.2, 2.4.3.1.3, 2.4.3.1.6, 2.4.4.1 to 2.4.4.4 and Appendix 2 Table 1, as recorded in [R]; values only.</li>"
+        f"<li>[M] {kit.source_link(PACKAGE + '/data/circ896_matrix_reread.json')}: re-read record, written by {kit.source_link('scripts/wind_propulsion/reread_circ896_matrix.py')} and checked by {kit.source_link('tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py')}.</li>"
+        f"<li>[T] {kit.source_link('tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py')}: tests of fix F1; {kit.source_link('tests/naval_architecture/test_wind_propulsion_side_sign_7994.py')}: tests of fix F4; {kit.source_link('tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py')}: tests of fix F5.</li>"
+        f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
+        "<li>[H1] to [H9]: hand calculations in section 5.</li></ul>",
+    ]
+
+
+def build(scratch, output_dir):
+    """Write the five deliverables."""
+    data = calculate(scratch)
+    kit.build(SPEC, data, sections(data), output_dir)
+
+
+if __name__ == "__main__":
+    kit.main(build, __doc__)

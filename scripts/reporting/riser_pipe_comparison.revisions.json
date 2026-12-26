@@ -1,5 +1,5 @@
 {
-  "revision": "10",
+  "revision": "11",
   "history": [
     {
       "revision": "0",
@@ -55,6 +55,11 @@
       "revision": "10",
       "date": "2026-12-22",
       "change": "API RP 1111 module: the 3rd edition (1999) propagation factor f_p is 0.80 by 4.3.2.3.2 Eq. (9), not 0.72 (#5704). The comparison runs the 2015 entry, which already held 0.80; comparison values unchanged."
+    },
+    {
+      "revision": "11",
+      "date": "2026-12-23",
+      "change": "Wall thickness cells, the supplied wall and the minimum passing wall, are shown to three decimals by the engineering register rule 7 (#5438). Comparison values unchanged."
     }
   ],
   "criteria_sha256": "6baa5214ec98a0493cd6b58276cd879b7c95c00fe33f0e2f1fb80b49a511e023",

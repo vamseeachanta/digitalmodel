@@ -1,0 +1,1 @@
+- `subsea.viv_analysis.measured_damage.strain_damage_rate` turns a measured or reconstructed riser strain history into rainflow S-N damage per hour and fatigue life at each position (#5831, step 3).

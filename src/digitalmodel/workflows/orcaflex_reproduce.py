@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.infrastructure.persistence.provenance import (
     DataProvenance, compute_hash,
 )
@@ -117,7 +118,7 @@ def _code_identity():
                             capture_output=True, text=True, env=env, check=True)
     return {"git_revision": result.stdout.strip(), "python": sys.version,
             "executable": sys.executable, "source_root": str(root),
-            "workflow_sha256": {name: compute_hash(Path(__file__).parent / name)
+            "workflow_sha256": {name: source_text_sha256(Path(__file__).parent / name)
                                 for name in ('orcaflex_reproduce.py', 'orcaflex_reproduce_results.py')}}
 
 
@@ -237,10 +238,28 @@ def _prepare(config_path, output, config):
     return model_path, input_path
 
 
+# Fresh-receipt fields a saved run.json must repeat exactly; it may not shadow them.
+_RESUME_PINNED = ("run_id", "engineering_qualified", "engineering_acceptance", "limitations")
+
+
 def _resume(output, config, receipt):
+    """Load a saved receipt for postprocessing, refusing one that shadows pins.
+
+    Contract: issue 2141, dict.update trust-boundary audit case. The saved
+    run.json must be a JSON object whose run_id, engineering_qualified,
+    engineering_acceptance and limitations equal, with the same type (0 is not
+    False), those of the fresh receipt;
+    a missing or different value raises ValueError before anything is merged.
+    """
     previous = json.loads((output / "run.json").read_text())
+    if not isinstance(previous, dict):
+        raise ValueError("Resume receipt must be a JSON object")
     if previous.get("model_sha256") != config["model_sha256"]:
         raise ValueError("Resume source identity mismatch")
+    for key in _RESUME_PINNED:
+        value = previous.get(key)
+        if type(value) is not type(receipt[key]) or value != receipt[key]:
+            raise ValueError(f"Resume receipt {key} differs from the fresh receipt")
     receipt.update(previous)
     model_path = output / "source" / Path(config["model"]).name
     if compute_hash(model_path) != config["model_sha256"]:

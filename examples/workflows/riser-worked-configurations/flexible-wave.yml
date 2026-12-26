@@ -1,0 +1,20 @@
+form: wave
+status: assumed
+source: Synthetic flexible pipe for issue 3948. Applies to all fields.
+depth_m: 1000
+od_m: 0.30
+id_m: 0.20
+empty_kg_m: 140
+contents_kg_m3: 850
+seawater_kg_m3: 1025
+gravity_m_s2: 9.81
+storage_mbr_m: 4
+operating_mbr_m: 6
+allowable_n: 1200000
+ei_nm2: 50000
+min_sag_m: 25
+min_hog_clearance_m: 30
+horizontal_n: 120000
+lower_m: 400
+uplift_n_m: 1800
+buoyed_m: 280

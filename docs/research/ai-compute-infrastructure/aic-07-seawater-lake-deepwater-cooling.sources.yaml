@@ -1,0 +1,331 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-07-seawater-lake-deepwater-cooling.md
+issue: 5855
+source_of_entries: AIC-07 work package, AI compute research programme
+checked: '2026-12-22'
+companion_file: aic-07-seawater-lake-deepwater-cooling.records.yaml
+status_values:
+  read: page or document text was read
+  read-abstract: only the abstract or record page was read
+  search-snippet: seen only as a web-search snippet; page not read
+  not-retrieved: fetch refused or text not extractable; listed for follow-up
+sources:
+- id: S1
+  citation: Hamina, Finland - Google Data Center Location (operator page). Google, accessed 2026.
+  url: https://datacenters.google/locations/hamina-finland
+  status: read
+- id: S2
+  citation: Bardelline J. Google Uses Sea Water to Cool Finland Data Center. Trellis (GreenBiz), 31 May 2011.
+  url: https://trellis.net/article/google-uses-sea-water-cool-finland-data-center/
+  status: read
+- id: S3
+  citation: Jennings R. Cool your data center with seawater? (opinion column). Computerworld, 24 May 2011.
+  url: https://www.computerworld.com/article/1350405/cool-your-data-center-with-seawater.html
+  status: read
+- id: S4
+  citation: Miller R. Google Using Sea Water to Cool Finland Project. Data Center Knowledge, 15 Sep 2010.
+  url: https://www.datacenterknowledge.com/archives/2010/09/15/google-using-sea-water-to-cool-finland-project
+  status: read
+- id: S5
+  citation: Townsend B. Our first offsite heat recovery project lands in Finland. Google blog, 20 May 2024.
+  url: https://blog.google/around-the-globe/google-europe/our-first-offsite-heat-recovery-project-lands-in-finland/
+  status: read
+- id: S6
+  citation: Cooling - Green Mountain Data Center (vendor page). Green Mountain AS, accessed 2026.
+  url: https://greenmountain.no/power-and-cooling/
+  status: read
+- id: S7
+  citation: Massive, Six-Story Data Center in a Norwegian Mine Comes Online. Data Center Knowledge, 10 May 2017.
+  url: https://www.datacenterknowledge.com/archives/2017/05/10/massive-six-story-data-center-in-a-norwegian-mine-comes-online
+  status: read
+- id: S8
+  citation: 'Lefdal Mine: Green computing power at the fjord (case study, from be top 1/2022). Rittal.'
+  url: https://www.rittal.com/sg-en/Loesungen/Referenzen/Lefdal-MIne
+  status: read
+- id: S9
+  citation: 'Best Practice: Deep Lake Water Cooling System (Toronto). NYC Global Partners Innovation Exchange, updated
+    22 Dec 2009.'
+  url: https://www.nyc.gov/assets/globalpartners/downloads/pdf/Toronto_DLWC.pdf
+  status: read
+- id: S10
+  citation: Deep Lake Water Cooling Project Pre-Design Study. City of Toronto, Works Committee report of 8 May 2000,
+    adopted by Council June 2000.
+  url: https://www.toronto.ca/legdocs/2000/agendas/council/cc/cc000607/wks12rpt/cl004.pdf
+  status: read
+- id: S11
+  citation: Deep Lake Water Cooling System. Wikipedia, last edited 18 Nov 2026.
+  url: https://en.wikipedia.org/wiki/Deep_Lake_Water_Cooling_System
+  status: read
+- id: S12
+  citation: How Lake Source Cooling Works. Cornell University Facilities and Campus Services, undated.
+  url: https://fcs.cornell.edu/departments/energy-sustainability/utilities/cooling-home/cooling-production-home/lake-source-cooling-home/how-lake-source-cooling-works
+  status: read
+- id: S13
+  citation: Mazurkiewicz G. Lake Source Cooling Project Reduces Energy Use By 86%. ACHR News, 21 Dec 2001.
+  url: https://www.achrnews.com/articles/87467-lake-source-cooling-project-reduces-energy-use-by-86
+  status: read
+- id: S14
+  citation: Cooling From The Depths (reprinted from Progressive Engineer). ACHR News, 29 Apr 2003.
+  url: https://www.achrnews.com/articles/91017-cooling-from-the-depths
+  status: read
+- id: S15
+  citation: Joyce L. Cornell issues update on Lake Source Cooling. Cornell Chronicle, 1 Oct 1999.
+  url: https://www.news.cornell.edu/stories/1999/10/cornell-issues-update-lake-source-cooling
+  status: read
+- id: S16
+  citation: SPDES Discharge Permit NY0244741, Cornell University Lake Source Cooling Facility, effective 1 May 2018,
+    modified 26 Apr 2019 and 1 Jun 2020. New York State Department of Environmental Conservation.
+  url: https://extapps.dec.ny.gov/data/IF/SPDES/NY0244741/Permit.IndSPDES.NY0244741.2020-06-01.Modification_x.pdf
+  status: read
+- id: S17
+  citation: Seawater Air Conditioning (SWAC) (vendor page). Makai Ocean Engineering, undated.
+  url: https://www.makai.com/?p=690
+  status: read
+- id: S18
+  citation: 'Case study: IHG Hotels & Resorts - InterContinental Bora Bora continues to lower costs and carbon emissions
+    using seawater. World Sustainable Hospitality Alliance, undated (about 2023).'
+  url: https://sustainablehospitalityalliance.org/resource/case-study-ihg-seawater-cooling/
+  status: read
+- id: S19
+  citation: Hawaii Seawater Air Conditioning Plans Shut Down Over Costs (Associated Press). Hawai'i Public Radio, 29 Dec
+    2020.
+  url: https://www.hawaiipublicradio.org/local-news/2020-12-29/hawaii-seawater-air-conditioning-plans-shut-down-over-costs
+  status: read
+- id: S20
+  citation: Konan D.E., Grau E.G. Understanding and Communicating the Environmental Impacts of Seawater Air Conditioning
+    in Waikiki. University of Hawai'i Sea Grant, report to State of Hawai'i DBEDT, 19 Sep 2012.
+  url: https://energy.hawaii.gov/wp-content/uploads/2011/10/Seawater-AC-Final-Report-9-19-12.pdf
+  status: read
+- id: S21
+  citation: 'Coony J., Johnson R.S. Sustainable cooling: A deep dive into seawater air-conditioning solutions for the
+    Caribbean. World Bank Blogs, 24 Jul 2024.'
+  url: https://blogs.worldbank.org/en/latinamerica/sustainable-cooling--a-deep-dive-into-seawater-air-conditioning-
+  status: read
+- id: S22
+  citation: Miles K. Seawater cooling gains ground in green energy push. Jamaica Observer, 8 Jun 2025.
+  url: https://www.jamaicaobserver.com/2025/06/08/seawater-cooling-gains-ground-green-energy-push/
+  status: read
+- id: S23
+  citation: Sea water air conditioning. Wikipedia, revision of 18 Jun 2025.
+  url: https://en.wikipedia.org/wiki/Sea_water_air_conditioning
+  status: read
+- id: S24
+  citation: Deep water source cooling. Wikipedia, accessed 22 Dec 2026.
+  url: https://en.wikipedia.org/wiki/Lake_cooling
+  status: read
+- id: S25
+  citation: de Zwart T. Vortex-induced vibrations in OTEC - an analysis of VIV of a cold water pipe for OTEC plants
+    (MSc thesis). TU Delft, 2017.
+  url: https://repository.tudelft.nl/record/uuid:c94cdc0a-1543-4366-97fb-b17798938e0c
+  status: read-abstract
+  note: full thesis PDF exceeded the 10 MB fetch limit
+- id: S26
+  citation: 'Money Down the Tube: A Decade of OTEC Research. Environment Hawaii, Vol 1 No 11, May 1991.'
+  url: https://environment-hawaii.org/money-down-the-tube-a-decade-of-otec-research/
+  status: read
+- id: S27
+  citation: Nihous G.C. Ocean thermal energy - technological challenges. IEA Ocean Energy Systems (OES), undated.
+  url: https://www.ocean-energy-systems.org/what-is-ocean-energy/ocean-thermal-energy/technological-challenges/
+  status: read
+- id: S28
+  citation: Patel S. Largest OTEC Facility Inaugurated in Hawaii. POWER, 1 Oct 2015.
+  url: https://www.powermag.com/largest-otec-facility-inaugurated-in-hawaii
+  status: read
+- id: S29
+  citation: Thomas A., Hillis D.L. Biofouling and corrosion research for marine heat exchangers. Argonne National
+    Laboratory, Oceans '89 conference, CONF-8909128-4, 1989.
+  url: https://www.osti.gov/servlets/purl/5792887
+  status: read
+- id: S30
+  citation: Berger L.R., Berger J.A. Countermeasures to microbiofouling in simulated ocean thermal energy conversion
+    heat exchangers with surface and deep ocean water in Hawaii. Applied and Environmental Microbiology 51(6), 1986.
+  url: https://www.osti.gov/biblio/5472340
+  status: read-abstract
+- id: S31
+  citation: Pita E. Design of intakes and outfalls to avoid risks during operation. Australian Water Association, Water
+    e-Journal Vol 9 No 2, 18 May 2023.
+  url: https://info.awa.asn.au/water-e-journal/design-of-intakes-and-outfalls-to-avoid-risks-during-operation
+  status: read
+- id: S32
+  citation: '[COP Special 1] Power and Industry: The Kumejima Model''s Potential to Revitalize Islands. JICA, 28 Nov 2023.'
+  url: https://www.jica.go.jp/english/information/topics/2023/20231117_01.html
+  status: read
+- id: S33
+  citation: Kumejima OTEC and deep ocean water presentation. Okinawa Prefecture, about 2013.
+  url: https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/019/730/h25houkokusyo2.pdf
+  status: search-snippet
+  note: 612 m intake depth and 13,000 t/day capacity seen in the snippet only
+- id: S34
+  citation: 40 CFR 125.94 - requirements for existing facilities (cooling water intake structures). eCFR (official), current
+    text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-J/section-125.94
+  status: read
+  note: The ecfr.gov page redirects automated clients; the same official text was read through the eCFR renderer API on
+    23 Dec 2026 (https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-40?part=125&section=125.94).
+- id: S35
+  citation: Haw. Code R. 11-54-6 - uses and specific criteria applicable to marine waters (Cornell LII copy).
+  url: https://www.law.cornell.edu/regulations/hawaii/Haw-Code-R-SS-11-54-6
+  status: read
+  note: Unofficial third-party reproduction. The official Department of Health text is S58, which was read and is the basis
+    for the note.
+- id: S36
+  citation: Haw. Code R. 11-54-9 - zones of mixing (Cornell LII copy).
+  url: https://www.law.cornell.edu/regulations/hawaii/Haw-Code-R-SS-11-54-9
+  status: read
+  note: Unofficial third-party reproduction, and superseded. Section 11-54-9 is repealed (contents of the 2021 chapter, S58); the rule now sits in HAR 11-55-41(c)(5)(D) (S59).
+- id: S37
+  citation: The Surface Waters (Fishlife) (Classification) Regulations 1997, SI 1997/1331, Schedules (as made).
+    legislation.gov.uk.
+  url: https://www.legislation.gov.uk/uksi/1997/1331/schedules/made
+  status: read
+  note: Historical. SI 1997/1331 was revoked on 6 April 2015 by SI 2015/524 reg 2(f) (S57).
+- id: S38
+  citation: Cooling Water Intakes (web page, updated 13 Nov 2026). US EPA.
+  url: https://www.epa.gov/cooling-water-intakes
+  status: read
+  note: Links to the section 316(b) rules; does not itself state the 2 MGD threshold.
+- id: S39
+  citation: Coony J., Johnson R. SWAC presentation (ESMAP event, Oct 2024). ESMAP / World Bank.
+  url: https://esmap.org/sites/default/files/2022/Presentations/SWAC-J-Coony-R-Johnson-Event-Oct-2024.pdf
+  status: search-snippet
+  note: fetch returned 403; snippet gave 854 tons, US$16.4 M capex and a 4,418 m pipeline for Runaway Bay
+- id: S40
+  citation: Pre-feasibility study on deep seawater air-conditioning in the Caribbean (final report). ESMAP, 2015.
+  url: https://esmap.org/sites/esmap.org/files/Caribbean_SWAC_Final_Report_01-10_web.pdf
+  status: not-retrieved
+  note: fetch returned 403
+- id: S41
+  citation: Google Using Sea Water to Cool Finland Project (updated version). Data Center Knowledge.
+  url: https://www.datacenterknowledge.com/hyperscalers/google-using-sea-water-to-cool-finland-project
+  status: search-snippet
+  note: quarter-mile tunnel seen in the snippet only
+- id: S42
+  citation: Meinhardt - An Introduction to Seawater Air Conditioning (SWAC). AustCham Thailand.
+  url: https://www.austchamthailand.com/resources/news/meinhardt-introduction-seawater-air-conditioning-swac
+  status: search-snippet
+  note: fetch timed out; snippet gave Tahiti CHPF 6,000 kW, 2022, 3,800 m intake from 900 m
+- id: S43
+  citation: Honolulu Seawater Air Conditioning, incidental harassment authorization application (NOAA NMFS), 2012.
+  url: https://webarchive.library.unt.edu/web/20120916054412/http://www.nmfs.noaa.gov/pr/pdfs/permits/honolulu_seawater_iha_2012.pdf
+  status: search-snippet
+  note: 63 in intake, about 25,000 ft, ending near 1,755 ft, seen in the snippet only
+- id: S45
+  citation: OTEC cold water pipe design for problems caused by vortex-excited oscillations. US DOE report (OSTI 5360514).
+  url: https://www.osti.gov/servlets/purl/5360514
+  status: not-retrieved
+  note: scanned PDF; no text could be extracted
+- id: S46
+  citation: McGuinness T., Scotti R. OTEC Cold Water Pipe - Program, Problems, and Procedures. NOAA technical report OOE
+    5, 1980.
+  url: https://repository.library.noaa.gov/view/noaa/23468
+  status: read-abstract
+  note: landing page read; the PDF is scanned and was not read
+- id: S47
+  citation: Directive 2006/44/EC on the quality of fresh waters needing protection or improvement to support fish life.
+    EUR-Lex.
+  url: https://eur-lex.europa.eu/eli/dir/2006/44/oj/eng
+  status: search-snippet
+  note: fetch returned an empty body; snippet gave end of validity 21/12/2013, implicitly repealed by 2000/60/EC
+- id: S48
+  citation: 'Deep Lake Water Cooling Expansion Project (staff report and background file 140486), pp. 6-8. City of Toronto,
+    Infrastructure and Environment Committee, 2019.'
+  url: https://www.toronto.ca/legdocs/mmis/2019/ie/bgrd/backgroundfile-140486.pdf
+  status: read
+  note: 'p. 7: expansion raw water passes Enwave heat exchangers at John Street, then the Simcoe Street Cooling Plant, then
+    is discharged by permit via the Simcoe Street sewer to the inner harbour; fourth intake 1450 mm HDPE.'
+- id: S49
+  citation: DLWC Supply Expansion Municipal Class Environmental Assessment, Phase 1 and 2 Project File Report, Executive
+    Summary, pp. ES-5 to ES-6. City of Toronto and Enwave Energy Corporation, 10 Sep 2020.
+  url: https://www.toronto.ca/wp-content/uploads/2020/09/86d2-2020Sept-DLWC-EAPhase12_Report-Exec-Summary-AODA.pdf
+  status: read
+  note: New intakes bypass the Island WTP in a raw-water tunnel separate from drinking water; warmed raw water is discharged
+    to Lake Ontario via the City stormwater system.
+- id: S50
+  citation: Honolulu Seawater Air Conditioning Final Environmental Impact Statement (federal), June 2014, abstract, ES and
+    section 2. Filed as DLNR exhibit F-4-5, 2019.
+  url: https://dlnr.hawaii.gov/wp-content/uploads/2019/03/F-4-Exhibit-5-Final-EIS-for-HSWAC.pdf
+  status: read
+  note: 'Preferred Alternative 4: 63 in intake about 25,000 ft to 1,755 ft, drawing from 1,741 ft; 54 in return to a 25-port
+    diffuser at 326-423 ft; 44,000 gpm maximum. Alternative 1 (DEIS preferred) diffuser at 120-150 ft. Design document,
+    not a permit condition.'
+- id: S51
+  citation: Honolulu Seawater Air Conditioning Final EIS (state, HRS chapter 343), accepted Sep 2009. Hawaii Office of
+    Environmental Quality Control library.
+  url: https://files.hawaii.gov/dbedt/erp/EA_EIS_Library/2009-09-23-OA-FEIS-Acceptance-Honolulu-Seawater-Airconditioning.pdf
+  status: read
+  note: Project would provide 25,000 tons of centralized air conditioning for downtown Honolulu.
+- id: S52
+  citation: 'Solution File: Toronto''s District Energy. International District Energy Association blog (summary of Urban
+    Land), 14 Dec 2022.'
+  url: https://www.districtenergy.org/blogs/district-energy/2022/12/14/solution-file-torontos-district-energy
+  status: read
+  note: Gives a C$230 million cost for DLWC launched in 2004; gives no tonnage.
+- id: S53
+  citation: Total Maximum Daily Load for Phosphorus in Cayuga Lake, section 7.5.2, p. 86. New York State Department of
+    Environmental Conservation, 2024.
+  url: https://dec.ny.gov/sites/default/files/2024-08/tmdl_phos_cayuga.pdf
+  status: read
+  note: Wasteload allocation for Lake Source Cooling keeps the existing 6.4 lb/day limit.
+- id: S54
+  citation: 40 CFR 125.91 - Applicability (existing facilities, subpart J). eCFR (official), current text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-J/section-125.91
+  status: read
+  note: Read through the eCFR renderer API on 23 Dec 2026, as for S34.
+- id: S55
+  citation: 40 CFR 125.81 - Who is subject to this subpart (new facilities, subpart I). eCFR (official), current text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-I/section-125.81
+  status: read
+  note: Read through the eCFR renderer API on 23 Dec 2026, as for S34.
+- id: S56
+  citation: 40 CFR 125.73 - Criteria and standards for the determination of alternative effluent limitations under section
+    316(a). eCFR (official), current text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-H/section-125.73
+  status: read
+  note: Read through the eCFR renderer API on 23 Dec 2026, as for S34.
+- id: S57
+  citation: The Surface Waters and Water Resources (Miscellaneous Revocations) Regulations 2015, SI 2015/524, regs 1 and
+    2(f). legislation.gov.uk.
+  url: https://www.legislation.gov.uk/uksi/2015/524/made
+  status: read
+  note: Revokes SI 1997/1331 from 6 April 2015.
+- id: S58
+  citation: Hawaii Administrative Rules chapter 11-54, Water Quality Standards, effective 22 Oct 2021 (contents and section
+    11-54-6). Hawaii Department of Health.
+  url: https://health.hawaii.gov/opppd/files/2026/08/chapter-11-54-HAR-effective-2021.10.22.pdf
+  status: read
+  note: Contents list section 11-54-9 as repealed. Temperature "shall not vary more than one degree Celsius from ambient"
+    in 11-54-6(a)(3), (b)(3), (c)(3) and Kona coast (d)(3); (d)(1) defines the Kona coast area.
+- id: S59
+  citation: Hawaii Administrative Rules chapter 11-55, Water Pollution Control, effective 29 Jan 2024, section 11-55-41
+    (zones of mixing), pp. 55-106 to 55-108. Hawaii Department of Health.
+  url: https://health.hawaii.gov/opppd/files/2026/08/chapter-11-55-HAR-effective-2024.01.29_main-appendices-A-C-to-M.pdf
+  status: read
+  note: 11-55-41(c)(5)(D) holds the within-1-m-of-bottom temperature rule and its limited allowance.
+- id: S60
+  citation: Lake-Thompson I. Account of the Enwave Deep Lake Water Cooling fourth-intake project. Environmental Science &
+    Engineering Magazine, June 2025, pp. 16-17.
+  url: https://embed-rech-01.dialog.cm/esemag/docs/environmental_science_engineering_magazine_jun
+  status: not-retrieved
+  note: Fetch failed on 23 Dec 2026 (expired TLS certificate), and no other copy was found. Cited by the second reader, who
+    reports an installed 3.3 km pipe to 70 m, 1,600 mm in diameter, placed by controlled sinking. Listed for follow-up.
+- id: S61
+  citation: 'Hourçourigaray J., Wary D., Bitot S. Énergies renouvelables dans les îles du Pacifique : état des lieux et projets
+    exemplaires, section 5.3.1 (InterContinental Thalasso & Spa, Bora Bora). Agence française de développement, Oct 2014.'
+  url: https://bolivia.afd.fr/sites/default/files/imported-files/Energies%2520renouv%2520Pacifique%2520BAT.pdf
+  status: read
+  note: 'French edition read, printed p. 51: cooling 1,500-1,600 kWf; depth 915 m; intake diameter 400 mm; intake length
+    2,412 m; more than 40 per cent lower electricity. The Pacific Community copy cited by the second reader
+    (https://prdrse4all.spc.int/sites/default/files/energies-renouv-va_0.pdf, sec. 5.3.1) returned 403.'
+- id: S62
+  citation: 'Seawater Air Conditioning: A Basic Understanding (brochure), example 8, French Polynesia SWAC 2006, p. 20. Makai
+    Ocean Engineering, Sep 2015.'
+  url: https://www.makai.com/brochures/Makai%20Seawater%20Air%20Conditioning%20Brochure%202015_9_17.pdf
+  status: read
+  note: 6,600 ft (2,000 m) intake to 2,950 ft (900 m) on a seabed with slopes up to 60 degrees; "The design has a portion
+    of the pipeline suspended off of the seabed." No diameter given. Vendor document.
+- id: S63
+  citation: 'Toronto Energy Plan - Update and Related Initiatives (staff report to the Executive Committee, background file
+    2001), p. 6. City of Toronto, Chief Corporate Officer, 7 Mar 2007.'
+  url: https://www.toronto.ca/legdocs/mmis/2007/ex/bgrd/backgroundfile-2001.pdf
+  status: read
+  note: 'p. 6: "The DLWC capacity is 75,000 tons and 59,000 tons has already been sold."'

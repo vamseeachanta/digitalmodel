@@ -1,5 +1,8 @@
 """Database access utilities for asset integrity data storage."""
 
+from digitalmodel.infrastructure.utils.odbc import mssql_odbc_url
+
+
 def get_db_connection(db_properties):
     dbe = Database(db_properties)
     try:
@@ -84,8 +87,6 @@ class Database():
             return False
 
     def enable_connection_and_cursor(self):
-        from urllib.parse import quote_plus
-
         from sqlalchemy import create_engine
         if self.server_type == 'mssql':
             cfg_sql_express = {
@@ -101,15 +102,16 @@ class Database():
                 self.server, self.user, self.database))
             try:
                 if self.user != None:
-                    connection_string_driver_specific = "Driver={ODBC Driver 13 for SQL Server};Server=" + self.server + ";Database=" + self.database + ";Uid=" + self.user + ";Pwd=" + self.password + ";"
-                    connection_string_generic = "Driver=SQL+Server;Server=" + self.server + ";Database=" + self.database + ";Uid=" + self.user + ";Pwd=" + self.password + ";"
+                    common = [("Server", self.server), ("Database", self.database),
+                              ("Uid", self.user), ("Pwd", self.password)]
                     if self.highAvailability:
-                        connection_string_driver_specific = connection_string_driver_specific + "MultiSubnetFailover=Yes;"
-                        connection_string_generic = connection_string_generic + "MultiSubnetFailover=Yes;"
-                    connection_string_generic = "mssql+pyodbc:///?odbc_connect=" + quote_plus(
-                        connection_string_generic)
-                    connection_string_driver_specific = "mssql+pyodbc:///?odbc_connect=" + quote_plus(
-                        connection_string_driver_specific)
+                        common.append(("MultiSubnetFailover", "Yes"))
+                    # URL.create form: SQLAlchemy decodes odbc_connect twice
+                    # (#620, after-merge read of #7139).
+                    connection_string_driver_specific = mssql_odbc_url(
+                        [("Driver", "ODBC Driver 13 for SQL Server")] + common)
+                    connection_string_generic = mssql_odbc_url(
+                        [("Driver", "SQL Server")] + common)
                     try:
                         self.engine = create_engine(connection_string_generic, encoding='utf-8', echo=False)
                     except Exception:
@@ -117,10 +119,10 @@ class Database():
                         self.engine = create_engine(connection_string_driver_specific, encoding='utf-8', echo=False)
                 else:
                     import pyodbc
-                    server_database_string = 'Server={0};Database={1};Trusted_Connection=yes;'.format(
-                        self.server, self.database)
-                    sql_alchemy_connection_string_generic = "mssql+pyodbc:///?odbc_connect=" + quote_plus(
-                        'Driver={SQL Server};' + server_database_string)
+                    sql_alchemy_connection_string_generic = mssql_odbc_url([
+                        ("Driver", "SQL Server"), ("Server", self.server),
+                        ("Database", self.database),
+                        ("Trusted_Connection", "yes")])
                     self.engine = create_engine(sql_alchemy_connection_string_generic, encoding='utf-8', echo=False)
 
                     # pyodbc_connection_string_generic = "Driver={SQL Server};" + server_database_string

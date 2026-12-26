@@ -309,15 +309,27 @@ class GeometryValidator:
                     np.linalg.norm(v2 - v1),
                     np.linalg.norm(v0 - v2)
                 ]
-                if min(edges) > 0:
-                    aspect = max(edges) / min(edges)
-                    max_aspect = max(max_aspect, aspect)
+                # Issue 2738, row S083: a zero-length edge makes the edge
+                # ratio unbounded, so the face reports infinity instead of
+                # being skipped behind the other faces' maximum.
+                aspect = (max(edges) / min(edges) if min(edges) > 0
+                          else float('inf'))
+                max_aspect = max(max_aspect, aspect)
         
         volume = abs(volume)
         
-        # Check for duplicate vertices
-        unique_vertices = np.unique(vertices, axis=0)
-        has_duplicates = len(unique_vertices) < len(vertices)
+        # Duplicate vertices in topology context (issue 2738, row S085).
+        # STL stores coordinates per facet, so repeated records are the
+        # format's encoding of shared vertices; they are welded above. In an
+        # indexed format a position referenced through two or more indices is
+        # an unwelded seam. Unreferenced records do not affect connectivity.
+        if format_type in ("stl_ascii", "stl_binary"):
+            has_duplicates = False
+        else:
+            referenced = np.unique(faces.reshape(-1))
+            has_duplicates = (
+                len(np.unique(vertex_ids[referenced])) < len(referenced)
+            )
         
         # Check for degenerate faces (zero area)
         has_degenerate = min_area < 1e-10
@@ -552,7 +564,10 @@ def main():
                 'volume': float(stats.volume),
                 'surface_area': float(stats.surface_area),
                 'is_watertight': bool(stats.is_watertight),
-                'max_aspect_ratio': float(stats.max_aspect_ratio),
+                # Unbounded ratio (S083) is written as null, not Infinity.
+                'max_aspect_ratio': (float(stats.max_aspect_ratio)
+                                     if np.isfinite(stats.max_aspect_ratio)
+                                     else None),
                 'quality_score': validator._assess_quality(stats)
             }
         

@@ -99,6 +99,36 @@ class TestPersistence:
         result = analyse_persistence(hs, hs_limit=2.0, time_step_hours=3.0)
         assert result.total_hours_below == pytest.approx(9.0)  # 3 points * 3 hours
 
+    @pytest.mark.parametrize("step", [0.0, -3.0, float("nan"), float("inf")])
+    def test_refuses_non_positive_or_non_finite_step(self, step):
+        """#6210: a 0 h step gave 1 window of 0 h, -3 h a max of -6 h."""
+        with pytest.raises(ValueError, match="time_step_hours"):
+            analyse_persistence(np.array([1.0, 1.0, 2.0]), hs_limit=1.5, time_step_hours=step)
+
+    @pytest.mark.parametrize("limit", [float("nan"), float("inf"), float("-inf")])
+    def test_refuses_non_finite_limit(self, limit):
+        """#6210: a NaN limit reported 0 windows and no error."""
+        with pytest.raises(ValueError, match="hs_limit"):
+            analyse_persistence(np.array([1.0, 1.0, 2.0]), hs_limit=limit, time_step_hours=3.0)
+
+    def test_nan_hs_value_stays_a_gap(self):
+        """A NaN Hs value still splits windows; it is not an input error."""
+        hs = np.array([1.0, np.nan, 1.0, 1.0])
+        result = analyse_persistence(hs, hs_limit=1.5, time_step_hours=3.0)
+        assert result.num_windows == 2
+        assert result.max_window_hours == pytest.approx(6.0)
+
+    def test_three_windows_hand_case(self):
+        """Benchmark control: Hs [1,2,1,1,1,3,1,1] m, limit 1.5 m, 6 h steps.
+
+        Windows of 1, 3 and 2 steps: 6, 18 and 12 h; max 18 h, mean 12 h.
+        """
+        hs = np.array([1.0, 2.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0])
+        result = analyse_persistence(hs, hs_limit=1.5, time_step_hours=6.0)
+        assert result.num_windows == 3
+        assert result.max_window_hours == pytest.approx(18.0)
+        assert result.mean_window_hours == pytest.approx(12.0)
+
 
 class TestSeasonalOperability:
     """Tests for seasonal operability."""

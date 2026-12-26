@@ -38,6 +38,9 @@ _STRESS_HEADER = re.compile(
     r"for set (\S+) and time\s+(\d\.\d{7}[ED][+-]\d{2})"
 )
 _STRESS_VALUE = re.compile(r"[+-]?\d\.\d{6}[ED][+-]\d{2}")
+# printout.f *NODE PRINT TOTALS header; the value line follows after blanks.
+_REACTION_HEADER = re.compile(r"total force \(fx,fy,fz\)\s+for set (\S+)")
+_REACTION_VALUE = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([EDed][+-]?\d+)?")
 
 
 def _number(value: str) -> float:
@@ -374,21 +377,31 @@ class CalculiXResultParser:
         return factors
 
 
-    def _extract_reactions(self, content: str) -> list[dict]:
-        """Extract reaction force summaries from .dat content."""
+    @staticmethod
+    def _extract_reactions(content: str) -> list[dict]:
+        """Read *NODE PRINT RF totals in the layout of native 2.21/2.22 runs.
+
+        Each ``total force (fx,fy,fz) for set S`` header line must be followed,
+        after blank lines only, by one line of exactly three finite reals.
+        Anything else raises ``ValueError`` naming the set and line; a file
+        with no header gives ``[]``. DAT prints no solver version.
+        """
+        from digitalmodel.common.validate import finite_values
+
         reactions = []
-        pattern = re.compile(
-            r"total force \(fx,fy,fz\)\s+for set (\S+).*?\n"
-            r"\s+([\d.Ee+-]+)\s+([\d.Ee+-]+)\s+([\d.Ee+-]+)",
-            re.DOTALL,
-        )
-        for match in pattern.finditer(content):
-            reactions.append({
-                "set": match.group(1),
-                "fx": float(match.group(2)),
-                "fy": float(match.group(3)),
-                "fz": float(match.group(4)),
-            })
+        lines = content.splitlines()
+        for i, line in enumerate(lines):
+            header = _REACTION_HEADER.search(line)
+            if not header:
+                continue
+            name = header.group(1)
+            j = next((k for k in range(i + 1, len(lines)) if lines[k].strip()), None)
+            fields = lines[j].split() if j is not None else []
+            where = f"DAT total force for set {name} at line {i + 1}"
+            if len(fields) != 3 or not all(_REACTION_VALUE.fullmatch(f) for f in fields):
+                raise ValueError(f"{where}: next line is not three reals: {fields}")
+            fx, fy, fz = finite_values(where, [float(f.upper().replace("D", "E")) for f in fields]).tolist()
+            reactions.append({"set": name, "fx": fx, "fy": fy, "fz": fz})
         return reactions
 
 

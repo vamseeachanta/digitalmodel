@@ -1,0 +1,153 @@
+# ABOUTME: Standard seawater density and viscosity by temperature from data/seawater_properties (#7314).
+# ABOUTME: Looks up ITTC 7.5-02-01-03 (2011) Table 3 rows and expands them into solver-neutral water blocks.
+"""Standard seawater properties for analysis inputs (#7314).
+
+``seawater_at`` returns the ITTC 7.5-02-01-03 (2011, rev. 02) Table 3 row for
+one tabulated temperature (1 to 30 degC in 1 degC steps, absolute salinity
+35.16504 g/kg). A temperature that is not a row is ``not established`` here:
+the table is not interpolated, and the 0.1 degC rows of Appendix B are not
+held.
+
+``seawater_at_salinity`` returns the Table 4 row at 15 degC for one tabulated
+absolute salinity (10 to 40 g/kg in 1 g/kg steps). Other salinities, and other
+salinities at temperatures other than 15 degC, are ``not established``.
+
+``seawater_environment_cases`` expands temperatures and water depths into
+solver-neutral case specs with an ``environment.water`` block. The water
+properties are uniform over the depth; a temperature or salinity profile with
+depth is not established in this catalogue.
+
+``marine_growth_at`` returns the DNV-RP-C205 (2010) Sec. 6.7.4.2 thickness and
+density, given there for lack of site-specific data (after NORSOK N-003), for
+latitudes 56 to 72 deg N. Other latitudes, elevations above +2 m and the
+shared band edge at 59 deg N are ``not established``.
+"""
+
+from __future__ import annotations
+
+from itertools import product
+from pathlib import Path
+from typing import Any
+
+from digitalmodel.data_systems.engineering_databases import (
+    load_marine_growth,
+    load_seawater_properties,
+)
+
+DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "seawater_properties"
+DEFAULT_MARINE_GROWTH_CATALOGUE = DEFAULT_CATALOGUE.parent / "marine_growth"
+MARINE_GROWTH_SOURCE = "DNV-RP-C205 (2010) Sec. 6.7.4.2"
+NOT_ESTABLISHED = "not established"
+SOURCE = "ITTC 7.5-02-01-03 (2011) Table 3"
+SALINITY_SOURCE = "ITTC 7.5-02-01-03 (2011) Table 4"
+_FIELDS = (
+    "temperature_c", "absolute_salinity_g_kg", "density_kg_m3",
+    "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s", "vapour_pressure_mpa",
+)
+
+
+def _tag(value: float) -> str:
+    """Write ``value`` with ``:g`` when that reads back exactly, else with ``repr``."""
+    text = f"{float(value):g}"
+    return text if float(text) == float(value) else repr(float(value))
+
+
+def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Return the Table 3 row at ``temperature_c`` (degC), with its citation.
+
+    Raises:
+        ValueError: The temperature is not a tabulated row (not established).
+    """
+    for row in load_seawater_properties(directory):
+        if row["temperature_c"] == float(temperature_c):
+            return row
+    raise ValueError(
+        f"seawater properties at {temperature_c} degC: {NOT_ESTABLISHED} in "
+        f"data/seawater_properties ({SOURCE} rows are 1 to 30 degC in 1 degC steps)"
+    )
+
+
+def seawater_at_salinity(
+    absolute_salinity_g_kg: float, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, Any]:
+    """Return the Table 4 row (15 degC) at ``absolute_salinity_g_kg`` (g/kg), with its citation.
+
+    Raises:
+        ValueError: The salinity is not a tabulated row (not established).
+    """
+    for row in load_seawater_properties(directory, table="Table 4"):
+        if row["absolute_salinity_g_kg"] == float(absolute_salinity_g_kg):
+            return row
+    raise ValueError(
+        f"seawater properties at {absolute_salinity_g_kg} g/kg: {NOT_ESTABLISHED} in "
+        f"data/seawater_properties ({SALINITY_SOURCE} rows are 10 to 40 g/kg in 1 g/kg "
+        "steps at 15 degC)"
+    )
+
+
+def seawater_environment_cases(
+    temperatures_c: list[float],
+    water_depths_m: list[float],
+    directory: str | Path = DEFAULT_CATALOGUE,
+) -> list[dict[str, Any]]:
+    """Expand temperatures x water depths into solver-neutral case specs.
+
+    Each case carries ``environment.water`` with the depth, the Table 3
+    properties at that temperature and the source locator. Cases run in
+    temperature order, then depth order. ``case_id`` is
+    ``sw-t<temperature>-d<depth>`` with each number written exactly, so
+    distinct depths (for example 100.1 and 100.4 m) give distinct IDs; a
+    matrix whose IDs repeat (a repeated input) is refused.
+    """
+    if any(depth <= 0 for depth in water_depths_m):
+        raise ValueError("water depth must be positive")
+    cases = []
+    for temperature, depth in product(temperatures_c, water_depths_m):
+        row = seawater_at(temperature, directory)
+        water = {"depth_m": float(depth), **{key: row[key] for key in _FIELDS}, "source": SOURCE}
+        cases.append({
+            "case_id": f"sw-t{_tag(temperature)}-d{_tag(depth)}",
+            "environment": {"water": water},
+        })
+    ids = [case["case_id"] for case in cases]
+    if len(set(ids)) != len(ids):
+        raise ValueError("temperatures and water depths must not repeat")
+    return cases
+
+
+def marine_growth_at(
+    latitude_deg: float,
+    elevation_m: float,
+    directory: str | Path = DEFAULT_MARINE_GROWTH_CATALOGUE,
+) -> dict[str, Any]:
+    """Return the marine growth row at a latitude (deg N) and elevation (m, still water level 0).
+
+    A zone holds its top and bottom elevations ("+2 to -40 m" holds -40 m;
+    "below -40 m" starts under it). A latitude on an edge shared by two bands
+    matches both and is not established.
+
+    Raises:
+        ValueError: No single row holds the point (not established).
+    """
+    rows = load_marine_growth(directory)
+    band_top: dict[tuple[float, float], float] = {}
+    for row in rows:
+        band = (row["latitude_min_deg"], row["latitude_max_deg"])
+        band_top[band] = max(band_top.get(band, row["top_elevation_m"]), row["top_elevation_m"])
+    matches = []
+    for row in rows:
+        band = (row["latitude_min_deg"], row["latitude_max_deg"])
+        if not band[0] <= latitude_deg <= band[1]:
+            continue
+        top, bottom = row["top_elevation_m"], row["bottom_elevation_m"]
+        # Only the topmost zone holds its top edge; each zone holds its bottom edge.
+        below_top = elevation_m <= top if top == band_top[band] else elevation_m < top
+        if below_top and (bottom is None or elevation_m >= bottom):
+            matches.append(row)
+    if len(matches) != 1:
+        raise ValueError(
+            f"marine growth at {latitude_deg} deg N, {elevation_m} m: {NOT_ESTABLISHED} in "
+            f"data/marine_growth ({MARINE_GROWTH_SOURCE} covers 56-59 and 59-72 deg N, "
+            "+2 m down to the seabed)"
+        )
+    return matches[0]

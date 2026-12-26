@@ -908,7 +908,8 @@
         "docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md",
         "examples/workflows/hull-wastage-screen/input.yml",
         "docs/registry/workflows/",
-        "src/digitalmodel/workflow_registry.py"
+        "src/digitalmodel/workflow_registry.py",
+        "tests/asset_integrity/test_air_gap.py"
       ],
       "calculations": [
         "src/digitalmodel/asset_integrity/__init__.py"

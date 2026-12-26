@@ -1,0 +1,31 @@
+{
+  "annulus_below_mudline_bbl": 688.4472992826,
+  "bottom_hole_psi": 14040.0,
+  "f1_shoe_fg_below_mw_psi": -780.0,
+  "f2_negative_pore_psi": -1040.0,
+  "governing_case": "full_evacuation",
+  "influx_volume_bbl": 22.94824330942,
+  "inputs": {
+    "D_h": 8.5,
+    "D_p": 5.0,
+    "D_shoe": 15000.0,
+    "FG": 16.0,
+    "MW": 14.0,
+    "P_app": 0.0,
+    "TD": 20000.0,
+    "WD": 5000.0,
+    "dFG": 0.0,
+    "dMW_ob": 0.5,
+    "f_hc": 0.33,
+    "h_i": 500.0,
+    "rho_i": 2.0,
+    "rho_sw": 8.6
+  },
+  "masp_full_psi": 11960.0,
+  "masp_partial_psi": 3598.4,
+  "masp_psi": 11960.0,
+  "masp_shoe_psi": 1560.0,
+  "mud_column_holds_well": true,
+  "mudline_differential_psi": 1196.0,
+  "shut_in_surface_psi": -208.0
+}

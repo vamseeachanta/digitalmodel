@@ -1,0 +1,1 @@
+- Fix the legacy `TimeSeriesComponents.fft_window_analysis` window average: K window spectra are now divided by K, not K + 1, so averaged `fft` and `power` were low by K/(K + 1) before (#6004).

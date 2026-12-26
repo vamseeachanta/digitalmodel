@@ -10,10 +10,10 @@ import json
 import time
 import sys
 import os
+import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Optional, Dict, Any
-import threading
-import socket
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
@@ -26,168 +26,167 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 import aiohttp
 import websockets
 
+#: The live tests (02, 03, 04, 08) talk to a running OrcaWave MCP server that
+#: this module does not start. They run only when these variables name its
+#: ports; otherwise they skip. Once a port is named, a refused connection, a
+#: non-200 status or a malformed reply fails the test (#5816 review).
+LIVE_HOST_ENV = "ORCAWAVE_MCP_HOST"
+MCP_PORT_ENV = "ORCAWAVE_MCP_PORT"
+WS_PORT_ENV = "ORCAWAVE_WS_PORT"
+#: test_08 subscribes to this monitoring session on the live server and needs
+#: its session state back; the server answers only for a session it has.
+WS_SESSION_ENV = "ORCAWAVE_WS_SESSION"
+DEFAULT_WS_SESSION = "test_session"
+#: Total time test_08 waits for the session state.
+WS_STATE_TIMEOUT_S = 6
+#: Statuses a started analysis may report from POST /analysis/start:
+#: run_analysis_integrated sets "initializing" then "completed"
+#: (core/integrated_server.py); the dashboard reports "running" and "started"
+#: (client/serve_dashboard.py).
+ACCEPTED_START_STATES = frozenset({"initializing", "running", "started", "completed"})
+#: The four AnalysisSession statuses (core/websocket_monitor.py). The monitor
+#: always sends one in session_state; a failed analysis is a valid state. A
+#: tuple, so an unhashable reply such as [] fails the check, not the run.
+SESSION_STATES = ("initializing", "running", "completed", "failed")
+#: Ports written into in-memory configs only; nothing listens on them.
+CONFIG_MCP_PORT = 3100
+CONFIG_WS_PORT = 8765
+CONFIG_DASHBOARD_PORT = 8080
 
-class TestEndToEnd(unittest.TestCase):
+
+def _assert_analysis_id(case: unittest.TestCase, analysis_id) -> None:
+    """The server names an analysis with a nonblank string."""
+    case.assertIsInstance(analysis_id, str)
+    case.assertTrue(analysis_id.strip(), "blank analysis_id")
+
+
+def _env_port(name: str) -> Optional[int]:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else None
+
+
+class _IsolatedCwd(unittest.TestCase):
+    """Run each test in its own empty working directory.
+
+    ProgressTracker reads and writes ``orcawave_progress_history.json`` in the
+    working directory, and IntegratedOrcaWaveMCP builds one. A tracker whose
+    history read fails saves empty history over the file, so a test run in a
+    checkout would overwrite local progress history (#5816 review).
+    """
+
+    def setUp(self):
+        super().setUp()
+        workdir = tempfile.TemporaryDirectory(prefix="orcawave-test-")
+        self.addCleanup(workdir.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(workdir.name)
+
+
+class TestEndToEnd(_IsolatedCwd):
     """End-to-end integration tests"""
-    
+
+    live_host = "localhost"
+    mcp_port: Optional[int] = None
+    ws_port: Optional[int] = None
+    ws_session = DEFAULT_WS_SESSION
+
     @classmethod
     def setUpClass(cls):
-        """Set up test environment"""
-        cls.server_process = None
-        cls.dashboard_process = None
-        cls.test_dir = Path(__file__).parent
-        cls.root_dir = cls.test_dir.parent.parent.parent.parent
-        
-        # Check if ports are available
-        cls.mcp_port = cls.find_free_port(3100)
-        cls.ws_port = cls.find_free_port(8765)
-        cls.dashboard_port = cls.find_free_port(8080)
-        
-        print(f"Using ports: MCP={cls.mcp_port}, WS={cls.ws_port}, Dashboard={cls.dashboard_port}")
-    
-    @staticmethod
-    def find_free_port(start_port: int) -> int:
-        """Find a free port starting from start_port"""
-        for port in range(start_port, start_port + 100):
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                try:
-                    s.bind(('', port))
-                    return port
-                except OSError:
-                    continue
-        raise RuntimeError(f"No free port found starting from {start_port}")
-    
+        """Read the live server's address, if one is named."""
+        cls.live_host = os.environ.get(LIVE_HOST_ENV, "localhost")
+        cls.mcp_port = _env_port(MCP_PORT_ENV)
+        cls.ws_port = _env_port(WS_PORT_ENV)
+        cls.ws_session = os.environ.get(WS_SESSION_ENV, DEFAULT_WS_SESSION)
+
+    def _require_live(self, port: Optional[int], env: str) -> int:
+        if port is None:
+            self.skipTest(
+                f"no live OrcaWave MCP server: set {env} to the port of a "
+                "running server to run this test"
+            )
+        return port
+
     def test_01_server_startup(self):
-        """Test that the server can start"""
-        # Start server in test mode
-        server_script = self.root_dir / "mcp" / "orcawave" / "run_server.py"
-        
-        # Create test config
+        """Test that the server can be constructed from a config"""
+        # The constructor takes the configuration as a dictionary; no file
+        # is written (#5816 review).
         test_config = {
             "server": {
-                "port": self.mcp_port,
+                "port": CONFIG_MCP_PORT,
                 "host": "localhost"
             },
             "websocket": {
-                "port": self.ws_port
+                "port": CONFIG_WS_PORT
             }
         }
-        
-        config_file = self.test_dir / "test_config.yml"
-        import yaml
-        with open(config_file, 'w') as f:
-            yaml.dump(test_config, f)
-        
-        # Try to import server
-        try:
-            from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
-            server = IntegratedOrcaWaveMCP(test_config)
-            self.assertIsNotNone(server)
-            print("✓ Server can be instantiated")
-        except ImportError as e:
-            self.skipTest(f"Server dependencies not available: {e}")
+
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+        server = IntegratedOrcaWaveMCP(test_config)
+        self.assertEqual(server.config, test_config)
+        self.assertEqual(server.get_status()["server"], "integrated")
     
     def test_02_client_connection(self):
         """Test client can connect to server"""
+        port = self._require_live(self.ws_port, WS_PORT_ENV)
+
         async def test_websocket():
-            try:
-                uri = f"ws://localhost:{self.ws_port}/ws/test_client"
-                async with websockets.connect(uri, timeout=5) as ws:
-                    # Send ping
-                    await ws.send(json.dumps({"command": "ping"}))
-                    
-                    # Wait for pong
-                    response = await asyncio.wait_for(ws.recv(), timeout=5)
-                    data = json.loads(response)
-                    
-                    self.assertEqual(data.get("type"), "pong")
-                    print("✓ WebSocket connection successful")
-                    return True
-            except Exception as e:
-                print(f"✗ WebSocket connection failed: {e}")
-                return False
-        
-        # Run async test
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
-        # Skip if no server running
-        try:
-            result = loop.run_until_complete(
-                asyncio.wait_for(test_websocket(), timeout=10)
-            )
-            if not result:
-                self.skipTest("WebSocket server not available")
-        except asyncio.TimeoutError:
-            self.skipTest("WebSocket connection timeout")
-        finally:
-            loop.close()
-    
+            uri = f"ws://{self.live_host}:{port}/ws/test_client"
+            async with websockets.connect(uri, open_timeout=5) as ws:
+                await ws.send(json.dumps({"command": "ping"}))
+                response = await asyncio.wait_for(ws.recv(), timeout=5)
+            return json.loads(response)
+
+        data = asyncio.run(test_websocket())
+        self.assertEqual(data.get("type"), "pong")
+
     def test_03_api_endpoints(self):
         """Test API endpoints"""
+        port = self._require_live(self.mcp_port, MCP_PORT_ENV)
+
         async def test_api():
             async with aiohttp.ClientSession() as session:
-                # Test status endpoint
-                try:
-                    url = f"http://localhost:{self.mcp_port}/status"
-                    async with session.get(url, timeout=5) as resp:
-                        if resp.status == 200:
-                            data = await resp.json()
-                            self.assertIn("server", data)
-                            print("✓ Status endpoint working")
-                            return True
-                except Exception as e:
-                    print(f"✗ API test failed: {e}")
-                    return False
-        
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
-        try:
-            result = loop.run_until_complete(test_api())
-            if not result:
-                self.skipTest("API endpoints not available")
-        finally:
-            loop.close()
-    
+                url = f"http://{self.live_host}:{port}/status"
+                async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as resp:
+                    self.assertEqual(resp.status, 200)
+                    return await resp.json()
+
+        data = asyncio.run(test_api())
+        # The integrated server identifies itself (IntegratedOrcaWaveMCP.get_status).
+        self.assertIsInstance(data, dict)
+        self.assertEqual(data.get("server"), "integrated")
+
     def test_04_analysis_workflow(self):
         """Test complete analysis workflow"""
+        port = self._require_live(self.mcp_port, MCP_PORT_ENV)
+
         async def run_analysis():
-            try:
-                async with aiohttp.ClientSession() as session:
-                    # Start analysis
-                    url = f"http://localhost:{self.mcp_port}/analysis/start"
-                    params = {
-                        "vessel_name": "Test Vessel",
-                        "frequencies": [0.1, 0.5],
-                        "directions": [0, 90],
-                        "control_mode": "adaptive"
-                    }
-                    
-                    async with session.post(url, json=params, timeout=10) as resp:
-                        if resp.status == 200:
-                            data = await resp.json()
-                            analysis_id = data.get("analysis_id")
-                            self.assertIsNotNone(analysis_id)
-                            print(f"✓ Analysis started: {analysis_id}")
-                            return analysis_id
-            except Exception as e:
-                print(f"✗ Analysis workflow failed: {e}")
-                return None
-        
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
-        try:
-            result = loop.run_until_complete(run_analysis())
-            if not result:
-                self.skipTest("Analysis workflow not available")
-        finally:
-            loop.close()
+            async with aiohttp.ClientSession() as session:
+                url = f"http://{self.live_host}:{port}/analysis/start"
+                params = {
+                    "vessel_name": "Test Vessel",
+                    "frequencies": [0.1, 0.5],
+                    "directions": [0, 90],
+                    "control_mode": "adaptive"
+                }
+                async with session.post(
+                    url, json=params, timeout=aiohttp.ClientTimeout(total=10)
+                ) as resp:
+                    self.assertEqual(resp.status, 200)
+                    return await resp.json()
+
+        data = asyncio.run(run_analysis())
+        self.assertIsInstance(data, dict)
+        _assert_analysis_id(self, data.get("analysis_id"))
+        # An explicit error in either form fails, and a supplied status must
+        # be one a started analysis reports.
+        self.assertFalse(data.get("error"), data)
+        self.assertFalse(data.get("errors"), data)
+        if "status" in data:
+            self.assertIn(data["status"], ACCEPTED_START_STATES, data)
     
     def test_05_progress_tracking(self):
         """Test progress tracking functionality"""
-        from src.mcp.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
+        from digitalmodel.workflows.mcp_server.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
         
         tracker = ProgressTracker()
         
@@ -212,10 +211,14 @@ class TestEndToEnd(unittest.TestCase):
         self.assertGreater(current.overall_progress, 0)
         print(f"✓ Progress tracking: {current.overall_progress:.1f}%")
     
+    @unittest.skip(
+        "client/cli_client.py is disabled in the source tree "
+        "(client/cli_client.py.disabled); there is no client to test (#4980)"
+    )
     def test_06_cli_client(self):
         """Test CLI client functionality"""
         try:
-            from src.mcp.orcawave.client.cli_client import OrcaWaveClient
+            from digitalmodel.workflows.mcp_server.orcawave.client.cli_client import OrcaWaveClient
             
             client = OrcaWaveClient(
                 host="localhost",
@@ -242,82 +245,101 @@ class TestEndToEnd(unittest.TestCase):
     
     def test_07_dashboard_server(self):
         """Test dashboard server"""
+        # client/serve_dashboard.py runs `pip install aiohttp aiohttp-cors` on
+        # import when either import fails, so both are imported here first.
+        # find_spec is not enough: a module can be found yet fail to load
+        # (#5816 review, rounds 4 and 5).
         try:
-            from src.mcp.orcawave.client.serve_dashboard import DashboardServer
-            
-            server = DashboardServer(
-                port=self.dashboard_port,
-                mcp_host="localhost",
-                mcp_port=self.mcp_port
-            )
-            
-            self.assertIsNotNone(server)
-            self.assertIsNotNone(server.app)
-            print("✓ Dashboard server created")
-            
+            from aiohttp import web  # noqa: F401
+            import aiohttp_cors  # noqa: F401
         except ImportError as e:
             self.skipTest(f"Dashboard server dependencies not available: {e}")
-    
+
+        from digitalmodel.workflows.mcp_server.orcawave.client.serve_dashboard import DashboardServer
+
+        server = DashboardServer(
+            port=CONFIG_DASHBOARD_PORT,
+            mcp_host="localhost",
+            mcp_port=CONFIG_MCP_PORT
+        )
+
+        self.assertIsNotNone(server)
+        self.assertIsNotNone(server.app)
+        print("✓ Dashboard server created")
+
     def test_08_websocket_monitoring(self):
         """Test WebSocket monitoring capabilities"""
+        port = self._require_live(self.ws_port, WS_PORT_ENV)
+
+        session_id = self.ws_session
+
+        async def next_session_state(ws):
+            # Other frames may come first; each must be a JSON object. The
+            # monitor answers a subscribe with a "session_state" message for
+            # that session (WebSocketMonitor.send_session_state).
+            while True:
+                message = json.loads(await ws.recv())
+                self.assertIsInstance(message, dict)
+                if message.get("type") == "session_state":
+                    return message
+
         async def monitor_test():
-            messages_received = []
-            
-            try:
-                uri = f"ws://localhost:{self.ws_port}/ws/monitor_test"
-                async with websockets.connect(uri, timeout=5) as ws:
-                    # Subscribe to updates
-                    await ws.send(json.dumps({
-                        "command": "subscribe",
-                        "session_id": "test_session"
-                    }))
-                    
-                    # Receive a few messages
-                    for _ in range(3):
-                        try:
-                            msg = await asyncio.wait_for(ws.recv(), timeout=2)
-                            messages_received.append(json.loads(msg))
-                        except asyncio.TimeoutError:
-                            break
-                    
-                    print(f"✓ Received {len(messages_received)} monitoring messages")
-                    return len(messages_received) > 0
-                    
-            except Exception as e:
-                print(f"✗ Monitoring test failed: {e}")
-                return False
-        
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        
-        try:
-            result = loop.run_until_complete(monitor_test())
-            if not result:
-                self.skipTest("WebSocket monitoring not available")
-        finally:
-            loop.close()
-    
+            uri = f"ws://{self.live_host}:{port}/ws/monitor_test"
+            async with websockets.connect(uri, open_timeout=5) as ws:
+                await ws.send(json.dumps({
+                    "command": "subscribe",
+                    "session_id": session_id
+                }))
+                try:
+                    return await asyncio.wait_for(
+                        next_session_state(ws), timeout=WS_STATE_TIMEOUT_S
+                    )
+                except asyncio.TimeoutError:
+                    self.fail(
+                        f"no session_state for {session_id!r} within "
+                        f"{WS_STATE_TIMEOUT_S} s (set {WS_SESSION_ENV} to a "
+                        "session the live server is monitoring)"
+                    )
+
+        state = asyncio.run(monitor_test())
+        session = state.get("session")
+        self.assertIsInstance(session, dict)
+        self.assertEqual(session.get("id"), session_id)
+        # An echoed ID says nothing about the analysis (#5816 review, round 7).
+        self.assertIn(session.get("status"), SESSION_STATES)
+
     def test_09_error_handling(self):
         """Test error handling and recovery"""
-        from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
         
+        from unittest.mock import AsyncMock, Mock
+
         server = IntegratedOrcaWaveMCP()
-        
-        # Test with invalid parameters
+
+        # The server does not validate inputs: an empty vessel and empty grids
+        # complete or fail depending on which control method is present. So a
+        # known failure is injected: the first stage reports an error.
+        server.coordinator = Mock()
+        server.coordinator.execute_operation = AsyncMock(
+            return_value=Mock(success=False, error="stage rejected the input")
+        )
+
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        
+
         async def test_errors():
-            # Test with missing vessel name
             results = await server.run_analysis_integrated(
                 vessel_name="",
                 frequencies=[],
                 directions=[]
             )
-            
-            # Should handle gracefully
-            self.assertIn("status", results)
-            self.assertIn("errors", results)
+
+            # The failure is reported, not raised, with its diagnostic.
+            self.assertIsInstance(results, Mapping)
+            self.assertEqual(results.get("status"), "failed", results)
+            self.assertEqual(results.get("errors"), ["stage rejected the input"])
+            _assert_analysis_id(self, results.get("analysis_id"))
+            self.assertNotIn("data", results)
             print("✓ Error handling working")
         
         try:
@@ -328,7 +350,7 @@ class TestEndToEnd(unittest.TestCase):
     def test_10_performance(self):
         """Test performance metrics"""
         import time
-        from src.mcp.orcawave.core.progress_tracker import ProgressTracker
+        from digitalmodel.workflows.mcp_server.orcawave.core.progress_tracker import ProgressTracker
         
         tracker = ProgressTracker()
         
@@ -348,25 +370,24 @@ class TestEndToEnd(unittest.TestCase):
         
         print(f"✓ Performance: {rate:.1f} analyses/second")
         self.assertGreater(rate, 10)  # Should handle > 10/sec
-    
-    @classmethod
-    def tearDownClass(cls):
-        """Clean up test environment"""
-        # Stop server processes if running
-        if cls.server_process:
-            cls.server_process.terminate()
-        if cls.dashboard_process:
-            cls.dashboard_process.terminate()
-        
-        # Clean up test files
-        test_config = cls.test_dir / "test_config.yml"
-        if test_config.exists():
-            test_config.unlink()
 
 
-class TestSystemIntegration(unittest.TestCase):
+class TestSystemIntegration(_IsolatedCwd):
     """System-level integration tests"""
     
+    def test_integrated_server_imports(self):
+        """Smoke test: the integrated server class imports and constructs."""
+        import inspect
+
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+
+        self.assertTrue(inspect.isclass(IntegratedOrcaWaveMCP))
+        self.assertEqual(IntegratedOrcaWaveMCP().get_status()["server"], "integrated")
+
+    @unittest.skip(
+        "not written: no test yet starts the MCP server, dashboard and client "
+        "together and runs an analysis through them (#4980)"
+    )
     def test_full_system_integration(self):
         """Test the complete system working together"""
         # This would be a comprehensive test that:
@@ -377,17 +398,7 @@ class TestSystemIntegration(unittest.TestCase):
         # 5. Monitors progress
         # 6. Verifies results
         # 7. Shuts down cleanly
-        
-        # For now, we'll mark as successful if components load
-        try:
-            from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
-            from src.mcp.orcawave.client.cli_client import OrcaWaveClient
-            from src.mcp.orcawave.client.serve_dashboard import DashboardServer
-            
-            print("✓ All system components available")
-            self.assertTrue(True)
-        except ImportError as e:
-            self.skipTest(f"System components not available: {e}")
+        self.fail("not written")
 
 
 def run_tests():

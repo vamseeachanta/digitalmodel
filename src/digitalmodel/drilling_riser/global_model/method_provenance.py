@@ -36,7 +36,7 @@ _METHODS = {
         "Lumped ring; fully wet below sea level, fully dry at or above it.",
     ),
     "tension_references": (
-        "Te_top = T_vertical - W_ring; chain equilibrium down riser and stack",
+        "Te_top = T_vertical*(n - n_failed)/n - W_ring; chain equilibrium down riser and stack",
         "N", "weight", "Stack fluid is already in mass; stack bore area is zero.",
     ),
     "tensioned_beam_periods": (
@@ -51,7 +51,7 @@ _METHODS = {
     "tensioner_lateral_stiffness_n_m": (
         "kx = sum(F_line/length * (1 - ux**2))", "N/m", "tensioner",
         "Fixed sheaves; constant line force; positive vertical separation; "
-        "equally spaced azimuths; in-plane derivative at the ring.",
+        "equally spaced azimuths; failed lines removed; in-plane derivative at the ring.",
     ),
     "beam_model": (
         "mu = mu_structure + rho_c*A_bore + Ca*rho_w*V_per_m*wet_fraction",

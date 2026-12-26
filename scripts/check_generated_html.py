@@ -127,6 +127,7 @@ GENERATORS = (
             "tests/unit/marine_ops/test_mooring_resilience.py",
             "tests/workflows/test_durable_workflows.py",
             "tests/workflows/test_synthetic_rope_numeric_validation.py",
+            "tests/asset_integrity/test_air_gap.py",
         ),
     ),
     Generator(

@@ -23,6 +23,9 @@ criteria and operating envelopes is NOT_EVALUATED.
 | Static tow demand (#4676) | 2026-12-14 | Added the barge cross-check, reflection coefficients and two-leg bridle equilibrium. |
 | Towline class rules (#5121) | 2026-12-19 | Replaced the flat class factors, which understated the DNV minimum, with cited rules; LR is refused. |
 | Jackup wet tow (#4702) | 2026-12-20 | Compare transit, recovery after one line parts and continuous forecast cover. |
+| UFC beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from UFC 4-159-03 (2020) as inputs for `tug_push_alongside`. |
+| ROM 3.1 beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from ROM 3.1-99 Tables 4.1 to 4.3, with the spread against UFC 4-159-03. |
+| ROM 3.1 bollard pull (#7718) | 2026-12-25 | Bollard pull from brake power by ROM 3.1-99 5.4.4 K_PF, with the spread against the toolkit factors. |
 
 ## 1. Purpose and scope
 
@@ -52,13 +55,13 @@ Defaults cited below are implementation assumptions, not recommendations.
 
 | Public symbol | Inputs, units and validation | Output contract and public data members | Evidence |
 |---|---|---|---|
-| `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L36-L43] |
-| `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L47-L53] |
-| `bollard_pull` | Positive `installed_power_kw` by comparison; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override is unchecked | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L56-L93] |
-| `escort_force` | Nonnegative `speed_kn`, positive `lateral_area_m2` by comparisons; `bp_ahead_t`, lift and drag coefficients unchecked; coefficient defaults exist | `EscortForceResult`; dynamic-pressure forces in tonnes-force; comparison flag uses steering force only | [src/digitalmodel/tug/bollard_pull.py:L96-L152] |
-| `WindPart` | Frontal `area_m2`, `shape_coefficient` and `height_coefficient` | One wind load contribution, validated when used | [src/digitalmodel/tug/bollard_pull.py:L156-L161] |
-| `RequiredBollardPull` | Required fields, no checks | `wind_t`, `current_t`, `wave_drift_t`, `tow_force_t`, `required_bp_t` | [src/digitalmodel/tug/bollard_pull.py:L165-L172] |
-| `required_bollard_pull` | Finite nonnegative wind parts, speeds, bow area, drag coefficient and significant wave height. Positive beam and gravity, reflection in [0, 1] and efficiency in (0, 1] | `RequiredBollardPull` for aligned loads at zero tow speed | [src/digitalmodel/tug/bollard_pull.py:L175-L238] |
+| `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L37-L45] |
+| `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L48-L55] |
+| `bollard_pull` | Finite positive `installed_power_kw`; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override finite and positive; booleans and text refused (#7113) | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L58-L99] |
+| `escort_force` | Finite nonnegative `speed_kn` and `bp_ahead_t`, finite positive `lateral_area_m2`, booleans refused (#7113); finite lift and finite nonnegative drag coefficients; coefficient defaults exist | `EscortForceResult`; dynamic-pressure forces in tonnes-force; comparison flag uses steering force only | [src/digitalmodel/tug/bollard_pull.py:L102-L165] |
+| `WindPart` | Frontal `area_m2`, `shape_coefficient` and `height_coefficient` | One wind load contribution, validated when used | [src/digitalmodel/tug/bollard_pull.py:L168-L174] |
+| `RequiredBollardPull` | Required fields, no checks | `wind_t`, `current_t`, `wave_drift_t`, `tow_force_t`, `required_bp_t` | [src/digitalmodel/tug/bollard_pull.py:L177-L185] |
+| `required_bollard_pull` | Finite nonnegative wind parts, speeds, bow area, drag coefficient and significant wave height. Positive beam and gravity, reflection in [0, 1] and efficiency in (0, 1]. Booleans, text and `None` refused (#6399) | `RequiredBollardPull` for aligned loads at zero tow speed | [src/digitalmodel/tug/bollard_pull.py:L188-L266] |
 | `Propulsion` | Enum string values `conventional`, `conventional_nozzle`, `asd`, `tractor_vsp`, `rotor` | Members `CONVENTIONAL`, `CONVENTIONAL_NOZZLE`, `ASD`, `TRACTOR_VSP`, `ROTOR`; unknown value raises `ValueError` | [src/digitalmodel/tug/constants.py:L16-L23] |
 | `OperatingPhase` | Required `name`, `power_fraction`, `duration_h`; constructor unchecked | Phase record; fraction is dimensionless, duration in hours | [src/digitalmodel/tug/emissions.py:L29-L34] |
 | `HybridSizingResult` | Required fields; constructor unchecked | `total_energy_kwh`, `peak_power_kw`, `baseline_engine_kw`, `battery_power_kw`, `battery_energy_kwh`, dimensionless `peak_energy_fraction` | [src/digitalmodel/tug/emissions.py:L38-L46] |
@@ -78,12 +81,12 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `assess_girting` | Caller-supplied `gz_curve`, `towline_force_t`, `tow_point_lever_m`, `displacement_t`, `deck_edge_angle_deg`; validation is delegated and branch-dependent | `GirtingResult`; missing equilibrium sets heel/margin to `None`; `girting_safe` needs positive margin and force strictly below computed critical force | [src/digitalmodel/tug/stability_girting.py:L200-L265] |
 | `angle_of_vanishing_stability` | Nonempty `gz_curve` of finite (heel, GZ) pairs with strictly increasing heels, refused otherwise (#5364); sign convention unchecked | Degrees at the first nonpositive GZ after the first heel, interpolated from a positive point or the previous heel if GZ was not positive; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L268-L291] |
 | `is_self_righting` | `gz_curve` as above; `threshold_deg` in (0, 180], default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L294-L299] |
-| `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate`, `rule` (rule, edition and clause) | [src/digitalmodel/tug/towline.py:L70-L82] |
-| `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L85-L126] |
-| `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L129-L199] |
-| `snapback_recoil_energy` | `line_load_t` unchecked; `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L202-L233] |
-| `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L236-L243] |
-| `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L246-L276] |
+| `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate`, `rule` (rule, edition and clause) | [src/digitalmodel/tug/towline.py:L72-L84] |
+| `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L87-L128] |
+| `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; booleans, text and `None` refused (#6399); case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L131-L205] |
+| `snapback_recoil_energy` | `line_load_t` finite and >= 0 (#6010); `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L208-L252] |
+| `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L255-L262] |
+| `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L265-L295] |
 | `WetTow` | Windage, hull geometry, Hs, flows, wave drift, track clearance and route | Shared load and drift inputs in SI units | [src/digitalmodel/tug/jackup_wet_tow.py:L29-L43] |
 | `Line` | MBL, amplification, payout, submerged weight and EA | Main or emergency line inputs | [src/digitalmodel/tug/jackup_wet_tow.py:L47-L54] |
 | `Tug` | Rating per tug, delivery fractions, lines and response in minutes | Single tug or one of two identical tugs | [src/digitalmodel/tug/jackup_wet_tow.py:L58-L70] |
@@ -96,6 +99,22 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `TowOption` | One arrangement | Demand, line checks, surviving pull, time and distance margins and mechanical verdict | [src/digitalmodel/tug/jackup_wet_tow.py:L207-L226] |
 | `WetTowComparison` | Both arrangements | Options, drift, forecast, stability basis and decision | [src/digitalmodel/tug/jackup_wet_tow.py:L289-L297] |
 | `compare_wet_tow` | Tow, tug alternatives, forecast inputs and verified stability wind speeds in knots | Fewest tugs meeting the screen, neither, or not established for missing stability evidence | [src/digitalmodel/tug/jackup_wet_tow.py:L300-L357] |
+| `tug_push_alongside` | Keyword-only SI inputs: ship length, beam wind and current speeds, lateral areas, force and yaw coefficients, forward and aft tug positions, bollard pull and push fraction in (0, 1]; optional tugs per position and densities; non-finite, boolean and text inputs refused | Dict: lateral force and yaw moment, push in tf at each position, tugs needed, limiting wind speed for a given fleet, and the coefficient and push-fraction sources named as not established | [src/digitalmodel/tug/push_alongside.py:L93-L227] |
+| `transverse_wind_coefficient` | Keyword-only empirical C (Table 4-2), superstructure and hull heights in m, superstructure, hull and longitudinal areas in m2 | UFC 4-159-03 (2020) Eq. 4-2 transverse wind drag coefficient Cyw | [src/digitalmodel/tug/ufc_beam_coefficients.py:L108-L121] |
+| `transverse_wind_shape` | Wind angle from the bow in degrees | Eq. 4-3 shape function fyw (Figure 4-4) | [src/digitalmodel/tug/ufc_beam_coefficients.py:L124-L127] |
+| `wind_yaw_coefficient` | Wind angle 0 to 180 deg and a Table 4-5 row (zero-moment angle, a1, a2) | Eq. 4-8 normalized wind yaw moment coefficient, UFC sign about the centre of gravity | [src/digitalmodel/tug/ufc_beam_coefficients.py:L130-L142] |
+| `ship_parameter_chi` | Keyword-only waterline length, beam and draft in m, midship coefficient, displaced volume in m3 | Eq. 4-10 ship parameter chi = LwL^2 Am/(B V) | [src/digitalmodel/tug/ufc_beam_coefficients.py:L145-L155] |
+| `transverse_current_coefficient` | T/d in [0, 1], chi, optional C1 (3.2) and K (2) | Eq. 4-10 transverse current drag coefficient Cyc (Seelig et al. 1992); out-of-range T/d refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L158-L171] |
+| `current_eccentricity_ratio` | Current angle in degrees and a Table 4-10 hull | Eq. 4-25 and 4-26 current yaw eccentricity ec/LwL | [src/digitalmodel/tug/ufc_beam_coefficients.py:L174-L180] |
+| `screen_yaw_moment_coefficient` | Keyword-only UFC yaw and lateral coefficients signed as in Figure 3-3, tug side, moment origin, centre of gravity forward of midships in m, ship length in m | Yaw coefficient about midships, bow away from the tugs positive (UFC 3-5.3, Figures 3-3 and 3-4); a lateral load toward the tugs refused | [src/digitalmodel/tug/ufc_beam_coefficients.py:L187-L214] |
+| `beam_coefficients` | Ship type and yaw row names, Table 4-10 hull, water depth in m and the geometry of the two functions above | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside`, the spread over Table 4-2 C and K = 2, 3, 5, references and the centre-of-gravity and ROM 3.1 gaps; optional centre of gravity forward of midships in m moves the wind yaw to midships | [src/digitalmodel/tug/ufc_beam_coefficients.py:L217-L304] |
+| `beam_wind_force_t` | Keyword-only wind speed in m/s, longitudinal windage area in m2, form factor C_VF in [1.0, 1.3] (default 1.3), specific weight of air in t/m3 (default 1.225e-3) | ROM 3.1-99 Table 4.1 simplified form at 90 deg, F_TV = (rho/2g) C_VF V^2 A_LV in t with g = 9.81 | [src/digitalmodel/tug/rom31_beam_coefficients.py:L178-L188] |
+| `current_transverse_factor` | Keyword-only water depth and draft in m (depth not below draft) | Dict: ROM 3.1-99 Table 4.2 C_CT linearly interpolated in the digitised p. 134 graph for depth/draft 1.2 to 7.0 (status `digitised`, with reading uncertainty), 1.00 beyond 7.0 (status `text`), `None` below 1.2 where graph and text disagree (status `not established`), references and gaps | [src/digitalmodel/tug/rom31_beam_coefficients.py:L141-L175] |
+| `beam_current_force_t` | Keyword-only current speed in m/s, Lpp, beam and draft in m, C_CT in [1.0, 6.0], friction coefficient C_r (default 0.004), specific weight of water in t/m3 (default 1.03) | Dict: ROM 3.1-99 Table 4.2 pressure and Table 4.3 friction transverse forces at 90 deg and their total, in t | [src/digitalmodel/tug/rom31_beam_coefficients.py:L197-L212] |
+| `beam_coefficients` | ROM 3.1-99 variant. Keyword-only windage area in m2, overall length in m, superstructure (`centred`, `forward`, `aft`), loading (`ballast`, `full_load`), C_CT, Lpp, beam and draft in m; optional C_VF, C_r and centre of gravity forward of midships in m | Dict: beam wind and current areas, lateral and yaw coefficients for `tug_push_alongside` (K_ev and K_ec at 90 deg), the spread over C_VF 1.0 to 1.3 and C_VT 1.25, the K_ev loading rows and C_r 0.001 to 0.004, the 5.7.3 a) holding factor 1.25, ROM densities, references and gaps | [src/digitalmodel/tug/rom31_beam_coefficients.py:L215-L310] |
+| `spread_against_ufc` | ROM 3.1-99 and UFC 4-159-03 `beam_coefficients` outputs for one ship | Dict: ROM over UFC ratios of the drag-form force (C_y A) and yaw (C_n A L) products for wind and current, a yaw ratio of None where the UFC yaw coefficient is zero to within 1e-12, the density ratios and the speed-averaging notes | [src/digitalmodel/tug/rom31_beam_coefficients.py:L313-L349] |
+| `bollard_pull_from_brake_power` | Keyword-only brake power in kW and a ROM propeller row (`fixed_pitch`, `fixed_pitch_nozzle`, `controllable_pitch`, `controllable_pitch_nozzle`, `schottel`, `voith_schneider`) | Dict: ROM 3.1-99 5.4.4 (p. 159) T_PF = K_PF W_R/1000 range in t for the 500-2000 or 2000-4000 CV band, K_PF in t/kW, the toolkit `BP_FACTOR_T_PER_KW` pull and its ratio to the ROM mid value where a type matches; outside 500 to 4000 CV `not established` | [src/digitalmodel/tug/rom31_bollard_pull.py:L84-L154] |
+| `ahead_thrust_at_speed` | Keyword-only ROM propeller row (same keys as `bollard_pull_from_brake_power`), speed fraction 0 to 1 and an optional bollard pull in t | Dict: ROM 3.1-99 Figure 5.05 (p. 154, 2000 CV tug) ahead thrust in percent read from the digitised curves (status `digitised`, 0 to 55 % speed, ±1.0 point), the fraction of the curve's own zero-speed value and the thrust in t; from 55 % to 90 % only the band of all lines (status `band`, single-curve values `None`); one common line from 90 % to 100 % (status `common`) | [src/digitalmodel/tug/rom31_speed_thrust.py:L119-L176] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
@@ -103,7 +122,7 @@ The source-file census also includes the initializer described in section 1.
 `TRANSVERSE_PULL_FRACTION`, `FUEL_CO2_FACTOR`, `FUEL_LHV_MJ_PER_KG`,
 `GRAVITY_M_S2`, `SEAWATER_DENSITY_T_M3`, `AIR_DENSITY_T_M3` and
 `REFLECTION_COEFFICIENTS`. These data require a case-specific input basis.
-[src/digitalmodel/tug/constants.py:L26-L91]
+[src/digitalmodel/tug/constants.py:L26-L94]
 
 `SFOC_MGO_G_PER_KWH` is a separate empirical default in `emissions.py`.
 [src/digitalmodel/tug/emissions.py:L23-L25]
@@ -114,15 +133,15 @@ The implementation routes are:
 
 - Power and propulsion factors produce bollard pull; a caller override changes
   only the ahead factor. Escort forces use dynamic pressure and supplied hull
-  area/coefficients. [src/digitalmodel/tug/bollard_pull.py:L56-L152]
+  area/coefficients. [src/digitalmodel/tug/bollard_pull.py:L56-L163]
 - To estimate continuous pull demand, sum wind by part, bow drag and wave
   drift, then divide by tug efficiency. The six reflection coefficients come
   from [Det Norske Veritas, DNV-RP-H103 (April 2011), ?7.2.6.4, Table 7-1](https://home.hvl.no/ansatte/gste/ftp/MarinLab_files/Litteratur/DNV/rp-h103_2011-04.pdf#page=108).
-  [src/digitalmodel/tug/bollard_pull.py:L175-L238]
+  [src/digitalmodel/tug/bollard_pull.py:L188-L266]
 - Pass `tow_force_t` to `bridle_forces` for the equilibrium split. Each leg
   carries half the forward pull. The transverse forces cancel, and the
   vertical components depend on junction elevation.
-  [src/digitalmodel/tug/towline.py:L246-L276]
+  [src/digitalmodel/tug/towline.py:L265-L295]
 - Girting compares sampled GZ against a cosine heeling arm, interpolates the
   first rising equilibrium and bisects a load bound. A strict margin/load
   comparison creates the returned boolean.
@@ -133,7 +152,7 @@ The implementation routes are:
 - Towline speed amplification is a clipped power law. Required MBL is the class
   factor at the bollard pull times the amplified pull; snapback is a
   linear-spring energy proxy.
-  [src/digitalmodel/tug/towline.py:L85-L233]
+  [src/digitalmodel/tug/towline.py:L85-L242]
 - `TOWLINE_RULES` holds the class factors. `DNV` is the utility factor K of
   [DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020](https://diving-rov-specialists.com/index-b-documents_htm_files/vd_48-dnv-rules-class-chap10-vessels-special-ops.pdf#page=110).
   `DNV-2010` is [DNV Rules for Classification of Ships, January 2010, Pt.5 Ch.7 Sec.2 D104, Table D1](https://rules.dnv.com/docs/pdf/dnvpm/rulesship/2010-01/ts507.pdf).
@@ -224,7 +243,7 @@ these negative tests. This is inventory consistency, not equation verification.
   [src/digitalmodel/tug/towline.py:L109-L126]
 - Supplying a bollard-pull factor does not override astern/transverse fractions.
   A comparison flag does not establish an operating limit or class compliance.
-  [src/digitalmodel/tug/bollard_pull.py:L78-L93]
+  [src/digitalmodel/tug/bollard_pull.py:L80-L97]
 - Fender search requires an ordered finite contact-band basis and positive
   finite resolution from the caller. Zero resolution divides by zero; negative
   resolution does not define a meaningful search. Tied optima retain the first
@@ -245,8 +264,8 @@ these negative tests. This is inventory consistency, not equation verification.
   inputs are not comprehensively rejected.
   [src/digitalmodel/tug/emissions.py:L116-L193]
 - Spring energy does not establish recoil dynamics or a personnel exclusion zone.
-  A negative line-load input is squared rather than rejected.
-  [src/digitalmodel/tug/towline.py:L221-L233]
+  A negative or non-finite line load is rejected (#6010).
+  [src/digitalmodel/tug/towline.py:L221-L242]
 
 ## 7. Lessons log
 
