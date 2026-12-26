@@ -13,7 +13,7 @@
 | 2. Section float-out and float-in | Barge stability with the block on deck, ballast sequence | `naval_architecture/stability.py`, `trim_ballast.py`, `ballast_transfer_screen.py` | Load-out and float-off margins as a sequence |
 | 2. Section float-out and float-in | Towing and weather window | `tug/towline.py`, `tug/bollard_pull.py`, `tug/jackup_wet_tow.py` (`weather_window`) | none for a screening level |
 | 3. Joining | Draught, trim and heel match of the two floating parts | `naval_architecture/joining_alignment.py` (new, rigid bodies in calm water) | Hull deflection of either part, sway and surge offset, a published yard tolerance |
-| 3. Joining | Longitudinal strength of the lengthened hull | `naval_architecture/hull_girder_strength.py` (IACS UR S11, S11A) with a new section modulus from the caller | Section modulus of the new midbody section |
+| 3. Joining | Longitudinal strength of the lengthened hull | `naval_architecture/lengthened_hull.py` (`midbody_section_check`: section moduli of the new midbody section from its elements, UR S11 wave moment at the lengthened L, deck and keel yield check against 175/k) | UR S7 minimum section modulus, shear strength and buckling of the new section; still-water moments of the lengthened hull are caller inputs |
 
 Table 1. Conversion steps against existing modules.
 
