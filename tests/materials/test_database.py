@@ -107,6 +107,9 @@ def _require_assigned_revision(revision):
     refs/heads/main) or from DIGITALMODEL_ENFORCE_SOURCE_REVISION=1.
     """
     if revision is not None:
+        assert isinstance(revision, str) and re.fullmatch(r"[a-f0-9]{40}", revision), (
+            "source revision must be a full Git commit hash"
+        )
         return
     reason = ("PENDING: grades.py provenance is digest-only; assignment and "
               "reachability from main are unverified until the merge revision "
@@ -115,6 +118,14 @@ def _require_assigned_revision(revision):
             or os.environ.get("DIGITALMODEL_ENFORCE_SOURCE_REVISION") == "1"):
         pytest.fail(reason + "; main requires an assigned revision")
     pytest.skip(reason)
+
+
+@pytest.mark.parametrize("revision", [
+    float("nan"), True, "text", "", 0, -1, 1e308, "a" * 39, "a" * 41,
+])
+def test_invalid_revision_is_never_treated_as_assigned(revision):
+    with pytest.raises(AssertionError, match="revision"):
+        _require_assigned_revision(revision)
 
 
 def test_digest_only_pin_matches_working_tree_source(database):
@@ -136,7 +147,6 @@ def test_source_revision_is_assigned_and_reachable_from_main(database):
     assert all(record.provenance.repository_revision == revision
                for record in database.values())
     _require_assigned_revision(revision)
-    assert re.fullmatch(r"[a-f0-9]{40}", revision)
     provenance = database.lookup("X52").provenance
     source = legacy_evidence.read_evidence(
         Path(__file__).resolve().parents[2], revision, provenance.repository_path,
@@ -300,6 +310,9 @@ def test_shipped_docs_match_source_provenance(database, path):
             assert not re.search(claim, flat, re.IGNORECASE), (
                 f"{path} claims an assigned revision while unpinned: {claim}"
             )
+        if path.endswith("agent-pack.md"):
+            assert "legacy_evidence.read_evidence" in document
+            assert f"git show {_HISTORICAL_LOCATOR_ANCHOR}" not in document
         # The stored retrieval date must be stated, apart from older dates.
         assert provenance.retrieved_on_utc in document
     else:

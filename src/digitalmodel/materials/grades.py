@@ -129,12 +129,6 @@ def _hull(name, smys, smts, tough, *, note=""):
         E_mpa=_E_MARINE, toughness_grade=tough, source=_IACS_SRC, notes=note)
 
 
-def _en(name, smys, smts, *, standard="EN 10025-2", source=_EN_SRC, note=""):
-    return MaterialGrade(
-        name=name, standard=standard, smys_mpa=smys, smts_mpa=smts,
-        E_mpa=_E_STRUCTURAL, source=source, notes=note)
-
-
 _A312_SRC = "ASTM A312/A312M, austenitic stainless steel pipe, tensile requirements"
 _A790_SRC = "ASTM A790/A790M, duplex stainless steel pipe, tensile requirements"
 
@@ -201,17 +195,32 @@ _HULL_HS = [
 # EN 10025 structural steel (issue #5999). EN 10025-2 grades: yield for
 # t <= 16 mm; tensile minimum for 3 mm <= t <= 100 mm (430 / 510 MPa apply
 # only below 3 mm).
-_EN_GRADES = [
-    _en("S275", 275.0, 410.0, note=_EN_THIN_NOTE.format(thin=430)),
-    _en("S355", 355.0, 470.0, note=_EN_THIN_NOTE.format(thin=510)),
-    # S420 is not an EN 10025-2 grade: S420N/NL are EN 10025-3 and S420M/ML are
-    # EN 10025-4. The bare name does not say which, so the pair is kept as an
-    # assumption and the product standard is left unresolved.
-    _en("S420", 420.0, 520.0, standard=_EN_S420_STD, source=_EN_S420_SRC,
-        note=("Assumed 420 / 520 MPa pair, not verified against EN 10025-3 or "
-              "EN 10025-4; product standard unresolved until the N/NL or M/ML "
-              "suffix is known.")),
-]
+_EN_PART2 = {
+    # Yield, tensile and under-3 mm tensile minima in MPa.
+    "S275": (275.0, 410.0, 430),
+    "S355": (355.0, 470.0, 510),
+}
+
+
+def _en(name: str) -> MaterialGrade:
+    """Build only catalogued rows so strengths and product citations stay paired."""
+    if not isinstance(name, str):
+        raise ValueError("name must be an EN grade name")
+    if name == "S420":
+        return MaterialGrade(
+            name=name, standard=_EN_S420_STD, smys_mpa=420.0, smts_mpa=520.0,
+            E_mpa=_E_STRUCTURAL, source=_EN_S420_SRC,
+            notes=("Assumed 420 / 520 MPa pair. Verification against EN 10025-3 "
+                   "or EN 10025-4 requires the N/NL or M/ML suffix."))
+    if name not in _EN_PART2:
+        raise ValueError(f"Unknown EN grade name: {name!r}")
+    smys, smts, thin = _EN_PART2[name]
+    return MaterialGrade(
+        name=name, standard="EN 10025-2", smys_mpa=smys, smts_mpa=smts,
+        E_mpa=_E_STRUCTURAL, source=_EN_SRC, notes=_EN_THIN_NOTE.format(thin=thin))
+
+
+_EN_GRADES = [_en(name) for name in (*_EN_PART2, "S420")]
 
 # ASTM A312/A312M austenitic stainless pipe — minimum yield (0.2 % offset) and
 # tensile; the "L" (low-carbon) grades sit at 170 / 485 MPa, the straight

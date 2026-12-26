@@ -4,9 +4,9 @@
 | --- | --- |
 | Module / repository | materials / digitalmodel |
 | Package | `src/digitalmodel/materials` |
-| Pack revision / date | 5 / 2026-12-23 |
+| Pack revision / date | 6 / 2026-12-26 |
 | Code revision | digest-only; assigned after merge ([#2778](https://github.com/vamseeachanta/digitalmodel/issues/2778)) |
-| Normalized grades.py SHA-256 | `16dedda0e09e77fbc0a197cd4a832ab22db4ff45d8dff7c82f1fca4105dec879` |
+| Normalized grades.py SHA-256 | `45fb84436b8228a9d4a6b94b28be851afffad24131e3f5f85a0e952fee6c76ec` |
 | Analysis family | Engineering calculations (EC), AQG r0 Python calculations |
 | Review role | Engineering calculations quality manager |
 | Status | DRAFT; independent review pending |
@@ -16,16 +16,17 @@ and reachability from main are pending (reported as skipped tests) and are
 enforced on main (issue #2778). The digest above hashes UTF-8 text after
 replacing CRLF and lone CR with LF; it identifies the inspected grade source
 bytes only. That digest was recorded, and the records' `retrieved_on_utc`
-set, on 2026-12-23 UTC.
+set, on 2026-12-26 UTC.
 
 Issue #5999 changed the EN 10025-2 S275 and S355 tensile minima to 410 and
 470 MPa (3 mm <= t <= 16 mm) and recorded S420 as an EN 10025-3/-4 grade with
 an unresolved product standard. All bracketed line citations below are
 one-based, inclusive historical locators at the PR #2741 merge
 (`b4c10284fa7d28398e6fa02c262c219c0fec8fef`), including citations to tests,
-documentation and generated map metadata. They can be read with
-`git show b4c10284fa7d28398e6fa02c262c219c0fec8fef:<path>`; they do not refer to
-the working tree or to the current grade source. They are re-anchored when the
+documentation and generated map metadata. After the history reset, use
+`digitalmodel.legacy_evidence.read_evidence(root, revision, path)` with the
+repository root as a `Path`, the historical hash above and the cited path.
+These locators refer to the archived files. They are re-anchored when the
 merge revision is assigned (issue #6120). Missing history fails the provenance
 tests rather than skipping them. This establishes repository traceability;
 original-standard qualification remains pending.
@@ -40,12 +41,13 @@ original-standard qualification remains pending.
 | 3 | 2026-10-18 | Assigned reachable source history, re-anchored locators and removed stale inventory claims. |
 | 4 | 2026-10-21 | Linked the executable PSL1 lookup example and expanded the product-level regression coverage; the inspected grade source is unchanged. |
 | 5 | 2026-12-23 | Issue #5999 changed the grade source, so the revision-3 pin no longer identified it; the pin became digest-only, with assignment and re-anchoring pending (#2778, #6120). |
+| 6 | 2026-12-26 | Refreshed the digest after binding EN strengths to their citations and documented how to read the archived locators. |
 
 ## 1. Purpose and scope
 
 The package provides a steel-grade registry and compatibility views, a line-pipe geometry catalogue, FFS material inputs and an indexed metadata projection; the routing registry records development maturity. [src/digitalmodel/materials/__init__.py:L15-L48] [src/digitalmodel/materials/ffs_material_library.py:L47-L52] [src/digitalmodel/materials/database.py:L123-L143] [docs/registry/module-routing.yaml:L729-L738]
 
-The registry contains API 5L, IACS UR W11, EN 10025-2, ASTM A312 and ASTM A790 groups; its integrity test requires 40 grades rather than the older validation record's 33. [src/digitalmodel/materials/grades.py:L149-L223] [tests/materials/test_grade_matrix.py:L140-L150] [docs/domains/materials/grade-matrix-validation-2026-06-28.md:L80-L84]
+The registry contains API 5L, IACS UR W11, EN 10025-2, S420 (product standard unresolved), ASTM A312 and ASTM A790 groups; its integrity test requires 40 grades rather than the older validation record's 33. [src/digitalmodel/materials/grades.py:L149-L223] [tests/materials/test_grade_matrix.py:L140-L150] [docs/domains/materials/grade-matrix-validation-2026-06-28.md:L80-L84]
 
 The FFS routines estimate ferritic-steel toughness and create monotonic tensile curves; creep and fatigue curves are excluded, and recorded assessment temperature does not derate material properties. [src/digitalmodel/materials/ffs_material_library.py:L10-L45] [src/digitalmodel/materials/ffs_material_library.py:L51-L52] [src/digitalmodel/materials/ffs_material_library.py:L572-L576]
 

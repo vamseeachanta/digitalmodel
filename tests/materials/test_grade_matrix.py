@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.materials import grades
 from digitalmodel.materials import (
     GRADES,
     MaterialGrade,
@@ -110,6 +111,20 @@ def test_en_10025_published_values(name, smys, smts):
     assert g.smys_mpa == smys
     assert g.smts_mpa == smts
     assert g.E_mpa == 210_000.0
+
+
+@pytest.mark.parametrize("bad", [
+    math.nan, math.inf, None, True, False, "invalid", "", 0, -1, 1e308,
+])
+def test_en_registry_rejects_unknown_names_and_strength_overrides(bad):
+    with pytest.raises(ValueError, match="name"):
+        grades._en(bad)
+    with pytest.raises(TypeError):
+        grades._en("S275", 275.0, bad)
+
+
+def test_s420_cannot_default_to_part_two():
+    assert grades._en("S420").standard == "EN 10025-3/-4 (unresolved)"
 
 
 def test_s420_keeps_assumed_pair_with_unresolved_product_standard():
