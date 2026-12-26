@@ -1055,8 +1055,11 @@
                 "bending_stiffness_nm2",
                 "normal_drag_coefficient",
                 "axial_drag_coefficient",
+                "normal_drag_diameter_m",
+                "axial_drag_diameter_m",
                 "normal_added_mass_coefficient",
-                "axial_added_mass_coefficient"
+                "axial_added_mass_coefficient",
+                "compression_is_limited"
               ],
               "properties": {
                 "name": {
@@ -1087,6 +1090,16 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "normal_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "OrcaFlex NormalDragLiftDiameter: the normal drag area per length is this diameter, so normal_drag_coefficient applies to it, not to outer_diameter_m. A blank (~) in the example is the OD."
+                },
+                "axial_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "OrcaFlex AxialDragLiftDiameter d_a: the axial drag area per length is pi d_a, so axial_drag_coefficient applies to it, not to outer_diameter_m. A blank (~) in the example is the OD."
+                },
                 "normal_added_mass_coefficient": {
                   "type": "number",
                   "minimum": 0
@@ -1094,6 +1107,10 @@
                 "axial_added_mass_coefficient": {
                   "type": "number",
                   "minimum": 0
+                },
+                "compression_is_limited": {
+                  "type": "boolean",
+                  "description": "OrcaFlex CompressionIsLimited. False means the line is a strut that takes unlimited compression."
                 }
               }
             },
@@ -1155,13 +1172,18 @@
                         "maxItems": 3,
                         "items": {
                           "type": "number"
-                        }
+                        },
+                        "description": "x and y global; z a height above the seabed, as OrcaFlex reads an anchored connection."
                       },
                       "azimuth_deg": {
-                        "type": "number"
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 360
                       },
                       "declination_deg": {
-                        "type": "number"
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 180
                       }
                     }
                   }

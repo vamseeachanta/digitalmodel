@@ -49,7 +49,10 @@ Limits:
   same arch; its two lines meet the buoy 0.051 m apart in the example.
   ``arch_moorings`` holds the arch's chain: the bridles from the buoy to the
   free End A of each tether, the tethers from there to the seabed anchor and
-  their one line type. The umbilical pair on the arch is in
+  their one line type, with its normal and axial drag diameters (the Cd
+  apply to these, not to the OD) and whether its compression is limited.
+  The anchor z of a tether is a height above the seabed; the free End A
+  position is global. The umbilical pair on the arch is in
   ``data/umbilicals``; the bridge refuses both rows.
 - The pliant-S rows (A02 Pliant S, East and West pairs) have the same two-line
   layout on the 6D buoy 'Arch'; each lower line also carries its seabed
@@ -276,7 +279,30 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     A bridle is a line with End A on ``buoy`` and End B on another line's
     End A; that line is a tether from a free End A to an anchored End B. All
     of them use one line type of one section each.
+
+    Accepted domain (each number checked with ``digitalmodel.common.validate``
+    after ``_yaml12``, so a boolean, NumPy boolean, masked value, NaN,
+    infinity, None, time value, complex value or text that is not a YAML 1.2
+    float is refused; NumPy integers and floats are accepted):
+
+    - each section length positive; End A positions on the buoy, free End A
+      positions and anchor x, y finite; anchor z non-negative (a height above
+      the seabed, as OrcaFlex reads an anchored connection) with a blank
+      zRelativeTo; anchor azimuth in [0, 360] and declination in [0, 180],
+      the bounds of the row's own ``end_b``;
+    - a bridle End B at x = y = z = 0 on the tether's End A (the catalogue
+      records the bridle on End A, not partway along the tether);
+    - line type OD, mass per length, EA and both drag diameters positive; EI
+      (x) non-negative; Cd and Ca x and z non-negative numbers (a drag table
+      name is refused); a drag diameter of ``~`` is the OD, as OrcaFlex reads
+      it; ``CompressionIsLimited`` a YAML boolean (Yes or No), nothing else.
+
+    OrcaFlex takes the normal drag area per length as d_n and the axial drag
+    area per length as pi d_a, so the catalogued Cd applies with the drag
+    diameters, not the OD (#7598 after-merge read).
     """
+    if not isinstance(buoy, str) or not buoy:
+        raise ValueError("extract_row needs a buoy name")
     bridles = [item for item in lines if item[_CONNECTION][0][0] == buoy
                and len(item[_CONNECTION][1]) > 8 and item[_CONNECTION][1][8] == "End A"]
     if not bridles:
@@ -291,7 +317,15 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
             raise ValueError("extract_row reads arch mooring lines of one section only")
         ((type_name, length, _segment),) = sections
         used.add(type_name)
-        return type_name, float(length)
+        return type_name, validate.positive("arch mooring section length", _yaml12(length))
+
+    def xyz(label: str, cells: list[Any]) -> list[float]:
+        return [validate.finite(f"{label} {axis}", _yaml12(v)) for axis, v in zip("xyz", cells)]
+
+    for item in bridles:
+        if any(not isinstance(end, list) or len(end) < 6 for end in item[_CONNECTION]):
+            raise ValueError("extract_row needs x, y, z, azimuth and declination "
+                             "on every arch mooring connection")
 
     tether_rows = []
     for item in tethers:
@@ -299,20 +333,35 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
         if end_a[0] != "Free" or end_b[0] != "Anchored":
             raise ValueError("extract_row reads arch tethers from a free End A to an "
                              "anchored End B only")
+        if len(end_a) < 6 or len(end_b) < 6:
+            raise ValueError("extract_row needs x, y, z, azimuth and declination "
+                             "on every arch mooring connection")
+        if len(end_b) > 8 and end_b[8] is not None:
+            raise ValueError("extract_row reads an arch tether anchor with a blank "
+                             "zRelativeTo only")
         type_name, length = one_section(item)
+        anchor = xyz("arch tether anchor", end_b[1:3])
+        anchor.append(validate.non_negative("arch tether anchor z above the seabed",
+                                            _yaml12(end_b[3])))
         tether_rows.append({
             "line_name": item["Name"], "line_type": type_name, "length_m": length,
-            "end_a": {"free_position_m": [float(v) for v in end_a[1:4]]},
-            "end_b": {"position_m": [float(v) for v in end_b[1:4]],
-                      "azimuth_deg": float(end_b[4]), "declination_deg": float(end_b[5])},
+            "end_a": {"free_position_m": xyz("arch tether free End A", end_a[1:4])},
+            "end_b": {"position_m": anchor,
+                      "azimuth_deg": validate.in_range("arch tether anchor azimuth",
+                                                       _yaml12(end_b[4]), 0.0, 360.0),
+                      "declination_deg": validate.in_range("arch tether anchor declination",
+                                                           _yaml12(end_b[5]), 0.0, 180.0)},
         })
     bridle_rows = []
     for item in bridles:
         end_a, end_b = item[_CONNECTION]
         type_name, length = one_section(item)
+        if any(v != 0.0 for v in xyz("bridle End B", end_b[1:4])):
+            raise ValueError("extract_row reads a bridle on its tether's End A only "
+                             "(End B x = y = z = 0)")
         bridle_rows.append({
             "line_name": item["Name"], "line_type": type_name, "length_m": length,
-            "end_a": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_a[1:4]]},
+            "end_a": {"buoy": buoy, "position_on_buoy_m": xyz("bridle End A", end_a[1:4])},
             "end_b": {"line": end_b[0], "line_end": "End A"},
         })
     if len(used) != 1:
@@ -321,17 +370,34 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     lt = _named(types, type_name)
     if any(isinstance(v, str) for v in (lt["Cd"][0], lt["Cd"][2], lt["Ca"][0], lt["Ca"][2])):
         raise ValueError("extract_row reads a mooring line type with numeric Cd and Ca only")
+    od = validate.positive("chain OD", _yaml12(lt.get("OD")))
+    compression = lt.get("CompressionIsLimited")
+    if type(compression) is not bool:
+        raise ValueError("extract_row reads a chain CompressionIsLimited of Yes or No only, "
+                         f"got {compression!r}")
+
+    def drag_diameter(key: str) -> float:
+        value = lt.get(key)
+        return od if value is None else validate.positive(f"chain {key}", _yaml12(value))
+
     return {
         "line_type": {
             "name": type_name,
-            "outer_diameter_m": float(lt["OD"]),
-            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
-            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
-            "normal_drag_coefficient": float(lt["Cd"][0]),
-            "axial_drag_coefficient": float(lt["Cd"][2]),
-            "normal_added_mass_coefficient": float(lt["Ca"][0]),
-            "axial_added_mass_coefficient": float(lt["Ca"][2]),
+            "outer_diameter_m": od,
+            "mass_per_length_kg_m": validate.positive(
+                "chain MassPerUnitLength", _yaml12(lt.get("MassPerUnitLength"))) * 1000.0,
+            "axial_stiffness_n": validate.positive("chain EA", _yaml12(lt.get("EA"))) * 1000.0,
+            "bending_stiffness_nm2": validate.non_negative(
+                "chain EI", _yaml12(lt["EI"][0])) * 1000.0,
+            "normal_drag_coefficient": validate.non_negative("chain Cd x", _yaml12(lt["Cd"][0])),
+            "axial_drag_coefficient": validate.non_negative("chain Cd z", _yaml12(lt["Cd"][2])),
+            "normal_drag_diameter_m": drag_diameter("NormalDragLiftDiameter"),
+            "axial_drag_diameter_m": drag_diameter("AxialDragLiftDiameter"),
+            "normal_added_mass_coefficient": validate.non_negative(
+                "chain Ca x", _yaml12(lt["Ca"][0])),
+            "axial_added_mass_coefficient": validate.non_negative(
+                "chain Ca z", _yaml12(lt["Ca"][2])),
+            "compression_is_limited": compression,
         },
         "tethers": tether_rows,
         "bridles": bridle_rows,
@@ -679,10 +745,39 @@ def load_flexible_rows(directory: str | Path = DATABASE_DIR, *,
         for props in row["line_types"].values():
             if props["inner_diameter_m"] >= props["outer_diameter_m"]:
                 raise CatalogueValidationError("line type inner diameter must be below outer")
+        if "arch_moorings" in row:
+            _check_arch_moorings(row)
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _check_arch_moorings(row: dict[str, Any]) -> None:
+    """Refuse an ``arch_moorings`` object whose references do not hold in its row.
+
+    Every tether and bridle names the object's one line type, every bridle
+    starts on the row's ``arch_buoy`` and ends on a tether of the same object,
+    every tether carries at least one bridle, and line names are unique. The
+    schema has already checked types, bounds and finiteness.
+    """
+    moorings = row["arch_moorings"]
+    if "arch_buoy" not in row:
+        raise CatalogueValidationError("arch_moorings needs the row's arch_buoy")
+    type_name = moorings["line_type"]["name"]
+    tethers, bridles = moorings["tethers"], moorings["bridles"]
+    names = [item["line_name"] for item in tethers + bridles]
+    if len(set(names)) != len(names):
+        raise CatalogueValidationError("arch_moorings line names must be unique")
+    if any(item["line_type"] != type_name for item in tethers + bridles):
+        raise CatalogueValidationError("arch mooring line names an undefined line type")
+    tether_names = {item["line_name"] for item in tethers}
+    if any(item["end_b"]["line"] not in tether_names for item in bridles):
+        raise CatalogueValidationError("bridle end_b names no tether of the row")
+    if any(item["end_a"]["buoy"] != row["arch_buoy"]["buoy"] for item in bridles):
+        raise CatalogueValidationError("bridle end_a is not on the row's arch_buoy")
+    if tether_names - {item["end_b"]["line"] for item in bridles}:
+        raise CatalogueValidationError("arch tether carries no bridle")
 
 
 def _finite_list(values: Iterable[float], name: str, *, positive: bool) -> list[float]:
