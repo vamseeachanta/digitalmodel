@@ -33,6 +33,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.process_piping.hydraulics import LAMINAR_LIMIT_RE, TURBULENT_LIMIT_RE
 
@@ -101,16 +102,34 @@ class FoamCriterion:
             raise ValueError(f"criterion '{self.key}': discharge_time_min must be > 0")
 
 
+def _area_name_key(name: str) -> str:
+    """Comparison key of an area name: case and outer spaces do not distinguish."""
+    return name.strip().casefold()
+
+
 @dataclass(frozen=True)
 class ProtectedArea:
+    """One protected area (one fire scenario under the ``max`` policy).
+
+    Accepted domain: ``name`` is text with at least one non-space character;
+    ``area_m2`` is a finite real scalar > 0 (``validate.positive``; NumPy
+    integers and floats are stored as ``float``; booleans, NaN, None,
+    masked entries, complex, date, time and text values are refused).
+    """
+
     name: str
     area_m2: float
     criterion: FoamCriterion
 
     def __post_init__(self) -> None:
-        _require_finite(f"protected area '{self.name}'", area_m2=self.area_m2)
-        if self.area_m2 <= 0.0:
-            raise ValueError(f"protected area '{self.name}': area_m2 must be > 0")
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError(
+                f"protected area name must be non-blank text, got {self.name!r}"
+            )
+        object.__setattr__(
+            self, "area_m2",
+            validate.positive(f"protected area '{self.name}': area_m2", self.area_m2),
+        )
 
     @property
     def solution_flow_lpm(self) -> float:
@@ -171,9 +190,14 @@ def foam_demand(
     - ``sum``: all protected areas discharge simultaneously.
 
     Hose streams are always added on top of the governing area demand.
+
+    Area names identify the fire scenarios, so two areas whose names differ
+    only in case or outer spaces are refused (#8269 follow-up): a result
+    naming ``deck`` could otherwise mean either record.
     """
     if not areas:
         raise ValueError("at least one protected area is required")
+    _refuse_coinciding_names(areas)
     if demand_policy not in ("max", "sum"):
         raise ValueError("demand_policy must be 'max' or 'sum'")
     hose_streams = hose_streams or []
@@ -194,6 +218,18 @@ def foam_demand(
         design_solution_flow_lpm=area_flow + hose_flow,
         hose_streams=tuple(hose_streams),
     )
+
+
+def _refuse_coinciding_names(areas) -> None:
+    seen: dict[str, int] = {}
+    for index, area in enumerate(areas):
+        key = _area_name_key(area.name)
+        if key in seen:
+            raise ValueError(
+                f"protected areas {seen[key] + 1} and {index + 1} share the name "
+                f"'{area.name}': each area (fire scenario) needs a distinct name"
+            )
+        seen[key] = index
 
 
 # -- concentrate quantity ----------------------------------------------------
@@ -234,12 +270,21 @@ def concentrate_quantity(
     ``concentrate_area`` names the area whose volume governs. Under ``max``,
     a warning is returned when it is not the area whose flow governs
     ``demand.governing_area``: the design flow and the stored concentrate
-    then describe different fire scenarios.
+    then describe different fire scenarios. The two are compared as records,
+    not by name; a hand-built ``demand`` whose areas share a name, or whose
+    ``governing_area`` names none of them, is refused.
+
+    Accepted domain: ``concentration_percent`` is a finite real in the open
+    interval (0, 100) (``validate.in_range``); ``reserve_percent`` is a
+    finite real >= 0 (``validate.non_negative``). Booleans, NaN, None,
+    masked entries, complex, date, time and text values are refused.
     """
-    if not 0.0 < concentration_percent < 100.0:
-        raise ValueError("concentration_percent must be in (0, 100)")
-    if not (math.isfinite(reserve_percent) and reserve_percent >= 0.0):
-        raise ValueError(f"reserve_percent must be finite and >= 0, got {reserve_percent}")
+    concentration_percent = validate.in_range(
+        "concentration_percent", concentration_percent, 0.0, 100.0,
+        low_inclusive=False, high_inclusive=False,
+    )
+    reserve_percent = validate.non_negative("reserve_percent", reserve_percent)
+    _refuse_coinciding_names(demand.per_area)
     if hose_streams is None:
         hoses = demand.hose_streams
     else:
@@ -252,10 +297,19 @@ def concentrate_quantity(
     fraction = concentration_percent / 100.0
     warnings: list[str] = []
     if demand.demand_policy == "max":
+        flow_areas = [
+            a for a in demand.per_area
+            if _area_name_key(a.name) == _area_name_key(demand.governing_area)
+        ]
+        if not flow_areas:
+            raise ValueError(
+                f"demand.governing_area '{demand.governing_area}' names none of "
+                "demand.per_area"
+            )
         volume_area = max(demand.per_area, key=lambda a: a.solution_volume_l)
         area_solution_l = volume_area.solution_volume_l
         concentrate_area = volume_area.name
-        if concentrate_area != demand.governing_area:
+        if volume_area is not flow_areas[0]:
             warnings.append(
                 f"design flow is governed by '{demand.governing_area}' but the concentrate "
                 f"volume by '{concentrate_area}': the two describe different fire scenarios"
