@@ -342,7 +342,7 @@ PROBES = [
           lambda t: cce.check_mooring_api_2sk("L", t, 10000.0).pass_,
           1000.0, 1e5, "mooring_2sk"),
     Probe("orcaflex.code_check_engine",
-          lambda u: cce.UtilisationEnvelope(utilisations=[u]).passes(1.0), 0.5, 2.0, "envelope"),
+          lambda u: cce.UtilisationEnvelope(arc_lengths=[0], utilisations=[u]).passes(1.0), 0.5, 2.0, "envelope"),
     Probe("orcaflex.installation_analysis", _sling, 100.0, 1e5, "sling"),
     Probe("orcaflex.mooring_design", _mbl_sf, 3000.0, 1e5, "mbl_sf"),
     Probe("orcaflex.mooring_design_fowt", _watch_circle, 1.0, 1e4, "watch_circle"),

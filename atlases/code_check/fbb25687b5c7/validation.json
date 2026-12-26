@@ -1,0 +1,293 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.0302493257131887,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 54,
+  "undefined_errors": 0,
+  "zero_reference_misses": 0,
+  "worst_samples": [
+    {
+      "point": {
+        "outer_diameter": 0.22,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 552000000.0
+      },
+      "predicted": 1.2121785826117524,
+      "actual": 1.1765876010378589,
+      "rel_error": 0.0302493257131887,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.22,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 448000000.0
+      },
+      "predicted": 1.4935771821466235,
+      "actual": 1.4497240084216476,
+      "rel_error": 0.03024932571318866,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.22,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 359000000.0
+      },
+      "predicted": 1.863851191091051,
+      "actual": 1.8091263392002732,
+      "rel_error": 0.030249325713188658,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.26,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 448000000.0
+      },
+      "predicted": 1.0438710694644526,
+      "actual": 1.0233038469035292,
+      "rel_error": 0.020098842218915672,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.26,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 552000000.0
+      },
+      "predicted": 0.8471997085508601,
+      "actual": 0.8305074699506904,
+      "rel_error": 0.02009884221891567,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.26,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 359000000.0
+      },
+      "predicted": 1.3026580476882303,
+      "actual": 1.2769919872222313,
+      "rel_error": 0.02009884221891556,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.28,
+        "wall_thickness": 0.0175,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 552000000.0
+      },
+      "predicted": 0.9694165194704387,
+      "actual": 0.9524629277247272,
+      "rel_error": 0.01779973923626697,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.28,
+        "wall_thickness": 0.0175,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 448000000.0
+      },
+      "predicted": 1.1944596400617906,
+      "actual": 1.1735703930893961,
+      "rel_error": 0.01779973923626688,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.28,
+        "wall_thickness": 0.0175,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 359000000.0
+      },
+      "predicted": 1.4905791608570533,
+      "actual": 1.4645112426296643,
+      "rel_error": 0.017799739236266796,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.30000000000000004,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 359000000.0
+      },
+      "predicted": 0.9716477956971354,
+      "actual": 0.9580321989674573,
+      "rel_error": 0.014212045006788606,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.30000000000000004,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 448000000.0
+      },
+      "predicted": 0.7786195505698027,
+      "actual": 0.7677088380118687,
+      "rel_error": 0.01421204500678848,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.30000000000000004,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 552000000.0
+      },
+      "predicted": 0.6319231135059268,
+      "actual": 0.6230680424444152,
+      "rel_error": 0.014212045006788477,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.33999999999999997,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 359000000.0
+      },
+      "predicted": 0.7588841715241641,
+      "actual": 0.7509850235791576,
+      "rel_error": 0.010518382786596073,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.33999999999999997,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 448000000.0
+      },
+      "predicted": 0.6081236999490511,
+      "actual": 0.6017938023770483,
+      "rel_error": 0.01051838278659594,
+      "in_range": true
+    },
+    {
+      "point": {
+        "outer_diameter": 0.33999999999999997,
+        "wall_thickness": 0.025,
+        "effective_tension_kN": 1200.0,
+        "bending_moment_kNm": 240.0,
+        "smys": 552000000.0
+      },
+      "predicted": 0.49354966952386753,
+      "actual": 0.48841236134948846,
+      "rel_error": 0.010518382786595814,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "359000000.0": {
+      "outer_diameter": [
+        0.030249325713188658,
+        0.02009884221891556,
+        0.014212045006788606,
+        0.010518382786596073
+      ],
+      "wall_thickness": [
+        0.017799739236266796,
+        0.010207461534518548,
+        0.006504846765900508,
+        0.004442317800995842
+      ],
+      "effective_tension_kN": [
+        0.0,
+        1.1392675579386805e-16,
+        0.0,
+        0.0,
+        1.8146671250025684e-16
+      ],
+      "bending_moment_kNm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.456952025731864e-16
+      ]
+    },
+    "448000000.0": {
+      "outer_diameter": [
+        0.03024932571318866,
+        0.020098842218915672,
+        0.01421204500678848,
+        0.01051838278659594
+      ],
+      "wall_thickness": [
+        0.01779973923626688,
+        0.010207461534518538,
+        0.006504846765900555,
+        0.004442317800996267
+      ],
+      "effective_tension_kN": [
+        0.0,
+        1.4217043619959023e-16,
+        0.0,
+        1.2147017474522946e-16,
+        0.0
+      ],
+      "bending_moment_kNm": [
+        1.7727588093684948e-16,
+        2.055329145902604e-16,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "552000000.0": {
+      "outer_diameter": [
+        0.0302493257131887,
+        0.02009884221891567,
+        0.014212045006788477,
+        0.010518382786595814
+      ],
+      "wall_thickness": [
+        0.01779973923626697,
+        0.010207461534518533,
+        0.006504846765900348,
+        0.004442317800995955
+      ],
+      "effective_tension_kN": [
+        0.0,
+        0.0,
+        0.0,
+        1.4966860816822914e-16,
+        1.395120129528437e-16
+      ],
+      "bending_moment_kNm": [
+        2.184292104400467e-16,
+        1.2662295631007115e-16,
+        0.0,
+        1.3758846947439202e-16,
+        1.1201079640724083e-16
+      ]
+    }
+  },
+  "densification_log": []
+}

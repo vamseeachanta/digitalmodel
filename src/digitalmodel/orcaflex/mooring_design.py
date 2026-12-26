@@ -16,7 +16,7 @@ Does NOT require OrcFxAPI — all calculations are analytical/numerical.
 References:
     - API RP 2SK: Design and Analysis of Stationkeeping Systems
     - ABS Guide for Position Mooring Systems (April 2022), Section 3/7.7, Table 3
-    - Faltinsen (1990): Sea Loads on Ships and Offshore Structures, Ch. 6
+    - Faltinsen (1990): Sea Loads on Ships and Offshore Structures, Ch. 8
 """
 
 import math
@@ -35,6 +35,7 @@ from digitalmodel.citations.registry import (
     MooringCondition,
     get_mooring_safety_factor,
 )
+from digitalmodel.common._screening import require_non_negative, require_positive
 from digitalmodel.common.limits import within_limit
 
 
@@ -180,14 +181,15 @@ def _load_synthetic_rope_material_library() -> dict[str, MooringMaterialProperti
     return material_library
 
 
-# Standard mooring component library
+# Chain MBLs (kN), InterMoor Product Manual, p. 50.
+# https://acteon.com/wp-content/uploads/2023/03/InterMoor-Product-Manual-1.pdf#page=50
 MOORING_MATERIAL_LIBRARY: Dict[str, MooringMaterialProperties] = {
     "R4_76mm_chain": MooringMaterialProperties(
         material=SegmentMaterial.CHAIN_R4,
         nominal_diameter=76,
         mass_per_unit_length=115.0,
         submerged_weight=1000.0,
-        mbl=5765.0,
+        mbl=6001.0,
         axial_stiffness=615_000.0,
     ),
     "R4_84mm_chain": MooringMaterialProperties(
@@ -195,7 +197,7 @@ MOORING_MATERIAL_LIBRARY: Dict[str, MooringMaterialProperties] = {
         nominal_diameter=84,
         mass_per_unit_length=139.0,
         submerged_weight=1210.0,
-        mbl=6978.0,
+        mbl=7208.0,
         axial_stiffness=757_000.0,
     ),
     "R4S_84mm_chain": MooringMaterialProperties(
@@ -203,7 +205,7 @@ MOORING_MATERIAL_LIBRARY: Dict[str, MooringMaterialProperties] = {
         nominal_diameter=84,
         mass_per_unit_length=139.0,
         submerged_weight=1210.0,
-        mbl=7884.0,
+        mbl=7997.0,
         axial_stiffness=757_000.0,
     ),
     "R5_84mm_chain": MooringMaterialProperties(
@@ -211,7 +213,7 @@ MOORING_MATERIAL_LIBRARY: Dict[str, MooringMaterialProperties] = {
         nominal_diameter=84,
         mass_per_unit_length=139.0,
         submerged_weight=1210.0,
-        mbl=8533.0,
+        mbl=8418.0,
         axial_stiffness=757_000.0,
     ),
     "96mm_wire_rope": MooringMaterialProperties(
@@ -280,13 +282,13 @@ def solve_catenary(
     Returns:
         CatenaryResult with tensions, angles, and geometry.
 
-    Reference: Faltinsen (1990), Mooring Dynamics ch. 6.
+    Reference: Faltinsen (1990), Sea Loads on Ships and Offshore Structures, ch. 8.
     """
-    h = water_depth - fairlead_depth  # vertical span
-    w = submerged_weight_per_m  # N/m
-
-    if w <= 0:
-        raise ValueError("Submerged weight must be positive for catenary solution")
+    water_depth = require_positive("water_depth", water_depth)
+    fairlead_depth = require_non_negative("fairlead_depth", fairlead_depth)
+    line_length = require_positive("line_length", line_length)
+    w = require_positive("submerged_weight_per_m", submerged_weight_per_m)
+    h = require_positive("vertical span", water_depth - fairlead_depth)
     if line_length <= h:
         raise ValueError(
             f"Line length ({line_length} m) must exceed vertical span ({h} m)"
@@ -300,9 +302,7 @@ def solve_catenary(
         # T = H + w*h, where h is the vertical fairlead-to-seabed span.
         # This preserves the requested top tension without evaluating
         # unbounded hyperbolic functions during iteration.
-        T = pretension
-        if T <= 0:
-            raise ValueError("Pretension must be positive")
+        T = require_positive("pretension", pretension)
         suspended_line_weight = w_kn * h
         if T <= suspended_line_weight:
             raise ValueError(
@@ -314,11 +314,11 @@ def solve_catenary(
         # h = (H/w) * [cosh(w*s/H) - 1], horizontal scope = (H/w) * sinh(w*s/H)
         # s^2 = h^2 + 2*a*h  => a = (s^2 - h^2)/(2*h)  for no-grounded case first check
         s_max = line_length
-        a = (s_max**2 - h**2) / (2.0 * h) if h > 0 else s_max
+        a = (s_max**2 - h**2) / (2.0 * h)
         H = a * w_kn
 
     # Compute solution
-    a = H / w_kn if H > 0 else 1.0
+    a = H / w_kn
     # Suspended length from catenary: s = a * sinh(x_h / a) where x_h satisfies depth
     # h = a*(cosh(x_h/a) - 1) => cosh(x_h/a) = 1 + h/a => x_h = a * acosh(1 + h/a)
     arg = 1.0 + h / a
@@ -401,23 +401,64 @@ class MooringLineDesign(BaseModel):
         return sum(s.length for s in self.segments)
 
     def estimate_catenary(self) -> CatenaryResult:
-        """Estimate catenary solution using average submerged weight."""
-        total_length = self.total_length
-        total_weight = 0.0
+        """Grounded line, segments ordered from fairlead to anchor.
+
+        Horizontal tension is constant. Integrate each suspended portion
+        down to zero vertical tension, then lay the remaining line flat.
+        The reported H/w is local to the fairlead segment.
+        """
+        spans = []
         for seg in self.segments:
             mat = MOORING_MATERIAL_LIBRARY.get(seg.material_key)
             if mat is None:
                 raise ValueError(f"Material '{seg.material_key}' not found in library")
-            total_weight += mat.submerged_weight * seg.length
+            weight = require_positive("submerged_weight", mat.submerged_weight) / 1000
+            spans.append((require_positive("length", seg.length), weight))
+        if not spans:
+            raise ValueError("segments must contain at least one line section")
+        if len(spans) == 1:
+            return solve_catenary(self.water_depth, spans[0][0], spans[0][1] * 1000,
+                                  self.fairlead_depth, self.target_pretension)
 
-        avg_w = total_weight / total_length if total_length > 0 else 100.0
+        height = require_positive("vertical span", self.water_depth - self.fairlead_depth)
+        tension = require_positive("target_pretension", self.target_pretension)
 
-        return solve_catenary(
-            water_depth=self.water_depth,
-            line_length=total_length,
-            submerged_weight_per_m=avg_w,
-            fairlead_depth=self.fairlead_depth,
-            pretension=self.target_pretension,
+        def integrate(vertical):
+            horizontal = math.sqrt((tension - vertical) * (tension + vertical))
+            rise = reach = suspended = 0.0
+            for length, w in spans:
+                bottom = max(0.0, vertical - w * length)
+                suspended += (vertical - bottom) / w
+                rise += (math.hypot(horizontal, vertical) - math.hypot(horizontal, bottom)) / w
+                if horizontal:
+                    reach += horizontal / w * (math.asinh(vertical / horizontal)
+                                               - math.asinh(bottom / horizontal))
+                vertical = bottom
+                if vertical == 0.0:
+                    break
+            return rise, reach, suspended, horizontal
+
+        # At fixed top tension, increasing the vertical component increases
+        # the rise. The upper bound is a vertical line or incipient lift-off.
+        low = 0.0
+        high = min(tension, math.fsum(length * w for length, w in spans))
+        max_rise = integrate(high)[0]
+        if max_rise < height - 1e-9 or (high == tension and max_rise <= height):
+            raise ValueError("No grounded solution: insufficient pretension or line lifts off the seabed")
+        for _ in range(64):
+            vertical = (low + high) / 2
+            if integrate(vertical)[0] < height:
+                low = vertical
+            else:
+                high = vertical
+        _, reach, suspended, horizontal = integrate(high)
+        grounded = max(0.0, self.total_length - suspended)
+        return CatenaryResult(
+            horizontal_tension=round(horizontal, 2), vertical_tension_top=round(high, 2),
+            top_tension=round(tension, 2), top_angle=round(math.degrees(math.atan2(high, horizontal)), 2),
+            suspended_length=round(suspended, 2), grounded_length=round(grounded, 2),
+            anchor_radius=round(reach + grounded, 2),
+            catenary_parameter=round(horizontal / spans[0][1], 2),
         )
 
     def check_mbl(self, max_tension_kn: float) -> Dict[str, float]:
@@ -429,6 +470,7 @@ class MooringLineDesign(BaseModel):
         Returns:
             Dict of segment material -> utilisation (ratio of max tension / MBL).
         """
+        max_tension_kn = require_non_negative("max_tension_kn", max_tension_kn)
         results = {}
         for seg in self.segments:
             mat = MOORING_MATERIAL_LIBRARY[seg.material_key]
@@ -562,6 +604,7 @@ class MooringLineDesign(BaseModel):
         ABS April 2022 Section 3/7.7, Table 3; callers must recalibrate utilisation
         thresholds before adopting.
         """
+        max_tension_kn = require_non_negative("max_tension_kn", max_tension_kn)
         if condition not in ("intact", "damaged"):
             raise ValueError(
                 f"condition must be 'intact' or 'damaged', got {condition!r} "
@@ -617,7 +660,8 @@ class SpreadMooringConfig(BaseModel):
         lines_per_group = self.num_lines // self.num_groups
         remainder = self.num_lines % self.num_groups
         group_base_azimuths = np.linspace(0, 360, self.num_groups, endpoint=False)
-        radius = self.line_design.estimate_catenary().anchor_radius
+        design = self.line_design.model_copy(update={"water_depth": self.water_depth})
+        radius = design.estimate_catenary().anchor_radius
 
         layout = []
         for g, base_az in enumerate(group_base_azimuths):
@@ -707,6 +751,8 @@ def estimate_line_length(
     for name, value in (("water_depth", water_depth), ("scope_ratio", scope_ratio)):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if not isinstance(catenary, bool):
+        raise ValueError("catenary must be a boolean")
     length = water_depth * scope_ratio
     if catenary:
         length *= 1.10

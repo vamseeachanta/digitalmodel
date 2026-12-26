@@ -47,14 +47,14 @@
         },
         "R4_84mm_chain": {
           "passes": true,
-          "utilisation_no_sf": 0.4299,
-          "utilisation_with_sf": 0.718
+          "utilisation_no_sf": 0.4162,
+          "utilisation_with_sf": 0.6951
         }
       },
       "safety_factor": 1.67
     }
   },
-  "result_hash": "49e9f8cef9e3e3ff3544ac41d86c27046f01c9b5e1eb2758ed37b52a3cfb85fb",
+  "result_hash": "444264d3088fe171755ae68c6d698655e1d8ac72d2282106268a877654f5a1e6",
   "standard_revisions": [
     {
       "code_id": "ABS-POSITION-MOORING",

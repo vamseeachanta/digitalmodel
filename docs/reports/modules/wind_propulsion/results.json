@@ -199,9 +199,13 @@
       {
         "power_saving_kw": 0.0,
         "thrust_kn": -54.983791133
+      },
+      {
+        "power_saving_kw": 0.0,
+        "thrust_kn": -6.615
       }
     ],
-    "drag_penalty_kw": 94.25792765658,
+    "drag_penalty_kw": 111.2679276566,
     "expected_power_saving_kw": 508.6624093871,
     "fuel_saved_t": 91.55923368968,
     "max_heel_moment_knm": 6872.973891626,
@@ -210,9 +214,9 @@
   },
   "speed_estimate": {
     "converged": true,
-    "resistance_kn": 115.0151348114,
-    "sail_thrust_kn": 115.0151452705,
-    "speed_mps": 3.250252246857
+    "resistance_kn": 115.0151455402,
+    "sail_thrust_kn": 115.0151453678,
+    "speed_mps": 3.250252425671
   },
   "stowed": {
     "notes": [

@@ -47,7 +47,7 @@ class MooringMBLWorkflow:
                             set(MooringLineSegment.model_fields))
         design = MooringLineDesign(**design_cfg)
         out = design.check_mbl_with_safety_factor(
-            float(mbl_cfg["max_tension_kn"]),
+            mbl_cfg["max_tension_kn"],
             condition=mbl_cfg.get("condition", "intact"),
             repo_root=_resolve_repo_root(mbl_cfg.get("repo_root")),
         )

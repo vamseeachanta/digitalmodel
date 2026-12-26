@@ -60,6 +60,11 @@ class CurrentProfilePoint(BaseModel):
     direction: float = Field(0.0, ge=0.0, lt=360.0, description="Current direction (deg from N, going to)")
 
 
+def _global_direction(bearing: float) -> float:
+    """OrcaFlex propagation angle counterclockwise from global X east, Y north."""
+    return (90.0 - bearing) % 360.0
+
+
 class CurrentProfile(BaseModel):
     """Discrete current profile (depth vs speed).
 
@@ -68,7 +73,7 @@ class CurrentProfile(BaseModel):
     profile_type: CurrentProfileType = CurrentProfileType.POWER_LAW
     surface_speed: float = Field(1.0, ge=0.0, description="Surface current speed (m/s)")
     water_depth: float = Field(1000.0, gt=0.0, description="Water depth (m)")
-    direction: float = Field(0.0, ge=0.0, lt=360.0, description="Direction (deg from N)")
+    direction: float = Field(0.0, ge=0.0, lt=360.0, description="Flow toward bearing clockwise from north (deg)")
     power_law_exponent: float = Field(1.0 / 7.0, gt=0.0, description="Power law exponent (typically 1/7)")
     seabed_speed_fraction: float = Field(0.0, ge=0.0, le=1.0, description="Fraction of surface speed at seabed")
     n_points: int = Field(21, ge=2, description="Number of depth points to generate")
@@ -112,7 +117,7 @@ class CurrentProfile(BaseModel):
         return {
             "CurrentDepth": [p.depth for p in profile],
             "CurrentSpeed": [p.speed for p in profile],
-            "CurrentDirection": [p.direction for p in profile],
+            "CurrentDirection": [_global_direction(p.direction) for p in profile],
         }
 
 
@@ -130,7 +135,7 @@ class WaveSpectrumParams(BaseModel):
     hs: float = Field(3.0, gt=0.0, description="Significant wave height Hs (m)")
     tp: float = Field(10.0, gt=0.0, description="Peak spectral period Tp (s)")
     gamma: float = Field(3.3, ge=1.0, description="JONSWAP peak enhancement factor")
-    direction: float = Field(0.0, ge=0.0, lt=360.0, description="Wave direction (deg from N)")
+    direction: float = Field(0.0, ge=0.0, lt=360.0, description="Propagation bearing clockwise from north (deg)")
     spreading_exponent: float = Field(2.0, ge=1.0, description="Cos^n directional spreading exponent")
 
     @property
@@ -176,16 +181,15 @@ class WaveSpectrumParams(BaseModel):
         # JONSWAP enhancement
         sigma = np.where(f <= fp, 0.07, 0.09)
         r = np.exp(-0.5 * ((f - fp) / (sigma * fp)) ** 2)
-        jonswap = pm_part * self.gamma**r
+        jonswap = np.where(f > 0, pm_part * self.gamma**r, 0.0)
 
-        # Normalise to preserve Hs
-        df = np.mean(np.diff(f)) if len(f) > 1 else 1.0
-        m0 = _trapezoid(jonswap[f > 0], f[f > 0]) if np.any(f > 0) else 1.0
+        # Include the first panel when the grid starts at zero.
+        m0 = _trapezoid(jonswap, f)
         if m0 > 0:
             target_m0 = (self.hs / 4.0) ** 2
             jonswap *= target_m0 / m0
 
-        return np.where(f > 0, jonswap, 0.0)
+        return jonswap
 
     def to_orcaflex_dict(self) -> Dict:
         """Export as OrcaFlex-compatible wave dict.
@@ -203,7 +207,7 @@ class WaveSpectrumParams(BaseModel):
             "WaveHs": self.hs,
             "WaveTp": self.tp,
             "WaveGamma": self.gamma,
-            "WaveDirection": self.direction,
+            "WaveDirection": _global_direction(self.direction),
         }
 
 

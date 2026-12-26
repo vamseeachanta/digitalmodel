@@ -90,7 +90,7 @@ def test_kinematics_shape_has_no_overflow(t, d):
     """u = omega (H/2) cosh(k(z+d)) / sinh(kd) at the crest: finite and exact above kd 710."""
     k = waves.wave_number(t, d)
     w = 2.0 * math.pi / t
-    z = [0.0, -0.5 / k, -d / 2.0, -d]
+    z = [0.0, max(-0.5 / k, -0.75 * d), -d / 2.0, -d]
     u, _ = waves.kinematics(2.0, t, d, z, 0.0)  # H/2 = 1, phase 0: u = omega * shape
     _, a = waves.kinematics(2.0, t, d, z, math.pi / 2.0)  # a = omega^2 * shape
     for zi, ui, ai in zip(z, u, a):

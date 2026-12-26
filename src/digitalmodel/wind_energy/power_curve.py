@@ -180,7 +180,9 @@ class PowerCurve:
         steady pitch-to-feather shape. Useful when no turbine table exists.
         """
         area = np.pi * rotor_diameter_m**2 / 4.0
-        u = np.arange(cut_in, cut_out + 1e-9, 0.25)
+        if not cut_in < cut_out:
+            raise ValueError("cut_in must be below cut_out")
+        u = np.append(np.arange(cut_in, cut_out - 1e-9, 0.25), cut_out)
         p = np.minimum(0.5 * rho * area * cp * u**3 / 1000.0, rated_kw)
         u_rated = (rated_kw * 1000.0 / (0.5 * rho * area * cp)) ** (1.0 / 3.0)
         ct = np.where(u <= u_rated, ct_below_rated, ct_below_rated * (u_rated / u) ** 3)

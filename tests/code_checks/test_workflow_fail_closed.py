@@ -113,13 +113,13 @@ def test_unusable_mooring_tension_is_rejected(tmp_path, tension):
 
 
 def test_utilisation_rounded_to_limit_is_not_passed(tmp_path):
-    """C06: true utilisation 1.00004 is reported 1.0 and fails."""
+    """C06: true utilisation 1.00004 remains above unity and fails."""
     pipe = APIRP2RDInput(**API)
     tension = pipe.yield_tension / 1000.0 * pipe.design_factor * (1.0 + 4e-5)
     inputs = {**API, "arc_lengths": [0.0], "effective_tension_kN": tension,
               "bending_moment_kNm": 0.0}
     summary = _run(tmp_path, "api-rp-2rd", inputs)
-    assert summary["governing_utilisation"] == 1.0
+    assert summary["governing_utilisation"] == pytest.approx(1.00004)
     assert summary["governing_result"]["pass"] is False
     assert summary["pass"] is False
     assert summary["status"] == "fail"

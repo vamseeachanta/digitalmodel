@@ -69,7 +69,10 @@ SPEC = kit.ReportSpec(
               "by hand. Open finding F6: the 135 and 225 deg mirror cells at TWS10 5.5 m/s tie at "
               "the q boundary (equal forces; the stable sort keeps the CSV column order); the other "
               "order gives 554.696 kW. "
-              "No computed value changes."}],
+              "No computed value changes."},
+             {"revision": "E.1", "date": "2026-12-26", "change":
+              "Calm air adds 17.010 kW of drag to H8. The speed solve checks the force balance. "
+              "Idle rotors use zero spin. Polar coefficients are checked before use."}],
     readme_intro=("inventories the public API of `src/digitalmodel/wind_propulsion`,\n"
                   "checks the apparent-wind, height-correction, sail-force, rotor and heel functions of\n"
                   "`aero` and `performance` (speed, route saving, Circ.896 available power) against hand\n"
@@ -234,7 +237,7 @@ def sections(data):
         ("Required shaft power at 6 m/s", f'{rs["required_shaft_power_kw"]:.3f}', "kW", "[P, H8]"),
         ("Expected shaft-power saving", f'{rs["expected_power_saving_kw"]:.3f}', "kW", "[P, H8]"),
         ("Saving fraction", f'{rs["saving_fraction"]:.6f}', "dimensionless", "[P, H8]"),
-        ("Head-wind drag penalty (not subtracted)", f'{rs["drag_penalty_kw"]:.3f}', "kW", "[P, H8]"),
+        ("Head-wind and calm drag penalty (not subtracted)", f'{rs["drag_penalty_kw"]:.3f}', "kW", "[P, H8]"),
         ("Fuel saved, 1000 h at 180 g/kWh", f'{rs["fuel_saved_t"]:.3f}', "t", "[P, H8]"),
         ("f_eff P_eff, three synthetic cells", f'{ae["feff_peff_kw"]:.3f}', "kW", "[P, H9]"),
         ("f_eff P_eff, Appendix 2 matrix", f'{mx["feff_peff_kw"]:.3f}', "kW", "[P, D, H10]"),
@@ -270,7 +273,7 @@ def sections(data):
         "<p>[H6] φ = asin(25 Y/(20 000 000 × 9.80665 × 1.5)) = 0.472657°.</p>"
         "<p>Above 25 m/s the wing is stowed: thrust 0 and <code>operating</code> false [S para 2.4.4.2].</p>"
         f"<p>[H7] With U = 11.298310 m/s at 30 m and beam wind, X(V) = q A (1.5 U − 0.3 V)/AWS. At 3 m/s, X = 114.900 kN against R = 100 kN (linear between 2 and 4 m/s), and the sail drives the ship faster. At 4 m/s, X = 115.604 kN against R = 160 kN, and it slows. The root is at {se['speed_mps']:.6f} m/s, where R = 40 + 60 (V − 2) = {se['resistance_kn']:.3f} kN and the closed-form X is {se['sail_thrust_kn']:.3f} kN.</p>"
-        "<p>[H8] R(6) = 360 kN, so the required power is 360 × 6/0.7 = 3085.714 kW. The beam bin's X is the 118.688 kN of H3 (below R), and its saving is 118.688 × 6/0.7 = 1017.325 kW. In the head bin u = 6 + 11.298310 = 17.298310 m/s and AWA = 0, so X = −D = −0.6125 × 17.298310² × 1000 × 0.3 = −54.984 kN. That bin gets no credit, and its penalty is 0.2 × 54.984 × 6/0.7 = 94.258 kW. The expected saving is 0.5 × 1017.325 = 508.662 kW, which is 0.164844 of the required power. The fuel saved is 508.662 × 1000 × 180/10⁶ = 91.559 t.</p>"
+        "<p>[H8] R(6) = 360 kN, so the required power is 360 × 6/0.7 = 3085.714 kW. The beam bin's X is the 118.688 kN of H3 (below R), and its saving is 118.688 × 6/0.7 = 1017.325 kW. In the head bin u = 6 + 11.298310 = 17.298310 m/s and AWA = 0, so X = −D = −0.6125 × 17.298310² × 1000 × 0.3 = −54.984 kN. That bin gets no credit, and its penalty is 0.2 × 54.984 × 6/0.7 = 94.258 kW. In calm air the ship still sees 6 m/s. This adds 0.3 × 0.6125 × 6² × 0.3 × 6/0.7 = 17.010 kW for a total penalty of 111.268 kW. The expected saving is 0.5 × 1017.325 = 508.662 kW, which is 0.164844 of the required power. The fuel saved is 508.662 × 1000 × 180/10⁶ = 91.559 t.</p>"
         "<p>[H9] Sorted by F: 100 and 50 kN reach Σ W = 0.6 ≥ 0.5, so q = 2. f_eff P_eff = (0.5144 × 12/0.7 × (100 × 0.3 + 50 × 0.3) − 5 × 0.3)/0.6 = (396.823 − 1.5)/0.6 = 658.871 kW.</p>"
         f"<p>[H10] Appendix 2 matrix run, recomputed in the report test from the CSV, independent of <code>performance</code>. V = 0.5144 × 12 = 6.1728 m/s; the force cap is R(6.1728) = 360 + 140 × 0.1728 = {mx['resistance_cap_kn']:.3f} kN. Each cell takes its bin centre (lower edge + 0.5 m/s) and U = U10 × 1.129831 at 30 m. With u = V + U cos TWA and v = U |sin TWA|, X = 0.6125 × 1000 × AWS (1.5 v − 0.3 u)/1000 kN, zero above AWS 25 m/s and capped at R. The boundary cell, TWS10 {bc['tws10_mps']:g} m/s at {bc['twa_deg']:g}° (W {bc['probability']:.4f}): U = 6.214070 m/s, u = 6.1728 − 6.214070 × 0.707107 = 1.778789 m/s, v = 4.394011 m/s, AWS = 4.740403 m/s and X = 612.5 × 4.740403 × (6.591017 − 0.533637)/1000 = {bc['force_kn']:.6f} kN. Sorted by X, the first {mx['q']} cells reach Σ W = {mx['probability_used']:.4f} ≥ 0.5 ({mx['probability_used'] - bc['probability']:.4f} before the boundary cell), with Σ X W = {mx['sum_force_probability_kn']:.6f} kN and Σ P W = 0 (no rotor). f_eff P_eff = 0.5144 × 12/0.7 × {mx['sum_force_probability_kn']:.6f}/{mx['probability_used']:.4f} = 8.818286 × {mx['sum_force_probability_kn'] / mx['probability_used']:.6f} = {mx['feff_peff_kw']:.3f} kW.</p>",
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H6 at relative 1e-12. A negative control regenerates a consistent report with a wrong thrust and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision of revision A (21 failed, 1 passed). Fix F5 has its own tests [T], which fail on the reviewed revision of this report (21 failed, 2 passed). H7 to H10 are checked at relative 1e-12, except the speed root. That root is checked through the residual of the closed-form thrust against the hand-interpolated resistance, within the bisection tolerance.</p>",

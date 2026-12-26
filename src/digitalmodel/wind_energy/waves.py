@@ -89,8 +89,11 @@ def kinematics(height_m: float, period_s: float, depth_m: float, z, phase):
     """
     k = wave_number(period_s, depth_m)
     omega = 2.0 * np.pi / period_s
-    z = np.asarray(z, dtype=float)
-    phase = np.asarray(phase, dtype=float)
+    height_m = _number("height_m", height_m, _v.non_negative)
+    z = _v.finite_values("z", z)
+    phase = _v.finite_values("phase", phase)
+    if np.any(z < -depth_m) or np.any(z > 0):
+        raise ValueError("z must be between the seabed and still water level")
     shape = np.exp(k * z) * (1.0 + np.exp(-2.0 * k * (z + depth_m))) / -np.expm1(-2.0 * k * depth_m)
     u = omega * height_m / 2.0 * shape * np.cos(phase)
     a = omega**2 * height_m / 2.0 * shape * np.sin(phase)
@@ -114,8 +117,8 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
                       n_z: int = 16, n_phase: int = 144, stretching: str = "wheeler") -> dict:
     """Peak base shear (kN) and peak mudline overturning moment (kN m) over one wave.
 
-    Integrates Morison's equation from the seabed to the surface at each of
-    ``n_phase`` phases. Shear and moment can peak at different phases. Each is
+    Integrates Morison's equation from the seabed to the surface at a minimum of
+    144 phases, rounding ``n_phase`` up to a multiple of four. Shear and moment can peak at different phases. Each is
     the largest absolute value over the cycle at its own phase. Use
     ``shear_phase_deg`` for the shear and ``phase_deg`` for the moment.
     ``stretching='wheeler'`` integrates to the instantaneous surface
@@ -166,6 +169,8 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         area = np.pi * diameter_m**2 / 4.0
     except OverflowError as exc:
         raise ValueError("diameter_m is too large for the pile area") from exc
+    # Resolve mixed drag and inertia and include both quadrature phases.
+    n_phase = max(144, 4 * ((n_phase + 3) // 4))
     ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
     # one row per phase; the Wheeler map z = -d + (z' + d) (d + eta) / d is linear,
     # so the integral over z is the integral over z' in [-d, 0] times (d + eta) / d.

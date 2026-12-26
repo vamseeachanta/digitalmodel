@@ -217,20 +217,10 @@ class ParametricResultsSummary(BaseModel):
             CaseResult with the worst value for the given metric
             (cases with no value for the metric are never selected).
         """
-        completed = [r for r in self.results if r.status == "completed"]
-        if not completed:
-            return None
-
-        minimise = metric in MINIMISE_METRICS
-        missing_sentinel = float("inf") if minimise else float("-inf")
-
-        def _get_val(r: CaseResult) -> float:
-            v = getattr(r, metric, None)
-            return v if v is not None else missing_sentinel
-
-        if minimise:
-            return min(completed, key=_get_val)
-        return max(completed, key=_get_val)
+        valid = [r for r in self.results if r.status == "completed"
+                 and (value := getattr(r, metric, None)) is not None and np.isfinite(value)]
+        select = min if metric in MINIMISE_METRICS else max
+        return select(valid, key=lambda r: getattr(r, metric), default=None)
 
     def summary_statistics(self) -> Dict[str, Dict[str, float]]:
         """Calculate summary statistics across all completed cases.

@@ -362,19 +362,24 @@ def test_anchor_capacity_off_slice_error_escalates():
 
 
 def test_code_check_off_slice_error_escalates():
-    # r5 point 2: Ty = 359000 pi (0.22^2 - 0.185^2) / 4 = 3996.753809 kN,
-    # Mp = 359000 (0.22^3 - 0.185^3) / 6 = 258.263104 kN m; direct
-    # sqrt((900/Ty)^2 + (160/Mp)^2) / 0.67 = 0.98384856, reported to four
-    # decimals as 0.9838, PASSES. The atlas gives
-    # 1.031056 with local e 0.030316, band [1.000719, 1.063290] FAIL; with the
-    # gate 0.10 the band is [0.937324, 1.145618], so it escalates.
     from digitalmodel.parametric import query
 
-    a = _committed("code_check", "0260ed6d68ca")
+    # Keep the published atlas boundary case reproducible by ID.
+    old = _committed("code_check", "0260ed6d68ca")
     p = dict(outer_diameter=.22, wall_thickness=.0175, effective_tension_kN=900,
              bending_moment_kNm=160, smys=359e6)
+    assert query._handle_utilisation(old, p)["action"] == "escalate"
+
+    a = _committed("code_check", "fbb25687b5c7")
+    # Elastic extreme fibre. The old 160 kN m case now fails outright.
+    assert query._handle_utilisation(a, p)["screening_status"] == "fail"
+    p["bending_moment_kNm"] = 83
+    area = math.pi * (.22**2 - .185**2) / 4
+    modulus = math.pi * (.22**4 - .185**4) / (32 * .22)
     direct = gen.RESPONSE_FUNCS["code_check"](p, **a.provenance["response_kwargs"])
-    assert direct == 0.9838
+    assert direct == pytest.approx((900 / area + 83 / modulus) / (359000 * .67))
+    # The local error alone would report failure despite a direct pass.
+    assert direct < 1 < a.predict(p).value / (1 + a.local_error(p))
     r = query._handle_utilisation(a, p)
     assert r["action"] == "escalate" and "straddles 1.0" in r["reason"]
 

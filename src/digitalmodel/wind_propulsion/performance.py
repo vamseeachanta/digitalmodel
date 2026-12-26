@@ -32,7 +32,7 @@ from __future__ import annotations
 import csv
 import math
 from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from typing import Sequence
 
@@ -122,6 +122,11 @@ def speed_estimate(
     ``converged=False``.
     """
 
+    propeller_thrust_kn = _finite("propeller_thrust_kn", propeller_thrust_kn, None)
+    tol_mps = _finite("tol_mps", tol_mps)
+    if tol_mps == 0:
+        raise ValueError("tol_mps must be positive")
+
     def surplus(v: float) -> tuple[float, object]:
         f = sail_forces_true_wind(rig, v, tws10_mps, twa_deg, rho)
         return f.thrust_n / 1000.0 + propeller_thrust_kn - resistance.at(v), f
@@ -130,20 +135,21 @@ def speed_estimate(
     s_lo, f_lo = surplus(lo)
     s_hi, f_hi = surplus(hi)
     if s_lo <= 0.0:
-        v, f, ok = 0.0, f_lo, True
+        v, f, ok = 0.0, f_lo, s_lo == 0.0
     elif s_hi >= 0.0:
-        v, f, ok = hi, f_hi, False
+        v, f, ok = hi, f_hi, s_hi == 0.0
     else:
-        while hi - lo > tol_mps:
-            mid = 0.5 * (lo + hi)
-            s_mid, _ = surplus(mid)
-            if s_mid > 0.0:
-                lo = mid
+        while True:
+            v = 0.5 * (lo + hi)
+            residual, f = surplus(v)
+            # A stowage step can bracket zero without a force balance.
+            ok = abs(residual) <= 1e-8 * max(1.0, resistance.at(v))
+            if (hi - lo <= tol_mps and ok) or v in (lo, hi) or residual == 0.0:
+                break
+            if residual > 0.0:
+                lo = v
             else:
-                hi = mid
-        v = 0.5 * (lo + hi)
-        _, f = surplus(v)
-        ok = True
+                hi = v
     return SpeedEstimate(v, f.thrust_n / 1000.0, resistance.at(v), f.side_force_n / 1000.0,  # type: ignore[attr-defined]
                          f.heel_moment_nm / 1000.0, ok)  # type: ignore[attr-defined]
 
@@ -210,13 +216,15 @@ def route_saving(
     """
     if ship_speed_mps <= 0.0 or not 0.0 < eta_d <= 1.0:
         raise ValueError("ship_speed_mps must be positive and eta_d in (0, 1]")
-    total_p = sum(b.probability for b in wind_rose)
+    total_p = math.fsum(b.probability for b in wind_rose)
     if not wind_rose or total_p > 1.0 + 1e-6:
         raise ValueError(f"wind rose must be non-empty with probabilities summing <= 1 (got {total_p:.6f})")
     r_kn = resistance.at(ship_speed_mps)
     p_req = r_kn * ship_speed_mps / eta_d
     bins: list[BinSaving] = []
     expected = penalty = max_heel = 0.0
+    if total_p < 1.0:
+        wind_rose = [*wind_rose, WindBin(0.0, 0.0, 1.0 - total_p)]
     for b in wind_rose:
         f = sail_forces_true_wind(rig, ship_speed_mps, b.tws10_mps, b.twa_deg, rho)
         t_kn = f.thrust_n / 1000.0
@@ -224,7 +232,10 @@ def route_saving(
         drive_kw = f.drive_power_w / 1000.0
         saving = credit * ship_speed_mps / eta_d - drive_kw
         if saving < 0.0 and switch_off_when_negative:
-            saving, drive_kw = 0.0, 0.0  # device idle in this bin
+            idle = replace(rig, spin_ratio=0.0)
+            f = sail_forces_true_wind(idle, ship_speed_mps, b.tws10_mps, b.twa_deg, rho)
+            t_kn = f.thrust_n / 1000.0
+            saving, drive_kw = 0.0, 0.0
         if t_kn < 0.0:
             penalty += b.probability * (-t_kn) * ship_speed_mps / eta_d
             if count_drag_penalty:

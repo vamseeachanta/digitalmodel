@@ -49,12 +49,18 @@ def _clean(speeds) -> np.ndarray:
 def fit_weibull_moments(speeds) -> Weibull:
     """Method of moments: match the mean and standard deviation exactly."""
     u = _clean(speeds)
+    if u.min() < 0 or u.std() == 0:
+        raise ValueError("wind speeds must be non-negative with nonzero variance")
     cv = u.std(ddof=0) / u.mean()
     lo, hi = 0.2, 20.0
 
     def f(k):
         return gamma(1 + 2 / k) / gamma(1 + 1 / k) ** 2 - 1.0 - cv**2
 
+    while f(hi) > 0:
+        hi *= 2
+    while f(lo) < 0:
+        lo /= 2
     for _ in range(200):  # bisection; f decreases with k
         mid = 0.5 * (lo + hi)
         if f(mid) > 0.0:

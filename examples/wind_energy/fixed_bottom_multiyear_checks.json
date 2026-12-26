@@ -117,7 +117,7 @@
   "Multi-year base": {
    "hub_mean_ms": 9.507,
    "net_cf": 0.4775,
-   "wake_loss_pct": 5.27,
+   "wake_loss_pct": 5.28,
    "lcoe_fcr_usd_per_mwh": 104.1,
    "net_cf_std": 0.0395,
    "lcoe_std_usd_per_mwh": 8.6
@@ -132,7 +132,7 @@
   },
   "Anemometer height 5.0 m": {
    "hub_mean_ms": 9.25,
-   "net_cf": 0.4626,
+   "net_cf": 0.4625,
    "wake_loss_pct": 5.47,
    "lcoe_fcr_usd_per_mwh": 107.5,
    "net_cf_std": 0.0395,

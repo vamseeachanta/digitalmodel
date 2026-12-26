@@ -120,7 +120,7 @@ def assert_hand_values(data):
     saving = 0.5 * x_beam * 6.0 / 0.7
     assert rs["expected_power_saving_kw"] == pytest.approx(saving, **EXACT)
     assert rs["saving_fraction"] == pytest.approx(saving / (360.0 * 6.0 / 0.7), **EXACT)
-    assert rs["drag_penalty_kw"] == pytest.approx(0.2 * d_head * 6.0 / 0.7, **EXACT)
+    assert rs["drag_penalty_kw"] == pytest.approx((0.2 * d_head + 0.3 * 0.6125 * 6**2 * 0.3) * 6.0 / 0.7, **EXACT)
     assert rs["fuel_saved_t"] == pytest.approx(saving * 1000.0 * 180.0 / 1e6, **EXACT)
     # H9: Circ.896 para 2.3.1 on three cells; q = 2.
     ae = data["available_effective_power"]
@@ -197,11 +197,8 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert "(computed, not hand-checked)" not in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
-def test_sources_match_the_reviewed_revision_except_the_f5_correction():
-    # Provenance: the manifest binds the corrected bytes. Revision C reviews the
-    # main commit that holds fixes F1 and F4; every bound source is
-    # byte-identical there except the two files of fix F5 and the source
-    # re-read of revision D.
+def test_sources_match_the_reviewed_revision_except_recorded_corrections():
+    # The manifest binds the corrected bytes, including the polar checks in aero.py and the force balances in performance.py.
     import hashlib
     import subprocess
 
@@ -212,7 +209,8 @@ def test_sources_match_the_reviewed_revision_except_the_f5_correction():
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
-    corrected = {"src/digitalmodel/wind_propulsion/performance.py",
+    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "src/digitalmodel/wind_propulsion/performance.py",
                  "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
                  # revision D: source re-read of the Appendix 2 matrix, F2 and the open top bin
                  "src/digitalmodel/wind_propulsion/sources.py",

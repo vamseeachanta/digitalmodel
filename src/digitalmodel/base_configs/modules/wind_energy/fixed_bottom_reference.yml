@@ -201,7 +201,7 @@ cost_bases:
       orbit_installation: "ORBIT/phases/install/oss_install/ and scour_protection_install/ (steps); ORBIT/phases/design/scour_protection_design.py (rock mass); ORBIT/core/defaults/process_times.yaml; library/vessels/*.yaml (day rates, 2024 USD per costs_by_procurement_year.csv)"
       labour_rate: "US Bureau of Labor Statistics, Employer Costs for Employee Compensation, December 2023 (USDL-24-0485, released 13 Mar 2024), Table 4, construction industry, total compensation 46.50 USD per hour worked, https://www.bls.gov/news.release/archives/ecec_03132024.htm, read 19 Dec 2026"
       full_time_hours: "US Bureau of Labor Statistics, Occupational Employment and Wage Statistics, full-time year of 2,080 hours, https://www.bls.gov/oes/2023/may/oes499081.htm, read 19 Dec 2026"
-      crews: "Vineyard Northeast Construction and Operations Plan, Appendix II-A (Epsilon Associates for BOEM lease OCS-A 0522, March 2024), Tables 2.2-10 and 2.2-11, https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf, read 19 Dec 2026"
+      crews: "BOEM public Construction and Operations Plan, Appendix II-A (March 2024), Tables 2.2-10 and 2.2-11, https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf, read 19 Dec 2026"
       orbit_rates: "ORBIT/core/defaults/common_costs.yaml, 2024 USD (CHANGELOG 1.2: procurement year 2024)"
     rates: &quantity_rates          # 2024 USD; rate_year_factor 0.97135 applies
       port_usd_per_month: 2498449   # common_costs.yaml port_cost_per_month
@@ -269,16 +269,16 @@ cost_bases:
       crews:                        # not in the vessel day rates; 2023 USD, no price-year factor
         labour_usd_per_hour: 46.50  # BLS ECEC December 2023, construction, total compensation
         port:
-          persons: 25               # Vineyard Northeast App. II-A Table 2.2-11
+          persons: 25               # BOEM App. II-A Table 2.2-11
           hours_per_year: 2080      # BLS full-time year
-        onshore_cable:              # Vineyard Northeast App. II-A Tables 2.2-10, 2.2-11
+        onshore_cable:              # BOEM App. II-A Tables 2.2-10, 2.2-11
           persons: 20
           hours_per_day: 11
           route_km: 3.0             # ORBIT export.py default interconnection_distance
           trench_m_per_day: 35
           pulling_days_per_km: 7.581    # 470 days / (39 + 23) km
           splicing_days_per_km: 14.032  # 870 days / (39 + 23) km
-        landfall:                   # Vineyard Northeast App. II-A Tables 2.2-10, 2.2-11; one conduit per circuit
+        landfall:                   # BOEM App. II-A Tables 2.2-10, 2.2-11; one conduit per circuit
           persons: 20
           hours_per_week: 72        # six 12-hour days
           rig_up_weeks: 2

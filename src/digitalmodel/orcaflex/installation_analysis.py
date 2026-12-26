@@ -313,6 +313,8 @@ class SlingConfig(BaseModel):
     load; a hook load that includes dynamics makes the check stricter again.
     ``tilt_factor`` is a project assumption, not a code value.
     """
+    model_config = ConfigDict(allow_inf_nan=False, revalidate_instances="always")
+
     num_slings: int = Field(4, ge=1, description="Number of slings")
     sling_angle_deg: float = Field(60.0, gt=0.0, lt=90.0, description="Sling angle from horizontal (deg)")
     sling_mbl_kN: float = Field(2000.0, gt=0.0, description="Sling MBL per leg (kN)")
@@ -500,8 +502,7 @@ class SlingConfig(BaseModel):
         and text are refused, NumPy numbers are accepted.
         """
         hook_load_kN = require_non_negative("hook_load_kN", hook_load_kN)
-        self._select_skew_default()
-        self._check_safety_factor()
+        self = self.model_validate(self)  # recheck all fields after assignment
         share, share_basis = self._load_share()
         # §3.5.5 requires PL at the extreme CoG; SKL covers length tolerances.
         # Retain the estimate for diagnostics but block unstated equal-share PL.
@@ -612,12 +613,9 @@ class SplashZoneInput(BaseModel):
         v_ct = omega * self.crane_tip_heave_m
         a_ct = omega**2 * self.crane_tip_heave_m
 
-        # Slamming force (upon initial water entry)
-        F_slam = 0.5 * rho * self.slam_coefficient * self.projected_area_m2 * v_ct**2
-
-        # Drag force (during lowering)
-        lowering_speed = 0.25  # m/s typical lowering speed
-        v_rel = v_ct + lowering_speed
+        # Downward entry into still water includes the steady lowering speed.
+        v_rel = v_ct + 0.25
+        F_slam = 0.5 * rho * self.slam_coefficient * self.projected_area_m2 * v_rel**2
         F_drag = 0.5 * rho * self.drag_coefficient * self.projected_area_m2 * v_rel**2
 
         # Varying buoyancy force (simplified: half-immersed)
@@ -627,18 +625,18 @@ class SplashZoneInput(BaseModel):
         est_volume = self.projected_area_m2 * self.height_m * 0.5  # estimated submerged volume
         F_added_mass = self.added_mass_coefficient * rho * est_volume * a_ct
 
-        # Snap load estimate (worst case during splash zone). All three
-        # forces are in N; convert the sum to kN once (#6306).
-        snap_load_N = F_slam + F_drag + F_added_mass
-        snap_load_kN = snap_load_N / 1000.0
-
-        # Total dynamic hook load
-        min_hook_load = self.submerged_weight_kN - snap_load_kN - half_submerged_buoyancy
-        max_hook_load = self.dry_weight_kN + snap_load_kN
+        # Absolute component envelope, not a simultaneous time history.
+        # Dry mass follows the tip even before entry. Submerged weight already
+        # includes the full buoyancy reduction.
+        inertia_kN = self.dry_weight_kN * a_ct / g
+        excursion_kN = inertia_kN + (F_slam + F_drag + F_added_mass) / 1000.0
+        min_hook_load = self.submerged_weight_kN - excursion_kN
+        max_hook_load = self.dry_weight_kN + excursion_kN
 
         return {
             "crane_tip_velocity_mps": round(v_ct, 3),
             "crane_tip_acceleration_mps2": round(a_ct, 3),
+            "object_inertia_kN": round(inertia_kN, 1),
             "slamming_force_kN": round(F_slam / 1000.0, 1),
             "drag_force_kN": round(F_drag / 1000.0, 1),
             "added_mass_force_kN": round(F_added_mass / 1000.0, 1),

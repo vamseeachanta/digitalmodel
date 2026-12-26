@@ -149,7 +149,7 @@ class Buoy6DConfig(BaseModel):
         return {
             "ObjectType": ObjectType.BUOY_6DOF.value,
             "Name": self.name,
-            "Mass": self.mass,
+            "Mass": self.mass / 1000.0,  # kg to tonnes in OrcaFlex SI
             "Volume": self.volume,
             "Height": self.height,
             "InitialX": self.initial_position[0],
@@ -297,6 +297,11 @@ def build_scr_model(
     grounded_length = 0.15 * suspended_length
     riser_length = suspended_length + grounded_length
 
+    if not 0 <= riser_id < riser_od:
+        raise ValueError("riser_id must be non-negative and smaller than riser_od")
+    # Bare homogeneous steel, density 7850 kg/m³ and Young's modulus 210 GPa.
+    area = math.pi * (riser_od**2 - riser_id**2) / 4
+    second_moment = math.pi * (riser_od**4 - riser_id**4) / 64
     vessel = VesselConfig(name=vessel_name, draft=12.0)
     line = LineConfig(
         name="SCR1",
@@ -321,9 +326,9 @@ def build_scr_model(
             "SCR_Steel": LineSectionProperties(
                 outer_diameter=riser_od,
                 inner_diameter=riser_id,
-                mass_per_unit_length=120.0,
-                bending_stiffness=40.0e6,
-                axial_stiffness=3.0e9,
+                mass_per_unit_length=7850.0 * area,
+                bending_stiffness=210e9 * second_moment,
+                axial_stiffness=210e9 * area,
             ).model_dump(),
         },
     }
@@ -364,6 +369,10 @@ def build_lazy_wave_model(
         end_b_position=(400.0, 0.0, 0.0),
     )
 
+    x, y, z = line.end_a_position
+    span = math.hypot(400.0 - x, y, water_depth + z)
+    if water_depth + z <= 0 or line.total_length <= span:
+        raise ValueError("lazy wave requires positive rise and length exceeding the endpoint span")
     return {
         "model_type": "LazyWave",
         "water_depth": water_depth,
@@ -411,7 +420,14 @@ def build_mooring_line(
     mid_section = line_length * 0.60
     chain_bottom = line_length * 0.25
 
-    anchor_radius = math.sqrt(line_length**2 - water_depth**2) if line_length > water_depth else line_length * 0.8
+    rise = water_depth - 10.0  # fairlead is 10 m below the surface
+    if not 0 < rise < line_length:
+        raise ValueError("line_length must exceed the positive fairlead-to-bed span")
+    # Keep the existing scope for long lines. Bound shorter lines by their chord.
+    if line_length > water_depth:
+        anchor_radius = math.sqrt(line_length**2 - water_depth**2)
+    else:
+        anchor_radius = math.sqrt(line_length**2 - rise**2)
     ax = anchor_radius * math.cos(math.radians(azimuth))
     ay = anchor_radius * math.sin(math.radians(azimuth))
 

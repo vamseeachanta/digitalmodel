@@ -250,7 +250,9 @@ class UnitWaveLoads:
                 continue
             eta, phase = surface[wet][:, None], phases[wet][:, None]
             z = np.ascontiguousarray(np.linspace(z0, eta[:, 0], n_z, axis=-1))  # one row per phase
-            u, a = kinematics(height, tp_s, depth_m, depth_m * (z - eta) / (depth_m + eta), -phase)
+            stretched = depth_m * (z - eta) / (depth_m + eta)
+            # The analytical bed and surface can round just outside [-d, 0].
+            u, a = kinematics(height, tp_s, depth_m, np.clip(stretched, -depth_m, 0), -phase)
             fd, fi = 0.5 * RHO_SEAWATER * cd * np.abs(u) * u, RHO_SEAWATER * cm * np.pi / 4.0 * a
             for out, f in ((drag, fd), (inertia, fi)):
                 out[wet, j, 0] = _trapezoid(f, z)
@@ -264,12 +266,12 @@ class UnitWaveLoads:
 
 
 def strength_wall_m(diameter_m: float, moment_knm: float, axial_kn: float, stress_mpa: float) -> float:
-    """Thin-wall thickness for bending plus axial load: (4 M / (pi D^2) + N / (pi D)) / stress."""
+    """Thin-wall thickness for bending plus axial load: (4 |M| / (pi D^2) + N / (pi D)) / stress."""
     _v.positive("diameter_m", diameter_m)
     _v.finite("moment_knm", moment_knm)
     _v.finite("axial_kn", axial_kn)
     _v.positive("stress_mpa", stress_mpa)
-    return (4.0 * moment_knm / (math.pi * diameter_m**2) + axial_kn / (math.pi * diameter_m)) / (stress_mpa * 1000.0)
+    return (4.0 * abs(moment_knm) / (math.pi * diameter_m**2) + axial_kn / (math.pi * diameter_m)) / (stress_mpa * 1000.0)
 
 
 # --- fatigue ----------------------------------------------------------------
@@ -419,7 +421,11 @@ class RayleighDamage:
 
 def weld_damage(sigma_mpa, rate_hz, share, life_years: float, mean_damage: RayleighDamage, wind_stress=()) -> float:
     """Miner sum over the design life for one weld; stresses include SCF and thickness effect."""
-    cycles = np.asarray(rate_hz) * np.asarray(share) * life_years * HOURS_PER_YEAR * 3600.0
+    sigma_mpa = _v.non_negative_values("sigma_mpa", sigma_mpa)
+    rate_hz = _v.non_negative_values("rate_hz", rate_hz)
+    share = _v.non_negative_values("share", share)
+    wind_stress = _v.non_negative_values("wind_stress", list(wind_stress))
+    cycles = rate_hz * share * _v.non_negative("life_years", life_years) * HOURS_PER_YEAR * 3600.0
     wave = float(np.sum(mean_damage(sigma_mpa) * cycles))
     return wave + math.fsum(n / float(mean_damage.curve.cycles(x)) for x, n in wind_stress if x > 0.0)
 
@@ -513,8 +519,7 @@ def _size_one(inp: SupportInputs, chk: CheckInputs, d: float, waves: dict, level
         total = thrust * (hub - levels) + moment
         factored = np.maximum(factored, gf * total)
         mudline[name] = (float(thrust + shear[0]), float(total[0]))  # levels[0] is the mudline
-    gov = max(mudline, key=lambda k: mudline[k][1])
-    v, m = mudline[gov]
+    max_mudline = max(mm for _, mm in mudline.values())
 
     # 1. embedment: rigid pile capacity for every case, ULS
     z_max = min(chk.layers[-1].bottom_m, 8.0 * d)
@@ -532,11 +537,20 @@ def _size_one(inp: SupportInputs, chk: CheckInputs, d: float, waves: dict, level
             return {"diameter_m": d, "passes": False, "reason": "lateral capacity"}
 
     # 2. walls: strength, frequency, fatigue; the embedment grows if an axial or rotation check asks for it
-    wall = max(strength_wall_m(d, gf * m, gf * topside_kn, sigma_a), t_min)
+    wall = max(strength_wall_m(d, gf * max_mudline, gf * topside_kn, sigma_a), t_min)
     extra, pile, solved = 0.0, None, None
     while True:
         if solved != length:
-            pile = solve_pile(chk.layers, d, length, wall, gf * v, gf * m, inp.steel_e_pa)
+            # Each shear-to-moment ratio gives a different soil response.
+            piles = {name: solve_pile(chk.layers, d, length, wall, gf * vv, gf * mm, inp.steel_e_pa)
+                     for name, (vv, mm) in mudline.items()}
+            moments = {name: np.abs(r["moment_knm"]) for name, r in piles.items()}
+            gov = max(moments, key=lambda name: moments[name].max())
+            v, m = mudline[gov]
+            envelope = np.maximum.reduce(list(moments.values()))
+            peak = np.argmax(envelope)
+            pile = dict(piles[gov], moment_knm=envelope, max_moment_knm=float(envelope[peak]),
+                        max_moment_depth_m=float(piles[gov]["depths_m"][peak]))
             solved = length
         cans = can_layout(h, length, inp.interface_elevation_m, chk.can_length_m)
         _set_strength_walls(cans, d, h, levels, factored, pile, topside_kn, gf, sigma_a, t_min, extra)
@@ -552,9 +566,12 @@ def _size_one(inp: SupportInputs, chk: CheckInputs, d: float, waves: dict, level
             f1 = first_frequency_hz(inp, d, _wall_at(cans))
         pile_mass = sum(c.mass_t(d) for c in cans)
         axial = axial_check(chk.layers, d, length, cans[0].wall_m, gf * (topside_kn + pile_mass * G))
-        sls = solve_pile(chk.layers, d, length, wall, v, m, inp.steel_e_pa)
+        service = {name: solve_pile(chk.layers, d, length, wall, vv, mm, inp.steel_e_pa)
+                   for name, (vv, mm) in mudline.items()}
+        rotation_case = max(service, key=lambda name: abs(service[name]["rotation_deg"]))
+        sls = service[rotation_case]
         rotation_ok = chk.rotation_limit_deg is None or within_limit(
-            sls["rotation_deg"], chk.rotation_limit_deg
+            abs(sls["rotation_deg"]), chk.rotation_limit_deg
         )
         if within_limit(axial["utilisation"], 1.0) and rotation_ok:
             break
@@ -574,7 +591,8 @@ def _size_one(inp: SupportInputs, chk: CheckInputs, d: float, waves: dict, level
         "lateral": {"load_case": gov, "design_load_kn": gf * v, "design_moment_knm": gf * m,
                     "utilisation": lateral(length), "max_moment_knm": pile["max_moment_knm"],
                     "max_moment_depth_m": pile["max_moment_depth_m"]},
-        "rotation": {"head_rotation_deg": sls["rotation_deg"], "head_displacement_m": sls["displacement_m"],
+        "rotation": {"load_case": rotation_case, "head_rotation_deg": sls["rotation_deg"],
+                     "head_displacement_m": sls["displacement_m"],
                      "limit_deg": chk.rotation_limit_deg,
                      "passes": None if chk.rotation_limit_deg is None else bool(rotation_ok)},
         "axial": axial, "band_hz": (f_lo, f_hi), "_cans": cans,

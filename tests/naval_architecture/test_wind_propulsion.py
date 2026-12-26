@@ -294,3 +294,51 @@ def test_published_rotor_case_li_2021():
     thrust = force_from_coefficient(8.63, aw.speed_mps, 40.0 * 12.5)
     assert thrust == pytest.approx(330_367.2, abs=0.1)
     assert thrust == pytest.approx(1_649_351.0 / 5.0, rel=0.005)
+
+
+def test_speed_discontinuous_stowage():
+    wing = flat_wing(2, 0.2, area_m2=200, max_aws_mps=10)
+    hull = HullResistance((0, 12), (0, 12), TEST_SRC)
+    # At 6 m/s, AWS = 10, thrust = 18.13 kN. Just above, thrust = 0.
+    result = speed_estimate(wing, hull, 8, 90)
+    assert result.speed_mps == pytest.approx(6)
+    assert not result.converged
+
+
+def test_idle_rotor_polar():
+    rotor = RotorCoefficients((0, 2), (0, 3), (1.2, 0.5), TEST_SRC, cp=(0, 0.2))
+    rig = Rig("rotor_sail", 100, rotor, 10, 10, spin_ratio=2)
+    out = route_saving(rig, [WindBin(10, 0, 1)], 5, linear_resistance(), 0.7, count_drag_penalty=True)
+    # 0.5 * 1.225 * 15² * 100 * 1.2 = 16,537.5 N when stopped.
+    assert out.drag_penalty_kw == pytest.approx(118.125)
+    assert out.max_heel_moment_knm == 0
+
+
+def test_implicit_calm_drag():
+    hull = HullResistance((0, 12), (0, 12), TEST_SRC)
+    out = route_saving(flat_wing(0, 1), [WindBin(15, 180, 0.5)], 5, hull, 0.7, count_drag_penalty=True)
+    assert out.expected_power_saving_kw == pytest.approx(0.5 * (5 - 1.53125) * 5 / 0.7)
+
+
+@pytest.mark.parametrize("kwargs", [{"tol_mps": 0}, {"tol_mps": math.nan}, {"propeller_thrust_kn": math.nan}])
+def test_speed_input_domain(kwargs):
+    hull = HullResistance((0, 12), (0, 12), TEST_SRC)
+    with pytest.raises(ValueError):
+        speed_estimate(flat_wing(0, 1), hull, 15, 180, **kwargs)
+
+
+def test_polar_domain():
+    with pytest.raises(ValueError, match="cl"):
+        flat_wing(math.nan, 0.2)
+    with pytest.raises(ValueError, match="cd"):
+        flat_wing(0, -0.1)
+    with pytest.raises(ValueError, match="cp"):
+        RotorCoefficients((0, 2), (0, 3), (1.2, 0.5), TEST_SRC, cp=(0, math.inf))
+
+
+def test_speed_tolerance_below_float_resolution():
+    hull = HullResistance((0, 12), (0, 12), TEST_SRC)
+    # Drag balance 0.06125 (15 - v)² = v.
+    result = speed_estimate(flat_wing(0, 1), hull, 15, 180, tol_mps=1e-20)
+    assert result.converged
+    assert result.speed_mps == pytest.approx(5.512859)

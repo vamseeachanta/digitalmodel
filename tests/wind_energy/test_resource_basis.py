@@ -145,7 +145,7 @@ def _check_multiyear_values(multi):
     assert multi["energy"]["net_cf"] == pytest.approx(0.4775, abs=5e-5)
     assert multi["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(104.1, abs=0.05)
     assert rb["net_cf_spread"]["std"] == pytest.approx(0.0395, abs=5e-5)
-    assert (rb["net_cf_spread"]["min"], rb["net_cf_spread"]["max"]) == pytest.approx((0.4200, 0.5337), abs=5e-5)
+    assert (rb["net_cf_spread"]["min"], rb["net_cf_spread"]["max"]) == pytest.approx((0.4199, 0.5337), abs=5e-5)
     assert rb["lcoe_fcr_spread_usd_per_mwh"]["std"] == pytest.approx(8.6, abs=0.05)
     assert (rb["lcoe_fcr_spread_usd_per_mwh"]["min"], rb["lcoe_fcr_spread_usd_per_mwh"]["max"]) == pytest.approx(
         (93.2, 118.4), abs=0.05)

@@ -57,7 +57,10 @@ def grid_layout(n_rows: int, n_cols: int, spacing_x_m: float, spacing_y_m: float
         _v.non_negative("spacing_x_m", spacing_x_m)
     else:
         _v.positive("spacing_x_m", spacing_x_m)
-    _v.non_negative("spacing_y_m", spacing_y_m)
+    if n_rows == 1:
+        _v.non_negative("spacing_y_m", spacing_y_m)
+    else:
+        _v.positive("spacing_y_m", spacing_y_m)
     _v.finite("rotation_deg", rotation_deg)
     ix, iy = np.meshgrid(np.arange(n_cols), np.arange(n_rows))
     x = (ix.ravel() - (n_cols - 1) / 2.0) * spacing_x_m
@@ -146,7 +149,7 @@ def turbine_speeds(layout: Layout, curve, direction_deg: float, speeds,
     deficit = MODELS[model]
     k = DEFAULT_K[model] if k is None else k
     U = np.atleast_1d(np.asarray(speeds, dtype=float))
-    th = np.radians(direction_deg)
+    th = np.radians(_v.finite("direction_deg", direction_deg))
     ex, ey = -np.sin(th), -np.cos(th)  # unit vector pointing downwind
     s = layout.x * ex + layout.y * ey  # downwind coordinate
     c = -layout.x * ey + layout.y * ex  # crosswind coordinate
@@ -187,7 +190,7 @@ class FarmTable:
 
     def _lookup(self, values, u, d):
         u = np.asarray(u, dtype=float)
-        d = np.asarray(d, dtype=float)
+        d = _v.finite_values("direction_deg", d)
         step = self.directions_deg[1] - self.directions_deg[0]
         idx = np.rint(np.mod(d, 360.0) / step).astype(int) % self.directions_deg.size
         su = np.clip(u, self.speeds[0], self.speeds[-1])
@@ -260,7 +263,11 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
     last tables are kept and reused when every input is equal. Their arrays are
     read-only.
     """
-    speeds = np.arange(0.0, curve.cut_out + 0.25, 0.5) if speeds is None else np.asarray(speeds, float)
+    # Sample both sides of each discontinuity so no interval smears the step.
+    speeds = np.arange(0.0, curve.cut_out + 0.5, 0.5) if speeds is None else np.asarray(speeds, float)
+    lo, hi = curve.cut_in, curve.cut_out
+    boundaries = [np.nextafter(lo, -np.inf), lo, hi, np.nextafter(hi, np.inf)]
+    speeds = np.union1d(speeds, [u for u in boundaries if speeds[0] <= u <= speeds[-1]])
     k = DEFAULT_K[model] if k is None else k
     if type(curve) is not PowerCurve:  # its methods may use more than the table
         return FarmTable(*_tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds))

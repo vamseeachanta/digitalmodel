@@ -82,6 +82,8 @@ def _interp(xs: Sequence[float], ys: Sequence[float], x: float) -> float:
 
 
 def _increasing(name: str, xs: Sequence[float]) -> None:
+    for x in xs:
+        _finite(name, x)
     if len(xs) < 2 or any(b <= a for a, b in zip(xs, xs[1:])):
         raise ValueError(f"{name} needs at least 2 strictly increasing points")
 
@@ -138,6 +140,15 @@ def wind_at_height(
     return v10_mps * (min(z_m, z_cap_m) / 10.0) ** alpha
 
 
+def _check_polar(cl, cd, cp=()):
+    for value in cl:
+        _finite("cl", value)
+    for value in cd:
+        _finite("cd", value, minimum=0.0)
+    for value in cp:
+        _finite("cp", value)
+
+
 @dataclass(frozen=True)
 class AngleCoefficients:
     """CL and CD against apparent wind angle [deg, 0..180] for a sail or wing.
@@ -152,6 +163,7 @@ class AngleCoefficients:
 
     def __post_init__(self) -> None:
         _increasing("awa_deg", self.awa_deg)
+        _check_polar(self.cl, self.cd)
         if not (len(self.cl) == len(self.cd) == len(self.awa_deg)):
             raise ValueError("awa_deg, cl and cd must have the same length")
         if self.awa_deg[0] < 0.0 or self.awa_deg[-1] > 180.0:
@@ -176,6 +188,7 @@ class RotorCoefficients:
 
     def __post_init__(self) -> None:
         _increasing("spin_ratio", self.spin_ratio)
+        _check_polar(self.cl, self.cd, self.cp if self.cp is not None else ())
         n = len(self.spin_ratio)
         if len(self.cl) != n or len(self.cd) != n or (self.cp is not None and len(self.cp) != n):
             raise ValueError("spin_ratio, cl, cd (and cp) must have the same length")

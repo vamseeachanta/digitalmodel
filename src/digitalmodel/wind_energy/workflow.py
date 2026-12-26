@@ -24,12 +24,14 @@ import csv
 import gzip
 import json
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import yaml
+
+from digitalmodel.common import validate as _v
 
 from . import atmosphere, resource
 from .evidence import input_evidence
@@ -127,6 +129,12 @@ def _resource_basis(config: dict, basis: str | None) -> dict | None:
     return bases[basis]
 
 
+def _wind_records(met):
+    ok = np.isfinite(met["wspd"]) & (np.isfinite(met["wdir"]) | (met["wspd"] == 0.0))
+    calm = ~np.isfinite(met["wdir"][ok])
+    return ok, met["wspd"][ok], np.where(calm, 0.0, met["wdir"][ok]), calm
+
+
 def _energy_wind(rb: dict, hub: float, shear: dict):
     """Hub height wind of a resource basis: (time, measured speed, hub speed, direction).
 
@@ -135,13 +143,10 @@ def _energy_wind(rb: dict, hub: float, shear: dict):
     left out of the sector frequencies.
     """
     met = load_metocean(rb["metocean_file"])
-    ok = np.isfinite(met["wspd"]) & (np.isfinite(met["wdir"]) | (met["wspd"] == 0.0))
-    u = met["wspd"][ok]
-    d = np.where(np.isfinite(met["wdir"][ok]), met["wdir"][ok], 0.0)
+    ok, u, d, calm = _wind_records(met)
     u_hub = atmosphere.extrapolate(u, rb["anemometer_height_m"], hub, method=shear["method"],
                                    **{k: v for k, v in shear.items() if k != "method"})
     u_hub = u_hub * rb.get("long_term_factor", 1.0)
-    calm = ~np.isfinite(met["wdir"][ok])
     return met["time"][ok], u, u_hub, d, calm
 
 
@@ -179,8 +184,11 @@ def run(config: dict | None = None, cost_basis: str | None = None,
     met = load_metocean(site["metocean_file"])
 
     # --- 1. resource at measurement height and at hub height -------------
-    ok_w = np.isfinite(met["wspd"]) & np.isfinite(met["wdir"])
-    u_meas, d_meas = met["wspd"][ok_w], met["wdir"][ok_w]
+    # Only the installation year needs an unbroken hourly index.
+    times = [datetime.fromisoformat(t.replace("Z", "+00:00")) for t in met["time"]]
+    if any(b - a != timedelta(hours=1) for a, b in zip(times, times[1:])):
+        raise ValueError("installation metocean timestamps must be consecutive hours")
+    ok_w, u_meas, d_meas, calm = _wind_records(met)
     curve0 = PowerCurve.iea_15mw() if tur["table"] == "iea15mw" else PowerCurve.from_csv(
         tur["table"], tur["rotor_diameter_m"], tur["hub_height_m"])
     hub = curve0.hub_height_m
@@ -190,7 +198,7 @@ def run(config: dict | None = None, cost_basis: str | None = None,
     u_hub = u_hub * site.get("long_term_factor", 1.0)
     wb_meas = resource.fit_weibull_mle(u_meas)
     wb_hub = resource.fit_weibull_mle(u_hub)
-    sectors = resource.sector_frequencies(d_meas, 12)
+    sectors = resource.sector_frequencies(d_meas[~calm], 12)
     # wind of the energy calculation: the case's own year unless a resource basis is chosen
     e_meas, e_hub, e_dir, e_time, e_calm = u_meas, u_hub, d_meas, None, None
     if rb is not None:
@@ -234,8 +242,8 @@ def run(config: dict | None = None, cost_basis: str | None = None,
                         "wake_loss_by_sector_pct": by_sector}
     main = farm["wake_models"][0]
     other = 1.0
-    for v in loss.values():
-        other *= 1.0 - v
+    for name, v in loss.items():
+        other *= 1.0 - _v.in_range(f"losses.{name}", v, 0, 1)
     net_mwh = wakes[main]["waked_mwh"] * other
     net_cf = net_mwh / (cap_mw * HOURS_PER_YEAR)
 
@@ -280,9 +288,9 @@ def run(config: dict | None = None, cost_basis: str | None = None,
     crane_wind = _hourly_hub_wind(met, ok_w, u_hub / site.get("long_term_factor", 1.0))  # the year's own wind
     for op in cfg["installation"]["operations"] + cfg["installation"].get("additional_operations", []):
         steps = op["steps_hours"]
-        if op.get("lay_km_per_h"):  # cable: lay and bury split into chunks
+        if "lay_km_per_h" in op:  # cable: lay and bury split into chunks
             length = arr["length_km"] / n if op["per"] == "array_cables" else site["export_route_km"]
-            lay_h = length / op["lay_km_per_h"]
+            lay_h = length / _v.positive("lay_km_per_h", op["lay_km_per_h"])
             chunk = op.get("lay_chunk_hours", 24.0)
             steps = list(steps) + [chunk] * int(lay_h // chunk) + ([lay_h % chunk] if lay_h % chunk else [])
         port_hours = op.get("port_transit_hours_per_unit", 0.0)
@@ -442,17 +450,18 @@ def _set(cfg: dict, dotted: str, value) -> None:
     node[keys[-1]] = value
 
 
-def run_sensitivities(config: dict | None = None, cases: dict | None = None) -> list[dict]:
+def run_sensitivities(config: dict | None = None, cases: dict | None = None, *,
+                      cost_basis: str | None = None, resource_basis: str | None = None) -> list[dict]:
     """Re-run the chain with one change at a time; key outputs per case."""
     import copy
 
-    base_cfg = config or load_config()
+    base_cfg = apply_cost_basis(config or load_config(), cost_basis)
     out = []
     for label, changes in {"Base case": {}, **(cases or SENSITIVITIES)}.items():
         cfg = copy.deepcopy(base_cfg)
         for k, v in changes.items():
             _set(cfg, k, v)
-        r = run(cfg)
+        r = run(cfg, resource_basis=resource_basis)
         e = r["energy"]
         out.append({"case": label, "hub_mean_ms": r["resource"]["mean_speed_hub_ms"],
                     "wake_loss_pct": e["wakes"][e["main_wake_model"]]["wake_loss_pct"],
@@ -523,7 +532,8 @@ def main(argv=None) -> int:
     cfg = load_config(a.config)
     res = run(cfg, cost_basis=a.cost_basis, resource_basis=a.resource_basis)
     if a.sensitivities:
-        Path(a.sensitivities).write_text(json.dumps(run_sensitivities(cfg), indent=1), encoding="utf-8")
+        rows = run_sensitivities(cfg, cost_basis=a.cost_basis, resource_basis=a.resource_basis)
+        Path(a.sensitivities).write_text(json.dumps(rows, indent=1), encoding="utf-8")
     text = json.dumps(res, indent=1, default=float)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
