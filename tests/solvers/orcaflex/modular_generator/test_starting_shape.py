@@ -531,3 +531,53 @@ def test_named_line_with_geometry_finding_and_finite_free_end_publishes(line, tm
     generator = ModularModelGenerator.from_spec(_elbow_spec(line))
     generator.generate(tmp_path / "out", starting_guess_lines=["Elbow"])
     assert (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({SECTIONS: [["A", 1e308, 2], ["B", 1e308, 1]]}, "section"),
+    ({SECTIONS: [["A", 1e-310, 2], ["B", 1e-310, 1]]}, "arc length"),
+    ({SECTIONS: [["A", 5e-324, 2], ["B", 3, 1]]}, "segment length"),
+    ({"EndBX": float("nan")}, "connection"),
+    *[({SEABED_ENDS: [["Fixed", 0, 0, 0, ref], ["Free", 4, 0, -3, None]]},
+       "ConnectionzRelativeTo") for ref in (float("nan"), True, "", 0)],
+], ids=["total-overflow", "ratio-overflow", "segment-underflow", "mixed-ends",
+        "nan-reference", "bool-reference", "empty-reference", "numeric-reference"])
+def test_named_mismatch_still_checks_line_data(line, tmp_path, change, reason):
+    line.update(MISMATCH)
+    if SEABED_ENDS in change:
+        del line[ENDS]
+    line.update(change)
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match=reason):
+        generator.generate(tmp_path / "out", starting_guess_lines=["Elbow"])
+    assert not (tmp_path / "out").exists()
+
+
+def test_placeholder_line_type_is_missing_even_with_a_node_mismatch(line):
+    line.update(MISMATCH)
+    line[SECTIONS][0][0] = "~"
+    with pytest.raises(ValueError, match="line type") as caught:
+        check_starting_shape(line)
+    assert type(caught.value) is ValueError
+
+
+def test_segment_count_overflow_is_a_data_error(line):
+    line[SECTIONS + ", TargetSegmentLength"] = [
+        row + [5e-324] for row in line.pop(SECTIONS)]
+    with pytest.raises(ValueError, match="TargetSegmentLength") as caught:
+        check_starting_shape(line)
+    assert type(caught.value) is ValueError
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({SECTIONS: [["A", 6, 2], ["B", 1e-310, 1]]}, "segment size"),
+    ({"ConnectionzRelativeTo": [None, float("nan")]}, "ConnectionzRelativeTo"),
+    ({"TargetSegmentLength": [None, float("nan")]}, "segment"),
+    ({"NumberOfSegments": [2, False]}, "segment"),
+])
+def test_named_line_cannot_hide_invalid_section_or_connection_data(line, tmp_path, change, reason):
+    line.update(change)
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match=reason):
+        generator.generate(tmp_path / "out", starting_guess_lines=["Elbow"])
+    assert not (tmp_path / "out").exists()

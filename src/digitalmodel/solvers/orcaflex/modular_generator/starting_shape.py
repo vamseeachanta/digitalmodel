@@ -8,6 +8,7 @@ https://www.orcina.com/webhelp/OrcaFlex/Content/html/Linedata,Userspecifiedstart
 from __future__ import annotations
 
 import math
+import sys
 
 from ..starting_shape_validation import _finite, _table, validate_starting_shapes
 
@@ -40,6 +41,13 @@ def _connections(line: dict) -> tuple[list[list], set[str], list[str]]:
     arc-length checks still run on every line.
     """
     rows = _table(line, _CONNECTIONS)
+    if "ConnectionzRelativeTo" in line and "Connection" not in line:
+        raise ValueError("ConnectionzRelativeTo requires parallel connection columns")
+    if rows is not None and any(
+        end + field in line for end in ("EndA", "EndB")
+        for field in ("Connection", "X", "Y", "Z", "zRelativeTo")
+    ):
+        raise ValueError("ambiguous scalar and table connection data")
     if rows is None:
         rows = [
             {"Connection": line.get(end + "Connection"),
@@ -57,6 +65,9 @@ def _connections(line: dict) -> tuple[list[list], set[str], list[str]]:
         # restraint, so refuse NaN, null or text here for every end type.
         if not all(_finite(row[key]) for key in _CONNECTIONS[1:]):
             raise ValueError("connection XYZ must be finite numbers")
+        reference = row.get("ConnectionzRelativeTo")
+        if reference is not None and (not isinstance(reference, str) or not reference.strip()):
+            raise ValueError("ConnectionzRelativeTo must be a non-empty name or null")
     targets, attached, uncertified = [], set(), []
     for check, row in zip(("end_a", "end_b"), rows):
         name = row["Connection"]
@@ -85,7 +96,10 @@ def _segment_count(section: dict) -> int:
         if not _finite(target) or target <= 0:
             raise ValueError("TargetSegmentLength must be positive and finite")
         # Orcina Structure: the target takes precedence over any inactive count.
-        return max(1, math.floor(section["Length"] / target + 0.5))
+        ratio = section["Length"] / target
+        if not math.isfinite(ratio):
+            raise ValueError("TargetSegmentLength gives a non-finite segment count")
+        return max(1, math.floor(ratio + 0.5))
     count = section.get("NumberOfSegments")
     if type(count) is not int or count < 1:
         raise ValueError("expected a positive integer NumberOfSegments")
@@ -114,9 +128,11 @@ def check_starting_shape(line: dict) -> None:
         raise ValueError("explicit section lengths required")
     if any(not _finite(row["Length"]) or row["Length"] <= 0 for row in sections):
         raise ValueError("expected positive finite section lengths")
-    if any(not isinstance(row["LineType"], str) or not row["LineType"].strip()
+    if any(not isinstance(row["LineType"], str) or row["LineType"].strip() in ("", "~")
            for row in sections):
         raise ValueError("each section needs a line type name")
+    if "LineType" not in line and ("NumberOfSegments" in line or "TargetSegmentLength" in line):
+        raise ValueError("separate segment columns require parallel section columns")
     counts = [_segment_count(row) for row in sections]
     targets, attached, uncertified = _connections(line)
     probe = {
@@ -126,10 +142,14 @@ def check_starting_shape(line: dict) -> None:
     }
     if sum(counts) + 1 != len(points):
         uncertified.insert(0, "starting shape nodes disagree with section segmentation")
-        # The segment intervals cannot be compared. The screen still runs
-        # for its node-overflow and endpoint checks, with lengths deferred.
-        probe["LengthAndEndOrientations"] = "Calculated"
-        deferred = {"arc_length", "sections"}
+        # A mismatch prevents pairing segments with chords, but the total
+        # length and its relative error must still be finite. Avoid expanding
+        # counts, including integers too large to represent as floats.
+        for row, n in zip(sections, counts):
+            if n <= sys.float_info.max and row["Length"] / n == 0:
+                raise ValueError("segment length underflows to zero")
+        probe["LineType, Length"] = [[row["LineType"], row["Length"]] for row in sections]
+        deferred = {"sections"}
     else:
         # Each generated segment is a single comparison interval. This also
         # catches compensating size errors within one section. Allocation is
