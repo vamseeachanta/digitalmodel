@@ -27,10 +27,12 @@ COMBINED_CURVE_REFERENCE = (
     "linear sum, not the clause 6.3.3 interaction"
 )
 # #6740: interaction="annex_b" applies 6.3.3 Eqs. 6.61 and 6.62 with Annex B
-# Table B.1 factors (class 1 and 2, chi_LT = 1). Clause numbers are assumed.
+# Table B.1 factors (class 1 and 2, chi_LT = 1) and the 6.2.1(7) linear
+# cross-section sum. Clause numbers are assumed.
 COMBINED_INTERACTION_REFERENCE = (
     f"{EUROCODE_3.label}: chi per clause 6.3.1.2, clause 6.3.3 Eqs. 6.61 "
-    "and 6.62 with Annex B Table B.1 factors (chi_LT = 1, class 1 and 2)"
+    "and 6.62 with Annex B Table B.1 factors (chi_LT = 1, class 1 and 2), "
+    "and the clause 6.2.1(7) linear cross-section sum"
 )
 _SECTIONS = ("I", "RHS")
 
@@ -107,6 +109,7 @@ class MemberCapacityChecker:
         section: str = "I",
         C_my: float = 1.0,
         C_mz: float = 1.0,
+        gamma_m0: float = 1.0,
     ) -> CapacityResult:
         """
         Screen a member under combined axial and bending (simplified).
@@ -129,9 +132,14 @@ class MemberCapacityChecker:
         min(2 lambda_bar_z - 0.6, 1.4) n_z) for section "I" or C_mz (1 +
         min(lambda_bar_z - 0.2, 0.8) n_z) for "RHS", k_yz = 0.6 k_zz and
         k_zy = 0.6 k_yy. C_my and C_mz (Table B.3) are given by the caller,
-        in [0.4, 1.0]. The cross-section check of 6.2 is not part of this
-        result (details["not_evaluated"]). Clause, equation and table
-        numbers are assumed: not checked against a published copy.
+        in [0.4, 1.0]. The result also carries the 6.2.1(7) cross-section
+        sum N / N_pl,Rd + |M_y| / M_pl,y,Rd + |M_z| / M_pl,z,Rd with
+        resistances A f_y / gamma_m0 and W_pl f_y / gamma_m0
+        (details["cross_section_6_2"]), and the utilization is the largest
+        of Eq. 6.61, Eq. 6.62 and that sum: with C_m < 1 the member
+        equations alone fall below |M| / M_pl,Rd. Shear is not an input.
+        Clause, equation and table numbers are assumed: not checked against
+        a published copy.
 
         Without curves this is not the EN 1993-1-1 member check. chi is the Euler ratio
         min(N_cr / N_Rk, 1), not a 6.3.1.2 buckling curve, and the three
@@ -155,6 +163,10 @@ class MemberCapacityChecker:
             interaction: None (linear sum) or "annex_b".
             section: "I" (I or H section) or "RHS" (hollow section).
             C_my, C_mz: Equivalent uniform moment factors, in [0.4, 1.0].
+            gamma_m0: Cross-section material factor, finite and > 0.
+            section, C_my, C_mz and gamma_m0 act only with
+            interaction="annex_b"; a value other than the default on another
+            route is refused (ValueError).
 
         Accepted inputs: N finite and >= 0 (compression or zero; N = 0 is
         pure bending); M_y and M_z finite, either sign; area, W_pl_y,
@@ -216,6 +228,16 @@ class MemberCapacityChecker:
             raise ValueError(f"section must be 'I' or 'RHS', got {section!r}")
         C_my = _v.in_range("C_my", C_my, 0.4, 1.0)
         C_mz = _v.in_range("C_mz", C_mz, 0.4, 1.0)
+        gamma_m0 = _v.positive("gamma_m0", gamma_m0)
+        if interaction is None:
+            unused = [name for name, value, default in (
+                ("section", section, "I"), ("C_my", C_my, 1.0),
+                ("C_mz", C_mz, 1.0), ("gamma_m0", gamma_m0, 1.0))
+                if value != default]
+            if unused:
+                raise ValueError(
+                    f"{', '.join(unused)} act only with interaction='annex_b'; "
+                    "leave them at their defaults on the other routes")
         fy = _v.positive("material.yield_strength", self.material.yield_strength)
 
         # Capacities
@@ -265,11 +287,24 @@ class MemberCapacityChecker:
                 k_zz = C_mz * (1 + min(lam_z - 0.2, 0.8) * n_z)
             eq_61 = n_y + k_yy * util_My + 0.6 * k_zz * util_Mz
             eq_62 = n_z + 0.6 * k_yy * util_My + k_zz * util_Mz
-            util_combined = max(eq_61, eq_62)
-            mode = "eq_6_61" if eq_61 >= eq_62 else "eq_6_62"
+            # Review round 2: with C_m < 1 Eqs. 6.61/6.62 fall below
+            # |M|/M_Rd and passed a member at 2.4 M_pl; add the 6.2.1(7)
+            # linear cross-section sum with gamma_m0.
+            N_pl_Rd = _v.positive("cross-section resistance A*f_y/gamma_m0",
+                                  N_Rk / gamma_m0)
+            M_pl_y_Rd = _v.positive("cross-section resistance W_pl_y*f_y/gamma_m0",
+                                    M_y_Rk / gamma_m0)
+            M_pl_z_Rd = _v.positive("cross-section resistance W_pl_z*f_y/gamma_m0",
+                                    M_z_Rk / gamma_m0)
+            cs_62 = N / N_pl_Rd + abs(M_y) / M_pl_y_Rd + abs(M_z) / M_pl_z_Rd
+            util_combined = max(eq_61, eq_62, cs_62)
+            if cs_62 > max(eq_61, eq_62):
+                mode = "cross_section_6_2"
+            else:
+                mode = "eq_6_61" if eq_61 >= eq_62 else "eq_6_62"
             details.update({'k_yy': k_yy, 'k_zz': k_zz, 'k_yz': 0.6 * k_zz,
                             'k_zy': 0.6 * k_yy, 'eq_6_61': eq_61, 'eq_6_62': eq_62,
-                            'not_evaluated': ('cross_section_6_2',)})
+                            'cross_section_6_2': cs_62})
             reference = COMBINED_INTERACTION_REFERENCE
 
         return CapacityResult(

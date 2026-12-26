@@ -112,8 +112,12 @@ def test_numpy_integer_inputs():
 def test_pure_bending_and_negative_moment():
     r = _check(n=0, m_y=-40.0e6)
     e61, e62 = _hand(0.0, 40.0e6, 10.0e6, 8.0e6, 3.0e6)
-    assert r.utilization == pytest.approx(max(e61, e62), rel=1e-12)
-    assert "cross_section_6_2" in r.details["not_evaluated"]
+    assert r.details["eq_6_61"] == pytest.approx(e61, rel=1e-12)
+    assert r.details["eq_6_62"] == pytest.approx(e62, rel=1e-12)
+    # N = 0: Eq. 6.61 0.225352 + 0.6 * 0.140845 = 0.309859 is below the
+    # 6.2 sum 0.225352 + 0.140845 = 0.366197, which governs.
+    assert r.utilization == pytest.approx(40 / 177.5 + 10 / 71, rel=1e-12)
+    assert r.governing_mode == "cross_section_6_2"
 
 
 def test_interaction_needs_curves_and_valid_options():
@@ -135,3 +139,43 @@ def test_default_route_unchanged():
         N=1.5e6, M_y=0.0, M_z=0.0, area=AREA, W_pl_y=WY, W_pl_z=WZ,
         N_cr_y=3.0e6, N_cr_z=3.0e6)
     assert r.utilization == pytest.approx(1.5 / 2.13, rel=1e-12)
+
+
+# Review round 2, point 1: with C_my < 1 Eqs. 6.61/6.62 fall below |M|/M_Rd,
+# so annex_b passed a member at 2.4 M_pl. The 6.2.1(7) linear sum with
+# gamma_M0 (N/N_pl + |M_y|/M_pl,y + |M_z|/M_pl,z) is now part of the result.
+M_PL_Y = WY * FY  # 177.5e6 N mm
+
+
+@pytest.mark.parametrize("ratio", [1.0, 2.0, 2.4, 2.5])
+def test_cross_section_check_stops_false_pass(ratio):
+    r = _check(n=0.0, m_y=ratio * M_PL_Y, m_z=0.0, C_my=0.4)
+    # Eq. 6.61: k_yy = 0.4 (n_y = 0), so 0.4 * ratio; the 6.2 sum is ratio.
+    assert r.details["eq_6_61"] == pytest.approx(0.4 * ratio, rel=1e-12)
+    assert r.details["cross_section_6_2"] == pytest.approx(ratio, rel=1e-12)
+    assert r.utilization == pytest.approx(ratio, rel=1e-12)
+    assert r.governing_mode == "cross_section_6_2"
+    assert r.passes is (ratio <= 1.0)
+    assert "not_evaluated" not in r.details
+
+
+def test_cross_section_gamma_m0_and_hand_case_unchanged():
+    # Hand case: 6.2 sum 1e6/2.13e6 + 40e6/177.5e6 + 10e6/71e6 = 0.835681
+    # (0.469484 + 0.225352 + 0.140845) < Eq. 6.62 1.073501, which still governs.
+    r = _check()
+    assert r.details["cross_section_6_2"] == pytest.approx(0.835681, rel=1e-6)
+    assert r.governing_mode == "eq_6_62"
+    r = _check(gamma_m0=1.1)
+    assert r.details["cross_section_6_2"] == pytest.approx(1.1 * 0.835681, rel=1e-6)
+    for bad in (0.0, -1.0, float("nan"), float("inf"), None, True,
+                np.bool_(True), 1j, "1", np.timedelta64(1, "s")):
+        with pytest.raises((TypeError, ValueError)):
+            _check(gamma_m0=bad)
+
+
+def test_annex_b_options_refused_on_other_routes():
+    # Review note 4: section, C_my, C_mz and gamma_m0 act only on annex_b.
+    for kw in ({"C_my": 0.4}, {"C_mz": 0.5}, {"section": "RHS"}, {"gamma_m0": 1.1}):
+        with pytest.raises(ValueError, match="annex_b"):
+            _check(interaction=None, **kw)
+    _check(interaction=None, C_my=1.0, section="I")  # defaults stay accepted
