@@ -201,8 +201,11 @@ def mesh_bent_centreline(
     arc starts at S = V - T a and ends at V + T b, with T = R tan(theta / 2).
     Its centre is S + R n, where n is the unit part of b normal to a, and its
     nodes are C - R cos(phi) n + R sin(phi) a for phi = k theta / elements_per_bend.
-    A straight left at zero length (two tangents meeting) gets no element; a
-    collinear vertex gets no arc. Geometry only: no ovalisation, wall thinning
+    A straight left at zero length (two tangents meeting, within 1e-9 of its
+    leg length) gets no element. A collinear vertex gets no arc, nor does a
+    vertex whose normal part |n| before normalising is 1e-9 or less, since
+    rounding then fixes no bend plane; that arc departs from the chord by at
+    most about R theta^2 / 8. Geometry only: no ovalisation, wall thinning
     or bend flexibility factor is modelled.
 
     Raises:
@@ -222,9 +225,11 @@ def mesh_bent_centreline(
 
     nodes: list[tuple[float, float, float]] = [points[0]]
 
-    def straight_to(target):
+    legs = [math.dist(p, q) for p, q in zip(points, points[1:])]
+
+    def straight_to(target, leg_index):
         start = nodes[-1]
-        if math.dist(start, target) <= 1e-9 * max(1.0, max(abs(v) for v in target)):
+        if math.dist(start, target) <= 1e-9 * legs[leg_index]:
             return
         for k in range(1, elements_per_straight + 1):
             t = k / elements_per_straight
@@ -234,25 +239,25 @@ def mesh_bent_centreline(
         i = bend["vertex_index"]
         theta = math.radians(bend["deflection_deg"])
         vertex = points[i]
-        if theta == 0.0:
-            straight_to(vertex)
-            continue
         a = unit(points[i - 1], vertex)
         b = unit(vertex, points[i + 1])
         along = sum(x * y for x, y in zip(a, b))
         normal = [y - along * x for x, y in zip(a, b)]
         norm = math.sqrt(sum(x * x for x in normal))
+        if theta == 0.0 or norm <= 1e-9:
+            straight_to(vertex, i - 1)
+            continue
         normal = [x / norm for x in normal]
         tangent = bend["tangent_length_m"]
         start = tuple(v - tangent * x for v, x in zip(vertex, a))
         centre = [v + radius * x for v, x in zip(start, normal)]
-        straight_to(start)
+        straight_to(start, i - 1)
         for k in range(1, elements_per_bend + 1):
             phi = k * theta / elements_per_bend
             nodes.append(tuple(
                 c - radius * math.cos(phi) * n + radius * math.sin(phi) * x
                 for c, n, x in zip(centre, normal, a)))
-    straight_to(points[-1])
+    straight_to(points[-1], len(legs) - 1)
     if len(nodes) < 2:
         raise ValueError("the bent centreline has no element")
     return _mesh(nodes)
