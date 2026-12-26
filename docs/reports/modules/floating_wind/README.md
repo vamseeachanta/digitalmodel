@@ -53,6 +53,8 @@ Revision AB records F44, the unknown-builder refusal of `platform_cases`.
 Revision AC fixes F45, the `iea15_mass_basis` disposition sentence.
 Revision AD completes F7: a NumPy boolean in `ReliabilityScenario` is now
 refused too.
+Revision AE states that the revision H margins are for the operational
+sea state only.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
