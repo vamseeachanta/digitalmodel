@@ -295,3 +295,11 @@ functions:
     output: usable_kw
     expected: 1900.0
     source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
+
+  - path: digitalmodel.geotechnical.lateral_pile_cases.run_lateral_pile_case
+    tool: lateral_pile_response
+    tool_file: mcp-server/tools/lateral-pile-response.js
+    parameters: [spec]
+    output: max_moment_kn_m
+    expected: 276.2803928966495
+    source: website parity, lateral_pile_response "Soft clay, 1 m pile, 30 m, 100 kN at the mudline (the tool example)" (aceengineer-website tests/parity/mcp-parity/lateral_pile_response.json first case, generated from digitalmodel a815437f; scripts/mcp-parity/adapters/lateral_pile_response.py builds the spec). Engine output of the Matlock (1970) soft-clay p-y solution at the default numerics; a closed form is not established for this case, and the reference call also checks head displacement 0.005521512 m and the force and moment balances below 1e-3
