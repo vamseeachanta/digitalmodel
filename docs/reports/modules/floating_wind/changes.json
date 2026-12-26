@@ -158,5 +158,10 @@
     "change": "Adds the OC3 spar builder oc3_orcaflex_spec and its member drag integral (H31). F46 covers invalid density, drag coefficients and member geometry. Joint elevations may be negative. F47 covers invalid AddBLin and AddCLin entries. The builders reject invalid inputs with ValueError and retain the packaged results.",
     "date": "2026-12-26",
     "revision": "AF"
+  },
+  {
+    "change": "Corrects the TLP mass balance and pitch inertia (H12), longitudinal barge pitch (H13) and integration of tower bending (H30). The mass comparison keeps the published component sum fixed. Screening now uses the deepest modal incursion.",
+    "date": "2026-12-26",
+    "revision": "AG"
   }
 ]

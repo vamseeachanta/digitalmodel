@@ -225,12 +225,13 @@ class FowtRotorThrust(_FiniteModel):
 
     The force acts downwind (positive x for a rotor upwind of the tower at
     negative x) along the shaft axis, which descends toward the downwind end
-    by ``shaft_tilt``: force = thrust * (cos tilt, 0, -sin tilt) in hull axes.
+    by ``shaft_tilt``. Heading rotates both the shaft and hub about hull z.
     """
 
     name: str = Field(default="Hub load point", min_length=1)
     thrust: float = Field(..., ge=0, description="Thrust (kN)")
-    hub_position: Vector3 = Field(..., description="Hub centre in hull axes (m)")
+    hub_position: Vector3 = Field(..., description="Hub centre at zero heading (m)")
+    heading_deg: float = Field(0.0, ge=0, lt=360, description="Downwind angle from +x toward +y")
     shaft_tilt: float = Field(
         ..., allow_inf_nan=False,
         description="Signed shaft tilt (deg); document its basis in source_note. "

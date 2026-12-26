@@ -204,3 +204,14 @@ def test_docstring_gives_seastate_version():
     assert "(OpenFAST 4.0 and later) SeaState" in doc
     assert "(OpenFAST before 4.0)" in doc
     assert "3.5" not in doc
+
+
+def test_decay_destinations_cannot_replace_inputs(case, tmp_path):
+    fst = case()
+    source = tmp_path / "OC4_decay_pitch_HydroDyn.dat"
+    (tmp_path / "OC4_HydroDyn.dat").rename(source)
+    fst.write_text(fst.read_text().replace("OC4_HydroDyn.dat", source.name))
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 5, tmax_s=240)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original

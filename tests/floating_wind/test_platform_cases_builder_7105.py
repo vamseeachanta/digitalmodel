@@ -43,3 +43,19 @@ def test_unknown_builder_is_refused(cases, builder_of_case, bad):
 def test_known_builders_still_build(cases, builder):
     spec = to_modular_spec(cases[builder])
     assert spec["metadata"]["name"] == cases[builder]["case_id"]
+
+
+def test_operating_thrust_cannot_ignore_heading(cases):
+    case = copy.deepcopy(cases["oc4"])
+    case["load_case"]["type"] = "operating"
+    case["environment"]["wind"].update(speed_m_s=12, heading_deg=90)
+    case["environment"]["waves"]["heading_deg"] = 90
+    from digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_router import FowtRouter
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.fowt import FowtSpec
+
+    model = to_modular_spec(case)["fowt"]
+    model["rotor_thrust"].update(thrust=800, shaft_tilt=5, hub_position=[-5, 0, 90])
+    hub = FowtRouter().route(FowtSpec(**model))["buoys_6d"][0]["properties"]
+    assert hub["InitialPosition"] == pytest.approx([0, -5, 90])
+    assert hub["LocalAppliedLoads"][0]["Force"] == pytest.approx(
+        [0, 796.956, -69.725], abs=0.001)

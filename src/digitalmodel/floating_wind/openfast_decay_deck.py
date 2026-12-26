@@ -109,6 +109,7 @@ def write_decay_case(
     keys = ["EDFile", "HydroFile"]
     if _value_line("CompSeaSt").search(fst_text) and read_value(fst_text, "CompSeaSt") != "0":
         keys.append("SeaStFile")
+    sources = [fst]
     texts = {}
     for key in keys:
         source = folder / read_value(fst_text, key)
@@ -118,6 +119,7 @@ def write_decay_case(
             # The copy is written beside the .fst; its own relative paths
             # (blade, tower, WAMIT files) would then point elsewhere.
             raise ValueError(f"{key} {source} is not in the folder of {fst}")
+        sources.append(source)
         texts[key] = source.read_text(encoding="utf-8")
 
     for name in DECAY_DOFS.values():
@@ -132,6 +134,11 @@ def write_decay_case(
         texts["HydroFile"] = set_value(texts["HydroFile"], "PotFile", potfile)
 
     suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
+    out = folder / f"{stem}.fst"
+    destinations = [out, *(folder / f"{stem}_{suffix[key]}.dat" for key in texts)]
+    for destination in destinations:
+        if destination.exists() and any(destination.samefile(src) for src in sources):
+            raise FileExistsError(f"decay output would replace an input: {destination}")
     for key, text in texts.items():
         name = f"{stem}_{suffix[key]}.dat"
         (folder / name).write_text(text, encoding="utf-8")
@@ -140,6 +147,5 @@ def write_decay_case(
     fst_text = set_value(fst_text, "OutFileFmt", "1")
     for key in ("CompInflow", "CompAero", "CompServo"):
         fst_text = set_value(fst_text, key, "0")
-    out = folder / f"{stem}.fst"
     out.write_text(fst_text, encoding="utf-8")
     return out

@@ -36,8 +36,9 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from digitalmodel.floating_wind.economics import _checked_number
 from digitalmodel.floating_wind.qualification import (
     ConceptMaturity,
     QualificationCriteria,
@@ -73,6 +74,15 @@ class JointIndustryProject(BaseModel):
         ..., gt=0.0, le=1.0, description="Maturity added to each targeted criterion"
     )
     description: str = ""
+
+    _uplift = field_validator("maturity_uplift", mode="before")(_checked_number)
+
+    @field_validator("targets")
+    @classmethod
+    def _distinct(cls, targets: list[str]) -> list[str]:
+        if len(set(targets)) != len(targets):
+            raise ValueError("duplicate targets in one project")
+        return targets
 
 
 class CollaborationProgram(BaseModel):

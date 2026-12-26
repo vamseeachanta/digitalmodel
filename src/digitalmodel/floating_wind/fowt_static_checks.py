@@ -149,6 +149,7 @@ class Model:
     radiation_added_mass: tuple = ()
     # Global seabed elevation (m); None where the anchors are taken to rest on it.
     seabed_z: float | None = None
+    buoyancy_xy: tuple[float, float] = (0.0, 0.0)  # hull axes, m
 
 
 def model_from_spec(spec: dict) -> Model:
@@ -191,7 +192,7 @@ def model_from_spec(spec: dict) -> Model:
         mbl=None if lt.minimum_breaking_load is None else lt.minimum_breaking_load * KILO,
         radiation_added_mass=tuple((entry.period, np.array(entry.added_mass) * KILO)
                                    for entry in hull.radiation),
-        seabed_z=-depth)
+        seabed_z=-depth, buoyancy_xy=tuple(hull.centre_of_buoyancy[:2]))
 
 
 def rotation(rx: float, ry: float, rz: float) -> np.ndarray:
@@ -240,9 +241,11 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
 def hydro_and_weight(model: Model, q: np.ndarray) -> np.ndarray:
     """Linear hydrostatic plus weight load about the origin (global axes)."""
     load = np.zeros(6)
-    load[2] = model.rho * model.g * model.volume - model.mass * model.g
-    load[4] = model.mass * model.g * model.cog[0]  # weight lever arm at zero pitch
-    load[3] = -model.mass * model.g * model.cog[1]
+    buoyancy = model.rho * model.g * model.volume
+    weight = model.mass * model.g
+    load[2] = buoyancy - weight
+    load[4] = weight * model.cog[0] - buoyancy * model.buoyancy_xy[0]
+    load[3] = buoyancy * model.buoyancy_xy[1] - weight * model.cog[1]
     restoring = model.k_hydro @ np.array([q[2], q[3], q[4]])
     load[2] -= restoring[0]
     load[3] -= restoring[1]
@@ -471,6 +474,8 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
             or iterations < 1):
         raise ValueError(f"iterations must be a positive integer, got {iterations!r}")
+    if not isinstance(infinite_frequency_added_mass, bool):
+        raise ValueError("infinite_frequency_added_mass must be boolean")
     check_spec_radiation(model, data)
     if infinite_frequency_added_mass:
         a_inf = model.rho * np.array(

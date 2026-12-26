@@ -145,6 +145,10 @@ def build_spec(basis: dict, data: dict, *, thrust_kN: float | None = None,
     env = basis["environment"]
     system = basis["system"]
     mooring = basis["mooring"]
+    count = _v(mooring["line_count"])
+    fairleads, anchors = _v(mooring["fairleads"]), _v(mooring["anchors"])
+    if not len(fairleads) == len(anchors) == count:
+        raise ValueError("fairleads and anchors must both match mooring line_count")
     turbine = data.get("turbine", {})
     hydro = data["hydrodynamics"]
     # Check the source before division can turn True into 0.001 t/m^3.
@@ -195,14 +199,15 @@ def build_spec(basis: dict, data: dict, *, thrust_kN: float | None = None,
              "fairlead": list(fair), "anchor_xy": [anchor[0], anchor[1]],
              "anchor_height_above_seabed": anchor[2] + _v(env["water_depth"]),
              "length": _v(mooring["unstretched_length"])}
-            for k, (fair, anchor) in enumerate(zip(_v(mooring["fairleads"]),
-                                                   _v(mooring["anchors"])))
+            for k, (fair, anchor) in enumerate(zip(fairleads, anchors))
         ],
         "source_note": design["source_note"].format(
             commit=data["reference_commit"][:7], nominal=nominal,
             **basis.get("qualification", {})),
     }
     if thrust_kN is not None:
+        if not {"hub_overhang", "hub_height", "shaft_tilt"}.issubset(turbine):
+            raise ValueError("thrust requires turbine hub geometry and shaft tilt")
         fowt["rotor_thrust"] = {
             "thrust": thrust_kN,
             "hub_position": [_v(turbine["hub_overhang"]), 0.0, _v(turbine["hub_height"])],

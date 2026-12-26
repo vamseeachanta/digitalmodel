@@ -79,7 +79,7 @@ def test_slim_spar_with_heavy_topside_is_statically_unstable(topside):
     assert any("non-positive GM" in n for n in p.notes)
 
 
-def test_tlp_is_tendon_stabilised_below_wave_band(topside):
+def test_tlp_is_tendon_stabilised_with_pitch_in_wave_band(topside):
     tlp = TLP(
         n_columns=4,
         column_diameter=10.0,
@@ -94,9 +94,9 @@ def test_tlp_is_tendon_stabilised_below_wave_band(topside):
     )
     p = tlp.properties(topside)
     assert p.tendon_stabilised
-    # Tendon stiffness places heave and pitch well below the wave-energy band.
+    # The topside height brings pitch into the wave band.
     assert 0.0 < p.heave_natural_period_s < 6.0
-    assert 0.0 < p.pitch_natural_period_s < 6.0
+    assert p.pitch_natural_period_s == pytest.approx(10.137572)
     assert any("tendon-stabilised" in n for n in p.notes)
 
 

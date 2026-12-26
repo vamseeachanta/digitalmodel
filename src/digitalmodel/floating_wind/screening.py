@@ -39,6 +39,7 @@ from digitalmodel.floating_wind.floaters import (
     FloaterArchetype,
     FloaterProperties,
     TurbineTopside,
+    _ARCHETYPE_MODELS,
     build_floater,
 )
 from digitalmodel.orcaflex.batch_parametric import ParameterSweep, ParametricStudy
@@ -69,7 +70,8 @@ class LoadCase(BaseModel):
     of 1.0 and would pass the motion check without a sea state.
     """
 
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid", validate_assignment=True,
+                              revalidate_instances="always")
 
     name: str
     hs_m: float = Field(..., gt=0.0, description="Significant wave height (m)")
@@ -173,14 +175,15 @@ def _daf(natural_period_s: float, tp_s: float, zeta: float) -> float:
 
 
 def _stability_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
-    margin = p.GM_m - c.gm_min_m
+    limit = c.gm_min_m if p.tendon_stabilised else max(0.0, c.gm_min_m)
+    margin = p.GM_m - limit
     return CheckResult(
         name="stability",
         value=p.GM_m,
-        limit=c.gm_min_m,
-        passed=within_limit(c.gm_min_m, p.GM_m),
+        limit=limit,
+        passed=(p.tendon_stabilised or p.GM_m > 0) and within_limit(limit, p.GM_m),
         margin=margin,
-        basis="intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        basis="intact GM positive without tendons and meets minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
     )
 
 
@@ -209,7 +212,7 @@ def _modal_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
     ]
     if inside:
         # Negative margin = how far inside the band the worst period sits.
-        worst = min(inside, key=lambda per: min(per - low, high - per))
+        worst = max(inside, key=lambda per: min(per - low, high - per))
         margin = -min(worst - low, high - worst)
         passed = False
         value = worst
@@ -312,6 +315,8 @@ def _screen_one(
 ) -> VariantScreening:
     floater = build_floater(archetype, **params)
     props = floater.properties(topside)
+    # Keep supplied fields only, with the numeric types used for calculation.
+    params = floater.model_dump(include=set(params))
 
     checks: list[CheckResult] = [_stability_check(props, criteria)]
     checks.append(_modal_check(props, criteria))
@@ -364,6 +369,18 @@ def screen_concept(
     criteria = criteria or ScreeningCriteria()
     if not load_cases:
         raise ValueError("screen_concept needs at least one load case")
+
+    load_cases = [LoadCase.model_validate(case) for case in load_cases]
+    fields = _ARCHETYPE_MODELS[arch].model_fields
+    units = {"steel_mass_t": "t", "pontoon_volume": "m3", "tendon_EA_N": "N",
+             "n_columns": "1", "n_tendons": "1", "steel_vcg_frac": "1", "ca_heave": "1",
+             "ca_pitch": "1", "block_coeff": "1", "waterplane_coeff": "1"}
+    for sweep in sweeps:
+        if sweep.name not in fields:
+            raise ValueError(f"unknown {arch.value} sweep field {sweep.name!r}")
+        expected = units.get(sweep.name, "m")
+        if sweep.unit and sweep.unit.replace("³", "3") != expected:
+            raise ValueError(f"{sweep.name} sweep requires {expected}, got {sweep.unit!r}")
 
     study = ParametricStudy(
         name=study_name, parameters=sweeps, base_config=dict(base_params)
