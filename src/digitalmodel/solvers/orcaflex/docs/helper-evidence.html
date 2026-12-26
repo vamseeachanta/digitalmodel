@@ -34,7 +34,8 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>6</td><td>2026-12-24</td><td>Every top-level OrcaFlex test file receives a dependency status from its static import chain, so test entries outside this slice are classified (issue #2522).</td></tr>
   <tr><td>7</td><td>2026-12-24</td><td>The 42 implementation-map rows of the agent pack whose line ranges did not match their symbol at the code pin are corrected, and a test checks every row against the spans recorded from Git at the pin; two test files added after revision 6 are classified (issue #2522).</td></tr>
   <tr><td>8</td><td>2026-12-24</td><td>The inventory counts sentence is corrected from 53 to 55 helpers without an interface import, after two helpers were added, and the inventory test now checks the sentence; one test file added after revision 7 is classified (issue #2522).</td></tr>
-  <tr><td>9</td><td>2026-12-25</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline (issue #2522).</td></tr>
+  <tr><td>9</td><td>2026-12-25</td><td>Four test files added after the table was last updated are classified, and the test file counts are updated from 121 to 125 files (issue #2522).</td></tr>
+  <tr><td>10</td><td>2026-12-25</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline (issue #2522).</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -329,7 +330,7 @@ loads a module by a name or path that is not a resolvable literal, or a file tha
 read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
 and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
 packages and computed names inside <code>digitalmodel</code> modules (for example lazy
-<code>__getattr__</code> registries) are not traced. Test file counts: 125 files; 58 offline, 0 untraced,
+<code>__getattr__</code> registries) are not traced. Test file counts: 128 files; 61 offline, 0 untraced,
 67 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
@@ -381,6 +382,7 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_legacy_library_review_regressions.py" data-test-status="offline"><td><code>test_legacy_library_review_regressions.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_legacy_library_sanitisation.py" data-test-status="offline"><td><code>test_legacy_library_sanitisation.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_library_generator.py" data-test-status="offline"><td><code>test_library_generator.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_library_round_trip.py" data-test-status="offline"><td><code>test_library_round_trip.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_line_sections_5434.py" data-test-status="offline"><td><code>test_line_sections_5434.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_load_offset.py" data-test-status="interface-dependent"><td><code>test_load_offset.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_load_orcaflex_files.py" data-test-status="interface-dependent"><td><code>test_load_orcaflex_files.py</code></td><td>interface-dependent</td></tr>
@@ -437,6 +439,8 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_slay_load_form.py" data-test-status="interface-dependent"><td><code>test_slay_load_form.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_slay_millimetre_coordinates.py" data-test-status="offline"><td><code>test_slay_millimetre_coordinates.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_native_readback.py" data-test-status="offline"><td><code>test_slay_native_readback.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_pending_bands.py" data-test-status="offline"><td><code>test_slay_pending_bands.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_prior_native_record.py" data-test-status="offline"><td><code>test_slay_prior_native_record.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_qa_followup.py" data-test-status="offline"><td><code>test_slay_qa_followup.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_reader_followup.py" data-test-status="offline"><td><code>test_slay_reader_followup.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_reference_basis.py" data-test-status="offline"><td><code>test_slay_reference_basis.py</code></td><td>offline</td></tr>
