@@ -58,7 +58,9 @@
               "gamma_on_IL",
               "gamma_on_CF",
               "gamma_k",
-              "gamma_s"
+              "gamma_s",
+              "eta",
+              "gamma_f"
             ]
           },
           "symbol": {
@@ -75,9 +77,72 @@
           },
           "value": {
             "type": "number",
-            "minimum": 1.0
+            "exclusiveMinimum": 0
+          },
+          "span_type": {
+            "enum": [
+              "very_well_defined",
+              "well_defined",
+              "not_well_defined"
+            ]
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "const": "eta"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 1.0
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "const": "gamma_f"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "span_type"
+              ],
+              "properties": {
+                "safety_class": {
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "span_type"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Partial safety factors (gamma_*) are 1.0 or more; the allowable fatigue damage eta lies in (0, 1]. Only gamma_f (Table 2-3) carries a free-span type."
       }
     }
   },

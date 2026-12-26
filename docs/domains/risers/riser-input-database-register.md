@@ -86,7 +86,7 @@ Table 1. Register revision history.
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
-| Pipeline free spans | `data/free_span/data.json` | json | 8 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline free spans | `data/free_span/data.json` | json | 20 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline lateral buckling | `data/f110_friction_bounds/data.json` | json | 6 | friction bound pairs | populated | citation_id per row resolved in sources.yml | none |
 | Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |

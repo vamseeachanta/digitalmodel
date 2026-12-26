@@ -29,4 +29,15 @@ citations:
     page: "p. 18 (Sec. 2.6.2)"
     table: "Table 2-2"
     source_class: "standard_values"
-    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Re-read on 2026-12-26 from the public PDF at https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf (page image of p. 18): gamma_k 1.0, 1.15 and 1.30 for safety classes low, normal and high; gamma_s 1.3, gamma_on,IL 1.1 and gamma_on,CF 1.2 are one value across all three classes. The eta row (allowable damage) of the same table is not held here."
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Re-read on 2026-12-26 from the public PDF at https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf (page image of p. 18): gamma_k 1.0, 1.15 and 1.30 for safety classes low, normal and high; gamma_s 1.3, gamma_on,IL 1.1 and gamma_on,CF 1.2 are one value across all three classes. Re-read on 2026-12-26 from the same page: eta (allowable fatigue damage) 1.0, 0.5 and 0.25 for safety classes low, normal and high."
+  dnv-rp-f105-2006-table-2-3:
+    title: "Free Spanning Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F105"
+    revision: "February 2006 (day not stated; the date field gives the month)"
+    date: "2006-02-01"
+    page: "p. 18 (Sec. 2.6.2; free-span types defined in Sec. 2.6.3)"
+    table: "Table 2-3"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Read on 2026-12-26 from the public PDF at https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf (p. 18): gamma_f applies to the natural frequency (fn / gamma_f); very well defined 1.0, 1.0, 1.0; well defined 1.05, 1.1, 1.15; not well defined 1.1, 1.2, 1.3 for safety classes low, normal and high."

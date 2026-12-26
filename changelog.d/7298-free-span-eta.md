@@ -1,0 +1,1 @@
+- Free-span catalogue: allowable fatigue damage eta by safety class from DNV-RP-F105 (2006) Table 2-2 (1.0 low, 0.5 normal, 0.25 high), carried in each case's criteria, and the natural-frequency factor gamma_f of Table 2-3 by free-span type and safety class through `gamma_f_from_catalogue` (#7298).

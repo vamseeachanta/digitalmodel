@@ -23,7 +23,11 @@ Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
 region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
-classes low, normal and high (gamma_k by class; gamma_s and gamma_on for all).
+classes low, normal and high (gamma_k and the allowable fatigue damage eta by
+class; gamma_s and gamma_on for all). Each case carries eta under
+``criteria``; no fatigue damage is computed against it here.
+:func:`gamma_f_from_catalogue` reads Table 2-3, the natural-frequency factor
+by free-span type and safety class; cases do not apply it.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -82,6 +86,10 @@ WAVE_METHOD = (
     "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+# Allowable fatigue damage, D_fat <= eta (F105 2006 Sec. 2.6.2, Table 2-2); not an
+# engine input, so it is kept apart from the partial safety factors above.
+ALLOWABLE_DAMAGE = "eta"
+CRITERIA = FACTORS + (ALLOWABLE_DAMAGE,)
 _SOIL_GAP = (
     f"{NOT_ESTABLISHED}: F105 dynamic soil stiffness at the span shoulders was not "
     "read from the standard in this slice; the boundary condition is a caller choice"
@@ -93,26 +101,54 @@ def factors_from_catalogue(
 ) -> dict[str, dict[str, Any]]:
     """Return each factor's value and source for one safety class.
 
+    The result holds the partial safety factors of ``FACTORS`` and the
+    allowable fatigue damage ``eta`` (Table 2-2).
+
     A row of class ``all`` applies to every class. Raises ValueError naming the
     gap when the catalogue holds no value of a factor for the class.
     """
     rows = load_free_span(directory)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
-        if row["safety_class"] not in ("all", safety_class):
+        if row["safety_class"] not in ("all", safety_class) or "span_type" in row:
             continue
         citation = row["citation"]
         source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
         if row["safety_class"] != "all":
             source += f", safety class {row['safety_class']}"
         result[row["factor"]] = {"value": row["value"], "source": source}
-    missing = [name for name in FACTORS if name not in result]
+    missing = [name for name in CRITERIA if name not in result]
     if missing:
         raise ValueError(
             f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
             "in data/free_span (the catalogue holds safety classes low, normal and high)"
         )
     return result
+
+
+def gamma_f_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, Any]:
+    """Return the natural-frequency factor gamma_f (fn / gamma_f) and its source.
+
+    DNV-RP-F105 (2006) Table 2-3 by free-span type (``very_well_defined``,
+    ``well_defined``, ``not_well_defined``; Sec. 2.6.3 defines them) and safety
+    class. The span type is a caller judgement. Raises ValueError naming the
+    gap when the catalogue holds no row for the pair.
+    """
+    for row in load_free_span(directory):
+        if (row["factor"] == "gamma_f" and row["safety_class"] == safety_class
+                and row["span_type"] == span_type):
+            citation = row["citation"]
+            return {"value": row["value"],
+                    "source": f"{citation['catalogue_number']} ({citation['date'][:4]}) "
+                              f"{citation['table']}, safety class {safety_class}, "
+                              f"span type {span_type}"}
+    raise ValueError(
+        f"gamma_f for safety class {safety_class!r} and span type {span_type!r}: "
+        f"{NOT_ESTABLISHED} in data/free_span (Table 2-3 holds very_well_defined, "
+        "well_defined and not_well_defined for safety classes low, normal and high)"
+    )
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
@@ -252,7 +288,7 @@ def expand_cases(
                           "content_density_kgm3": float(content_density_kgm3),
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
-                         **{name: dict(factors[name]) for name in FACTORS}},
+                         **{name: dict(factors[name]) for name in CRITERIA}},
             "method": f"{STANDARD} Sec. 2.3 screening, "
                       "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
