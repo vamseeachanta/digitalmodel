@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "0025b3d50b2ce64829b5be34a0de36f0161ec0879592c437c74f0e922a48fb58",
     "changes.json": "f9fe5ba62e523d67cf1975deb408cfe426caa62cdf37e90671c9a92a74eb65d1",
-    "index.html": "a5226ea35eba28021ed22bc567bfa21b532242022b873ce4a25df9fe0d62e1b8",
-    "results.json": "4a16a87ac179b448720a44ebf118a39d0b523b05fcf1371e8f5000cbda17e05f"
+    "index.html": "7375c6216b99d6431bb07a14583d27adcf4ea9738afaaad09548be57620ddfad",
+    "results.json": "add34810fb1ccb707472cac494b5f1076eb6de678c34126d6a47254d0aec8727"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,

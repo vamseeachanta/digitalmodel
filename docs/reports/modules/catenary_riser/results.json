@@ -74,7 +74,7 @@
       "catenary_parameter": 110.76542590588852,
       "converged": true,
       "grounded_length": 1894.771131479196,
-      "horizontal_offset": 331.85784468950004,
+      "horizontal_offset": 331.8578446895,
       "horizontal_tension": 250000.0,
       "max_curvature": 0.009028087887728131,
       "top_angle": 5.723041759349286,
@@ -116,7 +116,7 @@
       "horizontal_offset": 1230.085413801424,
       "horizontal_tension": 2000000.0,
       "max_curvature": 0.0011285109859660164,
-      "top_angle": 28.02209363970086,
+      "top_angle": 28.022093639700863,
       "top_tension": 4257021.971932033,
       "touchdown_angle": 0.0,
       "touchdown_tension": 2000000.0
