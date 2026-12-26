@@ -547,3 +547,41 @@ def test_report_records_revision_n_f30_fixed():
     for marker in ("<b>F30, fixed (revision N).</b>", "<td>N</td>"):
         assert marker in text
     assert "<b>F30, open" not in text
+
+
+def assert_screening_oracle(data):
+    """Revision O, operability_screening: verdict band uc x (1 -/+ eps) by hand."""
+    sg = data["screening"]
+    lights = []
+    for r in sg["rows"]:
+        lo, hi = r["uc"] * (1 - r["eps"]), r["uc"] * (1 + r["eps"])
+        lights.append("ESCALATE" if lo <= 1.0 <= hi else ("OPERABLE" if r["uc"] <= 1.0 else "INOPERABLE"))
+    assert [r["light"] for r in sg["rows"]] == lights == ["OPERABLE", "ESCALATE"]
+    assert sg["node_direct_uc"] == pytest.approx(sg["node_atlas_uc"], rel=1e-12)
+    assert sg["negative_offset_light"] == "ESCALATE"
+    for key in ("f32_boolean_offset", "f32_string_current", "f32_boolean_depth",
+                "f33_negative_current", "f34_zero_length", "f34_offset_overflow"):
+        assert sg[key].startswith("ValueError:"), sg[key]
+
+
+def test_committed_screening_matches_hand_values():
+    assert_screening_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_screening_matches_hand_values():
+    assert_screening_oracle(builder().calculate())
+
+
+def test_wrong_screening_value_fails_oracle():
+    data = builder().calculate()
+    data["screening"]["rows"][0]["uc"] = 1.0
+    with pytest.raises(AssertionError):
+        assert_screening_oracle(data)
+
+
+def test_report_records_revision_o_and_f32_f34():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F32, fixed (revision O).</b>", "<b>F33, fixed (revision O).</b>",
+                   "<b>F34, fixed (revision O).</b>", "Table 16.",
+                   "Revision O: operability screening", "<td>O</td>"):
+        assert marker in text
