@@ -3,7 +3,7 @@ Capacity Verification
 
 Member capacity checks for combined loading including:
 - Tension capacity
-- Combined axial and bending as a simplified screen (not the EC3 6.3.3 check)
+- Combined axial and bending: a linear screen, or opt-in EC3 6.3.3 Annex B
 """
 
 from typing import Optional
@@ -26,6 +26,13 @@ COMBINED_CURVE_REFERENCE = (
     f"Screen after {EUROCODE_3.label}: chi per clause 6.3.1.2, "
     "linear sum, not the clause 6.3.3 interaction"
 )
+# #6740: interaction="annex_b" applies 6.3.3 Eqs. 6.61 and 6.62 with Annex B
+# Table B.1 factors (class 1 and 2, chi_LT = 1). Clause numbers are assumed.
+COMBINED_INTERACTION_REFERENCE = (
+    f"{EUROCODE_3.label}: chi per clause 6.3.1.2, clause 6.3.3 Eqs. 6.61 "
+    "and 6.62 with Annex B Table B.1 factors (chi_LT = 1, class 1 and 2)"
+)
+_SECTIONS = ("I", "RHS")
 
 
 class MemberCapacityChecker:
@@ -96,6 +103,10 @@ class MemberCapacityChecker:
         *,
         buckling_curve_y: Optional[str] = None,
         buckling_curve_z: Optional[str] = None,
+        interaction: Optional[str] = None,
+        section: str = "I",
+        C_my: float = 1.0,
+        C_mz: float = 1.0,
     ) -> CapacityResult:
         """
         Screen a member under combined axial and bending (simplified).
@@ -110,7 +121,19 @@ class MemberCapacityChecker:
         without the 6.3.3 interaction factors. Without the curves the Euler screen below
         is used.
 
-        This is not the EN 1993-1-1 member check. chi is the Euler ratio
+        With interaction="annex_b" (needs both curves) the utilization is
+        max(Eq. 6.61, Eq. 6.62) of 6.3.3 with the Annex B Table B.1 factors
+        for class 1 and 2 members not susceptible to torsional deformation
+        (chi_LT = 1, delta M = 0): n_i = N / (chi_i N_Rk / gamma_m1),
+        k_yy = C_my (1 + min(lambda_bar_y - 0.2, 0.8) n_y), k_zz = C_mz (1 +
+        min(2 lambda_bar_z - 0.6, 1.4) n_z) for section "I" or C_mz (1 +
+        min(lambda_bar_z - 0.2, 0.8) n_z) for "RHS", k_yz = 0.6 k_zz and
+        k_zy = 0.6 k_yy. C_my and C_mz (Table B.3) are given by the caller,
+        in [0.4, 1.0]. The cross-section check of 6.2 is not part of this
+        result (details["not_evaluated"]). Clause, equation and table
+        numbers are assumed: not checked against a published copy.
+
+        Without curves this is not the EN 1993-1-1 member check. chi is the Euler ratio
         min(N_cr / N_Rk, 1), not a 6.3.1.2 buckling curve, and the three
         ratios are summed linearly without the 6.3.3 interaction factors.
         At a relative slenderness of 1.8134 the screen's chi is 0.3041 where
@@ -129,6 +152,9 @@ class MemberCapacityChecker:
             gamma_m1: Material factor
             buckling_curve_y, buckling_curve_z: Buckling curves (text); give
                 both or neither.
+            interaction: None (linear sum) or "annex_b".
+            section: "I" (I or H section) or "RHS" (hollow section).
+            C_my, C_mz: Equivalent uniform moment factors, in [0.4, 1.0].
 
         Accepted inputs: N finite and >= 0 (compression or zero; N = 0 is
         pure bending); M_y and M_z finite, either sign; area, W_pl_y,
@@ -177,6 +203,19 @@ class MemberCapacityChecker:
                 raise TypeError(f"{name} must be text (a0, a, b, c or d), got {curve!r}")
         if (buckling_curve_y is None) != (buckling_curve_z is None):
             raise ValueError("give both buckling_curve_y and buckling_curve_z, or neither")
+        if interaction is not None:
+            if not isinstance(interaction, str):
+                raise TypeError(f"interaction must be None or 'annex_b', got {interaction!r}")
+            if interaction != "annex_b":
+                raise ValueError(f"interaction must be None or 'annex_b', got {interaction!r}")
+            if buckling_curve_y is None:
+                raise ValueError("interaction='annex_b' needs both buckling curves")
+        if not isinstance(section, str):
+            raise TypeError(f"section must be 'I' or 'RHS', got {section!r}")
+        if section not in _SECTIONS:
+            raise ValueError(f"section must be 'I' or 'RHS', got {section!r}")
+        C_my = _v.in_range("C_my", C_my, 0.4, 1.0)
+        C_mz = _v.in_range("C_mz", C_mz, 0.4, 1.0)
         fy = _v.positive("material.yield_strength", self.material.yield_strength)
 
         # Capacities
@@ -215,12 +254,29 @@ class MemberCapacityChecker:
 
         # Combined utilization (simplified linear)
         util_combined = util_N + util_My + util_Mz
+        mode = "combined"
+        if interaction == "annex_b":
+            n_y = N / (chi_y * N_Rk / gamma_m1)
+            n_z = N / (chi_z * N_Rk / gamma_m1)
+            k_yy = C_my * (1 + min(lam_y - 0.2, 0.8) * n_y)
+            if section == "I":
+                k_zz = C_mz * (1 + min(2 * lam_z - 0.6, 1.4) * n_z)
+            else:
+                k_zz = C_mz * (1 + min(lam_z - 0.2, 0.8) * n_z)
+            eq_61 = n_y + k_yy * util_My + 0.6 * k_zz * util_Mz
+            eq_62 = n_z + 0.6 * k_yy * util_My + k_zz * util_Mz
+            util_combined = max(eq_61, eq_62)
+            mode = "eq_6_61" if eq_61 >= eq_62 else "eq_6_62"
+            details.update({'k_yy': k_yy, 'k_zz': k_zz, 'k_yz': 0.6 * k_zz,
+                            'k_zy': 0.6 * k_yy, 'eq_6_61': eq_61, 'eq_6_62': eq_62,
+                            'not_evaluated': ('cross_section_6_2',)})
+            reference = COMBINED_INTERACTION_REFERENCE
 
         return CapacityResult(
             capacity=N_Rd,
             demand=N,
             utilization=util_combined,
-            governing_mode="combined",
+            governing_mode=mode,
             passes=within_limit(util_combined, 1.0),
             details={
                 'util_N': util_N,

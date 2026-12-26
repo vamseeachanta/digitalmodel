@@ -34,7 +34,7 @@ Comprehensive structural analysis for offshore and marine structures including s
 ### Capacity Verification
 - **Tension capacity** - Gross section and net section checks
 - **Combined loading** - Axial compression + biaxial bending; tension (N < 0) is refused with `ValueError` (#6926), N = 0 is pure bending; use `check_tension_member` for tension, with the tension as a positive force
-- **Interaction** - simplified linear screen, not the EC3 6.3.3 interaction factors; chi from the EC3 6.3.1.2 curves when `buckling_curve_y` and `buckling_curve_z` are given
+- **Interaction** - simplified linear screen by default; chi from the EC3 6.3.1.2 curves when `buckling_curve_y` and `buckling_curve_z` are given; with `interaction="annex_b"` as well, EC3 6.3.3 Eqs. 6.61 and 6.62 with Annex B Table B.1 factors (class 1 and 2, chi_LT = 1; caller gives `section`, `C_my` and `C_mz`; the 6.2 cross-section check is not included; clause numbers assumed)
 - **Safety factors** - Code-compliant partial factors
 
 ## Installation
@@ -270,7 +270,7 @@ result = analyzer.check_plate_buckling(
 
 - **Thin-walled assumptions**: Applicable for thickness ratios < 1/10
 - **Linear elastic**: Does not include plasticity or large deflections
-- **Simplified interactions**: Uses simplified interaction formulas
+- **Simplified interactions**: Uses a linear interaction sum unless `interaction="annex_b"` is given; no lateral-torsional buckling (chi_LT = 1)
 - **Transverse plate stress not evaluated**: `check_plate_buckling` has no biaxial interaction; a nonzero `sigma_y` does not change the utilization and is listed in `result.not_evaluated` (CLI status `NOT ESTABLISHED`)
 - **No FEA**: Analytical methods only, not finite element analysis
 
