@@ -42,10 +42,13 @@ HAND_COM_M = tuple(m / HAND_MASS_TE for m in HAND_MOMENT_TE_M)
 def test_manifold_centre_of_mass_equals_hand_sum():
     totals = assembly_totals(MANIFOLD, "Main Buoy")
     assert totals["centre_of_mass_m"] == pytest.approx(HAND_COM_M, abs=1e-9)
-    # Rounded values for the record: (-0.002, -0.160, -1.128) m.
+    # Rounded, the buoys' centre of mass is (-0.002, -0.160, -1.128) m. It is
+    # not the whole block's: the 30 frame lines on Main Buoy are not summed,
+    # and the gap says so (#7675 after-merge read, point 1).
     assert totals["centre_of_mass_m"] == pytest.approx((-0.0018444, -0.1602938, -1.1278578),
                                                        abs=5e-7)
-    assert not any("centre of mass" in item for item in totals["not_established"])
+    assert "centre of mass" in totals["not_established"][0]
+    assert "30 lines" in totals["not_established"][0]
 
 
 def test_processor_rotation_moves_its_centre_of_mass_to_parent_minus_y():
@@ -69,7 +72,7 @@ def test_compound_child_attitude_keeps_mass_and_gives_centre_of_mass(tmp_path):
     # test_lift_assembly_compound_attitude_7305.py.
     totals = assembly_totals(_edited_copy(tmp_path, "Processor", [90, 30, 0]), "Main Buoy")
     assert totals["centre_of_mass_m"] is not None
-    assert not any("centre of mass" in item for item in totals["not_established"])
+    assert not any("non-zero rotation" in item for item in totals["not_established"])
     assert totals["mass_kg"] == pytest.approx(HAND_MASS_TE * 1000.0, rel=1e-12)
 
 

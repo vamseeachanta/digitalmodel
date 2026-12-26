@@ -585,3 +585,44 @@ def test_report_records_revision_o_and_f32_f34():
                    "<b>F34, fixed (revision O).</b>", "Table 16.",
                    "Revision O: operability screening", "<td>O</td>"):
         assert marker in text
+
+
+def assert_integrity_oracle(data):
+    """Revision P, integrity: screens by hand on synthetic SI inputs."""
+    ig = data["integrity"]
+    close(ig["effective_tension_n"], 1000e3 - 2e3 * 300.0)
+    close(ig["minimum_top_tension_n"], (2e3 * 300.0 + 50e3) * 1.2)
+    close(ig["collapse_pressure_pa"], 2.0 * 207e9 * (0.025 / 0.5) ** 3 / (1.0 - 0.3 ** 2))
+    close(ig["tensile_utilization"], 400e3 / (0.04 * 500e6))
+    close(ig["bending_moment_nm"], 500e3 * 2.0)
+    close(ig["combined_utilization"], 400e3 / 1000e3 + 1000e3 / 4000e3)
+    close(ig["annual_damage"], 1e5 / 1e7 + 2e4 / 4e6)
+    close(ig["life_years"], 1.0 / (1e5 / 1e7 + 2e4 / 4e6))
+    for key in ("f37_boolean_w_sub", "f38_moment_overflow", "f39_collapse_overflow",
+                "f40_tensile_overflow", "f40_combined_overflow", "f41_boolean_n_f",
+                "f41_text_n_f", "f41_missing_key", "f41_damage_overflow"):
+        assert ig[key].startswith("ValueError:"), ig[key]
+
+
+def test_committed_integrity_matches_hand_values():
+    assert_integrity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_integrity_matches_hand_values():
+    assert_integrity_oracle(builder().calculate())
+
+
+def test_wrong_integrity_value_fails_oracle():
+    data = builder().calculate()
+    data["integrity"]["combined_utilization"] = 0.6
+    with pytest.raises(AssertionError):
+        assert_integrity_oracle(data)
+
+
+def test_report_records_revision_p_and_f37_f41():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision P).</b>", "<b>F38, fixed (revision P).</b>",
+                   "<b>F39, fixed (revision P).</b>", "<b>F40, fixed (revision P).</b>",
+                   "<b>F41, fixed (revision P).</b>", "Table 17.",
+                   "Revision P: integrity", "<td>P</td>"):
+        assert marker in text

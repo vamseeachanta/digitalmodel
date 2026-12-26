@@ -120,8 +120,13 @@
     "revision": "X"
   },
   {
-    "change": "Fix F49: Table 4h (sand_state, revision G) printed the Table 6 dense-sand sweep, because a later variable of the same name replaced its rows before the page was written. It now prints the 5, 10 and 15 m sand_state rows of results.json (Qtn 21.206 and 22.779, Ic 2.641 and 2.547, Dr NOT_EVALUATED, phi' 32.191 and 32.533 deg; the 15 m row unavailable). No computed value changes.",
+    "change": "Adds slope_profile (validate_profile, the SI preflight before the optional xslope solver) on the synthetic two-layer profile of the preflight example: canonical names, defaults and layer thicknesses of 12, 12, 2 and 2 m at the ground vertices and 8 m below, by hand. Fix F49: an integer too large for a float raised OverflowError. Fix F50: layers or circles of None, or a layer or circle that is not a mapping, raised TypeError or AttributeError; each is now ValueError. Fix F51: a NumPy integer was refused while a NumPy float was accepted; both are now read as numbers and a NumPy boolean is still refused.",
     "date": "2026-12-26",
     "revision": "Y"
+  },
+  {
+    "change": "Fix F52: Table 4h (sand_state, revision G) printed the Table 6 dense-sand sweep, because a later variable of the same name replaced its rows before the page was written. It now prints the 5, 10 and 15 m sand_state rows of results.json (Qtn 21.206 and 22.779, Ic 2.641 and 2.547, Dr NOT_EVALUATED, phi' 32.191 and 32.533 deg; the 15 m row unavailable). No computed value changes.",
+    "date": "2026-12-26",
+    "revision": "AA"
   }
 ]
