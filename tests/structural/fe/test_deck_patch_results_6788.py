@@ -122,3 +122,26 @@ def test_native_web_stress_change_over_last_two_ladder_meshes(tmp_path):
         values.append(web_bottom_stress(patch, xyz, stress, x=500.0, y=500.0))
     assert 100 * abs(values[1] - values[0]) / abs(values[1]) <= 2.0
     assert values[1] > 0           # bottom edge of a sagging stiffener is in tension
+
+
+def test_reader_refuses_a_truncated_stress_block(tmp_path):
+    text = _frd([(1, (0.0, 0.0, 0.0), (1, 2, 3, 4, 5, 6))])
+    path = tmp_path / "t.frd"
+    path.write_text(text.rsplit(" -3", 1)[0])       # cut before the STRESS terminator
+    with pytest.raises(ValueError, match="not terminated"):
+        read_frd_stress(path)
+
+
+def test_pure_axial_load_gives_no_bending_ratio(tmp_path):
+    patch = _patch(load_n=1.0, pedestal=(250.0, 250.0, 120.0, 960.0, 15.0),
+                   pedestal_load=(0.0, 0.0, -2.0e5, 0.0, 0.0, 0.0))
+    cx, cy, r, _, t = patch.pedestal
+    axial = -2.0e5 / (2 * math.pi * r * t)
+    rows = [(k * 16 + i + 1, (cx + f * math.cos(th), cy + f * math.sin(th), 600.0),
+             (0, 0, axial, 0, 0, 0))
+            for k, f in enumerate((r - t / 2, r + t / 2))
+            for i, th in enumerate(np.linspace(0, 2 * math.pi, 16, endpoint=False))]
+    (tmp_path / "a.frd").write_text(_frd(rows))
+    ff = pedestal_far_field(patch, *read_frd_stress(tmp_path / "a.frd"), z=600.0)
+    assert ff["bending_rel_diff"] is None
+    assert ff["axial_rel_diff"] < 1e-5 and ff["peak_rel_diff"] < 1e-5

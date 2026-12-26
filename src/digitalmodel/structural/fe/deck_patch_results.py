@@ -42,15 +42,17 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
 
     Rows are the nodes that carry a stress, in increasing node id.
     """
-    nodes, stress, block = {}, None, None
+    nodes, stress, block, closed = {}, None, None, True
     for line in Path(path).read_text().splitlines():
         if line.startswith("    2C"):
             block = "nodes"
         elif line.startswith(" -4"):
             block = line.split()[1]
             if block == "STRESS":
-                stress = {}
+                stress, closed = {}, False
         elif line.startswith(" -3"):
+            if block == "STRESS":
+                closed = True
             block = None
         elif line.startswith(" -1") and block == "nodes":
             n, xyz = _record(line, 3)
@@ -60,6 +62,8 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
             stress[n] = s
     if not stress:
         raise ValueError("FRD holds no STRESS block")
+    if not closed:
+        raise ValueError("FRD STRESS block is not terminated (truncated file)")
     ids = sorted(stress)
     if any(n not in nodes for n in ids):
         raise ValueError("FRD stress node without coordinates")
@@ -108,7 +112,7 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     Each face is fitted with a + b cos + c sin; the face coefficients are
     averaged (the face values scale with radius, so the mean is mid-surface).
     Relative differences: axial |a - P/A| / |P/A|; bending |(b, c) - beam| /
-    |beam|; peak |max|sigma| FE - beam| / beam, all over the fitted terms.
+    |beam| (None when that beam term is zero: pure bending or pure axial); peak |max|sigma| FE - beam| / beam, all over the fitted terms.
     Node values: inner and outer nodes on one normal are paired by the nearest
     angle (within 1 deg; expanded normals are not exactly radial) and averaged
     at their mean angle; ``node_peak_rel_diff`` compares their largest
@@ -149,14 +153,19 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
             "fe_axial_mpa": float(a), "fe_cos_mpa": float(b), "fe_sin_mpa": float(c),
             "beam_axial_mpa": beam["axial_mpa"], "beam_cos_mpa": beam["cos_mpa"],
             "beam_sin_mpa": beam["sin_mpa"],
-            "axial_rel_diff": abs(a - beam["axial_mpa"]) / abs(beam["axial_mpa"]),
-            "bending_rel_diff": math.hypot(b - beam["cos_mpa"], c - beam["sin_mpa"]) / bend_beam,
+            "axial_rel_diff": _rel(a - beam["axial_mpa"], beam["axial_mpa"]),
+            "bending_rel_diff": _rel(math.hypot(b - beam["cos_mpa"], c - beam["sin_mpa"]), bend_beam),
             "fe_peak_mpa": peak_fe, "beam_peak_mpa": peak_beam,
             "peak_rel_diff": abs(peak_fe - peak_beam) / peak_beam,
             "max_fit_residual_mpa": residual, "n_node_pairs": int(ok.sum()),
             "fe_node_peak_mpa": float(np.max(np.abs(s_m))),
             "node_peak_rel_diff": abs(float(np.max(np.abs(s_m))) - peak_beam) / peak_beam,
             "max_node_dev_rel": float(np.max(np.abs(s_m - beam_m))) / peak_beam}
+
+
+def _rel(diff: float, ref: float):
+    """|diff| / |ref|; None when the reference term is zero (no relative measure)."""
+    return None if ref == 0 else abs(diff) / abs(ref)
 
 
 def web_bottom_stress(patch: DeckPatch, xyz, stress, x: float, y: float) -> float:
