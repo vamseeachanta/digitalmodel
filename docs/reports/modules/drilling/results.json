@@ -1,6 +1,115 @@
 {
   "annulus_below_mudline_bbl": 688.4472992826,
   "bottom_hole_psi": 14040.0,
+  "casing_seats": {
+    "air_gap_ft": 75.0,
+    "bottom_up": [
+      {
+        "bottom_ft": 12000.0,
+        "criterion": "fracture_gradient",
+        "fracture_at_shoe_ppg": 16.0,
+        "mud_weight_ppg": 15.5,
+        "required_fracture_ppg": 16.0,
+        "shoe_ft": 8800.0
+      },
+      {
+        "bottom_ft": 8800.0,
+        "criterion": "fracture_gradient",
+        "fracture_at_shoe_ppg": 12.8,
+        "mud_weight_ppg": 12.3,
+        "required_fracture_ppg": 12.8,
+        "shoe_ft": 3000.0
+      },
+      {
+        "bottom_ft": 3000.0,
+        "criterion": "profile_top",
+        "fracture_at_shoe_ppg": 11.6,
+        "mud_weight_ppg": 9.5,
+        "required_fracture_ppg": 10.0,
+        "shoe_ft": 1000.0
+      }
+    ],
+    "capacity_bbl_ft": 0.04590052457742,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 2.0,
+    "ki0_ppg": 0.3666666666667,
+    "kick_margin_ppg": 0.5,
+    "kicks": [
+      {
+        "height_ft": 325.9259259259,
+        "intensity_ppg": 0.0,
+        "margin_bbl": 4.960170973383,
+        "minimum_bbl": 10.0,
+        "passes": true,
+        "status": "meets minimum volume",
+        "volume_bbl": 14.96017097338
+      },
+      {
+        "height_ft": 325.9259259259,
+        "intensity_ppg": 0.0,
+        "margin_bbl": -0.03982902661745,
+        "minimum_bbl": 15.0,
+        "passes": false,
+        "status": "below minimum volume",
+        "volume_bbl": 14.96017097338
+      },
+      {
+        "height_ft": 0.0,
+        "intensity_ppg": 0.5,
+        "margin_bbl": -10.0,
+        "minimum_bbl": 10.0,
+        "passes": false,
+        "status": "no tolerance",
+        "volume_bbl": 0.0
+      }
+    ],
+    "pipe_diameter_in": 5.0,
+    "profile": {
+      "basis": "assumed, synthetic #3842 profile from the mudline",
+      "depths_ft": [
+        1000.0,
+        6000.0,
+        12000.0
+      ],
+      "fracture_ppg": [
+        11.6,
+        14.6,
+        17.6
+      ],
+      "pore_ppg": [
+        9.0,
+        9.0,
+        15.0
+      ]
+    },
+    "shoe_margin_psi": 228.8,
+    "step_ft": 250.0,
+    "top_down": [
+      {
+        "criterion": "pore_side",
+        "mud_weight_ppg": 11.25,
+        "reason": "pore + overbalance at next grid depth 8,000 ft (11.50 ppg) exceeds the lowest fracture limit (FG - margin) of the open section, 11.25 ppg at 1,250 ft",
+        "seat_ft": 7750.0,
+        "section_top_ft": 1250.0
+      },
+      {
+        "criterion": "pore_side",
+        "mud_weight_ppg": 15.0,
+        "reason": "pore + overbalance at next grid depth 11,750 ft (15.25 ppg) exceeds the lowest fracture limit (FG - margin) of the open section, 15.10 ppg at 8,000 ft",
+        "seat_ft": 11500.0,
+        "section_top_ft": 8000.0
+      },
+      {
+        "criterion": "td",
+        "mud_weight_ppg": 15.5,
+        "reason": "open section from 11,750 ft reaches TD",
+        "seat_ft": 12000.0,
+        "section_top_ft": 11750.0
+      }
+    ],
+    "trip_margin_ppg": 0.5,
+    "water_depth_ft": 925.0
+  },
   "f1_shoe_broken_down": true,
   "f1_shoe_fg_below_mw_psi": -780.0,
   "f2_overbalance_refusal": "ValueError: dMW_ob (12.0) must be less than MW (10.0)",

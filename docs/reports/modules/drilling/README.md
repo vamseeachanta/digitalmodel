@@ -1,11 +1,8 @@
 # Drilling module analysis
 
-[index.html](index.html) inventories the static MASP screens of
-`src/digitalmodel/well/drilling/masp.py` (pore pressure, shut-in and mudline
-pressures, partial and full evacuation, the shoe-limited case and annular
-volumes), works a synthetic vertical well against hand calculations and records
-findings F1 and F2, fixed in revision B, and F3, open. The other modules of the package are outside this
-revision. Well-control approval and code conformance are `NOT_EVALUATED`.
+[index.html](index.html) compares bottom-up casing seats with the conventional top-down grid and checks static kick tolerance against [#3842](https://github.com/vamseeachanta/digitalmodel/issues/3842). The deeper section has no tolerance for the assumed design kick. A separate example checks the static MASP cases. Revision C covers `casing_seats` and `masp`. Ten modules remain under F3. Well-control approval is `NOT_EVALUATED`.
+
+Screening result. Verify with a qualified engineer before use.
 
 ## Rebuild
 

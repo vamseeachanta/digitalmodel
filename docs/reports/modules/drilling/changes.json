@@ -8,5 +8,10 @@
     "change": "Fix F1: MaspScreen.shoe_broken_down flags a shoe-limited case below zero (mud weight above FG + dFG); the signed value is kept. Fix F2: bottom_hole_pressure, and every case that uses it, refuses an overbalance dMW_ob of MW or more with ValueError. F3 stays open.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

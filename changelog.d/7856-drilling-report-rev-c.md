@@ -1,0 +1,1 @@
+- Compare casing seats and static kick tolerance in drilling report revision C and prevent false volume passes from invalid fracture requirements or integer wraparound (#7856).

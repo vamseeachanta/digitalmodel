@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H4 of the report, section 5,
+Expected values are the hand calculations H1 to H7 of the report, section 5,
 never builder output.
 """
 import copy
@@ -56,6 +56,53 @@ def assert_hand_values(data):
     assert data["f1_shoe_broken_down"] is True
     # F2 (fixed, revision B): an overbalance of MW or more is refused.
     assert data["f2_overbalance_refusal"].startswith("ValueError: dMW_ob")
+    assert_seat_values(data["casing_seats"])
+
+
+def assert_seat_values(case):
+    # H5: public issue #3842, first worked case. Both crossings are below the mudline.
+    sections = case["bottom_up"]
+    assert [s["shoe_ft"] for s in sections] == pytest.approx([8800, 3000, 1000], **EXACT)
+    assert [s["criterion"] for s in sections] == [
+        "fracture_gradient", "fracture_gradient", "profile_top",
+    ]
+    assert [s["mud_weight_ppg"] for s in sections] == pytest.approx([15.5, 12.3, 9.5], **EXACT)
+    assert [s["required_fracture_ppg"] for s in sections] == pytest.approx([16, 12.8, 10], **EXACT)
+    assert [s["fracture_at_shoe_ppg"] for s in sections] == pytest.approx([16, 12.8, 11.6], **EXACT)
+
+    # H6: #3842 publishes 228.8 psi, 0.367 ppg, 325.9 ft and 15.0 bbl.
+    assert case["shoe_margin_psi"] == pytest.approx(228.8, **EXACT)
+    assert case["ki0_ppg"] == pytest.approx(11 / 30, **EXACT)
+    assert round(case["ki0_ppg"], 3) == 0.367
+    assert case["capacity_bbl_ft"] == pytest.approx(47.25 / 1029.4, **EXACT)
+    # NIST SP 811 (2008) Appendix B.8. Independent geometry in cubic inches.
+    geometric = math.pi * 47.25 / 4 * 12 / (231 * 42)
+    assert case["capacity_bbl_ft"] == pytest.approx(geometric, rel=5e-5)
+    swab, tight, design = case["kicks"]
+    assert round(swab["height_ft"], 1) == 325.9
+    assert round(swab["volume_bbl"], 1) == 15.0
+    for row, minimum, passes, status in (
+        (swab, 10, True, "meets minimum volume"),
+        (tight, 15, False, "below minimum volume"),
+    ):
+        assert row["intensity_ppg"] == 0
+        assert row["minimum_bbl"] == minimum
+        assert row["height_ft"] == pytest.approx(8800 / 27, **EXACT)
+        assert row["volume_bbl"] == pytest.approx(14.96017097338255, **EXACT)
+        assert row["margin_bbl"] == pytest.approx(14.96017097338255 - minimum, **EXACT)
+        assert row["passes"] is passes
+        assert row["status"] == status
+    assert design == dict(intensity_ppg=0.5, minimum_bbl=10, height_ft=0, volume_bbl=0,
+                          margin_bbl=-10, status="no tolerance", passes=False)
+    assert design["passes"] is False
+
+    # H7: 11.25 ppg at 7750 ft, then the 15.1 ppg limit at 11600 ft
+    # puts the last whole 250 ft step at 11500 ft. The final string reaches TD.
+    top = case["top_down"]
+    assert case["step_ft"] == 250
+    assert [r["seat_ft"] for r in top] == [7750, 11500, 12000]
+    assert [r["criterion"] for r in top] == ["pore_side", "pore_side", "td"]
+    assert [r["mud_weight_ppg"] for r in top] == pytest.approx([11.25, 15, 15.5], **EXACT)
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -66,13 +113,17 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+@pytest.mark.parametrize("error", ["pressure", "false_pass"])
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
 
     def wrong(scratch):
         data = copy.deepcopy(original(scratch))
-        data["masp_full_psi"] = 12000.0
+        if error == "pressure":
+            data["masp_full_psi"] = 12000.0
+        else:
+            data["casing_seats"]["kicks"][1].update(passes=True, status="meets minimum volume")
         return data
 
     monkeypatch.setattr(module, "calculate", wrong)
@@ -100,5 +151,16 @@ def test_rendered_hand_steps_match_independent_values():
         "= 1 196.000 psi",
         "= 11 960.000 psi",
         f"= {annulus(HI):.3f} bbl",
+        "= 8 800 ft", "= 3 000 ft", "= 228.800 psi",
+        "= 14.960 bbl", "−0.040 bbl", "no tolerance",
     ):
         assert text in section, text
+
+
+def test_rendered_decisions_preserve_both_failures():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    summary = page.split('<h2 id="s1">')[1].split("<h3>Revision history")[0]
+    assert "no tolerance" in summary and "−10.000 bbl" in summary
+    results = page.split('<h2 id="s7">')[1].split('<h2 id="s8">')[0]
+    assert "<td>14.960</td><td>−0.040</td><td>below minimum volume</td>" in results
+    assert "<td>0.000</td><td>−10.000</td><td>no tolerance</td>" in results
