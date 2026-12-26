@@ -1,0 +1,1 @@
+- Give the NREL 5 MW OC3-Hywind, ITI barge and MIT/NREL TLP rows of `data/floating_wind_platforms/` a system mass, the sum of the OpenFAST r-test ElastoDyn masses (platform, tower, hub, nacelle, three blades) with file and line locators: 8,065,654.49 kg, 6,149,066.72 kg and 9,297,476.72 kg (part of #7307).
