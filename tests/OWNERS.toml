@@ -766,6 +766,7 @@ tests = [
   "tests/data_systems/test_config_loader.py",
   "tests/data_systems/test_drift_trajectory.py",
   "tests/data_systems/test_engineering_databases.py",
+  "tests/data_systems/test_environmental_load_cases.py",
   "tests/data_systems/test_fetch_vessel_specs.py",
   "tests/data_systems/test_gebco_elevation_contract.py",
   "tests/data_systems/test_gebco_subset.py",
@@ -4245,6 +4246,7 @@ tests = [
   "tests/data_systems/test_config_loader.py",
   "tests/data_systems/test_drift_trajectory.py",
   "tests/data_systems/test_engineering_databases.py",
+  "tests/data_systems/test_environmental_load_cases.py",
   "tests/data_systems/test_gebco_elevation_contract.py",
   "tests/data_systems/test_gebco_subset.py",
   "tests/data_systems/test_metocean_statistics.py",
@@ -4353,7 +4355,12 @@ tests = [
 
 [sources."src/digitalmodel/economics/"]
 tests = [
+  "tests/field_development/test_energy_tech_screen_8068.py",
+  "tests/field_development/test_interconnection_queue_screen_8068.py",
+  "tests/field_development/test_lng_export_economics.py",
+  "tests/field_development/test_lng_terminal_cost.py",
   "tests/field_development/test_pipeline_cost_model.py",
+  "tests/field_development/test_ppa_vs_grid_screen_8068.py",
 ]
 
 [sources."src/digitalmodel/engine.py"]

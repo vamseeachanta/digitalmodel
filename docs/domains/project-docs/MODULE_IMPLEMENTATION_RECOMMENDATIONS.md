@@ -85,7 +85,7 @@ Using 3x speed multiplier:
 - Current profile handling (uniform, power law, custom)
 
 **Implementation Advantages**:
-- ✅ Complete skill document available (`.claude/skills/viv-analysis/`)
+- ✅ Complete skill document available (workspace-hub `.agents/skills/engineering/marine-offshore/viv-analysis/`)
 - ✅ Clear standards (DNV-RP-F105, API RP 2RD)
 - ✅ Well-defined physics (Strouhal number, natural frequencies)
 - ✅ No external dependencies (pure Python calculations)

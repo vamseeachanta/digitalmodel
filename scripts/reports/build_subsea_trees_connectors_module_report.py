@@ -17,13 +17,17 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "a4f93b328177edb8219ece82b12880f1c36064d4"
+REVIEWED_REVISION = "5ca2ebb6579a919be2659eb07f37436184877f4a"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
 BRAND = "docs/api/_assets/brand.css"
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
-            "Compare bending stress and port flow with supplied limits and identify the missing design evidence."}]
+            "Compare bending stress and port flow with supplied limits and identify the missing design evidence."},
+           {"revision": "B", "date": "2026-12-26", "change":
+            "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them."},
+           {"revision": "C", "date": "2026-12-26", "change":
+            "Rebinds the reviewed source revision to main commit 5ca2ebb6 (the merge of #8135), which holds the bound package bytes. The earlier revision 88bea35d is not a commit of main (#8557). No reported value changes."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -88,10 +92,10 @@ def inventory():
          "Separate production/annulus rates (m³/s), capacities, upstream pressure and supplied loss (Pa)",
          "Unclipped separate rates (m³/s), downstream pressure (Pa), within_capacity flag",
          "EXECUTED. Annulus capacity is absent only for zero annulus flow. Loss is supplied, not predicted."),
-        ("trees/pressure_control.py", "liquid_critical_drop; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
-         "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors",
-         "Critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
-         "INSPECTED ONLY. The liquid screen assumes no attached fittings. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution."),
+        ("trees/pressure_control.py", "liquid_critical_drop; liquid_critical_drop_with_fittings; liquid_critical_pressure_ratio; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
+         "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors, FLP, Fp, vapour and critical pressure",
+         "FF, critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
+         "INSPECTED ONLY. Attached fittings enter only as supplied FLP and Fp. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution."),
         ("trees/tree_catalog.py", "TreeEntry; TreeCatalog; TreeCatalog.get; TreeCatalog.select",
          "Caller HTTPS source, key, topology/orientation, bores/envelope (m), rating (Pa), range (°C), masses (kg), valve count",
          "Immutable records retrieved by key or filtered by orientation, bore and pressure",

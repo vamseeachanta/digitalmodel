@@ -5,15 +5,20 @@ revision in ``docs/domains/orcaflex/wind/fowt-oc4/basis.yml``). It is not
 vendored: the caller passes the ``.fst`` of a downloaded case. The decay case
 is written into the same folder, so the case's relative paths (for example
 ``../5MW_Baseline``) still resolve. The new ``.fst`` and copies of its
-ElastoDyn, HydroDyn and (OpenFAST 3.5 and later) SeaState files are named
+ElastoDyn, HydroDyn and (OpenFAST 4.0 and later) SeaState files are named
 ``<fst stem>_decay_<dof>``. The originals are not changed.
 
 Changes made for a free decay in still water and no wind:
-- ``.fst``: ``TMax``; ``CompInflow``, ``CompAero`` and ``CompServo`` set to 0.
+- ``.fst``: ``TMax``; ``CompInflow``, ``CompAero`` and ``CompServo`` set to 0;
+  ``OutFileFmt`` set to 1 (text ``.out``, the file ``run_openfast`` reads; the
+  r-test OC4 cases write binary ``.outb`` only).
 - ElastoDyn: the initial platform displacement of the chosen DOF (m for
-  surge, sway and heave; deg for roll, pitch and yaw); ``RotSpeed`` set to 0.
+  surge, sway and heave; deg for roll, pitch and yaw); ``RotSpeed`` set to 0;
+  ``GenDOF`` and ``YawDOF`` set to False. Without ServoDyn there is no
+  generator torque, brake or nacelle-yaw spring, so these DOFs would be free;
+  locked, the rotor stays parked and the nacelle stays aligned.
 - ``WaveMod`` set to 0 (still water) in the SeaState file when the ``.fst``
-  sets ``CompSeaSt`` non-zero, else in HydroDyn (OpenFAST before 3.5).
+  sets ``CompSeaSt`` non-zero, else in HydroDyn (OpenFAST before 4.0).
 - HydroDyn: ``PotFile`` set to the given WAMIT root (for example from
   ``wamit_files.write_wamit``) when one is passed.
 
@@ -66,15 +71,20 @@ def write_decay_case(
 
     Accepted inputs: ``dof`` one of ``DECAY_DOFS``; ``offset`` a finite,
     non-zero real (m or deg); ``tmax_s`` a finite positive real (s);
-    ``wamit_root`` a path without suffix (written as an absolute path), or
-    None to keep the case's PotFile. The ElastoDyn, HydroDyn and SeaState
+    ``wamit_root`` a path without suffix (written as an absolute path; a
+    relative one is taken from the working directory), or None to keep the
+    case's PotFile.  A root with an empty final name (``""``, ``"."``) or
+    one that names an existing directory is refused: it would write a
+    folder, not a WAMIT root, as PotFile. The ElastoDyn, HydroDyn and SeaState
     files named by the ``.fst`` must sit in its folder.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
-        TypeError: ``offset`` or ``tmax_s`` is not a real scalar.
+        TypeError: ``offset`` or ``tmax_s`` is not a real scalar, or
+            ``wamit_root`` is not a str or path.
         ValueError: unknown ``dof``, zero or non-finite ``offset``, bad
-            ``tmax_s``, a key missing or repeated in an input file, or a
+            ``tmax_s``, a ``wamit_root`` that is empty, ``"."`` or an
+            existing directory, a key missing or repeated in an input file, or a
             named file outside the ``.fst`` folder.
     """
     if not isinstance(dof, str) or dof not in DECAY_DOFS:
@@ -83,6 +93,13 @@ def write_decay_case(
     if offset == 0.0:
         raise ValueError("offset must be non-zero for a free decay")
     tmax_s = positive("tmax_s", tmax_s)
+    potfile = None
+    if wamit_root is not None:
+        root = Path(wamit_root)  # TypeError for a number or None-like value
+        if not root.name or root.is_dir():
+            raise ValueError(
+                f"wamit_root must name a WAMIT root (no suffix), not a folder; got {wamit_root!r}")
+        potfile = f'"{root.resolve().as_posix()}"'
     fst = Path(fst_path)
     if not fst.is_file():
         raise FileNotFoundError(f"OpenFAST input file {fst} does not exist")
@@ -107,11 +124,12 @@ def write_decay_case(
         value = repr(offset) if name == DECAY_DOFS[dof] else "0"
         texts["EDFile"] = set_value(texts["EDFile"], name, value)
     texts["EDFile"] = set_value(texts["EDFile"], "RotSpeed", "0")
+    for name in ("GenDOF", "YawDOF"):
+        texts["EDFile"] = set_value(texts["EDFile"], name, "False")
     sea = "SeaStFile" if "SeaStFile" in texts else "HydroFile"
     texts[sea] = set_value(texts[sea], "WaveMod", "0")
-    if wamit_root is not None:
-        texts["HydroFile"] = set_value(
-            texts["HydroFile"], "PotFile", f'"{Path(wamit_root).resolve().as_posix()}"')
+    if potfile is not None:
+        texts["HydroFile"] = set_value(texts["HydroFile"], "PotFile", potfile)
 
     suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
     for key, text in texts.items():
@@ -119,6 +137,7 @@ def write_decay_case(
         (folder / name).write_text(text, encoding="utf-8")
         fst_text = set_value(fst_text, key, f'"{name}"')
     fst_text = set_value(fst_text, "TMax", repr(tmax_s))
+    fst_text = set_value(fst_text, "OutFileFmt", "1")
     for key in ("CompInflow", "CompAero", "CompServo"):
         fst_text = set_value(fst_text, key, "0")
     out = folder / f"{stem}.fst"

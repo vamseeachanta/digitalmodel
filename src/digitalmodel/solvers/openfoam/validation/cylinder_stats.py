@@ -2,8 +2,8 @@
 
 The method is that of the VS-01 run record
 (docs/domains/cfd/runs/vs-01-cylinder-re100/reduce.py). A cycle runs between
-upward zero crossings of the lift coefficient. Only the last ``n_cycles``
-whole cycles count, so the impulsive start and the growth of shedding stay
+upward zero crossings of the lift coefficient; a zero that returns below
+zero is a touch, not a crossing. Only the last ``n_cycles`` whole cycles count, so the impulsive start and the growth of shedding stay
 out of the mean. The frequency is one over the mean period. The window is
 settled when its two halves differ in mean Cd and lift amplitude by less
 than ``settled_limit`` (relative).
@@ -34,7 +34,17 @@ class SettledCycles:
 
 
 def _up_crossings(t: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Times where ``y`` goes from below zero to zero or above.
+
+    A run of exact zeros counts only when the next nonzero sample is
+    positive, so (-, 0, -) is a touch, not a crossing. Zeros that run to the
+    end of the record count: the record ends on the crossing.
+    """
     i = np.nonzero((y[:-1] < 0) & (y[1:] >= 0))[0]
+    nz = np.flatnonzero(y)
+    k = np.searchsorted(nz, i + 1)  # first nonzero sample at or after i + 1
+    after = y[nz[np.minimum(k, nz.size - 1)]]
+    i = i[~((y[i + 1] == 0) & (k < nz.size) & (after < 0))]
     return t[i] - y[i] * (t[i + 1] - t[i]) / (y[i + 1] - y[i])
 
 

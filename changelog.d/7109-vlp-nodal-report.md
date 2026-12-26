@@ -1,0 +1,1 @@
+- `production_engineering`: module report revision C adds the outflow traverse and the nodal operating point worked by hand. A zero rate now returns the static column instead of raising ZeroDivisionError (F10). A well that cannot flow now raises a ValueError naming the missing IPR/VLP intersection (F11). The agent-pack locators follow the change (#7109).
