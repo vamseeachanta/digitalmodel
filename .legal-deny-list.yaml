@@ -467,6 +467,12 @@ exclusions:
       - 687d005cd44a5f96f9ab53e3199d43b7aa620a4043cc32da0a6d24a778732e14
       - 2ba8fb7040871d01732749c4b08f276efef4656a2d290f4ec306c0ffb9d4ec63
       - 51207fbc83b787e37d4fdcd093780f06a1cdadd767e252de6e6669c7b0760738
+  - path: data/drilling_rigs/udw_rig_riser_systems.yml
+    reason: The riser and tensioner rows of the same public rig fleet catalog cite the same contractor specification sheets.
+    token_sha256: befb056d46346478e6bcd5d23039b6ca966b8fca708e8ff4cdf3155f6d907be5
+    line_sha256:
+      - 6173a3fbcf022a059597379ed4b60e4279c5be3e8a274c212674f37223f22bde
+      - afc58beedfcc9f46e2db44af447bca5001e7cd0d3a5e44185c8939dec11021e3
   - path: docs/reports/2026-08-19-calc-AE-CFD-1173-kcs-hull-resistance.html
     reason: The encoded bytes of an embedded figure coincidentally match a name hash.
     token_sha256: 1c1ada22d6f7cf2b2fc965ae97abcbeddf5c52e05f8932888e9692ca6f2115e1
