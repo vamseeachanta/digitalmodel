@@ -136,3 +136,13 @@ def test_gaps_are_named():
     _, spec = _spec()
     gaps = " ".join(span_cases.predicted_statics(spec)["gaps"])
     assert "Poisson" in gaps and "small-slope" in gaps
+
+
+@pytest.mark.parametrize("offset, contact", [(-1e-10, True), (0, True), (1e-10, False)])
+def test_first_seabed_contact(offset, contact):
+    # 40 m span, gap equal to the vertical deflection at first contact.
+    _, spec = _spec(gap=0.2863029146279164 + offset)
+    result = span_cases.predicted_statics(spec)
+    if offset == 0:
+        assert result["seabed_clearance_m"] == 0
+    assert result["touches_seabed"] is contact
