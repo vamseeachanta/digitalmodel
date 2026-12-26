@@ -8,5 +8,10 @@
     "change": "F1 fixed: expected_events refuses a non-finite, boolean, non-numeric or out-of-range access multiplier and a type key that names no intervention type, with tests that fail on revision A. Section 8 records the three refusals; valid-input values are unchanged. The reviewed source revision stays at revision A's commit until this fix is on main.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "F2 and F3 fixed. The queue rejects invalid inputs and preserves small overloads. Separate dry-tree and subsea pools give the mobilisation difference in H4. The reviewed baseline is the revision B merge (#8524). The manifest hashes identify the updated sources pending a new main revision.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
