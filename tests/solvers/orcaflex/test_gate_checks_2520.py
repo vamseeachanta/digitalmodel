@@ -79,6 +79,17 @@ def test_one_non_passing_check_refuses_the_gate(tmp_path, gate, status):
 
 
 @pytest.mark.parametrize("gate", ("G2", "G5"))
+@pytest.mark.parametrize("status", (np.array(["PASS"]), np.array(["PASS", "FAIL"])))
+@pytest.mark.parametrize("level", ("gate", "check"))
+def test_array_status_is_refused_before_signature_checks(tmp_path, gate, status, level):
+    record = {"status": "PASS", "checks": [dict(GOOD)]}
+    target = record if level == "gate" else record["checks"][0]
+    target["status"] = status
+    with pytest.raises(AdmissionRefused, match="B3"):
+        admit(tmp_path, gate, record)
+
+
+@pytest.mark.parametrize("gate", ("G2", "G5"))
 def test_explained_not_applicable_needs_no_check_register(tmp_path, gate):
     record = {"status": "NOT_APPLICABLE", "reason": "No issued report"}
     assert admit(tmp_path, gate, record) == [CASE]

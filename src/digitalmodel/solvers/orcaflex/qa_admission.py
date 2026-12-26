@@ -98,13 +98,12 @@ class AdmissionContext:
             raise AdmissionRefused("B3", "required gate records are missing")
         for name in REQUIRED_GATES:
             gate = gates.get(name)
-            if not isinstance(gate, Mapping) or not (
-                gate.get("status") == "PASS" or (
-                    gate.get("status") == "NOT_APPLICABLE" and _text(gate.get("reason"))
-                )
+            status = gate.get("status") if isinstance(gate, Mapping) else None
+            if not isinstance(status, str) or not (
+                status == "PASS" or (status == "NOT_APPLICABLE" and _text(gate.get("reason")))
             ):
                 raise AdmissionRefused("B3", f"{name} is unqualified or unexplained")
-            if name in CHECKED_GATES and gate.get("status") == "PASS" and not _checks(gate):
+            if name in CHECKED_GATES and status == "PASS" and not _checks(gate):
                 raise AdmissionRefused(
                     "B3", f"{name} PASS lacks its own checks, each with criterion, "
                           "disposition and PASS status")
@@ -185,7 +184,8 @@ def _checks(gate: Mapping[str, Any]) -> bool:
     """True for a nonempty list of PASS checks, each with criterion and disposition text."""
     checks = gate.get("checks")
     return isinstance(checks, list) and bool(checks) and all(
-        isinstance(item, Mapping) and item.get("status") == "PASS"
+        isinstance(item, Mapping)
+        and isinstance(item.get("status"), str) and item["status"] == "PASS"
         and _text(item.get("criterion")) and _text(item.get("disposition"))
         for item in checks
     )
