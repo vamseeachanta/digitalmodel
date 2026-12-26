@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from digitalmodel.engine import engine
 from digitalmodel.parametric import query
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,8 +27,10 @@ def _example(tmp_path: Path) -> dict:
 
 
 def _run(cfg: dict, tmp_path: Path) -> dict:
-    return engine(cfg=copy.deepcopy(cfg), embed=True, root_folder=str(tmp_path),
-                  log_to_file=False)
+    # The engine hands the config to ``query.router`` unchanged. Calling the
+    # router directly keeps this package's CI job (PyPI assetutilities,
+    # without ``configure_embed``) able to run these tests.
+    return query.router(copy.deepcopy(cfg))
 
 
 def test_example_still_runs(tmp_path):
