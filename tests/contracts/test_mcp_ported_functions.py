@@ -403,6 +403,20 @@ def _generator_sizing_screen(fn):
     return result
 
 
+def _spudcan_punch_through(fn):
+    # Issue #7321 tool example: Hossain et al. (2019) Site 3, 35,600 kN preload.
+    result = fn(
+        diameter_m=12.1, area_m2=114.7, sand_thickness_m=4.9, interface_su_kpa=22.13,
+        clay_gradient_kpa_m=0.93, sand_submerged_weight_kn_m3=9.4, clay_submerged_weight_kn_m3=7.3,
+        relative_density=0.637, preload_kn=35600.0,
+    )
+    peak, interface = result["peak_load_kn"], result["interface_load_kn"]
+    assert math.isclose(result["post_peak_drop_kn"], peak - interface, rel_tol=REL_TOL)
+    assert math.isclose(result["preload_utilisation_of_peak"], 35600.0 / peak, rel_tol=REL_TOL)
+    assert (result["preload_reaches_peak"], result["punch_through_flag"]) == (False, False)
+    return result
+
+
 # Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
 _SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
 

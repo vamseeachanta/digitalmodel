@@ -360,6 +360,14 @@ functions:
     expected: 2048.364153627311
     source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
 
+  - path: digitalmodel.geotechnical.spudcan_tool.spudcan_punch_through
+    tool: spudcan_punch_through
+    tool_file: mcp-server/tools/spudcan-punch-through.js
+    parameters: [diameter_m, area_m2, sand_thickness_m, interface_su_kpa, clay_gradient_kpa_m, sand_submerged_weight_kn_m3, clay_submerged_weight_kn_m3, relative_density, preload_kn, critical_state_friction_deg, log_crushing_strength_kpa, base_cone_angle_deg, depths_m, investigated_depth_m]
+    output: peak_load_kn
+    expected: 46460.502562083355
+    source: website parity, spudcan_punch_through "Hossain et al. (2019) Site 3 as catalogued by digitalmodel, 35,600 kN preload (the tool example)" (aceengineer-website tests/parity/mcp-parity/spudcan_punch_through.json first case, digitalmodel 14f57dc3; main 8fabc19c gives the same value); Hu et al. (2015) sand-over-clay peak at 0.588 m, the engine's value, not a hand value; the call also checks by hand that the post-peak drop is peak - interface = 46460.503 - 41651.824 = 4808.678 kN, that the preload utilisation is 35600 / 46460.503 = 0.76624, and that the punch-through flag is not raised because the preload does not reach the peak (field-case inputs from data/spudcan_penetration; digitalmodel#7321)
+
   - path: digitalmodel.geotechnical.seabed_nonlinear_soil.bearing_factor
     tool: seabed_penetration_resistance
     tool_file: mcp-server/tools/seabed-penetration-resistance.js
