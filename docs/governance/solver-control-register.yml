@@ -1,7 +1,7 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
 issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096; run_owned: slice 4 of #2096'
-assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +7 by #8432 and repinned against 7bc95a76 (cited text unchanged)
+assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +29 by #8432 and #8516 and repinned against ea7bb921 (cited text unchanged); lines main moved outside these rows, repinned against ea7bb921 with cited text unchanged: hydrodynamics/diffraction/orcawave_runner.py +9 on the call and its C1, C2 and C3 evidence and +7 on C4 (#8484), solvers/calculix/result_parser.py +2 (#8518), and ansys/runner.py +6 and +77 in the mapdl_queue.py C3 evidence; solvers/calculix/elbow_deck.py C4 evidence repinned 187 to 213 against ea7bb921, the reworded refusal of missing or unmatched GAUGE U and ENDRING RF tables after #7219
 scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
@@ -216,9 +216,9 @@ rows:
   - file: src/digitalmodel/ansys/mapdl_queue.py
     line: 224
   - file: src/digitalmodel/ansys/runner.py
-    line: 56
+    line: 62
   - file: src/digitalmodel/ansys/runner.py
-    line: 516
+    line: 593
   C4: present
   C4_note: 'one exact lmstat summary line or None; the comment marks the layout as assumed, not vendor-confirmed'
   C4_evidence: [{file: src/digitalmodel/ansys/mapdl_queue.py, line: 65}]
@@ -315,23 +315,23 @@ rows:
   C3: not-assessed
   C4: present
   C4_note: 'the GAUGE table reader refuses missing, unmatched or wrongly sized U and RF tables'
-  C4_evidence: [{file: src/digitalmodel/solvers/calculix/elbow_deck.py, line: 187}]
+  C4_evidence: [{file: src/digitalmodel/solvers/calculix/elbow_deck.py, line: 213}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/fem_chain.py
   calls:
-  - 252
+  - 274
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/calculix/fem_chain.py
-    line: 257
+    line: 279
   C3: not-assessed
   C4: present
   C4_note: 'FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; each DAT total force header needs one following line of three finite reals or is refused'
-  C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 381}]
+  C4_evidence: [{file: src/digitalmodel/solvers/calculix/result_parser.py, line: 383}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/nozzle.py
@@ -731,26 +731,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1129
+  - 1138
   C1: absent
   C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1126
+    line: 1135
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1134
+    line: 1143
   C3: absent
   C3_note: 'no licence check, classification or recovery found around the launch'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1129
+    line: 1138
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 836}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 843}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py

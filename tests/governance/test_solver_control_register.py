@@ -19,6 +19,8 @@ import numpy as np
 import pytest
 import yaml
 
+from digitalmodel.common.validate import positive
+
 ROOT = Path(__file__).resolve().parents[2]
 REGISTER = ROOT / "docs" / "governance" / "solver-control-register.yml"
 SCOPE = ("src/digitalmodel/ansys", "src/digitalmodel/solvers", "src/digitalmodel/hydrodynamics")
@@ -88,8 +90,22 @@ def rows(register):
 
 
 def _line_exists(file: str, line: int) -> bool:
+    """True when ``line`` names a non-blank line of ``file``.
+
+    Accepted domain: ``line`` is a positive whole number held as a Python or
+    NumPy integer (validate.positive refuses booleans, NaN, None, complex and
+    timedelta values; a float such as 2.0 is refused here). A blank line cannot
+    be evidence, so a line that main moved onto a blank one is caught instead
+    of passing as "inside the file".
+    """
+    positive("line", line)
+    if not isinstance(line, (int, np.integer)):
+        raise TypeError(f"line must be a whole number, got {line!r}")
     path = ROOT / file
-    return path.is_file() and 1 <= line <= len(path.read_text(encoding="utf-8").splitlines())
+    if not path.is_file():
+        return False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return int(line) <= len(lines) and bool(lines[int(line) - 1].strip())
 
 
 def test_header_records_scope_and_search(register):
@@ -343,3 +359,27 @@ def test_generic_c5_note_only_for_modules_naming_no_committed_path(rows):
     assert generic, "no row uses the generic C5 note"
     for module in generic:
         assert not COMMITTED.search((ROOT / module).read_text(encoding="utf-8")), module
+
+
+_REGISTER_FILE = "docs/governance/solver-control-register.yml"
+
+
+def test_line_exists_refuses_a_blank_line(tmp_path):
+    cited = tmp_path / "cited.py"
+    cited.write_text("x = 1\n\n    \ny = 2", encoding="utf-8")
+    # ROOT / an absolute path is that path, so the helper reads the temp file.
+    assert _line_exists(str(cited), 1)
+    assert _line_exists(str(cited), np.int32(4))
+    assert not _line_exists(str(cited), 2)
+    assert not _line_exists(str(cited), 3)
+    assert not _line_exists(str(cited), 5)
+    assert not _line_exists(str(tmp_path / "missing.py"), 1)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [0, -1, True, np.bool_(True), float("nan"), None, 2.0, 1 + 0j, np.timedelta64(3, "D"), "3"],
+)
+def test_line_exists_refuses_a_line_outside_its_domain(line):
+    with pytest.raises((TypeError, ValueError)):
+        _line_exists(_REGISTER_FILE, line)
