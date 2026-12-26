@@ -312,6 +312,26 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
+def _nonstructural_seismic_force(fn):
+    # Tool example: 100 kN flexible component at mid-height, ap 2.5, Rp 6, Ip 1.5, SDS 1.0 g.
+    return fn(100.0, 1.0, 2.5, 6.0, 1.5, 5.0, 10.0)
+
+
+def _equipment_pad_bearing_check(fn):
+    # Tool example: 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC class 4 sand; the bearing entry is pinned.
+    return fn(
+        200.0,
+        (4.0, 3.0),
+        soil_class=4,
+        lateral_force_kn=40.0,
+        lateral_load="seismic",
+        sds=1.0,
+        force_height_m=1.5,
+        pad_weight_kn=72.0,
+        anchor_spacing_m=2.0,
+    )["bearing"]
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
