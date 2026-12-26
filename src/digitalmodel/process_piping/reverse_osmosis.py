@@ -24,6 +24,9 @@ in degC. Every input is required; no fluid or membrane default is applied.
 * A margin within floating-point roundoff of zero (relative 1e-12 of the
   largest term) is reported as exactly 0.0, so it is neither feasible nor used
   as a divisor for specific flux.
+* An input or result that overflows a float (an integer such as 10**400, an
+  infinite osmotic pressure or flux) raises ValueError; it is never returned
+  as inf or as a zero margin.
 
 Not covered: concentration polarisation, temperature correction of
 permeability, scaling limits and multi-stage arrays.
@@ -31,7 +34,7 @@ permeability, scaling limits and multi-stage arrays.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from math import fsum, isfinite
 from numbers import Real
 
@@ -63,7 +66,10 @@ def _real(name: str, value) -> float:
     """Return a finite float; NumPy numbers pass, bool, text and None do not."""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    x = float(value)
+    try:
+        x = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} is too large for a float") from None
     if not isfinite(x):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return x
@@ -92,7 +98,11 @@ def osmotic_pressure_pa(concentration_mol_m3: float, van_t_hoff_factor: float, t
     t_k = _real("temperature_c", temperature_c) + ZERO_CELSIUS_K
     if t_k <= 0:
         raise ValueError(f"temperature_c must be above absolute zero, got {temperature_c!r}")
-    return _positive("van_t_hoff_factor", van_t_hoff_factor) * c * GAS_CONSTANT_J_MOLK * t_k
+    pi = _positive("van_t_hoff_factor", van_t_hoff_factor) * c * GAS_CONSTANT_J_MOLK * t_k
+    if not isfinite(pi):
+        raise ValueError("osmotic pressure overflowed a float; check concentration, "
+                         "van 't Hoff factor and temperature")
+    return pi
 
 
 def ro_stage(
@@ -140,7 +150,7 @@ def ro_stage(
     ndp = _margin(pf, -dp / 2.0, -pp, -dpi_mid)
     exit_dp = _margin(pf, -dp, -pp, -dpi_exit)
     flux = qp * 1000.0 / area
-    return ROStage(
+    stage = ROStage(
         recovery=r,
         concentrate_flow_m3_h=qf - qp,
         permeate_concentration_mol_m3=cp,
@@ -155,3 +165,8 @@ def ro_stage(
         specific_flux_lmh_bar=flux / ndp if ndp > 0 else None,
         feasible=exit_dp > 0,
     )
+    for field in fields(ROStage):
+        value = getattr(stage, field.name)
+        if isinstance(value, float) and not isfinite(value):
+            raise ValueError(f"{field.name} overflowed a float ({value!r})")
+    return stage

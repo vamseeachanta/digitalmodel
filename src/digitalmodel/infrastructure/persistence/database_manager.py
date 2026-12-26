@@ -2,6 +2,7 @@
 # Implements retry logic, HA failover, metrics tracking, and backward compatibility
 
 import logging
+import math
 import os
 import time
 import warnings
@@ -13,8 +14,8 @@ from sqlalchemy import create_engine, exc
 from sqlalchemy.engine import URL, Engine
 from sqlalchemy.pool import QueuePool
 
-from digitalmodel.common.validate import in_range
-from digitalmodel.infrastructure.utils.odbc import odbc_connection_string
+from digitalmodel.common.validate import in_range, positive
+from digitalmodel.infrastructure.utils.odbc import mssql_odbc_url
 
 logger = logging.getLogger(__name__)
 
@@ -245,15 +246,14 @@ class DatabaseManager:
             # Add MultiSubnetFailover for HA
             if config.get('highAvailability', True):
                 attributes.append(("MultiSubnetFailover", "Yes"))
-            conn_str = odbc_connection_string(attributes)
-
-            return f"mssql+pyodbc:///?odbc_connect={quote_plus(conn_str)}"
+            # SECURITY (#620, after-merge read of #7139): built through
+            # URL.create so SQLAlchemy's second decode cannot undo the quoting.
+            return mssql_odbc_url(attributes)
         else:
             # Windows authentication
-            conn_str = odbc_connection_string([
+            return mssql_odbc_url([
                 ("Driver", "SQL Server"), ("Server", server),
                 ("Database", database), ("Trusted_Connection", "yes")])
-            return f"mssql+pyodbc:///?odbc_connect={quote_plus(conn_str)}"
 
     def _build_mongodb_string(self, config: Dict[str, Any]) -> str:
         """Build a MongoDB connection string.
@@ -585,6 +585,10 @@ class DatabaseManager:
                 - password: Password
                 - port: Port number
                 - connection_string: Optional connection string
+                - pool_size: Optional pool size, a positive whole number
+                  (int, NumPy integer or whole float); absent takes the
+                  db_type default. None, booleans, text, NaN and
+                  fractions raise TypeError or ValueError.
 
         Returns:
             DatabaseManager instance
@@ -606,10 +610,18 @@ class DatabaseManager:
 
         connection_string = db_properties.get('connection_string')
 
+        pool_size = None
+        if 'pool_size' in db_properties:
+            size = positive('pool_size', db_properties['pool_size'])
+            if not math.isclose(size, round(size), rel_tol=1e-9):
+                raise ValueError(f"pool_size must be a whole number, got {size!r}")
+            pool_size = int(round(size))
+
         return cls(
             db_type=db_type,
             config=config,
-            connection_string=connection_string
+            connection_string=connection_string,
+            pool_size=pool_size
         )
 
 

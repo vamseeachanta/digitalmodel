@@ -1,0 +1,1 @@
+- Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the environmental load-case register row (9 to 12 rule rows, register revision 20); an unresolved citation_id in either table stops generation.

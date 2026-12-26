@@ -3,7 +3,7 @@
 [index.html](index.html) inventories the load-scaling, conversion, counting and damage API of
 `src/digitalmodel/structural/fatigue_apps`, works one synthetic chain from
 reference tensions to Miner damage against hand calculations and records
-review finding F1 (corrected) and open findings F2 and F3. All inputs are
+review findings F1 and F3 (corrected) and open finding F2. All inputs are
 synthetic; physical validation is `NOT_EVALUATED`.
 
 ## Rebuild

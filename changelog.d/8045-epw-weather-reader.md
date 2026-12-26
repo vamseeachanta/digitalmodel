@@ -1,0 +1,1 @@
+- EPW weather reader with the ASHRAE (2017) ch. 1 wet bulb at station pressure, and a one-day public TMY3 sample, feeding the cooling plant annual energy screen (part of #8045).

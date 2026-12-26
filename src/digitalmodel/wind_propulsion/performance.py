@@ -41,6 +41,7 @@ from digitalmodel.wind_propulsion.aero import (
     Rig,
     fold_angle,
     sail_forces_true_wind,
+    side_sign,
 )
 from digitalmodel.wind_propulsion.sources import Source
 
@@ -49,6 +50,15 @@ KNOT_MPS = 1852.0 / 3600.0
 KNOT_MPS_CIRC896 = 0.5144
 #: Default eta_D, MEPC.1/Circ.896 para 2.3.1.4.
 ETA_D_CIRC896 = 0.7
+
+
+def _finite(name: str, value: float, minimum: float | None = 0.0) -> float:
+    """Return ``value`` as float; refuse NaN, infinity and values below ``minimum``."""
+    x = float(value)
+    if not math.isfinite(x) or (minimum is not None and x < minimum):
+        bound = "" if minimum is None else f" and >= {minimum:g}"
+        raise ValueError(f"{name} must be finite{bound}, got {value!r}")
+    return x
 
 
 @dataclass(frozen=True)
@@ -60,6 +70,9 @@ class HullResistance:
     source: Source
 
     def __post_init__(self) -> None:
+        for i, (v, r) in enumerate(zip(self.speed_mps, self.resistance_kn)):
+            _finite(f"speed_mps[{i}]", v)
+            _finite(f"resistance_kn[{i}]", r)
         if len(self.speed_mps) < 2 or any(b <= a for a, b in zip(self.speed_mps, self.speed_mps[1:])):
             raise ValueError("speed_mps needs at least 2 strictly increasing points")
         if len(self.resistance_kn) != len(self.speed_mps):
@@ -144,6 +157,8 @@ class WindBin:
     probability: float
 
     def __post_init__(self) -> None:
+        _finite("tws10_mps", self.tws10_mps)
+        _finite("twa_deg", self.twa_deg, minimum=None)
         if self.tws10_mps < 0.0 or not 0.0 <= self.probability <= 1.0:
             raise ValueError("tws10_mps must be >= 0 and probability in [0, 1]")
 
@@ -219,6 +234,10 @@ def route_saving(
         bins.append(BinSaving(b.tws10_mps, b.twa_deg, b.probability, t_kn,
                               f.side_force_n / 1000.0, f.heel_moment_nm / 1000.0, drive_kw, saving))
     fuel = None
+    if hours is not None:
+        _finite("hours", hours)
+    if sfoc_g_per_kwh is not None:
+        _finite("sfoc_g_per_kwh", sfoc_g_per_kwh)
     if hours is not None and sfoc_g_per_kwh is not None:
         fuel = expected * hours * sfoc_g_per_kwh / 1e6
     return RouteSaving(ship_speed_mps, p_req, expected, expected / p_req if p_req else 0.0,
@@ -241,7 +260,9 @@ def load_circ896_wind_matrix() -> list[WindMatrixCell]:
     Speed bins are 1 m/s wide; the bin centre is used (para 2.4.3.1.2).
     The open top bin (>= 25 m/s) is given centre 25.5 m/s (to verify: the
     circular states the rule only for closed bins; every printed entry of
-    that row is 0.0000).
+    that row is 0.0000, so the choice changes no matrix result). See
+    ``REFERENCES["open_top_bin_centre_25p5"]``; the CSV is re-read against
+    the circular in ``data/circ896_matrix_reread.json``.
     """
     text = resources.files("digitalmodel.wind_propulsion").joinpath(
         "data/imo_circ896_global_wind_matrix.csv").read_text(encoding="utf-8")
@@ -308,6 +329,10 @@ def available_effective_power(
     """
     if not cells:
         raise ValueError("cells must be non-empty")
+    if _finite("v_ref_kn", v_ref_kn) <= 0.0:
+        raise ValueError(f"v_ref_kn must be > 0, got {v_ref_kn!r}")
+    if not 0.0 < _finite("eta_d", eta_d) <= 1.0:
+        raise ValueError(f"eta_d must be in (0, 1], got {eta_d!r}")
     ordered = sorted(cells, key=lambda c: c.force_kn, reverse=True)
     cum = 0.0
     q = 0
@@ -361,7 +386,9 @@ def unit_coefficient_table(
 
     For any rig: ``X/A = CL * thrust_per_cl + CD * thrust_per_cd`` and
     ``Y/A = CL * side_per_cl + CD * side_per_cd`` [N/m^2]. No coefficient
-    is built in, so the table holds for every polar.
+    is built in, so the table holds for every polar. ``awa_deg`` is folded
+    to [0, 180]; the side columns carry ``side_sign`` of the input angle,
+    as ``sail_forces`` does.
     """
     if not math.isfinite(rho) or rho <= 0:
         raise ValueError(f"rho must be finite and > 0, got {rho}")
@@ -374,14 +401,15 @@ def unit_coefficient_table(
         q = 0.5 * rho * s * s
         for a in awa_deg:
             r = math.radians(fold_angle(a))
+            sign = side_sign(a)
             rows.append({
                 "aws_mps": float(s),
                 "awa_deg": float(fold_angle(a)),
                 "q_pa": q,
                 "thrust_per_cl_n_m2": q * math.sin(r),
                 "thrust_per_cd_n_m2": -q * math.cos(r),
-                "side_per_cl_n_m2": q * math.cos(r),
-                "side_per_cd_n_m2": q * math.sin(r),
+                "side_per_cl_n_m2": sign * q * math.cos(r),
+                "side_per_cd_n_m2": sign * q * math.sin(r),
             })
     return rows
 
