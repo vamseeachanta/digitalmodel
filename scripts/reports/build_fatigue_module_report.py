@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="d967a4c5da20a163a94898486d9d4d32fed41d19",
+    reviewed_revision="56b78f47192aea9e9fd9ab80c878eb1c2e19d46c",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -46,7 +46,12 @@ SPEC = kit.ReportSpec(
               "Reviewed source revision moved to d967a4c (#6855), the merge commit on "
               "main; revision C named 616f15e, a branch commit the squash merge left "
               "out of main (#7529). Both commits hold the same bound source bytes. "
-              "No result changed."}],
+              "No result changed."},
+             {"revision": "E", "date": "2026-12-25", "change":
+              "PowerLawSNCurve and BilinearSNCurve get_allowable_cycles refuse a NaN, "
+              "infinite, negative or non-numeric stress range (#6564 item 5); a NaN "
+              "range gave infinite life or 0 cycles before. Reviewed source revision "
+              "moved to the fix commit 56b78f4. No result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

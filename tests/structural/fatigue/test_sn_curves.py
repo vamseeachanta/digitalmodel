@@ -861,10 +861,10 @@ class TestMathematicalProperties:
         ratio_m5 = curve_m5.get_allowable_cycles(100.0) / curve_m5.get_allowable_cycles(200.0)
         assert ratio_m5 > ratio_m3  # steeper slope = bigger ratio
 
-    def test_negative_stress_treated_as_below_limit(self, power_law_with_limit):
-        """Negative stress range is below fatigue limit (0 < limit), so infinite life."""
-        N = power_law_with_limit.get_allowable_cycles(-10.0)
-        assert N == float("inf")
+    def test_negative_stress_range_is_refused(self, power_law_with_limit):
+        """A stress range is non-negative; -10 MPa is refused, not infinite life (#6564)."""
+        with pytest.raises(ValueError, match="non-negative"):
+            power_law_with_limit.get_allowable_cycles(-10.0)
 
     def test_extremely_small_positive_stress(self, simple_power_law):
         """Very small stress => very high N, capped at cutoff."""
