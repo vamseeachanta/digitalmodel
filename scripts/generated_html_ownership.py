@@ -87,6 +87,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_production_engineering_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_safety_case_module_report.py": (
+        "renders the safety-case ALARP and MAH register analysis under "
+        "docs/reports/modules/safety_case, not docs/api; "
+        "tests/reporting/test_safety_case_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_well_barriers_module_report.py": (
         "renders the well barriers pressure-test and cement-bond analysis under "
         "docs/reports/modules/well_barriers, not docs/api; "
@@ -103,6 +109,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the VIV analysis vortex shedding core analysis under "
         "docs/reports/modules/viv_analysis, not docs/api; "
         "tests/reporting/test_viv_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_current_loads_module_report.py": (
+        "renders the current loads module report under "
+        "docs/reports/modules/current_loads, not docs/api; "
+        "tests/reporting/test_current_loads_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_installation_pamphlet_module_report.py": (
