@@ -15,6 +15,7 @@ Torsional shear, Mt = 3000 kip-in (Eq. 3.2.4-3, -4):
 
 import math
 from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -188,3 +189,59 @@ def test_float_overflow_or_underflow_is_refused(func, fields):
     # zero allowable would divide by zero.  Both are refused.
     with pytest.raises(ValueError):
         func(_section(**fields), 1.0)
+
+
+@pytest.mark.parametrize("func", [beam_shear_uc, torsional_shear_uc])
+def test_missing_section_names_the_input(func):
+    with pytest.raises(ValueError, match="section"):
+        func(None, 1.0)
+
+
+@pytest.mark.parametrize("func", [beam_shear_uc, torsional_shear_uc])
+@pytest.mark.parametrize("tiny", [Decimal("-1e-500"), Fraction(1, 10**500)])
+def test_conversion_must_not_erase_nonzero_inputs(func, tiny):
+    with pytest.raises(ValueError, match="shear_force|torsional_moment"):
+        func(_section(), tiny)
+    with pytest.raises(ValueError, match="effective_length"):
+        func(_section(effective_length=tiny), 1.0)
+
+
+@pytest.mark.parametrize("D,t,Fy,Mt,expected", [
+    # Eq. 3.2.4-3 and -4. Ip = pi (1 - 0.8^4) 1e-300 / 32.
+    # Mt times the radius rounds to zero, masking an overload.
+    (1e-75, 1e-76, 1e-30, 1e-255, 21.56571044605628),
+    # The same product overflows, but UC = 12 / (3047.5 pi x 0.4).
+    (24.0, 1.0, 1e308, 1e308, 0.003133485343893),
+    # Ip = pi (1.8^4 - 0.2^4) 1e308 / 32 fits after scaling.
+    (1.8e77, 8e76, 36.0, 1e232, 0.606535606295333),
+    # D squared overflows, but Ip tends to pi t D^3 / 4.
+    (1e155, 1e-200, 36.0, 1e112, 200 / (14.4 * math.pi)),
+])
+def test_torsion_avoids_intermediate_range_errors(D, t, Fy, Mt, expected):
+    result = torsional_shear_uc(TubularSection(D, t, Fy), Mt)
+    assert result.unity_check == pytest.approx(expected, rel=1e-12)
+    assert result.passes is (expected <= 1.0)
+
+
+@pytest.mark.parametrize("func,D,t,Fy,load", [
+    # A rounds to the smallest float, so halving it gives zero.
+    (beam_shear_uc, 5e-162, 4e-163, 36.0, 1.0),
+    # Eq. 3.2.4-1 and -2 give UC = 43 / (23 pi x 0.4) > 1.
+    # Both stresses round to the smallest float, giving a spurious tie.
+    (beam_shear_uc, 24.0, 1.0, 1e-323, 2.1e-322),
+    (torsional_shear_uc, 1e-80, 1e-81, 36.0, 1e-240),
+    (beam_shear_uc, 1e100, 1.0, 36.0, 1e-250),  # stress underflows
+    (torsional_shear_uc, 24.0, 1.0, 1e308, 1e-100),  # UC underflows
+    (beam_shear_uc, 1.0, 0.1, 36.0, 1e308),  # stress overflows
+    (torsional_shear_uc, 24.0, 1.0, 1e-100, 1e308),  # UC overflows
+])
+def test_unrepresentable_shear_results_are_refused(func, D, t, Fy, load):
+    with pytest.raises(ValueError):
+        func(TubularSection(D, t, Fy), load)
+
+
+def test_shear_result_does_not_convert_boolean_yield_to_an_allowable():
+    from digitalmodel.structural.jacket_topside.member_checks import _shear_result
+
+    with pytest.raises((TypeError, ValueError), match="yield_strength"):
+        _shear_result("beam_shear", 0.1, True, {}, zero_load=False)

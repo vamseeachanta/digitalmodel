@@ -11,14 +11,15 @@ References
 API RP 2A-WSD, 21st Edition: Sec. 3.2.1 (tension), 3.2.2 (compression,
 including local buckling), 3.2.3 (bending), 3.2.4 (beam and torsional
 shear) and 3.3.1 (combined axial
-compression and bending).  Formulas checked against the 2005 printing
-(Errata and Supplement 2), except the body of Eq. 3.2.4-3, which is an
-image in the licensed text and is assumed (see ``torsional_shear_uc``).
+compression and bending).  References use the 2005 printing (Errata and
+Supplement 2) and the December 2000 printing for Eq. 3.2.4-1. The body
+of Eq. 3.2.4-3 is assumed (see ``torsional_shear_uc``).
 See issue #5139 for the defects corrected.
 """
 
 import math
 from dataclasses import dataclass, field
+from sys import float_info
 from typing import Dict, Optional
 
 from digitalmodel.common import validate as _validate
@@ -443,37 +444,51 @@ def bending_uc(
     )
 
 
+def _shear_magnitude(name: str, value: object, *, zero_ok: bool = False) -> float:
+    """Reject loss of significance near zero before comparing demand and capacity."""
+    number = _validate.non_negative(name, value)
+    if number < float_info.min and not (zero_ok and value == 0):
+        raise ValueError(f"{name} is zero or too small for a reliable shear check")
+    return number
+
+
 def _shear_inputs(
     section: TubularSection, name: str, load: object
-) -> tuple[float, float, float, float]:
+) -> tuple[float, float, float]:
     """
-    Validate every section field and the load with ``common.validate``.
+    Validate geometry, stiffness, length and load. Yield is checked at the allowable.
 
-    Returns plain floats ``(load, D, t, Fy)``.  The shear checks compute A
+    Returns plain floats ``(load, D, t)``.  The shear checks compute A
     and Ip from these floats, never from the section properties, which
     evaluate ``D ** 4`` in the caller's dtype: a NumPy int32 D >= 216 in
     overflows there (216^4 > 2^31 - 1) and Decimal fields raise TypeError.
     """
-    D = _validate.positive("outer_diameter", section.outer_diameter)
-    t = _validate.positive("wall_thickness", section.wall_thickness)
-    Fy = _validate.positive("yield_strength", section.yield_strength)
-    _validate.positive("elastic_modulus", section.elastic_modulus)
-    _validate.non_negative("effective_length", section.effective_length)
+    if not isinstance(section, TubularSection):
+        raise ValueError("section must be a TubularSection")
+    D = _shear_magnitude("outer_diameter", section.outer_diameter)
+    t = _shear_magnitude("wall_thickness", section.wall_thickness)
+    _shear_magnitude("elastic_modulus", section.elastic_modulus)
+    _shear_magnitude("effective_length", section.effective_length, zero_ok=True)
     if t >= D / 2.0:
         raise ValueError("wall_thickness must be less than half the outer_diameter")
-    return _validate.non_negative(name, load), D, t, Fy
+    return _shear_magnitude(name, load, zero_ok=True), D, t
 
 
-def _shear_result(check_type: str, applied: float, Fy: float, details: Dict) -> MemberCheckResult:
-    allowable = _validate.positive("allowable shear stress 0.4 Fy", 0.4 * Fy)
-    uc = applied / allowable
+def _shear_result(
+    check_type: str, applied: float, Fy: float, details: Dict, *, zero_load: bool
+) -> MemberCheckResult:
+    applied = _shear_magnitude("applied shear stress", applied, zero_ok=zero_load)
+    Fy = _shear_magnitude("yield_strength", Fy)
+    allowable = _shear_magnitude("allowable shear stress 0.4 Fy", 0.4 * Fy)
+    symbol = "Fv" if check_type == "beam_shear" else "Fvt"
+    uc = _shear_magnitude("shear unity check", applied / allowable, zero_ok=zero_load)
     return MemberCheckResult(
         check_type=check_type,
         applied_stress=applied,
         allowable_stress=allowable,
         unity_check=uc,
         passes=within_limit(uc, 1.0),
-        details={**details, "Fy": Fy},
+        details={**details, "Fy": Fy, symbol: allowable},
     )
 
 
@@ -494,19 +509,23 @@ def beam_shear_uc(section: TubularSection, shear_force: float) -> MemberCheckRes
         t < D/2.  Python, NumPy (any integer or float width, 0-d arrays),
         Fraction and Decimal values are accepted and used as floats.
         Booleans, NaN, inf, None, complex, masked entries, timedelta,
-        datetime and text are refused.  Sections whose A, Ip or 0.4 Fy
-        overflow to inf or underflow to 0 in floats raise ValueError.
+        datetime and text are refused.  Nonzero shear inputs, section
+        properties, stresses and unity checks must fit in normal finite
+        floats. Overflow or underflow raises ValueError.
     shear_force : float
         Transverse shear force magnitude V (kips), real, finite and >= 0,
         same accepted types.
     """
-    V, D, t, Fy = _shear_inputs(section, "shear_force", shear_force)
+    V, D, t = _shear_inputs(section, "shear_force", shear_force)
     # = pi/4 (D^2 - d_i^2), no cancellation; an overflow to inf or an
     # underflow to 0 is refused rather than turned into a zero stress.
-    A = _validate.positive("cross-sectional area A", math.pi * t * (D - t))
+    A = _shear_magnitude("cross-sectional area A", math.pi * t * (D - t))
     fv = V / (0.5 * A)
-    return _shear_result("beam_shear", fv, Fy, {
-        "Fv": 0.4 * Fy, "A": A, "equation": "3.2.4-1, 3.2.4-2"})
+    return _shear_result(
+        "beam_shear", fv, section.yield_strength,
+        {"A": A, "equation": "3.2.4-1, 3.2.4-2"},
+        zero_load=V == 0,
+    )
 
 
 def torsional_shear_uc(section: TubularSection, torsional_moment: float) -> MemberCheckResult:
@@ -531,14 +550,19 @@ def torsional_shear_uc(section: TubularSection, torsional_moment: float) -> Memb
         Torsional moment magnitude Mt (kip-in), real, finite and >= 0,
         same accepted types.
     """
-    Mt, D, t, Fy = _shear_inputs(section, "torsional_moment", torsional_moment)
+    Mt, D, t = _shear_inputs(section, "torsional_moment", torsional_moment)
     d_i = D - 2.0 * t
-    # = pi/32 (D^4 - d_i^4); inf or 0 is refused, as for A.
-    Ip = _validate.positive(
-        "polar moment Ip", (math.pi / 8.0) * t * (D - t) * (D * D + d_i * d_i))
-    fvt = Mt * (D / 2.0) / Ip
-    return _shear_result("torsional_shear", fvt, Fy, {
-        "Fvt": 0.4 * Fy, "Ip": Ip, "equation": "3.2.4-3, 3.2.4-4"})
+    # Factor out D^2 and apply the shape factor before the final D
+    # so neither D^2 nor an unscaled fourth power has to fit in a float.
+    # Dividing by the polar section modulus avoids forming Mt times radius.
+    shape = (math.pi / 8.0) * (1.0 + (d_i / D) ** 2)
+    Ip = _shear_magnitude("polar moment Ip", t * (D - t) * D * shape * D)
+    fvt = Mt / (Ip / (D / 2.0))
+    return _shear_result(
+        "torsional_shear", fvt, section.yield_strength,
+        {"Ip": Ip, "equation": "3.2.4-3, 3.2.4-4"},
+        zero_load=Mt == 0,
+    )
 
 
 def combined_axial_bending_uc(
