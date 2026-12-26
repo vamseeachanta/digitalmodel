@@ -33,7 +33,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.floating_wind.floaters import (
     FloaterArchetype,
@@ -55,8 +55,21 @@ __all__ = [
 ]
 
 
+def _refuse_bool(value: Any) -> Any:
+    """A boolean is not a number here: True would read as 1 s or 1 m."""
+    if isinstance(value, bool):
+        raise ValueError("must be a number, not a boolean")
+    return value
+
+
 class LoadCase(BaseModel):
-    """A site sea state (+ steady environmental load) to screen against."""
+    """A site sea state (+ steady environmental load) to screen against.
+
+    Values must be finite: an infinite ``tp_s`` gives a dynamic amplification
+    of 1.0 and would pass the motion check without a sea state.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     name: str
     hs_m: float = Field(..., gt=0.0, description="Significant wave height (m)")
@@ -68,9 +81,21 @@ class LoadCase(BaseModel):
         "current drag) for the mooring offset proxy (kN)",
     )
 
+    @field_validator("hs_m", "tp_s", "steady_load_kN", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        return _refuse_bool(value)
+
 
 class ScreeningCriteria(BaseModel):
-    """Acceptance thresholds for the four screening checks."""
+    """Acceptance thresholds for the four screening checks.
+
+    Limits must be finite and not boolean; an infinite limit would make its
+    check vacuous. The modal band needs 0 < low < high. The mooring offset
+    check needs both its stiffness and its allowable offset, or neither.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     gm_min_m: float = Field(
         1.0,
@@ -95,8 +120,30 @@ class ScreeningCriteria(BaseModel):
         description="Horizontal mooring stiffness for the offset proxy (kN/m)",
     )
     max_offset_m: float | None = Field(
-        None, description="Allowable steady horizontal offset (m)"
+        None, gt=0.0, description="Allowable steady horizontal offset (m)"
     )
+
+    @field_validator(
+        "gm_min_m", "daf_limit", "damping_ratio", "modal_band_s",
+        "mooring_stiffness_kN_per_m", "max_offset_m", mode="before",
+    )
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, (tuple, list)):
+            return type(value)(_refuse_bool(x) for x in value)
+        return _refuse_bool(value)
+
+    @model_validator(mode="after")
+    def _check_band_and_mooring(self) -> "ScreeningCriteria":
+        low, high = self.modal_band_s
+        if not 0.0 < low < high:
+            raise ValueError(
+                f"modal_band_s must satisfy 0 < low < high, got ({low!r}, {high!r})")
+        if (self.mooring_stiffness_kN_per_m is None) != (self.max_offset_m is None):
+            raise ValueError(
+                "mooring_stiffness_kN_per_m and max_offset_m must be given together; "
+                "with one alone the offset check would be skipped")
+        return self
 
 
 class CheckResult(BaseModel):
@@ -315,6 +362,8 @@ def screen_concept(
     """
     arch = FloaterArchetype(archetype)
     criteria = criteria or ScreeningCriteria()
+    if not load_cases:
+        raise ValueError("screen_concept needs at least one load case")
 
     study = ParametricStudy(
         name=study_name, parameters=sweeps, base_config=dict(base_params)

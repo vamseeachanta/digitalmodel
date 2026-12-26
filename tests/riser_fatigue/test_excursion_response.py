@@ -19,6 +19,7 @@ from digitalmodel.riser_fatigue.buoyancy_screening import (
 )
 from digitalmodel.riser_fatigue.excursion_response import (
     RiserSection,
+    screen_buoyancy_atlas,
     static_excursion_response,
 )
 
@@ -146,3 +147,174 @@ def test_missing_excursion_or_field_or_source_is_refused():
         response(source=" ")
     with pytest.raises(ValueError):
         RiserSection(0.25, 0.125, 2.07e11)  # wall at half the diameter: no bore
+
+
+CLEAR = {"near": 30.0, "far": 30.0, "cross": 30.0}
+
+
+def _atlas(layouts):
+    return Atlas(basename="slwr", atlas_id="synthetic", physics="static",
+                 response="unused", axes=[Axis("net_buoyancy_per_module_N",
+                 grid=sorted(v.net_buoyancy_per_module_N for v in layouts.values()))],
+                 grid=pd.DataFrame([{"case_id": k, **v.to_dict(), "unused": 0.0}
+                                    for k, v in layouts.items()]))
+
+
+def _screen(layouts, clearance=None, limits=None):
+    clearance = {k: CLEAR for k in layouts} if clearance is None else clearance
+    return screen_buoyancy_atlas(
+        _atlas(layouts), RISER, OFFSETS, SECTION, 5.0, 50.0,
+        limits or ConstraintLimits(1e8, 1.0, 0.0, 10.0, "synthetic limits"),
+        "synthetic test inputs", clearance)
+
+
+def test_supplied_interference_clearance_lets_the_atlas_rank():
+    layouts = {"low": layout(1.8), "high": layout(2.4), "short": layout(0.5)}
+    result = _screen(layouts)
+    rows = {c.case_id: c for c in result.candidates}
+    assert {rows["low"].rank, rows["high"].rank} == {1, 2}
+    assert rows["low"].objective_MPa == pytest.approx(
+        rank_buoyancy_candidates(_atlas({"low": layouts["low"]}), {"low": response(
+            layouts["low"], interference_clearance_m=CLEAR)},
+            ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s")).candidates[0].objective_MPa)
+    # Insufficient buoyancy stays in the set, unranked, with the solver's reason.
+    assert rows["short"].rank is None
+    assert any("uplift does not exceed" in r for r in rows["short"].reasons)
+    assert "SCREEN" in rows["short"].validity_boundary
+
+
+def test_clearance_on_the_limit_passes_and_below_it_violates():
+    layouts = {"a": layout(2.0)}
+    noisy = sum([0.1] * 100) * (1 - 1e-12)  # 10 m built from 0.1 steps, a hair under
+    on = _screen(layouts, {"a": {n: noisy for n in OFFSETS}}).candidates[0]
+    assert on.constraint_status == "FEASIBLE" and on.rank == 1
+    below = _screen(layouts, {"a": {**CLEAR, "cross": 9.999}}).candidates[0]
+    assert below.constraint_status == "VIOLATED" and below.rank is None
+
+
+def test_candidate_without_clearance_stays_not_evaluated():
+    result = _screen({"a": layout(2.0), "b": layout(2.2)}, {"a": CLEAR})
+    rows = {c.case_id: c for c in result.candidates}
+    assert rows["a"].rank == 1
+    assert rows["b"].constraint_status == "NOT_EVALUATED" and rows["b"].rank is None
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, "5",
+                                 1 + 0j, float("inf")])
+def test_malformed_clearance_is_refused(bad):
+    with pytest.raises(ValueError):
+        response(interference_clearance_m={**CLEAR, "far": bad})
+    with pytest.raises(ValueError):
+        _screen({"a": layout(2.0)}, {"a": {**CLEAR, "far": bad}})
+
+
+def test_clearance_names_must_match_the_excursions_and_atlas():
+    with pytest.raises(ValueError):
+        response(interference_clearance_m={"near": 30.0, "far": 30.0})
+    with pytest.raises(ValueError):
+        response(interference_clearance_m={**CLEAR, "extra": 30.0})
+    with pytest.raises(ValueError):
+        _screen({"a": layout(2.0)}, {"zzz": CLEAR})
+
+
+def test_numpy_clearance_and_signed_overlap_are_accepted():
+    result = response(interference_clearance_m={"near": np.int32(30), "far": np.float32(5),
+                                                "cross": -2.0})
+    assert [e.interference_clearance_m for e in result.excursions] == [30.0, 5.0, -2.0]
+    assert all(type(e.interference_clearance_m) is float for e in result.excursions)
+
+
+def test_a_node_whose_excursion_does_not_converge_stays_unranked():
+    # Factor 1.55 passes the mean-position fit, but its near excursion does not converge.
+    with pytest.raises(ValueError, match="did not converge"):
+        response(layout(1.55))
+    layouts = {"weak": layout(1.55), "a": layout(2.0), "b": layout(2.4)}
+    rows = {c.case_id: c for c in _screen(layouts).candidates}
+    assert rows["weak"].rank is None
+    assert rows["weak"].reasons == (
+        "Static response not built: fixed-buoyancy excursion did not converge",)
+    alone = {k: _screen({k: layouts[k]}).candidates[0].objective_MPa for k in ("a", "b")}
+    assert alone["a"] < alone["b"]
+    assert (rows["a"].rank, rows["b"].rank) == (1, 2)
+    assert [rows[k].objective_MPa for k in ("a", "b")] == [alone["a"], alone["b"]]
+
+
+TIMES = [np.timedelta64(5, "s"), np.datetime64("2026-01-01"), pd.Timestamp("2026-01-01"),
+         pd.Timedelta(5, "s"), np.ma.masked, np.ma.array(5.0, mask=True), pd.NA]
+
+
+@pytest.mark.parametrize("angle", [95.0, 90.0, 0.0, -10.0])
+def test_hangoff_angle_outside_0_to_90_raises_for_the_atlas(angle):
+    with pytest.raises(ValueError, match="hangoff_angle_deg"):
+        screen_buoyancy_atlas(
+            _atlas({"a": layout(2.0)}), {**RISER, "hangoff_angle_deg": angle}, OFFSETS,
+            SECTION, 5.0, 50.0, ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s"), "s", {})
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, "5", "", 1 + 0j,
+                                 *TIMES])
+@pytest.mark.parametrize("field", ["water_depth_m", "hangoff_angle_deg", "near",
+                                   "station_spacing_m", "touchdown_margin_m", "clearance"])
+def test_malformed_shared_inputs_raise_for_the_atlas(field, bad):
+    args = [_atlas({"a": layout(2.0)}), RISER, OFFSETS, SECTION, 5.0, 50.0,
+            ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s"), "s", {"a": CLEAR}]
+    if field in RISER:
+        args[1] = {**RISER, field: bad}
+    elif field == "near":
+        args[2] = {**OFFSETS, "near": bad}
+    elif field == "clearance":
+        args[8] = {"a": {**CLEAR, "far": bad}}
+    else:
+        args[4 if field == "station_spacing_m" else 5] = bad
+    with pytest.raises(ValueError):
+        screen_buoyancy_atlas(*args)
+
+
+def test_malformed_atlas_structure_raises_value_error():
+    limits = ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s")
+    good = _atlas({"a": layout(2.0)})
+    def screen(atlas=good, offsets=OFFSETS, section=SECTION):
+        return screen_buoyancy_atlas(atlas, RISER, offsets, section, 5.0, 50.0, limits,
+                                     "s", {})
+    for column in ("case_id", "buoyancy_start_m"):
+        atlas = _atlas({"a": layout(2.0)})
+        atlas.grid = atlas.grid.drop(columns=column)
+        with pytest.raises(ValueError):
+            screen(atlas)
+    with pytest.raises(ValueError):
+        screen(offsets=None)
+    with pytest.raises(ValueError):
+        screen(section=(0.25, 0.02, 2.07e11))
+    with pytest.raises(ValueError):
+        screen(atlas=good.grid)
+    atlas = _atlas({"a": layout(2.0), "b": layout(2.4)})
+    atlas.grid.loc[1, "module_length_m"] = float("nan")
+    with pytest.raises(ValueError):
+        screen(atlas)
+
+
+@pytest.mark.parametrize("key", [5, True, None, ""])
+def test_offset_names_must_be_nonempty_strings(key):
+    with pytest.raises(ValueError, match="offset names"):
+        response(offsets={**OFFSETS, key: 0.0})
+    with pytest.raises(ValueError, match="offset names"):
+        screen_buoyancy_atlas(
+            _atlas({"a": layout(2.0)}), RISER, {**OFFSETS, key: 0.0}, SECTION, 5.0, 50.0,
+            ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s"), "s", {})
+
+
+def test_layout_and_section_types_are_checked():
+    with pytest.raises(ValueError, match="BuoyancyLayout"):
+        static_excursion_response(layout().to_dict(), RISER, OFFSETS, SECTION, 5.0, 50.0, "s")
+    with pytest.raises(ValueError, match="RiserSection"):
+        response(section=(0.25, 0.02, 2.07e11))
+
+
+def test_numpy_integer_shared_inputs_screen_the_atlas():
+    riser = {**RISER, "hangoff_angle_deg": np.int64(10), "water_depth_m": np.int32(1500)}
+    result = screen_buoyancy_atlas(
+        _atlas({"a": layout(2.0)}), riser, {**OFFSETS, "near": np.int16(-50)}, SECTION,
+        np.int32(5), np.uint8(50), ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s"), "s",
+        {"a": {k: np.int64(30) for k in CLEAR}})
+    assert result.candidates[0].rank == 1
+    assert result.candidates[0].objective_MPa == _screen({"a": layout(2.0)}).candidates[0].objective_MPa

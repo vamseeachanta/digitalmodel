@@ -1,0 +1,1 @@
+- mudmat V-H-M: caller-supplied resistance factors (factored envelope and case utilisations) and a groundhog 0.15.0 benchmark of the linear-su envelope (#7319)

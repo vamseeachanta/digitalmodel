@@ -1,0 +1,1 @@
+- Add a cited spudcan penetration case catalogue (`data/spudcan_penetration/`, Hossain et al. 2019 Sites 2 and 3), a solver-neutral case generator and an 18-case worked punch-through matrix (`geotechnical/spudcan_cases.py`, part of #7321).
