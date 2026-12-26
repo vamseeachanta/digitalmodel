@@ -54,6 +54,8 @@ def test_every_value_equals_the_earlier_transcription(catalogue):
     for region in catalogue.regions.values():
         if region["citation_id"] != "api_2int_met_2007":
             continue  # other regions are checked in their own test modules
+        if region["transcribed_region"].startswith("not transcribed"):
+            continue  # Central and Eastern: test_regional_metocean_7308_central_east.py
         fields = by_region[region["transcribed_region"]]
         periods = [int(p) for p in fields["return_periods_yr"].split(" / ")]
         assert periods == region["return_periods_years"]
@@ -62,10 +64,8 @@ def test_every_value_equals_the_earlier_transcription(catalogue):
             assert region["extremes"][key] == expected, (region["id"], key)
 
 
-def test_regions_without_tables_are_named_gaps(catalogue):
-    gaps = catalogue.not_established
-    assert "gom_central" in gaps and "gom_east" in gaps
-    assert "Table 4.5.3" in gaps["gom_central"]
+def test_bulletin_regions_name_their_gaps(catalogue):
+    # Central and Eastern now hold Tables 4.5.3-1A and 4.5.4-1A (#7308).
     for region in catalogue.regions.values():
         if region["citation_id"] != "api_2int_met_2007":
             continue
@@ -101,7 +101,7 @@ def test_unlisted_return_period_is_not_interpolated(catalogue):
     with pytest.raises(RegionalMetoceanError, match="not listed"):
         extreme_values(catalogue, "gom_west", 500)
     with pytest.raises(RegionalMetoceanError, match="unknown region"):
-        extreme_values(catalogue, "gom_central", 100)
+        extreme_values(catalogue, "gom_south", 100)
 
 
 @pytest.mark.parametrize("depths", [[], [0.0], [-1.0], [math.inf], [True], ["1000"]])

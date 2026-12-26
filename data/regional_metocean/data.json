@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The two Gulf of Mexico tables were re-read on 2026-12-26 from the scanned bulletin, and all 56 held values match. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin. The West Africa region (#7310) carries no extremes or waves: it holds near-surface current speed statistics from the daily current-meter means of the PIRATA 6S 8E mooring, 2006-2019, and wind statistics from the same mooring's daily 4 m wind means, both held in the repository. The Norwegian Sea region (#7309) carries no extremes or waves: it holds wind statistics computed from the ISD 011025 record of the Heidrun platform. The Ekofisk and Heidrun wind statistics also carry a monthly table (record hours, mean and maximum speed by UTC calendar month, pooled over the years used).",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western, West-Central, Central and Eastern Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The two Gulf of Mexico tables were re-read on 2026-12-26 from the scanned bulletin, and all 56 held values match. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin. The West Africa region (#7310) carries no extremes or waves: it holds near-surface current speed statistics from the daily current-meter means of the PIRATA 6S 8E mooring, 2006-2019, and wind statistics from the same mooring's daily 4 m wind means, both held in the repository. The Norwegian Sea region (#7309) carries no extremes or waves: it holds wind statistics computed from the ISD 011025 record of the Heidrun platform. The Ekofisk and Heidrun wind statistics also carry a monthly table (record hours, mean and maximum speed by UTC calendar month, pooled over the years used).",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -55,6 +55,54 @@
       "scatter_diagrams": [],
       "current_profiles": [],
       "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives them in Figures 4.5.2-1A to 4.5.2-3A only; not digitised); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    },
+    {
+      "id": "gom_central",
+      "label": "US Gulf of Mexico, Central (89.5W to 86.5W; north of 26N)",
+      "transcribed_region": "not transcribed: read on 2026-12-26 from the page images of the scanned bulletin; the earlier transcription held no values for this region",
+      "bounds": {"west_lon_deg": -89.5, "east_lon_deg": -86.5, "north_of_lat_deg": 26.0},
+      "basis": "hurricane independent extreme values (interim criteria); superseded: API Bulletin 2INT-MET is a historical API publication, and the current 30 CFR 250.198 incorporates ANSI/API RP 2MET 2nd edition (January 2021) instead",
+      "citation_id": "api_2int_met_2007",
+      "locator": "Table 4.5.3-1A",
+      "applicability_status": "read 2026-12-26 from the scanned bulletin (Sec. 3, p. 3; table rows and notes, p. 23): waves listed for water depth >= 1000 m, currents for >= 150 m, wind for all depths, regions north of 26N, and wave and crest values for 10 m to 1000 m given in figures only; longitude bounds as printed in the table title",
+      "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
+      "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
+      "extremes": {
+        "hs_m": [10.0, 13.3, 14.8, 15.8, 16.5, 19.8, 20.5, 22.1],
+        "hmax_m": [17.7, 23.5, 26.1, 27.9, 29.1, 34.9, 36.3, 39.1],
+        "crest_elevation_m": [11.8, 15.7, 17.4, 18.6, 19.4, 23.0, 23.8, 25.6],
+        "tp_s": [13.0, 14.4, 15.0, 15.4, 15.7, 17.2, 17.5, 18.2],
+        "wind_1h_10m_m_s": [33.0, 40.1, 44.4, 48.0, 51.0, 60.0, 62.4, 67.2],
+        "wind_gust_3s_10m_m_s": [46.9, 59.2, 66.9, 73.7, 79.4, 97.5, 102.5, 112.8],
+        "surface_current_m_s": [1.65, 2.00, 2.22, 2.40, 2.55, 3.00, 3.12, 3.36]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives them in Figures 4.5.3-1A to 4.5.3-3A only; not digitised); surge (the table lists storm surge and tidal amplitude for water depth >= 500 m, not held here; Figure 4.5.3-4A for shallower water); mid-profile current speed, zero-speed depth and the 10 m to 70 m uniform currents of the same table, not held here; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+    },
+    {
+      "id": "gom_east",
+      "label": "US Gulf of Mexico, Eastern (85.5W to 82.5W; north of 26N)",
+      "transcribed_region": "not transcribed: read on 2026-12-26 from the page images of the scanned bulletin; the earlier transcription held no values for this region",
+      "bounds": {"west_lon_deg": -85.5, "east_lon_deg": -82.5, "north_of_lat_deg": 26.0},
+      "basis": "hurricane independent extreme values (interim criteria); superseded: API Bulletin 2INT-MET is a historical API publication, and the current 30 CFR 250.198 incorporates ANSI/API RP 2MET 2nd edition (January 2021) instead",
+      "citation_id": "api_2int_met_2007",
+      "locator": "Table 4.5.4-1A",
+      "applicability_status": "read 2026-12-26 from the scanned bulletin (Sec. 3, p. 3; table rows and notes, p. 29): waves listed for water depth >= 1000 m, currents for >= 150 m, wind for all depths, regions north of 26N, and wave and crest values for 10 m to 1000 m given in figures only; longitude bounds as printed in the table title",
+      "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
+      "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
+      "extremes": {
+        "hs_m": [8.2, 10.1, 11.1, 12.2, 12.9, 15.3, 15.9, 17.7],
+        "hmax_m": [14.5, 17.9, 19.6, 21.6, 22.8, 26.9, 28.0, 31.2],
+        "crest_elevation_m": [9.8, 12.0, 13.1, 14.5, 15.2, 17.8, 18.4, 20.4],
+        "tp_s": [11.8, 12.7, 13.3, 13.7, 14.3, 15.6, 15.9, 16.8],
+        "wind_1h_10m_m_s": [28.4, 33.0, 35.7, 38.4, 40.8, 48.0, 49.9, 55.8],
+        "wind_gust_3s_10m_m_s": [39.4, 46.9, 51.5, 56.2, 60.4, 73.7, 77.3, 88.9],
+        "surface_current_m_s": [1.42, 1.65, 1.79, 1.92, 2.04, 2.40, 2.50, 2.78]
+      },
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives them in Figures 4.5.4-1A to 4.5.4-3A only; not digitised); surge (the table lists storm surge and tidal amplitude for water depth >= 500 m, not held here; Figure 4.5.4-4A for shallower water); mid-profile current speed, zero-speed depth and the 10 m to 70 m uniform currents of the same table, not held here; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
     },
     {
       "id": "north_sea_buchan_deep",
@@ -599,8 +647,6 @@
     }
   ],
   "not_established": {
-    "gom_central": "Central Gulf of Mexico (89.5W to 86.5W): the earlier transcription names Table 4.5.3 of the same bulletin but holds no values; not re-read here (the cloud network refuses the host)",
-    "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
     "ndbc_buoy_records": "BOEM or NOAA reports, and NDBC Gulf of Mexico buoy records other than the 2019-2023 rows of 42001, 42002 and 42040 held in data/wave_scatter: not read",
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
     "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",

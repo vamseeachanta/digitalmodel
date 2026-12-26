@@ -755,7 +755,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf, 42001 Mid Gulf and 42040 shelf edge (#7308).
     # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309).
-    assert row["count"] == len(regions) == 17
+    # GoM Central and Eastern, API 2INT-MET Tables 4.5.3-1A and 4.5.4-1A (#7308).
+    assert row["count"] == len(regions) == 19
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
