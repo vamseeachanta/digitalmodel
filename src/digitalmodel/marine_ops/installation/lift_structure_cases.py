@@ -368,11 +368,21 @@ class _LineNotRead(Exception):
     """A line on the parent that :func:`_pipe_line` does not model; the text says why."""
 
 
+def _line_value(table: dict[str, Any], key: str, where: str) -> Any:
+    """``table[key]``, or ``_LineNotRead`` naming ``where`` and the missing key."""
+    if key not in table:
+        raise _LineNotRead(f"{where} has no {key}")
+    return table[key]
+
+
 def _pipe_line(line: dict[str, Any], name: str, ends: list[dict[str, Any]],
                line_types: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """One line with both ends on the parent, read as a straight homogeneous pipe.
 
-    Raises ``_LineNotRead`` for a feature it does not model and ``TypeError``
+    Raises ``_LineNotRead`` for a feature it does not model or a value it
+    needs that is missing (for example a section set by
+    ``TargetSegmentLength`` instead of ``NumberOfSegments``, no
+    ``ContentsDensity``, or an unknown line type), and ``TypeError``
     or ``ValueError`` (``digitalmodel.common.validate``) for a value outside
     the domain of :func:`assembly_totals`.
     """
@@ -389,30 +399,36 @@ def _pipe_line(line: dict[str, Any], name: str, ends: list[dict[str, Any]],
         [_yaml_number(end[c]) for c in _LINE_END_COLUMNS[1:]]).reshape(3).tolist()
         for side, end in zip("AB", ends))
     contents_density = validate.non_negative(f"line {name!r} ContentsDensity",
-                                             _yaml_number(line["ContentsDensity"])) * 1000.0
+                                             _yaml_number(_line_value(line, "ContentsDensity", "line"))) * 1000.0
     span = math.dist(end_a, end_b)
     sections = []
     for number, section in enumerate(line["Sections"], start=1):
         label = f"line {name!r} section {number}"
-        kind = line_types[section["LineType"]]
+        type_name = _line_value(section, "LineType", f"section {number}")
+        if type_name not in line_types:
+            raise _LineNotRead(f"section {number} line type {type_name!r} is not in the line types")
+        kind = line_types[type_name]
         if kind.get("Category") != "Homogeneous pipe":
             raise _LineNotRead(f"section {number} is not a homogeneous pipe")
         for layer in ("CoatingThickness", "LiningThickness"):
             if validate.non_negative(f"{label} {layer}",
                                      _yaml_number(kind.get(layer, 0.0))) != 0.0:
                 raise _LineNotRead(f"section {number} is coated or lined")
-        outer = validate.positive(f"{label} OD", _yaml_number(kind["OD"]))
-        inner = validate.in_range(f"{label} ID", _yaml_number(kind["ID"]), 0.0, outer,
+        outer = validate.positive(f"{label} OD", _yaml_number(_line_value(kind, "OD", f"line type {type_name!r}")))
+        inner = validate.in_range(f"{label} ID", _yaml_number(_line_value(kind, "ID", f"line type {type_name!r}")), 0.0, outer,
                                   high_inclusive=False)
         density = validate.positive(f"{label} MaterialDensity",
-                                    _yaml_number(kind["MaterialDensity"])) * 1000.0
-        length = validate.positive(f"{label} Length", _yaml_number(section["Length"]))
+                                    _yaml_number(
+                                        _line_value(kind, "MaterialDensity", f"line type {type_name!r}"))) * 1000.0
+        length = validate.positive(f"{label} Length", _yaml_number(
+                                        _line_value(section, "Length", f"section {number}")))
         segments = validate.positive(f"{label} NumberOfSegments",
-                                     _yaml_number(section["NumberOfSegments"]))
+                                     _yaml_number(
+                                         _line_value(section, "NumberOfSegments", f"section {number}")))
         if segments != int(segments):
             raise ValueError(f"{label}: NumberOfSegments must be a whole number, got {segments!r}")
         wall = math.pi / 4.0 * (outer**2 - inner**2)
-        sections.append({"line_type": section["LineType"], "length": length,
+        sections.append({"line_type": type_name, "length": length,
                          "segments": int(segments), "wall_m2": wall,
                          "steel_kg_m": density * wall,
                          "contents_kg_m": contents_density * math.pi / 4.0 * inner**2,

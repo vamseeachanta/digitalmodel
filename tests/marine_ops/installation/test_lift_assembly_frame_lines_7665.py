@@ -134,6 +134,11 @@ def test_line_inputs_outside_the_domain_are_refused(tmp_path, edit, match):
         assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
 
 
+def _target_length(section):
+    section.pop("NumberOfSegments")
+    section["TargetSegmentLength"] = 1.0
+
+
 @pytest.mark.parametrize("name, edit, reason", [
     ("07_lines.yml", lambda d: d["Lines"][0][KEY][0].__setitem__(1, 5.0), "not straight"),
     ("07_lines.yml", lambda d: d["Lines"][0].pop("Sections"), "no sections"),
@@ -147,6 +152,24 @@ def test_line_inputs_outside_the_domain_are_refused(tmp_path, edit, match):
      "section 1 is not a homogeneous pipe"),
     ("05_line_types.yml", lambda d: d["LineTypes"][2].__setitem__("CoatingThickness", 0.01),
      "section 1 is coated or lined"),
+    # A missing value is named, not a bare KeyError (PR 8310 round 3). OrcaFlex
+    # may set segmentation by TargetSegmentLength instead of NumberOfSegments.
+    ("07_lines.yml", lambda d: _target_length(d["Lines"][0]["Sections"][0]),
+     "section 1 has no NumberOfSegments"),
+    ("07_lines.yml", lambda d: d["Lines"][0].pop("ContentsDensity"),
+     "line has no ContentsDensity"),
+    ("07_lines.yml", lambda d: d["Lines"][0]["Sections"][0].pop("Length"),
+     "section 1 has no Length"),
+    ("07_lines.yml", lambda d: d["Lines"][0]["Sections"][0].pop("LineType"),
+     "section 1 has no LineType"),
+    ("07_lines.yml", lambda d: d["Lines"][0]["Sections"][0].__setitem__("LineType", "Rope"),
+     "section 1 line type 'Rope' is not in the line types"),
+    ("05_line_types.yml", lambda d: d["LineTypes"][2].pop("OD"),
+     "line type 'Steel Tube#2' has no OD"),
+    ("05_line_types.yml", lambda d: d["LineTypes"][2].pop("ID"),
+     "line type 'Steel Tube#2' has no ID"),
+    ("05_line_types.yml", lambda d: d["LineTypes"][2].pop("MaterialDensity"),
+     "line type 'Steel Tube#2' has no MaterialDensity"),
 ])
 def test_parent_line_not_read_as_a_pipe_is_named_not_summed(tmp_path, name, edit, reason):
     # Frame 1 (Steel Tube#2, the third line type) is left out with its reason;
