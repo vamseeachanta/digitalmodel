@@ -6,7 +6,8 @@
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
 unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader;
 revision E adds the worked global check of screen.global_screen; revision F
-adds workflow.py; revision G adds the stiffened-panel path of buckling.py.
+adds workflow.py; revision G adds the stiffened-panel path of buckling.py;
+revision I fixes finding F8 in workflow.py.
 """
 
 import hashlib
@@ -295,6 +296,10 @@ def assert_global_oracle(data):
     assert g["incomplete_section"]["status"] == "NOT_EVALUATED"
     # F7: one web from keel to deck (top at D >= 0.9D) cannot sit in the neutral-axis zone.
     assert g["full_depth_web_refusal"] == "deck zone must match geometry above or crossing the 0.9D line"
+    # F9 (revision H): every member read at 0.200 mm, lower bound 0.200 - 0.200 = 0 mm.
+    assert g["consumed_section"] == {"status": "RENEW",
+                                     "reason": "Section contains a fully consumed member",
+                                     "consumed_members": ["bottom", "deck", "web"]}
 
 
 def test_committed_global_matches_hand_calculation():
@@ -334,8 +339,14 @@ def assert_workflow_oracle(data):
     assert w["html_has_verdict"] is True
     # An element ID with markup is written escaped, never as a tag.
     assert w["escaped_id"] == {"escaped": True, "raw": False}
-    # F8: the HTML revision row carries the run date, so its bytes vary by day.
+    # F8: without an issue mapping the HTML revision row carries the run date.
     assert w["revision_row_dated"] is True and w["revision_rows"] == 1
+    # Revision I: a configured issue sets the row, and repeated runs are byte-identical.
+    assert w["configured_issue"] == {"revision": "G", "date": "2026-12-25",
+                                     "note": "Re-issue with a configured revision."}
+    assert w["configured_row"] is True and w["configured_runs_identical"] is True
+    assert w["bad_date_refusal"] == "issue date must be an ISO date string, YYYY-MM-DD"
+    assert w["bad_date_wrote_files"] is False
     assert w["reissue_refusal"] == "Use a fresh output directory to retain previous analysis revisions"
     assert w["both_inputs_refusal"] == "Supply either elements or elements_csv, never both"
     assert w["reissue_left_files_unchanged"] is True
@@ -358,7 +369,7 @@ def test_wrong_workflow_value_fails_oracle():
 
 def test_report_records_revision_f_and_finding_f8():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "Revision F" in page and "<b>F8, open (revision F).</b>" in page
+    assert "Revision F" in page and "<b>F8, fixed (revision I).</b>" in page
     assert "<code>workflow.py</code>" in page
 
 
@@ -470,3 +481,9 @@ def test_report_records_revision_g_stiffened_panel():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "Revision G" in page and "stiffened-panel path" in page
     assert "Table 12." in page
+
+
+def test_report_records_revision_h_and_finding_f9():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F9, fixed (revision H).</b>" in page
+    assert "the check is RENEW (Section contains a fully consumed member: bottom, deck, web)" in page

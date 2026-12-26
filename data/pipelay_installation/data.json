@@ -12,6 +12,7 @@
     "pipe.coating_thickness_m": "m",
     "contents_density_kg_m3": "kg/m^3",
     "line_length_m": "m (sum of the example's Pipe line sections, tensioner slider sections included)",
+    "line_sections": "m; target segment length in m, or a segment count where the source gives one (tensioner slider)",
     "vessel_end.x_m": "m (vessel axes, OrcaFlex End A)",
     "vessel_end.z_m": "m (vessel axes, OrcaFlex End A)",
     "vessel_end.declination_deg": "deg (OrcaFlex End A declination; 90 = horizontal)",
@@ -30,7 +31,8 @@
     "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
     "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
     "support_path.supports.arc_length_m": "m (from the support path origin)",
-    "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)"
+    "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
+    "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded"
   },
   "records": [
     {
@@ -51,6 +53,33 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 595.0,
+      "line_sections": [
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 120.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 205.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 50.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 220.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
+      "slider_line_types": [],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 10.325,
@@ -145,7 +174,16 @@
         },
         "current_reference_speed_m_s": 0.5,
         "current_direction_deg": 160.0
-      }
+      },
+      "support_types": [
+        {
+          "name": "U Support Single Section",
+          "geometry": "U shaped",
+          "diameter_m": 0.4,
+          "horizontal_length_m": 2.0,
+          "vertical_length_m": 1.0
+        }
+      ]
     },
     {
       "id": "e02-hinged-stinger-piggyback",
@@ -165,6 +203,67 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 620.0,
+      "line_sections": [
+        {
+          "line_type": "Laypipe Slider",
+          "length_m": 20.0,
+          "target_segment_length_m": null,
+          "number_of_segments": 1
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.5,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 20.0,
+          "target_segment_length_m": 5.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 20.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 210.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.5,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "Laypipe",
+          "length_m": 150.0,
+          "target_segment_length_m": 20.0,
+          "number_of_segments": null
+        }
+      ],
+      "slider_line_types": [
+        {
+          "name": "Laypipe Slider",
+          "outer_diameter_m": 0.3,
+          "inner_diameter_m": 0.26,
+          "mass_per_length_kg_m": 138.0,
+          "bending_stiffness_n_m2": 36737533.16366674,
+          "axial_stiffness_n": 1000.0,
+          "torsional_stiffness_n_m2": 28412631.990461517,
+          "poisson_ratio": 0.293,
+          "drag_coefficient_normal": 1.2,
+          "drag_coefficient_axial": 0.008,
+          "added_mass_coefficient_normal": 1,
+          "added_mass_coefficient_axial": 0,
+          "seabed_lateral_friction_coefficient": 0.5
+        }
+      ],
       "vessel_end": {
         "x_m": -10.0,
         "z_m": 14.0,
@@ -190,7 +289,16 @@
         },
         "current_reference_speed_m_s": 1.0,
         "current_direction_deg": 160.0
-      }
+      },
+      "support_types": [
+        {
+          "name": "Support Type1",
+          "geometry": "V shaped",
+          "diameter_m": 0.35,
+          "length_m": 1.0,
+          "angle_deg": 25.0
+        }
+      ]
     },
     {
       "id": "e03-detailed-hinged-stinger",
@@ -210,6 +318,55 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 703.776,
+      "line_sections": [
+        {
+          "line_type": "Pipe Slider",
+          "length_m": 10.0,
+          "target_segment_length_m": null,
+          "number_of_segments": 1
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 140.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 153.776,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 300.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
+      "slider_line_types": [
+        {
+          "name": "Pipe Slider",
+          "outer_diameter_m": 0.25,
+          "inner_diameter_m": 0.22,
+          "mass_per_length_kg_m": 86.93179571564656,
+          "bending_stiffness_n_m2": 16272580.117129166,
+          "axial_stiffness_n": 100.0,
+          "torsional_stiffness_n_m2": 12585135.434748001,
+          "poisson_ratio": 0.293,
+          "drag_coefficient_normal": 1.2,
+          "drag_coefficient_axial": 0.008,
+          "added_mass_coefficient_normal": 1,
+          "added_mass_coefficient_axial": 0,
+          "seabed_lateral_friction_coefficient": 0.5
+        }
+      ],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 7.35,
@@ -235,7 +392,23 @@
         },
         "current_reference_speed_m_s": 0.5,
         "current_direction_deg": 225.0
-      }
+      },
+      "support_types": [
+        {
+          "name": "Vee Support",
+          "geometry": "V shaped",
+          "diameter_m": 0.5,
+          "length_m": 2.0,
+          "angle_deg": 30.0
+        },
+        {
+          "name": "U Support",
+          "geometry": "U shaped",
+          "diameter_m": 0.5,
+          "horizontal_length_m": 3.0,
+          "vertical_length_m": 2.0
+        }
+      ]
     },
     {
       "id": "e04-articulated-stinger",
@@ -256,6 +429,33 @@
       "contents_method": "free_flooding",
       "contents_density_kg_m3": null,
       "line_length_m": 703.776,
+      "line_sections": [
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 150.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 153.776,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 100.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 300.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
+      "slider_line_types": [],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 7.5,
@@ -281,7 +481,16 @@
         },
         "current_reference_speed_m_s": 0.5,
         "current_direction_deg": 180.0
-      }
+      },
+      "support_types": [
+        {
+          "name": "Support Type1",
+          "geometry": "V shaped",
+          "diameter_m": 0.2,
+          "length_m": 1.0,
+          "angle_deg": 30.0
+        }
+      ]
     },
     {
       "id": "e01-explicit-stinger",
@@ -301,6 +510,33 @@
       },
       "contents_density_kg_m3": 0.0,
       "line_length_m": 595.0,
+      "line_sections": [
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 120.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 205.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 50.0,
+          "target_segment_length_m": 2.0,
+          "number_of_segments": null
+        },
+        {
+          "line_type": "250mm OD x 15mm WT Steel Pipe",
+          "length_m": 220.0,
+          "target_segment_length_m": 10.0,
+          "number_of_segments": null
+        }
+      ],
+      "slider_line_types": [],
       "vessel_end": {
         "x_m": -30.0,
         "z_m": 10.325,
@@ -327,7 +563,28 @@
         },
         "current_reference_speed_m_s": 0.5,
         "current_direction_deg": 160.0
-      }
+      },
+      "support_types": [
+        {
+          "name": "U Support Single Section",
+          "geometry": "U shaped",
+          "diameter_m": 0.4,
+          "horizontal_length_m": 2.0,
+          "vertical_length_m": 1.0
+        },
+        {
+          "name": "Flat Support 1m",
+          "geometry": "Flat",
+          "diameter_m": 0.4,
+          "length_m": 1.0
+        },
+        {
+          "name": "Flat Support 2m",
+          "geometry": "Flat",
+          "diameter_m": 0.4,
+          "length_m": 2.0
+        }
+      ]
     }
   ]
 }

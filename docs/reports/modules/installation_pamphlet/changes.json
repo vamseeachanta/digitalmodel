@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report on the closed-form splash-zone core (compute_splashzone_envelope, compute_splashzone_set): public inventory of the package, one synthetic structure worked by hand, a Tp sweep, a submerged-weight sweep and the combined vessel limit. Fix F1: with no slam or drag area the snap condition is linear and the function returned Hs 0.00 m; it now returns the linear root. Fix F2: a zero or negative Tp, a non-positive snap DAF and negative coefficients, areas or volumes now raise instead of dividing by zero or returning a limit for a non-physical input.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
