@@ -151,9 +151,11 @@ def _forward_references(document: dict) -> set[tuple[str, str, str]]:
     """(section, later section, name) where a top-level section names an object
     that is defined in a later top-level section.
 
-    Only the section's own definitions are skipped, so an earlier object whose
+    Nothing is skipped: every name a section holds, its own definitions
+    included, is looked up in the later sections, so an object anywhere whose
     name reads as the same value (YAML ``On``/``Yes``, ``007``/``7``) does not
-    hide a later definer.
+    hide a later definer. OrcaFlex names are unique, so a name defined both in
+    a section and in a later one is a collision or an invalid model, and fails.
 
     Orcina: "the referenced object appears before any references to it".
     """
@@ -161,7 +163,7 @@ def _forward_references(document: dict) -> set[tuple[str, str, str]]:
     defined = [_defined(document[key]) for key in keys]
     found = set()
     for i, key in enumerate(keys):
-        for name in _names(document[key]) - defined[i]:
+        for name in _names(document[key]):
             later = next((keys[j] for j in range(i + 1, len(keys)) if name in defined[j]), None)
             if later:
                 found.add((key, later, name))

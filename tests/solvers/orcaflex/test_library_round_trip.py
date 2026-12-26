@@ -308,3 +308,25 @@ def test_compare_earlier_colliding_definition_does_not_hide_a_later_definer(runn
     before = {"LineTypes": after["LineTypes"], "6DBuoys": after["6DBuoys"],
               "Lines": after["Lines"]}
     assert runner._compare(before, after)["reference_order"] == [["Lines", "6DBuoys"]]
+
+
+@pytest.mark.parametrize("line, buoy", [("Yes", "On"), ("7", "007")])
+def test_colliding_name_in_the_referencing_section_does_not_hide_a_later_definer(
+        runner, tmp_path, line, buoy):
+    # The line's own name reads as the buoy's name; it must not mask the buoy
+    # that the converter writes after the line.
+    text = (f"General:\n  StageDuration: [10]\nLineTypes:\n  - Name: LT1\n    OD: 0.1\n"
+            f"6DBuoys:\n  - Name: {buoy}\n    Mass: 1\n"
+            f"Lines:\n  - Name: {line}\n    LineType: LT1\n    Connection: [{buoy}, Fixed]\n")
+    row = runner.round_trip(tmp_path, write(tmp_path, "jumper/x.yml", text))
+    assert (row["outcome"], row["failure_class"], row["reference_order"], row["diffs"]) == (
+        "fail", "reference-order", [["Lines", "6DBuoys"]], [])
+
+
+def test_compare_colliding_name_in_the_referencing_section(runner):
+    after = {"Lines": [{"Name": 7}, {"Name": "L2", "Connection": [7]}],
+             "6DBuoys": [{"Name": 7}]}
+    before = {"6DBuoys": after["6DBuoys"], "Lines": after["Lines"]}
+    row = runner._compare(before, after)
+    assert (row["failure_class"], row["reference_order"]) == (
+        "reference-order", [["Lines", "6DBuoys"]])
