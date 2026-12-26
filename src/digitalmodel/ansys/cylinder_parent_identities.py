@@ -10,13 +10,17 @@ MAX_BYTES = 32768
 SELECTION_RULE = 'sorted triggers, then sorted union of initial/final nonzero parents; first-occurrence dedup'
 
 
+def _identifiers(values):
+    """Accept exact int PIDs only: True would alias PID 1 and NumPy ints are not canonical."""
+    if any(type(value) is not int or not 0 <= value < 2**32 for value in values):
+        raise ValueError('Invalid identifier')
+
+
 def _validated(row):
     fields = {'pid', 'creation_time', 'name', 'executable_path'}
     if not isinstance(row, dict) or set(row) not in (fields, fields | {'parent_pid'}):
         raise ValueError('Invalid identity fields')
-    for key in ('pid', 'parent_pid'):
-        if key in row and (type(row[key]) is not int or not 0 <= row[key] < 2**32):
-            raise ValueError('Invalid identifier')
+    _identifiers(row[key] for key in ('pid', 'parent_pid') if key in row)
     value = row['creation_time']
     if not isinstance(value, str) or not re.fullmatch(r'[0-9]{1,20}(?:\.[0-9]{1,20})?', value):
         raise ValueError('Invalid creation time')
@@ -55,13 +59,36 @@ def _post_table(pid):
         return dict(status='INVALID_FIELDS')
 
 
+def _rows_by_pid(rows, selected):
+    """Group initial rows by PID; a PID with two rows is ambiguous, never last-wins."""
+    if isinstance(rows, (str, bytes, dict)):
+        raise ValueError('Invalid identity rows')
+    try:
+        rows = list(rows)
+    except TypeError as error:
+        raise ValueError('Invalid identity rows') from error
+    grouped = {}
+    for row in rows:
+        if not isinstance(row, dict) or 'pid' not in row:
+            raise ValueError('Invalid identity rows')
+        try:
+            hash(row['pid'])  # Equal non-int PIDs group here; _validated refuses them.
+        except TypeError as error:
+            raise ValueError('Invalid identity rows') from error
+        if row['pid'] in selected:
+            grouped.setdefault(row['pid'], []).append(row)
+    return grouped
+
+
 def _original(pid, initial, rows):
     if pid not in initial:
         return dict(original_row_status='NOT_IN_INITIAL_TABLE')
     if pid not in rows:
         return dict(original_row_status='UNOBSERVED_INITIAL')
+    if len(rows[pid]) != 1:
+        return dict(original_row_status='AMBIGUOUS_INITIAL', initial_row_count=len(rows[pid]))
     try:
-        return dict(original_row_status='RETAINED', initial_identity=_validated(rows[pid]),
+        return dict(original_row_status='RETAINED', initial_identity=_validated(rows[pid][0]),
                     initial_image_basis='original_collector_psutil_high_level_may_guess')
     except ValueError:
         return dict(original_row_status='INVALID_FIELDS')
@@ -73,9 +100,23 @@ def _candidates(initial, final, triggers):
 
 
 def capture_parent_identities(initial, final, rows, triggers):
+    """Capture refusal-only identities for exact int PID tables and triggers.
+
+    Triggers may be any non-text iterable (list, tuple, set, repeats); the record
+    is the same for each spelling. Bool, NumPy, float or out-of-range PIDs and
+    non-dict tables raise ValueError before any process is sampled. Rows may be
+    any non-text, non-mapping iterable of dicts with an int ``pid`` (list, tuple,
+    one-pass iterator); anything else raises ValueError before sampling. Two rows
+    whose PIDs compare equal (including True for 1) give AMBIGUOUS_INITIAL.
+    """
+    if (not isinstance(initial, dict) or not isinstance(final, dict)
+            or isinstance(triggers, (str, bytes, dict))):
+        raise ValueError('Invalid identifier containers')
+    triggers = list(triggers)
+    _identifiers([*triggers, *(v for table in (initial, final) for pair in table.items() for v in pair)])
     candidates = _candidates(initial, final, triggers)
     selected = candidates[:MAX_IDENTITIES]
-    originals = {row['pid']: row for row in rows if row['pid'] in selected}
+    originals = _rows_by_pid(rows, selected)
     record = dict(schema='parent-change-identities-1', status='SUPPLEMENTAL_ONLY',
         resource_relevance='NOT_EVALUATED', table_identity_binding='NOT_ESTABLISHED',
         selection_rule=SELECTION_RULE, candidate_count=len(candidates), selected_pids=selected,

@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_capytaine_module_report.py",
   "generator_sha256": "def44d525d30696dafff4fcbc87c31f2fa55a5ab76b1b4f038ddd6a4a1663aa5",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "d884cd630934c83eab73106afa5ea02df13fb920",
   "schema_version": 1,
   "sources": {

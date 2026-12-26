@@ -1,0 +1,298 @@
+{
+ "schema_version": 1,
+ "database": "hybrid_riser_towers",
+ "units": {
+  "length": "m",
+  "mass": "kg",
+  "moment_of_inertia": "kg.m2",
+  "density": "kg/m3",
+  "modulus": "Pa",
+  "area": "m2",
+  "speed": "m/s",
+  "angle": "deg",
+  "force": "N"
+ },
+ "records": [
+  {
+   "id": "orcina-a03-hybrid-riser-tower",
+   "status": "cited",
+   "citation_id": "orcina-a03-jumper-to-high-tower",
+   "source_dir": "docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower",
+   "can_name": "Top Can",
+   "tower_line": "Tower",
+   "riser_lines": [
+    "Product Riser1",
+    "Product Riser2",
+    "Product Riser3",
+    "Product Riser4"
+   ],
+   "tower_type": "hybrid_riser_tower",
+   "host_type": "FPSO",
+   "water_depth_m": 1350.0,
+   "buoyancy_can": {
+    "mass_kg": 350000.0,
+    "moments_of_inertia_kg_m2": [
+     62025000.0,
+     62025000.0,
+     4050000.0
+    ],
+    "centre_of_mass_m": [
+     -0.5,
+     0.0,
+     5.0
+    ],
+    "stack_base_centre_m": [
+     0.0,
+     0.0,
+     -20.0
+    ],
+    "initial_position_m": [
+     288.819479118465,
+     0.0159878659499251,
+     -61.262885511286
+    ],
+    "cylinders": [
+     {
+      "outer_diameter_m": 10.0,
+      "inner_diameter_m": 0.0,
+      "length_m": 8.0,
+      "drag_area_normal_axial_m2": [
+       48.0,
+       14.0
+      ],
+      "drag_coefficient_normal_axial": [
+       0.8,
+       0.85
+      ],
+      "added_mass_coefficient_normal_axial": [
+       1.0,
+       0.06
+      ]
+     },
+     {
+      "outer_diameter_m": 10.0,
+      "inner_diameter_m": 0.0,
+      "length_m": 8.0,
+      "drag_area_normal_axial_m2": [
+       48.0,
+       0.0
+      ],
+      "drag_coefficient_normal_axial": [
+       0.8,
+       0.85
+      ],
+      "added_mass_coefficient_normal_axial": [
+       1.0,
+       0.06
+      ]
+     },
+     {
+      "outer_diameter_m": 10.0,
+      "inner_diameter_m": 0.0,
+      "length_m": 8.0,
+      "drag_area_normal_axial_m2": [
+       48.0,
+       0.0
+      ],
+      "drag_coefficient_normal_axial": [
+       0.8,
+       0.85
+      ],
+      "added_mass_coefficient_normal_axial": [
+       1.0,
+       0.06
+      ]
+     },
+     {
+      "outer_diameter_m": 10.0,
+      "inner_diameter_m": 0.0,
+      "length_m": 8.0,
+      "drag_area_normal_axial_m2": [
+       48.0,
+       0.0
+      ],
+      "drag_coefficient_normal_axial": [
+       0.8,
+       0.85
+      ],
+      "added_mass_coefficient_normal_axial": [
+       1.0,
+       0.06
+      ]
+     },
+     {
+      "outer_diameter_m": 10.0,
+      "inner_diameter_m": 0.0,
+      "length_m": 8.0,
+      "drag_area_normal_axial_m2": [
+       48.0,
+       14.0
+      ],
+      "drag_coefficient_normal_axial": [
+       0.8,
+       0.85
+      ],
+      "added_mass_coefficient_normal_axial": [
+       1.0,
+       0.06
+      ]
+     }
+    ]
+   },
+   "tower": {
+    "line_name": "Tower",
+    "line_type": "Support",
+    "outer_diameter_m": 1.34,
+    "inner_diameter_m": 1.25,
+    "steel_density_kg_m3": 7850.0,
+    "youngs_modulus_pa": 212000000000.0,
+    "poisson_ratio": 0.293,
+    "normal_drag_coefficient": 1.2,
+    "normal_added_mass_coefficient": 1.0,
+    "length_m": 1270.0,
+    "contents_density_kg_m3": 0.0,
+    "top_on_can_m": [
+     0.0,
+     0.0,
+     -20.0
+    ],
+    "base_position_m": [
+     220.0,
+     0.0,
+     0.67
+    ],
+    "base_z_relative_to": "seabed"
+   },
+   "risers": [
+    {
+     "line_name": "Product Riser1",
+     "line_type": "Production Riser",
+     "outer_diameter_m": 0.3,
+     "inner_diameter_m": 0.28,
+     "steel_density_kg_m3": 7850.0,
+     "youngs_modulus_pa": 212000000000.0,
+     "poisson_ratio": 0.293,
+     "normal_drag_coefficient": 1.2,
+     "normal_added_mass_coefficient": 1.0,
+     "length_m": 1270.0,
+     "contents_density_kg_m3": 860.0,
+     "top_on_can_m": [
+      0.0,
+      1.0,
+      -20.0
+     ],
+     "base_position_m": [
+      220.0,
+      1.0,
+      0.67
+     ],
+     "base_z_relative_to": "seabed"
+    },
+    {
+     "line_name": "Product Riser2",
+     "line_type": "Production Riser",
+     "outer_diameter_m": 0.3,
+     "inner_diameter_m": 0.28,
+     "steel_density_kg_m3": 7850.0,
+     "youngs_modulus_pa": 212000000000.0,
+     "poisson_ratio": 0.293,
+     "normal_drag_coefficient": 1.2,
+     "normal_added_mass_coefficient": 1.0,
+     "length_m": 1270.0,
+     "contents_density_kg_m3": 860.0,
+     "top_on_can_m": [
+      1.0,
+      0.0,
+      -20.0
+     ],
+     "base_position_m": [
+      221.0,
+      0.0,
+      0.67
+     ],
+     "base_z_relative_to": "seabed"
+    },
+    {
+     "line_name": "Product Riser3",
+     "line_type": "Production Riser",
+     "outer_diameter_m": 0.3,
+     "inner_diameter_m": 0.28,
+     "steel_density_kg_m3": 7850.0,
+     "youngs_modulus_pa": 212000000000.0,
+     "poisson_ratio": 0.293,
+     "normal_drag_coefficient": 1.2,
+     "normal_added_mass_coefficient": 1.0,
+     "length_m": 1270.0,
+     "contents_density_kg_m3": 860.0,
+     "top_on_can_m": [
+      0.0,
+      -1.0,
+      -20.0
+     ],
+     "base_position_m": [
+      220.0,
+      -1.0,
+      0.67
+     ],
+     "base_z_relative_to": "seabed"
+    },
+    {
+     "line_name": "Product Riser4",
+     "line_type": "Production Riser",
+     "outer_diameter_m": 0.3,
+     "inner_diameter_m": 0.28,
+     "steel_density_kg_m3": 7850.0,
+     "youngs_modulus_pa": 212000000000.0,
+     "poisson_ratio": 0.293,
+     "normal_drag_coefficient": 1.2,
+     "normal_added_mass_coefficient": 1.0,
+     "length_m": 1270.0,
+     "contents_density_kg_m3": 860.0,
+     "top_on_can_m": [
+      -1.0,
+      0.0,
+      -20.0
+     ],
+     "base_position_m": [
+      219.0,
+      0.0,
+      0.670000000000073
+     ],
+     "base_z_relative_to": "seabed"
+    }
+   ],
+   "source_environment": {
+    "water_density_kg_m3": 1025.0,
+    "wave_trains": [
+     {
+      "name": "Swell",
+      "type": "dean_stream",
+      "height_m": 7.5,
+      "period_s": 16.0,
+      "direction_deg": 270.0
+     },
+     {
+      "name": "Wind Waves",
+      "type": "dean_stream",
+      "height_m": 3.0,
+      "period_s": 9.0,
+      "direction_deg": 0.0
+     }
+    ],
+    "current": {
+     "profile": "power_law",
+     "surface_speed_m_s": 1.5,
+     "seabed_speed_m_s": 0.45,
+     "exponent": 7.0,
+     "direction_deg": 0.0
+    }
+   },
+   "gaps": [
+    "base foundation, tether and base connection (flex joint or stress joint) data: not given in the source",
+    "riser coating, insulation and design pressure and temperature: not established",
+    "can compartments and ballast states: not established (the example gives one mass)",
+    "jumpers hung from the can: catalogued separately in data/flexible_jumpers (#7302); not in the balance"
+   ]
+  }
+ ]
+}

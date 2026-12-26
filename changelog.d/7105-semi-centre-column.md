@@ -1,0 +1,1 @@
+- Floating wind: `SemiSubmersible` takes an optional `centre_column_diameter`, worked by hand in module report revision L; a centre column that overlaps the ring columns is refused (#7105).

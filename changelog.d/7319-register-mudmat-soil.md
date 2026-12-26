@@ -1,0 +1,1 @@
+- Count the mudmat soil profiles (`data/mudmat_soil/`, #7319) as a Soil row of the riser input-database register; each parameter row is resolved in the geotechnical database.

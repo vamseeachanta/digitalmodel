@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Integral
 
 
 @dataclass(frozen=True)
@@ -92,8 +93,13 @@ def tonnage(
         raise ValueError("cargo_volume_m3 cannot exceed total_enclosed_volume_m3")
     if moulded_draught_m <= 0.0 or moulded_depth_m <= 0.0:
         raise ValueError("moulded draught and depth must be positive")
-    if passengers_in_cabins_up_to_8_berths < 0 or passengers_other < 0:
-        raise ValueError("passenger counts must be non-negative")
+    # Reg 4 counts passengers: NaN gave NT NaN and infinity NT infinity (#7115).
+    for name, count in (
+        ("passengers_in_cabins_up_to_8_berths", passengers_in_cabins_up_to_8_berths),
+        ("passengers_other", passengers_other),
+    ):
+        if isinstance(count, bool) or not isinstance(count, Integral) or count < 0:
+            raise ValueError(f"{name} must be a nonnegative integer")
 
     v = total_enclosed_volume_m3
     k1 = 0.2 + 0.02 * math.log10(v)
