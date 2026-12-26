@@ -1,17 +1,72 @@
 """Checkpoint rules R1--R6 and automatic cold fallback."""
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import subprocess
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.infrastructure.analysis_criteria import (
+    Criterion,
+    CriterionResult,
+    Quantity,
+)
+
 from ..force_cycle_average import analyse, load_force
+
+# Relative errors of the checkpoint rules, evaluated with the shared operator
+# (#7055, register docs/standards/analysis-criteria-operator-coverage.yml).
+# Limits, comparators and the 1e-12 zero-reference guard are carried unchanged
+# from the code before #7055. Force components come from force.dat of the
+# OpenFOAM forces function object (N); the Phase-1 volume fraction is
+# dimensionless.
+_ZERO_GUARD_SOURCE = (
+    "warm-start module guard against a zero reference, 1e-12 in the reference "
+    "unit (module constant; not from a standard)"
+)
+
+
+def _relative_criterion(comparator: str, limit: str, unit: str, source: str) -> Criterion:
+    return Criterion(
+        "relative_error", comparator, unit, Quantity(limit, "1"),
+        f"{source} (module constant; not from a standard)",
+        reference_floor=Quantity("1e-12", unit), floor_source=_ZERO_GUARD_SOURCE,
+    )
+
+
+POWER_DRIFT = _relative_criterion(
+    "<", "0.01", "N",
+    "warm-start power gate: drift of the total force between the last two windows")
+MASS_DRIFT = _relative_criterion(
+    "<=", "0.005", "1",
+    "warm-start abort rule: drift of the Phase-1 volume fraction from its first value")
+VISCOUS_ERROR = _relative_criterion(
+    "<=", "0.03", "N",
+    "warm-start abort rule R2: viscous force against the settled cold reference")
+ASYMPTOTE_AGREEMENT = _relative_criterion(
+    "<", "0.02", "N",
+    "warm-start abort rule: Aitken and fitted asymptotes against the first cycle mean")
+
+
+def _relative_check(criterion: Criterion, value, reference) -> CriterionResult | None:
+    """Evaluate ``criterion`` on two floats; None when either is not finite."""
+    value, reference = float(value), float(reference)
+    if not (math.isfinite(value) and math.isfinite(reference)):
+        return None
+    unit = criterion.response_unit
+    return criterion.evaluate(Quantity(Decimal(value), unit), Quantity(Decimal(reference), unit))
+
+
+def _passes(criterion: Criterion, value, reference) -> bool:
+    result = _relative_check(criterion, value, reference)
+    return result is not None and result.status == "PASS"
 
 
 @dataclass(frozen=True)
@@ -34,9 +89,8 @@ def power_gate(total: np.ndarray, pressure: np.ndarray, window=400) -> bool:
     if len(total) < 2 * window:
         return False
     a, b = total[-2*window:-window].mean(), total[-window:].mean()
-    drift = abs(a-b) / max(abs(b), 1e-12)
     wobble = pressure[-window:].max() - pressure[-window:].min()
-    return drift < .01 and wobble < .02 * max(abs(b), 1e-12)
+    return _passes(POWER_DRIFT, a, b) and wobble < .02 * max(abs(b), 1e-12)
 
 
 def cold_reference_statistics(case_or_force: Path) -> dict:
@@ -74,15 +128,16 @@ def evaluate_checkpoint(case: Path, reference: dict, *, n_cold: int,
     if bounds and any(v < -.001 or v > 1.001 for v in bounds):
         return CheckResult("ABORT", "bounding", current, tuple(details))
     volumes = [float(v) for v in re.findall(r"Phase-1 volume fraction\s*=\s*([-+0-9.eE]+)", log_text)]
-    if len(volumes) > 1 and abs(volumes[-1]-volumes[0])/max(abs(volumes[0]), 1e-12) > .005:
+    if len(volumes) > 1 and not _passes(MASS_DRIFT, volumes[-1], volumes[0]):
         return CheckResult("ABORT", "mass_drift", current, tuple(details))
     visc_ref = reference.get("settled_viscous")
     if isinstance(visc_ref, dict):
         speed = str(reference.get("target_speed", "")); visc_ref = visc_ref.get(speed)
     if visc_ref is not None and current >= checkpoint:
-        error = abs(viscous[-100:].mean()-float(visc_ref))/max(abs(float(visc_ref)), 1e-12)
-        details.append(f"R2 viscous error={error:.4%}")
-        if error > .03:
+        error = _relative_check(VISCOUS_ERROR, viscous[-100:].mean(), visc_ref)
+        details.append("R2 viscous error=not finite" if error is None
+                       else f"R2 viscous error={float(error.metric):.4%}")
+        if error is None or error.status != "PASS":
             return CheckResult("ABORT", "viscous_off", current, tuple(details))
     if power_gate(total, pressure):
         if current <= .75 * n_cold:
@@ -94,7 +149,8 @@ def evaluate_checkpoint(case: Path, reference: dict, *, n_cold: int,
             fit = analyse(path, start=max(0, checkpoint))
             cycle = fit.get("cycles", [{}])[0].get("total")
             valid = cycle is not None and all(k in fit for k in ("aitken_total", "fit_total"))
-            valid &= all(abs(fit[k]-cycle)/max(abs(cycle), 1e-12) < .02 for k in ("aitken_total", "fit_total"))
+            valid &= all(_passes(ASYMPTOTE_AGREEMENT, fit[k], cycle)
+                         for k in ("aitken_total", "fit_total"))
         except Exception:
             valid = False
         if not valid:
