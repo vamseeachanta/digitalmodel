@@ -64,6 +64,14 @@ Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
 statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
 platform (Campos Basin) held in ``data/regional_metocean``. The anemometer
 height is ``null`` (not established) and is carried into cases as such.
+
+West Africa (#7310): the region ``west_africa_pirata_6s8e`` holds no extremes
+or waves. It carries the daily current means of the PIRATA 6S 8E mooring
+(:func:`summarise_daily_current_file`) and its daily 4 m wind means
+(:func:`summarise_daily_wind_file`, 2,061 days in 2006-2019), both held in
+``data/regional_metocean``. The wind block sets ``series_format`` to
+``gtmba_erddap_daily_wind`` so the ``--check`` run reads it with the daily
+reader; daily means understate hourly winds and gusts.
 """
 
 from __future__ import annotations
