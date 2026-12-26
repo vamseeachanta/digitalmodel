@@ -76,6 +76,33 @@
       "symbol": "γ_s",
       "safety_class": "all",
       "value": 1.3
+    },
+    {
+      "id": "f105-2006-t2-2-eta-low",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "eta",
+      "symbol": "η",
+      "safety_class": "low",
+      "value": 1.0
+    },
+    {
+      "id": "f105-2006-t2-2-eta-normal",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "eta",
+      "symbol": "η",
+      "safety_class": "normal",
+      "value": 0.5
+    },
+    {
+      "id": "f105-2006-t2-2-eta-high",
+      "status": "cited",
+      "citation_id": "dnv-rp-f105-2006-table-2-2",
+      "factor": "eta",
+      "symbol": "η",
+      "safety_class": "high",
+      "value": 0.25
     }
   ]
 }

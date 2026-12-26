@@ -58,7 +58,8 @@
               "gamma_on_IL",
               "gamma_on_CF",
               "gamma_k",
-              "gamma_s"
+              "gamma_s",
+              "eta"
             ]
           },
           "symbol": {
@@ -75,9 +76,35 @@
           },
           "value": {
             "type": "number",
-            "minimum": 1.0
+            "exclusiveMinimum": 0
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "const": "eta"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 1.0
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "minimum": 1.0
+                }
+              }
+            }
+          }
+        ],
+        "description": "Partial safety factors (gamma_*) are 1.0 or more; the allowable fatigue damage eta lies in (0, 1]."
       }
     }
   },
