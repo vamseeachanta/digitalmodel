@@ -56,6 +56,115 @@
       "sn_curve_nan_range": "ValueError"
     }
   },
+  "environmental_loading": {
+    "H7": {
+      "case": "ocimf-total-wind-45-current-90",
+      "coefficients": {
+        "CMc": 0.05,
+        "CMw": 0.05,
+        "CXc": 0.5,
+        "CXw": 0.5,
+        "CYc": 0.2875,
+        "CYw": 0.25,
+        "displacement": 150000.0,
+        "heading": 45.0
+      },
+      "conditions": {
+        "air_density": 1.225,
+        "current_direction": 90.0,
+        "current_speed": 1.0,
+        "water_density": 1025.0,
+        "wind_direction": 45.0,
+        "wind_speed": 30.0
+      },
+      "current_coefficients": {
+        "CMc": 0.05,
+        "CMw": 0.0,
+        "CXc": 0.0,
+        "CXw": 0.0,
+        "CYc": 0.575,
+        "CYw": 0.5,
+        "displacement": 150000.0,
+        "heading": 90.0
+      },
+      "current_fx": 0.0,
+      "current_fy": 1886000.0,
+      "current_mz": 52480000.0,
+      "displacement_t": 150000.0,
+      "geometry": {
+        "beam": 58.0,
+        "draft": 20.0,
+        "frontal_area_current": 6400.0,
+        "frontal_area_wind": 1000.0,
+        "lateral_area_current": 6400.0,
+        "lateral_area_wind": 5000.0,
+        "loa": 320.0
+      },
+      "total_fx": 275625.0,
+      "total_fy": 2575062.5,
+      "total_mz": 96580000.0,
+      "wind_fx": 275625.0,
+      "wind_fy": 689062.5,
+      "wind_mz": 44100000.0
+    },
+    "H8": {
+      "case": "ocimf-current-45deg-1p5ms-default-areas",
+      "coefficients": {
+        "CMc": 0.05,
+        "CMw": 0.1,
+        "CXc": 1.0,
+        "CXw": 1.0,
+        "CYc": 0.0,
+        "CYw": 0.0,
+        "displacement": 150000.0,
+        "heading": 0.0
+      },
+      "conditions": {
+        "air_density": 1.225,
+        "current_direction": 45.0,
+        "current_speed": 1.5,
+        "water_density": 1025.0,
+        "wind_direction": 0.0,
+        "wind_speed": 0.0
+      },
+      "current_coefficients": {
+        "CMc": 0.05,
+        "CMw": 0.05,
+        "CXc": 0.5,
+        "CXw": 0.5,
+        "CYc": 0.2875,
+        "CYw": 0.25,
+        "displacement": 150000.0,
+        "heading": 45.0
+      },
+      "current_fx": 3690000.0,
+      "current_fy": 2121750.0,
+      "current_mz": 118080000.0,
+      "displacement_t": 150000.0,
+      "geometry": {
+        "beam": 58.0,
+        "draft": 20.0,
+        "frontal_area_current": 6400.0,
+        "frontal_area_wind": 1000.0,
+        "lateral_area_current": 6400.0,
+        "lateral_area_wind": 5000.0,
+        "loa": 320.0
+      },
+      "total_fx": 3690000.0,
+      "total_fy": 2121750.0,
+      "total_mz": 118080000.0,
+      "wind_fx": 0.0,
+      "wind_fy": 0.0,
+      "wind_mz": 0.0
+    },
+    "refusals": {
+      "current_speed": "ValueError",
+      "displacement": "ValueError",
+      "draft": "ValueError",
+      "heading": "ValueError",
+      "wind_speed": "ValueError"
+    }
+  },
   "f1_one_sided_anchor_radius_m": 976.512943,
   "f1_one_sided_balanced": false,
   "f1_one_sided_intact_lines_past_anchor": [

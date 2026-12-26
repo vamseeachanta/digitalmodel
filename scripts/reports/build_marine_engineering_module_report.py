@@ -17,13 +17,18 @@ SCREEN = "mooring_analysis/spread_mooring_screen"
 CATENARY = "src/digitalmodel/marine_ops/marine_analysis/catenary/multi_segment.py"
 CALM = "calm_buoy_fatigue"
 CURVES = "src/digitalmodel/mooring_fatigue/curves.py"
+OCIMF = "environmental_loading/ocimf"
+ENV_TESTS = "tests/marine_ops/marine_engineering/environmental_loading"
+BENCH = "benchmarks/moored_vessel_loads"
+CASES = {"H7": "ocimf-total-wind-45-current-90", "H8": "ocimf-current-45deg-1p5ms-default-areas"}
+TABLE = "ocimf_linear_table.csv"
 SPEC = kit.ReportSpec(
     slug="marine_engineering",
     title="Marine engineering module analysis",
-    subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
-              "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
+    subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost), "
+              "CALM buoy mooring fatigue and environmental loading (wind, current and yaw moment)"),
     package=PACKAGE,
-    reviewed_revision="8ba704446f7472f7ffbfb16eee6b2fea14bf68bc",
+    reviewed_revision="ce8e870c0ef671a29496aaaa385ec7f85c475b1f",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -32,7 +37,11 @@ SPEC = kit.ReportSpec(
              "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py",
              f"{PACKAGE}/{CALM}.py", CURVES,
              "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
-             "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py"],
+             "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py",
+             f"{PACKAGE}/environmental_loading/__init__.py", f"{PACKAGE}/{OCIMF}.py",
+             "src/digitalmodel/common/validate.py", f"{BENCH}/cases.yaml", f"{BENCH}/{TABLE}",
+             f"{ENV_TESTS}/test_ocimf_inputs_7849.py", f"{ENV_TESTS}/test_ocimf_lookup_inputs_7849.py",
+             f"{ENV_TESTS}/test_current_surge_area_5973.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7849: API inventory of the spread-mooring screen, a synthetic "
               "four-line chain spread worked by hand (intact and the windward line lost), open findings "
@@ -50,13 +59,20 @@ SPEC = kit.ReportSpec(
               "Adds calm_buoy_fatigue: a synthetic constant-amplitude tension history on 84 mm studless "
               "chain worked by hand (H6), and probes of the input refusals F3 to F5 fixed by #8289. "
               "Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value "
-              "changes. F2 stays open for the other sub-packages."}],
+              "changes. F2 stays open for the other sub-packages."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "Adds environmental_loading at main ce8e870c0. H7 checks separate wind and current lookups "
+              "and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side "
+              "signs and F2 remain open. Spread and fatigue results are unchanged."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
                   "against an independent closed-form catenary, records F1 (fixed in revision B)\n"
                   "and open finding F2. Revision D adds `calm_buoy_fatigue`: a synthetic\n"
                   "constant-amplitude tension history worked by hand and the F3 to F5 refusals.\n"
+                  "Revision E adds `environmental_loading` with two hand checks against the public\n"
+                  "synthetic moored-vessel benchmark. H7 sums loads at different headings and\n"
+                  "H8 checks the current reference area. Both supply wind areas explicitly.\n"
                   "The other sub-packages are outside this revision. Code conformance and dynamic\n"
                   "response are `NOT_EVALUATED`."),
 )
@@ -154,8 +170,90 @@ def calm(scratch):
     }
 
 
+def environmental_case(db, inputs):
+    """Restrict the examples to the synthetic grid. Never fold or clamp a query."""
+    import warnings
+    from dataclasses import asdict
+
+    from digitalmodel.common import validate
+    from digitalmodel.marine_ops.marine_engineering import environmental_loading as env
+
+    if inputs["table"] != TABLE:
+        raise ValueError("Expected the synthetic benchmark table")
+    try:
+        for name in ("frontal_area_wind", "lateral_area_wind"):
+            validate.positive(name, inputs.get(name))  # no assumed freeboard
+        for name in ("wind_direction", "current_direction"):
+            validate.in_range(name, inputs[name], db.headings.min(), db.headings.max())
+        displacement = validate.in_range(
+            "displacement", inputs["displacement"], db.displacements.min(), db.displacements.max())
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+    geometry = env.VesselGeometry(**{k: inputs[k] for k in (
+        "loa", "beam", "draft", "frontal_area_wind", "lateral_area_wind")})
+    conditions = env.EnvironmentalConditions(**{k: inputs[k] for k in (
+        "wind_speed", "wind_direction", "current_speed", "current_direction", "air_density", "water_density")})
+    # The library can warn and substitute zero on interpolation failure.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        loads = env.EnvironmentalForces(db).calculate_total_forces(conditions, geometry, displacement)
+    if loads.current_coefficients is None:
+        raise ValueError("Missing current_coefficients")
+    if (loads.coefficients.heading != conditions.wind_direction
+            or loads.current_coefficients.heading != conditions.current_direction):
+        raise ValueError("Coefficient heading does not match the load direction")
+    return kit.canonical({"displacement_t": displacement, **asdict(loads)})
+
+
+def environmental_loading():
+    """Run H7 and H8 with the public benchmark inputs and probe the F6/F8 checks."""
+    import math
+    import warnings
+
+    import yaml
+
+    from digitalmodel.common import validate
+    from digitalmodel.marine_ops.marine_engineering import environmental_loading as env
+
+    directory = kit.ROOT / BENCH
+    cases = yaml.safe_load((directory / "cases.yaml").read_text(encoding="utf-8"))["cases"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        db = env.OCIMFDatabase(directory / TABLE)
+    results = {}
+    for label, case_id in CASES.items():
+        (case,) = (row for row in cases if row["id"] == case_id)
+        result = environmental_case(db, case["inputs"])
+        keys = ("total_fy",) if label == "H7" else ("current_fx", "current_fy")
+        for key in keys:
+            expected = validate.finite(key, case["expected"][key])
+            if not math.isclose(result[key], expected, rel_tol=1e-9, abs_tol=1e-6):
+                raise ValueError(f"{case_id} disagrees with benchmark for {key}")
+        results[label] = {"case": case_id, **result}
+
+    refusals = {}
+    for field, call in (
+        ("wind_speed", lambda: env.EnvironmentalConditions(-1, 45, 1, 90)),
+        ("draft", lambda: env.VesselGeometry(320, 58, None)),
+        ("heading", lambda: db.get_coefficients(math.nan, 150000)),
+        ("displacement", lambda: db.get_coefficients(45, True)),
+        ("current_speed", lambda: env.EnvironmentalConditions(30, 45, "1", 90)),
+    ):
+        try:
+            call()
+        except ValueError as exc:
+            if field not in str(exc):
+                raise
+            refusals[field] = "ValueError"
+        else:
+            raise ValueError(f"Invalid {field} accepted")
+    results["refusals"] = refusals
+    return results
+
+
 def calculate(scratch):
-    """Run the public screen on the synthetic spread."""
+    """Run the spread, fatigue and environmental examples."""
     kit.check_scratch(scratch)
     import math
 
@@ -219,6 +317,7 @@ def calculate(scratch):
     out["force_polygon_residual_N"] = round(out["force_polygon_residual_N"], 3) + 0.0
     # Closed-form route (no iteration; powers by deterministic_power): kept unrounded.
     out["calm_buoy_fatigue"] = calm(scratch)
+    out["environmental_loading"] = environmental_loading()
     return kit.canonical({"inputs": spread(), **out})
 
 
@@ -227,6 +326,8 @@ def sections(data):
     i = data["intact"]
     c = data["calm_buoy_fatigue"]
     l1, l2 = c["lines"]["L1"], c["lines"]["L2"]
+    env = data["environmental_loading"]
+    h7, h8 = env["H7"], env["H8"]
     x0 = data["anchor_radius_m"] - R
     numbers = kit.number_rows([
         ("Horizontal tension at zero load, each line", data["zero_load_horizontal_tension_N"][0], "N", "[M, H1]"),
@@ -248,13 +349,26 @@ def sections(data):
         ("CALM: fatigue life, line L2", c["lines"]["L2"]["fatigue_life_years"], "years", "[C, H6]"),
         ("CALM: inspection interval, line L2 (caller divisor 3)", c["lines"]["L2"]["inspection_interval_years"], "years", "[C, H6]"),
     ])
+    numbers += kit.number_rows([
+        (f"{label} {load} {quantity}", env[label][f"{load}_{key}"], unit, f"[E, B, {label}]")
+        for label, loads in (("H7", ("wind", "current", "total")), ("H8", ("current",)))
+        for load in loads
+        for key, quantity, unit in (("fx", "surge", "N"), ("fy", "sway", "N"), ("mz", "yaw moment", "N·m"))
+    ])
     inventory = kit.inventory(PACKAGE, [
         (SCREEN, "water depth (m), lines (fairlead m, segments m, N/m, N), pretension (N), load (N, deg) → offsets (m), tensions (N), safety factors, stiffness (N/m)"),
         (CALM, "tension history (Time (s), line tensions (kN)) or scatter diagram, E301 stress-range curve, nominal diameter (mm), design life (years), inspection divisor → damage, fatigue life (years), inspection interval (years)"),
+        (OCIMF, "synthetic CSV, displacement (t), headings (°), speeds (m/s), densities (kg/m³), vessel "
+         "dimensions (m) and areas (m²) → signed coefficients, surge and sway forces (N), yaw moment (N·m)"),
     ])
     return [
+        "<p>Use the environmental loads to check arithmetic only. Wind and current together give "
+        f"{h7['total_fy']:,.1f} N of sway [H7]. Current alone at a different heading and speed gives "
+        f"{h8['current_fx']:,.0f} N of surge [H8]. Design limits and margins are NOT_EVALUATED. "
+        "Vessel coefficients and the port-side sign convention are not established. "
+        "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The spread-mooring screen of <code>marine_ops/marine_engineering</code> reproduces an independent closed-form catenary for a synthetic four-line chain spread in 200 m of water. A pretension of 1 000 000 N gives H0 = 715 000 N and anchors at {data['anchor_radius_m']:.3f} m [H1]. A 400 000 N load along +x moves the platform {i['offset_x_m']:.3f} m, and the line anchored on the far side carries {i['L3_fairlead_tension_N']:.0f} N [H2]. The line forces close on the load to within 0.001 N, and every line meets T − H = w h [H3]. Losing that line (L3, found as the worst of the four by the screen) gives a quasi-static offset of {data['l3_removed_offset_x_m']:.3f} m with the opposite line slack and a smallest safety factor of {data['worst_case_min_safety_factor']:.3f} on MBL [H4]. No defect changes a reported value for a balanced spread. F1 is fixed in revision B: a one-sided spread that returns an offset of {data['f1_one_sided_offset_m']:.3f} m, beyond its own {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, now carries a zero-offset imbalance of {data['f1_one_sided_zero_load_residual_N']:.3f} N and a passed-anchor warning; the balanced spread carries none. Revision D adds the CALM buoy mooring fatigue route: ten 200 kN cycles in 100 s on 84 mm studless chain, repeated for 20 years, give a stress range of {l1['stress_range_MPa']:.3f} MPa and a design-life damage of {l1['damage']:.3f} (fatigue life {l1['fatigue_life_years']:.3f} years) against the hand value [H6]; halving the range divides the damage by 8, as m = 3 requires. The input refusals F3 to F5 (fixed by #8289) hold on every probe. Open finding F2: the other sub-packages are not covered. Code conformance and transient overshoot are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. This revision covers the spread-mooring screen and, from revision D, <code>calm_buoy_fatigue</code>. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. The report covers the spread-mooring screen, the CALM tension history and, in revision E, the <code>environmental_loading</code> CSV lookup and force methods. Plotting and sample generation are inventoried only. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. The chain is near-inextensible (EA 1e15 N) so that the closed-form catenary is an exact comparator.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Water depth", "200 m; fairleads at z = −10 m, so rise h = 190 m", "Synthetic"),
@@ -269,25 +383,59 @@ def sections(data):
             ("S-N curve", f"{c['curve_basis']}: N = {c['curve_intercept']:.1e} S^-{c['curve_m']:g}, S in MPa", "As held in mooring_fatigue.curves"),
             ("Design life", "20 years of 365.25 days; the history repeats for the whole life", "Synthetic; duration rule of the module"),
             ("Inspection divisor", "3 on the fatigue life", "Synthetic caller input; no code value is assumed"),
-        ], "Table 3.2. Synthetic inputs, CALM buoy fatigue."),
+        ], "Table 3.2. Synthetic inputs, CALM buoy fatigue.")
+        + kit.table(["Input", "Value and units", "Basis"], [
+            ("Hull", "150,000 t, LOA = LBP = 320 m, beam 58 m, draft 20 m", "assumed [B]"),
+            ("Wind areas", "Frontal 1,000 m², lateral 5,000 m²", "assumed, supplied explicitly [B]"),
+            ("Densities", "Air 1.225 kg/m³, water 1,025 kg/m³", "assumed [B]"),
+            ("H7", "Wind 30 m/s at 45°, current 1 m/s at 90°", h7["case"] + " [B]"),
+            ("H8", "Wind 0 m/s at 0°, current 1.5 m/s at 45°", h8["case"] + " [B]"),
+        ], "Table 3.3. Synthetic environmental loads. Headings run from stern through starboard to bow [B]."),
         "<p>[M] Each line is the elastic multi-segment catenary with a frictionless grounded part: H constant along the line, V rising by w per unit length, T = √(H² + V²). Anchors are placed along each line's azimuth at the span that gives the stated pretension at zero offset. [S] The screen solves surge and sway equilibrium, load + Σ H_i e_i = 0 with e_i the unit vector from fairlead to anchor, by damped Newton with a polish, for the intact system and with each line removed in turn; stiffness is the central difference of the line force. The worst line to lose is the case with the smallest safety factor. Only the quasi-static offset is computed.</p>"
-        f"<p>[C] <code>compute_fatigue_life</code> reads the Time (s) and kN columns, counts each line's cycles by rainflow (ASTM E1049, half cycles at 0.5), divides each tension range by the nominal area ({c['nominal_area_clause']}: two bars, 2πd²/4, for chain) to get the stress range S in MPa, and sums Miner damage n/N with N = a_D S^-m. The history damage is scaled by design life over history duration (F103, n_i = v_i P_i T_D). Fatigue life is design life over damage; the inspection interval is the fatigue life over the caller's divisor. The unsourced legacy curves <code>CHAIN_SN_SEAWATER</code> and <code>WIRE_ROPE_SN_SEAWATER</code> are refused.</p>",
+        f"<p>[C] <code>compute_fatigue_life</code> reads the Time (s) and kN columns, counts each line's cycles by rainflow (ASTM E1049-85, reapproved 2017, Sec. 5.4.4 assumed, half cycles at 0.5), divides each tension range by the nominal area ({c['nominal_area_clause']}: two bars, 2πd²/4, for chain) to get the stress range S in MPa, and sums Miner damage n/N with N = a_D S^-m. The history damage is scaled by design life over history duration (F103, n_i = v_i P_i T_D). Fatigue life is design life over damage; the inspection interval is the fatigue life over the caller's divisor. The unsourced legacy curves <code>CHAIN_SN_SEAWATER</code> and <code>WIRE_ROPE_SN_SEAWATER</code> are refused.</p>"
+        "<p>[E] For each fluid, q = ρV²/2 in Pa. Multiply q by the corresponding area and signed "
+        "coefficient for surge or sway. For yaw multiply q by lateral area, LOA and the moment coefficient. "
+        "Add like components. Both current areas are LBP × draft = 320 × 20 = 6,400 m² [B, P]. "
+        "The module uses LOA for LBP by default. Confirm the coefficient normalization for a real hull.</p>",
         f"<p>[H1] At touchdown V = 0 and T = H + w h on an inextensible line, so H0 = 1 000 000 − 1500 × 190 = 715 000 N. The span X of a grounded line (Irvine 1981) is X = L − s + a asinh(s/a), with a = H/w and s = √(h² + 2 h a). Solving X(H0) gives X0 = {x0:.3f} m, so the anchor radius is 30 + X0.</p>"
         f"<p>[H2] Under F = 400 000 N along +x, with H(X) from H1, the offset d solves F = H(X0 + d) − H(X0 − d) + 2 H(√(X0² + d²)) d/√(X0² + d²); the last term is the two side lines. The root is d = {i['offset_x_m']:.3f} m, and L3, anchored on −x, carries H(X0 + d) + w h.</p>"
         "<p>[H3] The force polygon Σ H_i e_i + F is rebuilt from the reported anchors, offset and horizontal tensions; for each line T − H = w h and T = √(H² + (w (L − grounded length))²).</p>"
         f"<p>[H4] With L3 removed, L1 slackens once its span falls to L − h = 810 m (H = 0), and the side lines alone hold the load: F + H(X0 − d) = 2 H(√(X0² + d²)) d/√(X0² + d²), root d = {data['l3_removed_offset_x_m']:.3f} m.</p>"
         f"<p>[H5] At zero offset every line of the one-sided spread carries H0 = 715 000 N along its azimuth (0°, 10°, 20°, 30°), so the resultant is H0 × |Σ e_i| = {data['f1_one_sided_zero_load_residual_N']:.3f} N; for the balanced spread the unit vectors cancel and the resultant is {data['balanced_zero_load_residual_N']:.3f} N.</p>"
-        f"<p>[H6] A = 2π × 84² / 4 = 11 083.539 mm². L1: S = 200 000 / 11 083.539 = {l1['stress_range_MPa']:.3f} MPa and N = 6.0e10 × S^-3; the 21 points give 10 cycles of 200 kN (rainflow: ranges {c['rainflow_L1']['ranges_kN']}, counts {c['rainflow_L1']['counts']}), so D = 10 / N × (20 × 365.25 × 86 400 / 100) = {l1['damage']:.3f}, a fatigue life of 20 / D = {l1['fatigue_life_years']:.3f} years, and design life exceeded: {str(l1['design_life_exceeded']).lower()}. L2 (100 kN): D = {l2['damage']:.3f}, life {l2['fatigue_life_years']:.3f} years, inspection interval {l2['inspection_interval_years']:.3f} years, design life exceeded: {str(l2['design_life_exceeded']).lower()}.</p>",
+        f"<p>[H6] A = 2π × 84² / 4 = 11 083.539 mm². L1: S = 200 000 / 11 083.539 = {l1['stress_range_MPa']:.3f} MPa and N = 6.0e10 × S^-3; the 21 points give 10 cycles of 200 kN (rainflow: ranges {c['rainflow_L1']['ranges_kN']}, counts {c['rainflow_L1']['counts']}), so D = 10 / N × (20 × 365.25 × 86 400 / 100) = {l1['damage']:.3f}, a fatigue life of 20 / D = {l1['fatigue_life_years']:.3f} years, and design life exceeded: {str(l1['design_life_exceeded']).lower()}. L2 (100 kN): D = {l2['damage']:.3f}, life {l2['fatigue_life_years']:.3f} years, inspection interval {l2['inspection_interval_years']:.3f} years, design life exceeded: {str(l2['design_life_exceeded']).lower()}.</p>"
+        "<p>[H7] At 150,000 t the synthetic table [B] gives the mean of its 100,000 and 200,000 t rows. "
+        "At 45° the wind coefficients (surge, sway, yaw) are (0.5, 0.25, 0.05). "
+        "At 90° the current coefficients are (0, (0.55 + 0.60)/2, 0.05). "
+        "Wind pressure is 1.225 × 30²/2 = 551.25 Pa and current pressure is 1,025 × 1²/2 = 512.5 Pa. "
+        f"Sway is 551.25 × 5,000 × 0.25 + 512.5 × 6,400 × 0.575 = {h7['total_fy']:,.1f} N. "
+        f"Yaw moment is (551.25 × 5,000 + 512.5 × 6,400) × 320 × 0.05 = {h7['total_mz']:,.0f} N·m.</p>"
+        "<p>[H8] With the same hull and no wind, the 45° current coefficients are "
+        "(0.5, (0.275 + 0.30)/2, 0.05) [B]. Pressure is 1,025 × 1.5²/2 = 1,153.125 Pa. "
+        f"Surge is 1,153.125 × 6,400 × 0.5 = {h8['current_fx']:,.0f} N. "
+        f"Sway is 1,153.125 × 6,400 × 0.2875 = {h8['current_fy']:,.0f} N.</p>",
         "<p>The report test [K] solves H1, H2 and H4 independently of the package with the closed-form catenary and Brent's method, and compares them at relative tolerance 1e-5 (offsets) to 1e-8 (tension); the H3 identities at 1e-6 and 1e-9. A negative control regenerates a consistent report with a wrong intact offset, and another with a wrong CALM damage, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
-        "<p>H6 is checked in the report test at relative tolerance 1e-9 from the formula alone, with the ratio of the L1 and L2 damage at 8 (m = 3). The F3 to F5 probes require a <code>ValueError</code> for each refused input. The CALM module tests [T] add rainflow counts, scatter-diagram weighting and the refusals of #8289.</p>",
+        "<p>H6 is checked in the report test at relative tolerance 1e-9 from the formula alone, with the ratio of the L1 and L2 damage at 8 (m = 3). The F3 to F5 probes require a <code>ValueError</code> for each refused input. The CALM module tests [T] add rainflow counts, scatter-diagram weighting and the refusals of #8289.</p>"
+        "<p>H7 and H8 use the public synthetic benchmark [B]. The builder checks H7 total sway and H8 "
+        "current surge and sway within 1e-9 relative or 1e-6 N absolute [B]. Test [K] independently "
+        "computes all components and both lookups from the table formulas. No published physical load "
+        "measurement is established for this assumed hull.</p>",
         "<p>Every cell is formatted from the canonical results; solver outputs are rounded to 9 significant digits, so a rebuild is byte-identical across platforms, in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         f"<p>F1 (fixed in revision B). Revision A did not check that the pretensioned pattern balances at zero offset or that the solved offset stays inside the anchor pattern. Four lines at azimuths 0°, 10°, 20° and 30° with the same load return an intact offset of {data['f1_one_sided_offset_m']:.3f} m, past the {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, with a smallest safety factor of {data['f1_one_sided_min_safety_factor']:.3f}. The screen now returns <code>pattern_check</code> (zero-offset resultant {data['f1_one_sided_zero_load_residual_N']:.3f} N [H5], balanced: {str(data['f1_one_sided_balanced']).lower()}, tolerance 1e-6 of the summed horizontal pretension) and, per case, <code>lines_past_anchor</code> (intact: {', '.join(data['f1_one_sided_intact_lines_past_anchor'])}), with {data['f1_one_sided_warning_count']} warnings in <code>warnings</code>. The values are still returned, not refused. The balanced spread of section 3 has no warning. The test <code>test_spread_pattern_check_7849.py</code> fails on revision A with <code>KeyError: 'pattern_check'</code>.</p>"
         "<p>F3 to F5 (fixed by #8289, probed in revision D). Before that change <code>history_damage</code> returned 0.0 damage for a negative or NaN area and paired counts with ranges of another length; <code>MinersRuleDamage.compute</code> took NaN or negative cycles; <code>SNcurve.cycles_to_failure</code> took a NaN range. Each probe now raises <code>ValueError</code>, and the legacy unsourced chain curve is refused by <code>compute_fatigue_life</code>.</p>"
-        "<p>F2 (open). <code>environmental_loading</code> (OCIMF), <code>hydrodynamic_coefficients</code>, the FPSO mooring workflow, <code>component_database</code> and <code>visualization</code> are not reviewed; their results are not established by this report. <code>calm_buoy_fatigue</code> is reviewed from revision D for the single-history route; its scatter-diagram route is covered by the module tests only.</p>"
+        "<p>F6 (#8316) and F8 (#8474). The build requires named refusals for negative wind speed, "
+        "text current speed, missing draft, NaN heading and boolean displacement. F9 (#8474) gives "
+        "the current its own lookup. In H7 the wind row would give CYc = 0.2875, half the required "
+        "0.575 [B]. The report records the current lookup in <code>current_coefficients</code>.</p>"
+        "<p>F7 (open). The default wind areas use an assumed 10 m freeboard [E] with no established "
+        "source. Both cases require explicit wind areas. The library folds headings above 180° without "
+        "reversing sway or yaw and can clamp out-of-grid queries. The report refuses headings outside "
+        "0° to 180° and displacements outside 100,000 to 200,000 t [B]. It stops on interpolation warnings. "
+        "Port-side loads, other coefficient tables and OCIMF compliance are NOT_EVALUATED.</p>"
+        "<p>F2 (open). <code>hydrodynamic_coefficients</code>, the FPSO mooring workflow, <code>component_database</code> and <code>visualization</code> are not reviewed; their results are not established by this report. <code>calm_buoy_fatigue</code> is reviewed from revision D for the single-history route; its scatter-diagram route is covered by the module tests only.</p>"
         "<p>Input checks probed and found to hold: a NaN heading and a boolean load are refused by name, a pretension below the hanging-line weight is refused, and a pretension above the line's reach is refused.</p>"
-        "<p>NOT_EVALUATED: transient overshoot after a line breaks; yaw, wave-frequency and low-frequency motion; seabed friction; code safety-factor conformance (the screen reports MBL/T only); the fatigue safety factor and corrosion allowance of a design (caller inputs); physical validation.</p>",
-        "<p>The next revision should extend the report to the other sub-packages one at a time (F2), starting with <code>environmental_loading</code> (OCIMF), once the F7 freeboard decision is made.</p>",
+        "<p>NOT_EVALUATED: transient overshoot after a line breaks; yaw motion, wave-frequency and low-frequency motion; seabed friction; code safety-factor conformance (the screen reports MBL/T only); the fatigue safety factor and corrosion allowance of a design (caller inputs); physical validation.</p>",
+        "<p>Confirm measured wind areas and the sign convention before applying loads to a vessel. Extend F2 to hydrodynamic coefficients next. The CALM scatter-diagram example remains open.</p>",
         f"<ul><li>[S] {kit.source_link(PACKAGE + '/' + SCREEN + '.py')}: spread-mooring screen.</li>"
         f"<li>[M] {kit.source_link(CATENARY)}: elastic multi-segment catenary; Jonkman, NREL/TP-500-41958 (2007), Eqs. 2-38 with C_B = 0, and Irvine, <em>Cable Structures</em> (1981), Sec. 2.2, as cited in the module.</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_mooring_screen.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_spread_independent.py')}: module tests.</li>"
@@ -296,7 +444,15 @@ def sections(data):
         f"<li>[C] {kit.source_link(PACKAGE + '/' + CALM + '.py')}: CALM buoy mooring fatigue; DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102 and F103, as cited in the module.</li>"
         f"<li>[C] {kit.source_link(CURVES)}: S-N curves; {c['curve_basis']}, as cited in the module.</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py')}: CALM module tests.</li>"
-        "<li>[H1] to [H6]: hand calculations in section 5. [F1]: finding probe in section 8.</li></ul>",
+        f"<li>[E] {kit.source_link(f'{PACKAGE}/{OCIMF}.py')} implements the force and yaw equations.</li>"
+        f"<li>[B] {kit.source_link(f'{BENCH}/cases.yaml')} and {kit.source_link(f'{BENCH}/{TABLE}')} "
+        "provide the synthetic cases and coefficient laws. The benchmark cites OCIMF (2010), "
+        "<em>Estimating the Environmental Loads on Anchoring Systems</em>, Fig. 1 and worksheet A2/B2 "
+        "for headings. The orientation is assumed here.</li>"
+        '<li>[P] Oh, Ham &amp; Ku, <a href="https://doi.org/10.3390/jmse8110898">J. Mar. Sci. Eng. '
+        '8(11), 898 (2020)</a>, Eqs. (5)–(8), especially Eq. (7) for surge current, as cited by [B]. '
+        'Application to this hull is assumed. No licensed coefficient data were used.</li>'
+        "<li>[H1] to [H8]: hand calculations in section 5. [F1]: finding probe in section 8.</li></ul>",
     ]
 
 

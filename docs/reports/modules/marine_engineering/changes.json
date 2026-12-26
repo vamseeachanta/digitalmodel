@@ -18,5 +18,10 @@
     "change": "Adds calm_buoy_fatigue: a synthetic constant-amplitude tension history on 84 mm studless chain worked by hand (H6), and probes of the input refusals F3 to F5 fixed by #8289. Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value changes. F2 stays open for the other sub-packages.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Adds environmental_loading at main ce8e870c0. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

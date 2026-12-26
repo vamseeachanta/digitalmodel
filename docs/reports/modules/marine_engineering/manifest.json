@@ -1,31 +1,39 @@
 {
   "artifacts": {
-    "README.md": "f6c3ba0ed8b7516ab0f16090db1f970d63a15346ac601d55f26f6660daa82290",
-    "changes.json": "2c36b27941127a3e46e095fd37355b55326a476fd5a7b5cf15e157a5dad14cfb",
-    "index.html": "819fa4c42751a686d55bdfcd9933c0d828fddda829d2fb36960d8ed49433e186",
-    "results.json": "a2bfb34332b84db817de86d1f6bf33f2d55a2a8e7078d512b1f12789792a0e5f"
+    "README.md": "60277250b0691a2332b0b08f63c5239c47842556ebed9af5a9c1bb54ebd89f05",
+    "changes.json": "11f1085fe5e9f5fdbc7f008873b36849f28b4590a0482429de557c126de11a3d",
+    "index.html": "89ca22fe52ab007e8eb60a7b438788821aaa534487a05e139d193154743d3780",
+    "results.json": "c78c291c4df622bb3c5c1d90c9e46e688f3d772eec9041c458a9ffb913fbc861"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_marine_engineering_module_report.py",
-  "generator_sha256": "1ad7564e7bf410b25e8f852e173d4e00a53538b42a44dd5890aa32248f05ad4a",
+  "generator_sha256": "3c6aaf592c1471fa28b47729c37282abc401959992a2f0080e23d79ecd832fc8",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "8ba704446f7472f7ffbfb16eee6b2fea14bf68bc",
+  "reviewed_source_revision": "ce8e870c0ef671a29496aaaa385ec7f85c475b1f",
   "schema_version": 1,
   "sources": {
+    "benchmarks/moored_vessel_loads/cases.yaml": "8f74cf876f2bb4fc281752a9ab3ce72d4f15d62c3937d1788a310772bb0f5738",
+    "benchmarks/moored_vessel_loads/ocimf_linear_table.csv": "470fbf1d65b9ab84c872bf141ec56ff008834d05f4ea701de6858ecd0ce16134",
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/marine_ops/marine_analysis/catenary/multi_segment.py": "7f5ee2d90325f90c0a641c5583b19e14775d821210a0550248ce45450aab3931",
     "src/digitalmodel/marine_ops/marine_engineering/__init__.py": "3990dc3d3a411562e5b77d39be111932e1ae59ce916e8c4e89ebd8201f4ffbc9",
     "src/digitalmodel/marine_ops/marine_engineering/calm_buoy_fatigue.py": "96442d7c7c81a206d2c98454cab6de15fa97f380a955350a5fd8ad2e3b9b76b6",
+    "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/__init__.py": "14bdd623aa5038aec6c384df91aa6cb7f4348d297451af0f48bc10a099013325",
+    "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "d66d4c01470db26c34ab4dba389ce8d3f2893dae918efd4a889c20f7059d4e20",
     "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/__init__.py": "1233fd1cd62c0dc510edb6bc542faa5d80a8d683a0a1e9f992a5ad39173339e4",
     "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/spread_mooring_screen.py": "a5016cbfb87f3f804c5002188f75499d4444f7b39f840c4ff3bde0b155096375",
     "src/digitalmodel/mooring_fatigue/curves.py": "ba71aa692fc9b01624f590f9c3374d46f7041591c48677fb0080a0e55533dd0e",
+    "tests/marine_ops/marine_engineering/environmental_loading/test_current_surge_area_5973.py": "a1cf42283ccd7b536debffed365f1feef5b088d46b338283d044b2acaffcf9b2",
+    "tests/marine_ops/marine_engineering/environmental_loading/test_ocimf_inputs_7849.py": "4c12d2a1b3ae1d927762e25bff40f39f02be5ec63fe14524a9be36b3f7bb4696",
+    "tests/marine_ops/marine_engineering/environmental_loading/test_ocimf_lookup_inputs_7849.py": "756dbbf23699dab3619b265fe81a6b899015819e355c0829feaf82d7663787ec",
     "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py": "092a69840a0b0d78fe2dd8b9ec180d64dc50a28f7d4e5796bc4a2f19dbaf0418",
     "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py": "5004216db25b98974a1793dfaf9fb4ef47feec1750a85aad65cad4f810a5acc2",
     "tests/marine_ops/marine_engineering/test_spread_independent.py": "fabb63ac0fad3e010400a60d567f4c5c87a4f98c9b80db256abcd2b873f6212b",
     "tests/marine_ops/marine_engineering/test_spread_mooring_screen.py": "3b59917e832036d024bad0c6b9c4791a3503730aca43316cfdfaeff6f4f33036",
     "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py": "2693bac535799a8566e6ecde11cb4e18cda3c123e5a85435fac57a4e41fdac73",
-    "tests/reporting/test_marine_engineering_module_report.py": "929a09d5b2a1ac052c017ff34dea707363d2675348fe0ce53291c79534492f0c"
+    "tests/reporting/test_marine_engineering_module_report.py": "66b9bcc5fd290ec50bb3b1ea3fbf1cdbfccb53791b30a6ebab199135163a1220"
   }
 }
