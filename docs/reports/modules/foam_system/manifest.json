@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "5673ef50e79d97d4c6e109a3c9d0214d94a12a8ae8df88ec24947bf9d52724c3",
-    "changes.json": "e1de560069752a4267175962bf76c833a171b6db0f828241793f471327cd319d",
-    "index.html": "7e65711697039e696476d32735d9715d3e531570a1e56d5888688ff61f5eea2d",
+    "changes.json": "7ec1305b446262cd132905af825caec34f1a01ec12a9fe5dad527b72179e2f13",
+    "index.html": "f24eccb0256ce7d5bb710b65076712cbdb298c551265dde1e4f58c07b452d204",
     "results.json": "1316462d4c547544881127f30fbcbd7bf4a72fcaf725a185e98732b3d50107e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_foam_system_module_report.py",
-  "generator_sha256": "7319c689db9e27fac54509e2032a0fe884b0a3ada25b132bcf754ce95f25f349",
+  "generator_sha256": "59fd3385fbcddc6fd3cff048c0914900abc36ec5c053e669da2b7002833250ca",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "31423c7e6b615bd865db6477fe703b4f16fdc29b",
+  "reviewed_source_revision": "22950870b279d578726b3565e08be6cf998c2049",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -18,8 +18,8 @@
     "src/digitalmodel/foam_system/__init__.py": "4c9b7aa5f0acbf6d7ebdc4a5449efccf6b0b5fbe9898a36c093dfce0a9f2ccbf",
     "src/digitalmodel/foam_system/criteria_library.py": "1ed8653a60c96131dbcfdce08ea3772090711214c4c488cc4003c0d2f5152f2c",
     "src/digitalmodel/foam_system/pump_redundancy.py": "9379b71b5cd68a32419f648370fba5f638022279746877b7154deee3da7b81ed",
-    "src/digitalmodel/foam_system/sizing.py": "157b103489ec486ef2c1eae66fe1a9d2b6c14f6d3c9cb404b8016811086479e1",
-    "src/digitalmodel/foam_system/workflow.py": "e354e892bf01045f4aeb1933edb700dc9621cbe43dd6be200cff1401946bf993",
-    "tests/reporting/test_foam_system_module_report.py": "7f82387b0dc1d1947b67959e0eced3f287dad3c1465be1fe3fafb7b33b1c2894"
+    "src/digitalmodel/foam_system/sizing.py": "16252c4494724ced702379c6557dcf5e0eada4b5c9b90267e37d566669cb9447",
+    "src/digitalmodel/foam_system/workflow.py": "bb6acf7f4721668c91e01fc1f57446538ccc90429bf916bdf140164a6283fe3d",
+    "tests/reporting/test_foam_system_module_report.py": "e0c1630907feb208444b744a6abec8aa5db6b1f99c36be21b1331b91a700c86c"
   }
 }

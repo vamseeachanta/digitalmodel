@@ -144,3 +144,7 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_report_includes_turbulent_boundary():
+    assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")

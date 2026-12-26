@@ -1541,3 +1541,11 @@ def test_report_records_revision_y_and_f49_to_f51():
                    "<b>F51, fixed (revision Y).</b>", "Table 4aw.", "Table 4ax.",
                    "<td>Y</td>", "validate_profile"):
         assert marker in page
+
+
+def test_anchor_table_limits_hard_group_and_qualifies_source():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split("<h3>Drag anchors and suction caissons")[1].split("Table 4ah.")[0]
+    assert "Eq. 7-2 and Table 7.5-1" in section and "assumed" in section
+    assert "sand or very stiff to hard clay" in section
+    assert "hard group (API key stiff_clay) [kN]</td><td>933.692" in section
