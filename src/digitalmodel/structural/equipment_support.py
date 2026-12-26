@@ -33,9 +33,21 @@ Method and locators (values and clause numbers only)
   triangular over a contact length ``3 (L / 2 - e)``,
   ``q_max = 2 P / (3 B (L / 2 - e))``; no bearing when ``e >= L / 2``.
 
+- Rack floor: the rack weight spread over its bay (rack width times row pitch)
+  and over its own footprint, each against the live-load allowance the caller
+  states; the leg load (weight over four legs) against a concentrated-load
+  allowance when one is given. Deflection flag: ACI 318-19 Table 7.3.1.1
+  minimum thickness of solid nonprestressed one-way slabs, l/20 simply
+  supported, l/24 one end continuous, l/28 both ends continuous, l/10
+  cantilever, times ``(0.4 + fy / 100,000)`` for fy other than 60,000 psi;
+  normalweight concrete. A thinner slab is not failed: it needs the computed
+  deflection of 7.3.2. Values cross-read from the ideCAD one-way slab design
+  limits page and the Tekla Tedds ACI one-way slab verification example
+  (retrieved 26 Dec 2026).
+
 Not established here: ``ap`` and ``Rp`` by component type, wind pressure from
 speed, passive lateral bearing, pad flexure and punching, the beam-size
-shortlist, the rack floor screen, and anchor design to ASCE 7-16 13.4.2
+shortlist, slab flexure and punching under rack legs, and anchor design to ASCE 7-16 13.4.2
 (overstrength and ductility rules). Anchor demands are ASD-level and do not
 include overstrength.
 """
@@ -51,6 +63,8 @@ __all__ = [
     "presumptive_soil_values",
     "nonstructural_seismic_force",
     "equipment_pad_bearing_check",
+    "ACI_318_19_TABLE_7_3_1_1",
+    "rack_floor_load_screen",
 ]
 
 #: 1 psf = 0.45359237 kg x 9.80665 m/s^2 / 0.3048^2 m^2 [kPa]
@@ -303,5 +317,94 @@ def equipment_pad_bearing_check(
         "soil": soil,
         "lateral_load": lateral_load,
         "edition_basis": dict(EDITION_BASIS),
+        "notice": SCREENING_NOTICE,
+    }
+
+
+#: ACI 318-19 Table 7.3.1.1 span over minimum thickness, solid nonprestressed one-way slabs.
+ACI_318_19_TABLE_7_3_1_1 = {
+    "simply_supported": 20.0,
+    "one_end_continuous": 24.0,
+    "both_ends_continuous": 28.0,
+    "cantilever": 10.0,
+}
+
+
+def rack_floor_load_screen(
+    rack_weight_kn: float,
+    footprint_m: Sequence[float],
+    aisle_pitch_m: float,
+    slab_span_m: float,
+    live_load_allowance_kpa: float,
+    slab_thickness_m: float | None = None,
+    support: str = "simply_supported",
+    fy_psi: float = 60000.0,
+    concentrated_load_allowance_kn: float | None = None,
+) -> dict:
+    """Rack weight against a floor live-load allowance, with a span-to-depth flag.
+
+    ``footprint_m`` is ``(width, depth)`` of one rack; ``aisle_pitch_m`` is the
+    distance between row centrelines (rack depth plus aisle), so one rack's bay
+    is ``width x aisle_pitch_m``. The allowances are the caller's (design live
+    load of the floor and its concentrated load); none are held here.
+    """
+    w = _num("rack_weight_kn", rack_weight_kn, positive=True)
+    if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
+        raise ValueError("footprint_m must be (width, depth)")
+    width = _num("rack width", footprint_m[0], positive=True)
+    depth = _num("rack depth", footprint_m[1], positive=True)
+    pitch = _num("aisle_pitch_m", aisle_pitch_m, positive=True)
+    if pitch < depth:
+        raise ValueError("aisle_pitch_m must be at least the rack depth")
+    span = _num("slab_span_m", slab_span_m, positive=True)
+    allow = _num("live_load_allowance_kpa", live_load_allowance_kpa, positive=True)
+    if support not in ACI_318_19_TABLE_7_3_1_1:
+        raise ValueError("support must be one of " + ", ".join(ACI_318_19_TABLE_7_3_1_1))
+    fy = _num("fy_psi", fy_psi, positive=True)
+
+    uniform = w / (width * pitch)
+    footprint = w / (width * depth)
+    leg = w / 4.0
+    not_established: list[str] = []
+    conc_util = None
+    if concentrated_load_allowance_kn is None:
+        not_established.append("concentrated load check: no concentrated_load_allowance_kn given")
+    else:
+        conc = _num("concentrated_load_allowance_kn", concentrated_load_allowance_kn, positive=True)
+        conc_util = leg / conc
+
+    factor = 1.0 if fy == 60000.0 else 0.4 + fy / 100000.0
+    h_min = span / ACI_318_19_TABLE_7_3_1_1[support] * factor
+    if slab_thickness_m is None:
+        thick = None
+        deflection_needed = None
+        not_established.append("span-to-depth flag: no slab_thickness_m given")
+    else:
+        thick = _num("slab_thickness_m", slab_thickness_m, positive=True)
+        deflection_needed = thick < h_min
+
+    u_util = uniform / allow
+    detailed = (
+        u_util > 1.0
+        or (conc_util is not None and conc_util > 1.0)
+        or bool(deflection_needed)
+    )
+    return {
+        "uniform_load_kpa": uniform,
+        "uniform_utilisation": u_util,
+        "footprint_pressure_kpa": footprint,
+        "footprint_utilisation": footprint / allow,
+        "leg_load_kn": leg,
+        "concentrated_utilisation": conc_util,
+        "minimum_thickness_m": h_min,
+        "slab_thickness_m": thick,
+        "deflection_check_needed": deflection_needed,
+        "detailed_analysis_needed": detailed,
+        "not_established": not_established,
+        "edition_basis": "ACI 318-19 Table 7.3.1.1 (normalweight concrete); allowances user supplied",
+        "notes": [
+            "footprint pressure is a local figure; the uniform bay load is compared with a uniform live load",
+            "slab flexure, shear and punching under the legs are not checked",
+        ],
         "notice": SCREENING_NOTICE,
     }
