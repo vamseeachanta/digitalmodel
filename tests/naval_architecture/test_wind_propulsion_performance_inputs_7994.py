@@ -8,7 +8,8 @@ reference speed or eta_D (and a ZeroDivisionError for eta_D = 0), and
 """
 import math
 from dataclasses import replace
-from itertools import permutations
+from itertools import accumulate, permutations
+from random import Random
 
 import pytest
 
@@ -112,6 +113,46 @@ def test_half_weight_reached_exactly_and_negative_power_preserved():
     out = available_effective_power(cells + [ForceCell(5, 20, 0.5, -2, 0)], 10, 0.8)
     assert (out.q, out.probability_used) == (10, 0.5)
     assert out.feff_peff_kw == pytest.approx(-6.43)
+
+
+@pytest.mark.parametrize("n", [11, 13, 22, 98])
+def test_normalised_equal_weights(n):
+    cells = [ForceCell(5, angle, 1 / n, 10, 0) for angle in range(n)]
+    out = available_effective_power(cells, 12)
+    assert out.q == (n + 1) // 2
+    assert out.probability_used == pytest.approx(out.q / n, rel=0, abs=math.ulp(out.q / n))
+    assert out.feff_peff_kw == pytest.approx(0.5144 * 12 / 0.7 * 10, rel=1e-12)
+
+
+def test_three_sixths_reach_half_weight():
+    # MEPC.1/Circ.896 (14 Dec 2021) para 2.3.1, synthetic forces.
+    # The top three cells have mean force (300 + 200 + 100) / 3 = 200 kN.
+    forces = [300, 200, 100, 10, 5, 0]
+    cells = [ForceCell(5, angle, 1 / 6, f, 0) for angle, f in enumerate(forces)]
+    out = available_effective_power(cells, 12)
+    assert (out.q, out.probability_used) == (3, 0.5)
+    assert out.feff_peff_kw == pytest.approx(0.5144 * 12 / 0.7 * 200, rel=1e-12)
+    assert available_effective_power(cells[:3], 12) == out
+
+
+def test_count_weights_match_integer_cutoff():
+    # Compare count/total weights with the exact integer half-count test.
+    rng = Random(7994)
+    for _ in range(20):
+        counts = [rng.randint(1, 1000) for _ in range(50)]
+        total = sum(counts)
+        cells = [ForceCell(5, i, count / total, 50 - i, 0) for i, count in enumerate(counts)]
+        expected_q = next(i for i, n in enumerate(accumulate(counts), 1) if 2 * n >= total)
+        assert available_effective_power(cells, 12).q == expected_q
+
+
+def test_real_probability_gaps_are_preserved():
+    cells = [ForceCell(5, 0, 0.25, 20, 0), ForceCell(5, 90, 0.25 - 1e-14, 10, 0)]
+    with pytest.raises(ValueError, match="below"):
+        available_effective_power(cells, 12)
+    assert available_effective_power(cells + [ForceCell(5, 180, 0.5, 0, 0)], 12).q == 3
+    with pytest.raises(ValueError, match="above"):
+        available_effective_power(cells + [ForceCell(5, 180, 0.5 + 2e-14, 0, 0)], 12)
 
 
 @pytest.mark.parametrize("bad", [NAN, INF, -INF, None, True, False, "0.5"])

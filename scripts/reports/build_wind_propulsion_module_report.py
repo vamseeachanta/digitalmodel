@@ -75,8 +75,8 @@ SPEC = kit.ReportSpec(
              {"revision": "F", "date": "2026-12-26", "change":
               "F6 resolved by an assumed module order for equal forces. Reversing the Appendix 2 "
               "matrix now preserves 554.537 kW [H10]. All six permutations of the synthetic "
-              "tie give 100.880 kW [H11]. Matrix inputs are checked before selection and "
-              "decimal weights determine the half-probability boundary."}],
+              "tie give 100.880 kW [H11]. The matrix total and the half-weight "
+              "cutoff allow for rounding of the input probabilities."}],
     readme_intro=("inventories the public API of `src/digitalmodel/wind_propulsion`,\n"
                   "checks the apparent-wind, height-correction, sail-force, rotor and heel functions of\n"
                   "`aero` and `performance` (speed, route saving, Circ.896 available power) against hand\n"
@@ -292,7 +292,7 @@ def sections(data):
             ("Air density; height exponent; cap", "1.225 kg/m³; 1/9; 300 m", "[S] paras 2.4.3.1.6.2 and 2.4.3.1.3"),
         ], "Table 3.1. Synthetic inputs and the Circ.896 values used."),
         "<p>[A] U(z) = U10 (min(z, 300)/10)^(1/9). With heading along +x and angles from the bow: u = V + U cos TWA, v = U sin TWA, AWS = √(u² + v²), AWA = atan2(v, u). With q = ½ ρ AWS²: L = q A CL, D = q A CD, X = L sin AWA − D cos AWA, Y = L cos AWA + D sin AWA, M = Y z_lever. CFx = CL sin AWA − CD cos AWA and F = CFx q A [S para 2.4.3.1.6]. Rotor: A = height × diameter, P = CP q AWS A. Steady heel φ = asin(M/(Δ g GM)), valid while GZ is linear in heel.</p>"
-        "<p>[P] Speed: bisection on X(V)/1000 + T_prop − R(V) = 0 over [0, top of the curve]. Route: per bin, credit min(max(X, 0), R); saving credit V/η_D − P_drive; expected saving Σ p saving; required power R V/η_D; head-wind drag penalty Σ p (−X) V/η_D, reported and not subtracted; fuel = saving × hours × SFOC/10⁶. Circ.896 para 2.3.1: elements sorted by F, descending; q the smallest count with Σ W ≥ 1/2; f_eff P_eff = (0.5144 V_ref/η_D Σ_q F W − Σ_q P W)/Σ_q W [S]. The assumed module order for exactly equal forces follows Appendix 2 rows then columns, by increasing wind speed and then angle. At duplicate coordinates the lower probability comes first, then the lower drive power. Decimal weights determine q.</p>",
+        "<p>[P] Speed: bisection on X(V)/1000 + T_prop − R(V) = 0 over [0, top of the curve]. Route: per bin, credit min(max(X, 0), R); saving credit V/η_D − P_drive; expected saving Σ p saving; required power R V/η_D; head-wind drag penalty Σ p (−X) V/η_D, reported and not subtracted; fuel = saving × hours × SFOC/10⁶. Circ.896 para 2.3.1: elements sorted by F, descending; q the smallest count with Σ W ≥ 1/2; f_eff P_eff = (0.5144 V_ref/η_D Σ_q F W − Σ_q P W)/Σ_q W [S]. The assumed module order for exactly equal forces follows Appendix 2 rows then columns, by increasing wind speed and then angle. At duplicate coordinates the lower probability comes first, then the lower drive power. The module sums the supplied probabilities exactly. At 1/2 and 1 it allows half the spacing between adjacent floating-point values per weight in the sum. For example, three weights of 1/6 reach 1/2 within that rounding allowance.</p>",
         "<p>[H1] 3^(1/9) = 1.129831; U(30) = 11.298310 m/s. At 400 m the 300 m cap applies: 30^(1/9) = 1.459233, U = 14.592328 m/s.</p>"
         "<p>[H2] u = 6 m/s (cos 90° = 0), v = 11.298310 m/s; AWS = √(36 + 127.651801) = 12.792646 m/s; AWA = atan2(11.298310, 6) = 62.029334°.</p>"
         "<p>[H3] q = 0.6125 × 12.792646² = 100.237 Pa; A = 1000 m²; L = 1.5 q A and D = 0.3 q A. sin AWA = 11.298310/12.792646 and cos AWA = 6/12.792646, so X = q A (1.5 × 11.298310 − 0.3 × 6)/12.792646 = 118 687.896 N and Y = q A (1.5 × 6 + 0.3 × 11.298310)/12.792646 = 97 077.821 N; M = 25 Y.</p>"

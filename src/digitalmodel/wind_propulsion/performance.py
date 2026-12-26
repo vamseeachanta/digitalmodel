@@ -33,7 +33,7 @@ import csv
 import math
 from bisect import bisect_right
 from dataclasses import dataclass, field
-from decimal import Decimal, localcontext
+from fractions import Fraction
 from importlib import resources
 from typing import Sequence
 
@@ -327,6 +327,26 @@ class AvailableEffectivePower:
     eta_d: float
 
 
+def _probability_cutoff(ordered: Sequence[ForceCell]) -> tuple[int, float]:
+    """Find the first half-weight prefix and validate the entire matrix."""
+    # A count/total ratio can round by half an ulp when stored as a float.
+    # Sum the supplied values and their error bounds exactly so the tolerance
+    # covers input rounding only, even for long prefixes of small weights.
+    half = Fraction(1, 2)
+    total = roundoff = Fraction(0)
+    selected = None
+    for q, cell in enumerate(ordered, start=1):
+        total += Fraction(cell.probability)
+        roundoff += Fraction(math.ulp(cell.probability)) / 2
+        if selected is None and total + roundoff >= half:
+            selected = q, float(max(half, total))
+    if total - roundoff > 1:
+        raise ValueError("matrix probabilities sum above 1")
+    if selected is None:
+        raise ValueError("matrix probabilities sum below 1/2")
+    return selected
+
+
 def available_effective_power(
     cells: Sequence[ForceCell], v_ref_kn: float, eta_d: float = ETA_D_CIRC896
 ) -> AvailableEffectivePower:
@@ -334,6 +354,7 @@ def available_effective_power(
 
     Elements sorted by force, descending; q is the smallest count with
     cumulative W >= 1/2 (and the cumulative W of q-1 elements < 1/2).
+    The comparisons at 1/2 and 1 allow half an ulp per supplied weight.
     For exactly equal forces the module assumes ascending wind speed,
     angle, probability and drive power. An IMO tie rule is not established.
     """
@@ -343,22 +364,8 @@ def available_effective_power(
     if _finite("eta_d", eta_d, minimum=0, strict=True) > 1.0:
         raise ValueError(f"eta_d must be in (0, 1], got {eta_d!r}")
     ordered = sorted(cells, key=ForceCell._order_key)
-    # Sum decimal weights as printed. Binary accumulation can put ten
-    # 0.05 cells just below half and incorrectly admit an eleventh cell.
-    with localcontext() as ctx:
-        ctx.prec = 28
-        weights = [Decimal(str(c.probability)) for c in ordered]
-        if sum(weights) > 1:
-            raise ValueError("matrix probabilities sum above 1")
-        cum = Decimal(0)
-        for q, weight in enumerate(weights, start=1):
-            cum += weight
-            if cum >= Decimal("0.5"):
-                break
-        else:
-            raise ValueError("matrix probabilities sum below 1/2")
+    q, sw = _probability_cutoff(ordered)
     used = ordered[:q]
-    sw = float(cum)
     fore = KNOT_MPS_CIRC896 * v_ref_kn / eta_d * math.fsum(c.force_kn * c.probability for c in used)
     aft = math.fsum(c.power_kw * c.probability for c in used)
     power = _finite("feff_peff_kw", (fore - aft) / sw)

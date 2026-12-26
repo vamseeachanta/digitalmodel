@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "F6 resolved by an assumed module order for equal forces. Reversing the Appendix 2 matrix now preserves 554.537 kW [H10]. All six permutations of the synthetic tie give 100.880 kW [H11]. Matrix inputs are checked before selection and decimal weights determine the half-probability boundary.",
+    "change": "F6 resolved by an assumed module order for equal forces. Reversing the Appendix 2 matrix now preserves 554.537 kW [H10]. All six permutations of the synthetic tie give 100.880 kW [H11]. The matrix total and the half-weight cutoff allow for rounding of the input probabilities.",
     "date": "2026-12-26",
     "revision": "F"
   }
