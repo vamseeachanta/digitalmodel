@@ -67,8 +67,8 @@ def test_build_and_drop_match_the_integrated_soft_string_normal_force(build):
     res = _screen(contact)
     loss = _quad_loss(100, 0.25, 40.0, build)
     t_s = 40000.0 * LBF_FT
-    # One element per joint at the joint midpoint: midpoint-rule error only.
-    assert t_s - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-5)
+    # Gauss-Legendre along each joint: quadrature error only.
+    assert t_s - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)
     assert "build" in res["wall_contact"]["method"]
 
 
@@ -86,7 +86,7 @@ def test_build_with_turn_matches_the_integral():
                "build_rate_deg_per_30m": 0.5, "turn_rate_deg_per_30m": 2.0}
     res = _screen(contact, joints=60, torque_lbf_ft=30000.0)
     loss = _quad_loss(60, 0.3, 10.0, 0.5, 2.0)
-    assert 30000.0 * LBF_FT - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-5)
+    assert 30000.0 * LBF_FT - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)
 
 
 def test_zero_build_rate_reproduces_the_turn_only_result():
@@ -110,3 +110,44 @@ def test_build_rate_is_refused_when_the_path_leaves_0_to_90_degrees(build):
     # (below vertical) and +2.7 deg/30 m at 90.5 deg (past horizontal).
     with pytest.raises(ValueError, match="inclination"):
         _screen({"inclination_deg": 3.0, "friction_factor": 0.2, "build_rate_deg_per_30m": build})
+
+
+def test_normal_force_sign_change_inside_a_joint_is_integrated():
+    # Codex review case on #8305 (thread r5059714750): one joint, 40 deg, build
+    # 1 deg/30 m, mu 0.25. At this payload w sin(theta) - b T changes sign inside
+    # the joint, so a single midpoint value of |w sin(theta) - b T| is near zero
+    # while the integral of the magnitude is about 0.40 N m.
+    payload = 680321.9275
+    contact = {"inclination_deg": 40.0, "friction_factor": 0.25, "build_rate_deg_per_30m": 1.0}
+    inputs = {**INPUTS, "payload_n": payload}
+    res = lsj.tension_screen([(_row_id(), 1)], surface_torque_n_m=0.2, wall_contact=contact,
+                             **inputs)
+    w = G * (48.6 * LB / FT - RHO * (23.31 - 14.07) * 1e-3)
+    length = 31.89 * FT
+    b, th0 = math.radians(1.0) / 30.0, math.radians(40.0)
+    t_top = payload + w * length
+
+    def g(z):
+        return w * math.sin(th0 + b * z) - b * (t_top - w * z)
+
+    assert g(0.0) * g(length) < 0.0  # the case does cross zero inside the joint
+    lo, hi = 0.0, length
+    for _ in range(200):  # bisection for the crossing, used as a quad break point
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if g(lo) * g(mid) > 0 else (lo, mid)
+    r = 8.5 * IN / 2
+    loss = 0.25 * r * (quad(lambda z: abs(g(z)), 0.0, lo, epsabs=0.0, epsrel=1e-12)[0]
+                       + quad(lambda z: abs(g(z)), lo, length, epsabs=0.0, epsrel=1e-12)[0])
+    assert loss == pytest.approx(0.4033, rel=1e-3)
+    assert res["sections"][0]["torque_top_n_m"] == pytest.approx(0.2)
+    assert res["torque_at_bottom_n_m"] == pytest.approx(0.0, abs=1e-12)
+    assert res["wall_contact"]["torque_reaches_bottom"] is False
+
+
+def test_build_loss_matches_the_integral_to_quadrature_precision():
+    # 100 joints from 40 deg at 1 deg/30 m under a 1 MN payload: w sin(theta) - b T
+    # is negative at the top and crosses zero near the bottom of the string.
+    contact = {"inclination_deg": 40.0, "friction_factor": 0.25, "build_rate_deg_per_30m": 1.0}
+    res = _screen(contact)
+    loss = _quad_loss(100, 0.25, 40.0, 1.0)
+    assert 40000.0 * LBF_FT - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)
