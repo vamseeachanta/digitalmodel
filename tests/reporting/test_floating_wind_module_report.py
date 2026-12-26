@@ -858,3 +858,37 @@ def test_report_records_revision_u():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("[H28]", "<td>U</td>", "Revision U adds", "<b>F40, fixed (revision U).</b>"):
         assert marker in text
+
+
+def assert_revision_v(data):
+    """H29: natural periods with a frequency-dependent added mass and an offset centre of mass."""
+    from tests.floating_wind.test_fowt_natural_periods_frequency_7105 import hand_periods
+
+    nat = data["natural_frequency"]
+    hand = hand_periods(cog=tuple(nat["cog_m"]))
+    for name in ("surge", "heave", "pitch", "yaw"):
+        assert nat["periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
+    assert nat["yaw_coupled_s"] == pytest.approx(hand["yaw_coupled"], rel=1e-6)
+    assert nat["periods_s"]["surge"] == pytest.approx(66.471014, rel=1e-6)
+    assert nat["periods_s"]["pitch"] == pytest.approx(23.865571, rel=1e-6)
+
+
+def test_committed_revision_v_matches_hand_values():
+    assert_revision_v(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_v():
+    assert_revision_v(builder().calculate())
+
+
+def test_wrong_revision_v_value_fails_oracle():
+    data = builder().calculate()
+    data["natural_frequency"]["periods_s"]["yaw"] = data["natural_frequency"]["yaw_coupled_s"]
+    with pytest.raises(AssertionError):
+        assert_revision_v(data)
+
+
+def test_report_records_revision_v():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H29]", "<td>V</td>", "Revision V adds"):
+        assert marker in text
