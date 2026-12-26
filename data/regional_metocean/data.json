@@ -354,12 +354,70 @@
       ],
       "current_profiles": [],
       "not_established": "extremes by return period (a five-year operational record; the hurricane extremes of this area are the API 2INT-MET regions, whose 26 N bound lies 0.05 deg north of the buoy), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3208 m station waves to other water depths"
+    },
+    {
+      "id": "gom_mid_ndbc_42001",
+      "label": "US Gulf of Mexico, Mid Gulf, NDBC 42001 (25.922 N 89.638 W, 3195 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42001 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42001_2019_2023_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -89.638,
+        "east_lon_deg": -89.638,
+        "north_of_lat_deg": 25.922,
+        "south_of_lat_deg": 25.922
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_42001_stdmet_2019_2023",
+      "locator": "data/wave_scatter row ndbc-42001-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42001_2019_2023_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 3195.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-42001-2019-2023"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (18,626 of 43,824 hours hold Hs and Tp, and the hurricane seasons of 2020 to 2022 are mostly missing from the files; the buoy lies east of the -90.5 deg bound of the held API 2INT-MET West-Central region and west of the 89.5W edge of the Central region, whose Table 4.5.3 is not transcribed), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3195 m station waves to other water depths"
+    },
+    {
+      "id": "gom_shelf_edge_ndbc_42040",
+      "label": "US Gulf of Mexico, shelf edge south of Dauphin Island, NDBC 42040 (29.207 N 88.237 W, 192 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42040 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42040_2019_2023_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -88.237,
+        "east_lon_deg": -88.237,
+        "north_of_lat_deg": 29.207,
+        "south_of_lat_deg": 29.207
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_42040_stdmet_2019_2023",
+      "locator": "data/wave_scatter row ndbc-42040-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42040_2019_2023_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 192.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-42040-2019-2023"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (a five-year operational record with no records between 2020-09-15 and 2021-04-16; the 2020 file stops inside a storm, Hs 5.67 m; the buoy lies within the 89.5W to 86.5W span of the Central region, whose Table 4.5.3 is not transcribed, in water shallower than the 1000 m wave applicability of the held API regions), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 192 m station waves to other water depths"
     }
   ],
   "not_established": {
     "gom_central": "Central Gulf of Mexico (89.5W to 86.5W): the earlier transcription names Table 4.5.3 of the same bulletin but holds no values; not re-read here (the cloud network refuses the host)",
     "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
-    "ndbc_buoy_records": "NDBC buoy records and BOEM or NOAA reports: not read (the cloud network refuses www.ndbc.noaa.gov)",
+    "ndbc_buoy_records": "BOEM or NOAA reports, and NDBC Gulf of Mexico buoy records other than the 2019-2023 rows of 42001, 42002 and 42040 held in data/wave_scatter: not read",
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
     "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
     "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised",
