@@ -26,7 +26,12 @@ SPEC = kit.ReportSpec(
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7860: API inventory of the lifecycle core (models, "
               "intervention_rates, resource_queue, uptime_rollup, lifecycle_summary), a synthetic "
-              "10-well field worked by hand for dry tree and subsea access, open findings F1 to F5."}],
+              "10-well field worked by hand for dry tree and subsea access, open findings F1 to F5."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "F1 fixed: expected_events refuses a non-finite, boolean, non-numeric or out-of-range "
+              "access multiplier and a type key that names no intervention type, with tests that fail "
+              "on revision A. Section 8 records the three refusals; valid-input values are unchanged. "
+              "The reviewed source revision stays at revision A's commit until this fix is on main."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
@@ -89,8 +94,12 @@ def calculate(scratch):
                         POOLS_SUBSEA, DEFERRED_LOSS_DAYS)
     lwi = [types["light_well_intervention"]]
 
-    def deferred(multiplier):
-        return expected_events(program(AccessClass.SUBSEA_HUB_SPOKE), lwi, multiplier)[0].deferred
+    def refusal(multiplier):
+        try:
+            expected_events(program(AccessClass.SUBSEA_HUB_SPOKE), lwi, multiplier)
+        except ValueError as error:
+            return str(error)
+        return "accepted"
 
     negative = [InterventionType("light_well_intervention", lwi[0].age_curve, -8.0, "lwi_vessel")]
     shared = compare_architectures(program(AccessClass.DRY_TREE_TLP), AccessClass.DRY_TREE_TLP,
@@ -103,11 +112,12 @@ def calculate(scratch):
         "dry_tree": _summary(dry),
         "subsea": _summary(sub),
         "uptime_delta": dry.uptime.field_uptime - sub.uptime.field_uptime,
-        "f1_deferred_nan_multiplier": deferred({"light_well_intervention": float("nan")}),
-        "f1_deferred_multiplier_1p5": deferred({"light_well_intervention": 1.5}),
-        "f1_deferred_misspelt_key": deferred({"light_well_interventions": 0.6}),
+        "f1_refusal_nan_multiplier": refusal({"light_well_intervention": float("nan")}),
+        "f1_refusal_multiplier_1p5": refusal({"light_well_intervention": 1.5}),
+        "f1_refusal_misspelt_key": refusal({"light_well_interventions": 0.6}),
         "f2_negative_duration_demand_days": compute_resource_demand(
-            expected_events(program(AccessClass.SUBSEA_HUB_SPOKE), lwi, MULTIPLIERS["subsea_hub_spoke"]),
+            expected_events(program(AccessClass.SUBSEA_HUB_SPOKE), lwi,
+                            {"light_well_intervention": MULTIPLIERS["subsea_hub_spoke"]["light_well_intervention"]}),
             negative, [ResourcePool("lwi_vessel", 60.0)], life)[0].demand_days,
         "f3_dry_tree_mob_days_shared_pools": sum(
             r.mobilisation_days for r in shared["dry_tree"]["summary"].resources),
@@ -144,7 +154,7 @@ def sections(data):
         ("lifecycle_summary", "well program, calibration dict, multiplier table, pools → summary and dry-tree/subsea deltas"),
     ])
     return [
-        f"<p>The lifecycle core of <code>well_access</code> reproduces independent hand values for a synthetic 10-well field over 20 years: {data['lwi_demand_per_well']:.3f} light-well interventions (LWI) and {data['workover_demand_per_well']:.3f} workovers demanded per well [H1]; subsea access with m = 0.6 and 0.5 defers 16 and 3 of them; the subsea LWI vessel runs at ρ = {sl['rho']:.4f} with 400 mobilisation days [H2]; field uptime is {sub['uptime']['field_uptime']:.4f} subsea against {dry['uptime']['field_uptime']:.4f} dry tree, a delta of {data['uptime_delta']:.4f} [H3]. No defect changes a reported value for valid inputs. Open findings: F1, a NaN or out-of-range access multiplier, or a misspelt type key, is taken as full access and defers nothing; F2, the resource pool accepts negative and non-finite inputs; F3, <code>compare_architectures</code> charges one set of pools, mobilisation leads included, to both architectures; F4, booleans pass as counts; F5, four modules are not covered. Calibration against field history is NOT_EVALUATED.</p>",
+        f"<p>The lifecycle core of <code>well_access</code> reproduces independent hand values for a synthetic 10-well field over 20 years: {data['lwi_demand_per_well']:.3f} light-well interventions (LWI) and {data['workover_demand_per_well']:.3f} workovers demanded per well [H1]; subsea access with m = 0.6 and 0.5 defers 16 and 3 of them; the subsea LWI vessel runs at ρ = {sl['rho']:.4f} with 400 mobilisation days [H2]; field uptime is {sub['uptime']['field_uptime']:.4f} subsea against {dry['uptime']['field_uptime']:.4f} dry tree, a delta of {data['uptime_delta']:.4f} [H3]. No defect changes a reported value for valid inputs. F1 is fixed in revision B: a NaN or out-of-range access multiplier, or a misspelt type key, is now refused instead of being taken as full access. Open findings: F2, the resource pool accepts negative and non-finite inputs; F3, <code>compare_architectures</code> charges one set of pools, mobilisation leads included, to both architectures; F4, booleans pass as counts; F5, four modules are not covered. Calibration against field history is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
         "<p>All inputs are synthetic and chosen for hand checking. They are not calibrated rates, durations or access multipliers of any field or fleet.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -163,12 +173,17 @@ def sections(data):
         "<p>The report test [K] compares the delivered results and a fresh run with H1 to H3 at relative tolerance 1e-12 on the module's rounded outputs, and pins the finding probes of section 8. A negative control regenerates a consistent report with a wrong subsea uptime and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover the circularity guard, the FrPS assumption flag and determinism.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>. Outputs are rounded inside the module (events to 4 decimals, days to 2, ρ to 4, f to 6, U to 4).</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        f"<p>F1 (open). <code>expected_events</code> clips m with <code>max(0, min(1, m))</code>. A NaN multiplier passes through <code>min</code> as 1.0, so the subsea LWI case defers {data['f1_deferred_nan_multiplier']:.1f} events instead of 16. m = 1.5 is clipped to 1.0 without a message (deferred {data['f1_deferred_multiplier_1p5']:.1f}), and a misspelt type key falls back to the default 1.0 (deferred {data['f1_deferred_misspelt_key']:.1f}). Each hides the deferred backlog, the signal the package exists to show. Refusing a non-finite or out-of-range m and an unknown key is the intended fix.</p>"
+        "<p>F1 (fixed in revision B). Revision A clipped m with <code>max(0, min(1, m))</code>. A NaN multiplier passed through <code>min</code> as 1.0, so the subsea LWI case deferred 0.0 events instead of 16; m = 1.5 was clipped to 1.0 without a message, and a misspelt type key fell back to the default 1.0, each deferring 0.0. Each hid the deferred backlog, the signal the package exists to show. <code>expected_events</code> now raises <code>ValueError</code> for all three:</p>"
+        + kit.table(["Probe", "Result"], [
+            ("m = NaN", data["f1_refusal_nan_multiplier"]),
+            ("m = 1.5", data["f1_refusal_multiplier_1p5"]),
+            ("Key light_well_interventions", data["f1_refusal_misspelt_key"]),
+        ], "Table 8.1. F1 probes on the subsea LWI case.") +
         f"<p>F2 (open). <code>compute_resource_demand</code> validates nothing: a duration of −8 days gives {data['f2_negative_duration_demand_days']:.1f} demand days and ρ below 0, negative availability gives ρ = inf, and a NaN lead gives NaN demand with a wait of 0. <code>rollup_uptime</code> already refuses negative durations and events.</p>"
         f"<p>F3 (open). <code>compare_architectures</code> passes one <code>resources_cfg</code> to both runs. With the subsea pools the dry-tree case is charged {data['f3_dry_tree_mob_days_shared_pools']:.1f} mobilisation days, and the mobilisation delta compares two runs that carry the same leads. Separate pool sets per architecture, or a warning, are needed before the delta is used.</p>"
         "<p>F4 (open). <code>WellProgram</code> accepts <code>n_wells=True</code> and fractional well counts. F5 (open). <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>The next revision should fix F1 and F2 with tests that fail on this revision, give <code>compare_architectures</code> a pool set per architecture (F3), refuse booleans (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>",
+        "<p>The next revision should fix F2 with a test that fails on this revision, give <code>compare_architectures</code> a pool set per architecture (F3), refuse booleans (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"
