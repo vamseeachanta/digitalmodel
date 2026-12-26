@@ -1,0 +1,217 @@
+{
+  "apparent_wind": {
+    "awa_deg": 59.03624347,
+    "aws_mps": 11.66190379
+  },
+  "inputs": {
+    "polar": {
+      "awa_deg": [
+        0.0,
+        30.0,
+        60.0,
+        90.0,
+        120.0,
+        150.0,
+        180.0
+      ],
+      "cd": [
+        0.1,
+        0.2,
+        0.3,
+        0.5,
+        0.8,
+        1.0,
+        1.1
+      ],
+      "cl": [
+        0.0,
+        1.2,
+        1.6,
+        1.5,
+        1.0,
+        0.5,
+        0.0
+      ],
+      "rig": "synthetic rig",
+      "source": "synthetic polar for this report; not a rig"
+    },
+    "sail": {
+      "air_density_kg_m3": 1.225,
+      "area_m2": 1000.0,
+      "centre_of_effort_m": 30.0,
+      "ship_speed_mps": 6.0,
+      "twa_deg": 90.0,
+      "tws_mps": 10.0
+    },
+    "sweep_twa_deg": [
+      0.0,
+      30.0,
+      60.0,
+      90.0,
+      120.0,
+      150.0,
+      180.0
+    ],
+    "tonnage_cases": {
+      "cargo_ship": [
+        50000.0,
+        30000.0,
+        10.0,
+        15.0,
+        0,
+        0
+      ],
+      "floors": [
+        50000.0,
+        5000.0,
+        4.0,
+        15.0,
+        0,
+        0
+      ],
+      "with_passengers": [
+        50000.0,
+        30000.0,
+        10.0,
+        15.0,
+        100,
+        200
+      ]
+    }
+  },
+  "sail_forces": {
+    "awa_deg": 59.03624347,
+    "aws_mps": 11.66190379,
+    "cd": 0.2967874782,
+    "cl": 1.587149913,
+    "drag_n": 24722.39694,
+    "heeling_moment_nm": 2676616.566,
+    "lift_n": 132209.5877,
+    "side_force_n": 89220.5522,
+    "thrust_n": 100649.2179
+  },
+  "tonnage": {
+    "cargo_ship": {
+      "cargo_term": 6863.227854,
+      "cargo_term_floor_applied": false,
+      "draught_depth_factor": 0.7901234568,
+      "gross_tonnage": 14698.97,
+      "k1": 0.2939794001,
+      "k2": 0.2895424251,
+      "k3": 3.087371251,
+      "net_tonnage": 6863.227854,
+      "nt_floor_applied": false,
+      "passenger_term": 0.0
+    },
+    "floors": {
+      "cargo_term": 3674.742501,
+      "cargo_term_floor_applied": true,
+      "draught_depth_factor": 0.1264197531,
+      "gross_tonnage": 14698.97,
+      "k1": 0.2939794001,
+      "k2": 0.2739794001,
+      "k3": 3.087371251,
+      "net_tonnage": 4409.691001,
+      "nt_floor_applied": true,
+      "passenger_term": 0.0
+    },
+    "with_passengers": {
+      "cargo_term": 6863.227854,
+      "cargo_term_floor_applied": false,
+      "draught_depth_factor": 0.7901234568,
+      "gross_tonnage": 14698.97,
+      "k1": 0.2939794001,
+      "k2": 0.2895424251,
+      "k3": 3.087371251,
+      "net_tonnage": 7233.712404,
+      "nt_floor_applied": false,
+      "passenger_term": 370.4845501
+    }
+  },
+  "twa_sweep": [
+    {
+      "awa_deg": 0.0,
+      "aws_mps": 16.0,
+      "cd": 0.1,
+      "cl": 0.0,
+      "drag_n": 15680.0,
+      "heeling_moment_nm": 0.0,
+      "lift_n": 0.0,
+      "side_force_n": 0.0,
+      "thrust_n": -15680.0,
+      "twa_deg": 0.0
+    },
+    {
+      "awa_deg": 18.83236399,
+      "aws_mps": 15.48944959,
+      "cd": 0.1627745466,
+      "cl": 0.7532945594,
+      "drag_n": 23920.18633,
+      "heeling_moment_nm": 3374826.297,
+      "lift_n": 110698.7953,
+      "side_force_n": 112494.2099,
+      "thrust_n": 13093.9429,
+      "twa_deg": 30.0
+    },
+    {
+      "awa_deg": 38.2132107,
+      "aws_mps": 14.0,
+      "cd": 0.227377369,
+      "cl": 1.309509476,
+      "drag_n": 27296.65315,
+      "heeling_moment_nm": 4212147.191,
+      "lift_n": 157206.6126,
+      "side_force_n": 140404.9064,
+      "thrust_n": 75799.00121,
+      "twa_deg": 60.0
+    },
+    {
+      "awa_deg": 59.03624347,
+      "aws_mps": 11.66190379,
+      "cd": 0.2967874782,
+      "cl": 1.587149913,
+      "drag_n": 24722.39694,
+      "heeling_moment_nm": 2676616.566,
+      "lift_n": 132209.5877,
+      "side_force_n": 89220.5522,
+      "thrust_n": 100649.2179,
+      "twa_deg": 90.0
+    },
+    {
+      "awa_deg": 83.41322445,
+      "aws_mps": 8.717797887,
+      "cd": 0.456088163,
+      "cl": 1.521955919,
+      "drag_n": 21230.90399,
+      "heeling_moment_nm": 876524.3469,
+      "lift_n": 70847.04801,
+      "side_force_n": 29217.47823,
+      "thrust_n": 67944.05391,
+      "twa_deg": 120.0
+    },
+    {
+      "awa_deg": 118.0152463,
+      "aws_mps": 5.663651785,
+      "cd": 0.7801524628,
+      "cl": 1.033079229,
+      "drag_n": 15327.75906,
+      "heeling_moment_nm": 119941.1654,
+      "lift_n": 20297.04482,
+      "side_force_n": 3998.038846,
+      "thrust_n": 25118.23862,
+      "twa_deg": 150.0
+    },
+    {
+      "awa_deg": 180.0,
+      "aws_mps": 4.0,
+      "cd": 1.1,
+      "cl": 0.0,
+      "drag_n": 10780.0,
+      "heeling_moment_nm": 3.960507748e-11,
+      "lift_n": 0.0,
+      "side_force_n": 1.320169249e-12,
+      "thrust_n": 10780.0,
+      "twa_deg": 180.0
+    }
+  ]
+}

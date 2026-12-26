@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the tonnage and sail_forces modules: code review, hand-calculated worked example (ITC 1969 gross and net tonnage without and with passengers and with the Reg 4 floors; apparent wind and sail forces) and a true wind angle sweep. tonnage took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN); they must now be nonnegative integers. apparent_wind and sail_forces_apparent returned NaN or infinite forces for non-finite inputs and now refuse them.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
