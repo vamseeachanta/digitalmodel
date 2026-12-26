@@ -9,7 +9,7 @@ The yearly files are public, for example::
 Columns ``WVHT`` (significant wave height, m) and ``DPD`` (dominant wave
 period, s) are used; ``99.00`` marks a missing value (NDBC, Measurement
 Descriptions and Units, https://www.ndbc.noaa.gov/faq/measdes.shtml). A record
-is used only when both are present. For each UTC hour the used record nearest
+is used only when both are present and DPD is positive. For each UTC hour the used record nearest
 the top of the hour within 30 minutes is kept; on a tie the earlier record is
 kept. This rule reproduces every hour of the held 2023 extract
 ``src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz``
@@ -45,22 +45,55 @@ _HOUR = timedelta(hours=1)
 MISSING_DIRECTION = 999.0
 
 
+# Column positions of the later layout (``#YY MM DD hh mm WDIR WSPD GST WVHT DPD
+# APD MWD ...``), used until a header line is read.
+_LATER_LAYOUT = {"minute": 4, "WVHT": 8, "DPD": 9, "MWD": 11}
+
+
+def _layout(header: list[str]) -> dict[str, int | None]:
+    """Column positions named by a stdmet header line.
+
+    Files before 2005 have no minute column (``YYYY MM DD hh WD ...``); the
+    minute column is ``mm`` from 2005 and ``mm`` under ``#YY`` from 2007.
+    """
+    names = [name.lstrip("#") for name in header]
+    if "WVHT" not in names or "DPD" not in names:
+        raise ValueError(f"stdmet header has no WVHT and DPD columns: {' '.join(header)}")
+    return {
+        "minute": names.index("mm") if "mm" in names else None,
+        "WVHT": names.index("WVHT"),
+        "DPD": names.index("DPD"),
+        "MWD": names.index("MWD") if "MWD" in names else None,
+    }
+
+
 def read_records(lines: Iterable[str], with_mwd: bool = False) -> list[tuple]:
     """(time, WVHT, DPD) of each stdmet line with both values present.
 
-    With ``with_mwd`` each tuple also holds MWD, or ``None`` when it is missing.
+    Column positions come from the file's header line (``YYYY ...`` or
+    ``#YY ...``); the units line under ``#YY`` is skipped. Without a header
+    the later layout is used. A line whose DPD is not positive holds no wave
+    period and is not used (44008h2005 line ``2005 08 27 21 00`` gives WVHT,
+    DPD and APD as 0.00). With ``with_mwd`` each tuple also holds MWD, or
+    ``None`` when it is missing.
     """
     out: list[tuple] = []
+    cols: dict[str, int | None] = dict(_LATER_LAYOUT)
     for line in lines:
-        if line.startswith("#") or not line.strip():
-            continue
         f = line.split()
-        hs, tp = float(f[8]), float(f[9])
-        if hs >= MISSING or tp >= MISSING:
+        if not f:
             continue
-        t = datetime(int(f[0]), int(f[1]), int(f[2]), int(f[3]), int(f[4]), tzinfo=timezone.utc)
+        if not f[0].isdigit():
+            if f[0].lstrip("#") in ("YY", "YYYY"):
+                cols = _layout(f)
+            continue
+        hs, tp = float(f[cols["WVHT"]]), float(f[cols["DPD"]])
+        if hs >= MISSING or tp >= MISSING or tp <= 0.0:
+            continue
+        minute = int(f[cols["minute"]]) if cols["minute"] is not None else 0
+        t = datetime(int(f[0]), int(f[1]), int(f[2]), int(f[3]), minute, tzinfo=timezone.utc)
         if with_mwd:
-            mwd = float(f[11])
+            mwd = float(f[cols["MWD"]]) if cols["MWD"] is not None else MISSING_DIRECTION
             out.append((t, hs, tp, None if mwd >= MISSING_DIRECTION else mwd))
         else:
             out.append((t, hs, tp))
