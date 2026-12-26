@@ -38,7 +38,9 @@ modular-generator S-lay spec (vessel; the pipeline grade and coating are caller 
 where the catalogue holds them: the E01 simple-geometry support path and the
 E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
 (``schema/pipeline.py``) from a row's pipe and line sections, with the grade and
-corrosion coating supplied by the caller.
+corrosion coating supplied by the caller. ``slider_line_types`` gives the E02
+and E03 tensioner slider line types (General category, from the source
+``05_line_types.yml``); ``slay_pipeline`` does not write their sections.
 """
 
 from __future__ import annotations
@@ -135,6 +137,7 @@ def load_pipelay_installation(
             if {s["support_type"] for s in row["support_path"]["supports"]} - set(names):
                 raise CatalogueValidationError("support path names a support type the row lacks")
         _check_line_sections(row["line_sections"], row["line_length_m"])
+        _check_slider_line_types(row)
         result.append({**row, "contents_method": method, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -149,6 +152,21 @@ def _check_line_sections(sections: list[dict[str, Any]], line_length: float) -> 
     if not math.isclose(sum(s["length_m"] for s in sections), line_length,
                         rel_tol=1e-12, abs_tol=1e-9):
         raise CatalogueValidationError("line sections must sum to the line length")
+
+
+def _check_slider_line_types(row: dict[str, Any]) -> None:
+    """A slider section (given by segment count) names a slider line type, and back."""
+    sliders = [t["name"] for t in row["slider_line_types"]]
+    if len(sliders) != len(set(sliders)):
+        raise CatalogueValidationError("slider line type names must be unique within a row")
+    used = {s["line_type"] for s in row["line_sections"] if s["number_of_segments"] is not None}
+    if used != set(sliders):
+        raise CatalogueValidationError(
+            "slider sections and slider line types disagree: each section given by segment "
+            "count needs its slider line type, and each slider line type a section")
+    for slider in row["slider_line_types"]:
+        if slider["inner_diameter_m"] >= slider["outer_diameter_m"]:
+            raise CatalogueValidationError("slider inner diameter must be below outer diameter")
 
 
 def _check_support_path(path: dict[str, Any], stinger: dict[str, Any]) -> None:
@@ -417,6 +435,21 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
         "source": _source(row),
     }
 
+
+
+def slider_line_types(row_id: str,
+                      directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Tensioner slider line types of a row's ``Pipe`` line sections.
+
+    Each entry is the source OrcaFlex General-category line type of a slider
+    section (one segment) in m, kg and N: OD and ID, mass per metre, EI, EA, GJ,
+    Poisson ratio, normal and axial drag and added-mass coefficients and seabed
+    lateral friction. The source leaves the y entries of EI, Ca and Cd blank.
+    Rows without a slider section give an empty list. ``slay_pipeline`` does not
+    write these sections; the generator's pipeline schema has no line type other
+    than the pipe.
+    """
+    return [dict(t) for t in pipelay_row(row_id, directory)["slider_line_types"]]
 
 
 def slay_pipeline(
