@@ -158,7 +158,11 @@ UNSCHEDULED_WT_IN: dict[float, tuple[float, ...]] = {
 
 def _check_nps(value: object) -> float:
     """Keep a non-catalog Decimal or Fraction from rounding to a catalog key."""
-    nps = positive("nps", value)
+    try:
+        nps = positive("nps", value)
+    except TypeError as exc:
+        # The stability catalog also exposes this diagnostic to callers.
+        raise TypeError("nps must be a real number") from exc
     if nps in NPS_OD_IN and value != nps:
         raise ValueError(f"nps must match the catalog size {nps:g} exactly")
     return nps
