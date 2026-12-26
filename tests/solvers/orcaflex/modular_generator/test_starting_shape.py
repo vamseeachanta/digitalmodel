@@ -1,6 +1,7 @@
 """AQG r0 G0.6 offline checks of SI node coordinates (#2514)."""
 
 from copy import deepcopy
+from datetime import date, time
 from pathlib import Path
 
 import numpy as np
@@ -210,6 +211,71 @@ def test_malformed_connection_target_is_refused(line, target):
         check_starting_shape(line)
 
 
+@pytest.mark.parametrize("value", [
+    float("nan"), np.float64("nan"), float("inf"), None, "~", "abc", True,
+    10**400, np.int64(10), date(2026, 12, 24), time(12, 0),
+], ids=["nan", "np-nan", "inf", "null", "tilde", "text", "bool", "int-overflow",
+        "np-int64", "date", "time"])
+@pytest.mark.parametrize("target", ["Vessel1", "Anchored"])
+@pytest.mark.parametrize("axis", [1, 2, 3])
+def test_attached_end_needs_finite_connection_xyz(line, target, axis, value):
+    # #6621 follow-up: the screen skips attached ends, so their XYZ is checked
+    # here, as for Fixed ends. NumPy integers are refused on both end types
+    # because the shared _finite accepts only Python int and float.
+    line[ENDS][1][0] = target
+    line[ENDS][1][axis] = value
+    with pytest.raises(ValueError, match="connection XYZ must be finite"):
+        check_starting_shape(line)
+
+
+def test_numpy_integer_xyz_is_refused_on_a_fixed_end_too(line):
+    line[ENDS][1][1] = np.int64(4)
+    with pytest.raises(ValueError, match="EndB endpoint FAIL.*finite numeric"):
+        check_starting_shape(line)
+
+
+def test_attached_end_with_finite_xyz_still_passes(line):
+    line[ENDS][1][0] = "Vessel1"
+    line[ENDS][1][1:] = [np.float64(99.5), -0.0, 10**3]
+    check_starting_shape(line)
+
+
+def test_attached_scalar_end_with_missing_xyz_key_is_refused(line):
+    scalar = {k: v for k, v in line.items() if k != ENDS}
+    scalar.update(EndAConnection="Fixed", EndAX=0, EndAY=0, EndAZ=0,
+                  EndBConnection="Vessel1", EndBX=0, EndBY=0)
+    with pytest.raises(ValueError, match="connection XYZ must be finite"):
+        check_starting_shape(scalar)
+
+
+@pytest.mark.parametrize("value", [".nan", "abc", "~"])
+def test_attached_nan_coordinate_blocks_publication(tmp_path, value):
+    includes = tmp_path / "includes"
+    includes.mkdir()
+    (includes / "lines.yml").write_text(
+        "Lines:\n"
+        "  - Name: Elbow\n"
+        "    StaticsStep1: User specified\n"
+        f"    {ENDS}:\n"
+        "      - [Fixed, 0, 0, 0]\n"
+        f"      - [Vessel1, {value}, 0, -3]\n"
+        "    NumberOfSections: 2\n"
+        f"    {SECTIONS}:\n"
+        "      - [A, 4, 2]\n"
+        "      - [B, 3, 1]\n"
+        f"    {NODES}:\n"
+        "      - [0, 0, 0]\n      - [2, 0, 0]\n      - [4, 0, 0]\n      - [4, 0, -3]\n",
+        encoding="utf-8")
+    (includes / "general.yml").write_text(
+        "General:\n  UnitsSystem: SI\n", encoding="utf-8")
+    (includes / "vessels.yml").write_text(
+        "Vessels:\n  - Name: Vessel1\n", encoding="utf-8")
+    findings = [f for f in PostGenerationValidator().validate_directory(includes)
+                if f.category == "starting_shape"]
+    assert [f.object_name for f in findings] == ["Elbow"]
+    assert "connection XYZ must be finite" in findings[0].message
+
+
 def test_plet_to_plem_attached_lines_reach_the_geometry_checks(tmp_path):
     spec_path = (Path(__file__).resolve().parents[4]
                  / "docs/domains/orcaflex/jumper/plet_to_plem/spec.yml")
@@ -218,10 +284,12 @@ def test_plet_to_plem_attached_lines_reach_the_geometry_checks(tmp_path):
         tmp_path, allow_validation_errors=True)
     findings = [f for f in PostGenerationValidator().validate_directory(tmp_path / "includes")
                 if f.category == "starting_shape"]
-    # No line is refused for an attached end any more. All ten lines with
-    # User specified shapes still fail the 0.1 % arc-length screen (polyline
-    # from +0.12 % to +572 % of the section sum, Connector1-2 at -0.64 %), so
-    # the model stays unpublished until the spec or an allowance is decided.
+    # No line is refused for an attached end any more, and no generated
+    # attached row carries a non-finite connection XYZ. Ten of the eleven
+    # User specified lines still fail the 0.1 % arc-length screen (polyline
+    # from +0.12 % to +572 % of the section sum, Connector1-2 at -0.64 %);
+    # JumperLine passes at -0.007 %. The model stays unpublished until the
+    # spec or an allowance is decided.
     assert {f.object_name for f in findings} == {
         "Cranewire#1", "Cranewire#2", "Connector1", "Connector2",
         *(f"Sling#{i}" for i in range(1, 7)),

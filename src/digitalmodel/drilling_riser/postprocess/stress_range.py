@@ -211,7 +211,9 @@ def coupling_positions(sections_m: Sequence[float], joint_length_m: float = JOIN
     lengths = section_lengths(sections_m)
     counts = joint_counts(lengths, joint_length_m, tol_m)
     if max_couplings is not None:
+        # NumPy registers timedelta64 as a signedinteger, so refuse time types by dtype kind before numbers.Integral.
         if (isinstance(max_couplings, bool) or not isinstance(max_couplings, numbers.Integral)
+                or getattr(getattr(max_couplings, "dtype", None), "kind", None) in ("m", "M")
                 or max_couplings <= 0):
             raise ValueError("max_couplings must be a positive integer")
         max_couplings = int(max_couplings)

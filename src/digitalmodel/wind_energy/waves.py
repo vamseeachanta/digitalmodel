@@ -23,9 +23,6 @@ from __future__ import annotations
 import numpy as np
 from digitalmodel.common import validate as _v
 
-# numpy 1.x has only trapz; 2.x renamed it trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
-
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
 
 G = 9.80665
@@ -39,9 +36,43 @@ def wave_number(period_s: float, depth_m: float) -> float:
 
     Linear dispersion ``omega^2 = g k tanh(k d)`` solved by Newton iteration in
     ``free_span.wave_velocity.solve_dispersion`` with g = 9.80665 m/s2.
+    A boolean period or depth, or a boolean array or column, raises ValueError
+    (#6393). The period is a finite real scalar above zero
+    (``validate.positive``): NaN, None, complex, text, a time value or an array
+    is refused, so a complex period no longer drops its imaginary part.
     """
-    omega = 2.0 * np.pi / period_s
+    for name, value in (("period_s", period_s), ("depth_m", depth_m)):
+        if _holds_boolean(value):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
+    omega = 2.0 * np.pi / _v.positive("period_s", period_s)
     return float(solve_dispersion(np.array([omega]), depth_m)[0])
+
+
+def _holds_boolean(value: object) -> bool:
+    """True for a bool, a NumPy bool, a boolean array or column, or an array holding one.
+
+    ``float()`` and NumPy arithmetic read ``np.array(True)``, ``np.array([True])``
+    (a bool table column through ``.to_numpy()``) and an object array holding a
+    bool as 1, so an ``isinstance`` test alone misses them (#6608 read).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if hasattr(value, "to_numpy") and not isinstance(value, np.ndarray):
+        # A categorical column reports kind "O" but is not object, and a
+        # DataFrame has no single dtype; both hide a bool (#7354 read).
+        value = value.to_numpy()
+    dtype = getattr(value, "dtype", None)
+    if getattr(dtype, "kind", None) == "b":
+        return True
+    if dtype is None and not isinstance(value, (list, tuple)):
+        return False
+    if dtype is not None and dtype != object:
+        return False
+    try:
+        cells = np.asarray(value, dtype=object).ravel()
+    except (TypeError, ValueError):
+        return False
+    return any(_holds_boolean(cell) for cell in cells)
 
 
 def kinematics(height_m: float, period_s: float, depth_m: float, z, phase):
@@ -49,12 +80,18 @@ def kinematics(height_m: float, period_s: float, depth_m: float, z, phase):
 
     ``z`` is measured upward from still water level (seabed at -depth).
     ``phase`` is k x - omega t; the crest passes at phase 0.
+
+    The depth shape cosh(k(z + d)) / sinh(k d) is evaluated as
+    exp(k z) (1 + exp(-2 k (z + d))) / (1 - exp(-2 k d)), which is the same
+    value but does not overflow when k d exceeds about 710 (cosh and sinh
+    leave the float range there). ``expm1`` keeps the denominator exact at
+    small k d. Valid for z from -d up to the surface.
     """
     k = wave_number(period_s, depth_m)
     omega = 2.0 * np.pi / period_s
     z = np.asarray(z, dtype=float)
     phase = np.asarray(phase, dtype=float)
-    shape = np.cosh(k * (z + depth_m)) / np.sinh(k * depth_m)
+    shape = np.exp(k * z) * (1.0 + np.exp(-2.0 * k * (z + depth_m))) / -np.expm1(-2.0 * k * depth_m)
     u = omega * height_m / 2.0 * shape * np.cos(phase)
     a = omega**2 * height_m / 2.0 * shape * np.sin(phase)
     return u, a
@@ -74,14 +111,18 @@ def design_wave(hs_m: float, depth_m: float) -> tuple[float, bool]:
 
 def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter_m: float,
                       cd: float = 1.0, cm: float = 2.0, rho: float = RHO_SEAWATER,
-                      n_z: int = 80, n_phase: int = 144, stretching: str = "wheeler") -> dict:
+                      n_z: int = 16, n_phase: int = 144, stretching: str = "wheeler") -> dict:
     """Peak base shear (kN) and mudline overturning moment (kN m) over one wave.
 
     Integrates Morison's equation from the seabed to the surface at each phase
     and returns the phase giving the largest moment. ``stretching='wheeler'``
     integrates to the instantaneous surface eta = H/2 cos(phase), evaluating
     the kinematics at z' = h (z - eta) / (h + eta); ``'none'`` stops at still
-    water level.
+    water level. The depth integral uses ``n_z`` Gauss-Legendre points on
+    each panel of :func:`_depth_nodes`, which follow the exp(k z) decay of the
+    kinematics. It matches the Airy closed forms to a relative 1e-6 or better
+    for kd from 0.02 to 1006 (issue #6375); the kinematics do not overflow
+    above kd 710.
 
     Accepted inputs: finite real scalars (Python or NumPy), with H, T, d, D and
     ``rho`` above zero, ``cd`` and ``cm`` at or above zero, and ``n_z`` and
@@ -109,14 +150,16 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     k = wave_number(period_s, depth_m)
     area = np.pi * diameter_m**2 / 4.0
     ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
-    # one row per phase
-    eta = height_m / 2.0 * np.cos(ph)[:, None] if stretching == "wheeler" else np.zeros((n_phase, 1))
-    z = np.ascontiguousarray(np.linspace(-depth_m, eta[:, 0], n_z, axis=-1))
-    zk = depth_m * (z - eta) / (depth_m + eta) if stretching == "wheeler" else z
-    u, a = kinematics(height_m, period_s, depth_m, zk, -ph[:, None])
+    # one row per phase; the Wheeler map z = -d + (z' + d) (d + eta) / d is linear,
+    # so the integral over z is the integral over z' in [-d, 0] times (d + eta) / d.
+    eta = height_m / 2.0 * np.cos(ph) if stretching == "wheeler" else np.zeros(n_phase)
+    jac = (depth_m + eta) / depth_m
+    zk, w = _depth_nodes(k, depth_m, n_z)
+    z = -depth_m + (zk + depth_m) * jac[:, None]
+    u, a = kinematics(height_m, period_s, depth_m, zk[None, :], -ph[:, None])
     f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
-    shear = _trapezoid(f, z)
-    moment = _trapezoid(f * (z + depth_m), z)
+    shear = (f * w).sum(axis=1) * jac
+    moment = (f * (z + depth_m) * w).sum(axis=1) * jac
     i = int(np.argmax(np.abs(moment)))
     inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
     wavelength = 2 * np.pi / k
@@ -133,6 +176,28 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         "breaking_height_m": float(breaking_height),
         "exceeds_breaking_limit": bool(height_m > breaking_height),
     }
+
+
+def _depth_nodes(k: float, depth_m: float, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Composite Gauss-Legendre nodes and weights on z' in [-d, 0].
+
+    Linear kinematics decay as exp(k z') below the surface, so the panels start
+    at the surface and double in width downward: 1/k, 1/k, 2/k, 4/k, ... until
+    the seabed. Each panel carries ``n`` points. In shallow water (kd <= 1) this
+    is a single panel over the full depth. ``k`` must be finite and above zero.
+    """
+    if not (k > 0.0 and np.isfinite(k)):
+        raise ValueError(f"wave number k must be finite and above zero, got {k!r}")
+    edges = [0.0]
+    width = 1.0 / k
+    while edges[-1] < depth_m:
+        edges.append(min(depth_m, edges[-1] + width))
+        width = edges[-1]
+    x, wx = np.polynomial.legendre.leggauss(n)
+    top = -np.asarray(edges[:-1])
+    half = (np.asarray(edges[1:]) - np.asarray(edges[:-1])) / 2.0
+    nodes = (top - half)[:, None] + half[:, None] * x[None, :]
+    return nodes.ravel(), (half[:, None] * wx[None, :]).ravel()
 
 
 def _number(name: str, value, check) -> float:

@@ -26,9 +26,9 @@ class TestWaveDynamicsIntegration:
     """Integration tests for wave spectra and ship dynamics."""
 
     @pytest.fixture
-    def output_dir(self):
+    def output_dir(self, tmp_path):
         """Create output directory for test charts."""
-        output_path = Path(__file__).parent / "charts" / "wave_dynamics"
+        output_path = tmp_path / "charts" / "wave_dynamics"
         output_path.mkdir(parents=True, exist_ok=True)
         return output_path
 

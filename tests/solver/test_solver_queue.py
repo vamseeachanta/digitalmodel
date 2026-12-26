@@ -344,7 +344,7 @@ def test_sync_needs_a_remote_marked_private(tmp_path, git_checkout, monkeypatch,
 
 @pytest.mark.parametrize("url", [
     "https://github.com/vamseeachanta/digitalmodel.git",
-    "git@github.com:vamseeachanta/digitalmodel",
+    "git@github.com:vamseeachanta/digitalmodel",  # identifier-gate: example
 ])
 def test_sync_refuses_this_public_repository(tmp_path, git_checkout, url):
     queue_git.git(tmp_path, "remote", "set-url", "private-queue", url)
@@ -516,7 +516,7 @@ def test_schedules_and_linux_guard(tmp_path, monkeypatch):
     assert "cd /path/to/workspace/digitalmodel && " in cron
     assert "--sync --shared-inbox /path/to/shared/inbox" in cron
     task = json.loads(render_schedule.render("orcina-host"))
-    assert task["directory"] == r"D:\workspace\digitalmodel"
+    assert task["directory"] == r"D:\workspace\digitalmodel"  # identifier-gate: example
     assert "process --sync" in task["arguments"]
     monkeypatch.setattr(worker, "local_host", lambda: "ingest-host")
     with pytest.raises(PermissionError):
