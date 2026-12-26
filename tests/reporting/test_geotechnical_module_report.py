@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to W (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to X (#7103)."""
 
 import hashlib
 import importlib.util
@@ -319,6 +319,38 @@ def test_report_records_revision_g_and_f22():
     for marker in ("<b>F22, fixed (revision G).</b>", "Table 4g.", "Table 4h.",
                    "Undrained strength and sand state (revision G)"):
         assert marker in text
+
+
+def table_rows(text, caption):
+    """Rows (lists of cell text) of the <tbody> that ends just before a caption."""
+    end = text.index(f'<p class="caption">{caption}')
+    body = text[text.rindex("<tbody>", 0, end) + len("<tbody>"):text.rindex("</tbody>", 0, end)]
+    rows = [r for r in body.split("</tr>") if r.strip()]
+    return [[c.split("</td>")[0] for c in r.split("<td>")[1:]] for r in rows]
+
+
+def test_table_4h_shows_sand_state_rows():
+    """Revision X: Table 4h prints cpt_strength.sand_rows, not the Table 6 sweep (#7611)."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    rows = table_rows(text, "Table 4h.")
+    assert [len(r) for r in rows] == [6, 6, 6]
+    assert rows[0][:5] == ["5.0", "21.206", "2.641", "NOT_EVALUATED", "32.191"]
+    assert rows[1][:5] == ["10.0", "22.779", "2.547", "NOT_EVALUATED", "32.533"]
+    assert rows[2][:5] == ["15.0", "", "", "NOT_EVALUATED", ""]
+    assert rows[2][5] == "normalised interpretation unavailable"
+    assert "<b>F46, fixed (revision X).</b>" in text and "<td>X</td>" in text
+    # Hand values: phi' = 17.6 + 11 log10(Qtn) at the committed Qtn.
+    sand = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["cpt_strength"]["sand_rows"]
+    for row, r in zip(rows[:2], sand[:2]):
+        assert row[4] == format(17.6 + 11.0 * math.log10(r["qtn"]), ".3f")
+
+
+def test_table_6_still_shows_dense_sand_sweep():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    rows = table_rows(text, "Table 6.")
+    assert [len(r) for r in rows] == [5] * 5
+    assert rows[0] == ["50", "23.0", "no", "2000", "no"]
+    assert rows[-1] == ["300", "96.0", "yes", "10000", "yes"]
 
 
 # Revision H: the drainage screen V = v d / c against caller bands, and the

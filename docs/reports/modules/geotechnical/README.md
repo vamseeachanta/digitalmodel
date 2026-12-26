@@ -41,6 +41,8 @@ Revision V works `tabulated_py_curves` (force and depth interpolation, unit
 conversions and the odd spring table) by hand and fixes F41 and F42.
 Revision W works `lateral_soil_springs` (static and cyclic clay and static
 sand spring tables) by hand and fixes F43 to F45.
+Revision X fixes F46: Table 4h now shows the `sand_state` rows, not the
+dense-sand sweep of Table 6.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
