@@ -1,0 +1,1 @@
+- `hybrid_riser_tower_cases.to_modular_spec` takes optional `jumpers` (`data/flexible_jumpers` rows hung from the same can) and writes each jumper from its cited host to the lumped tower can, so the jumpers' loads act on the can; jumpers on another can, host or water depth, or with a repeated line name, are refused (#7295).
