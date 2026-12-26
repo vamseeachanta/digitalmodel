@@ -19,6 +19,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -395,24 +396,45 @@ class WoWEstimate(BaseModel):
     def replay_wow_hours(
         self, hs_timeseries: Sequence[float], hs_limit: float, time_step_hours: float = 1.0
     ) -> Dict[str, float]:
-        """Replay a fixed operation as in metocean-stats WeatherWindow 1.3.
+        """Replay a fixed operation on a regularly sampled Hs record.
 
         Each sample covers one time step. A full window requires consecutive
         samples at or below the inclusive Hs maximum. NaN breaks a window.
         HourlyCampaign retains its separate strict stop threshold (Hs < limit).
 
-        Average waits to the next feasible start, including zero waits.
-        Starts after the last feasible start are right-censored and excluded.
-        Raise ValueError if no complete window exists. The conditional mean
-        ignores operability_pct. Only the design wait includes contingency.
+        Every sample is a start, so all cases share one set of starts. A start
+        waits until the next feasible start, including zero waits. A start
+        after the last complete window in the record is right-censored: its
+        true wait depends on data after the record end. It is charged the
+        smallest wait any continuation allows, by treating samples after the
+        record end as calm: it waits until the first later start whose
+        remaining in-record samples are all at or below hs_limit, or until
+        the record end. A calm tail therefore costs 0. Censored starts are
+        reported in censored_starts and censored_share. With censoring,
+        base_wow_hours is a lower bound, and it never falls as the operation
+        gets longer or hs_limit lower (issue 6410). Earlier releases, like
+        metocean-stats WeatherWindow 1.3 waiting_time, dropped those starts.
+
+        hs_timeseries: 1-D real numbers, nonnegative or NaN (NaN = no data).
+        hs_limit, time_step_hours: finite positive real scalars, checked by
+        digitalmodel.common.validate.positive; a 0-d numeric array, Decimal
+        and Fraction are read as floats. Booleans, None, text, time values
+        (np.timedelta64 too), complex values, arrays of one or more
+        elements and values beyond float range are refused with ValueError.
+        Raise ValueError if no complete window exists. The mean ignores
+        operability_pct. Only the design wait includes contingency.
         """
-        if not math.isfinite(time_step_hours) or time_step_hours <= 0:
-            raise ValueError("time_step_hours must be finite and positive")
-        hs = np.asarray(hs_timeseries, dtype=float)
-        if hs.ndim != 1 or np.isinf(hs).any() or (hs < 0).any():
+        try:
+            time_step_hours = validate.positive("time_step_hours", time_step_hours)
+            hs_limit = validate.positive("hs_limit", hs_limit)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        hs = np.asarray(hs_timeseries)
+        if hs.ndim != 1 or hs.dtype.kind not in "iuf":
+            raise ValueError("expected a 1-D series of real Hs values or NaN")
+        hs = hs.astype(float)
+        if np.isinf(hs).any() or (hs < 0).any():
             raise ValueError("expected a series of nonnegative Hs values or NaN")
-        if not math.isfinite(hs_limit) or hs_limit <= 0:
-            raise ValueError("hs_limit must be finite and positive")
 
         steps = math.ceil(self.operation_duration_hours / time_step_hours)
         bad = np.r_[0, np.cumsum(~(hs <= hs_limit))]
@@ -420,10 +442,20 @@ class WoWEstimate(BaseModel):
         if not starts.size:
             raise ValueError("no complete weather window for the operation")
 
-        # Between feasible starts d steps apart the waits are d-1, ..., 0.
-        gaps = np.diff(starts, prepend=-1).astype(float)
-        mean_steps = np.sum(gaps * (gaps - 1) / 2) / (starts[-1] + 1)
-        return self._duration_summary(float(mean_steps * time_step_hours))
+        # Lower bound: samples after the record end count as calm, so a start
+        # is open if its in-record samples are; the record end is always open.
+        n = hs.size
+        open_starts = np.flatnonzero(
+            bad[np.minimum(np.arange(n) + steps, n)] == bad[:-1]
+        )
+        # Between open starts d steps apart the waits are d-1, ..., 0.
+        gaps = np.diff(open_starts, prepend=-1, append=n).astype(float)
+        total_steps = np.sum(gaps * (gaps - 1) / 2)
+        censored = n - 1 - int(starts[-1])
+        summary = self._duration_summary(float(total_steps / hs.size * time_step_hours))
+        summary["censored_starts"] = censored
+        summary["censored_share"] = censored / hs.size
+        return summary
 
     def _duration_summary(self, wow_base: float) -> Dict[str, float]:
         wow_design = wow_base * self.contingency_factor
