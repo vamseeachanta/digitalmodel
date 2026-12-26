@@ -4,6 +4,22 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
+
+def _checked(check, name: str, value: object, *args: object) -> float:
+    """Run a ``digitalmodel.common.validate`` check before Pydantic coerces.
+
+    Pydantic's lax mode reads ``True`` as 1, ``"1.5"`` as 1.5 and accepts
+    infinity; the check refuses those (#8387 after-merge read). Its
+    ``TypeError`` is raised as ``ValueError`` so the caller sees a
+    ``ValidationError``.
+    """
+    try:
+        return check(name, value, *args)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
 
 class Dimensions(BaseModel):
     """
@@ -111,6 +127,33 @@ class Segment(BaseModel):
         default=None, ge=0, description="Start position from End A (m)"
     )
 
+    @field_validator("length", "segment_length", mode="before")
+    @classmethod
+    def require_finite_positive(cls, v: object, info) -> float | None:
+        """Lengths are finite positive reals; a mesh target may be None (not given)."""
+        if v is None and info.field_name == "segment_length":
+            return v
+        return _checked(validate.positive, info.field_name, v)
+
+    @field_validator("start_arc_length", mode="before")
+    @classmethod
+    def require_finite_non_negative(cls, v: object) -> float | None:
+        """Start position is a finite real >= 0, or None (not given)."""
+        if v is None:
+            return v
+        return _checked(validate.non_negative, "start_arc_length", v)
+
+    @field_validator("number_of_segments", mode="before")
+    @classmethod
+    def require_whole_count(cls, v: object) -> int | None:
+        """Segment count is a whole real >= 1 (np.int64 included), or None (not given)."""
+        if v is None:
+            return v
+        count = _checked(validate.positive, "number_of_segments", v)
+        if not count.is_integer():
+            raise ValueError(f"number_of_segments must be a whole number, got {v!r}")
+        return int(count)
+
     @field_validator("length")
     @classmethod
     def validate_length(cls, v: float) -> float:
@@ -186,6 +229,31 @@ class GeneralLineType(BaseModel):
     added_mass_coefficient_normal: float = Field(..., ge=0)
     added_mass_coefficient_axial: float = Field(..., ge=0)
     seabed_lateral_friction: float | None = Field(default=None, ge=0)
+
+    @field_validator("outer_diameter", "mass_per_length", "axial_stiffness", mode="before")
+    @classmethod
+    def require_finite_positive(cls, v: object, info) -> float:
+        """Finite real > 0."""
+        return _checked(validate.positive, info.field_name, v)
+
+    @field_validator(
+        "inner_diameter", "bending_stiffness", "torsional_stiffness",
+        "drag_coefficient_normal", "drag_coefficient_axial",
+        "added_mass_coefficient_normal", "added_mass_coefficient_axial",
+        "seabed_lateral_friction", mode="before",
+    )
+    @classmethod
+    def require_finite_non_negative(cls, v: object, info) -> float | None:
+        """Finite real >= 0; seabed friction may be None (takes the seabed value)."""
+        if v is None and info.field_name == "seabed_lateral_friction":
+            return v
+        return _checked(validate.non_negative, info.field_name, v)
+
+    @field_validator("poissons_ratio", mode="before")
+    @classmethod
+    def require_poisson_in_range(cls, v: object) -> float:
+        """Finite real in [0, 0.5]."""
+        return _checked(validate.in_range, "poissons_ratio", v, 0.0, 0.5)
 
     @model_validator(mode="after")
     def validate_diameters(self) -> "GeneralLineType":
