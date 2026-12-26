@@ -1,0 +1,198 @@
+{
+  "all": {
+    "concept_to_feed": {
+      "count": 4,
+      "mean": 1.25,
+      "p10": -0.5,
+      "p50": 1.5,
+      "p90": 2.0
+    },
+    "concept_to_first_oil": {
+      "count": 5,
+      "mean": 5.2,
+      "p10": 3.0,
+      "p50": 6.0,
+      "p90": 7.0
+    },
+    "feed_to_fid": {
+      "count": 5,
+      "mean": 1.4,
+      "p10": 1.0,
+      "p50": 1.0,
+      "p90": 2.0
+    },
+    "fid_to_first_oil": {
+      "count": 5,
+      "mean": 3.0,
+      "p10": 2.0,
+      "p50": 3.0,
+      "p90": 4.0
+    }
+  },
+  "by_concept_type": {
+    "FPSO": {
+      "concept_to_feed": {
+        "count": 2,
+        "mean": 1.5,
+        "p10": 0.3,
+        "p50": 1.5,
+        "p90": 2.7
+      },
+      "concept_to_first_oil": {
+        "count": 2,
+        "mean": 7.0,
+        "p10": 7.0,
+        "p50": 7.0,
+        "p90": 7.0
+      },
+      "feed_to_fid": {
+        "count": 2,
+        "mean": 1.5,
+        "p10": 0.3,
+        "p50": 1.5,
+        "p90": 2.7
+      },
+      "fid_to_first_oil": {
+        "count": 2,
+        "mean": 4.0,
+        "p10": 4.0,
+        "p50": 4.0,
+        "p90": 4.0
+      }
+    },
+    "Subsea Tieback": {
+      "concept_to_feed": {
+        "count": 1,
+        "mean": 0.0,
+        "p10": 0.0,
+        "p50": 0.0,
+        "p90": 0.0
+      },
+      "concept_to_first_oil": {
+        "count": 2,
+        "mean": 3.0,
+        "p10": 3.0,
+        "p50": 3.0,
+        "p90": 3.0
+      },
+      "feed_to_fid": {
+        "count": 1,
+        "mean": 1.0,
+        "p10": 1.0,
+        "p50": 1.0,
+        "p90": 1.0
+      },
+      "fid_to_first_oil": {
+        "count": 2,
+        "mean": 2.0,
+        "p10": 2.0,
+        "p50": 2.0,
+        "p90": 2.0
+      }
+    },
+    "TLP": {
+      "concept_to_feed": {
+        "count": 1,
+        "mean": 2.0,
+        "p10": 2.0,
+        "p50": 2.0,
+        "p90": 2.0
+      },
+      "concept_to_first_oil": {
+        "count": 1,
+        "mean": 6.0,
+        "p10": 6.0,
+        "p50": 6.0,
+        "p90": 6.0
+      },
+      "feed_to_fid": {
+        "count": 1,
+        "mean": 1.0,
+        "p10": 1.0,
+        "p50": 1.0,
+        "p90": 1.0
+      },
+      "fid_to_first_oil": {
+        "count": 1,
+        "mean": 3.0,
+        "p10": 3.0,
+        "p50": 3.0,
+        "p90": 3.0
+      }
+    }
+  },
+  "distributions": {
+    "concept_to_feed": {
+      "p10": -0.5,
+      "p50": 1.5,
+      "p90": 2.0
+    },
+    "concept_to_first_oil": {
+      "p10": 3.0,
+      "p50": 6.0,
+      "p90": 7.0
+    },
+    "feed_to_fid": {
+      "p10": 1.0,
+      "p50": 1.0,
+      "p90": 2.0
+    },
+    "fid_to_first_oil": {
+      "p10": 2.0,
+      "p50": 3.0,
+      "p90": 4.0
+    }
+  },
+  "inputs": {
+    "projects": [
+      {
+        "concept_type": "FPSO",
+        "name": "P1",
+        "year_concept": 2010,
+        "year_feed": 2012,
+        "year_fid": 2013,
+        "year_first_oil": 2017
+      },
+      {
+        "concept_type": "FPSO",
+        "name": "P2",
+        "year_concept": 2011,
+        "year_feed": 2012,
+        "year_fid": 2014,
+        "year_first_oil": 2018
+      },
+      {
+        "concept_type": "TLP",
+        "name": "P3",
+        "year_concept": 2008,
+        "year_feed": 2010,
+        "year_fid": 2011,
+        "year_first_oil": 2014
+      },
+      {
+        "concept_type": "Subsea Tieback",
+        "name": "P4",
+        "year_concept": 2015,
+        "year_feed": 2015,
+        "year_fid": 2016,
+        "year_first_oil": 2018
+      },
+      {
+        "concept_type": "Subsea Tieback",
+        "name": "P5",
+        "year_concept": 2014,
+        "year_feed": null,
+        "year_fid": 2015,
+        "year_first_oil": 2017
+      },
+      {
+        "concept_type": null,
+        "name": "P6",
+        "year_concept": 2012,
+        "year_feed": 2011,
+        "year_fid": 2013,
+        "year_first_oil": null
+      }
+    ]
+  }
+}
