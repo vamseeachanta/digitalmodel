@@ -4124,13 +4124,13 @@ families:
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: src/digitalmodel/structural/analysis/wall_thickness.py
     symbol: WallThicknessAnalyzer.check_combined_loading
-    line: 558
+    line: 573
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 80c155f2fd82ccb01d78c9e6ee54cfc19325d1f365c40a97db7c650c846c2146
+    file_sha256: 631f3445924bf979ae344c54e0c712cb94f81911d2d9a3b5dbc523cd013c2e46
     body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
@@ -4144,13 +4144,13 @@ families:
     body_sha256: 83ed9519ef04aa2fd3b795fc1ae7092ee2f29eee42328ca35da7b2465e957cbe
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
     symbol: DnvStF101Strategy._check_combined_loading
-    line: 416
+    line: 434
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: bb278a7e2ab311093a1dffd63d963598ae4f498705982de39699d52121061f58
+    file_sha256: 23e7fe764084c1ea5f53b85cb9bbb5799a76e7ed7fa2449a05a18f11c049ec58
     body_sha256: 0f249543911ceee267e07d5ad063923bc44401a05ac07f25a0795df50abc4797
   - path: src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py
     symbol: run_wall_thickness_compare
@@ -4174,33 +4174,33 @@ families:
     body_sha256: 436d58318d02ee5babf6d7c47695ce879affd51b604f970a411a725d0a88e759
   - path: &a40d72a877a src/digitalmodel/structural/analysis/wall_thickness_parametric.py
     symbol: ParametricSweep.run
-    line: 68
+    line: 73
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 64511763c731e9c8fbb0b9d4dd158652363528d0f8921918aca46cf965dc51ed
-    body_sha256: 485a56881ec920f932a0304b8d4dc8fb6d12bcf8afecd51df5c1e1e0c5f92469
+    file_sha256: 634f2326eaf375643ed82a717855a9f3c4e2f6a163cb4c50078c9c0598dea3d9
+    body_sha256: df27e12a4879f2f465e26e169e5d2542f03ed6c712b7023c1c37e2f614fadad7
   - path: &a0fb54ac2b4 src/digitalmodel/structural/analysis/wall_thickness_phases.py
     symbol: PipelinePhase.to_design_loads
-    line: 147
+    line: 150
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: b7f2f58190ee436614a972a1c0e435a8855f339110b9c6412bb842220354f36d
+    file_sha256: 73861f7390523509f52ca911918cda9ae524f5fecf263f60082047e33ab2f33b
     body_sha256: f432c7badf817526cb34cb88a74d0f628127e41e7db37f6e5d53f2cba6929cfc
   - path: *a0fb54ac2b4
     symbol: create_standard_phases
-    line: 162
+    line: 165
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: b7f2f58190ee436614a972a1c0e435a8855f339110b9c6412bb842220354f36d
+    file_sha256: 73861f7390523509f52ca911918cda9ae524f5fecf263f60082047e33ab2f33b
     body_sha256: 890ffa5cd286d479b360afdde61908d06e93b7e249cee7a873ddc63c01298fb5
   - path: src/digitalmodel/structural/fatigue_apps/examples/load_scaling_runner.py
     symbol: LoadScalingProcessor.process_all_conditions
@@ -24747,18 +24747,18 @@ families:
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 64511763c731e9c8fbb0b9d4dd158652363528d0f8921918aca46cf965dc51ed
+    file_sha256: 634f2326eaf375643ed82a717855a9f3c4e2f6a163cb4c50078c9c0598dea3d9
     table_name: API_5L_GRADES
   - path: *a40d72a877a
     symbol: ParametricSweep.run
-    line: 68
+    line: 73
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 64511763c731e9c8fbb0b9d4dd158652363528d0f8921918aca46cf965dc51ed
-    body_sha256: 485a56881ec920f932a0304b8d4dc8fb6d12bcf8afecd51df5c1e1e0c5f92469
+    file_sha256: 634f2326eaf375643ed82a717855a9f3c4e2f6a163cb4c50078c9c0598dea3d9
+    body_sha256: df27e12a4879f2f465e26e169e5d2542f03ed6c712b7023c1c37e2f614fadad7
   - path: &aa5bba57b53 src/digitalmodel/subsea/catenary_riser/models.py
     symbol:
     line: 57
@@ -38514,7 +38514,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.net_internal_pressure
-  line: 329
+  line: 344
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -48594,14 +48594,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: PipeGeometry.validate_remaining_wall
-  line: 216
+  line: 231
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.validate
-  line: 315
+  line: 330
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -52689,42 +52689,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_interactive_report.py
   symbol: InteractiveReportBuilder.add_utilisation_vs_wt_chart
-  line: 78
+  line: 79
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_vs_wall_thickness
-  line: 157
+  line: 163
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_heatmap
-  line: 193
+  line: 199
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: _von_mises_utilisation_grid
-  line: 290
+  line: 296
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: _dnv_combined_utilisation_grid
-  line: 367
+  line: 370
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: plot_phase_utilisation_comparison
-  line: 429
+  line: 432
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -57694,14 +57694,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: WallThicknessAnalyzer._solve_collapse_pressure
-  line: 509
+  line: 524
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
   symbol: DnvStF101Strategy._solve_collapse_pressure
-  line: 329
+  line: 347
   families:
   - *ada1ca9f368
   disposition: needs_review

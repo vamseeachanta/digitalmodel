@@ -2,6 +2,8 @@
 # ABOUTME: Covers pressure containment, collapse, propagation, combined loading
 
 import math
+
+import numpy as np
 import pytest
 
 from digitalmodel.structural.analysis.wall_thickness import (
@@ -281,7 +283,10 @@ def test_small_ovality_preserves_default(value):
     assert strategy.characteristic_collapse(geo, _mat(), WT)["f_0"] == 0.005
 
 
-@pytest.mark.parametrize("value", [-0.01, 1, math.inf, math.nan])
+@pytest.mark.parametrize("value", [
+    -0.01, 1, math.inf, math.nan, None, False, np.bool_(False), "0.01", "", [],
+    np.array([0.01]), 10**400,
+])
 def test_invalid_measured_ovality(value):
     with pytest.raises(ValueError, match="ovality"):
         _geo(measured_ovality=value)
@@ -314,3 +319,60 @@ def test_measured_ovality_reaches_phase_sweep_and_chart(monkeypatch):
         pipe.to_geometry(), _mat(), 0, 1e6, [code], wt_steps=2,
     )
     assert seen and set(seen) == {0.01}
+
+
+@pytest.mark.parametrize("value", [0.0, 0.002, 0.005, 0.01])
+def test_collapse_distinguishes_measurement_from_assumed_floor(value):
+    strategy = CODE_REGISTRY[DesignCode.DNV_ST_F101]()
+    result = strategy.characteristic_collapse(_geo(measured_ovality=value), _mat(), WT)
+    assert result["measured_ovality"] == value
+    assert result["f_0"] == max(0.005, value)
+    assert "measured_ovality" not in strategy.characteristic_collapse(_geo(), _mat(), WT)
+
+
+def test_collapse_rejects_invalid_measurement_after_geometry_update():
+    geo = _geo()
+    geo.measured_ovality = math.nan
+    with pytest.raises(ValueError, match="ovality"):
+        CODE_REGISTRY[DesignCode.DNV_ST_F101]().characteristic_collapse(geo, _mat(), WT)
+
+
+def test_phase_rejects_boolean_ovality():
+    from digitalmodel.structural.analysis.wall_thickness_phases import PipeDefinition
+
+    with pytest.raises(ValueError, match="ovality"):
+        PipeDefinition(OD, WT, "X65", SMYS, SMTS, measured_ovality=False)
+
+
+def test_sweep_rejects_invalid_ovality_before_skipping_combinations():
+    from digitalmodel.structural.analysis.wall_thickness_parametric import ParametricSweep, SweepConfig
+
+    with pytest.raises(ValueError, match="ovality"):
+        SweepConfig([WT], measured_ovality=False)
+    config = SweepConfig([WT])
+    config.measured_ovality = math.nan
+    with pytest.raises(ValueError, match="ovality"):
+        ParametricSweep(config).run()
+
+
+def test_chart_rejects_invalid_ovality_before_skipping_points():
+    from digitalmodel.structural.analysis.wall_thickness_interactive_report import InteractiveReportBuilder
+
+    geo = _geo()
+    geo.measured_ovality = math.nan
+    with pytest.raises(ValueError, match="ovality"):
+        InteractiveReportBuilder().add_utilisation_vs_wt_chart(
+            geo, _mat(), 0, 1e6, [DesignCode.DNV_ST_F101], wt_steps=2,
+        )
+
+
+@pytest.mark.parametrize("t", [None, False, "0.01", [], 0, -WT, OD / 2, math.nan, 1e308])
+def test_collapse_rejects_invalid_wall(t):
+    with pytest.raises(ValueError, match="wall"):
+        CODE_REGISTRY[DesignCode.DNV_ST_F101]().characteristic_collapse(_geo(), _mat(), t)
+
+
+@pytest.mark.parametrize("fy", [True, "500", [], 0, -1, math.nan, math.inf, 1e308])
+def test_collapse_rejects_invalid_yield_strength(fy):
+    with pytest.raises(ValueError, match="f_y"):
+        CODE_REGISTRY[DesignCode.DNV_ST_F101]().characteristic_collapse(_geo(), _mat(), WT, f_y=fy)

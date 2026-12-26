@@ -31,6 +31,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     SafetyClass,
     WallThicknessAnalyzer,
+    _checked_ovality,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
@@ -92,6 +93,7 @@ class InteractiveReportBuilder:
         One trace per (code, check) combination.
         Color = code, dash pattern = check type.
         """
+        ovality = _checked_ovality(geometry.measured_ovality)
         self._code_values = [c.value for c in codes]
         fig = go.Figure()
 
@@ -114,7 +116,7 @@ class InteractiveReportBuilder:
                         wall_thickness=wt,
                         corrosion_allowance=geometry.corrosion_allowance,
                         fabrication_tolerance=geometry.fabrication_tolerance,
-                        measured_ovality=geometry.measured_ovality,
+                        measured_ovality=ovality,
                     )
                     loads = DesignLoads(
                         internal_pressure=internal_pressure,

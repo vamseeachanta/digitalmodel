@@ -30,6 +30,7 @@ import numpy as np
 from digitalmodel import codes as _codes
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import in_range
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +177,21 @@ def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row
 # Dataclasses
 # ---------------------------------------------------------------------------
 
+class _Ovality(float, Enum):
+    """Keep an omitted measurement distinct from an explicitly measured zero."""
+
+    UNMEASURED = 0.0
+
+
+def _checked_ovality(value: float) -> float:
+    if value is _Ovality.UNMEASURED:
+        return value
+    try:
+        return in_range("measured_ovality", value, 0, 1, high_inclusive=False)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 @dataclass
 class PipeGeometry:
     """Pipe geometric properties (SI units: metres)."""
@@ -189,11 +205,10 @@ class PipeGeometry:
     fabrication_tolerance: float = 0.125
 
     # Fraction (D_max - D_min) / D for structural F101 collapse.
-    measured_ovality: float = 0.0
+    measured_ovality: float = _Ovality.UNMEASURED
 
     def __post_init__(self):
-        if not 0 <= self.measured_ovality < 1:
-            raise ValueError("Measured ovality must be a fraction in [0, 1)")
+        self.measured_ovality = _checked_ovality(self.measured_ovality)
         for field_name, label in (
             ("outer_diameter", "Outer diameter"),
             ("wall_thickness", "Wall thickness"),
