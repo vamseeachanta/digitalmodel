@@ -63,7 +63,9 @@ def test_air_cooled_single_bin_matches_hand_calculation():
     assert r["compressor_energy_mwh"] == pytest.approx(w * 1000.0 / 1000.0, rel=1e-12)
     assert r["annual_cooling_energy_mwh"] == pytest.approx((w + aux) * 1.0, rel=1e-12)
     assert r["annual_it_energy_mwh"] == pytest.approx(1000.0)
-    assert r["partial_pue_cooling"] == pytest.approx((1000.0 + w + aux) / 1000.0, rel=1e-12)
+    assert r["partial_pue_cooling"] == pytest.approx(
+        (1000.0 + w + aux) / 1000.0, rel=1e-12
+    )
     # Air-cooled chillers without an evaporative stage use no site water.
     assert r["annual_water_m3"] == 0.0
     assert r["wue_l_per_kwh"] == 0.0
@@ -73,7 +75,9 @@ def test_air_cooled_single_bin_matches_hand_calculation():
 
 def test_water_cooled_single_bin_energy_and_tower_water():
     r = run("water_cooled", HOT)
-    t_cond = 20.0 + 4.0 + 5.0 + 2.0  # wet bulb + tower approach + range + condenser approach
+    t_cond = (
+        20.0 + 4.0 + 5.0 + 2.0
+    )  # wet bulb + tower approach + range + condenser approach
     lift = t_cond - 10.0
     cop = 0.5 * (10.0 + K0) / lift
     w = 1000.0 / cop
@@ -88,7 +92,9 @@ def test_water_cooled_single_bin_energy_and_tower_water():
     assert r["blowdown_m3"] == pytest.approx(blow_kg / 1000.0, rel=1e-12)
     assert r["annual_water_m3"] == pytest.approx(make_up_m3, rel=1e-12)
     # Make-up = E C / (C - 1), independent of drift.
-    assert r["annual_water_m3"] == pytest.approx(evap_kg / 1000.0 * 4.0 / 3.0, rel=1e-12)
+    assert r["annual_water_m3"] == pytest.approx(
+        evap_kg / 1000.0 * 4.0 / 3.0, rel=1e-12
+    )
     assert r["wue_l_per_kwh"] == pytest.approx(make_up_m3 * 1000.0 / 1.0e6, rel=1e-12)
 
 
@@ -101,9 +107,21 @@ def test_minimum_lift_floor_bounds_cop_in_cold_weather():
 
 def test_waterside_economizer_full_and_partial_free_cooling():
     bins = [
-        {"hours": 3000.0, "dry_bulb_c": 5.0, "wet_bulb_c": 2.0},  # 2+4+2 = 8 C <= 15 C supply: full
-        {"hours": 2000.0, "dry_bulb_c": 18.0, "wet_bulb_c": 15.0},  # 21 C: (25-21)/10 = 0.4 free
-        {"hours": 3760.0, "dry_bulb_c": 30.0, "wet_bulb_c": 20.0},  # 26 C >= 25 C return: none
+        {
+            "hours": 3000.0,
+            "dry_bulb_c": 5.0,
+            "wet_bulb_c": 2.0,
+        },  # 2+4+2 = 8 C <= 15 C supply: full
+        {
+            "hours": 2000.0,
+            "dry_bulb_c": 18.0,
+            "wet_bulb_c": 15.0,
+        },  # 21 C: (25-21)/10 = 0.4 free
+        {
+            "hours": 3760.0,
+            "dry_bulb_c": 30.0,
+            "wet_bulb_c": 20.0,
+        },  # 26 C >= 25 C return: none
     ]
     r = run("water_cooled_economizer", bins)
     assert r["full_free_cooling_hours"] == 3000.0
@@ -123,16 +141,22 @@ def test_waterside_economizer_full_and_partial_free_cooling():
         + 2000.0 * (20.0 + 0.03 * (1000.0 + w_partial))
         + 3760.0 * (20.0 + 0.03 * (1000.0 + w_none))
     ) / 1000.0
-    assert r["annual_cooling_energy_mwh"] == pytest.approx(comp_mwh + aux_mwh, rel=1e-12)
+    assert r["annual_cooling_energy_mwh"] == pytest.approx(
+        comp_mwh + aux_mwh, rel=1e-12
+    )
 
 
 def test_dry_cooler_economizer_uses_dry_bulb_and_no_water():
-    bins = [{"hours": 500.0, "dry_bulb_c": 10.0, "wet_bulb_c": 5.0}]  # 10+2 = 12 C <= 15 C
+    bins = [
+        {"hours": 500.0, "dry_bulb_c": 10.0, "wet_bulb_c": 5.0}
+    ]  # 10+2 = 12 C <= 15 C
     r = run("air_cooled_economizer", bins)
     assert r["full_free_cooling_hours"] == 500.0
     assert r["compressor_energy_mwh"] == 0.0
     assert r["annual_water_m3"] == 0.0
-    assert r["annual_cooling_energy_mwh"] == pytest.approx(500.0 * (20.0 + 30.0) / 1000.0)
+    assert r["annual_cooling_energy_mwh"] == pytest.approx(
+        500.0 * (20.0 + 30.0) / 1000.0
+    )
 
 
 def test_capacity_check_and_peak_bin():

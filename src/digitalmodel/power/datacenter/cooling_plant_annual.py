@@ -100,7 +100,9 @@ NOT_ESTABLISHED = (
 )
 
 
-def _finite(name: str, value: float, *, positive: bool = False, nonneg: bool = False) -> float:
+def _finite(
+    name: str, value: float, *, positive: bool = False, nonneg: bool = False
+) -> float:
     try:
         v = float(value)
     except (TypeError, ValueError) as exc:
@@ -114,7 +116,9 @@ def _finite(name: str, value: float, *, positive: bool = False, nonneg: bool = F
     return v
 
 
-def _check_bins(weather_bins: Sequence[Mapping[str, float]]) -> list[tuple[float, float, float]]:
+def _check_bins(
+    weather_bins: Sequence[Mapping[str, float]],
+) -> list[tuple[float, float, float]]:
     if not weather_bins:
         raise ValueError("weather_bins must hold at least one bin")
     out = []
@@ -183,10 +187,14 @@ def cooling_plant_annual_energy(
         "air_cooled_condenser_approach_k", air_cooled_condenser_approach_k, nonneg=True
     )
     water_app = _finite(
-        "water_cooled_condenser_approach_k", water_cooled_condenser_approach_k, nonneg=True
+        "water_cooled_condenser_approach_k",
+        water_cooled_condenser_approach_k,
+        nonneg=True,
     )
     tower_app = _finite("tower_approach_k", tower_approach_k, nonneg=True)
-    cw_range = _finite("condenser_water_range_k", condenser_water_range_k, positive=True)
+    cw_range = _finite(
+        "condenser_water_range_k", condenser_water_range_k, positive=True
+    )
     econ_app = _finite("economizer_approach_k", economizer_approach_k, nonneg=True)
     min_lift = _finite("minimum_lift_k", minimum_lift_k, positive=True)
     eta = _finite("carnot_efficiency", carnot_efficiency, positive=True)
@@ -194,7 +202,9 @@ def cooling_plant_annual_energy(
         raise ValueError(f"carnot_efficiency must be in (0, 1], got {eta}")
     pump = _finite("chw_pump_kw_per_kw", chw_pump_kw_per_kw, nonneg=True)
     rej = _finite("heat_rejection_kw_per_kw", heat_rejection_kw_per_kw, nonneg=True)
-    cap = _finite("installed_cooling_capacity_kw", installed_cooling_capacity_kw, positive=True)
+    cap = _finite(
+        "installed_cooling_capacity_kw", installed_cooling_capacity_kw, positive=True
+    )
     coc = _finite("cycles_of_concentration", cycles_of_concentration, positive=True)
     if coc <= 1.0:
         raise ValueError(f"cycles_of_concentration must exceed 1, got {coc}")
@@ -202,7 +212,9 @@ def cooling_plant_annual_energy(
     if drift >= 1.0:
         raise ValueError(f"drift_fraction must be below 1, got {drift}")
     h_fg = _finite("latent_heat_kj_per_kg", latent_heat_kj_per_kg, positive=True)
-    cp = _finite("water_specific_heat_kj_per_kgk", water_specific_heat_kj_per_kgk, positive=True)
+    cp = _finite(
+        "water_specific_heat_kj_per_kgk", water_specific_heat_kj_per_kgk, positive=True
+    )
     rho = _finite("water_density_kg_per_m3", water_density_kg_per_m3, positive=True)
 
     water_cooled = plant.startswith("water_cooled")
@@ -265,7 +277,10 @@ def cooling_plant_annual_energy(
     water_m3 = (evap_kg + drift_kg + blow_kg) / rho
 
     warnings = []
-    if abs(total_h - HOURS_PER_YEAR) > 1e-9 and abs(total_h - HOURS_PER_LEAP_YEAR) > 1e-9:
+    if (
+        abs(total_h - HOURS_PER_YEAR) > 1e-9
+        and abs(total_h - HOURS_PER_LEAP_YEAR) > 1e-9
+    ):
         warnings.append(
             f"weather bins cover {total_h:g} h, not a full year of 8760 h: annual "
             "totals are for the hours given"
@@ -315,7 +330,9 @@ def cooling_plant_annual_energy(
     }
 
 
-def compare_cooling_plants(weather_bins: Sequence[Mapping[str, float]], **inputs) -> dict:
+def compare_cooling_plants(
+    weather_bins: Sequence[Mapping[str, float]], **inputs
+) -> dict:
     """Run :func:`cooling_plant_annual_energy` for every plant in :data:`PLANTS`."""
     if "plant" in inputs:
         raise ValueError("compare_cooling_plants runs every plant; do not pass plant")
