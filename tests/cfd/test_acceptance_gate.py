@@ -569,3 +569,156 @@ def test_every_record_serialises_with_numpy_inputs():
                   surrogate=sur, point={"x": i32(1)})
     assert rec["verdict"] == "accepted", rec["reasons"]
     json.dumps(rec, allow_nan=False)
+
+# Independent checks of rejection paths and inclusive limits.
+
+
+@pytest.mark.parametrize("fs", [True, "1.25", None])
+def test_grid_safety_factor_must_be_numeric(fs):
+    # Celik et al. (2008), Table 1, column 1. The default factor gives 2.2 % to one decimal.
+    h = [ag.representative_size(n, 1, 2) for n in (18000, 8000, 4500)]
+    f = [6.063, 5.972, 5.863]
+    assert round(ag.grid_check(h, f)["gci_fine_pct"], 1) == 2.2
+    result = ag.grid_check(h, f, fs=fs)
+    assert result["status"] == "fail"
+    assert result["u_num"] is None
+
+
+def test_an_index_is_not_a_grid_column():
+    _, grid, _, _ = _fixture()
+    column = {10: None, 11: None, 15: None}
+    assert _gate(grid={"q": dict(grid, f=column)})["verdict"] == "rejected"
+
+
+@pytest.mark.parametrize("value", [True, "1", None, 10**400])
+def test_training_cannot_turn_invalid_samples_into_bounds(value):
+    with pytest.raises(ValueError, match="x"):
+        ag.RangeGuard.from_training("q", [{"x": value}], ["x"])
+
+
+def test_guard_cannot_use_mapping_keys_as_bounds():
+    guard = ag.RangeGuard("q", {"x": {0: None, 2: None}})
+    assert guard.check({"x": 1})["status"] == "fail"
+
+
+def test_diagnostic_cannot_supply_the_baseline():
+    _, grid, _, sur = _fixture()
+    rec = _gate(grid={"q": grid, "z": grid}, diagnostics=("z",), surrogate=dict(sur, quantity="z"))
+    assert rec["verdict"] == "rejected"
+    assert "error_pct" not in rec["checks"]["range_guard"]["baseline"]
+
+
+def test_coverage_factor_reaches_the_case_verdict():
+    # The fixture gives u_num = 1.25/3. At k=3 the bound is 1.25, above 1.
+    _, _, val, _ = _fixture()
+    rec = _gate(validation={"q": dict(val, k=3, required_abs=1)})
+    assert rec["verdict"] == "rejected"
+    assert rec["checks"]["validation"]["quantities"]["q"]["model_error_interval"] == pytest.approx([-1.25, 1.25])
+
+
+@pytest.mark.parametrize("field", ["runs", "grid", "validation", "surrogate", "diagnostics"])
+def test_malformed_case_sections_do_not_crash_the_gate(field):
+    assert _gate(**{field: True})["verdict"] == "rejected"
+
+
+@pytest.mark.parametrize("key", [None, True, " "])
+def test_unnamed_evidence_cannot_validate_a_case(key):
+    runs, grid, val, _ = _fixture()
+    assert _gate(grid={key: grid}, validation={key: val})["verdict"] == "rejected"
+    assert ag.gate(key, "room_airflow", runs, {"q": grid}, {"q": val})["verdict"] == "rejected"
+
+
+def test_balance_limit_requires_a_quantity_and_source():
+    limits = {"x": ag.BalanceLimit("", 1, None)}
+    assert ag.balance_check("x", 100, 100, limits=limits)["status"] == "fail"
+    assert ag.balance_check("x", 100, 100, limits=True)["status"] == "fail"
+
+
+def test_balance_and_baseline_limits_include_equality():
+    # Room airflow permits 1 %. The stored magnitude can differ by 0.005 percentage points.
+    assert ag.balance_check("room_airflow", 1, 1.01)["status"] == "pass"
+    assert ag.balance_check("room_airflow", 100, 99, 0.995)["status"] == "pass"
+    assert ag.balance_check("room_airflow", 100, 99, 0.9949)["status"] == "fail"
+    assert ag.baseline_check(1.01, 1, 1, ag.STRONG_BASELINE)["status"] == "pass"
+    assert ag.baseline_check(1.010001, 1, 1, ag.STRONG_BASELINE)["status"] == "fail"
+
+
+def test_validation_bound_includes_equality():
+    # Independent uncertainty components of 0.03 and 0.04 give u_val = 0.05.
+    r = ag.validation_check(1.1, 1, .03, .04, 0, required_abs=.2, reference_kind=ag.EXPERIMENT)
+    assert r["status"] == "pass"
+    assert r["model_error_resolved"] is False
+
+
+def test_validation_does_not_lose_tiny_uncertainty():
+    r = ag.validation_check(1, 1, 1e-200, 0, 0, required_abs=0, reference_kind=ag.EXPERIMENT)
+    assert r["status"] == "fail"
+    assert r["u_val"] == 1e-200
+
+
+@pytest.mark.parametrize("s,d,u", [(1e308, -1e308, 0), (1, 1, 1e308), (1, 1e-310, 0)])
+def test_validation_cannot_pass_an_unrepresentable_result(s, d, u):
+    r = ag.validation_check(s, d, u, 0, 0, reference_kind=ag.EXPERIMENT)
+    assert r["status"] == "fail"
+    json.dumps(r, allow_nan=False)
+
+
+@pytest.mark.parametrize("value", [10**400, math.nan, math.inf])
+def test_nonfinite_balance_diagnostics_are_writable(value):
+    r = ag.balance_check("room_airflow", 100, value)
+    assert r["status"] == "fail"
+    json.dumps(r, allow_nan=False)
+
+
+def test_extreme_grids_do_not_crash_or_report_zero_uncertainty():
+    for h, f, order in (([1, 2, 4], [10, 11, 15], 1e-300),
+                        ([1e-300, 2, 4], [10, 11, 15], 2),
+                        ([1, 2, 4], [1e-323, 1.5e-323, 3.5e-323], 2)):
+        r = ag.grid_check(h, f, formal_order=order)
+        assert r["status"] == "fail"
+        assert r["u_num"] is None
+
+
+def test_representative_size_cannot_return_zero_for_positive_volume():
+    # Cube root of 5e-324 / 10 is representable, even though the quotient underflows.
+    assert ag.representative_size(10, 5e-324) == pytest.approx(math.cbrt(5e-324) / math.cbrt(10), abs=0, rel=1e-12)
+    with pytest.raises(ValueError):
+        ag.representative_size(10**400, 1)
+
+
+def test_large_integer_rounding_cannot_create_exact_agreement():
+    n = 10**30
+    limits = {"x": ag.BalanceLimit("mass", 0, "test")}
+    assert ag.balance_check("x", n, n + 1, limits=limits)["status"] == "fail"
+    assert ag.baseline_check(n + 1, n, 0, ag.STRONG_BASELINE)["status"] == "fail"
+    r = ag.validation_check(n + 1, n, 0, 0, 0, required_abs=0, reference_kind=ag.EXPERIMENT)
+    assert r["status"] == "fail"
+
+
+def test_rejected_numpy_bool_can_be_written_as_a_diagnostic():
+    np = pytest.importorskip("numpy")
+    r = ag.balance_check("room_airflow", np.bool_(True), 1)
+    assert r["status"] == "fail"
+    json.dumps(r, allow_nan=False)
+
+
+def test_rounded_balance_at_both_limits():
+    # 100 * (1.005 - 1) / 1 = 0.5 %, exactly 0.005 percentage points from 0.505.
+    r = ag.balance_check("natural_convection_cavity", 1, 1.005, .505)
+    assert r["status"] == "pass"
+
+
+def test_solver_point_match_includes_the_relative_limit():
+    _, _, _, sur = _fixture()
+    assert _gate(surrogate=sur, point={"x": 1.000000001})["verdict"] == "accepted"
+    assert _gate(surrogate=sur, point={"x": 1.0000000011})["verdict"] == "rejected"
+
+
+def test_an_out_of_range_query_never_reports_a_passing_baseline():
+    _, _, _, sur = _fixture()
+    rec = _gate(surrogate=dict(sur, query={"x": 2}), point={"x": 2})
+    assert rec["verdict"] == "rejected"
+    check = rec["checks"]["range_guard"]
+    assert check["status"] == "fail"
+    assert check["baseline"]["status"] == "withheld"
+    assert "error_pct" not in check["baseline"]

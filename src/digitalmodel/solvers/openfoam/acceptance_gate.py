@@ -55,7 +55,9 @@ from __future__ import annotations
 import math
 import numbers
 import warnings
+from collections.abc import Set
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Iterable, Mapping, Sequence
 
 from digitalmodel.verification import FS_THREE_MESH, GridConvergenceError, grid_convergence
@@ -75,7 +77,7 @@ NUMERICAL_BENCHMARK = "numerical benchmark"
 REFERENCE_KINDS = (EXPERIMENT, NUMERICAL_BENCHMARK)
 LEVELS = ("fine", "medium", "coarse")
 
-#: Celik et al. (2008): "it is desirable that r be greater than 1.3".
+#: Celik et al. (2008) refinement ratio guidance.
 CELIK_MIN_RATIO = 1.3
 #: A recorded balance may differ from the one recomputed from its rounded terms by this much
 #: (percentage points). Local choice: six significant figures on each term give < 1e-3.
@@ -105,12 +107,34 @@ BALANCE_LIMITS: dict[str, BalanceLimit] = {
 
 def _finite(x) -> bool:
     """A finite real number: Python or NumPy int and float types; never a bool."""
-    return isinstance(x, numbers.Real) and not isinstance(x, bool) and math.isfinite(x)
+    try:
+        if not isinstance(x, numbers.Real) or isinstance(x, bool) or not math.isfinite(x):
+            return False
+        # Do not let adjacent integer readings collapse to the same recorded float.
+        if isinstance(x, numbers.Integral):
+            return int(float(x)) == int(x)
+        return float(x) != 0 or x == 0
+    except OverflowError:
+        return False
+
+
+def _named(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _decimal(value: float) -> Decimal:
+    """Compare stated decimal readings without cancellation at inclusive limits."""
+    return Decimal(str(float(value)))
+
+
+def _percent(value: float, reference: float) -> float:
+    ref = _decimal(reference)
+    return float(100 * (_decimal(value) - ref) / ref)
 
 
 def _three_finite(seq) -> list[float] | None:
     """Three finite reals as floats, or None for a missing, short, long or non-finite column."""
-    if seq is None or isinstance(seq, (str, bytes)):
+    if seq is None or isinstance(seq, (str, bytes, Mapping, Set)):
         return None
     try:
         vals = list(seq)
@@ -122,13 +146,12 @@ def _three_finite(seq) -> list[float] | None:
 
 
 def _num(x):
-    """A JSON-friendly copy of one input for the record: NumPy and other real scalars become floats,
-    NumPy strings become str; anything else is kept as given."""
+    """Copy a scalar to JSON, using null for unrepresentable readings."""
     if isinstance(x, numbers.Real) and not isinstance(x, bool):
-        return float(x)
+        return float(x) if _finite(x) else None
     if isinstance(x, str):
         return str(x)
-    return x
+    return x if isinstance(x, bool) else None
 
 
 def _as_record(seq):
@@ -138,7 +161,7 @@ def _as_record(seq):
     try:
         return [_num(v) for v in seq]
     except TypeError:
-        return seq
+        return _num(seq)
 
 
 def _as_point(m) -> dict | None:
@@ -147,13 +170,16 @@ def _as_point(m) -> dict | None:
 
 
 def _same(a: float, b: float) -> bool:
-    return _finite(a) and _finite(b) and math.isclose(float(a), float(b), rel_tol=SAME_VALUE_REL, abs_tol=0.0)
+    if not (_finite(a) and _finite(b)):
+        return False
+    x, y = _decimal(a), _decimal(b)
+    return abs(x - y) <= _decimal(SAME_VALUE_REL) * max(abs(x), abs(y))
 
 
 def _same_point(a: Mapping, b: Mapping) -> bool:
-    if set(a) != set(b):
+    if not isinstance(a, Mapping) or not isinstance(b, Mapping) or set(a) != set(b):
         return False
-    return all(_same(a[k], b[k]) if _finite(a[k]) or _finite(b[k]) else a[k] == b[k] for k in a)
+    return all(_same(a[k], b[k]) for k in a)
 
 
 # --------------------------------------------------------------------------- 1. balance closure
@@ -170,11 +196,13 @@ def balance_check(case_type: str, inflow: float, outflow: float, recorded_pct: f
     out = {"case_type": _num(case_type), "inflow": _num(inflow), "outflow": _num(outflow),
            "recorded_pct": _num(recorded_pct), "imbalance_pct": None, "limit_pct": None, "limit_source": None,
            "quantity": None}
-    lim = limits.get(case_type)
+    lim = limits.get(case_type) if _named(case_type) and isinstance(limits, Mapping) else None
     if lim is None:
         return {**out, "status": FAIL, "reason": f"no stated balance limit for case type {case_type!r}"}
     if not isinstance(lim, BalanceLimit):
         return {**out, "status": FAIL, "reason": f"the limit for {case_type!r} is not a BalanceLimit: {lim!r}"}
+    if not _named(lim.quantity) or not _named(lim.source):
+        return {**out, "status": FAIL, "reason": "balance limit needs a quantity and a source"}
     out.update(limit_pct=_num(lim.limit_pct), limit_source=lim.source, quantity=lim.quantity)
     # A NaN limit compares False with everything, so it would pass any imbalance.
     if not (_finite(lim.limit_pct) and lim.limit_pct >= 0):
@@ -184,13 +212,17 @@ def balance_check(case_type: str, inflow: float, outflow: float, recorded_pct: f
         return {**out, "status": FAIL, "reason": "balance term missing or not finite"}
     if inflow <= 0 or outflow < 0:
         return {**out, "status": FAIL, "reason": "balance terms must be positive magnitudes"}
-    pct = 100.0 * (float(outflow) - float(inflow)) / float(inflow)
+    pct = _percent(outflow, inflow)
+    if not math.isfinite(pct):
+        return {**out, "status": FAIL, "reason": "balance percentage is not finite"}
     out["imbalance_pct"] = pct
     if recorded_pct is not None:
-        if not _finite(recorded_pct) or abs(abs(recorded_pct) - abs(pct)) > RECORD_TOLERANCE_PCT_POINTS:
+        if not _finite(recorded_pct) or (
+            abs(abs(_decimal(recorded_pct)) - abs(_decimal(pct))) > _decimal(RECORD_TOLERANCE_PCT_POINTS)
+        ):
             return {**out, "status": FAIL,
                     "reason": f"recorded balance {recorded_pct} % does not match its terms ({pct:.6g} %)"}
-    if abs(pct) > lim.limit_pct:
+    if abs(pct) > float(lim.limit_pct):
         return {**out, "status": FAIL,
                 "reason": f"{lim.quantity} balance {pct:.4g} % is outside +/-{lim.limit_pct} %"}
     return {**out, "status": PASS, "reason": f"{lim.quantity} balance {pct:.4g} % within +/-{lim.limit_pct} %"}
@@ -200,10 +232,13 @@ def balance_check(case_type: str, inflow: float, outflow: float, recorded_pct: f
 
 def representative_size(cells: int, extent: float, dims: int = 3) -> float:
     """Celik et al. (2008): h = (V / N)^(1/3) in 3-D (eq. 1), (A / N)^(1/2) in 2-D (eq. 2)."""
-    ok_cells = isinstance(cells, numbers.Integral) and not isinstance(cells, bool) and cells > 0
+    ok_cells = isinstance(cells, numbers.Integral) and _finite(cells) and cells > 0
     if not ok_cells or not (_finite(extent) and extent > 0) or dims not in (2, 3):
         raise ValueError(f"need cells > 0, extent > 0 and dims 2 or 3; got {cells}, {extent}, {dims}")
-    return (float(extent) / int(cells)) ** (1.0 / dims)
+    per_cell = float(extent) / int(cells)
+    if per_cell == 0:  # Underflow before taking the root.
+        return float(extent) ** (1.0 / dims) / int(cells) ** (1.0 / dims)
+    return per_cell ** (1.0 / dims)
 
 
 def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0,
@@ -222,25 +257,33 @@ def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0
            "r21": None, "r32": None, "warnings": []}
     if not (_finite(formal_order) and formal_order > 0):
         return {**out, "status": FAIL, "reason": f"formal order must be finite and > 0; got {formal_order!r}"}
+    if not (_finite(fs) and fs > 0):
+        return {**out, "status": FAIL, "reason": "GCI safety factor must be finite and > 0"}
+    fs = float(fs)
     hh, ff = _three_finite(h), _three_finite(f)
     if hh is None or ff is None:
         return {**out, "status": FAIL, "reason": "grid column missing, not three values, or not finite"}
     out.update(h=hh, f=ff)
     try:
         g = grid_convergence(hh, ff, fs=fs)
-    except GridConvergenceError as exc:
+    except (GridConvergenceError, ArithmeticError) as exc:
         return {**out, "status": FAIL, "reason": f"GCI not established: {exc}"}
     out.update(observed_order=g.p, r21=g.r21, r32=g.r32)
     if g.oscillatory:
         return {**out, "status": FAIL,
                 "reason": f"oscillatory convergence (observed order {g.p:.3g} is a diagnostic only)"}
     p_used = min(g.p, float(formal_order))
-    capped = 100 * fs * (g.e21_pct / 100) / (g.r21**p_used - 1.0)
+    denominator = g.r21**p_used - 1.0
+    if denominator <= 0:
+        return {**out, "status": FAIL, "reason": "capped GCI denominator is zero"}
+    capped = 100 * fs * (g.e21_pct / 100) / denominator
     u_num = max(g.gci_fine_pct, capped) / 100 * abs(g.f[0])
     if g.f[0] == 0 or not all(math.isfinite(x) for x in (g.f_ext, g.gci_fine_pct, capped, u_num)):
         return {**out, "status": FAIL,
                 "reason": f"GCI not finite (fine-grid value {g.f[0]:.6g}; the relative GCI divides by it), "
                           f"although the observed order is {g.p:.3g}"}
+    if u_num <= 0:
+        return {**out, "status": FAIL, "reason": "nonzero mesh change gave zero numerical uncertainty"}
     out.update(extrapolated=g.f_ext, gci_fine_pct=g.gci_fine_pct, gci_fine_capped_pct=capped, u_num=u_num)
     if min(g.r21, g.r32) < CELIK_MIN_RATIO:
         out["warnings"].append(f"refinement ratio {min(g.r21, g.r32):.3f} below the 1.3 Celik et al. recommend")
@@ -274,7 +317,7 @@ def validation_check(S: float, D: float, u_num: float | None, u_input: float | N
            "k": _num(k), "reference_kind": _num(reference_kind)}
     if u_num is None:
         return {**out, "status": WITHHELD, "reason": "no numerical uncertainty u_num (grid check did not pass)"}
-    if reference_kind not in REFERENCE_KINDS:
+    if not isinstance(reference_kind, str) or reference_kind not in REFERENCE_KINDS:
         return {**out, "status": FAIL,
                 "reason": f"reference_kind must be {EXPERIMENT!r} or {NUMERICAL_BENCHMARK!r}; got {reference_kind!r}"}
     for name, val in (("S", S), ("D", D)):
@@ -289,19 +332,25 @@ def validation_check(S: float, D: float, u_num: float | None, u_input: float | N
         return {**out, "status": FAIL,
                 "reason": f"required_abs must be None (no requirement) or finite and >= 0; got {required_abs!r}"}
     S, D, k = float(S), float(D), float(k)  # plain floats: a NumPy k would make the flags np.bool_
-    E = S - D
-    u_val = math.sqrt(float(u_num)**2 + float(u_input)**2 + float(u_D)**2)
-    interval = [E - k * u_val, E + k * u_val]
-    resolved = abs(E) > k * u_val
+    E = float(_decimal(S) - _decimal(D))
+    u_val = math.hypot(u_num, u_input, u_D)
+    width = k * u_val
+    interval = [E - width, E + width]
+    pct = _percent(S, D) if D else None
+    if not all(map(math.isfinite, interval)) or (pct is not None and not math.isfinite(pct)):
+        return {**out, "status": FAIL, "reason": "comparison error or interval is not finite"}
+    if width == 0 and u_val > 0:
+        return {**out, "status": FAIL, "reason": "expanded uncertainty underflowed"}
+    resolved = abs(E) > width
     experiment = reference_kind == EXPERIMENT
-    res = {**out, "S": S, "D": D, "E": E, "E_pct_of_D": 100 * E / D if D else None, "u_val": u_val,
+    res = {**out, "S": S, "D": D, "E": E, "E_pct_of_D": pct, "u_val": u_val,
            "model_error_interval": interval if experiment else None,
            "model_error_resolved": resolved if experiment else None,
            "benchmark_difference_interval": None if experiment else interval,
            "benchmark_difference_resolved": None if experiment else resolved}
     if required_abs is not None:
         res["required_abs"] = float(required_abs)
-        if abs(E) + k * u_val > required_abs:
+        if _decimal(abs(E)) + _decimal(width) > _decimal(required_abs):
             return {**res, "status": FAIL,
                     "reason": f"|E| + {k:g} u_val = {abs(E) + k * u_val:.7g} exceeds the required {required_abs}"}
     if experiment:
@@ -345,14 +394,16 @@ class RangeGuard:
     @classmethod
     def from_training(cls, name: str, samples: Iterable[Mapping[str, float]], inputs: Sequence[str],
                       mode: str = "refuse") -> "RangeGuard":
-        rows = list(samples)
-        if not rows:
-            raise ValueError("no training samples")
+        if not isinstance(samples, Iterable) or not isinstance(inputs, Iterable) or isinstance(inputs, (str, bytes)):
+            raise ValueError("expected training samples and input names")
+        rows, inputs = list(samples), list(inputs)
+        if not rows or not inputs:
+            raise ValueError("no training samples or inputs")
         ranges = {}
         for key in inputs:
+            if not _named(key) or any(not isinstance(r, Mapping) or not _finite(r.get(key)) for r in rows):
+                raise ValueError(f"training input {key!r} missing or not a finite real")
             vals = [float(r[key]) for r in rows]
-            if not all(math.isfinite(v) for v in vals):
-                raise ValueError(f"training input {key!r} not finite")
             ranges[key] = (min(vals), max(vals))
         return cls(name, ranges, mode, {"samples": len(rows)})
 
@@ -369,11 +420,11 @@ class RangeGuard:
         outside = {}
         for key, rng in ranges.items():
             try:
-                lo, hi = rng
+                lo, hi = (None, None) if isinstance(rng, (Mapping, Set)) else rng
             except (TypeError, ValueError):
                 lo = hi = None
             v = query.get(key)
-            if not (_finite(lo) and _finite(hi) and lo <= hi):
+            if not (_named(key) and _finite(lo) and _finite(hi) and lo <= hi):
                 outside[str(key)] = {"value": _num(v), "trained": _as_record(rng),
                                      "reason": "training range is not two finite bounds, min <= max"}
             elif not _finite(v) or not lo <= v <= hi:
@@ -411,8 +462,10 @@ def baseline_check(value: float, solver_value: float, tolerance_pct: float, base
         return {**out, "status": FAIL, "reason": f"tolerance_pct must be finite and >= 0; got {tolerance_pct!r}"}
     if not (_finite(value) and _finite(solver_value) and solver_value != 0):
         return {**out, "status": FAIL, "reason": "value or baseline missing, not finite or zero"}
-    err = 100 * (float(value) - float(solver_value)) / float(solver_value)
-    status = PASS if abs(err) <= tolerance_pct else FAIL
+    err = _percent(value, solver_value)
+    if not math.isfinite(err):
+        return {**out, "status": FAIL, "reason": "baseline error is not finite"}
+    status = PASS if abs(err) <= float(tolerance_pct) else FAIL
     return {**out, "error_pct": err, "status": status,
             "reason": f"{err:.3g} % from the solver at the same point (limit {tolerance_pct} %)"}
 
@@ -421,11 +474,13 @@ def baseline_check(value: float, solver_value: float, tolerance_pct: float, base
 
 def _balance_runs(case_type: str, runs: Sequence[Mapping]) -> list[dict]:
     recs, seen = [], {}
+    if not isinstance(runs, Iterable) or isinstance(runs, (str, bytes, Mapping)):
+        return []
     for r in runs:
         r = r if isinstance(r, Mapping) else {}
         name = _num(r.get("name"))  # a str subclass becomes a plain str, so names compare by value
         rec = {"name": name, **balance_check(case_type, r.get("inflow"), r.get("outflow"), r.get("recorded_pct"))}
-        if not isinstance(name, str) or not name:
+        if not _named(name):
             rec.update(status=FAIL, reason="run has no name, so no mesh can be linked to it")
         else:
             seen[name] = seen.get(name, 0) + 1
@@ -445,7 +500,7 @@ def _link_runs(link, passing: set) -> str | None:
     # Names first, then distinctness by value: a str subclass (np.str_) equals the plain name but may print
     # differently, so counting representations let two meshes share one run.
     for level, name in zip(LEVELS, link):
-        if not isinstance(name, str) or not name:
+        if not _named(name):
             return f"the {level} mesh names no run (got {name!r}); each mesh names its run as a string"
     names = [str(n) for n in link]
     if len(set(names)) != 3:
@@ -466,7 +521,7 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     ``grid``: ``{quantity: {"h": [fine, medium, coarse], "f": [...], "runs": [fine run,
     medium run, coarse run]}}``; each mesh names its own run, which must pass check 1.
     ``validation``: ``{quantity: {"D", "u_input", "u_D", "reference_kind", optional
-    "S", "required_abs", "basis"}}``. S is the fine-grid value of the same quantity,
+    "S", "k" (default 2), "required_abs", "basis"}}``. S is the fine-grid value of the same quantity,
     the value u_num belongs to; an explicit S that differs from it fails.
     ``diagnostics``: grid quantities reported but excluded from the verdict; every
     other grid quantity must have a validation entry.
@@ -477,9 +532,15 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     ``point``: the inputs the case's solver ran at; the surrogate query must be this point.
     """
     checks, reasons = {}, []
-    diagnostics = (diagnostics,) if isinstance(diagnostics, str) else tuple(diagnostics or ())
+    if not _named(case_id):
+        reasons.append("case_id must be a nonempty name")
+    if isinstance(diagnostics, str):
+        diagnostics = (diagnostics,)
+    if not isinstance(diagnostics, Sequence) or not all(_named(q) for q in diagnostics):
+        reasons.append("diagnostics must be a sequence of quantity names")
+        diagnostics = ()
 
-    bal_runs = _balance_runs(case_type, runs or [])
+    bal_runs = _balance_runs(case_type, runs)
     failed = [r["name"] for r in bal_runs if r["status"] != PASS]
     if not bal_runs:
         checks["balance"] = {"status": FAIL, "runs": [], "reason": "no run stated a balance"}
@@ -495,7 +556,7 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     diag: list[str] = []
     if not balance_ok:
         checks["grid"] = {"status": WITHHELD, "reason": "a run failed the balance"}
-    elif not grid:
+    elif not isinstance(grid, Mapping) or not grid or not all(map(_named, grid)):
         checks["grid"] = {"status": FAIL, "reason": "no three-mesh grid study stated"}
     else:
         per = {}
@@ -516,7 +577,7 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
 
     if not balance_ok:
         checks["validation"] = {"status": WITHHELD, "reason": "a run failed the balance"}
-    elif not validation:
+    elif not isinstance(validation, Mapping) or not validation or not all(map(_named, validation)):
         checks["validation"] = {"status": FAIL, "reason": "no validation quantity stated"}
     else:
         gq = checks["grid"].get("quantities", {})
@@ -532,14 +593,15 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
                           "reason": f"{q} is named a diagnostic, so it cannot also be compared"}
                 continue
             if "S" in v and u_num is not None and not _same(v["S"], fine):
-                per[q] = {"basis": v.get("basis"), "S": v["S"], "fine_grid_value": fine, "status": FAIL,
+                per[q] = {"basis": v.get("basis"), "S": _num(v["S"]), "fine_grid_value": fine, "status": FAIL,
                           "reason": f"S = {v['S']!r} is not the fine-grid value {fine:.6g} that u_num belongs to; "
                                     f"S and u_num must come from the same grid study"}
                 continue
             S = fine if fine is not None else v.get("S")
             per[q] = {"basis": v.get("basis"),
                       **validation_check(S, v.get("D"), u_num, v.get("u_input"), v.get("u_D"),
-                                         required_abs=v.get("required_abs"), reference_kind=v.get("reference_kind"))}
+                                         k=v.get("k", 2.0), required_abs=v.get("required_abs"),
+                                         reference_kind=v.get("reference_kind"))}
         missing = [q for q in gq if q not in validation and q not in diag]
         states = {v["status"] for v in per.values()}
         # A case is validated against experiments or verified against benchmarks, never a mixture: either verdict
@@ -569,19 +631,20 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     if surrogate is None:
         checks["range_guard"] = {"status": NA, "reason": "the case uses no surrogate or lookup table"}
     else:
-        checks["range_guard"] = _surrogate_check(surrogate, checks["grid"].get("quantities", {}), point)
+        eligible = {q: rec for q, rec in checks["grid"].get("quantities", {}).items() if q not in diag}
+        checks["range_guard"] = _surrogate_check(surrogate, eligible, point)
 
     for name in ("balance", "grid", "validation", "range_guard"):
         if checks[name]["status"] in (FAIL, WITHHELD):
             reasons.append(f"{name}: {checks[name]['reason']}")
     validated = not reasons and checks["validation"]["status"] == PASS
     verdict = "rejected" if reasons else "accepted" if validated else "verified"
-    return {"case": case_id, "case_type": case_type, "verdict": verdict, "validated": validated,
+    return {"case": _num(case_id), "case_type": _num(case_type), "verdict": verdict, "validated": validated,
             "reasons": reasons, "checks": checks}
 
 
 def _surrogate_check(surrogate: Mapping, grid_quantities: Mapping, point: Mapping | None) -> dict:
-    guard = surrogate.get("guard")
+    guard = surrogate.get("guard") if isinstance(surrogate, Mapping) else None
     if not isinstance(guard, RangeGuard):
         return {"status": FAIL, "reason": "surrogate states no RangeGuard"}
     raw_query = surrogate.get("query")
@@ -600,6 +663,8 @@ def _surrogate_check(surrogate: Mapping, grid_quantities: Mapping, point: Mappin
     if unmatched:
         base = {**head, "status": WITHHELD, "reason": f"{unmatched}, so the table cannot be matched to the solver "
                                                       f"point; the comparison is withheld"}
+    elif rg["status"] != PASS:
+        base = {**head, "status": WITHHELD, "reason": "the query failed the training range check"}
     elif rec is None or rec.get("status") != PASS:
         base = {**head, "status": WITHHELD,
                 "reason": f"no passing solver result for quantity {q!r} in this case's grid record; "
