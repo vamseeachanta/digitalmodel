@@ -99,6 +99,7 @@ PREPARE = {
 
 # Reduction of each function's result to the table's ``output``, keyed by name.
 REDUCE = {
+    "arc_flash_incident_energy": lambda result: result["incident_energy_j_per_cm2"],
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
