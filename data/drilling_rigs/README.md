@@ -1,7 +1,7 @@
 # External ultra-deepwater rig records
 
-- Other contractors: zero verified rig rows.
-- Semisubmersibles: zero verified rows. No semisubmersible specification or contract was verified in this pass.
+- Other contractors: zero verified rig rows in the research note. `other_contractor_floaters` lists Valaris floaters from S7, with no BOP pressure rating or water depth.
+- Semisubmersibles: zero verified rows in the research note. No semisubmersible specification or contract was verified in this pass. `other_contractor_floaters` lists one Valaris semisubmersible (S7) with no rating.
 - "Only two 20K rigs worldwide" is not proven by this note: it verifies that these two have 20K stacks, not that no other rig does. Other contractors' rigs were not verified (see Coverage).
 - 15K coverage is partial by construction. Most modern ultra-deepwater floaters carry 15,000 psi stacks; this note verifies nine Transocean drillships only. It must not be read as a census of the 15K fleet.
 - The gap between the first 20K-era contract (Titan, 463,000) and the latest 20K fixtures (Atlas, 635,000-650,000) is as published; no trend or forecast is implied.
@@ -16,6 +16,7 @@ For S5 fields, `as_published_on` carries the rig's own file date or `undated`, w
 | Sources | S1–S7: type, title, printed URL, published wording and checked date |
 | Rigs | Each sourced field wraps `value`, `source_key`, `as_published_on`, optional `unit` and quoted `as_published` wording; `generation` is null |
 | Fleet statistics | S8 ultra-deepwater floater utilization, average daily revenue and revenue efficiency for three quarters, with footnote definitions |
+| Other contractor floaters | S7 Valaris floater rows: rig, type, design, year delivered, report section, stacked location and printed status; no ratings |
 | Contracts | Printed rig, customer, location, status and date strings; dayrate, source keys, report date, footnote marker and earlier-report values |
 | Secondary reports | S6 deployment account, marked secondary |
 | Narrative items | S7 award account, outside the rig rows |
@@ -48,18 +49,30 @@ Table: source list. S1–S7 are as recorded in the research note; S8 was read fr
 
 Table: S8 ultra-deepwater floaters, Fleet Operating Statistics.
 
+`other_contractor_floaters` holds the 14 floater rows of the Valaris fleet status report (S7, printed page 3), as printed: 10 drillships under Drillships, 3 under Stacked (all Spain) and VALARIS MS-1 under Semisubmersible (Malaysia, warm stacked). VALARIS DS-15 is listed under Drillships with the comment "Rig is warm stacked in Las Palmas, Spain" and a later contract. S7 gives no BOP pressure rating, water depth rating or generation, so these rows say nothing about 15K or 20K capability.
+
+| Design | Rigs | Year delivered |
+|---|---|---|
+| GustoMSC P10000 | DS-15, DS-16, DS-17, DS-18 | 2014–2015 |
+| Samsung GF12000 | DS-8, DS-9, DS-10 | 2015–2017 |
+| Samsung 96K | DS-4, DS-7 | 2010–2013 |
+| DSME 12000 | DS-11, DS-12, DS-13, DS-14 | 2013–2023 |
+| F&G ExD Millennium, Moored | MS-1 | 2011 |
+
+Table: S7 Valaris floaters by design.
+
 Utilization (operating days over rig calendar days) and revenue efficiency (revenue over maximum revenue) are different measures. The issue's 93–97% utilization range is not reproduced by S8 utilization, which spans 64.7–82.1% in these quarters; S8 revenue efficiency spans 95.7–97.6%.
 
 Footnote 1 in both reports covers dayrate changes from cost escalation or de-escalation; that explains the small S2-to-S1 movements. The Atlas gap between Jul-27 and Jun-28 has no published contract in S1.
 
-S5 prints only the Poseidon URL and remarks “same path pattern, rig name substituted”; no additional URL is constructed. Pages S1–S7 were not opened for this transcription; S8 was opened.
+S5 prints only the Poseidon URL and remarks “same path pattern, rig name substituted”; no additional URL is constructed. Pages S1–S7 were not opened for the research-note transcription; S8 was opened, and S7 was opened on 2026-12-25 for `other_contractor_floaters` only.
 
 | Issue task or gap | Disposition |
 |---|---|
 | Marketed supply by year | Not delivered; not researched in this pass |
 | Fleet-level utilization | One contractor only: `fleet_operating_statistics` (S8). Market-wide utilization not delivered |
 | Drilling-versus-intervention split and intervention-vessel counts | Not delivered; intervention-vessel counts were not researched in this pass |
-| Other contractors and semisubmersibles | Zero verified rig rows in the note; not delivered |
+| Other contractors and semisubmersibles | Valaris floaters only: `other_contractor_floaters` (S7), without ratings or contracts. Noble, Seadrill and other contractors not delivered |
 | Unverified items | Retained only in `not_verified`; not model inputs |
 | Model integration | Left for later |
 
