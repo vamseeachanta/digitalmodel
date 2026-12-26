@@ -70,6 +70,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-42001-stdmet-2019-2023:
+    title: "Station 42001 (Mid Gulf, 180 nm south of Southwest Pass, LA; 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "42001h2019, 42001h2020, 42001h2021, 42001h2022, 42001h2023"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 25.922 N 89.638 W and water depth 3195 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42001 as read 26 Dec 2026; file spans 2019-06-01 00:00 to 2019-12-31 23:50, 2020-01-01 00:00 to 2020-09-20 20:20, 2021-04-21 19:10 to 2021-07-25 13:50, 2022-08-17 02:50 to 2022-12-31 23:50 and 2023-01-01 00:00 to 2023-12-31 23:50 UTC; hourly extracts in data/wave_scatter/series/ndbc_42001_2019_2023_hourly.csv and ndbc_42001_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: c6ec3aa131c3e64cd0bdf2a9b02b2172f9c0e399fcb0ac085f3408638ef92fda 2019; 10f5529a72ac7994093c73b3be3c70e8a0ad87bcdf4d16bbda39091a682a157d 2020; 2c8181a378a939b4bf7505e7c8581693109d6a99b0c98070eef855950d6a4a38 2021; 79a231e757b91e851099a0c398c5bdd318959b9636218d069f3360ca9bfa109a 2022; c8f861736072838df8b49df88678525b6c75230449db311fa4a9193909e8fcf5 2023"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   dotwa-rottnest-island-02-2005-2010:
     title: "Wave buoys measurements at Rottnest Island 02, delayed-mode wave parameters, yearly files 2005 to 2010"
     publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
