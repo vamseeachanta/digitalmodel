@@ -285,6 +285,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_economics_module_report.py": (
+        "renders the economics analysis under docs/reports/modules/economics, "
+        "not docs/api; tests/reporting/test_economics_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_uncertainty_module_report.py": (
         "renders the uncertainty analysis under docs/reports/modules/uncertainty, "
         "not docs/api; tests/reporting/test_uncertainty_module_report.py verifies "
@@ -321,6 +326,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the field_development analysis under "
         "docs/reports/modules/field_development, not docs/api; "
         "tests/reporting/test_field_development_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_timeline_module_report.py": (
+        "renders the field_development timeline analysis under "
+        "docs/reports/modules/field_development_timeline, not docs/api; "
+        "tests/reporting/test_field_development_timeline_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_floating_wind_module_report.py": (
