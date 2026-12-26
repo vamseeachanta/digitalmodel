@@ -152,6 +152,9 @@ def _two_layer_profile(su_seabed_kpa, su_gradient_upper_kpa_per_m, layer_boundar
     z1 = positive("layer_boundary_depth_m", layer_boundary_depth_m)
     step = finite("su_step_kpa", su_step_kpa)
     k2 = non_negative("su_gradient_lower_kpa_per_m", su_gradient_lower_kpa_per_m)
+    # Both gradients are non-negative. The lower minimum can lie between slices.
+    if su0 + k1 * z1 + step < 0.0:
+        raise ValueError("su_step_kpa gives negative strength at the layer boundary")
     return su0, k1, z1, step, k2
 
 
@@ -169,7 +172,7 @@ def two_layer_su(
     """su at depth z >= 0 m of the two-layer profile of Eq. (3.5), kPa.
 
     su = su,0 + k1 z above z1; su,0 + k1 z1 + dsu + k2 (z - z1) from z1 down.
-    Domain: su,0, k1, k2 >= 0; z1 > 0; dsu any finite real.
+    Domain: su,0, k1, k2 >= 0; z1 > 0; finite dsu with su,0 + k1 z1 + dsu >= 0.
     """
     depth = non_negative("depth_m", depth_m)
     return _su_eq_3_5(depth, *_two_layer_profile(
@@ -186,8 +189,8 @@ def layered_su_mean(
 
     Domain: z_plate > 0 and WF > 0 m, plus the profile domain of ``two_layer_su``.
     Raises ValueError, naming the gap as not established, for a plate on the layer
-    boundary (to 1e-9 m; Sec. 3.2.4 gives b only for z_plate above or below z1), for
-    a Zone I that reaches above the seabed, and for a slice with su < 0.
+    boundary (to 1e-9 m; Sec. 3.2.4 gives b only for z_plate above or below z1) or for
+    a Zone I that reaches above the seabed.
     """
     depth = positive("plate_depth_m", plate_depth_m)
     width = positive("plate_width_m", plate_width_m)
@@ -203,13 +206,18 @@ def layered_su_mean(
     if depth - extent < -1e-9:
         raise ValueError(f"Zone I reaches {extent - depth:.3f} m above the seabed: su,mean "
                          "is not established for a plate this shallow in layered clay")
+
+    def slice_strength(z):
+        # Allow rounding in the offset and its addition or subtraction at plate depth.
+        if abs(z - z1) <= 4 * math.ulp(depth):
+            z = z1
+        return _su_eq_3_5(z, *profile)
+
     zone_i = zone_iii = 0.0
     for i, weight in enumerate(SLICE_WEIGHTS, start=1):
         offset = width / b * (2 * i - 1)
-        above = _su_eq_3_5(max(depth - offset, 0.0), *profile)
-        below = _su_eq_3_5(depth + offset, *profile)
-        if above < 0.0 or below < 0.0:
-            raise ValueError("su < 0 in a slice: su,mean is not established for this profile")
+        above = slice_strength(max(depth - offset, 0.0))
+        below = slice_strength(depth + offset)
         zone_i += weight * above
         zone_iii += weight * below
     mean = 0.5 * (zone_i + zone_iii)

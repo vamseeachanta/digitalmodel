@@ -109,7 +109,8 @@ def contact_width_m(diameter_m: float, penetration_m: float) -> float:
     z = _finite("penetration_m", penetration_m)
     if z >= d / 2:
         return d
-    return 2.0 * math.sqrt(d * z - z * z)
+    # Close to D/2, roundoff can otherwise put B/D above the domain of asin.
+    return min(d, 2.0 * math.sqrt(d * z - z * z))
 
 
 def penetrated_area_m2(diameter_m: float, penetration_m: float) -> float:
@@ -243,13 +244,23 @@ def minimum_lay_tension_kn(bending_stiffness_knm2: float, submerged_weight_kn_pe
     return (3.0 * math.sqrt(ei) * w) ** (2.0 / 3.0)
 
 
+def _check_lay_tension(ei: float, w: float, t0: float) -> float:
+    t_min = minimum_lay_tension_kn(ei, w)
+    # The fractional power can round down at equality (e.g. 36 kN).
+    if t0 <= t_min or t0 * t0 * t0 <= 9.0 * ei * w * w:
+        raise PipeEmbedmentError(
+            f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
+            "for the lay-factor form")
+    return t_min
+
+
 def touchdown_lay_factor(
     *, bending_stiffness_knm2: float, secant_stiffness_kpa: float,
     lay_tension_kn: float, submerged_weight_kn_per_m: float,
 ) -> float:
     """Touchdown load concentration k_lay = 0.6 + 0.4 (EI k / T0^2)^0.25.
 
-    ``secant_stiffness_kpa`` is Qv/z in kN/m per m. A lay tension below the
+    ``secant_stiffness_kpa`` is Qv/z in kN/m per m. A lay tension at or below the
     minimum, or a factor below 1, is outside the form and refused.
 
     Accepted domain: every input a real, finite, positive Python or NumPy
@@ -261,11 +272,7 @@ def touchdown_lay_factor(
     k = _checked(validate.positive, "secant_stiffness_kpa", secant_stiffness_kpa)
     t0 = _checked(validate.positive, "lay_tension_kn", lay_tension_kn)
     w = _checked(validate.positive, "submerged_weight_kn_per_m", submerged_weight_kn_per_m)
-    t_min = minimum_lay_tension_kn(ei, w)
-    if t0 <= t_min:
-        raise PipeEmbedmentError(
-            f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
-            "for the lay-factor form")
+    _check_lay_tension(ei, w, t0)
     k_lay = _lay_factor_form(ei, k, t0)
     if k_lay < 1.0:
         raise PipeEmbedmentError(
@@ -283,19 +290,18 @@ def touchdown_embedment(
     """As-laid embedment where Qv(z) = k_lay(z) W, with k = Qv(z)/z.
 
     Starts from :func:`static_embedment` (same soil inputs and method limits)
-    and bisects between the static penetration and the method limit. The
-    secant stiffness Qv/z, and so k_lay, falls with z; the factor is refused
-    only when it is below 1 at the static embedment. Deeper, the search uses
-    max(1, form): the root has k_lay above 1 (Qv > W there), so the floor
-    never sets the result. A concentrated load beyond the limit is refused
-    as not established.
+    and bisects between the static penetration and the method limit. At static
+    penetration a factor below 1 is refused and k_lay = 1 gives the static root.
+    Deeper, Qv > W, so flooring the factor at 1 cannot create a root, even
+    where Qv/z increases with depth. A concentrated load beyond the limit is
+    refused as not established.
 
     Accepted domain: real, finite Python or NumPy scalars (``validate``):
     diameter, weight, EI and lay tension positive; undrained su_mudline
     positive, su_gradient and gamma' non-negative; drained gamma' positive and
     friction angle in (0, 90) degrees; ``drainage`` exactly 'undrained' or
     'drained'. Booleans, NumPy booleans, masked values, NaN, infinities, None,
-    text, complex, datetime and timedelta values are refused for every input.
+    text, complex, datetime and timedelta values are refused for active inputs.
     """
     if not isinstance(drainage, str) or drainage not in ("undrained", "drained"):
         raise PipeEmbedmentError(
@@ -326,7 +332,7 @@ def touchdown_embedment(
         diameter_m=d, submerged_weight_kn_per_m=w, drainage=drainage,
         gamma_submerged_kn_per_m3=gamma, su_mudline_kpa=su0,
         su_gradient_kpa_per_m=grad, friction_angle_deg=phi)
-    t_min = minimum_lay_tension_kn(ei, w)
+    t_min = _check_lay_tension(ei, w, t0)
 
     if drainage == "undrained":
 
@@ -342,10 +348,6 @@ def touchdown_embedment(
         z_max = d
 
     lo = static.penetration_m
-    if t0 <= t_min:
-        raise PipeEmbedmentError(
-            f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
-            "for the lay-factor form")
     k_static = _lay_factor_form(ei, qv(lo) / lo, t0)
     if k_static < 1.0:
         raise PipeEmbedmentError(

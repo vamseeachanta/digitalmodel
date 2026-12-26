@@ -194,3 +194,16 @@ def test_bad_buoyancy_inputs_refused(bad):
     kw.update(bad)
     with pytest.raises(SeabedSoilModelError):
         soil_extra_buoyancy_kn_per_m(penetration_m=0.1, **kw)
+
+
+def test_direct_uplift_has_zero_reaction_at_lift_off():
+    # Randolph and Quiggin (2009), Figure 1, loss of contact.
+    out = _uplift(0.0, start_penetration_m=0.035, max_penetration_m=0.035,
+                  start_resistance_kn_per_m=5.682459091, suction_start_penetration_m=0.030495372)
+    assert out["resistance_kn_per_m"] == 0.0
+
+
+def test_uplift_refuses_zero_denominator():
+    # At the start, zero suction and zero P0 give A_UL + delta_zeta = 0.
+    with pytest.raises(SeabedSoilModelError, match="denominator"):
+        _uplift(0.35, start_resistance_kn_per_m=0.0, f_suc=0.0)

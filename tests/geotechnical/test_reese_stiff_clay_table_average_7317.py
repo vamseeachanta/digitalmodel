@@ -12,6 +12,7 @@ footnote takes the average shear strength to a depth of 5 pile diameters.
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -74,3 +75,14 @@ def test_average_refuses_profiles_that_do_not_cover_five_diameters(layers, match
 def test_average_refuses_bad_diameter():
     with pytest.raises(ValueError):
         table_average_su_kpa([{"top_m": 0.0, "bottom_m": 9.0, "su_kpa": 80.0}], diameter_m=0.0)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("top_m", False), ("top_m", np.datetime64("1970-01-01", "ns")),
+    ("bottom_m", True), ("bottom_m", np.datetime64("2026-01-01", "ns")),
+    ("bottom_m", float("inf")),
+])
+def test_five_diameter_coverage_requires_numeric_depths(field, value):
+    layer = {"top_m": 0, "bottom_m": 1, "su_kpa": 130, field: value}
+    with pytest.raises((ValueError, TypeError), match=field):
+        table_average_su_kpa([layer], diameter_m=0.2)

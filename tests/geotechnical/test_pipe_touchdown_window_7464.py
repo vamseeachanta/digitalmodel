@@ -1,9 +1,8 @@
 """Fix forward for #7464: the as-laid root in the lay-factor window, and input domain.
 
-The secant stiffness Qv(z)/z falls with z, so k_lay(z) falls with z. When
-k_lay >= 1 at the static embedment but < 1 at the method limit, the as-laid
-root Qv(z) = k_lay(z) W still lies where k_lay > 1, between the static
-embedment and the depth where k_lay = 1, so the form applies there. For the
+At the static depth k_lay = 1 gives the static root. Beyond it Qv > W, so
+flooring k_lay at 1 cannot create a deeper root. The secant stiffness Qv/z
+can increase with depth in clay with a strength gradient. For the
 worked soft clay (D 0.5 m, W 2 kN/m, su 1 + 1.5 z kPa, gamma' 6 kN/m3,
 EI 30000 kN m2) the window is T0 between sqrt(EI Qv(D/2)/(D/2)) = 722.7 kN and
 sqrt(EI W / z_static) = 1028.4 kN.
@@ -22,8 +21,10 @@ import pytest
 
 from digitalmodel.geotechnical.pipe_embedment import (
     PipeEmbedmentError,
+    static_embedment,
     touchdown_embedment,
     touchdown_lay_factor,
+    undrained_penetration_resistance_kn_per_m,
 )
 
 SOFT_CLAY = dict(
@@ -134,3 +135,44 @@ def test_lay_factor_numpy_integers_accepted():
         bending_stiffness_knm2=np.int64(50000), secant_stiffness_kpa=np.int16(20),
         lay_tension_kn=np.uint16(150), submerged_weight_kn_per_m=np.float32(2.0))
     assert k == pytest.approx(0.6 + 0.4 * (50000.0 * 20.0 / 150.0**2) ** 0.25, rel=1e-15)
+
+
+@pytest.mark.parametrize("solve, extra", [
+    (touchdown_lay_factor, dict(secant_stiffness_kpa=40.0)),
+    (touchdown_embedment, dict(diameter_m=1.0, drainage="undrained",
+                               gamma_submerged_kn_per_m3=6.0, su_mudline_kpa=2.0,
+                               su_gradient_kpa_per_m=1.0)),
+])
+def test_strict_minimum_tension_and_adjacent_floats(solve, extra):
+    # T^3 = 9 EI W^2 = 46656 at exactly 36 kN.
+    args = dict(bending_stiffness_knm2=36.0, submerged_weight_kn_per_m=12.0, **extra)
+    for tension in (math.nextafter(36.0, 0.0), 36.0):
+        with pytest.raises(PipeEmbedmentError, match="not above the minimum"):
+            solve(lay_tension_kn=tension, **args)
+    result = solve(lay_tension_kn=math.nextafter(36.0, math.inf), **args)
+    if solve is touchdown_embedment:
+        assert result.penetration_m == pytest.approx(0.305680, abs=1e-6)
+    else:
+        assert result == pytest.approx(0.6 + 0.4 * (40 / 36) ** 0.25)
+
+
+def test_touchdown_floor_does_not_require_falling_secant_stiffness():
+    # Synthetic clay, su = 0.2 + 5z. Both secant stiffness and factor rise.
+    factors = []
+    for z in (0.125, 0.25):
+        q = undrained_penetration_resistance_kn_per_m(0.5, z, 0.2 + 5 * z, 6.0)
+        factors.append(touchdown_lay_factor(
+            bending_stiffness_knm2=30000.0, secant_stiffness_kpa=q / z,
+            lay_tension_kn=500.0, submerged_weight_kn_per_m=2.0))
+    assert factors == pytest.approx([1.07638, 1.08604], abs=1e-5)
+
+
+def test_touchdown_floor_allows_the_static_root():
+    soil = SOFT_CLAY.copy()
+    ei = soil.pop("bending_stiffness_knm2")
+    static = static_embedment(**soil)
+    tension = math.sqrt(ei * static.resistance_kn_per_m / static.penetration_m)
+    result = touchdown_embedment(**SOFT_CLAY, lay_tension_kn=tension)
+    assert result.penetration_m == pytest.approx(static.penetration_m, abs=1e-12)
+    assert result.lay_factor == pytest.approx(1.0, abs=1e-10)
+    assert "k_lay = 1" in touchdown_embedment.__doc__

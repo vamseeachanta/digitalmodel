@@ -164,3 +164,14 @@ def test_method1_accepts_numpy_integers():
         diameter_m=1.0, submerged_weight_kn_per_m=2.0, su_mudline_kpa=1.0,
         su_gradient_kpa_per_m=2.0, gamma_submerged_kn_per_m3=6.0, roughness=1.0)
     assert as_int.penetration_m == as_float.penetration_m
+
+
+def test_method1_half_diameter_load_round_trip():
+    soil = dict(diameter_m=0.508, su_mudline_kpa=0.05, su_gradient_kpa_per_m=3.0,
+                gamma_submerged_kn_per_m3=6.0)
+    load = undrained_method1_resistance_kn_per_m(
+        penetration_m=0.254, **soil)["resistance_kn_per_m"]
+    # Bearing term times depth correction plus the displaced half circle.
+    assert load == pytest.approx(1.6450112164 * 1.0202094382 + 6 * math.pi * 0.508**2 / 8)
+    result = static_embedment_method1(submerged_weight_kn_per_m=load, **soil)
+    assert result.penetration_m == pytest.approx(0.254, abs=1e-12)

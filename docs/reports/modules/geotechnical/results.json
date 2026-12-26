@@ -2526,7 +2526,7 @@
     "layers": [
       {
         "reference_elevation_m": 10.0,
-        "saturated_unit_weight_kn_m3": 20,
+        "saturated_unit_weight_kn_m3": 20.0,
         "su_gradient_kpa_per_m": 1.5,
         "su_kpa": 5.0,
         "top_boundary_m": [
@@ -2552,7 +2552,7 @@
       {
         "c_kpa": 2.0,
         "phi_deg": 30.0,
-        "saturated_unit_weight_kn_m3": 21,
+        "saturated_unit_weight_kn_m3": 21.0,
         "top_boundary_m": [
           [
             0.0,

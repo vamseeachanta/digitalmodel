@@ -10,11 +10,12 @@ import math
 import numbers
 from typing import Any
 
+import numpy as np
+
 
 def _number(value: Any, name: str, minimum: float | None = None) -> float:
-    # numbers.Real admits NumPy integers and floats (F51); NumPy booleans are
-    # not registered as numbers and Python booleans are refused explicitly.
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    # NumPy durations also register as real numbers (F51).
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number")
     try:
         number = float(value)
@@ -106,9 +107,12 @@ def _layer(layer: dict[str, Any]) -> None:
         raise ValueError("unit_weight_kn_m3 must be positive")
     layer["unit_weight_kn_m3"] = weight
     if "saturated_unit_weight_kn_m3" in layer:
-        _number(layer["saturated_unit_weight_kn_m3"], "saturated_unit_weight_kn_m3", weight)
+        layer["saturated_unit_weight_kn_m3"] = _number(
+            layer["saturated_unit_weight_kn_m3"], "saturated_unit_weight_kn_m3", weight
+        )
     if "permeability_m_s" in layer:
-        if _number(layer["permeability_m_s"], "permeability_m_s", 0) == 0:
+        layer["permeability_m_s"] = _number(layer["permeability_m_s"], "permeability_m_s", 0)
+        if layer["permeability_m_s"] == 0:
             raise ValueError("permeability_m_s must be positive")
     _strength(layer)
 
@@ -140,7 +144,8 @@ def _seepage(profile: dict[str, Any]) -> None:
         raise ValueError("seepage must be a mapping")
     if set(seep) - {"element_size_m", "heads_m"}:
         raise ValueError("unsupported seepage fields")
-    if _number(seep.get("element_size_m"), "element_size_m", 0) == 0:
+    seep["element_size_m"] = _number(seep.get("element_size_m"), "element_size_m", 0)
+    if seep["element_size_m"] == 0:
         raise ValueError("element_size_m must be positive")
     heads = seep.get("heads_m", [])
     if not isinstance(heads, (list, tuple)):
@@ -150,7 +155,7 @@ def _seepage(profile: dict[str, Any]) -> None:
     for head in heads:
         if not isinstance(head, dict) or set(head) != {"head_m", "boundary_m"}:
             raise ValueError("head boundary needs head_m and boundary_m")
-        _number(head["head_m"], "head_m")
+        head["head_m"] = _number(head["head_m"], "head_m")
         # xslope v1.0.3 fileio.py _read_seep_bc_sheet: head coordinates are
         # polylines, including vertical model sides, rather than y(x) surfaces.
         head["boundary_m"] = _line(head["boundary_m"], "boundary_m", increasing_x=False)
@@ -217,7 +222,7 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(circle, dict) or set(circle) != {"x_m", "y_m", "radius_m"}:
             raise ValueError("circle needs x_m, y_m and radius_m")
         for key, value in circle.items():
-            _number(value, key)
+            circle[key] = _number(value, key)
         if circle["radius_m"] <= 0:
             raise ValueError("radius_m must be positive")
     _seepage(data)

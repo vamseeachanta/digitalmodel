@@ -216,8 +216,9 @@ def uplift_resistance_kn_per_m(
     The uplift runs from ``start_penetration_m`` (z0 > 0, resistance P0)
     upwards, so 0 <= z <= z0 <= zmax. ``suction_start_penetration_m`` is
     zP=0; ``None`` means suction has not started, which is accepted only
-    while the unbounded resistance is not negative. P0 must exceed Pu-suc(z)
-    so that A_UL is positive. Returns the bounded and unbounded resistance,
+    while the unbounded resistance is not negative. During a second uplift
+    A_UL can become negative as suction decays. At loss of contact (z = 0)
+    the reaction is zero. Returns the bounded and unbounded resistance,
     the bound and whether it governs.
     """
     d, su0, rho = _soil(contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m)
@@ -234,15 +235,22 @@ def uplift_resistance_kn_per_m(
     lam = _checked(validate.positive, "lambda_suc", lambda_suc)
     soil = dict(contact_diameter_m=d, su_mudline_kpa=su0, su_gradient_kpa_per_m=rho, a=a, b=b)
     pu_suc = ultimate_suction_resistance_kn_per_m(penetration_m=z, f_suc=f_suc, **soil)
+    if z == 0.0:
+        return {
+            "resistance_kn_per_m": 0.0, "unbounded_kn_per_m": 0.0,
+            "lower_bound_kn_per_m": 0.0, "suction_limited": False,
+            "reference": CYCLIC_REFERENCE,
+        }
     pu_z0 = ultimate_penetration_resistance_kn_per_m(penetration_m=z0, **soil)
+    if pu_z0 == 0.0 or not math.isfinite(pu_z0):
+        raise SeabedSoilModelError("undefined A_UL denominator Pu(z0)")
     span = p0 - pu_suc
-    if span <= 0.0:
-        raise SeabedSoilModelError(
-            f"start_resistance_kn_per_m {p0!r} must exceed the ultimate suction "
-            f"{pu_suc!r} kN/m at this penetration (A_UL would not be positive)")
     a_ul = span / pu_z0
     dzeta = (z0 - z) * k_max / d
-    unbounded = p0 - dzeta / (a_ul + dzeta) * span
+    denominator = a_ul + dzeta
+    if denominator == 0.0 or not math.isfinite(denominator):
+        raise SeabedSoilModelError("undefined uplift denominator A_UL + delta_zeta")
+    unbounded = p0 - dzeta / denominator * span
     if z_p0 is None:
         if unbounded < 0.0:
             raise SeabedSoilModelError(

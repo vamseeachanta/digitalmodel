@@ -167,3 +167,12 @@ def test_state_arrays_have_the_history_shape():
 def test_bad_histories_refused(history):
     with pytest.raises(SeabedSoilModelError):
         _run(history)
+
+
+def test_second_uplift_reaches_decay_bound_with_negative_a_ul():
+    history = ([i / 10000 for i in range(350, 249, -1)] + [0.0251]
+               + [i / 10000 for i in range(250, 0, -1)])
+    out = _run(history)
+    # Eqs (5)-(9) at 0.0026 m. A_UL = -0.001323527, denominator = 12.855819330.
+    assert out["mode"][-26] == "uplift"
+    assert out["resistance_kn_per_m"][-26] == pytest.approx(-0.131761496, abs=1e-9)
