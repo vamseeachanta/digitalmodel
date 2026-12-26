@@ -1,0 +1,208 @@
+{
+  "availability": {
+    "all_trees_availability": 0.7776000000000001,
+    "enumerated_states": 16,
+    "expected_trees_controlled": 1.728,
+    "tree_availability": {
+      "tree-1": 0.864,
+      "tree-2": 0.864
+    }
+  },
+  "fmea": [
+    {
+      "component_class": "manifold",
+      "component_id": "manifold",
+      "loses_connectivity": false,
+      "lost_tree_ids": [],
+      "mode": "external leak",
+      "single_point": false
+    },
+    {
+      "component_class": "scm",
+      "component_id": "scm-1",
+      "loses_connectivity": true,
+      "lost_tree_ids": [
+        "tree-1"
+      ],
+      "mode": "module loss",
+      "single_point": true
+    },
+    {
+      "component_class": "scm",
+      "component_id": "scm-2",
+      "loses_connectivity": true,
+      "lost_tree_ids": [
+        "tree-2"
+      ],
+      "mode": "module loss",
+      "single_point": true
+    },
+    {
+      "component_class": "link",
+      "component_id": "ctl-1",
+      "loses_connectivity": true,
+      "lost_tree_ids": [
+        "tree-1"
+      ],
+      "mode": "severed",
+      "single_point": true
+    },
+    {
+      "component_class": "link",
+      "component_id": "ctl-2",
+      "loses_connectivity": true,
+      "lost_tree_ids": [
+        "tree-2"
+      ],
+      "mode": "severed",
+      "single_point": true
+    },
+    {
+      "component_class": "link",
+      "component_id": "umb-a",
+      "loses_connectivity": true,
+      "lost_tree_ids": [],
+      "mode": "severed",
+      "single_point": false
+    },
+    {
+      "component_class": "link",
+      "component_id": "umb-b",
+      "loses_connectivity": true,
+      "lost_tree_ids": [],
+      "mode": "severed",
+      "single_point": false
+    },
+    {
+      "component_class": "link",
+      "component_id": "well-1",
+      "loses_connectivity": true,
+      "lost_tree_ids": [
+        "tree-1"
+      ],
+      "mode": "severed",
+      "single_point": true
+    },
+    {
+      "component_class": "link",
+      "component_id": "well-2",
+      "loses_connectivity": true,
+      "lost_tree_ids": [
+        "tree-2"
+      ],
+      "mode": "severed",
+      "single_point": true
+    }
+  ],
+  "healthy_trees": [
+    "tree-1",
+    "tree-2"
+  ],
+  "inputs": {
+    "link_availability": {
+      "ctl-1": 1.0,
+      "ctl-2": 1.0,
+      "umb-a": 0.8,
+      "umb-b": 0.8,
+      "well-1": 1.0,
+      "well-2": 1.0
+    },
+    "links": [
+      [
+        "umb-a",
+        "host",
+        "manifold"
+      ],
+      [
+        "umb-b",
+        "host",
+        "manifold"
+      ],
+      [
+        "ctl-1",
+        "manifold",
+        "scm-1"
+      ],
+      [
+        "ctl-2",
+        "manifold",
+        "scm-2"
+      ],
+      [
+        "well-1",
+        "scm-1",
+        "tree-1"
+      ],
+      [
+        "well-2",
+        "scm-2",
+        "tree-2"
+      ]
+    ],
+    "modes": [
+      [
+        "manifold",
+        "external leak",
+        false
+      ],
+      [
+        "scm",
+        "module loss",
+        true
+      ],
+      [
+        "link",
+        "severed",
+        true
+      ]
+    ],
+    "node_availability": {
+      "host": 1.0,
+      "manifold": 1.0,
+      "scm-1": 0.9,
+      "scm-2": 0.9,
+      "tree-1": 1.0,
+      "tree-2": 1.0
+    },
+    "nodes": [
+      [
+        "host",
+        "host"
+      ],
+      [
+        "manifold",
+        "manifold"
+      ],
+      [
+        "scm-1",
+        "scm"
+      ],
+      [
+        "scm-2",
+        "scm"
+      ],
+      [
+        "tree-1",
+        "tree"
+      ],
+      [
+        "tree-2",
+        "tree"
+      ]
+    ],
+    "signal_budget": {
+      "attenuation_db_per_km": 0.5,
+      "fixed_loss_db": 3.0,
+      "launch_level_db": 10.0,
+      "length_km": 30.0,
+      "receiver_threshold_db": -20.0,
+      "required_margin_db": 6.0
+    }
+  },
+  "signal_budget": {
+    "margin_db": 12.0,
+    "max_length_km": 42.0,
+    "passes": true,
+    "received_level_db": -8.0
+  }
+}

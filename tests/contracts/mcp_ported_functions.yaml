@@ -272,6 +272,14 @@ functions:
     expected: 4.4649173791022045
     source: issue golden case 1 (digitalmodel#7835), k = 1.8, lam = 2.0 m, h_t = 2.5 m gives P = 0.77559454 and tau_l = P/(1 - P) A (-ln(1 - P))^(-beta) / 24 = 4.46491738 days with C = 0.80960888, A = 38.8982813 h, beta = 0.564711 (Kuwashima and Hogben 1986 form, constants not established against the paper; tests/weather_window/test_persistence.py::test_hs_persistence_screen_case1; aceengineer-website#599)
 
+  - path: digitalmodel.thermal.cooling_redundancy.cooling_redundancy_screen
+    tool: cooling_redundancy_screen
+    tool_file: mcp-server/tools/cooling-redundancy-screen.js
+    parameters: [it_load_kw, subsystems, header, header_mtbf_h, header_mttr_h]
+    output: availability
+    expected: 0.999702
+    source: hand, 2-out-of-3 chillers of 500 kW on a 1000 kW load, MTBF 990 h and MTTR 10 h give A = 990/1000 = 0.99 and A_s = 3 A^2 - 2 A^3 = 0.999702 (Rausand, System Reliability Theory, Chapter 4 slides, NTNU RAMS Group v0.1, slide 12 k-out-of-n binomial); header MTBF not given, so the header is left out of the product (aceengineer-website#608 tool test, digitalmodel#8044)
+
   - path: digitalmodel.thermal.fire_water_demand_screen.fire_water_demand_screen
     tool: fire_water_demand_screen
     tool_file: mcp-server/tools/fire-water-demand-screen.js

@@ -87,6 +87,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_production_engineering_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_process_diagrams_module_report.py": (
+        "renders the process_diagrams P&ID grammar, geometry and sheet-check analysis under "
+        "docs/reports/modules/process_diagrams, not docs/api; "
+        "tests/reporting/test_process_diagrams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand derivations"
+    ),
+    "scripts/reports/build_safety_case_module_report.py": (
+        "renders the safety-case ALARP and MAH register analysis under "
+        "docs/reports/modules/safety_case, not docs/api; "
+        "tests/reporting/test_safety_case_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_well_barriers_module_report.py": (
         "renders the well barriers pressure-test and cement-bond analysis under "
         "docs/reports/modules/well_barriers, not docs/api; "
@@ -99,10 +111,34 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_signal_processing_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_bom_module_report.py": (
+        "renders the riser BOM costing analysis under "
+        "docs/reports/modules/riser_bom, not docs/api; "
+        "tests/reporting/test_riser_bom_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_w2w_gangway_module_report.py": (
+        "renders the walk-to-work gangway analysis under "
+        "docs/reports/modules/w2w_gangway, not docs/api; "
+        "tests/reporting/test_w2w_gangway_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_viv_analysis_module_report.py": (
         "renders the VIV analysis vortex shedding core analysis under "
         "docs/reports/modules/viv_analysis, not docs/api; "
         "tests/reporting/test_viv_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_current_loads_module_report.py": (
+        "renders the current loads module report under "
+        "docs/reports/modules/current_loads, not docs/api; "
+        "tests/reporting/test_current_loads_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_installation_pamphlet_module_report.py": (
+        "renders the installation pamphlet splash-zone analysis under "
+        "docs/reports/modules/installation_pamphlet, not docs/api; "
+        "tests/reporting/test_installation_pamphlet_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_riser_results_module_report.py": (
@@ -121,6 +157,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_control_systems_module_report.py": (
+        "renders the subsea control-systems analysis under "
+        "docs/reports/modules/control_systems, not docs/api; "
+        "tests/reporting/test_control_systems_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_intervention_module_report.py": (
+        "renders the well intervention analysis under "
+        "docs/reports/modules/intervention, not docs/api; "
+        "tests/reporting/test_intervention_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_on_bottom_stability_module_report.py": (
@@ -190,6 +238,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_geotechnical_module_report.py": (
         "renders the geotechnical analysis under docs/reports/modules/geotechnical, "
         "not docs/api; tests/reporting/test_geotechnical_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_riser_study_module_report.py": (
+        "renders the riser_study analysis under docs/reports/modules/riser_study, "
+        "not docs/api; tests/reporting/test_riser_study_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (

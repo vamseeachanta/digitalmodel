@@ -1,25 +1,25 @@
 {
   "artifacts": {
-    "README.md": "67d833f50b5b3de490bbb49f555f78761d44600e6694a9f711cfd904e0778d6d",
-    "changes.json": "f55a15b7fbf1799d62534a8ee0c4fe3c3bcf344969ccb1b68921a3d69bad9013",
-    "index.html": "780db3ed9b20dba54564e23c967a37eaf50b36428b305fabddec8b5fc77f29f5",
-    "results.json": "704e5b330937accb0f20e3ebc4ee14d7eb7a6508a29124fa13469820497ddd90"
+    "README.md": "26b4e2ba1981620b1f7dbae43cc7532f0a7206bb6ebafa69c368536508fab6e7",
+    "changes.json": "9d3c24b07c997394338300bfcecc129b5cdbccc45e0f5a46eb21a6e4f0cea623",
+    "index.html": "e1d4b2ec7e667e4017360709517565586b013e70c9ea9049e6433d30caa862fa",
+    "results.json": "14f24d95b775f210ba2838b3b6af9b5ececbca0a21909b668919d8e7c39b346c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_floating_wind_module_report.py": "28518572ecf3f276bd606c6738f298c03195ba0e75fa78ac2e78424869a90f12",
+    "scripts/reports/build_floating_wind_module_report.py": "27cfa16859ceb2855f4e2fb076adb061f71ccf55d4d056add3f6e114d32c6a26",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",
     "src/digitalmodel/base_configs/modules/floating_wind_qualification/floating_wind_qualification.yml": "f53a174180b84bbedd08fec75e72ac2b049e8df4142f1e4c888dd972ddc5df73",
-    "src/digitalmodel/floating_wind/economics.py": "daf423dfe49366262682987227ad97087b3030534b688f51aaf528a3427fbb42",
+    "src/digitalmodel/floating_wind/economics.py": "0ce1bfb2eef5b036b3bb7802996d7a63dca5bd7a1ae67c05e06eb25e0508cca6",
     "src/digitalmodel/floating_wind/economics_report.py": "bbe40e3f80b67f10e09cb51b9acdf1397f6308a9e85232eb7c656df0bd70a9e6",
     "src/digitalmodel/floating_wind/economics_workflow.py": "e867537f6b4612056a077f8ddc170a7a7a15d1a1e71a298bcf5f7c14264292af",
     "src/digitalmodel/floating_wind/floaters.py": "fb3164c1847c0521b87056c18a96ef479aaf840aee5c4add3b399efed2a76eb5",
-    "src/digitalmodel/floating_wind/fowt_static_checks.py": "7344c1a63cbc114b0ccd0465b4049841952a98c1d852d9bd4562fca72ec66eee",
+    "src/digitalmodel/floating_wind/fowt_static_checks.py": "64c025fa1b4d56e1262fa399552dabd12f4284b8b318d0501fa8500fc9167c44",
     "src/digitalmodel/floating_wind/qualification.py": "b0ec1c7ca633a505b77c790af531f10e0bd1b4a97b0fbf7c5c931639f4067aea",
     "src/digitalmodel/floating_wind/reliability.py": "10cdbbcacf1bf2b6c16e24193ad4caa430966fd41080f00cc71b2c6e1757c8fe",
     "src/digitalmodel/floating_wind/scaling.py": "9fb68f6c685bc3c5dd63a2e3e364b3c4f91bfd280a3a3addcde702ddc0dc5188",
@@ -30,7 +30,7 @@
     "src/digitalmodel/floating_wind/tradespace_economics.py": "070728beb800f5b55c6fc63027f3cbe0b923d1f4c82df3b4ed2051825a302517",
     "tests/floating_wind/test_barge_inputs_7105.py": "3d13e3060939fb2e5d9bd33fb25d4c51bafa980bdafbb1010b4cc8955766179e",
     "tests/floating_wind/test_economics.py": "dc0c51128a3880363a2ac876702e799c32ff87f8bf3b17e0050117ac14dffb7f",
-    "tests/floating_wind/test_economics_inputs_7105.py": "49bb25f4754a9f3d005aff66bf090aed7c41025592c0f1118de133d40684a1ad",
+    "tests/floating_wind/test_economics_inputs_7105.py": "e4243c219c064207ec0d111bee465e7bb5c2919f8cbbb69b2705a33ef7a86a82",
     "tests/floating_wind/test_economics_report_7105.py": "51d1d9f25615ec4694452d2c12d8064852032eaf84ddda785684a7d926278cf3",
     "tests/floating_wind/test_economics_workflow_report_7105.py": "215cb203e1483fedae3264a2cfce70905d6752436f1a78fc5fd90e11cba2010e",
     "tests/floating_wind/test_fowt_equilibrium_7105.py": "6654d86936d9bac8368a9e77b4b24b30a323b841d984c25f76756d46d0eddb42",
@@ -40,7 +40,9 @@
     "tests/floating_wind/test_fowt_natural_periods_frequency_7105.py": "a64ab239fceebc638213614ad59e5ee196df1f10c63485634c4cec2c6263f5da",
     "tests/floating_wind/test_fowt_spread_stiffness_7105.py": "7d8cb23cfac8ac6de4b22c79644032698d76e563128c042ecf26f4b376e546f5",
     "tests/floating_wind/test_fowt_static_checks_inputs_7105.py": "9305161fd726d632f62914e1c0ef0370e47512e09dc281ba40fd5c76c813594d",
+    "tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py": "d4677d4656d382e04cb25b186c06cf35efc0addab95be83f25d96de584a14033",
     "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py": "648c59f0f2ea28893a60cd4b8a6c901a95f1a36fd52ebacb5321e7600d7d2b54",
+    "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py": "30ad044e952a94615aa2739e5795af0b4ffcc890c688f1b94e2721a1fe9d8972",
     "tests/floating_wind/test_qualification_inputs_7105.py": "d1eae01ce1894a1f2bd9a3e06001d735ec57b38227f8f627ac25b933f5568f11",
     "tests/floating_wind/test_scaling_reliability_inputs_7105.py": "58878fb1236843a6e92c1d47bd4fbad2e495a17f7aec9cbbbdb68d8f66ed4a28",
     "tests/floating_wind/test_screening_inputs_7105.py": "95a651ddaaceb74199ab5b4440e644ef2cbbf65beca0c92ec9a758125400cc71",
@@ -51,6 +53,6 @@
     "tests/floating_wind/test_tlp_inputs_7105.py": "c85b35667d57fe81996d5479ee998ae75aac38b675f2ee8f7fe4d4caad7f3410",
     "tests/floating_wind/test_tradespace_economics_report_7105.py": "9476fd011c4506b257051d6065996dc6d5e4ee617ed1470d6d356c35f0ac1019",
     "tests/floating_wind/test_tradespace_report_7105.py": "ad6ba4c1c450d920186933c3d35bb82aca6b980dee5996d0ca59c4bb1d37fe34",
-    "tests/reporting/test_floating_wind_module_report.py": "444a52a94541ee8cb3c1d16c88fb03ac5d0fd6662051fb10260fcabb4a8a826f"
+    "tests/reporting/test_floating_wind_module_report.py": "a7dd480f2c44c8833f1879278936410a72eecc3f478ab1f10e145f9c37669599"
   }
 }
