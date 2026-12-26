@@ -18,7 +18,8 @@ sources:
   dnv_rp_e302:
     publisher: DNV
     title: DNV-RP-E302, Design and installation of plate anchors in clay
-    edition_or_date: not read
-    locators: {vertically_loaded_plate: not read}
-    retrieved: not read
-    licence: DNV terms; values only, with clause locators, once read
+    edition_or_date: December 2002
+    locators: {vertically_loaded_plate: "Sec. 3.2.1 Eq. (3.2), Sec. 3.2.2 Eq. (3.4), Sec. 3.2.3, Sec. 3.2.4 Eqs. (3.5)-(3.8)"}
+    url: https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2002-12/RP-E302.pdf
+    retrieved: "2026-12-25"
+    licence: DNV terms, free download; values and clause locators only, no text

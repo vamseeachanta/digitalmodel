@@ -123,5 +123,15 @@
     "change": "Solves the coupled sway-roll-yaw modes beside the F41 note. natural_periods now returns yaw_coupling['coupled_periods']: the sway, roll and yaw periods from the same fixed-point iteration and one-to-one mode assignment as surge-heave-pitch, over sway, roll and yaw. On the revision V hull each matches an independent determinant root within 1e-6 relative, and the coupled yaw is the root revision V named. periods['yaw'] stays the uncoupled value; the full 6x6 coupling is not solved.",
     "date": "2026-12-26",
     "revision": "Y"
+  },
+  {
+    "change": "Adds the full 6x6 coupling. natural_periods now returns coupled_periods_6dof: the cross terms of K and of M + A(w) that join surge-heave-pitch to sway-roll-yaw, and, when there are any, the six periods solved over all six degrees of freedom with the same iteration and assignment. On a hull with the centre of mass off both axes the six periods match independent determinant roots within 1e-6 relative. The revision V hull has no cross term, so its six periods are the block periods; the block results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "Z"
+  },
+  {
+    "change": "Adds fowt_flexible_body: the parallel-axis combination of two synthetic parts, worked by hand, and the static deflection of a synthetic uniform tower on a hull pitched and rolled 30 deg, checked against the cantilever formulas for a uniform and a tip load. Fixes F42: combine_mass_properties returned a NaN, infinite or negative mass and centre for a NaN, infinite, boolean or negative part mass, a zero total or an infinite centre, and raised ZeroDivisionError on no parts. Fixes F43: tower_top_deflection returned zero deflection for a negative steps_per_section, raised ZeroDivisionError for zero, read True as one step or a 1 rad hull rotation and returned NaN for a NaN rotation. Each is now refused with ValueError; every accepted input gives the same result.",
+    "date": "2026-12-26",
+    "revision": "AA"
   }
 ]

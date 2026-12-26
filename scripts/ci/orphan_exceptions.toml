@@ -33,6 +33,7 @@ paths = [
     "tests/riser_database/test_hybrid_riser_tower_bridge_7295.py",
     "tests/riser_database/test_hybrid_riser_tower_cases_7295.py",
     "tests/riser_database/test_landing_string_bridge_7294.py",
+    "tests/riser_database/test_landing_string_build_7294.py",
     "tests/riser_database/test_landing_string_dogleg_7294.py",
     "tests/riser_database/test_landing_string_joints_7294.py",
     "tests/riser_database/test_landing_string_slip_crush_7294.py",
@@ -47,6 +48,8 @@ paths = [
     "tests/riser_database/test_provenance_tripwire.py",
     "tests/riser_database/test_public_examples.py",
     "tests/riser_database/test_schema.py",
+    "tests/riser_database/test_slwr_axial_drag_7290.py",
+    "tests/riser_database/test_slwr_added_mass_7290.py",
     "tests/riser_database/test_slwr_cases_7290.py",
     "tests/riser_database/test_slwr_drag_tables_7290.py",
     "tests/riser_database/test_slwr_flexjoint_bridge_7290.py",
@@ -146,6 +149,8 @@ paths = [
     "tests/floating_wind/test_fowt_natural_periods_frequency_7105.py",
     "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py",
     "tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py",
+    "tests/floating_wind/test_fowt_six_dof_coupled_7105.py",
+    "tests/floating_wind/test_fowt_flexible_body_7105.py",
     "tests/floating_wind/test_standardization_inputs_7105.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",
@@ -173,6 +178,7 @@ paths = [
     "tests/governance/test_identifier_gate_retirement.py",
     "tests/hydrodynamics/berth_mooring/test_report.py",
     "tests/hydrodynamics/berth_mooring/test_workflow.py",
+    "tests/hydrodynamics/berth_mooring/test_inactive_controls_2132.py",
     "tests/hydrodynamics/berthing_energy/test_berthing_energy.py",
     "tests/hydrodynamics/fender_design/test_coefficient_bases_and_crossings.py",
     "tests/hydrodynamics/fender_design/test_data_and_importer.py",
@@ -248,6 +254,7 @@ paths = [
     "tests/marine_ops/test_batch_envelope.py",
     "tests/marine_ops/test_failure_sequence.py",
     "tests/marine_ops/test_floating_hosts_7304.py",
+    "tests/marine_ops/test_floating_hosts_reread_7304.py",
     "tests/marine_ops/test_jackup_failure_sequence.py",
     "tests/marine_ops/test_jackup_inputs.py",
     "tests/marine_ops/test_jackup_screening.py",
@@ -323,6 +330,7 @@ paths = [
     "tests/seismic/test_design_spectra.py",
     "tests/seismic/test_ec8_spectrum.py",
     "tests/seismic/test_elastic_layer.py",
+    "tests/seismic/test_hvsr.py",
     "tests/seismic/test_inelastic.py",
     "tests/seismic/test_kinematic_result_integrity.py",
     "tests/seismic/test_mdof.py",
@@ -444,6 +452,7 @@ paths = [
 issue = 7993
 reason = "No automatic domain command selects tests/fire_safety; its sibling foam tests are in the baseline list above. Enrol this file with the directory."
 paths = [
+    "tests/fire_safety/test_foam_concentrate_scenario_7993.py",
     "tests/fire_safety/test_foam_sizing_input_checks.py",
 ]
 
