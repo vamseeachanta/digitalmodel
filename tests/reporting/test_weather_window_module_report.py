@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-count oracle and delivery-integrity checks for the report (#7123)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report (#7123)."""
 
 import hashlib
 import importlib.util
@@ -23,71 +23,65 @@ def builder():
     return module
 
 
-def hand(limit, required):
-    """Hand count of the synthetic 16-sample, 3 h record (-99 is missing)."""
-    hs = [1.0, 1.2, 1.5, 1.6, 0.8, 0.9, 1.1, 1.4, 1.3, 2.0, -99.0,
-          1.0, 1.0, 1.0, 1.0, 1.0]
-    windows, run = [], 0
-    for value in hs + [-1.0]:
-        if 0 <= value <= limit:
-            run += 1
-        elif run:
-            windows.append(3.0 * run)
-            run = 0
-    usable = [d for d in windows if d >= required]
-    workability = 100.0 * sum(usable) / 48.0
-    return {"num_windows": len(windows), "num_viable_windows": len(usable),
-            "longest_window_hours": max(windows, default=0.0),
-            "calm_hours_pct": 100.0 * sum(windows) / 48.0, "workability_pct": workability,
-            "screening_status": "pass" if usable and workability >= 50.0 else "fail"}
-
-
-def assert_screen(row, expected):
-    for key, value in expected.items():
-        assert row[key] == pytest.approx(value, rel=1e-12), key
+def close(actual, expected):
+    assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
 
 
 def assert_oracle(data):
     i = data["inputs"]
-    assert (i["time_step_hours"], i["hs_limit_m"], i["required_duration_hours"]) == (3.0, 1.5, 12.0)
-    w = data["worked"]
-    # Written out: windows 9, 15, 15 h; usable 15 + 15 of 48 h.
-    assert [s["duration_hours"] for s in w["windows"]] == [9.0, 15.0, 15.0]
-    assert [s["start_hours"] for s in w["windows"]] == [0.0, 12.0, 33.0]
-    assert w["calm_hours_pct"] == pytest.approx(81.25, rel=1e-12)
-    assert w["workability_pct"] == pytest.approx(62.5, rel=1e-12)
-    assert w["screening_status"] == "pass"
-    assert_screen(w, hand(1.5, 12.0))
-    for limit, row in zip(i["sweep_hs_limit_m"], data["limit_sweep"], strict=True):
-        assert_screen(row, hand(limit, 12.0))
-    for required, row in zip(i["sweep_duration_hours"], data["duration_sweep"], strict=True):
-        assert_screen(row, hand(1.5, required))
-    ctv, sov = data["om"]
-    # CTV: 6 of 8 hours workable; SOV: 7 of 8 (hour 4 wind 16 m/s).
-    expected = {"CTV": (0.75, 6000.0, 0), "SOV": (0.875, 24000.0, 1)}
-    for row in (ctv, sov):
-        p, rate, usable = expected[row["vessel"]]
-        calendar = 4.0 / p
-        assert row["workability_pct"] == pytest.approx(100 * p, rel=1e-12)
-        assert row["calendar_hours"] == pytest.approx(calendar, rel=1e-12)
-        assert row["standby_hours"] == pytest.approx(calendar - 4.0, rel=1e-12)
-        assert row["vessel_cost"] == pytest.approx(calendar / 24 * rate, rel=1e-12)
-        assert row["downtime_cost"] == pytest.approx(calendar * 100.0, rel=1e-12)
-        assert row["usable_window_count"] == usable
-    assert ctv["total_cost"] == pytest.approx(1866.6667, abs=1e-4)
+    assert i["hs_m"] == [1.0, 1.2, 2.0, 1.4, 1.5, 1.3, 1.1, 2.5, 0.9, -99.0, 1.0, 1.0]
+    assert (i["hs_limit_m"], i["required_duration_hours"], i["time_step_hours"]) == (1.5, 9.0, 3.0)
+    s = data["screen"]
+    # Hand: windows of 2, 4, 1 and 2 samples at 3 h, starting at samples 0, 3, 8 and 10.
+    assert s["windows"] == [{"start_hours": 0.0, "duration_hours": 6.0},
+                            {"start_hours": 9.0, "duration_hours": 12.0},
+                            {"start_hours": 24.0, "duration_hours": 3.0},
+                            {"start_hours": 30.0, "duration_hours": 6.0}]
+    close(s["record_hours"], 36.0)
+    close(s["calm_hours_pct"], 100.0 * 27.0 / 36.0)
+    close(s["workability_pct"], 100.0 * 12.0 / 36.0)
+    assert (s["num_windows"], s["num_viable_windows"], s["screening_status"]) == (4, 1, "pass")
+    assert data["screen_with_target_status"] == "fail"
+    assert data["forecast_first_viable_window_start"] == "2026-01-01T09:00:00"
+    ctv, sov = data["om_tradeoff"]
+    assert (ctv["vessel"], sov["vessel"]) == ("CTV", "SOV")
+    close(ctv["workability_pct"], 50.0)
+    close(ctv["calendar_hours"], 24.0)
+    close(ctv["standby_hours"], 12.0)
+    close(ctv["vessel_cost"], 3000.0)
+    close(ctv["downtime_cost"], 2400.0)
+    close(ctv["total_cost"], 5400.0)
+    cal = 12.0 / 0.875
+    close(sov["workability_pct"], 87.5)
+    close(sov["calendar_hours"], cal)
+    close(sov["vessel_cost"], cal / 24.0 * 30000.0)
+    close(sov["total_cost"], cal / 24.0 * 30000.0 + cal * 100.0)
+    w = {x["vessel"]: x for x in data["om_windows"]}
+    assert w["CTV"]["windows_hours"] == [2.0, 2.0] and w["CTV"]["usable_window_count"] == 2
+    close(w["CTV"]["usable_window_pct"], 50.0)
+    assert w["SOV"]["windows_hours"] == [7.0] and w["SOV"]["usable_window_count"] == 1
+    close(w["SOV"]["usable_window_pct"], 87.5)
+    close(data["om_ctv_alpha_workability"], 3.0 / 8.0)
+    sweep = {p["hs_limit_m"]: p for p in data["hs_limit_sweep"]}
+    # 1.0 m: samples 0, 10, 11 (and 0.9 at 8) -> windows 3, 3, 6 h; none of 9 h.
+    close(sweep[1.0]["calm_hours_pct"], 100.0 * 12.0 / 36.0)
+    assert sweep[1.0]["screening_status"] == "fail"
+    # 2.5 m: every reading but -99 -> windows 27 and 6 h.
+    close(sweep[2.5]["calm_hours_pct"], 100.0 * 33.0 / 36.0)
+    close(sweep[2.5]["workability_pct"], 100.0 * 27.0 / 36.0)
 
 
-def test_committed_results_match_hand_count():
+def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-def test_api_replay_matches_hand_count():
+def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
 
 
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
-    data["worked"]["workability_pct"] *= 1.001
+    data["om_tradeoff"][0]["total_cost"] *= 1.001
     with pytest.raises(AssertionError):
         assert_oracle(data)
 

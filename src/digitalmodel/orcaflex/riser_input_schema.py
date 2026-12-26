@@ -24,7 +24,11 @@ untouched.
 top-level ``riser_type`` and no ``basename`` through ``run_riser_input``.
 Every float input shall be a finite real number: booleans, text, None,
 complex and infinite or NaN values are refused. The three boolean flags take
-only ``true`` or ``false``. Migrating ``scripts/run_riser_analysis.py`` (which
+only ``true`` or ``false``. A lazy-wave (SLWR, flexible) hang-off angle
+shall lie in [0, 90) degrees. An optional ``output_dir`` (non-empty text; a
+relative path is taken from the input file's folder) makes the entry also
+write ``riser_report.json``, ``riser_results.csv`` and ``riser_report.html``
+there through ``write_riser_outputs``. Migrating ``scripts/run_riser_analysis.py`` (which
 needs OrcFxAPI) behind this entry is not done here.
 
 References:
@@ -34,12 +38,15 @@ References:
 
 from __future__ import annotations
 
+import csv
+import html
+import json
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Literal, Optional, Union
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from digitalmodel.common.validate import finite
 
@@ -167,6 +174,27 @@ class _RiserInputBase(_FiniteFloats):
     material: MaterialBlock = Field(default_factory=MaterialBlock)
     environment: EnvironmentBlock = Field(default_factory=EnvironmentBlock)
     analysis: AnalysisBlock = Field(default_factory=AnalysisBlock)
+    output_dir: Optional[str] = Field(
+        None,
+        strict=True,
+        min_length=1,
+        description="Folder for JSON, CSV and HTML outputs (omit for none)",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _output_dir_not_null(cls, data):
+        if isinstance(data, dict) and "output_dir" in data and data["output_dir"] is None:
+            raise ValueError("output_dir shall be non-empty text; omit it for no files")
+        return data
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_output_dir(self, handler):
+        # An unset output_dir is left out, so a dump validates again.
+        dumped = handler(self)
+        if isinstance(dumped, dict) and dumped.get("output_dir", "") is None:
+            del dumped["output_dir"]
+        return dumped
 
 
 # ---------------------------------------------------------------------------
@@ -210,7 +238,7 @@ class _LazyWaveLikeInput(_RiserInputBase):
         50.0, ge=0.0, description="Min clearance above seabed at sag-bend (m)"
     )
     hang_off_angle_deg: float = Field(
-        8.0, ge=0.0, description="Hang-off angle from vertical (deg)"
+        8.0, ge=0.0, lt=90.0, description="Hang-off angle from vertical (deg)"
     )
 
     def to_legacy(self) -> LazyWaveDesignInput:
@@ -348,14 +376,45 @@ def load_riser_input(path: str | Path) -> "RiserInputUnion":
 RiserInputUnion = Union[SCRInput, SLWRInput, TTRInput, DrillingInput, FlexibleInput]
 
 
+_RISER_INPUT_CLASSES = (SCRInput, SLWRInput, TTRInput, DrillingInput, FlexibleInput)
+
+# Material inputs that reach every calculator but change no result.
+# ``corrosion_allowance`` is read only by ``RiserPipeProperties.nominal_wt``,
+# which no calculator calls. ``grade`` selects density and E, which are the
+# same (7850 kg/m^3, 207 GPa) for every grade; SMYS and SMTS are never read.
+_MATERIAL_NOT_USED = ("grade", "corrosion_allowance")
+
+# Legacy model fields that the calculator receives and never reads.
+_RECEIVED_NOT_USED = {
+    SCRDesignInput: ("vessel_draft", "min_tdp_offset"),
+    LazyWaveDesignInput: (),
+    TTRDesignInput: (),
+}
+
+
 def run_riser_input(model: RiserInputUnion) -> dict:
     """Run the ``riser_config`` calculator for a validated unified input.
 
     SCR runs ``calculate_geometry``; SLWR and flexible run
     ``size_buoyancy_section``; TTR and drilling run ``calculate_stroke`` and
     ``calculate_top_tension``. ``inputs_not_passed`` names every input that
-    the calculator does not receive, so a result is never read as using it.
+    no result depends on, so a result is never read as using it: the inputs
+    the calculator does not receive, and the received inputs it never reads
+    (``_RECEIVED_NOT_USED``).
+
+    Accepted domain: ``model`` shall be an ``SCRInput``, ``SLWRInput``,
+    ``TTRInput``, ``DrillingInput`` or ``FlexibleInput``; anything else is
+    refused with ``TypeError``. The model is validated again before it runs,
+    so a field changed after validation to NaN, infinity, None, a boolean,
+    text or any value outside its schema domain (each float checked with
+    ``digitalmodel.common.validate.finite``, then its schema bound) raises
+    ``pydantic.ValidationError``.
     """
+    if not isinstance(model, _RISER_INPUT_CLASSES):
+        raise TypeError(
+            f"model must be a unified riser input, got {type(model).__name__}"
+        )
+    model = validate_riser_input(model.model_dump())
     legacy = model.to_legacy()
     if isinstance(legacy, SCRDesignInput):
         results = legacy.calculate_geometry()
@@ -363,11 +422,11 @@ def run_riser_input(model: RiserInputUnion) -> dict:
         results = legacy.size_buoyancy_section()
     else:
         results = {**legacy.calculate_stroke(), **legacy.calculate_top_tension()}
-    passed = type(legacy).model_fields
+    used = set(type(legacy).model_fields) - set(_RECEIVED_NOT_USED[type(legacy)])
     shared = set(_RiserInputBase.model_fields) | {"riser_type"}
-    not_passed = [k for k in GeometryBlock.model_fields if k not in passed]
-    not_passed += ["environment", "analysis"]
-    not_passed += [k for k in type(model).model_fields if k not in shared | set(passed)]
+    not_passed = [k for k in GeometryBlock.model_fields if k not in used]
+    not_passed += [*_MATERIAL_NOT_USED, "environment", "analysis"]
+    not_passed += [k for k in type(model).model_fields if k not in shared | used]
     return {
         "riser_type": model.riser_type.value,
         "name": model.name,
@@ -378,8 +437,55 @@ def run_riser_input(model: RiserInputUnion) -> dict:
     }
 
 
+RISER_OUTPUT_NAMES = {
+    "json": "riser_report.json",
+    "csv": "riser_results.csv",
+    "html": "riser_report.html",
+}
+
+
+def write_riser_outputs(report: dict, output_dir: str | Path) -> dict[str, Path]:
+    """Write a ``run_riser_input`` report as JSON, CSV and HTML files.
+
+    Every ``report["results"]`` value shall be a finite real number
+    (``digitalmodel.common.validate.finite``); booleans, NumPy booleans,
+    text, None, complex and NaN or infinite values are refused before any
+    file is written. The CSV holds one ``quantity,value`` row per result.
+
+    Returns:
+        The written paths keyed ``json``, ``csv`` and ``html``.
+    """
+    results = {key: finite(key, value) for key, value in report["results"].items()}
+    clean = {**report, "results": results}
+    text = json.dumps(clean, indent=2, allow_nan=False)
+    folder = Path(output_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = {kind: folder / name for kind, name in RISER_OUTPUT_NAMES.items()}
+    paths["json"].write_text(text + "\n", encoding="utf-8")
+    with paths["csv"].open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["quantity", "value"])
+        writer.writerows([key, repr(value)] for key, value in results.items())
+    esc = html.escape
+    rows = "\n".join(
+        f"<tr><td>{esc(key)}</td><td>{value!r}</td></tr>" for key, value in results.items()
+    )
+    unused = "\n".join(f"<li>{esc(key)}</li>" for key in report["inputs_not_passed"])
+    title = esc(f"{report['riser_type']} riser: {report['name']}")
+    paths["html"].write_text(
+        f"<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>{title}</title>"
+        f"</head><body>\n<h1>{title}</h1>\n<p>Calculator: {esc(report['calculator'])}</p>\n"
+        f"<table>\n<tr><th>quantity</th><th>value</th></tr>\n{rows}\n</table>\n"
+        f"<p>Inputs no result depends on:</p>\n<ul>\n{unused}\n</ul>\n"
+        "</body></html>\n",
+        encoding="utf-8",
+    )
+    return paths
+
+
 __all__ = [
     "run_riser_input",
+    "write_riser_outputs",
     "UnifiedRiserType",
     "GeometryBlock",
     "MaterialBlock",

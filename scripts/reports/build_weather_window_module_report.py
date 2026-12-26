@@ -1,10 +1,11 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the weather-window module report (#7123)."""
+"""Build the weather_window module report (#7123)."""
 
 import argparse
 import ast
+from datetime import datetime, timedelta
 import hashlib
 import html
 import json
@@ -13,64 +14,64 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/weather_window"
-MODULES = ("workflow.py", "om_workability.py", "forecast.py")
+OUT = "docs/reports/modules/weather_window"
+MODULES = ("workflow.py", "forecast.py", "om_workability.py")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
-        "Initial module report: code review, hand-calculated persistence and "
-        "O&M access worked examples, and sweeps of Hs limit and required "
-        "duration. A boolean required_workability_pct (True read as a 1 % "
-        "target) and a text or list target now raise TypeError; True had "
-        "been accepted and could pass the screen."
+        "Initial module report: code review, hand-calculated worked example "
+        "(persistence screen, forecast window and O&M vessel trade-off) and an "
+        "Hs-limit sweep. assess_forecast_window converted each forecast sample "
+        "with float(), so True and the text \"1.0\" became calm hours and None "
+        "raised TypeError; samples now pass the window_spans reading check "
+        "(#6414) and a non-number raises ValueError."
     ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES, "docs/agent-pack.md")] + [
+    "src/digitalmodel/orcaflex/weather_window.py",
+    "src/digitalmodel/common/limits.py",
     "scripts/reports/build_weather_window_module_report.py",
     "tests/reporting/test_weather_window_module_report.py",
-    "tests/weather_window/test_boolean_inputs.py",
+    "tests/weather_window/test_forecast_window.py",
+    "tests/weather_window/test_workability.py",
+    "tests/weather_window/test_om_workability.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
-    "window_spans": ("Hs series [m]; Hs limit [m]; time step [h].",
-                     "Each window's start and duration [h], in time order."),
+    "window_spans": ("Hs series [m]; Hs limit [m]; time step [h].", "Each window: start [h] and duration [h]; a missing reading (negative or NaN) ends a window."),
     "window_lengths_hours": ("As window_spans.", "Window durations [h]."),
-    "calm_hours_pct": ("Window durations [h]; record length [h].",
-                       "Percentage of record hours at or below the limit, any window length."),
-    "window_workability": ("Window durations [h]; required duration [h]; record length [h].",
-                           "Count of usable windows and percentage of record hours inside them."),
-    "assess_weather_window": (
-        "Hs series [m]; Hs limit [m]; required duration [h]; time step [h]; optional workability target [%].",
-        "Workability and calm-hours percentages, windows, persistence statistics, window fit and pass/fail."),
-    "router": ("Engine configuration with a weather_window block.",
-               "Configuration with the result and a JSON summary path."),
-    "AccessLimits": ("Vessel name; Hs limit [m]; day rate; optional Tp [s] and wind [m/s] limits.",
-                     "Validated access-limit record."),
-    "workable_hours": ("Metocean table (hs_m, tp_s, wind_speed_ms); AccessLimits; alpha [-].",
-                       "Boolean per row: every limit met."),
+    "WORKABILITY_BASIS": ("-", "Text definition of workability_pct and calm_hours_pct."),
+    "calm_hours_pct": ("Window durations [h]; record length [h].", "Percentage of record hours at or below the limit."),
+    "window_workability": ("Window durations [h]; required duration [h]; record length [h].", "Usable window count and percentage of record hours inside them."),
+    "assess_weather_window": ("Hs series [m]; Hs limit [m]; required duration [h]; time step [h]; optional required workability [%].", "Workability, calm hours, persistence statistics, window fit and pass or fail."),
+    "router": ("Workflow configuration with operation and metocean blocks.", "Configuration with the result and a summary JSON path."),
+    "assess_forecast_window": ("Forecast client; location [deg]; start and end time; Hs limit [m]; required duration [h].", "assess_weather_window result, first viable window start (UTC) and forecast grid point."),
+    "LIMIT_COLUMNS": ("-", "Metocean column for each access limit: hs_m, tp_s, wind_speed_ms."),
+    "AccessLimits": ("Vessel name; Hs limit [m]; day rate; optional Tp [s] and wind [m/s] limits.", "Validated access-limit record."),
+    "workable_hours": ("Metocean table; AccessLimits; alpha [-].", "Boolean per row: every limit met, Hs against alpha x limit."),
     "access_workability": ("As workable_hours.", "Workable fraction [-]."),
-    "access_windows": ("As workable_hours; time step [h]; task duration [h].",
-                       "Window durations, count, longest, usable count and usable percentage."),
-    "om_tradeoff": ("Metocean table; vessels; task duration [h]; downtime cost per hour; optional time step [h]; alpha [-].",
-                    "Per-vessel workability, calendar and standby hours and costs, cheapest first."),
-    "assess_forecast_window": ("Forecast client; location [deg]; start and end times; Hs limit [m]; required duration [h].",
-                               "assess_weather_window result, first viable window start [UTC] and forecast grid point."),
+    "access_windows": ("As workable_hours; time step [h]; task duration [h].", "Window durations [h], counts and usable_window_pct [%]."),
+    "om_tradeoff": ("Metocean table; vessels; task [h]; downtime cost per hour; optional time step [h]; alpha [-].", "Per-vessel workability, calendar and standby hours and costs, cheapest first."),
 }
-# [H] synthetic inputs, chosen for clean hand arithmetic; not a site record or design case.
+# [H] synthetic inputs, chosen for clean hand arithmetic; not a site, vessel or charter.
 INPUTS = {
-    "hs_m": [1.0, 1.2, 1.5, 1.6, 0.8, 0.9, 1.1, 1.4, 1.3, 2.0, -99.0,
-             1.0, 1.0, 1.0, 1.0, 1.0],
-    "time_step_hours": 3.0, "hs_limit_m": 1.5, "required_duration_hours": 12.0,
+    "hs_m": [1.0, 1.2, 2.0, 1.4, 1.5, 1.3, 1.1, 2.5, 0.9, -99.0, 1.0, 1.0],
+    "hs_limit_m": 1.5, "required_duration_hours": 9.0, "time_step_hours": 3.0,
     "required_workability_pct": 50.0,
-    "sweep_hs_limit_m": [1.0, 1.2, 1.5, 2.0],
-    "sweep_duration_hours": [3.0, 6.0, 9.0, 12.0, 15.0, 18.0],
-    "om_metocean": {"hs_m": [0.8, 1.2, 1.6, 1.4, 2.2, 1.0, 0.9, 1.3],
-                    "wind_speed_ms": [8.0, 10.0, 12.0, 16.0, 9.0, 7.0, 6.0, 11.0]},
-    "om_vessels": [
-        {"vessel": "CTV", "hs_max_m": 1.5, "day_rate": 6000.0},
-        {"vessel": "SOV", "hs_max_m": 2.5, "wind_max_ms": 15.0, "day_rate": 24000.0},
-    ],
-    "om_task_hours": 4.0, "om_time_step_hours": 1.0, "om_downtime_cost_per_hour": 100.0,
+    "forecast_start": "2026-01-01T00:00:00",
+    "om": {
+        "hs_m": [1.0, 1.2, 1.6, 2.0, 2.5, 1.4, 1.0, 3.5],
+        "tp_s": [7.0] * 8,
+        "wind_speed_ms": [8.0, 9.0, 10.0, 12.0, 14.0, 9.0, 8.0, 20.0],
+        "vessels": [
+            {"vessel": "CTV", "hs_max_m": 1.5, "wind_max_ms": 12.0, "day_rate": 3000.0},
+            {"vessel": "SOV", "hs_max_m": 3.0, "wind_max_ms": 15.0, "day_rate": 30000.0},
+        ],
+        "task_hours": 12.0, "window_task_hours": 2.0, "downtime_cost_per_hour": 100.0,
+        "step_hours": 1.0, "alpha": 0.8,
+    },
+    "sweep_hs_limit_m": [1.0, 1.2, 1.4, 1.5, 2.0, 2.5],
 }
 
 
@@ -86,61 +87,81 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
-def screen(i, **override):
-    from digitalmodel.weather_window.workflow import assess_weather_window
+class SeriesClient:
+    """Forecast client returning the worked series as records from a fixed start."""
 
-    args = {"hs_limit": i["hs_limit_m"], "required_duration_hours": i["required_duration_hours"],
-            "time_step_hours": i["time_step_hours"],
-            "required_workability_pct": i["required_workability_pct"], **override}
-    return assess_weather_window(i["hs_m"], **args)
+    def __init__(self, heights, start, step_hours):
+        self.records = [{"timestamp": start + timedelta(hours=k * step_hours),
+                         "latitude": 0.0, "longitude": 0.0, "wave_height": h}
+                        for k, h in enumerate(heights)]
+
+    def query_by_date(self, start, end, location, parameters):
+        return iter(self.records)
 
 
 def calculate():
     """Call the public API on the synthetic inputs."""
     import pandas as pd
 
-    from digitalmodel.weather_window.om_workability import AccessLimits, om_tradeoff
+    from digitalmodel.weather_window.forecast import assess_forecast_window
+    from digitalmodel.weather_window.om_workability import (
+        AccessLimits, access_windows, access_workability, om_tradeoff)
+    from digitalmodel.weather_window.workflow import assess_weather_window
 
-    i = INPUTS
-    vessels = [AccessLimits(**v) for v in i["om_vessels"]]
-    table = om_tradeoff(pd.DataFrame(i["om_metocean"]), vessels, task_hours=i["om_task_hours"],
-                        downtime_cost_per_hour=i["om_downtime_cost_per_hour"],
-                        time_step_hours=i["om_time_step_hours"])
-    om = [{k: (bool(v) if k == "feasible" else v.item() if hasattr(v, "item") else v)
-           for k, v in row.items()} for row in table.to_dict("records")]
+    i, o = INPUTS, INPUTS["om"]
+    args = (i["hs_m"], i["hs_limit_m"], i["required_duration_hours"], i["time_step_hours"])
+    screen = assess_weather_window(*args)
+    target = assess_weather_window(*args, i["required_workability_pct"])
+    start = datetime.fromisoformat(i["forecast_start"])
+    end = start + timedelta(hours=i["time_step_hours"] * (len(i["hs_m"]) - 1))
+    forecast = assess_forecast_window(
+        SeriesClient(i["hs_m"], start, i["time_step_hours"]), {"lat": 0.0, "lon": 0.0},
+        start, end, hs_limit=i["hs_limit_m"], required_duration_hours=i["required_duration_hours"])
+    met = pd.DataFrame({k: o[k] for k in ("hs_m", "tp_s", "wind_speed_ms")})
+    vessels = [AccessLimits(**v) for v in o["vessels"]]
+    table = om_tradeoff(met, vessels, task_hours=o["task_hours"],
+                        downtime_cost_per_hour=o["downtime_cost_per_hour"])
     return {
         "inputs": i,
-        "worked": screen(i),
-        "limit_sweep": [screen(i, hs_limit=h) for h in i["sweep_hs_limit_m"]],
-        "duration_sweep": [screen(i, required_duration_hours=d) for d in i["sweep_duration_hours"]],
-        "om": om,
+        "screen": {k: screen[k] for k in (
+            "record_hours", "windows", "workability_pct", "calm_hours_pct", "longest_window_hours",
+            "num_windows", "num_viable_windows", "mean_window_hours", "screening_status")},
+        "screen_with_target_status": target["screening_status"],
+        "forecast_first_viable_window_start": forecast["first_viable_window_start"],
+        "om_tradeoff": [{k: (bool(v) if k == "feasible" else v) for k, v in row.items()}
+                        for row in table.to_dict(orient="records")],
+        "om_windows": [
+            {k: w[k] for k in ("vessel", "windows_hours", "usable_window_count", "usable_window_pct")}
+            for w in (access_windows(met, v, time_step_hours=o["step_hours"],
+                                     task_hours=o["window_task_hours"]) for v in vessels)],
+        "om_ctv_alpha_workability": access_workability(met, vessels[0], alpha=o["alpha"]),
+        "hs_limit_sweep": [
+            {"hs_limit_m": lim, **{k: r[k] for k in (
+                "calm_hours_pct", "workability_pct", "longest_window_hours", "screening_status")}}
+            for lim, r in ((lim, assess_weather_window(
+                i["hs_m"], lim, i["required_duration_hours"], i["time_step_hours"]))
+                for lim in i["sweep_hs_limit_m"])],
     }
 
 
-def public_names():
-    """Top-level public functions and classes of each module, in file order."""
+def inventory_rows():
+    """Bind the inventory to the public top-level names of the three modules."""
     names = []
     for module in MODULES:
         tree = ast.parse((ROOT / PACKAGE / module).read_text(encoding="utf-8"))
-        names += [node.name for node in tree.body
-                  if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_")]
-    return names
-
-
-def inventory_rows():
-    """Bind the inventory to the package's public definitions."""
-    names = public_names()
-    if set(names) != set(INVENTORY):
-        raise ValueError("Public API inventory has drifted from the package definitions")
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                found = [node.name]
+            elif isinstance(node, ast.Assign):
+                found = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            else:
+                found = []
+            names += [(module, n) for n in found if not n.startswith("_")]
+    if {n for _, n in names} != set(INVENTORY):
+        raise ValueError("Public API inventory has drifted from the modules")
     return "".join(
-        f"<tr><td><code>{html.escape(n)}</code></td><td>{html.escape(INVENTORY[n][0])}</td>"
-        f"<td>{html.escape(INVENTORY[n][1])} [S]</td></tr>" for n in names)
-
-
-def screen_cells(r):
-    return (f"<td>{r['num_windows']}</td><td>{r['num_viable_windows']}</td>"
-            f"<td>{r['longest_window_hours']:.1f}</td><td>{r['calm_hours_pct']:.2f}</td>"
-            f"<td>{r['workability_pct']:.2f}</td><td>{r['screening_status']}</td>")
+        f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
 
 
 def render(data):
@@ -149,7 +170,7 @@ def render(data):
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
-    i, w = data["inputs"], data["worked"]
+    i, o, s = data["inputs"], data["inputs"]["om"], data["screen"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -157,90 +178,85 @@ def render(data):
         f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
         for p in SOURCES)
     series = ", ".join(f"{h:g}" for h in i["hs_m"])
-    head = ("<thead><tr><th>Case</th><th>Windows</th><th>Usable</th><th>Longest [h]</th>"
-            "<th>Calm hours [%]</th><th>Workability [%]</th><th>Status</th></tr></thead>")
-    limit_rows = "".join(f"<tr><td>Hs limit {h:.1f} m</td>{screen_cells(r)}</tr>"
-                         for h, r in zip(i["sweep_hs_limit_m"], data["limit_sweep"]))
-    dur_rows = "".join(f"<tr><td>Required {d:.0f} h</td>{screen_cells(r)}</tr>"
-                       for d, r in zip(i["sweep_duration_hours"], data["duration_sweep"]))
     span_rows = "".join(
-        f"<tr><td>{k + 1}</td><td>{s['start_hours']:.1f}</td><td>{s['duration_hours']:.1f}</td>"
-        f"<td>{'yes' if s['duration_hours'] >= i['required_duration_hours'] else 'no'}</td></tr>"
-        for k, s in enumerate(w["windows"]))
+        f"<tr><td>{w['start_hours']:.1f}</td><td>{w['duration_hours']:.1f}</td>"
+        f"<td>{'yes' if w['duration_hours'] >= i['required_duration_hours'] else 'no'}</td></tr>"
+        for w in s["windows"])
     om_rows = "".join(
-        f"<tr><td>{esc(r['vessel'])}</td><td>{r['workability_pct']:.1f}</td><td>{r['calendar_hours']:.3f}</td>"
-        f"<td>{r['standby_hours']:.3f}</td><td>{r['vessel_cost']:.0f}</td><td>{r['downtime_cost']:.0f}</td>"
-        f"<td>{r['total_cost']:.0f}</td><td>{r['usable_window_count']}</td></tr>" for r in data["om"])
+        f"<tr><td>{esc(r['vessel'])}</td><td>{r['workability_pct']:.3f}</td><td>{r['calendar_hours']:.3f}</td>"
+        f"<td>{r['standby_hours']:.3f}</td><td>{r['vessel_cost']:.2f}</td><td>{r['downtime_cost']:.2f}</td>"
+        f"<td>{r['total_cost']:.2f}</td></tr>" for r in data["om_tradeoff"])
+    sweep_rows = "".join(
+        f"<tr><td>{p['hs_limit_m']:.1f}</td><td>{p['calm_hours_pct']:.3f}</td><td>{p['workability_pct']:.3f}</td>"
+        f"<td>{p['longest_window_hours']:.1f}</td><td>{esc(p['screening_status'])}</td></tr>"
+        for p in data["hs_limit_sweep"])
+    win = {w["vessel"]: w for w in data["om_windows"]}
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weather-window module report</title><style>{brand}\n{layout}
+<title>Weather window module report</title><style>{brand}\n{layout}
 pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
-<header><h1>Weather-window module report</h1>
-<p>Persistence screening of a significant wave height record against an operational limit, and O&amp;M vessel access workability; draft for technical review.</p></header>
+<header><h1>Weather window module report</h1>
+<p>Persistence screening of an Hs series against an operational limit, forecast windows and O&amp;M vessel access trade-off; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic 48 h record at a 3 h step, an Hs limit of 1.5 m and a required window of 12 h, the public API finds {w['num_windows']} windows, of which {w['num_viable_windows']} are usable. Workability (hours inside usable windows) is {w['workability_pct']:.2f} % of record hours against a target of {i['required_workability_pct']:.0f} %, and calm hours (any window length) are {w['calm_hours_pct']:.2f} % [H, S]. The screen status is {w['screening_status']}. Every count and percentage agrees exactly with the hand count in section 5 [T].</p>
-<p>The code review found one defect, now fixed: a boolean <code>required_workability_pct</code> was accepted, so <code>True</code> set a 1 % target and could pass the screen; a text or list target raised an unnamed comparison error. Both now raise TypeError naming the field. Three findings are recorded in section 8 without a change in method. The module counts persistence only; no alpha factor table, contingency time, vessel motion or forecast skill is evaluated.</p>
+<p>For the synthetic 3-hourly series of 12 samples (36 h) and an Hs limit of 1.5 m, the public API finds {len(s['windows'])} windows; {s['calm_hours_pct']:.3f} % of record hours are at or below the limit, and {s['workability_pct']:.3f} % lie in windows at least 9 h long [H, S]. One window of {s['longest_window_hours']:.1f} h fits the 9 h operation, so the screen gives {esc(s['screening_status'])}; with a required workability of 50 % it gives {esc(data['screen_with_target_status'])}. The O&amp;M trade-off ranks the CTV first on total cost for a 12 h task. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: the forecast path converted each sample with <code>float()</code> before the reading check, so a boolean or the text "1.0" became a calm hour and an empty sample raised TypeError. Five further findings are recorded in section 8. The module screens a record or forecast; it does not set an operational limit, an alpha factor or a design criterion.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> screens whether a marine operation of a given duration fits in a continuous spell of sea states at or below its Hs limit [S]. <code>workflow.py</code> holds the persistence screen and the engine router; <code>om_workability.py</code> holds multi-limit vessel access and the standby-cost trade-off; <code>forecast.py</code> applies the screen to a forecast client. This report covers every public function and class of the three modules, one persistence worked example, two single-variable sweeps and one O&amp;M access worked example. The <a href="../../../../src/digitalmodel/weather_window/docs/agent-pack.md">agent pack</a> describes the calling conventions [S].</p>
+<p>The package <code>{PACKAGE}</code> has three modules. <code>workflow</code> screens an Hs series against a limit for an operation of a required duration. <code>forecast</code> applies the same screen to a forecast client and reports the first viable window start. <code>om_workability</code> ranks vessel types by expected standby and cost from their access limits [S]. The <a href="../../../../src/digitalmodel/weather_window/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W]. This report covers the public names of the three modules, one worked example and an Hs-limit sweep.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic and chosen for clean hand counting [H]. They are not a site record, a vessel specification, a charter rate or a design case.</p>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a site record, a vessel specification or a charter rate. Costs share one unnamed currency unit.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
-<tr><td>Hs record (16 samples; −99 is a missing reading)</td><td>{series}</td><td>m</td><td>[H]</td></tr>
-<tr><td>Time step</td><td>{i['time_step_hours']:.1f}</td><td>h</td><td>[H]</td></tr>
-<tr><td>Hs limit</td><td>{i['hs_limit_m']:.1f}</td><td>m</td><td>[H]; caller value, any alpha reduction already applied</td></tr>
-<tr><td>Required window</td><td>{i['required_duration_hours']:.1f}</td><td>h</td><td>[H]</td></tr>
-<tr><td>Workability target</td><td>{i['required_workability_pct']:.1f}</td><td>%</td><td>[H]</td></tr>
-<tr><td>O&amp;M record, Hs</td><td>{", ".join(f"{h:g}" for h in i['om_metocean']['hs_m'])}</td><td>m</td><td>[H], 1 h step</td></tr>
-<tr><td>O&amp;M record, wind speed</td><td>{", ".join(f"{h:g}" for h in i['om_metocean']['wind_speed_ms'])}</td><td>m/s</td><td>[H]</td></tr>
-<tr><td>CTV limits; day rate</td><td>Hs 1.5; 6000</td><td>m; currency unit/day</td><td>[H]</td></tr>
-<tr><td>SOV limits; day rate</td><td>Hs 2.5, wind 15; 24000</td><td>m, m/s; currency unit/day</td><td>[H]</td></tr>
-<tr><td>Task; downtime cost</td><td>{i['om_task_hours']:.1f}; {i['om_downtime_cost_per_hour']:.0f}</td><td>h; currency unit/h</td><td>[H]</td></tr>
+<tr><td>Hs series (-99 is a missing reading)</td><td>{series}</td><td>m</td><td>[H]</td></tr>
+<tr><td>Hs limit; required duration; time step</td><td>{i['hs_limit_m']:.1f}; {i['required_duration_hours']:.1f}; {i['time_step_hours']:.1f}</td><td>m; h; h</td><td>[H]</td></tr>
+<tr><td>Required workability (second run)</td><td>{i['required_workability_pct']:.1f}</td><td>%</td><td>[H]</td></tr>
+<tr><td>O&amp;M Hs series, hourly</td><td>{", ".join(f"{h:g}" for h in o['hs_m'])}</td><td>m</td><td>[H]</td></tr>
+<tr><td>O&amp;M wind series, hourly</td><td>{", ".join(f"{h:g}" for h in o['wind_speed_ms'])}</td><td>m/s</td><td>[H]</td></tr>
+<tr><td>CTV limits; day rate</td><td>Hs 1.5, wind 12; 3000</td><td>m, m/s; per day</td><td>[H]</td></tr>
+<tr><td>SOV limits; day rate</td><td>Hs 3.0, wind 15; 30000</td><td>m, m/s; per day</td><td>[H]</td></tr>
+<tr><td>Task; downtime cost; alpha</td><td>{o['task_hours']:.1f}; {o['downtime_cost_per_hour']:.0f}; {o['alpha']:.1f}</td><td>h; per hour; -</td><td>[H]; alpha is a caller value, no table is held</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>A sample is calm when 0 ≤ Hs ≤ limit; equality passes to a relative tolerance of 1e-9 (<code>common.limits.within_limit</code>). A negative or NaN reading is missing: it ends a window and stays in the record length. A window is a run of consecutive calm samples; its duration is the sample count times the step. A window is usable when its duration is at least the required duration. With record length T = n × Δt: calm hours = 100 × Σ(all window durations) / T, and workability = 100 × Σ(usable window durations) / T. The screen passes when at least one window is usable and, when a target is given, workability meets it [S].</p>
-<p>O&amp;M access: an hour is workable for a vessel when every limit the vessel sets is met (Hs against alpha × limit). With workable fraction p, expected calendar time for a task of t<sub>task</sub> workable hours is t<sub>task</sub> / p, standby is the difference, vessel cost is calendar hours / 24 × day rate and downtime cost is calendar hours × downtime rate. This estimate ignores persistence; the window columns count usable unbroken windows separately [S].</p>
+<p>A sample is workable when 0 &le; Hs &le; limit (equality passes); a negative or NaN reading ends a window and stays in the record. A window is a run of workable samples; its duration is the sample count times the step. calm_hours_pct = 100 x sum of window durations / record hours; workability_pct = 100 x sum of durations of windows at least the required duration / record hours. The screen passes when one window is long enough and, if given, workability_pct meets the target [S]. O&amp;M: with workable fraction p, calendar hours = task / p, standby = calendar - task, vessel cost = calendar / 24 x day rate, downtime cost = calendar x cost per hour; p ignores how workable hours are grouped [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Public functions and classes of <code>workflow.py</code>, <code>om_workability.py</code> and <code>forecast.py</code>. The package declares no <code>__all__</code> (finding F3).</p>
+<p class="caption">Table 3. Public top-level names of <code>workflow</code>, <code>forecast</code> and <code>om_workability</code>; the package <code>__init__</code> declares none.</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Samples 1 to 3 (1.0, 1.2, 1.5) are calm; 1.5 equals the limit and passes. Sample 4 (1.6) breaks the run: window 1 starts at 0 h and lasts 3 × 3 = 9 h. Samples 5 to 9 (0.8 to 1.3) give window 2, starting at 4 × 3 = 12 h and lasting 15 h. Sample 10 (2.0) is above the limit and sample 11 (−99) is missing. Samples 12 to 16 give window 3, from 33 h, 15 h long. T = 16 × 3 = 48 h. Calm hours = 100 × (9 + 15 + 15) / 48 = 81.25 %. Usable windows (≥ 12 h) are windows 2 and 3: workability = 100 × 30 / 48 = 62.50 %, which meets the 50 % target, so the screen passes. Mean window 39 / 3 = 13 h [H].</p>
-<table><thead><tr><th>Window</th><th>Start [h]</th><th>Duration [h]</th><th>Usable for 12 h</th></tr></thead><tbody>{span_rows}</tbody></table>
-<p class="caption">Table 4. Worked-example windows from the public API.</p>
-<p>O&amp;M: the CTV (Hs ≤ 1.5 m) is workable in hours 1, 2, 4, 6, 7 and 8, p = 6 / 8 = 0.75. Calendar time 4 / 0.75 = 5.333 h, standby 1.333 h, vessel cost 5.333 / 24 × 6000 = 1333, downtime 5.333 × 100 = 533, total 1867. Its windows are 2, 1 and 3 h, so none is usable for an unbroken 4 h task. The SOV (Hs ≤ 2.5 m, wind ≤ 15 m/s) fails only hour 4 (16 m/s), p = 7 / 8 = 0.875: calendar 4.571 h, standby 0.571 h, vessel cost 4571, downtime 457, total 5029; windows 3 and 4 h, one usable. The CTV is cheapest on expected cost but has no unbroken 4 h window in this record [H].</p>
+<p>Persistence: samples 1 and 2 are workable (6 h from 0 h); sample 3 (2.0 m) breaks; samples 4 to 7 (1.4, 1.5, 1.3, 1.1 m; 1.5 m passes on equality) give 12 h from 9 h; sample 8 (2.5 m) breaks; sample 9 gives 3 h from 24 h; sample 10 (-99) breaks; samples 11 and 12 give 6 h from 30 h. Calm hours (6 + 12 + 3 + 6) / 36 = 75.000 %. Only the 12 h window is at least 9 h: workability 12 / 36 = 33.333 %, below a 50 % target, so that run fails [H]. The forecast path on the same series from 00:00 gives the first viable start at 09:00 [H, S].</p>
+<p>O&amp;M: the CTV is workable in hours 1, 2, 6 and 7, p = 4 / 8 = 0.5; calendar 12 / 0.5 = 24 h, standby 12 h, vessel cost 24 / 24 x 3000 = 3000, downtime 24 x 100 = 2400, total 5400. The SOV is workable in hours 1 to 7, p = 0.875; calendar 13.714 h, vessel cost 17142.86, downtime 1371.43, total 18514.29. With alpha 0.8 the CTV Hs limit is 1.2 m and p = 3 / 8 = 0.375. For a 2 h task the CTV has {win['CTV']['usable_window_count']} usable windows ({win['CTV']['usable_window_pct']:.3f} % of hours) and the SOV {win['SOV']['usable_window_count']} ({win['SOV']['usable_window_pct']:.3f} %) [H].</p>
+<table><thead><tr><th>Start [h]</th><th>Duration [h]</th><th>At least 9 h</th></tr></thead><tbody>{span_rows}</tbody></table>
+<p class="caption">Table 4. Windows of the worked series from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_weather_window_module_report.py</code> repeats the hand count on the committed <a href="results.json">results.json</a> and on a fresh API run, checks that a wrong value fails the oracle, rebuilds the report byte for byte and checks the manifest digests. <code>tests/weather_window/test_boolean_inputs.py</code> holds the F1 regression. The package suite under <code>tests/weather_window/</code> covers spans, workability, boolean inputs, O&amp;M access and the forecast path [T]. The comparator is a hand count of the same definition; no measured operation log or independent persistence tool is compared.</p>
+<p><code>tests/weather_window/</code> asserts window spans, missing readings, equality at the limit, forecast trimming and steps, and the O&amp;M costs by hand; <code>test_forecast_window.py</code> now also refuses boolean, text and empty forecast samples. <code>tests/reporting/test_weather_window_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic; no measured operation log or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
-<table>{head}<tbody><tr><td>Worked example</td>{screen_cells(w)}</tr></tbody></table>
-<p class="caption">Table 5. Worked-example screen.</p>
-<table>{head}<tbody>{limit_rows}</tbody></table>
-<p class="caption">Table 6. Hs limit sweep, required window 12 h, target 50 %.</p>
-<table>{head}<tbody>{dur_rows}</tbody></table>
-<p class="caption">Table 7. Required window sweep, Hs limit 1.5 m, target 50 %. Calm hours do not depend on the required window; workability falls in steps as windows drop out.</p>
-<table><thead><tr><th>Vessel</th><th>Workable [%]</th><th>Calendar [h]</th><th>Standby [h]</th><th>Vessel cost</th><th>Downtime cost</th><th>Total</th><th>Usable 4 h windows</th></tr></thead><tbody>{om_rows}</tbody></table>
-<p class="caption">Table 8. O&amp;M access trade-off, cheapest first; costs in one synthetic currency unit.</p>
+<table><thead><tr><th>Vessel</th><th>Workability [%]</th><th>Calendar [h]</th><th>Standby [h]</th><th>Vessel cost</th><th>Downtime cost</th><th>Total cost</th></tr></thead><tbody>{om_rows}</tbody></table>
+<p class="caption">Table 5. O&amp;M trade-off for a 12 h task, cheapest first.</p>
+<table><thead><tr><th>Hs limit [m]</th><th>Calm hours [%]</th><th>Workability [%]</th><th>Longest window [h]</th><th>Screen</th></tr></thead><tbody>{sweep_rows}</tbody></table>
+<p class="caption">Table 6. Hs-limit sweep of the worked series, required duration 9 h.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>assess_weather_window</code> checked the target with <code>0 &lt;= target &lt;= 100</code>, so <code>True</code> became a 1 % target and <code>False</code> 0 %; with any usable window the screen passed. A text or list target raised a TypeError that did not name the field. The target now goes through <code>common.validate.in_range</code>, which refuses booleans and non-reals by name [S, T].</li>
-<li><b>F2, open.</b> The result labels its basis "DNV-OS-H101 / Noble Denton 0027 (weather windows)" and the module docstring lists DNV-ST-N001, DNV-RP-H103 and API RP 2MET, but no clause, edition or factor from any of them is implemented. The method is a persistence count of the caller's limit. A reworded basis label is recommended; it changes a result string, so it is left for a decision.</li>
-<li><b>F3, open.</b> The package <code>__init__.py</code> has no <code>__all__</code> and exports nothing; the public surface is defined by naming only. This report binds its inventory to the top-level public definitions of the three modules.</li>
-<li><b>F4, open.</b> <code>assess_forecast_window</code> converts each reading with <code>float()</code>; a forecast record with <code>wave_height</code> None raises a TypeError from <code>float()</code>, not a ValueError naming the field, and is not treated as a missing reading as −99 is. Whether the Open-Meteo client returns None for gaps is not established; its response for a gap has not been sampled here.</li>
-<li>NOT_EVALUATED: alpha factor values, planned operation and contingency time, reference period rules, Hs-to-motion or Tp limits for the persistence screen, seasonal or monthly statistics, forecast skill and lead-time degradation, and any marine warranty acceptance.</li>
+<li><b>F1, fixed.</b> <code>assess_forecast_window</code> converted each sample with <code>float()</code> before the <code>window_spans</code> reading check (#6414): True and "1.0" became calm hours, and None raised TypeError although the docstring promises ValueError. Samples now pass the reading check [S, T].</li>
+<li><b>F2, open.</b> <code>assess_weather_window</code> accepts a boolean <code>required_workability_pct</code> (True is read as 1 %) [S].</li>
+<li><b>F3, open.</b> The result carries the label "DNV-OS-H101 / Noble Denton 0027 (weather windows)" and the workflow docstring lists DNV-ST-N001, DNV-RP-H103 and API RP 2MET, but no clause of any of them is implemented or cited with a clause number; the screen is a persistence count [S].</li>
+<li><b>F4, open.</b> <code>om_tradeoff</code> calendar time task / p ignores persistence; for a task that cannot be split the window columns, not the cost, show whether it fits [S].</li>
+<li><b>F5, open.</b> <code>mean_window_hours</code>, <code>p10_window_hours</code> and <code>p90_window_hours</code> are the rounded values of the persistence helper; decisions use unrounded durations [S].</li>
+<li><b>F6, open.</b> <code>router</code> writes its summary JSON to <code>results/weather_window</code> relative to the configuration folder or the working directory when none is given [S].</li>
+<li>NOT_EVALUATED: operational limit setting, alpha factors, forecast uncertainty, planned operation period and contingency time, wave period and direction limits in the persistence screen, and any code acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F4 need a decision on intended behaviour before results change: a basis label that names the method rather than standards, and whether a None forecast reading is a missing sample. F3 is recommended to be closed by declaring <code>__all__</code> with the names in Table 3. A persistence screen with an operation reference period and contingency would need the governing standard's clause and values from a held edition.</p>
+<p>F2 is recommended to use the shared validator, as the other inputs do. F3 needs the clause references from the held editions before the label is kept in a result. A planned operation period with contingency, and the alpha factor applied inside the persistence screen, would bring the screen closer to the marine operations method; both need a cited source first.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the hand counts in section 5.</li>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/weather_window/docs/agent-pack.md">Weather window knowledge pack</a>.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -250,24 +266,24 @@ nav a {{ margin-right: 1em; }}
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
 
 
-README = """# Weather-window module report
+README = f"""# Weather window module report
 
-The [module report](index.html) reviews `src/digitalmodel/weather_window`,
-counts one synthetic Hs record by hand, sweeps the Hs limit and the required
-window, and works one O&M vessel access trade-off. It records one fixed defect
-(a boolean workability target accepted) and three open findings. It counts
-persistence only; no standard's factors are applied.
+The [module report](index.html) reviews `{PACKAGE}`, works one synthetic
+3-hourly Hs series by hand (windows, calm hours, workability, window fit),
+the forecast path on the same series and a two-vessel O&M trade-off, and
+sweeps the Hs limit. It records one fixed defect (forecast samples converted
+by `float()` before the reading check) and five open findings.
 
 Rebuild from the repository root:
 
 ```sh
-uv run python scripts/reports/build_weather_window_module_report.py --output-dir docs/reports/modules/weather_window
+uv run python scripts/reports/build_weather_window_module_report.py --output-dir {OUT}
 ```
 
 The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
-`tests/reporting/test_weather_window_module_report.py` checks the hand count
-against `results.json`, a byte-identical rebuild and the manifest.
+`tests/reporting/test_weather_window_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 

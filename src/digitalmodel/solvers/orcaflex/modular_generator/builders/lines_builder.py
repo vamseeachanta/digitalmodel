@@ -12,8 +12,28 @@ This builder generates Lines with pipeline configuration including:
 import math
 from typing import Any
 
+from digitalmodel.common.validate import finite
+
 from .base import BaseBuilder
 from .registry import BuilderRegistry
+
+
+def emitted_mm(name: str, value: object) -> float:
+    """Return a finite real coordinate in metres at the nearest millimetre (#2625).
+
+    Refuses booleans, None, complex, text and non-finite values; never returns -0.0.
+    """
+    return round(finite(name, value), 3) + 0.0
+
+
+def _mm_toward_zero(value: float) -> float:
+    """Shorten an offset in metres to whole millimetres, never lengthening it."""
+    return math.trunc(round(value * 1000, 6)) / 1000
+
+
+def _mm_up(value: float) -> float:
+    """Raise a length in metres to the next whole millimetre."""
+    return math.ceil(round(value * 1000, 6)) / 1000
 
 
 @BuilderRegistry.register("07_lines.yml", order=90)
@@ -134,9 +154,19 @@ class LinesBuilder(BaseBuilder):
             "ConnectionInitialArclength, ConnectionPayoutRate, "
             "ConnectionShortestViableSegmentFactor, ConnectionApplyRamp, "
             "ConnectionUseSmoothGrowth": connection_data["arclength"],
-            # Segment data (multi-column format)
-            "LineType, Length, TargetSegmentLength": segment_data,
         }
+        if any(segment.number_of_segments is not None for segment in segments):
+            # A section given by segment count (a tensioner slider, #7300) is
+            # written in the per-section form of the source E02/E03 models.
+            line_def["Sections"] = [
+                {"LineType": segment.type, "Length": segment.length,
+                 **({"NumberOfSegments": segment.number_of_segments}
+                    if segment.number_of_segments is not None else
+                    {"TargetSegmentLength": segment.segment_length})}
+                for segment in segments]
+        else:
+            # Segment data (multi-column format)
+            line_def["LineType, Length, TargetSegmentLength"] = segment_data
 
         if self.spec.equipment.jlay is not None:
             # The J-lay End B seed takes the pipe empty (jlay_seed); state it
@@ -257,9 +287,11 @@ class LinesBuilder(BaseBuilder):
             origin[0] += stinger.firing_line_length
         heading = math.radians(vessel.orientation[2])
         c, s = math.cos(heading), math.sin(heading)
-        x = vessel.position[0] + c * origin[0] - s * origin[1]
-        y = vessel.position[1] + s * origin[0] + c * origin[1]
-        z = vessel.position[2] + origin[2]
+        position = [finite(f"S-lay End A {axis}", value)
+                    for axis, value in zip("xyz", vessel.position, strict=True)]
+        x = emitted_mm("S-lay End A x", position[0] + c * origin[0] - s * origin[1])
+        y = emitted_mm("S-lay End A y", position[1] + s * origin[0] + c * origin[1])
+        z = emitted_mm("S-lay End A z", position[2] + origin[2])
         height = self.spec.environment.water.depth + z
         span = sum(segment.length for segment in pipeline.segments) - height
         if self.spec.equipment.slay_end_b_x is not None:
@@ -270,23 +302,32 @@ class LinesBuilder(BaseBuilder):
         # alone sets the contact radius; unused coating alternatives do not (#4954).
         coated_radius = pipeline.dimensions.outer_diameter / 2
         coated_radius += sum(
-            layer[0] for layer in self._segment_coating_layers("S-lay endpoint seed")[-1]
+            layer[0] for layer in self._segment_coating_layers("S-lay endpoint seed", last_only=True)[-1]
         )
         if height <= 0 or span <= 0:
             raise ValueError("S-lay endpoint height must be positive and below pipe length")
+        # Coordinates are emitted in whole millimetres (#2625). End B moves toward
+        # End A so rounding never lengthens the span, and its height rises so the
+        # anchor never starts below the seabed.
+        end_b_x = emitted_mm("S-lay End B x", x + _mm_toward_zero(-span * c))
+        end_b_y = emitted_mm("S-lay End B y", y + _mm_toward_zero(-span * s))
+        end_b_z = emitted_mm("S-lay End B z", _mm_up(coated_radius))
         # Necessary seed-geometry screen; this does not establish static closure.
         length = sum(segment.length for segment in pipeline.segments)
-        if math.hypot(span, height - coated_radius) > length:
+        if math.hypot(x - end_b_x, y - end_b_y, height - end_b_z) > length:
             raise ValueError("S-lay End B is beyond pipe reach: endpoint chord exceeds pipe length")
         return [["Free", x, y, z, 180, 90, 0, None],
-                ["Anchored", x - span * c, y - span * s, coated_radius, 180,
+                ["Anchored", end_b_x, end_b_y, end_b_z, 180,
                  90 + self.spec.environment.seabed.slope, 0, None]]
 
-    def _segment_coating_layers(self, purpose: str) -> list[list[list[float]]]:
+    def _segment_coating_layers(self, purpose: str, *,
+                                last_only: bool = False) -> list[list[list[float]]]:
         """Coating layers [thickness, density] of each pipeline segment.
 
         Resolved through the emitted line types and coating data, so a weight
         coating counts only on the segments whose line type uses it (#4954).
+        ``last_only`` resolves the End B segment alone. A General-category
+        segment (a tensioner slider, #7300) has no pipe coating and is refused.
         """
         from .context import BuilderContext
         from .linetype_builder import LineTypeBuilder
@@ -299,7 +340,15 @@ class LinesBuilder(BaseBuilder):
         line_types = {entry["Name"]: entry
                       for entry in LineTypeBuilder(self.spec, context).build()["LineTypes"]}
         segment_layers = []
-        for segment in self.spec.pipeline.segments:
+        general = self.spec.pipeline.general_line_type_names()
+        segments = self.spec.pipeline.segments
+        for segment in (segments[-1:] if last_only else segments):
+            if segment.type in general:
+                raise ValueError(
+                    f"{purpose} takes the pipe as uniform, but segment line type "
+                    f"{segment.type!r} is a General-category line type (a tensioner "
+                    "slider) with no pipe coating; the seed is not established: "
+                    "give the End B position (slay_end_b_x)")
             reference = line_types[segment.type]["CoatingThickness"]
             if reference not in coatings:
                 raise ValueError(f"{purpose} has an unresolved coating: {reference}")

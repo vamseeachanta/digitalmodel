@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDE module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>NDE module report</h1>
+<p>Sampled pulse peak timing and the optional acoustic-scattering dataset loader; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic pulse emitted at 1.000 s that travels 6.000 m at 2.000 m/s, the constant-speed relation gives an arrival of 4.000 s [O]. On five irregular samples with a negative-polarity pulse, <code>pulse_peak_time</code> returns 4.000 s, equal to the hand value [H, S]. A sampling sweep shows that the returned time is the sample nearest the true peak: its error stays within half the sampling interval, from 30.0 ms at 0.500 s spacing to 0.0 ms at 0.010 s spacing [H, S].</p>
+<p>The code review found two input defects in <code>pulse_peak_time</code>, now fixed. An integer beyond the float range raised OverflowError instead of the documented ValueError, and booleans were accepted as samples (<code>[False, True]</code> as pressure returned 1.0 s). The dataset loader was not run against The Well: the optional <code>the_well</code> package is not installed here or in CI, so real streaming is NOT_EVALUATED. No ultrasonic inspection, flaw sizing or acceptance criterion is computed by this package.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, a synthetic pulse travel time worked by hand and a sampling-interval sweep. pulse_peak_time now raises ValueError for an integer beyond the float range (it raised OverflowError, outside its documented contract) and TypeError for booleans and non-real samples ([False, True] had returned 1.0 s).</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/nde</code> holds a sampled peak-timing function for an isolated receiver pulse and a loader that streams frames of The Well acoustic-scattering datasets (CC BY 4.0, Polymathic AI) [S]. This report covers the public names in Table 3, one worked travel-time example, a sampling-interval sweep and the loader's dataset keywords. The <a href="../../../../src/digitalmodel/nde/docs/agent-pack.md">NDE knowledge pack</a> records the interface locators and the source pages [P].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a material wave speed, a probe, a component or a flaw. The pulse shape exp(−((t − t<sub>a</sub>)/w)²) is a fixture choice with a single, symmetric maximum at t<sub>a</sub>.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Path length d (worked example)</td><td>6.000</td><td>m</td><td>[H]</td></tr>
+<tr><td>Wave speed c</td><td>2.000</td><td>m/s</td><td>[H]; not a material constant</td></tr>
+<tr><td>Emission time (worked example)</td><td>1.000</td><td>s</td><td>[H]</td></tr>
+<tr><td>Sample times (worked example)</td><td>1.000, 1.500, 3.000, 4.000, 5.500</td><td>s</td><td>[H]; irregular on purpose</td></tr>
+<tr><td>Pulse width w (worked example; sweep)</td><td>0.500; 0.200</td><td>s</td><td>[H]</td></tr>
+<tr><td>Path length and emission time (sweep)</td><td>6.060; 0.500</td><td>m; s</td><td>[H]</td></tr>
+<tr><td>Sampling intervals (sweep), from 0 s to 6.000 s</td><td>0.500, 0.250, 0.100, 0.050, 0.010</td><td>s</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>For a nondispersive pulse that leaves the source at t<sub>e</sub> and travels a path d at constant speed c, the arrival is t<sub>a</sub> = t<sub>e</sub> + d / c (OpenStax, College Physics 2e, 2022, section 2.3, equation 2.5) [O]. <code>pulse_peak_time</code> returns the timestamp of the unique largest |p| among the samples; it does not interpolate between samples. For a pulse with one symmetric maximum, the largest sample is the one nearest t<sub>a</sub>, so the error is at most half the local sampling interval [H].</p>
+<p><code>AcousticScatteringLoader.dataset_kwargs</code> maps a variant to a dataset name and returns the keywords of the_well 1.2.0 <code>WellDataset</code>; <code>stream_sample</code> collects backend items until the requested count or the end of the split [S, P]. No frame is converted to a receiver trace.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>pulse_peak_time</code></td><td>Receiver timestamps [s] relative to a caller emission reference; signed, baseline-corrected pressure in any consistent unit.</td><td>Timestamp [s] of the unique largest absolute sample; sample resolution only. [S]</td></tr><tr><td><code>AcousticScatteringLoader</code></td><td>Variant: basic, maze or inclusions; n_steps, an item count.</td><td>dataset_kwargs(split) for the_well WellDataset; stream_sample(n_steps) returns unmodified backend items with variant, dataset name, count and attribution. [S]</td></tr><tr><td><code>WELL_AVAILABLE</code></td><td>-</td><td>True when the optional the_well package imports; False on ImportError. [S]</td></tr><tr><td><code>THE_WELL_ATTRIBUTION</code></td><td>-</td><td>CC BY 4.0 attribution string of The Well dataset, kept in every sample. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names: the top-level functions of <code>pulse_timing</code> and <code>well_acoustic.__all__</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Arrival: t<sub>a</sub> = 1.000 + 6.000 / 2.000 = 4.000 s. The samples sit at -3.000, -2.500, -1.000, +0.000, +1.500 s from t<sub>a</sub>; the sample at t = 4.000 s has |p| = exp(0) = 1, and every other sample has |p| = exp(−(Δt / 0.5)²) &lt; 1. The function therefore returns 4.000 s; the negative polarity does not change it because the absolute value is taken [H, S].</p>
+<table><thead><tr><th>t [s]</th><th>t − t<sub>a</sub> [s]</th><th>p [-]</th></tr></thead><tbody><tr><td>1.000</td><td>-3.000</td><td>-0.000000</td></tr><tr><td>1.500</td><td>-2.500</td><td>-0.000000</td></tr><tr><td>3.000</td><td>-1.000</td><td>-0.018316</td></tr><tr><td>4.000</td><td>+0.000</td><td>-1.000000</td></tr><tr><td>5.500</td><td>+1.500</td><td>-0.000123</td></tr></tbody></table>
+<p class="caption">Table 4. Worked-example trace; pressure in arbitrary consistent units.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_nde_module_report.py</code> recomputes the arrival from d / c, recomputes the nearest grid sample for every sweep row by an independent search, asserts both against the committed <a href="results.json">results.json</a> and a fresh API call, and rebuilds the report byte for byte with the manifest digests [T]. <code>tests/nde/test_pulse_timing.py</code> checks travel-time cases and the input refusals of findings F1 and F2 [T]. The comparator class is a closed-form hand calculation on synthetic traces; no measured ultrasonic data or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<p>Sweep arrival: t<sub>a</sub> = 0.500 + 6.060 / 2.000 = 3.530 s [H].</p>
+<table><thead><tr><th>dt [s]</th><th>Samples</th><th>Returned peak [s]</th><th>Error [ms]</th><th>Bound dt/2 [ms]</th></tr></thead><tbody><tr><td>0.500</td><td>13</td><td>3.500</td><td>-30.0</td><td>250.0</td></tr><tr><td>0.250</td><td>25</td><td>3.500</td><td>-30.0</td><td>125.0</td></tr><tr><td>0.100</td><td>61</td><td>3.500</td><td>-30.0</td><td>50.0</td></tr><tr><td>0.050</td><td>121</td><td>3.550</td><td>+20.0</td><td>25.0</td></tr><tr><td>0.010</td><td>601</td><td>3.530</td><td>+0.0</td><td>5.0</td></tr></tbody></table>
+<p class="caption">Table 5. Sampling-interval sweep; error is returned peak minus t<sub>a</sub>. 1 of 5 rows fall on t<sub>a</sub> to within floating-point rounding.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Peak time error against sampling interval"><polyline points="590.0,45.6 497.9,61.2 376.1,81.9 283.9,97.5 70.0,133.7" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="600" y="49.6">dt/2</text><circle cx="590.0" cy="93.4" r="4" fill="var(--brand)"/><circle cx="497.9" cy="93.4" r="4" fill="var(--brand)"/><circle cx="376.1" cy="93.4" r="4" fill="var(--brand)"/><circle cx="283.9" cy="102.5" r="4" fill="var(--brand)"/><circle cx="70.0" cy="170.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="590" y2="170" stroke="currentColor"/><text x="50" y="195">dt = 0.01 s</text><text x="540" y="195">dt = 0.5 s</text><text x="260" y="205">log scales; an error of 0 is drawn at 1 ms</text></svg><figcaption>Figure 1. |Returned peak − t<sub>a</sub>| against sampling interval from the public API, with the bound dt/2 dashed [H, S].</figcaption></figure>
+<table><thead><tr><th>Variant</th><th>Dataset name</th><th>Base path</th><th>Split</th></tr></thead><tbody><tr><td>basic</td><td><code>acoustic_scattering_discontinuous</code></td><td><code>hf://datasets/polymathic-ai/</code></td><td>train</td></tr><tr><td>maze</td><td><code>acoustic_scattering_maze</code></td><td><code>hf://datasets/polymathic-ai/</code></td><td>train</td></tr><tr><td>inclusions</td><td><code>acoustic_scattering_inclusions</code></td><td><code>hf://datasets/polymathic-ai/</code></td><td>train</td></tr></tbody></table>
+<p class="caption">Table 6. Loader keywords for each variant from <code>dataset_kwargs()</code>; no dataset was opened.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>pulse_peak_time</code> checked finiteness with <code>math.isfinite</code>, which raises OverflowError for an integer beyond the float range (for example 10<sup>400</sup>); the documented contract is ValueError. Samples are now converted to float first and an overflow raises ValueError [S, T].</li>
+<li><b>F2, fixed.</b> Booleans passed as samples: <code>pulse_peak_time([0.0, 1.0], [False, True])</code> returned 1.0 s. Booleans and non-real values now raise TypeError; numpy real scalars and arrays still work [S, T].</li>
+<li><b>F3, open.</b> The package docstring says the loaders are "used in subsea NDE validation", but <code>stream_sample</code> returns unmodified backend items and nothing turns a frame into a receiver trace for <code>pulse_peak_time</code>. Real streaming against the_well is NOT_EVALUATED: the package is not installed in CI and its tests skip [S].</li>
+<li><b>F4, open.</b> <code>dataset_kwargs(split)</code> passes any split string through without a check; a misspelt split fails only inside the backend [S].</li>
+<li><b>F5, limit.</b> The returned time has sample resolution only (Table 5). It is a sampled peak, not a first-arrival pick; noise, echoes, dispersion and overlapping pulses are not handled, and the caller must isolate and baseline-correct the pulse [S].</li>
+<li>NOT_EVALUATED: material wave speeds, probe and coupling effects, thickness gauging, flaw detection, sizing or probability of detection, and any inspection code acceptance check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 needs a decision on the intended use of the loader: a receiver extraction from The Well frames, with units, would let the dataset feed <code>pulse_peak_time</code>; without it the loader is a data wrapper only. F4 is recommended to check the split against the backend's published split names. Sub-sample peak interpolation, if needed, should be a separate function with its own error bound so that the present sample-resolution contract stays unchanged.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, a synthetic pulse travel time worked by hand and a sampling-interval sweep. pulse_peak_time now raises ValueError for an integer beyond the float range (it raised OverflowError, outside its documented contract) and TypeError for booleans and non-real samples ([False, True] had returned 1.0 s).</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the derivations in sections 4, 5 and 7.</li>
+<li>[O] <a href="https://openstax.org/books/college-physics-2e/pages/2-3-time-velocity-and-speed">OpenStax, College Physics 2e (2022), section 2.3, equation 2.5</a>.</li>
+<li>[P] <a href="../../../../src/digitalmodel/nde/docs/agent-pack.md">NDE knowledge pack</a>, sections 2 and 3, with The Well source pages and access dates.</li>
+<li>[S] Module source; digests below. Dataset attribution: The Well dataset — CC BY 4.0, Polymathic AI (https://github.com/PolymathicAI/the_well).</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/nde/__init__.py</code>; SHA-256: <code>7ef19df059ca9e50ff84db1e9747122767b544c3bcc0b5364a1343534636742b</code></li><li><code>src/digitalmodel/nde/pulse_timing.py</code>; SHA-256: <code>920b9a7fe59f047489a1ce91851cfa78f5a25182d594666313d565431558d31a</code></li><li><code>src/digitalmodel/nde/docs/agent-pack.md</code>; SHA-256: <code>34733674327787eadb3839f5b2ac9eef9b651dacb67f3abd55d6f62d89cc4842</code></li><li><code>src/digitalmodel/nde/well_acoustic/__init__.py</code>; SHA-256: <code>3448adfa757210b38a1e7878c5f76ab9b845ea67781a1803f28f32087d7d0ea0</code></li><li><code>src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py</code>; SHA-256: <code>024eb6049b856de746733166dff4481511c8bfb11cd2ade638fa1038492b0175</code></li><li><code>scripts/reports/build_nde_module_report.py</code>; SHA-256: <code>da59af6a63aa9704f0840de1f9de2106489cc841b1be635b89b7810f70377986</code></li><li><code>tests/reporting/test_nde_module_report.py</code>; SHA-256: <code>d25edbeef51a7fe7ada1052dd736aea7159272572f8b005d0bf4863f9620bf5a</code></li><li><code>tests/nde/test_pulse_timing.py</code>; SHA-256: <code>21db57fd5bf0c0cff98422af51e62fd045c7bf632d6dcfe7edaff7121f2182d2</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"attribution": "The Well dataset \u2014 CC BY 4.0, Polymathic AI (https://github.com/PolymathicAI/the_well)", "inputs": {"distance_m": 6.0, "emission_s": 1.0, "pulse_width_s": 0.5, "speed_m_s": 2.0, "sweep_distance_m": 6.06, "sweep_dt_s": [0.5, 0.25, 0.1, 0.05, 0.01], "sweep_emission_s": 0.5, "sweep_end_s": 6.0, "sweep_width_s": 0.2, "worked_times_s": [1.0, 1.5, 3.0, 4.0, 5.5]}, "loader_kwargs": {"basic": {"well_base_path": "hf://datasets/polymathic-ai/", "well_dataset_name": "acoustic_scattering_discontinuous", "well_split_name": "train"}, "inclusions": {"well_base_path": "hf://datasets/polymathic-ai/", "well_dataset_name": "acoustic_scattering_inclusions", "well_split_name": "train"}, "maze": {"well_base_path": "hf://datasets/polymathic-ai/", "well_dataset_name": "acoustic_scattering_maze", "well_split_name": "train"}}, "sampling_sweep": [{"dt_s": 0.5, "error_s": -0.029999999999999805, "peak_time_s": 3.5, "samples": 13}, {"dt_s": 0.25, "error_s": -0.029999999999999805, "peak_time_s": 3.5, "samples": 25}, {"dt_s": 0.1, "error_s": -0.029999999999999805, "peak_time_s": 3.5, "samples": 61}, {"dt_s": 0.05, "error_s": 0.020000000000000462, "peak_time_s": 3.5500000000000003, "samples": 121}, {"dt_s": 0.01, "error_s": 4.440892098500626e-16, "peak_time_s": 3.5300000000000002, "samples": 601}], "sweep_arrival_s": 3.53, "worked": {"arrival_s": 4.0, "peak_time_s": 4.0, "pressure": [-2.3195228302435696e-16, -1.3887943864964021e-11, -0.01831563888873418, -1.0, -0.00012340980408667956], "times_s": [1.0, 1.5, 3.0, 4.0, 5.5]}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, a synthetic pulse travel time worked by hand and a sampling-interval sweep. pulse_peak_time now raises ValueError for an integer beyond the float range (it raised OverflowError, outside its documented contract) and TypeError for booleans and non-real samples ([False, True] had returned 1.0 s).", "date": "2026-12-25", "revision": "A"}]</script></body></html>

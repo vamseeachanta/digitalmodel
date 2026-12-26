@@ -1,1 +1,1 @@
-- weather_window (#7123): module report with hand-counted worked example, builder and rebuild test; `assess_weather_window` now refuses a boolean or non-real `required_workability_pct` (True had been read as a 1 % target). The capability report inventory is recounted for the new tracked page.
+- `weather_window`: module report with a worked example and Hs-limit sweep; `assess_forecast_window` refuses boolean, text and empty wave-height samples instead of converting them with `float()` (#7123).

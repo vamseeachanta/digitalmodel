@@ -3,8 +3,9 @@
 
 Read-only. Uses the GraphQL `userContentEdits` API, which retains a full
 snapshot of the issue body at every edit. For each affected issue we take the
-most recent revision *before* the migration script stamped a `## WRK-NNN`
-template over it, and save that original body to a local file.
+most recent non-blank revision *before* the migration script stamped a
+`## WRK-NNN` template over it (blank or null revisions are skipped), and save
+that original body to a local file.
 
 Nothing here writes to GitHub. Restoring the live bodies is a separate,
 human-gated action (see the generated `RESTORE_COMMANDS.sh`).
@@ -16,7 +17,7 @@ Usage:
         --out docs/issue-body-recovery
 
 A transferred issue is recovered from its new repo, for example
-``--repo vamseeachanta/assethold --issues 81`` for the old digitalmodel#18.
+``--repo vamseeachanta/example-target --issues 2`` for the old digitalmodel#1.
 """
 from __future__ import annotations
 
@@ -25,7 +26,12 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from digitalmodel.common import validate  # noqa: E402
 
 WRK_SIGNATURE = re.compile(r"^\s*##\s*WRK-?\d+", re.IGNORECASE)
 
@@ -68,15 +74,48 @@ def pick_original(issue: dict) -> tuple[str | None, str]:
     """Return (original_body, note).
 
     original_body is None when nothing can be recovered, and "" when the full
-    history shows the issue was created with a blank body.
+    history shows the issue was created with a blank body and nothing between
+    the creation and the WRK stamp was redacted.
 
     The `diff` field of each userContentEdit is a full snapshot of the body at
     that edit. Newest first. We skip blank snapshots and any snapshot that is itself a WRK
     template (the clobber and any later re-stamps) and return the newest human snapshot.
+
+    Accepted input (the GraphQL shape fetched by `gh_graphql`):
+    - `userContentEdits`: a dict, or missing or null (no history).
+    - `nodes`: a list, or missing or null (no history). A null element means
+      a revision is missing from the response, so nothing is claimed.
+    - `totalCount`: required when nodes exist; a whole number, finite and
+      non-negative (`validate.non_negative`), at least `len(nodes)`.
+    - each node: `diff` is a str or None; `editedAt` is an ISO 8601 str;
+      `deletedAt` is None, an ISO 8601 str (redacted), or missing (older
+      response shape, so redaction cannot be ruled out).
+    Anything else (booleans, NaN, complex, timedelta, datetime objects, masked
+    values, malformed timestamps) raises TypeError or ValueError.
     """
-    nodes = issue.get("userContentEdits", {}).get("nodes", []) or []
+    edits = issue.get("userContentEdits") or {}
+    nodes = edits.get("nodes") or []
     if not nodes:
         return None, "no edit history available"
+    total = validate.non_negative("totalCount", edits.get("totalCount"))
+    if total != int(total) or total < len(nodes):
+        raise ValueError(f"totalCount must be a whole number >= {len(nodes)} "
+                         f"(nodes returned), got {edits.get('totalCount')!r}")
+    for i, node in enumerate(nodes):
+        if node is None:
+            return None, (f"revision {i + 1} of {len(nodes)} is missing from "
+                          "the response; nothing can be claimed")
+        snap = node.get("diff")
+        if snap is not None and not isinstance(snap, str):
+            raise TypeError(f"diff must be a str or None, got {snap!r}")
+        for key in ("editedAt", "deletedAt"):
+            stamp = node.get(key)
+            if stamp is None and key == "deletedAt":
+                continue
+            if not isinstance(stamp, str):
+                raise TypeError(f"{key} must be an ISO 8601 str, got {stamp!r}")
+            datetime.fromisoformat(stamp)  # ValueError on malformed text
+    redacted = [n.get("editedAt") for n in nodes if n.get("deletedAt") is not None]
     # nodes are newest-first; the current live body is implicit (latest stamp).
     for node in nodes:
         snap = node.get("diff")
@@ -86,18 +125,24 @@ def pick_original(issue: dict) -> tuple[str | None, str]:
             continue
         if looks_like_wrk_template(snap):
             continue  # this revision is a machine WRK stamp, keep looking back
-        return snap, f"recovered from revision edited {node.get('editedAt')}"
-    # No human snapshot. If the full history was fetched and the creation
-    # snapshot (oldest) is null or blank and was not redacted (GitHub sets
-    # deletedAt on a redacted revision), the issue was created blank: the
-    # true original is "".
-    total = issue.get("userContentEdits", {}).get("totalCount")
-    if total is not None and total > len(nodes):
-        return None, (f"history truncated: {len(nodes)} of {total} "
+        newer = [n.get("editedAt") for n in nodes[:nodes.index(node)]
+                 if n.get("deletedAt") is not None]
+        note = f"recovered from revision edited {node.get('editedAt')}"
+        if newer:
+            note += f"; newer revision(s) redacted: {', '.join(newer)}"
+        return snap, note
+    # No human snapshot. The issue was created blank (true original "") only
+    # if the full history was fetched, the creation snapshot (oldest) is null
+    # or blank, and no revision was redacted (GitHub sets deletedAt on a
+    # redacted revision): a redacted revision may have held human text.
+    if total > len(nodes):
+        return None, (f"history truncated: {len(nodes)} of {int(total)} "
                       "revisions fetched; no pre-WRK human revision in them")
+    if redacted:
+        return None, ("no readable pre-WRK human revision; revision(s) "
+                      f"redacted: {', '.join(redacted)}")
     creation = nodes[-1]
-    if total is not None and "deletedAt" in creation \
-            and creation["deletedAt"] is None \
+    if all("deletedAt" in n for n in nodes) \
             and not (creation.get("diff") or "").strip():
         return "", ("original body was blank "
                     f"(created {creation.get('editedAt')})")
@@ -131,8 +176,14 @@ def main(argv=None) -> int:
             print(f"#{n}: ERROR {e}", file=sys.stderr)
             continue
 
-        original, note = pick_original(issue)
         title = (issue.get("title") or "").strip()
+        try:
+            original, note = pick_original(issue)
+        except (TypeError, ValueError) as e:
+            summary.append({"issue": n, "title": title, "recovered": False,
+                            "note": f"refused input: {e}"})
+            print(f"#{n}: REFUSED ({e})", file=sys.stderr)
+            continue
         live_clobbered = looks_like_wrk_template(issue.get("body"))
 
         if original is not None and original.strip():
@@ -151,9 +202,11 @@ def main(argv=None) -> int:
                             "live_clobbered": live_clobbered})
             # Clearing a body deletes the stamped text, so the command is
             # left commented out for the human to uncomment deliberately.
+            action = ("uncomment to clear the WRK stamp" if live_clobbered
+                      else "live body is not a WRK stamp; leave it")
             restore_cmds.append(
                 f'# gh issue edit {n} --repo {args.repo} --body ""  '
-                f'# {title}: {note}; uncomment to clear the WRK stamp')
+                f'# {title}: {note}; {action}')
             print(f"#{n}: {note}; restore command left commented out")
         else:
             summary.append({"issue": n, "title": title, "recovered": False,

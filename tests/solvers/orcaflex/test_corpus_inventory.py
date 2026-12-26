@@ -426,3 +426,78 @@ def test_failed_traversal_leaves_previous_artifacts_unchanged(tmp_path, monkeypa
         with pytest.raises(PermissionError):
             main([str(root), "--output", str(out)])
     assert {path.name: path.read_bytes() for path in out.iterdir()} == before
+
+
+# Explicit core tags whose text the tag's constructor cannot build. PyYAML
+# raises IndexError, KeyError or AttributeError for these, not ValueError.
+UNBUILDABLE_TAGGED_KEYS = [
+    "!!int '': x\n",  # IndexError: empty digits
+    "!!int '-': x\n",  # IndexError: a sign with no digits
+    "!!int '+': x\n",  # IndexError
+    "!!int '_': x\n",  # IndexError: underscores are stripped, nothing is left
+    "!!float '': x\n",  # IndexError
+    "!!bool '': x\n",  # KeyError: not in the bool table
+    "!!bool maybe: x\n",  # KeyError
+    "!!timestamp 10:30: x\n",  # AttributeError: the timestamp regex does not match
+    "!!timestamp '': x\n",  # AttributeError
+    "!!timestamp '2026-12-24 25:00': x\n",  # AttributeError: no seconds field
+]
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        ("1", "0x1"),  # both resolve to int 1 under the YAML 1.1 safe resolver
+        ("1", "1.0"),  # int 1 and float 1.0 are one Python mapping key
+        ("true", "yes"),  # both resolve to bool True
+        ("0x8", "010"),  # YAML 1.1 hex and octal; both resolve to int 8
+        (".nan", ".NaN"),  # PyYAML returns one shared NaN; safe_load keeps one
+        ("'1'", "1"),  # raw text matches; still refused as before
+    ],
+)
+def test_equal_resolved_keys_are_duplicates(tmp_path, keys):
+    """Issue 2090: a loader keeps one of two keys with equal resolved values."""
+    first, second = keys
+    row = inspect_text(tmp_path, f"Lines: [{{Name: a}}]\n{first}: x\n{second}: y\n")
+    assert row["status"] == "NOT_EVALUATED"
+    assert "duplicate_key" in row["issues"]
+    assert row["object_counts"] is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "0o10: x\n8: y\n",  # 0o10 is a string under YAML 1.1; 8 is an int
+        "2026-12-24: x\n2026-12-25: y\n",
+        "~: x\n'': y\n",  # None and the empty string
+        "2026-02-30: x\n2026-02-31: y\n",  # unbuildable dates: raw text only
+    ]
+    + UNBUILDABLE_TAGGED_KEYS,
+)
+def test_distinct_resolved_keys_are_not_duplicates(tmp_path, text):
+    """Keys a safe loader keeps apart stay apart."""
+    row = inspect_text(tmp_path, "Lines: [{Name: a}]\n" + text)
+    assert "duplicate_key" not in row["issues"]
+    assert row["object_counts"] == {"Lines": 1}
+
+
+@pytest.mark.parametrize("text", UNBUILDABLE_TAGGED_KEYS)
+def test_unbuildable_tagged_key_with_equal_raw_text_is_duplicate(tmp_path, text):
+    """The raw-text fallback still catches a repeat of the same key text."""
+    row = inspect_text(tmp_path, "Lines: [{Name: a}]\n" + text + text)
+    assert "duplicate_key" in row["issues"]
+    assert row["object_counts"] is None
+
+
+def test_unbuildable_tagged_key_does_not_stop_the_run(tmp_path):
+    """One bad key in a tree still yields both artifacts and every row."""
+    root = tmp_path / "corp"
+    root.mkdir()
+    (root / "good.yml").write_text("Lines: [{Name: a}]\n", encoding="utf-8")
+    (root / "bad.yml").write_text("Lines: [{Name: a}]\n!!int '': x\n", encoding="utf-8")
+    out = tmp_path / "out"
+    assert main([str(root), "--output", str(out)]) == 0
+    rows = [json.loads(line) for line in (out / "inventory.jsonl").read_text().splitlines()]
+    assert [row["path"] for row in rows] == ["bad.yml", "good.yml"]
+    assert [row["object_counts"] for row in rows] == [{"Lines": 1}, {"Lines": 1}]
+    assert json.loads((out / "manifest.json").read_text())["files"] == 2

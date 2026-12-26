@@ -1,0 +1,60 @@
+# Row citation contract: schema.json#/$defs/citation defines every required field.
+# Values are numbers read from the public Orcina A02, A03, A04 and C03 example models as
+# held in this repository (docs/domains/orcaflex/examples/modular/). The models use
+# the OrcaFlex SI unit system (m, te, kN); this catalogue converts te/m by 1000 to
+# kg/m, kN by 1000 to N and kN m^2 by 1000 to N m^2.
+# tests/subsea/umbilicals/test_umbilical_catalogue_7296.py re-reads each model file
+# and checks every value. They are example model inputs (equivalent line
+# properties), not manufacturer product data.
+# Not established in this catalogue (#7296): umbilical cross-section build-up (steel
+# tubes, hoses, electrical and fibre elements), allowable tension and stress,
+# bend stiffener geometry, buoyancy module size and spacing (the buoyancy sections
+# are smeared equivalent line types), a minimum bend radius for the A03 umbilical, and the
+# breaking load of the A02 arch tethers and bridles.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  orcina-a03:
+    title: "OrcaFlex example A03, Jumper to high tower"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/?key=a"
+    catalogue_number: "A03"
+    revision: "Model file written by OrcaFlex 11.6b; converted to modular YAML on 2026-01-18"
+    date: "2026-01-18"
+    page: "docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower/includes/01_general.yml (UnitsSystem), 03_environment.yml (Density, water depth), 05_line_types.yml (Umbilicals), 07_lines.yml (Control N)"
+    table: null
+    source_class: "manufacturer_catalogue"
+    reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."
+  orcina-a04:
+    title: "OrcaFlex example A04, Disconnecting turret system"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/?key=a"
+    catalogue_number: "A04"
+    revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
+    date: "2026-01-18"
+    page: "docs/domains/orcaflex/examples/modular/A04/A04 Disconnecting turret system/includes/01_general.yml (UnitsSystem), 03_environment.yml (Density, water depth), 05_line_types.yml (Umbilical, Umb+Buoys), 07_lines.yml (Umb)"
+    table: null
+    source_class: "manufacturer_catalogue"
+    reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."
+  orcina-c03:
+    title: "OrcaFlex example C03, Turret moored FPSO"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/?key=c"
+    catalogue_number: "C03"
+    revision: "Model file written by OrcaFlex 11.6b; converted to modular YAML on 2026-01-18"
+    date: "2026-01-18"
+    page: "docs/domains/orcaflex/examples/modular/C03/C03 Turret moored FPSO/includes/01_general.yml (UnitsSystem), 03_environment.yml (Density, water depth), 05_line_types.yml (Umbilical, Umb+Buoys), 07_lines.yml (Umb 1)"
+    table: null
+    source_class: "manufacturer_catalogue"
+    reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."
+  orcina-a02:
+    title: "OrcaFlex examples A02, Steep S and Pliant S (flexible risers and an umbilical on a mid-water arch)"
+    publisher: "Orcina Ltd"
+    url: "https://www.orcina.com/resources/examples/?key=a"
+    catalogue_number: "A02"
+    revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
+    date: "2026-01-18"
+    page: "docs/domains/orcaflex/examples/modular/A02/A02 Steep S/includes/01_general.yml (UnitsSystem), 03_environment.yml (Density, water depth), 05_line_types.yml (Umb, 2\" chain), 06_vessels.yml (FPSO initial position and orientation), 07_lines.yml (Umb upper, Umb lower: sections and end connections; Tether E, Tether W, Bridle NE, SE, NW, SW), 08_buoys.yml (Arch); docs/domains/orcaflex/examples/modular/A02/A02 Pliant S/includes/03_environment.yml (Density, water depth), 05_line_types.yml (Umb, equal to the Steep S Umb; 2\" chain), 06_vessels.yml (FPSO initial position and orientation), 07_lines.yml (Umb upper, Umb lower: sections and end connections; Tether East, Tether West, Bridle NE, SE, NW, SW), 08_buoys.yml (Arch), 11_links.yml (Umb tether)"
+    table: null
+    source_class: "manufacturer_catalogue"
+    reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."

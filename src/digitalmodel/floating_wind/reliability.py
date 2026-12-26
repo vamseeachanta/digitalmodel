@@ -33,7 +33,9 @@ References
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
 
 from .economics import LCOEResult, ProjectEconomics, compute_lcoe
 
@@ -69,6 +71,19 @@ class ReliabilityScenario(BaseModel):
         lt=1.0,
         description="Energy fraction lost to failure downtime at base reliability",
     )
+
+    @field_validator(
+        "failure_rate_reduction",
+        "failure_related_opex_fraction",
+        "base_availability_loss",
+        mode="before",
+    )
+    @classmethod
+    def _refuse_bool(cls, value: Any, info: Any) -> Any:
+        """#7105 F7: True was read as 1.0, a 100 % failure-rate reduction."""
+        if isinstance(value, bool):
+            raise ValueError(f"{info.field_name} must be a number, not a boolean")
+        return value
 
     @property
     def opex_multiplier(self) -> float:

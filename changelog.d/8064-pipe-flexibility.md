@@ -1,0 +1,1 @@
+- Pipe flexibility and wall-thickness screen (`pipe_flexibility_screen`): ASME B31.3 required wall and MAWP, allowable displacement stress range, free thermal growth and guided-cantilever leg length, stress range and anchor force per leg, with the 319.4.1 exemption criterion evaluated only from a caller-supplied constant.

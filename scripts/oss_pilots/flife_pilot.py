@@ -10,7 +10,7 @@ the test environment only:
 
     uv run --no-project --python 3.12 --no-sources \
         --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' \
-        --with-editable '.[test]' --with FLife==3.0.1 \
+        --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with FLife==3.0.1 \
         python scripts/oss_pilots/flife_pilot.py
 
 Conventions compared:
