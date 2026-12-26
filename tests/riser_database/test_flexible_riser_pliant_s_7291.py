@@ -104,12 +104,12 @@ def test_spot_values(rows):
     assert west["lower_line"]["end_a"]["position_on_buoy_m"] == pytest.approx([0.0, 2.0, 0.178])
 
 
-def test_cases_carry_the_tether_and_the_bridge_refuses(rows):
+def test_cases_carry_the_tether_to_the_bridge(rows):
     row = rows[EAST]
     waves = [{"name": "source", "height_m": 7.0, "period_s": 8.0}]
     cases = expand_cases([row], waves=waves, vessel_offsets_m=[0.0])
     assert cases[0]["geometry"]["configuration"] == "pliant_s"
     assert cases[0]["geometry"]["lower_line"]["tether"]["link"] == '10" tether East'
     assert cases[0]["geometry"]["lower_line"]["total_length_m"] == 104.0
-    with pytest.raises(ValueError, match="not established"):
-        to_modular_spec(cases[0])
+    spec = to_modular_spec(cases[0])
+    assert [link["name"] for link in spec["riser"]["links"]] == ['10" tether East']

@@ -131,19 +131,34 @@ def _column_integrals(z1: float, d1: float, z2: float, d2: float) -> tuple[float
     return moment(0), moment(3)
 
 
-def member_quadratic_damping(data: dict, water_density_te_m3: float) -> list[float]:
+def member_quadratic_damping(
+    data: dict,
+    water_density_te_m3: float,
+    *,
+    axial_drag: str = "refuse",
+    marine_growth_depths: int | None = None,
+) -> list[float]:
     """Diagonal quadratic damping (kN/(m/s)^2, kN.m/(rad/s)^2) from the HydroDyn members.
 
     Strip-theory drag ``0.5 rho Cd D |v| v`` per unit length on each submerged
     vertical member, with the hull moving in calm water about its origin at
     still water level: surge and sway ``0.5 rho Cd int D dz``, roll and pitch
     ``0.5 rho Cd int D |z|^3 dz``. Heave and yaw are 0. Refuses inclined or
-    off-axis members, non-zero axial drag and marine-growth drag, which this
-    form does not carry.
+    off-axis members, and by default non-zero axial drag and marine-growth drag,
+    which this form does not carry.
+
+    ``axial_drag="omit"`` accepts a non-zero ``SimplAxCd`` and leaves it out
+    (heave stays 0); the caller states that departure. ``marine_growth_depths=0``
+    states that the source HydroDyn file lists no marine-growth depths
+    (``NMGDepths 0``), so the ``SimplCdMG`` coefficient is unused.
     """
+    if axial_drag not in ("refuse", "omit"):
+        raise ValueError(f"axial_drag must be 'refuse' or 'omit', got {axial_drag!r}")
     hydro = data["hydrodynamics"]
     coeff = hydro["member_simple_coefficients"]["value"]
-    if coeff["SimplAxCd"] != 0.0 or coeff["SimplCdMG"] != 0.0:
+    axial = coeff["SimplAxCd"] != 0.0 and axial_drag == "refuse"
+    growth = coeff["SimplCdMG"] != 0.0 and marine_growth_depths != 0
+    if axial or growth:
         raise ValueError("axial or marine-growth member drag is not handled")
     joints = {row[0]: row[1:4] for row in hydro["member_joints"]["value"]}
     props = {row[0]: row[1] for row in hydro["member_property_sets"]["value"]}
