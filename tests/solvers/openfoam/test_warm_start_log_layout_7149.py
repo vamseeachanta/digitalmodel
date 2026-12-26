@@ -31,6 +31,25 @@ def test_recognised_log_passes(tmp_path):
     assert _check(case).verdict == "OK"
 
 
+@pytest.mark.parametrize("version", ["2406", "2412", "2606"])
+def test_matching_layout_is_independent_of_version(tmp_path, version):
+    header = f"| Version: {version} |\nBuild  : OPENFOAM={version} version={version}\nExec   : interFoam\n"
+    assert _check(_case(tmp_path, header + ALPHA.format(0.5) * 2)).verdict == "OK"
+
+
+def test_completed_v2312_run_allows_local_overshoot(tmp_path):
+    path = (Path(__file__).resolve().parents[3] / "docs/reports/issue-1959-solver-start"
+            / "log.interFoam.fixed")
+    # Max(alpha.water) reaches 1.00155 without a bounding warning.
+    # The volume fraction changes by (0.50012 - 0.5) / 0.5 = 0.024%.
+    assert _check(_case(tmp_path, path.read_text())).verdict == "OK"
+
+
+def test_local_extrema_are_not_bounding_warnings(tmp_path):
+    line = ALPHA.format(0.5).replace("= 0  Max", "= -0.002  Max").replace("= 1\n", "= 1.002\n")
+    assert _check(_case(tmp_path, line * 2)).verdict == "OK"
+
+
 def test_v2312_excerpt_endpoint_drift(tmp_path):
     excerpt = (Path(__file__).resolve().parents[3] / "docs/reports/issue-1528-outlet-vent"
                / "log.interFoam.baseline_full_height_outlet.excerpt")
@@ -46,11 +65,13 @@ def test_v2312_excerpt_endpoint_drift(tmp_path):
     (ALPHA.format(0.5).replace("= 0  Max", "= bad  Max"), "log_unrecognised"),
     (ALPHA.format(0.5).replace("= 1\n", "= nan\n"), "alpha_not_finite"),
     (ALPHA.format(-1), "bounding"),
+    (ALPHA.format(-0.0001).replace("= 0  Max", "= -0.0002  Max"), "bounding"),
+    (ALPHA.format(1.0001).replace("= 1\n", "= 1.0002\n"), "bounding"),
     (ALPHA.format("1e300"), "bounding"),
-    (ALPHA.format(0.5).replace("= 1\n", "= 1.002\n"), "bounding"),
+    ("bounding alpha.water, min: 0 max: 0.1 average: 0.5\n", "log_unrecognised"),
+    ("bounding alpha.water, min: -0.0011 max: 1 average: 0.5\n", "bounding"),
     ("bounding alpha.water, min: -0.0001 max: 1.002 average: 0.5\n", "bounding"),
     ("bounding alpha.water, min: bad max: 1\n", "log_unrecognised"),
-    ("Build  : OPENFOAM=2406\n", "log_unrecognised"),
     ("Exec   : otherFoam\n", "log_unrecognised"),
 ])
 def test_unknown_or_invalid_alpha_data_cannot_pass(tmp_path, line, reason):
@@ -68,6 +89,29 @@ def test_old_log_cannot_supply_missing_current_evidence(tmp_path):
     case = _case(tmp_path, "Time = 0.01\n")
     (case / "log.interFoam.old").write_text(ALPHA.format(0.5) * 2)
     assert _check(case).reason == "log_unrecognised"
+
+
+def test_rotated_fatal_error_does_not_abort_current_run(tmp_path):
+    case = _case(tmp_path, ALPHA.format(0.5) * 2)
+    (case / "log.interFoam.old").write_text("FOAM FATAL ERROR")
+    assert _check(case).verdict == "OK"
+    (case / "log.interFoam").write_text("FOAM FATAL ERROR")
+    assert _check(case).reason == "fatal"
+
+
+def test_rotated_log_alone_cannot_establish_current_drift(tmp_path):
+    case = _case(tmp_path, None)
+    (case / "log.interFoam.old").write_text(ALPHA.format(0.5) * 2)
+    assert _check(case).reason == "log_unrecognised"
+
+
+@pytest.mark.parametrize(("first", "last", "reason"), [
+    ("0", "0", "log_unrecognised"),  # relative drift is undefined
+    ("1e-16", "2e-16", "mass_drift"),  # 100% drift
+])
+def test_relative_drift_needs_the_actual_initial_volume(tmp_path, first, last, reason):
+    case = _case(tmp_path, ALPHA.format(first) + ALPHA.format(last))
+    assert _check(case).reason == reason
 
 
 def test_single_sample_cannot_establish_endpoint_drift(tmp_path):
@@ -179,6 +223,14 @@ def test_numpy_integer_limits_are_accepted(tmp_path):
     case = _case(tmp_path, ALPHA.format(0.5) * 2)
     result = _check(case, n_cold=np.int32(5000), n_abort=np.int64(0), checkpoint=np.int32(400))
     assert result.verdict == "OK"
+
+
+@pytest.mark.parametrize("baseline", [-1e-16, 0.0])
+def test_small_viscous_reference_does_not_hide_excess_error(tmp_path, baseline):
+    _write_checkpoint_history(tmp_path, [0.0] * 800, viscous=-2e-16)
+    reference = {**REFERENCE, "settled_viscous": baseline}
+    result = evaluate_checkpoint(tmp_path, reference, n_cold=5000, n_abort=1600)
+    assert result.reason == "viscous_off"
 
 
 @pytest.mark.parametrize(("viscous", "reason"), [(-72.1, None), (-67.9, None), (-72.2, "viscous_off")])

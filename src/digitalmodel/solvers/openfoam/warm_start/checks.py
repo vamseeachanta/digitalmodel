@@ -26,8 +26,9 @@ ALPHA_LINE = re.compile(
     r"Phase-1 volume fraction = (\S+)  Min\(alpha\.water\) = (\S+)  Max\(alpha\.water\) = (\S+)")
 BOUND_LINE = re.compile(
     r"bounding alpha\.water, min: (\S+) max: (\S+)(?: average: (\S+))?")
-LOG_LAYOUT = ("R3/R4 not established: need two interFoam lines 'Phase-1 volume "
-              "fraction = <v>  Min(alpha.water) = <v>  Max(alpha.water) = <v>' "
+LOG_LAYOUT = ("R3/R4 not established: need a positive initial fraction and two "
+              "interFoam lines 'Phase-1 volume fraction = <v>  Min(alpha.water) = <v>  "
+              "Max(alpha.water) = <v>' "
               "(observed in OpenFOAM v2312)")
 
 
@@ -48,16 +49,12 @@ def force_file(case: Path) -> Path:
 
 
 def _alpha_history(log_text: str) -> tuple[list[float], str | None]:
-    """Read one interFoam history, refusing conflicting headers or malformed rows."""
+    """Identify interFoam by its alpha rows and optional Exec header across releases."""
     volumes = []
     for raw in log_text.splitlines():
         line = raw.strip()
         if re.match(r"Exec\s*:", line) and not re.match(r"Exec\s*:\s*interFoam(?:\s|$)", line):
             return [], "log_unrecognised"
-        if line.startswith(("Build", "|", "Version")):
-            versions = re.findall(r"(?:OPENFOAM=|Version:\s*|version=)(\S+)", line)
-            if any(version != "2312" for version in versions):
-                return [], "log_unrecognised"
         if line.startswith(ALPHA_PREFIX):
             match = ALPHA_LINE.fullmatch(line)
         elif line.startswith("bounding alpha.water"):
@@ -72,16 +69,24 @@ def _alpha_history(log_text: str) -> tuple[list[float], str | None]:
             return [], "log_unrecognised"
         if not all(math.isfinite(v) for v in values):
             return [], "alpha_not_finite"
-        if any(v < -.001 or v > 1.001 for v in values):
-            return [], "bounding"
         if match.re is ALPHA_LINE:
+            # The weighted mean is a volume fraction. Local extrema can overshoot
+            # without a bounding warning (issue-1959-solver-start/log.interFoam.fixed).
             volume, low, high = values
+            if not 0 <= volume <= 1:
+                return [], "bounding"
             if not low <= volume <= high:
                 return [], "log_unrecognised"
             volumes.append(volume)
-        elif values[0] > values[1]:
-            return [], "log_unrecognised"
-    return volumes, None if len(volumes) >= 2 else "log_unrecognised"
+        else:
+            low, high, *average = values
+            if low < -.001 or high > 1.001:
+                return [], "bounding"
+            if low > high or (average and not low <= average[0] <= high):
+                return [], "log_unrecognised"
+    if len(volumes) < 2 or volumes[0] == 0:
+        return [], "log_unrecognised"
+    return volumes, None
 
 
 def power_gate(total: np.ndarray, pressure: np.ndarray, window=400) -> bool:
@@ -146,7 +151,8 @@ def evaluate_checkpoint(case: Path, reference: dict, *, n_cold: int,
     details.append(f"R1 pressure excursion={excursion:g}, limit={.5*amplitude:g}")
     if current >= checkpoint and excursion >= .5 * amplitude:
         return CheckResult("ABORT", "pressure_excursion", current, tuple(details))
-    logs = {p.name: p.read_text(errors="replace") for p in case.glob("log*") if p.is_file()}
+    logs = {p.name: p.read_text(errors="replace") for p in case.glob("log*")
+            if p.is_file() and not re.search(r"\.(?:old|bak|[0-9]+)$", p.name)}
     if any("FOAM FATAL" in text for text in logs.values()):
         return CheckResult("ABORT", "fatal", current, tuple(details))
     # Never splice endpoints from different runs or fill a missing current row
@@ -162,11 +168,12 @@ def evaluate_checkpoint(case: Path, reference: dict, *, n_cold: int,
         return CheckResult("CONTINUE", None, current, tuple(details))
     if failure:
         return CheckResult("ABORT", failure, current, tuple(details))
-    drift = abs(volumes[-1] - volumes[0]) / max(abs(volumes[0]), 1e-12)
+    drift = abs(volumes[-1] - volumes[0]) / volumes[0]
     if not within_limit(drift, .005):
         return CheckResult("ABORT", "mass_drift", current, tuple(details))
     if current >= checkpoint:
-        error = abs(viscous[-100:].mean()-visc_ref)/max(abs(visc_ref), 1e-12)
+        difference = abs(float(viscous[-100:].mean()) - visc_ref)
+        error = difference / abs(visc_ref) if visc_ref else (math.inf if difference else 0.0)
         details.append(f"R2 viscous error={error:.4%}")
         if not within_limit(error, .03):
             return CheckResult("ABORT", "viscous_off", current, tuple(details))
