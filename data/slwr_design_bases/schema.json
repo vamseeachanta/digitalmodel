@@ -35,7 +35,18 @@
     "poisson_ratio": "dimensionless",
     "added_mass_normal": "dimensionless, as printed",
     "current_speed_range_m_s": "m/s, [low, high] studied",
-    "current_direction_range_deg": "deg, [low, high] studied"
+    "current_direction_range_deg": "deg, [low, high] studied",
+    "wall_thickness_m": "m, as printed",
+    "hang_off_stiffness_kn_m_per_deg": "kN.m/deg, linear rotational stiffness at hang-off, as printed",
+    "contents_density_kg_m3": "kg/m3, as printed",
+    "buoyancy_material_density_kg_m3": "kg/m3, as printed",
+    "internal_design_pressure_printed": "the printed text, kept verbatim",
+    "internal_design_pressure_mpa": "MPa, converted from the printed value at 1 psi = 6894.757293168 Pa",
+    "sag_bend_elevation_m": "m above the seabed, as printed",
+    "arch_height_m": "m, hog minus sag elevation, as printed",
+    "apparent_mass_ratio": "dimensionless, submerged weight of buoyant section over bare pipe, as printed",
+    "buoyant_section_length_m": "m, as printed",
+    "smeared_buoyancy_thickness_m": "m, as printed"
    }
   },
   "records": {
@@ -129,26 +140,75 @@
        "$ref": "#/$defs/positive"
       },
       "od_m": {
-       "$ref": "#/$defs/positive"
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "id_m": {
-       "$ref": "#/$defs/positive"
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "mass_te_per_m": {
-       "$ref": "#/$defs/positive"
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "smys_mpa": {
-       "$ref": "#/$defs/positive"
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "allowable_tension_kn": {
-       "$ref": "#/$defs/positive"
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "minimum_bend_radius_m": {
-       "$ref": "#/$defs/positive"
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "bending_stiffness_printed": {
-       "type": "string",
-       "minLength": 1
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1
+        },
+        {
+         "type": "null"
+        }
+       ]
       },
       "bending_stiffness_kn_m2": {
        "anyOf": [
@@ -159,6 +219,13 @@
          "type": "null"
         }
        ]
+      },
+      "wall_thickness_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "grade_printed": {
+       "type": "string",
+       "minLength": 1
       }
      }
     },
@@ -207,57 +274,78 @@
      ]
     },
     "flex_joint": {
-     "type": "object",
-     "additionalProperties": false,
-     "required": [
-      "diameter_m",
-      "mass_te_per_m",
-      "bending_stiffness_kn_m2",
-      "axial_stiffness_kn_per_m",
-      "poisson_ratio",
-      "added_mass_normal"
-     ],
-     "properties": {
-      "diameter_m": {
-       "$ref": "#/$defs/positive"
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "diameter_m",
+        "mass_te_per_m",
+        "bending_stiffness_kn_m2",
+        "axial_stiffness_kn_per_m",
+        "poisson_ratio",
+        "added_mass_normal"
+       ],
+       "properties": {
+        "diameter_m": {
+         "$ref": "#/$defs/positive"
+        },
+        "mass_te_per_m": {
+         "$ref": "#/$defs/positive"
+        },
+        "bending_stiffness_kn_m2": {
+         "$ref": "#/$defs/positive"
+        },
+        "axial_stiffness_kn_per_m": {
+         "$ref": "#/$defs/positive"
+        },
+        "poisson_ratio": {
+         "type": "number",
+         "exclusiveMinimum": 0,
+         "exclusiveMaximum": 0.5
+        },
+        "added_mass_normal": {
+         "type": "number",
+         "minimum": 0
+        }
+       }
       },
-      "mass_te_per_m": {
-       "$ref": "#/$defs/positive"
-      },
-      "bending_stiffness_kn_m2": {
-       "$ref": "#/$defs/positive"
-      },
-      "axial_stiffness_kn_per_m": {
-       "$ref": "#/$defs/positive"
-      },
-      "poisson_ratio": {
-       "type": "number",
-       "exclusiveMinimum": 0,
-       "exclusiveMaximum": 0.5
-      },
-      "added_mass_normal": {
-       "type": "number",
-       "minimum": 0
+      {
+       "type": "null"
       }
-     }
+     ]
     },
     "current_speed_range_m_s": {
-     "type": "array",
-     "minItems": 2,
-     "maxItems": 2,
-     "items": {
-      "type": "number",
-      "minimum": 0
-     }
+     "anyOf": [
+      {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
     },
     "current_direction_range_deg": {
-     "type": "array",
-     "minItems": 2,
-     "maxItems": 2,
-     "items": {
-      "type": "number",
-      "minimum": 0
-     }
+     "anyOf": [
+      {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
     },
     "gaps": {
      "type": "array",
@@ -265,6 +353,84 @@
      "items": {
       "type": "string",
       "minLength": 1
+     }
+    },
+    "hang_off_stiffness_kn_m_per_deg": {
+     "$ref": "#/$defs/positive"
+    },
+    "contents_density_kg_m3": {
+     "$ref": "#/$defs/positive"
+    },
+    "buoyancy_material_density_kg_m3": {
+     "$ref": "#/$defs/positive"
+    },
+    "internal_design_pressure_mpa": {
+     "$ref": "#/$defs/positive"
+    },
+    "internal_design_pressure_printed": {
+     "type": "string",
+     "minLength": 1
+    },
+    "lazy_wave": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "sag_bend_elevation_m",
+      "arch_height_m",
+      "apparent_mass_ratio",
+      "buoyant_section_length_m",
+      "smeared_buoyancy_thickness_m"
+     ],
+     "properties": {
+      "sag_bend_elevation_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "arch_height_m": {
+       "type": "number",
+       "minimum": 0
+      },
+      "apparent_mass_ratio": {
+       "type": "number"
+      },
+      "buoyant_section_length_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "smeared_buoyancy_thickness_m": {
+       "$ref": "#/$defs/positive"
+      }
+     }
+    },
+    "design_space": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "sag_bend_elevation_m",
+      "arch_height_m",
+      "apparent_mass_ratio"
+     ],
+     "properties": {
+      "sag_bend_elevation_m": {
+       "type": "array",
+       "minItems": 2,
+       "items": {
+        "$ref": "#/$defs/positive"
+       }
+      },
+      "arch_height_m": {
+       "type": "array",
+       "minItems": 2,
+       "items": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "apparent_mass_ratio": {
+       "type": "array",
+       "minItems": 2,
+       "items": {
+        "type": "number"
+       }
+      }
      }
     }
    }

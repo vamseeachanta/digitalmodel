@@ -1,0 +1,114 @@
+"""FPSO-hosted SLWR rows at 1500 m (#7290).
+
+Source: Ogbeifun, Oterkus, Race, Naik, Moorthy, Bhowmik and Ingram, "A tabular
+optimisation technique for steel lazy wave riser", IOP Conf. Ser.: Mater. Sci.
+Eng. 1052 (2021) 012022, doi:10.1088/1757-899X/1052/1/012022, CC BY 3.0 (page 1),
+read on 26 Dec 2026 from the Strathprints copy (eprint 79380). Section 3.1
+(page 7) names the 12 in X70 pipe and the FPSO host; Table 4 and Table 5 are
+on page 8; Table 10 on page 12; Table 11 on page 15. Expected values are typed
+from those tables, never from the data file.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    load_slwr_design_bases,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data" / "slwr_design_bases"
+IDS = ("ogbeifun-2021-fpso-1500m-92a", "ogbeifun-2021-fpso-1500m-92b",
+       "ogbeifun-2021-fpso-1500m-107a", "ogbeifun-2021-fpso-1500m-107b")
+# Table 10 inputs and Table 11 geometry: (ysag m, AMR, dh m, s_b m, S_T m, t_b m)
+TABLE_10_11 = {
+    IDS[0]: (430.0, -1.5, 280.0, 665.87, 2986.01, 0.34),
+    IDS[1]: (430.0, -1.5, 240.0, 627.47, 2890.03, 0.34),
+    IDS[2]: (490.0, -1.75, 320.0, 640.42, 3008.41, 0.36),
+    IDS[3]: (490.0, -1.75, 280.0, 607.04, 2916.61, 0.36),
+}
+
+
+def rows():
+    return {r["id"]: r for r in load_slwr_design_bases(DATA) if r["id"].startswith("ogbeifun")}
+
+
+def test_four_optimum_family_rows_hold_table_4():
+    got = rows()
+    assert set(got) == set(IDS)
+    for row in got.values():
+        assert row["citation"]["catalogue_number"].startswith("doi:10.1088/1757-899X/1052/1/012022")
+        assert (row["host_type"], row["configuration"]) == ("fpso", "slwr")
+        assert row["water_depth_m"] == 1500.0
+        assert row["hang_off_angle_from_vertical_deg"] == 12.0  # (90 - theta) = 12 deg
+        pipe = row["pipe"]
+        assert pipe["nominal_size_in"] == 12.0
+        assert pipe["wall_thickness_m"] == 0.0275  # 27.5 mm
+        assert pipe["grade_printed"] == "X70"
+        for key in ("od_m", "id_m", "mass_te_per_m", "smys_mpa", "allowable_tension_kn",
+                    "minimum_bend_radius_m", "bending_stiffness_printed",
+                    "bending_stiffness_kn_m2"):
+            assert pipe[key] is None, key
+        assert row["hang_off_stiffness_kn_m_per_deg"] == 12.0
+        assert row["contents_density_kg_m3"] == 600.0
+        assert row["buoyancy_material_density_kg_m3"] == 500.0
+        assert row["internal_design_pressure_printed"] == "10ksi"
+        # 10 ksi times 6.894757293168 MPa/ksi (exact psi definition)
+        assert row["internal_design_pressure_mpa"] == pytest.approx(68.94757293168, rel=1e-12)
+        assert row["flex_joint"] is None and row["buoys"] is None
+        assert row["current_speed_range_m_s"] is None  # section 3.2: current excluded
+
+
+def test_lazy_wave_geometry_matches_tables_10_and_11():
+    for row_id, (ysag, amr, dh, sb, st, tb) in TABLE_10_11.items():
+        row = rows()[row_id]
+        wave = row["lazy_wave"]
+        assert (wave["sag_bend_elevation_m"], wave["apparent_mass_ratio"],
+                wave["arch_height_m"]) == (ysag, amr, dh)
+        assert wave["buoyant_section_length_m"] == sb
+        assert wave["smeared_buoyancy_thickness_m"] == tb
+        assert row["line_length_m"] == st
+
+
+def test_design_space_is_table_5():
+    space = rows()[IDS[0]]["design_space"]
+    assert space["sag_bend_elevation_m"] == [10.0 + 60.0 * i for i in range(14)]
+    assert space["arch_height_m"] == [40.0 * i for i in range(14)]
+    assert space["apparent_mass_ratio"] == [
+        -0.10, -0.25, -0.50, -0.75, -1.00, -1.25, -1.50,
+        -1.75, -2.00, -2.25, -2.50, -2.75, -3.00, -3.25]
+    for row in rows().values():
+        assert row["design_space"] == space
+
+
+def test_gaps_name_what_the_paper_does_not_print():
+    for row in rows().values():
+        text = " ".join(row["gaps"])
+        for phrase in ("outer diameter", "SMYS", "MN", "touchdown soil", "current"):
+            assert phrase in text, phrase
+
+
+def _copy(tmp_path, mutate):
+    target = tmp_path / "slwr_design_bases"
+    shutil.copytree(DATA, target)
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    by_id = {r["id"]: r for r in data["records"]}
+    mutate(by_id)
+    (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    return target
+
+
+@pytest.mark.parametrize("mutate, message", [
+    (lambda r: r[IDS[0]]["lazy_wave"].update(sag_bend_elevation_m=1400.0), "water depth"),
+    (lambda r: r[IDS[0]]["lazy_wave"].update(apparent_mass_ratio=0.5), "apparent mass ratio"),
+    (lambda r: r[IDS[0]]["design_space"].update(arch_height_m=[0.0, 40.0, 20.0]), "monotonic"),
+    (lambda r: r[IDS[0]]["pipe"].update(wall_thickness_m=-0.1), "validation failed"),
+])
+def test_refuses_inconsistent_rows(tmp_path, mutate, message):
+    with pytest.raises(CatalogueValidationError, match=message):
+        load_slwr_design_bases(_copy(tmp_path, mutate))
