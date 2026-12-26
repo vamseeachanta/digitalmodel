@@ -47,8 +47,8 @@ OC3_DESIGN: dict[str, Any] = {
         "5MW_OC3Spar_DLL_WTurb_WavesIrr; the definition report NREL/TP-500-47535 was not "
         "read). Hull mass properties are whole-system values (rigid representation) "
         "aggregated from the ElastoDyn platform, tower, nacelle and rotor inputs; mooring "
-        "line mass is excluded. Radiation matrices are held as in the source; the generator "
-        "emits the upper triangle mirrored (WAMIT importer symmetry policy). Mooring "
+        "line mass is excluded. Finite-period radiation uses assumed symmetry for both A and B "
+        "(22 = 11, 44 = 55, 24 = -15). The generator separately mirrors the upper triangle. Mooring "
         "coefficients are the MAP line dictionary values Ca 0.6 and Cdt 0.05, which a "
         "quasi-static MAP case does not apply; normal drag is not established (MAP Cdn "
         "-1.0) and is written as 0; axial added mass is not given and is written as 0; "
@@ -56,7 +56,8 @@ OC3_DESIGN: dict[str, Any] = {
         "connection is not modelled. HydroDyn AddBLin is written as other linear damping. "
         "Departure: the HydroDyn AddCLin yaw spring, {yaw_spring:.6g} N m/rad, is not "
         "modelled (the hull spec has no added-stiffness field), so yaw stiffness and the "
-        "yaw period are not represented. Wave excitation (Spar.3) is not extracted. "
+        "yaw period are not represented. Spar.3 is extracted at 100 periods and seven "
+        "headings. This builder omits first-order wave loads. "
         "HydroDyn member strip-theory drag (SimplCd on the vertical members below still "
         "water) is written as diagonal other quadratic damping about the hull origin at "
         "still water level: surge and sway 0.5 rho Cd integral of D dz, roll and pitch "
@@ -175,6 +176,11 @@ def member_quadratic_damping(
 
 
 def build_oc3_spec(basis: dict, data: dict, **kwargs) -> dict:
+    mooring = basis["mooring"]
+    count = mooring["line_count"]["value"]
+    for endpoints in ("fairleads", "anchors"):
+        if count != 3 or len(mooring[endpoints]["value"]) != count:
+            raise ValueError(f"OC3 requires three lines and three {endpoints}")
     damping, yaw_spring = _linear_terms(data)
     design = dict(OC3_DESIGN, hull_length=basis["geometry"]["hull_length"]["value"])
     design["source_note"] = design["source_note"].replace(
