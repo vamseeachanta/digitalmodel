@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -496,6 +497,55 @@ class JLay(BaseModel):
         return v
 
 
+_SUPPORT_GEOMETRY_FIELDS = {
+    "Flat": ("flat_length",),
+    "U shaped": ("horizontal_length", "vertical_length"),
+    "V shaped": ("length", "angle"),
+}
+
+
+class SupportTypeGeometry(BaseModel):
+    """Geometry of one OrcaFlex support type (#7300).
+
+    ``Flat`` takes ``flat_length``; ``U shaped`` takes ``horizontal_length`` and
+    ``vertical_length``; ``V shaped`` takes ``length`` and ``angle``. The
+    builder writes these as OrcaFlex ``FlatSupportLength``,
+    ``USupportHorizontalLength``/``USupportVerticalLength`` and
+    ``VSupportLength``/``VSupportAngle``. Normal and shear stiffness are not
+    taken: the generator writes its defaults, because the unit basis of the
+    source stiffness values is not established.
+    """
+
+    name: str = Field(..., min_length=1, description="Support type name")
+    geometry: Literal["Flat", "U shaped", "V shaped"] = Field(
+        ..., description="OrcaFlex support geometry")
+    diameter: float = Field(..., gt=0, allow_inf_nan=False, description="Support diameter (m)")
+    flat_length: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False, description="Flat support length (m)")
+    horizontal_length: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False, description="U support horizontal length (m)")
+    vertical_length: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False, description="U support vertical length (m)")
+    length: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False, description="V support length (m)")
+    angle: float | None = Field(
+        default=None, gt=0, lt=180, allow_inf_nan=False, description="V support angle (deg)")
+
+    @model_validator(mode="after")
+    def _fields_match_the_geometry(self) -> "SupportTypeGeometry":
+        needed = _SUPPORT_GEOMETRY_FIELDS[self.geometry]
+        missing = [f for f in needed if getattr(self, f) is None]
+        if missing:
+            raise ValueError(f"{self.geometry} support {self.name!r} needs "
+                             f"{', '.join(missing)}")
+        extra = [f for fields in _SUPPORT_GEOMETRY_FIELDS.values() for f in fields
+                 if f not in needed and getattr(self, f) is not None]
+        if extra:
+            raise ValueError(f"{self.geometry} support {self.name!r} does not take "
+                             f"{', '.join(extra)}")
+        return self
+
+
 class Equipment(BaseModel):
     """Complete equipment specification for installation operations."""
 
@@ -517,6 +567,21 @@ class Equipment(BaseModel):
     )
     tensioner: Tensioner | None = Field(default=None, description="Tensioner configuration")
     jlay: JLay | None = Field(default=None, description="J-lay tower (#3978)")
+    support_types: list[SupportTypeGeometry] = Field(
+        default_factory=list,
+        description="Support type geometry by name; referenced types not listed get "
+                    "the generator's flat default (#7300)",
+    )
+
+    @field_validator("support_types")
+    @classmethod
+    def _support_type_names_unique(
+        cls, v: list[SupportTypeGeometry]
+    ) -> list[SupportTypeGeometry]:
+        names = [s.name for s in v]
+        if len(names) != len(set(names)):
+            raise ValueError("support_types names must be unique")
+        return v
 
     @model_validator(mode="after")
     def resolve_roller_compat(self) -> "Equipment":
