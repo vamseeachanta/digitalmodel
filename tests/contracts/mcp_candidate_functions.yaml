@@ -166,7 +166,7 @@ functions:
   - path: digitalmodel.process_piping.floater_screen.line_pressure_drop
     issue: 7720
     tool: line_pressure_drop
-    standard: no design code; Darcy-Weisbach with Colebrook-White friction factor, Swamee and Jain (1976) doi:10.1061/JYCEAJ.0004542 as a check; K-factor table and velocity limits by service not established (inputs)
+    standard: no design code; Darcy-Weisbach with Colebrook-White friction factor, Swamee and Jain (1976) doi:10.1061/JYCEAJ.0004542 as a check; numeric K and velocity limit inputs
     parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, minor_loss_k, elevation_change_m, velocity_limit_m_s]
     units:
       flow_m3_h: m3/h
@@ -182,7 +182,7 @@ functions:
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative flow, diameter, length, density or viscosity; negative roughness or K
       server_only: none proposed
-    known_limits: steady incompressible single-phase flow; transitional flow uses the turbulent correlation with a warning; no K-factor table held
+    known_limits: steady incompressible single-phase flow; transitional flow uses the turbulent correlation with a warning; service_line_pressure_drop resolves selected fitting counts and water services
     inputs:
       flow_m3_h: 500.0
       inner_diameter_m: 0.25
@@ -194,6 +194,38 @@ functions:
     output: [velocity_m_s, friction_factor, head_loss_m, pressure_drop_kpa]
     expected: [2.8294212105225838, 0.015015645233222288, 5.390952151633004, 54.1888604407571]
     source: hand; V = Q / (pi D^2 / 4); f by fixed-point iteration of the Colebrook-White equation written independently (100 iterations); h = (f L / D + K) V^2 / (2 g); dp = rho g h; inputs assumed, not a published case
+  - path: digitalmodel.process_piping.floater_screen.service_line_pressure_drop
+    issue: 7720
+    tool: service_line_pressure_drop
+    standard: EPANET 2.2 §3.1 Table 3.3 and ASHRAE Fundamentals 2017 Chapter 22 Table 22
+    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, service, fittings, elevation_change_m]
+    units:
+      flow_m3_h: m3/h
+      inner_diameter_m: m
+      length_m: m
+      roughness_m: m
+      density_kg_m3: kg/m3
+      kinematic_viscosity_m2_s: m2/s
+      service: general_water or pump_suction_water
+      fittings: mapping of fitting to positive integer count
+      elevation_change_m: m
+      output: velocity_m_s m/s, minor_loss_k dimensionless, minor_head_m m
+    limits:
+      refused: invalid line values, unsupported services or fitting names, nonpositive or noninteger counts
+      server_only: none proposed
+    known_limits: Marine applicability assumed. Fire-main and class criteria not established.
+    inputs:
+      flow_m3_h: 169.64600329384882
+      inner_diameter_m: 0.2
+      length_m: 100
+      roughness_m: 4.5e-05
+      density_kg_m3: 1025
+      kinematic_viscosity_m2_s: 1.19e-06
+      service: general_water
+      fittings: {globe_open: 1}
+    output: [velocity_m_s, minor_loss_k, minor_head_m]
+    expected: [1.5, 10, 1.1471807396001694]
+    source: fluids 1.1.0 core.head_from_K example, 10 x 1.5² / (2 x 9.80665) m. Assumed line and valve.
   - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
     issue: 7322
     tool: pipe_static_embedment
@@ -273,7 +305,7 @@ functions:
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a rate or hydrant flow without a basis naming standard, edition and clause; a pump check without the ring main and remote pressure
       server_only: none proposed
-    known_limits: one design fire area; ring main with one supply node and one remote offtake, both paths open; no rate table held; hose streams beyond the hydrant allowance not established
+    known_limits: one design fire area; optional fittings and water service on paths, segments or mesh pipes; no rate table held; hose streams beyond the hydrant allowance not established
     inputs:
       deluge_zones: [{name: deck, area_m2: 400.0, application_rate_lpm_m2: 10.0}]
       rate_basis: {standard: user basis, edition: project, clause: rate table}

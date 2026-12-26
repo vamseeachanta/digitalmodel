@@ -20,6 +20,7 @@ import pytest
 from digitalmodel.process_piping.floater_screen import (
     fire_water_demand,
     line_pressure_drop,
+    ring_main_mesh,
     ring_main_network,
 )
 
@@ -167,3 +168,68 @@ def test_bad_network_inputs_are_refused(bad, match):
     kw.update(bad)
     with pytest.raises(ValueError, match=match):
         ring_main_network(**kw)
+
+
+@pytest.mark.parametrize("mesh", [False, True])
+def test_return_leg_uses_speed_and_fitting_head_even_when_flow_is_negative(mesh):
+    # Force all flow back through the last leg. 0.3 m bore, 4 m/s, K = 10.
+    q = 324 * math.pi
+    first = dict(length_m=120, closed=True, service="general_water")
+    last = dict(length_m=120, fittings={"globe_open": 1}, service="general_water")
+    if mesh:
+        pipes = [{"from": "0", "to": "1", **first}, {"from": "1", "to": "0", **last}]
+        r = ring_main_mesh(**PIPE, pipes=pipes, supply_node="0", offtakes_m3_h={"1": q})
+        rows = r["pipes"]
+    else:
+        r = ring_main_network(**PIPE, segments=[first, last], offtakes_m3_h={1: q})
+        rows = r["segments"]
+    assert rows[0]["velocity_check"]["status"] == "not established"
+    assert rows[1]["flow_m3_h"] == pytest.approx(-q)
+    assert rows[1]["velocity_check"]["status"] == "exceeds"
+    assert rows[1]["velocity_check"]["margin_m_s"] == pytest.approx(-0.952)
+    assert any("exceeds" in w for w in r["warnings"])
+    bare = line_pressure_drop(**PIPE, flow_m3_h=q, length_m=120)
+    assert r["head_loss_m"] == pytest.approx(bare["friction_head_m"] + 10 * 4**2 / (2 * 9.80665))
+
+
+def test_simple_ring_fittings_and_explicit_velocity_limit():
+    ring = dict(PIPE, path_a_length_m=120, path_b_length_m=120, velocity_limit_m_s=1,
+                fittings_a={"globe_open": 1}, fittings_b={"angle_open": 2})
+    r = fire_water_demand(ring_main=ring, rate_basis=BASIS, deluge_zones=[
+        {"area_m2": 1000, "application_rate_lpm_m2": 10}])
+    # Assumed 600 m3/h split equally by equal K and length.
+    split = r["ring_main"]
+    assert split["path_a_flow_m3_h"] == pytest.approx(300)
+    assert split["path_b_velocity_check"]["status"] == "exceeds"
+    assert split["path_a_velocity_check"]["status"] == "exceeds"
+    assert any("exceeds" in w for w in r["warnings"])
+    v = 300 / 3600 / (math.pi * 0.3**2 / 4)
+    bare = line_pressure_drop(**PIPE, flow_m3_h=300, length_m=120)
+    assert split["head_loss_m"] == pytest.approx(bare["friction_head_m"] + 10 * v**2 / (2 * 9.80665))
+
+
+@pytest.mark.parametrize("bad", [
+    {"fittings": {"gate_open": 1}, "minor_loss_k": 0},
+    {"service": "general_water", "velocity_limit_m_s": 10},
+    {"service": "fire_water"}, {"fittings": {"gate_open": False}},
+    *[{"velocity_limit_m_s": v} for v in (math.nan, math.inf, None, False, "3", -1, 0)],
+])
+def test_invalid_screen_refused_even_on_closed_leg(bad):
+    with pytest.raises(ValueError, match="fittings|service|velocity_limit"):
+        ring_main_network(**PIPE, segments=[_seg(20, closed=True, **bad), _seg(20)],
+                          offtakes_m3_h={1: 10})
+
+
+def test_balanced_dead_leg_does_not_claim_a_velocity_pass():
+    # Reflection about the supply bisects the opposite segment at zero flow.
+    seg = _seg(20, service="general_water")
+    ring = ring_main_network(**PIPE, segments=[seg] * 3, offtakes_m3_h={1: 50, 2: 50})
+    middle = ring["segments"][1]
+    assert middle["flow_m3_h"] == 0
+    assert middle["velocity_check"]["status"] == "not established"
+    assert middle["velocity_check"]["gap"] == "no flow"
+
+
+def test_missing_limit_is_not_a_velocity_pass():
+    ring = ring_main_network(**PIPE, segments=[_seg(20), _seg(20)], offtakes_m3_h={1: 50})
+    assert all(s["velocity_check"]["status"] == "not established" for s in ring["segments"])
