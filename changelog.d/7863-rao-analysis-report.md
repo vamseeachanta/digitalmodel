@@ -1,0 +1,1 @@
+- `hydrodynamics/rao_analysis` module report with the five vessel-type RAO checks worked by hand (`docs/reports/modules/rao_analysis/index.html`). `check_phases` now refuses a boolean `minimum_heading_factor` (#7863).
