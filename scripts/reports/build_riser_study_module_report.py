@@ -1,0 +1,371 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Build the subsea/riser_study module report (#7989)."""
+
+import argparse
+import ast
+from copy import deepcopy
+import hashlib
+import html
+import json
+from pathlib import Path
+import re
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = "src/digitalmodel/subsea/riser_study"
+OUT = "docs/reports/modules/riser_study"
+CHANGES = [{
+    "revision": "A", "date": "2026-12-25",
+    "change": (
+        "Initial module report: code review of results_exchange and riser_strength_runs, a "
+        "twelve-case synthetic export batch worked by hand (U1 0.880 governing, wall delta "
+        "-25.000 %, excursion ratio 0.300, SLWR/SCR touchdown delta -25.000 %). Fix F1: "
+        "build_strength accepted a boolean touchdown window and raised TypeError for a text "
+        "or None window or a reference pair that is not text. Fix F2: validate_result raised "
+        "TypeError for an unhashable result kind and portable_path for a value that is not "
+        "text; each is now ValueError."
+    ),
+}]
+SOURCES = [f"{PACKAGE}/{name}" for name in (
+    "__init__.py", "results_exchange.py", "results_exchange.schema.json",
+    "riser_strength_runs.py", "plotting.py", "riser_configuration_plot.py", "README.md",
+)] + [
+    "scripts/reports/build_riser_study_module_report.py",
+    "tests/reporting/test_riser_study_module_report.py",
+    "tests/subsea/riser_study/test_riser_study_inputs_7989.py",
+    "tests/subsea/riser_study/test_riser_study.py",
+    "docs/api/_assets/brand.css",
+    "docs/api/cfd/turbulent-flat-plate-verification.html",
+]
+INVENTORY = {
+    "results_exchange.py": {
+        "portable_path": ("Provenance path text.", "The path, or ValueError for an absolute, Windows, dotted or non-text path."),
+        "validate_result": ("Mapping; kind 'strength' or 'fatigue'.", "The mapping unchanged after schema, finite-number and cross-field checks."),
+        "load_result": ("JSON path; kind.", "The validated mapping read from the file."),
+    },
+    "riser_strength_runs.py": {
+        "build_strength": ("Export folder; output folder; reference pair R08..R12-W1/W2; touchdown window [m].",
+                           "SVG, CSV and Markdown artifacts, tokens.json and manifest.json for twelve cases."),
+        "main": ("Command-line arguments.", "As build_strength."),
+    },
+    "plotting.py": {
+        "element": ("SVG tag, attributes.", "XML element (inventoried, not worked)."),
+        "label": ("Text.", "Display label (inventoried, not worked)."),
+        "row": ("Token, case, series, x, y, units, source.", "One figure data row (inventoried, not worked)."),
+        "write_json": ("Path; value.", "Stable JSON file (inventoried, not worked)."),
+        "render_artifact": ("Output folder; token; rows; titles.", "SVG, CSV and manifest rows (inventoried, not worked)."),
+        "render_table": ("Output folder; token; rows; title.", "Markdown and CSV table (inventoried, not worked)."),
+    },
+    "riser_configuration_plot.py": {
+        "build_configuration": ("Geometry JSON; output folder; reference pair.", "SCH-01 schematic (inventoried, not worked)."),
+        "main": ("Command-line arguments.", "As build_configuration."),
+    },
+}
+# [H] ASSUMED synthetic export pattern of tests/subsea/riser_study/test_riser_study.py;
+# not a solver result, a project case or a standard value.
+INPUTS = {
+    "smys_mpa": 450, "extreme_allowable_mpa": 360.0, "excursion_limit_deg": 10.0,
+    "arc_length_m": [0, 50, 100],
+    "static_fibre_mpa": {"inner": [120, 180, 150], "outer": [110, 210, 130]},
+    "dynamic_max_fibre_mpa": {"inner": [144, 216, 180], "outer": [180, 288, 200]},
+    "wall_scale": {"W1": 1.0, "W2": 0.75}, "slwr_scale": 1.1,
+    "touchdown_range_mpa": {"SCR": 12, "SLWR": 9}, "w2_range_scale": 0.8,
+    "dynamic_min_tension_kn": {"SCR": [110, 80, -2], "SLWR": [100, 70, 60]},
+    "top_angle_deg": {"static": "10 + offset/90", "dynamic_min": 8, "dynamic_max": 13},
+    "reference_angle_deg": 10, "reference_pair": "R08-W1", "touchdown_window_m": 50,
+    "offsets_m": [-90, 0, 90], "directions_deg": [0, 180],
+}
+BASE = {
+    "case_id": "R08-W1-SCR",
+    "software": {"name": "synthetic", "version": "fixture"},
+    "load_case": {"id": "synthetic-extreme", "wave": {"Hs_m": 0},
+                  "current": {"speed_m_s": 0}, "offset": {"x_m": 0, "y_m": 0}},
+    "arc_length_m": [0, 50, 100],
+    "effective_tension_kN": [120, 90, 70],
+    "bending_moment_kNm": [0, 2, 1],
+    "von_mises_utilisation": [0.4, 0.6, 0.5],
+    "method": "ASSUMED synthetic uniaxial von Mises stress / allowable",
+    "allowable": {"value": 100, "unit": "MPa", "source": "ASSUMED synthetic"},
+    "max_utilisation": {"value": 0.6, "arc_length_m": 50, "location": "touchdown"},
+    "touchdown": {"arc_length_m": 50, "utilisation": 0.6, "stress_range_MPa": 12},
+    "top_angle_deg": {"static": 10, "dynamic_min": 8, "dynamic_max": 13},
+    "hang_off_tension_kN": {"static": 120, "dynamic_max": 140},
+    "run": {"input_sha256": "a" * 64, "result_file": "exports/synthetic.json", "date": "2026-10-26"},
+}
+
+
+def json_text(value):
+    """Stable UTF-8 JSON with finite numbers and LF termination."""
+    return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def embedded_json(value):
+    """Prevent JSON strings from ending their HTML script element."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False).replace(
+        "&", "\\u0026"
+    ).replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def record(size, wall, kind, condition, dynamic, offset, direction):
+    """One ASSUMED export with independent fibre stresses and load histories."""
+    i = INPUTS
+    data = deepcopy(BASE)
+    data["case_id"] = f"R{size}-W{wall}-{kind}"
+    data["load_case"]["id"] = f"{condition}-{dynamic}-{offset}-{direction}"
+    data["load_case"]["wave"]["direction_deg"] = direction
+    data["load_case"]["offset"]["x_m"] = offset
+    scale = i["wall_scale"][f"W{wall}"] * (i["slwr_scale"] if kind == "SLWR" else 1)
+    fibres = {f: [v * scale for v in vals] for f, vals in i["static_fibre_mpa"].items()}
+    extreme = {f: [v * scale for v in vals] for f, vals in i["dynamic_max_fibre_mpa"].items()}
+    minimum = list(i["dynamic_min_tension_kn"][kind])
+    data["top_angle_deg"]["static"] = 10 + offset / 90
+    data["touchdown"]["stress_range_MPa"] = (
+        i["touchdown_range_mpa"][kind] * (i["w2_range_scale"] if wall == "2" else 1) if dynamic else 0)
+    data["screening"] = {
+        "condition": condition, "dynamic": dynamic, "qualified": True,
+        "u1": {"method": "API RP 2RD", "smys_MPa": i["smys_mpa"],
+               "stress_MPa": {"static": fibres, "dynamic_max": extreme if dynamic else None}},
+        "tension_envelope_kN": {"dynamic_min": minimum if dynamic else None,
+                                "dynamic_max": [140, 110, 90] if dynamic else None},
+        "hang_off_dynamic_min_kN": minimum[0] if dynamic else None,
+        "excursion_reference_deg": i["reference_angle_deg"], "excursion_limit_deg": i["excursion_limit_deg"],
+        "static_check": ({"analytical": {"top_tension_kN": 100, "top_angle_deg": 9, "touchdown_x_m": 99},
+                          "software_touchdown_x_m": 100, "basis": "ASSUMED synthetic catenary"}
+                         if condition == "functional" else None),
+        "api_rp_1111": {"in_scope": True, "method": "ASSUMED exported combined-loading check",
+                        "reason": "ASSUMED synthetic history",
+                        "checks": [{"arc_length_m": 50, "utilisation": 0.4 * scale, "check": "combined loading"}]},
+    }
+    return data
+
+
+def write_batch(results):
+    """Twelve cases: nominal functional, six static extremes and two nominal dynamics."""
+    i = INPUTS
+    for size in ("08", "10", "12"):
+        for wall in ("1", "2"):
+            for kind in ("SCR", "SLWR"):
+                conditions = [("functional", False, 0, 0)]
+                conditions += [("extreme", False, x, d) for x in i["offsets_m"] for d in i["directions_deg"]]
+                conditions += [("extreme", True, 0, d) for d in i["directions_deg"]]
+                for condition, dynamic, offset, direction in conditions:
+                    data = record(size, wall, kind, condition, dynamic, offset, direction)
+                    folder = results / data["case_id"] / data["load_case"]["id"]
+                    folder.mkdir(parents=True)
+                    (folder / "strength.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def _refusal(call):
+    try:
+        call()
+    except (TypeError, ValueError) as exc:
+        return f"{type(exc).__name__}: {exc}"
+    return "accepted"
+
+
+def calculate():
+    """Run the public API on the synthetic batch in a temporary folder."""
+    from digitalmodel.subsea.riser_study.results_exchange import portable_path, validate_result
+    from digitalmodel.subsea.riser_study.riser_strength_runs import build_strength
+
+    i = INPUTS
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        write_batch(tmp / "results")
+        manifest = build_strength(tmp / "results", tmp / "out", reference_pair=i["reference_pair"],
+                                  touchdown_window_m=i["touchdown_window_m"])
+        tokens = {t["id"]: t["value"] for t in json.loads((tmp / "out/tokens.json").read_text(encoding="utf-8"))
+                  if t["id"].startswith("V-")}
+        artifacts = sorted(a["id"] for a in manifest["artifacts"])
+        sta = next(r for a in manifest["artifacts"] if a["id"] == "TAB-STA-01" for r in a["rows"]
+                   if r["case_id"] == "R08-W1-SCR" and r["measure"] == "top_tension")
+        empty = tmp / "empty"
+        empty.mkdir()
+        refusals = {
+            "touchdown_window_m True": _refusal(lambda: build_strength(
+                empty, tmp / "x", reference_pair="R08-W1", touchdown_window_m=True)),
+            "touchdown_window_m '50'": _refusal(lambda: build_strength(
+                empty, tmp / "x", reference_pair="R08-W1", touchdown_window_m="50")),
+            "touchdown_window_m 0": _refusal(lambda: build_strength(
+                empty, tmp / "x", reference_pair="R08-W1", touchdown_window_m=0)),
+            "reference_pair None": _refusal(lambda: build_strength(
+                empty, tmp / "x", reference_pair=None, touchdown_window_m=50)),
+            "reference_pair R14-W1": _refusal(lambda: build_strength(
+                empty, tmp / "x", reference_pair="R14-W1", touchdown_window_m=50)),
+            "validate_result kind ['strength']": _refusal(lambda: validate_result({}, ["strength"])),
+            "portable_path None": _refusal(lambda: portable_path(None)),
+            "portable_path '/abs/a.json'": _refusal(lambda: portable_path("/abs/a.json")),
+            "strength max_utilisation 0.7 (samples 0.6)": _refusal(lambda: validate_result(
+                {**deepcopy(BASE), "max_utilisation": {"value": 0.7, "arc_length_m": 50,
+                                                       "location": "touchdown"}}, "strength")),
+        }
+    checked = validate_result(deepcopy(BASE), "strength")
+    return {
+        "inputs": i,
+        "tokens": tokens,
+        "artifacts": artifacts,
+        "run_counts": manifest["run_counts"],
+        "unresolved_ratio_count": len(manifest["unresolved_ratios"]),
+        "u1_basis": manifest["u1_basis"],
+        "static_check": {k: sta[k] for k in ("software", "analytical", "difference", "difference_pct", "unit")},
+        "hand": {"functional_allowable_mpa": 2 / 3 * i["smys_mpa"],
+                 "uniaxial_utilisation": checked["max_utilisation"]["value"]},
+        "refusals": refusals,
+    }
+
+
+def inventory_rows():
+    """Bind the inventory to the public top-level functions of each module."""
+    rows = []
+    for module, names in INVENTORY.items():
+        tree = ast.parse((ROOT / PACKAGE / module).read_text(encoding="utf-8"))
+        public = [n.name for n in tree.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")]
+        if set(public) != set(names):
+            raise ValueError(f"public API inventory has drifted in {module}")
+        rows += [f"<tr><td><code>{html.escape(module)}</code></td><td><code>{html.escape(n)}</code></td>"
+                 f"<td>{html.escape(names[n][0])}</td><td>{html.escape(names[n][1])} [S]</td></tr>" for n in public]
+    return "".join(rows)
+
+
+def render(data):
+    """Render a self-contained report in the existing house typography."""
+    exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
+    layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
+    brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
+    esc = html.escape
+    i, t, c, s = data["inputs"], data["tokens"], data["run_counts"], data["static_check"]
+    history = "".join(
+        f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
+        for r in CHANGES)
+    provenance = "".join(
+        f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
+        for p in SOURCES)
+    token_rows = "".join(
+        f"<tr><td><code>{esc(k)}</code></td><td>{(f'{v:.3f}' if isinstance(v, float) else esc(str(v)))}</td></tr>"
+        for k, v in sorted(t.items()))
+    refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(v)}</code></td></tr>" for k, v in data["refusals"].items())
+    artifact_list = ", ".join(f"<code>{esc(a)}</code>" for a in data["artifacts"])
+    page = f'''<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riser study export post-processing module report</title><style>{brand}\n{layout}
+pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
+nav a {{ margin-right: 1em; }}
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Riser study export post-processing module report</h1>
+<p>Validation of exported riser results and the per-size strength screening tokens; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>On a twelve-case ASSUMED synthetic export batch (three sizes, two walls, SCR and SLWR), <code>build_strength</code> gives a governing U1 of {t['V-STR-UMAX-GOV']:.3f} in {esc(t['V-STR-GOV-CASE'])} at {esc(t['V-STR-GOV-LOC'])}; the hand value is 288 &times; 1.1 / 360 = 0.880 [H, S]. The SCR maximum is {t['V-STR-UMAX-SCR']:.3f} (288 / 360), the wall delta at the R08 reference is {t['V-STR-WT-DELTA']:.3f} % (100 &times; (0.660 &minus; 0.880) / 0.880), the maximum excursion ratio is {t['V-STR-UANG-MAX']:.3f} (|13 &minus; 10| / 10) and the SLWR/SCR touchdown stress-range delta is {t['V-STR-TDR-DELTA-REF']:.3f} % (100 &times; (9 &minus; 12) / 12) [H]. Every token agrees with the hand value to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found two input defects, now fixed. <code>build_strength</code> read a boolean touchdown window as 1 m and raised TypeError for a text or None window or a reference pair that is not text (F1). <code>validate_result</code> raised TypeError for an unhashable result kind, and <code>portable_path</code> for a value that is not text (F2). Each is now ValueError. The package is a post-processor: it validates and tabulates exported values and computes no riser response; U1 is a screening ratio against a study basis, not a code acceptance check.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>{PACKAGE}</code> reads exported strength and fatigue records, validates them against a JSON schema and cross-field rules, and builds SVG figures, CSV files, tables and value tokens for a twelve-case SCR/SLWR study; it imports no solver interface [S]. This revision covers the core: <code>results_exchange</code> (validation) and <code>riser_strength_runs</code> (U1, tensions, excursions, touchdown ratios and tokens). <code>plotting</code> and <code>riser_configuration_plot</code> are inventoried, not worked; the existing <code>tests/subsea/riser_study/test_riser_study.py</code> checks that every SVG value matches its CSV and source records [T].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are ASSUMED synthetic exports following the module's own test pattern [H]. They are not a solver result, a riser design or a project case. The screening basis constants are module values [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>SMYS required by the batch check</td><td>{i['smys_mpa']}</td><td>MPa</td><td>[S] <code>_load_batch</code></td></tr>
+<tr><td>Functional allowable (2/3) SMYS</td><td>{data['hand']['functional_allowable_mpa']:.3f}</td><td>MPa</td><td>[S, H]</td></tr>
+<tr><td>Extreme allowable</td><td>{i['extreme_allowable_mpa']:.3f}</td><td>MPa</td><td>[S] <code>EXTREME_ALLOWABLE_MPA</code>, study basis; finding F3</td></tr>
+<tr><td>Excursion screen</td><td>{i['excursion_limit_deg']:.3f}</td><td>deg</td><td>[S] <code>EXCURSION_SCREEN_DEG</code>, ASSUMED study basis</td></tr>
+<tr><td>Static fibre stress, inner / outer, at 0, 50, 100 m</td><td>120, 180, 150 / 110, 210, 130</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Dynamic maximum fibre stress, inner / outer</td><td>144, 216, 180 / 180, 288, 200</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Stress scale: W2 wall; SLWR</td><td>0.75; 1.1</td><td>-</td><td>[H]</td></tr>
+<tr><td>Dynamic touchdown stress range SCR / SLWR (W2 &times; 0.8)</td><td>12 / 9</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Dynamic minimum tension SCR / SLWR</td><td>110, 80, &minus;2 / 100, 70, 60</td><td>kN</td><td>[H]</td></tr>
+<tr><td>Top angle: static 10 + x/90; dynamic 8 to 13; reference 10</td><td>-</td><td>deg</td><td>[H]</td></tr>
+<tr><td>Reference pair; touchdown window</td><td>{esc(i['reference_pair'])}; {i['touchdown_window_m']}</td><td>-; m</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>U1 = equivalent stress / allowable on both fibres at every arc station, with allowable (2/3) SMYS for the functional condition and 360 MPa for the extreme condition [S]. Excursion ratio = |angle &minus; nominal functional angle| / 10&deg;, taken over the dynamic minimum and maximum separately from the static angle [S]. The wall delta is 100 (W2 &minus; W1) / W1 on the maximum U1 over both configurations at the reference size; the touchdown delta is 100 (SLWR &minus; SCR) / SCR on the maximum dynamic stress range of the reference pair; a zero denominator gives &quot;not established&quot; [S]. Ties of the governing case resolve by sorted case identifier [S].</p>
+<table><thead><tr><th>Module</th><th>Public function</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
+<p class="caption">Table 3. Public functions of the package modules; the TypedDict record classes of <code>results_exchange</code> mirror the JSON schema.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Batch: {c['cases']} cases &times; 9 exports = {c['records']} records, of which {c['static']} static and {c['dynamic']} dynamic; all qualified [H, S]. U1 for R08-W1-SCR: functional static outer at 50 m, 210 / 300 = 0.700; extreme static 210 / 360 = 0.583; extreme dynamic outer at 50 m, 288 / 360 = 0.800, the case maximum. With the SLWR scale 1.1 the maximum is 0.880 and with the W2 scale 0.75 it is 0.600 (SCR) and 0.660 (SLWR) [H]. Wall delta at R08: 100 &times; (0.660 &minus; 0.880) / 0.880 = &minus;25.000 % [H]. Minimum effective tension &minus;2 kN in every SCR case, so six cases have compression [H]. Excursion: static at x = 90 m, |11 &minus; 10| / 10 = 0.100; dynamic, max(|8 &minus; 10|, |13 &minus; 10|) / 10 = 0.300 [H]. Touchdown delta at R08-W1: 100 &times; (9 &minus; 12) / 12 = &minus;25.000 % [H]. Static table: software top tension {s['software']} kN against the analytical {s['analytical']} kN, difference {s['difference']} kN ({s['difference_pct']:.3f} %) [H]. <code>validate_result</code> on the uniaxial base record returns the exported maximum 60 / 100 = {data['hand']['uniaxial_utilisation']:.3f} unchanged [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/subsea/riser_study/test_riser_study_inputs_7989.py</code> holds the F1 and F2 tests; it failed on the unfixed code (14 failed, 4 passed). <code>tests/reporting/test_riser_study_module_report.py</code> repeats every token from the equations on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests; it failed before the builder existed (7 failed). The existing <code>tests/subsea/riser_study/test_riser_study.py</code> covers the schema, the semantic rejections, the SVG/CSV/manifest agreement and the dynamic basis [T]. The comparator class is hand arithmetic on synthetic exports; no solver output or second implementation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Token</th><th>Value</th></tr></thead><tbody>{token_rows}</tbody></table>
+<p class="caption">Table 4. Value tokens of <code>build_strength</code> on the synthetic batch (unit % for the two deltas, kN for the minimum tension).</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{refusal_rows}</tbody></table>
+<p class="caption">Table 5. Refusals (F1, F2) and two existing checks.</p>
+<p>The {data['unresolved_ratio_count']} static SLWR records (zero SCR stress range by construction) are listed by <code>build_strength</code> as &quot;ratio not established&quot;, not divided by zero [S]. Artifacts written: {artifact_list}. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>build_strength</code> checked the touchdown window with <code>math.isfinite</code>, which accepts a boolean: True passed as a 1 m window. A text or None window raised TypeError (&quot;must be real number&quot;), and a reference pair that is not text raised TypeError from <code>re.fullmatch</code>. Each is now refused with ValueError before any output is written (Table 5) [S, T].</li>
+<li><b>F2, fixed.</b> <code>validate_result</code> raised TypeError (&quot;unhashable type&quot;) for a list or mapping as the result kind, and <code>portable_path</code> raised TypeError for None, a number, bytes or a Path. Each is now refused with ValueError (Table 5) [S, T].</li>
+<li><b>F3, open.</b> The extreme allowable is the constant 360 MPa, not derived from the exported SMYS; it equals 0.8 &times; 450 MPa, and <code>_load_batch</code> refuses any SMYS other than 450 MPa, so the two stay consistent only through that guard. The API RP 2RD basis of 0.8 is not established here; the standard was not opened [S].</li>
+<li><b>F4, open.</b> The touchdown window argument is required but enters no value; it is recorded in the manifest only, as the docstring states [S].</li>
+<li>NOT_EVALUATED: riser response, stress combination and the API RP 2RD and API RP 1111 checks themselves (exported inputs, not computed), fatigue damage (<code>FatigueResult</code> is validated only), SVG rendering in <code>plotting</code> and the SCH-01 schematic of <code>riser_configuration_plot</code>, and any code acceptance.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 should be settled by deriving the extreme allowable from the exported SMYS and a cited design factor, or by recording the factor with the study basis. <code>plotting</code> and <code>riser_configuration_plot</code> should receive a report revision with a hand-checked figure coordinate and the schematic scale. A qualified solver export should replace the synthetic batch before any token is quoted in a deliverable.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] ASSUMED synthetic exports and the arithmetic in section 5.</li>
+<li>[S] Module source, schema and docstrings; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+</main><script id="calculation" type="application/json">{embedded_json(data)}</script>
+<script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
+    return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
+
+
+README = f"""# Riser study export post-processing module report
+
+The [module report](index.html) reviews `results_exchange` and
+`riser_strength_runs` in `{PACKAGE}`. It works a twelve-case synthetic export
+batch by hand (governing U1 0.880, wall delta -25.000 %, excursion ratio 0.300,
+SLWR/SCR touchdown delta -25.000 %) and records two fixed input defects (F1,
+F2) and two open findings. `plotting` and `riser_configuration_plot` are
+inventoried, not worked. The package post-processes exported values; it
+computes no riser response and no code acceptance.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_riser_study_module_report.py --output-dir {OUT}
+```
+
+The builder uses the standard library and the public package only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_riser_study_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
+"""
+
+
+def build(output_dir):
+    """Write deterministic artifacts and bind their bytes in a manifest."""
+    data = calculate()
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {"index.html": render(data), "results.json": json_text(data),
+               "changes.json": json_text(CHANGES), "README.md": README}
+    for name, text in outputs.items():
+        (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
+    manifest = {
+        "schema_version": 1,
+        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
+        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
+    }
+    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    build(parser.parse_args().output_dir)
+
+
+if __name__ == "__main__":
+    main()

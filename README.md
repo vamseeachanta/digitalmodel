@@ -118,19 +118,21 @@ uv pip install -e ../assetutilities
 One command installs digitalmodel in a uv-managed environment and runs the DNV-RP-F103 edition comparison:
 
 ```bash
-uv run --no-project --python 3.12 --with . python examples/cathodic_protection/run_edition_study.py
+uv run --no-project --python 3.12 --with 'wkhtmltopdf==0.2' --with . python examples/cathodic_protection/run_edition_study.py
 ```
+
+`--with 'wkhtmltopdf==0.2'` is required because assetutilities depends on `wkhtmltopdf>=0.2`. PyPI lists two wkhtmltopdf releases, 0.1 and 0.2, and yanked both for "Known security vulnerability". 0.2 is the only release that meets the requirement. uv skips a yanked release unless it is pinned with `==` or `===` or already locked in uv.lock ([PEP 592](https://peps.python.org/pep-0592/#installers); uv `AllowedYanks`). With uv 0.13.10 and an empty cache, this command resolved, warned that 0.2 is yanked, and passed its checks; without the pin it stopped with "No solution found" (25 Dec 2026). The pin does not remove the reported vulnerability. No digitalmodel module imports wkhtmltopdf (#6156).
 
 The script holds the public 1,500 m pipeline inputs fixed and prints **9 anodes for the 2010 edition and 34 for the 2019 edition**, with mean current and required anode mass. It checks the values against its regression baseline. It uses the package's cited tables, so no standard needs to be downloaded. Inputs, edition values and defaults are in the [edition study basis](src/digitalmodel/cathodic_protection/README.md#edition-study).
 
 ## Testing
 
-Run from the repository root with `uv` installed. Each command installs the package and the full `test` extra, with the same extra and public-index dependencies as CI. `--no-project` uses an isolated cached environment and leaves `uv.lock` and any project environment unchanged. `--python 3.12` selects the interpreter of the domain test gates.
+Run from the repository root with `uv` installed. Each command installs the package and the full `test` extra, with the same extra and public-index dependencies as CI. `--no-project` skips project discovery and leaves `uv.lock` unchanged; uv adds the `--with` packages in a cached environment, layered over an active or discovered virtual environment when one exists ([uv CLI reference](https://docs.astral.sh/uv/reference/cli/#uv-run--no-project)). `--python 3.12` selects the interpreter of the domain test gates. `--with 'wkhtmltopdf==0.2'` selects the one release of an assetutilities dependency that meets its `>=0.2` requirement. PyPI yanked it, and the only other release, 0.1, for "Known security vulnerability"; uv.lock holds the same 0.2 (#6156). Without the pin these `--no-sources` commands do not fail: uv falls back to PyPI assetutilities 0.0.8, which lacks `common.path_resolver` and `units`.
 
 Start with the documentation contract, which runs offline:
 
 ```bash
-uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
+uv run --no-project --python 3.12 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
 ```
 
 Installing dependencies may reach the public package index; the tests themselves install nothing. After the first run, add `--offline` to `uv run` to block network access.
@@ -138,7 +140,7 @@ Installing dependencies may reach the public package index; the tests themselves
 Run one test folder at a time, for example:
 
 ```bash
-uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/ -q
+uv run --no-project --python 3.12 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -m pytest tests/contracts/ -q
 ```
 
 With `make`, `make install-test` builds the same environment and `make test` runs pytest in it. Override the default whole-suite arguments for a bounded run:
