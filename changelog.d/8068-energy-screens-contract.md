@@ -1,0 +1,1 @@
+- Contract rows pin `energy_tech_screen` and `ppa_vs_grid_cost_screen`, which the Deckhand tools of the same names port, at their tool examples (part of #8068).
