@@ -1,0 +1,1 @@
+- `production_engineering`: `size_esp` now names the failing rate check as governing when the design rate is below the pump minimum (it named a passing check), with rate utilization max(rate / maximum, minimum / rate); the module report revision B adds ESP sizing worked by hand (#7109).

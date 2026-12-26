@@ -510,3 +510,229 @@ class TestPetersonGeometries:
         """Invalid groove dimensions raise ValueError."""
         with pytest.raises(ValueError, match="D > d > 0"):
             scf_circumferential_groove(D=30.0, d=40.0, r=2.0)
+
+
+# -- Test: IPB validity box and input refusals (#6778) ------------------------
+
+class TestEfthymiouTYIpbValidity6778:
+    """Eqns 8-9 refuse what the axial set refuses; in-box results are unchanged."""
+
+    GEOM = dict(D=1000.0, T=50.0, d=500.0, t=25.0)  # beta .5, gamma 10, tau .5
+
+    @pytest.mark.parametrize(
+        "field, value, name",
+        [
+            ("t", float("nan"), "t"),
+            ("L", float("nan"), "L"),
+            ("theta", float("inf"), "theta"),
+            ("D", 0.0, "D"),
+            ("L", -1.0, "L"),
+            ("d", 1200.0, "beta"),   # d > D
+            ("d", True, "beta"),     # the model stores 1.0: beta = 0.001
+            ("t", 6.0, "tau"),
+            ("T", 15.0, "gamma"),    # gamma = 33.3 > 32 (test_ipb_angle_exponents uses 20)
+            ("L", 1500.0, "alpha"),
+            ("theta", 10.0, "theta"),
+        ],
+    )
+    def test_ipb_refuses_inputs_outside_the_box(self, field, value, name):
+        geom = TubularJointGeometry(**{**self.GEOM, field: value})
+        with pytest.raises(ValueError, match=rf"^{name}\b"):
+            efthymiou_ty_ipb(geom)
+
+    @pytest.mark.parametrize("func", [efthymiou_ty_ipb, efthymiou_ty_axial])
+    @pytest.mark.parametrize("field", ["d", "L"])
+    @pytest.mark.parametrize(
+        "bad", ["true", "np_true", "none", "text", "complex", "timedelta", "datetime", "masked"]
+    )
+    def test_non_real_values_assigned_later_are_refused(self, func, field, bad):
+        import datetime
+
+        import numpy as np
+
+        values = {
+            "true": True, "np_true": np.True_, "none": None, "text": "500",
+            "complex": 500 + 0j, "timedelta": datetime.timedelta(days=1),
+            "datetime": datetime.datetime(2026, 1, 1), "masked": np.ma.masked,
+        }
+        geom = TubularJointGeometry(**self.GEOM)
+        setattr(geom, field, values[bad])  # assignment is not validated by the model
+        with pytest.raises((TypeError, ValueError), match=rf"^{field}\b"):
+            func(geom)
+
+    @pytest.mark.parametrize("func", [efthymiou_ty_ipb, efthymiou_ty_axial])
+    def test_numpy_scalars_give_the_float_result(self, func):
+        import numpy as np
+
+        expected = func(TubularJointGeometry(**self.GEOM))
+        for cast in (np.int32, np.int64, np.float32):
+            geom = TubularJointGeometry(**self.GEOM)
+            geom.d, geom.L = cast(500), cast(0)
+            assert func(geom) == expected
+
+
+# -- Test: joints on a decimal bound of the box (#6834 after-merge read) -----
+
+class TestEfthymiouBoxDecimalBounds6834:
+    """The box is inclusive; a ratio one ulp off a decimal bound is on it.
+
+    t 12.7 / T 63.5 is tau 0.2 exactly, but the float ratio is
+    0.19999999999999998; d 20.04 / D 100.2 does the same to beta. Each joint
+    must give the result of its twin whose ratio is the float 0.2 itself
+    (t 10 / T 50, d 200.4 / D 1002: same beta, gamma, tau and alpha).
+    """
+
+    # 48 in x 2.5 in chord, 24 in x 1/2 in brace: beta .5, tau .2, gamma 9.6
+    TAU_EDGE = dict(D=1219.2, T=63.5, d=609.6, t=12.7)
+    TAU_TWIN = dict(D=960.0, T=50.0, d=480.0, t=10.0)
+    # beta .2, tau .5, gamma 10.02
+    BETA_EDGE = dict(D=100.2, T=5.0, d=20.04, t=2.5)
+    BETA_TWIN = dict(D=1002.0, T=50.0, d=200.4, t=25.0)
+
+    def test_the_edges_are_one_ulp_under_the_bound(self):
+        assert TubularJointGeometry(**self.TAU_EDGE).tau < 0.2
+        assert TubularJointGeometry(**self.BETA_EDGE).beta < 0.2
+        assert TubularJointGeometry(**self.TAU_TWIN).tau == 0.2
+        assert TubularJointGeometry(**self.BETA_TWIN).beta == 0.2
+
+    def test_ipb_on_tau_bound_hand_values(self):
+        # Eqn 8: 1.45 x 0.5 x 0.2^0.85 (0.254610) x 9.6^0.66 (4.449375)
+        #        = 0.821 -> floor 1.0
+        # Eqn 9: 1 + 0.65 x 0.5 x 0.2^0.4 (0.525306) x 9.6^0.705 (4.926077)
+        #        = 1.841001 -> 1.841
+        r = efthymiou_ty_ipb(TubularJointGeometry(**self.TAU_EDGE))
+        assert (r.scf_chord, r.scf_brace) == (1.0, 1.841)
+
+    def test_ipb_on_beta_bound_hand_values(self):
+        # Eqn 8: 1.45 x 0.2 x 0.5^0.85 (0.554785) x 10.02^0.864 (7.324023)
+        #        = 1.178344 -> 1.178
+        # Eqn 9: 1 + 0.65 x 0.2 x 0.5^0.4 (0.757858) x 10.02^0.936 (8.645939)
+        #        = 1.851812 -> 1.852
+        r = efthymiou_ty_ipb(TubularJointGeometry(**self.BETA_EDGE))
+        assert (r.scf_chord, r.scf_brace) == (1.178, 1.852)
+
+    @pytest.mark.parametrize(
+        "func", [efthymiou_ty_ipb, efthymiou_ty_axial, efthymiou_ty_opb]
+    )
+    @pytest.mark.parametrize("edge, twin", [("TAU_EDGE", "TAU_TWIN"),
+                                            ("BETA_EDGE", "BETA_TWIN")])
+    def test_edge_joint_matches_its_exact_twin(self, func, edge, twin):
+        got = func(TubularJointGeometry(**getattr(self, edge)))
+        assert got == func(TubularJointGeometry(**getattr(self, twin)))
+
+    @pytest.mark.parametrize(
+        "func", [efthymiou_ty_ipb, efthymiou_ty_axial, efthymiou_ty_opb]
+    )
+    def test_numpy_scalars_on_the_bound(self, func):
+        import numpy as np
+
+        expected = func(TubularJointGeometry(**self.TAU_EDGE))
+        geom = TubularJointGeometry(**self.TAU_EDGE)
+        geom.t, geom.T = np.float64(12.7), np.float64(63.5)
+        assert func(geom) == expected
+        geom = TubularJointGeometry(**self.BETA_EDGE)
+        geom.d, geom.D, geom.L = np.float32(20.04), np.float64(100.2), np.int64(0)
+        # float32 20.04 is 20.0400009..., inside the box
+        assert func(geom).scf_brace == pytest.approx(
+            func(TubularJointGeometry(**self.BETA_EDGE)).scf_brace, abs=1e-3
+        )
+
+    def test_upper_bound_one_ulp_over_is_on_it(self):
+        geom = TubularJointGeometry(D=1000.0, T=50.0, d=500.0, t=25.0,
+                                    L=math.nextafter(20000.0, math.inf))
+        assert geom.alpha > 40.0
+        assert efthymiou_ty_ipb(geom) == efthymiou_ty_ipb(
+            TubularJointGeometry(D=1000.0, T=50.0, d=500.0, t=25.0, L=20000.0)
+        )
+
+    @pytest.mark.parametrize(
+        "field, value, name, shown",
+        [
+            ("d", 199.99999, "beta", "beta=0.19999999"),  # .4g would say 0.2
+            ("t", 9.9999, "tau", "tau=0.19999"),
+            ("L", 20000.001, "alpha", "alpha=40.000002 "),
+            ("T", 15.0, "gamma", "gamma=33.33 "),
+        ],
+    )
+    def test_just_outside_is_still_refused_and_shown_unrounded(
+        self, field, value, name, shown
+    ):
+        geom = TubularJointGeometry(**{**dict(D=1000.0, T=50.0, d=500.0, t=25.0),
+                                       field: value})
+        for func in (efthymiou_ty_ipb, efthymiou_ty_axial, efthymiou_ty_opb):
+            with pytest.raises(ValueError, match=rf"^{name}\b") as exc:
+                func(geom)
+            assert str(exc.value).startswith(shown)
+
+    @pytest.mark.parametrize("field", ["t", "d", "L"])
+    def test_nan_near_the_bound_is_still_refused(self, field):
+        import numpy as np
+
+        geom = TubularJointGeometry(**self.TAU_EDGE)
+        setattr(geom, field, np.float64("nan"))
+        for func in (efthymiou_ty_ipb, efthymiou_ty_axial, efthymiou_ty_opb):
+            with pytest.raises(ValueError, match=rf"^{field}\b"):
+                func(geom)
+
+
+class TestEfthymiouBetaUpperBound7206:
+    """beta one ulp over 1.0 is on the bound in every T/Y path (#7206 read).
+
+    d 1219.2 mm typed in mm on D 48 in converted (48 * 25.4 is
+    1219.1999999999998) gives beta 1.0000000000000002. The box accepts it on
+    tolerance; the equations must then use beta 1.0, as for d = D exactly,
+    instead of refusing it in F1-F3 or failing sqrt(1 - beta^2) in Eqn 5.
+    """
+
+    OVER = dict(D=48 * 25.4, T=63.5, d=1219.2, t=25.4)
+    TWIN = dict(D=1219.2, T=63.5, d=1219.2, t=25.4)
+    CALLS = [
+        (efthymiou_ty_ipb, {}),
+        (efthymiou_ty_opb, {}),
+        (efthymiou_ty_axial, {}),
+        (efthymiou_ty_axial, {"chord_ends": "pinned"}),
+        (efthymiou_ty_axial, {"chord_ends": "general", "fixity": 0.7}),
+    ]
+
+    def test_the_joint_is_one_ulp_over(self):
+        assert TubularJointGeometry(**self.OVER).beta == math.nextafter(1.0, 2.0)
+        assert TubularJointGeometry(**self.TWIN).beta == 1.0
+
+    @pytest.mark.parametrize("func, kwargs", CALLS)
+    def test_matches_the_d_equals_D_twin(self, func, kwargs):
+        got = func(TubularJointGeometry(**self.OVER), **kwargs)
+        assert got == func(TubularJointGeometry(**self.TWIN), **kwargs)
+
+    @pytest.mark.parametrize("func, kwargs", CALLS)
+    def test_within_the_tolerance_matches_the_twin(self, func, kwargs):
+        geom = TubularJointGeometry(D=1000.0, T=50.0, d=1000.0 * (1 + 1e-13),
+                                    t=25.0)
+        assert geom.beta > 1.0
+        assert func(geom, **kwargs) == func(
+            TubularJointGeometry(D=1000.0, T=50.0, d=1000.0, t=25.0), **kwargs)
+
+    def test_twin_values(self):
+        # The d = D values the second reader recorded for this joint.
+        geom = TubularJointGeometry(**self.TWIN)
+        got = [(r.scf_chord, r.scf_brace) for r in (
+            efthymiou_ty_ipb(geom), efthymiou_ty_opb(geom),
+            efthymiou_ty_axial(geom),
+            efthymiou_ty_axial(geom, chord_ends="pinned"),
+            efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7))]
+        assert got == [(1.372, 1.929), (1.894, 1.665), (1.351, 2.24),
+                       (1.351, 2.24), (1.551, 2.32)]
+
+    @pytest.mark.parametrize("func, kwargs", CALLS)
+    def test_beyond_the_tolerance_is_still_refused(self, func, kwargs):
+        geom = TubularJointGeometry(D=1000.0, T=50.0, d=1000.0 * (1 + 2e-12),
+                                    t=25.0)
+        with pytest.raises(ValueError, match=r"^beta=1\.000000000002"):
+            func(geom, **kwargs)
+
+    @pytest.mark.parametrize("func, kwargs", CALLS)
+    @pytest.mark.parametrize("value", [float("nan"), None])
+    def test_nan_or_missing_brace_diameter_is_refused(self, func, kwargs, value):
+        geom = TubularJointGeometry(**self.OVER)
+        geom.d = value
+        with pytest.raises((ValueError, TypeError), match=r"^d must"):
+            func(geom, **kwargs)

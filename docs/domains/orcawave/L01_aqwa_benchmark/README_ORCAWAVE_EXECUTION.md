@@ -276,7 +276,6 @@ L01_aqwa_benchmark/
 
 - **Comparison Guide:** `COMPARISON_SUMMARY.md`
 - **Peak Analysis:** `run_comparison_peaks.py`
-- **OrcaWave Skill:** `.claude/skills/orcawave-analysis/SKILL.md`
 - **Full API:** `src/digitalmodel/hydrodynamics/diffraction/`
 
 ---

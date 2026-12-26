@@ -37,6 +37,7 @@ from typing import Final, Optional
 import yaml
 
 from digitalmodel.citations import resolver
+from digitalmodel.common import validate as _v
 from digitalmodel.citations.schema import (
     Citation,
     CitationResolutionError,
@@ -88,7 +89,59 @@ _AMJIG_CITATION_TEMPLATE: Final = {
 }
 
 _AMJIG_CRITERIA_BLOCK = "amjig_envelope_criteria_v1"
-_YAML_FENCE_RE = re.compile(r"```yaml\s*\n(.*?)\n```", re.DOTALL)
+#: Horizontal space only after the info string, so a blank-line (empty) fence
+#: cannot run on into the next fence's body (#6723 S18).
+_YAML_FENCE_RE = re.compile(r"```yaml[ \t]*\n(.*?)\n```", re.DOTALL)
+#: Accepted domain of each AMJIG criteria field (#6723 S19): a real finite
+#: YAML number, low bound exclusive, high bound inclusive.
+_AMJIG_FIELD_RANGES: Final = {
+    "von_mises_design_factor": (0.0, 1.0),
+    "flexjoint_angle_mean_deg": (0.0, 90.0),
+    "flexjoint_angle_max_deg": (0.0, 90.0),
+}
+
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """``SafeLoader`` that refuses a repeated mapping key in a criteria fence."""
+
+
+def _unique_key_mapping(loader: _UniqueKeySafeLoader, node: yaml.MappingNode) -> dict:
+    seen: list = []
+    for key_node, _value in node.value:
+        key = loader.construct_object(key_node)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"repeated key {key!r}", key_node.start_mark
+            )
+        seen.append(key)
+    return loader.construct_mapping(node)
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_key_mapping
+)
+
+#: Plain decimal number text (#6723 S19): optional sign, an integer part with no
+#: leading zero, an optional ``.`` fraction and an optional exponent. YAML 1.1
+#: also reads ``1:30`` (base 60, 90), ``010`` (octal, 8), ``0x1``, ``0b1`` and
+#: ``4_5`` as numbers; those forms are not this.
+_PLAIN_DECIMAL = re.compile(r"[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _plain_decimal_number(loader: _UniqueKeySafeLoader, node: yaml.ScalarNode):
+    """An int or float node in plain decimal form, else its source text (a ``str``).
+
+    The text is then refused by ``validate.in_range`` as ``value_invalid``.
+    """
+    if not _PLAIN_DECIMAL.fullmatch(node.value):
+        return loader.construct_scalar(node)
+    if node.tag == "tag:yaml.org,2002:int":
+        return loader.construct_yaml_int(node)
+    return loader.construct_yaml_float(node)
+
+
+for _tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+    _UniqueKeySafeLoader.add_constructor(_tag, _plain_decimal_number)
 
 #: Matches riser_fatigue/touchdown.py TouchdownFatigueInput.dff — the live
 #: riser literal these getters must stay in parity with (#1246 wires the calc).
@@ -181,13 +234,12 @@ def get_riser_dff(
 def get_riser_scf(
     *, override: Optional[float] = None, repo_root: Optional[Path] = None
 ) -> CitedValue:
-    """Riser stress concentration factor default (DNV-RP-C203 methodology).
+    """Riser SCF default (DNV-RP-C203 methodology); 1.0 = no concentration.
 
-    The standard sources the METHODOLOGY (SCF applied to nominal stress ranges
-    before S-N lookup); 1.0 is the neutral no-concentration default matching
-    the live riser_fatigue defaults, not a C203-tabulated value. The code
-    follows the 2021 edition table numbering; the crosswalk and the wiki page
-    both record revision ``2021``.
+    The standard sources the METHODOLOGY (SCF on nominal stress ranges before
+    S-N lookup); 1.0 matches the live riser_fatigue defaults, not a C203 value.
+    Sec.3 is the SCF section in the official October 2011 edition; the 2021
+    numbering is assumed (#3272). ``override``: positive finite real scalar.
     """
     value = RISER_SCF_DEFAULT
     note = (
@@ -195,10 +247,10 @@ def get_riser_scf(
         "1.0 = no stress concentration (neutral default)"
     )
     if override is not None:
-        value = float(override)
+        value = _v.positive("scf override", override)
         note = f"user override; standard value {RISER_SCF_DEFAULT}"
     citation = Citation(
-        section="Sec.2 (stress concentration factors)",
+        section="Sec.3 (stress concentration factors; 2021 numbering assumed)",
         note=note,
         **_DNV_RP_C203_CITATION_TEMPLATE,
     )
@@ -215,11 +267,12 @@ def get_tension_weight_factor(
     (``drilling_riser.stackup.minimum_slip_ring_tension``, and its default
     ``F_WT_DEFAULT``). ``override`` wins when provided (user-override-wins
     defense); the note then records both the override and the standard value.
+    ``override``: positive finite real scalar (#6723).
     """
     value = RISER_F_WT_DEFAULT
     note = "Submerged-weight tolerance factor (f_wt) for minimum slip-ring tension"
     if override is not None:
-        value = float(override)
+        value = _v.positive("f_wt override", override)
         note = f"user override; standard value {RISER_F_WT_DEFAULT}"
     citation = Citation(
         section="Sec.3.3 (tension factors)",
@@ -240,12 +293,12 @@ def get_buoyancy_tension_factor(
     factor Rf that 16Q §3.3.2 applies to the top-tension chain — that is a
     rig-specific input handled in
     ``drilling_riser.assembly.tensioner_system_factor``. ``override`` wins when
-    provided.
+    provided; it is a loss factor, so a real scalar in (0, 1] (#6723).
     """
     value = RISER_F_BT_DEFAULT
     note = "Buoyancy loss and tolerance factor (f_bt) for minimum slip-ring tension"
     if override is not None:
-        value = float(override)
+        value = _v.in_range("f_bt override", override, 0.0, 1.0, low_inclusive=False)
         note = f"user override; standard value {RISER_F_BT_DEFAULT}"
     citation = Citation(
         section="Sec.3.3 (tension factors)",
@@ -264,12 +317,13 @@ def get_von_mises_design_factor(
     The well-known operating design case (2/3). Consumed by the operating-
     envelope engine (``drilling_riser.envelope``) and matches the public default
     in ``orcaflex.code_check_engine.APIRP2RDInput.design_factor``. ``override``
-    wins when provided.
+    wins when provided; it is a real scalar in (0, 1] (#6723).
     """
     value = RISER_VON_MISES_DESIGN_FACTOR
     note = "Von Mises equivalent-stress design factor (allowable = DF x SMYS)"
     if override is not None:
-        value = float(override)
+        value = _v.in_range(
+            "design factor override", override, 0.0, 1.0, low_inclusive=False)
         note = f"user override; standard value {RISER_VON_MISES_DESIGN_FACTOR}"
     citation = Citation(
         section="Sec.5 (dynamic riser design criteria)",
@@ -290,7 +344,8 @@ def get_flexjoint_angle_limit(
 
     ``kind`` selects the ``"mean"`` (2.0 deg) or ``"max"`` (4.0 deg) operating
     limit — the well-known drilling operating envelope. ``override`` wins when
-    provided. Raises ``ValueError`` for an unknown ``kind``.
+    provided; it is in degrees, a real scalar in (0, 90] (#6723); no
+    radians inference is made. Raises ``ValueError`` for an unknown ``kind``.
     """
     if kind not in ("mean", "max"):
         raise ValueError(f"kind must be 'mean' or 'max', got {kind!r}")
@@ -302,7 +357,7 @@ def get_flexjoint_angle_limit(
     value = standard
     note = f"Drilling operating flex-joint {kind} angle limit"
     if override is not None:
-        value = float(override)
+        value = _v.in_range("angle override", override, 0.0, 90.0, low_inclusive=False)
         note = f"user override; standard value {standard}"
     citation = Citation(
         section="operating limits (flex-joint angle)",
@@ -329,18 +384,40 @@ def _citation_page(citation: Citation, *, repo_root: Optional[Path]) -> Path:
 
 
 def _amjig_criteria_payload(citation: Citation, *, repo_root: Optional[Path]) -> dict:
+    """The one criteria mapping on the page (#6723 S18).
+
+    Fences that parse to anything but a mapping (empty, list, text) cannot hold
+    the block and are skipped. A malformed fence, a repeated key, a block that
+    is not a mapping and a block given twice are refused.
+    """
     path = _citation_page(citation, repo_root=repo_root)
     text = path.read_text(encoding="utf-8")
+    found: list = []
     for match in _YAML_FENCE_RE.finditer(text):
-        block = yaml.safe_load(match.group(1)) or {}
-        if _AMJIG_CRITERIA_BLOCK in block:
-            payload = block[_AMJIG_CRITERIA_BLOCK]
-            if isinstance(payload, dict):
-                return payload
+        try:
+            parser = _UniqueKeySafeLoader(match.group(1))
+            try:
+                block = parser.get_single_data()
+            finally:
+                parser.dispose()
+        except yaml.YAMLError as exc:
+            raise CitationResolutionError(
+                code_id=citation.code_id,
+                wiki_path=citation.wiki_path,
+                reason=f"criteria_yaml_malformed:{type(exc).__name__}",
+            ) from exc
+        if isinstance(block, dict) and _AMJIG_CRITERIA_BLOCK in block:
+            found.append(block[_AMJIG_CRITERIA_BLOCK])
+    if not found:
+        reason = f"criteria_block_missing:{_AMJIG_CRITERIA_BLOCK}"
+    elif len(found) > 1:
+        reason = f"criteria_block_duplicate:{_AMJIG_CRITERIA_BLOCK}"
+    elif not isinstance(found[0], dict):
+        reason = f"criteria_block_invalid:{_AMJIG_CRITERIA_BLOCK}"
+    else:
+        return found[0]
     raise CitationResolutionError(
-        code_id=citation.code_id,
-        wiki_path=citation.wiki_path,
-        reason=f"criteria_block_missing:{_AMJIG_CRITERIA_BLOCK}",
+        code_id=citation.code_id, wiki_path=citation.wiki_path, reason=reason
     )
 
 
@@ -354,6 +431,13 @@ def get_amjig_envelope_criteria(
     The numeric ceilings are licensed AMJIG content, so this getter validates
     the private page and reads the machine-readable block at calc time. No
     AMJIG ceiling value is stored in this public repo.
+
+    Each mode row states its ``category`` as non-blank text, a
+    ``von_mises_design_factor`` in (0, 1] and flex-joint mean and max angles in
+    (0, 90] degrees, each a real finite YAML number written as a plain
+    decimal (#6723 S19, S20). Text, booleans, dates, null, NaN, infinities and
+    the YAML 1.1 forms ``1:30``, ``010``, ``0x1``, ``0b1`` and ``4_5`` are
+    refused with ``value_invalid``.
     """
     mode_key = getattr(mode, "value", str(mode))
     citation = Citation(
@@ -385,14 +469,34 @@ def get_amjig_envelope_criteria(
                 wiki_path=citation.wiki_path,
                 reason=f"field_missing:{mode_key}:{field}",
             )
-        return CitedValue(value=float(row[field]), citation=citation, units=units)
+        low, high = _AMJIG_FIELD_RANGES[field]
+        try:
+            value = _v.in_range(field, row[field], low, high, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise CitationResolutionError(
+                code_id=citation.code_id,
+                wiki_path=citation.wiki_path,
+                reason=f"value_invalid:{mode_key}:{field}",
+            ) from exc
+        return CitedValue(value=value, citation=citation, units=units)
 
+    von_mises = cited("von_mises_design_factor", "dimensionless")
+    angle_mean = cited("flexjoint_angle_mean_deg", "degrees")
+    angle_max = cited("flexjoint_angle_max_deg", "degrees")
+    # #6723 S20: the category is stated text; it never falls back to the mode key.
+    category = row.get("category")
+    if not isinstance(category, str) or not category.strip():
+        raise CitationResolutionError(
+            code_id=citation.code_id,
+            wiki_path=citation.wiki_path,
+            reason=f"category_invalid:{mode_key}",
+        )
     return AmjigEnvelopeCriteria(
         criteria_set="16q-amjig",
-        category=str(row.get("category", mode_key)),
-        von_mises_design_factor=cited("von_mises_design_factor", "dimensionless"),
-        flexjoint_angle_mean_deg=cited("flexjoint_angle_mean_deg", "degrees"),
-        flexjoint_angle_max_deg=cited("flexjoint_angle_max_deg", "degrees"),
+        category=category,
+        von_mises_design_factor=von_mises,
+        flexjoint_angle_mean_deg=angle_mean,
+        flexjoint_angle_max_deg=angle_max,
     )
 
 

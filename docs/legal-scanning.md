@@ -138,8 +138,8 @@ assertion are all blocked on external provisioning that has not started. The CI
 job prints an `UNAUTHENTICATED` banner and is not a required status check —
 this repository defines none.
 
-### Known remaining gap
+### Former gap, now closed
 
-The gitleaks hook in `.pre-commit-config.yaml` still passes
-`--config ../.gitleaks.toml`, which has the same unresolvable relative path as
-the hook removed in this pass. It is recorded here rather than changed silently.
+The gitleaks hook in `.pre-commit-config.yaml` once passed
+`--config ../.gitleaks.toml`, an unresolvable relative path. It now passes
+`--config .gitleaks.toml`, so this gap is closed.

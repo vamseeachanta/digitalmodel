@@ -174,7 +174,7 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
     depth : float
         Water depth h [m].
     tol : float
-        Convergence tolerance on k·h.
+        Stop when every relative Newton step |Δk|/k is below ``tol``.
     max_iter : int
         Maximum Newton iterations.
 
@@ -238,10 +238,10 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
         tanh_kh = np.tanh(kh_clipped)
         sech2_kh = 1.0 - tanh_kh**2
         df = -g * (tanh_kh + kh_clipped * sech2_kh)
-        dk = -f / df
-        k = k + dk
-        k = np.maximum(k, 1e-12)  # keep positive
-        if np.max(np.abs(dk * h)) < tol:
+        k_next = np.maximum(k - f / df, 1e-12)  # keep positive
+        step = np.abs(k_next - k) / k_next  # relative step |dk|/k (#6389)
+        k = k_next
+        if np.max(step) < tol:
             break
 
     return k

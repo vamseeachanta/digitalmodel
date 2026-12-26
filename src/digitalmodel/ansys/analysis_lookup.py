@@ -7,11 +7,12 @@ controlling both those inputs and the dataset is outside this local trust model.
 from __future__ import annotations
 
 import copy
-from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 
 from digitalmodel.ansys.analysis_evidence import validate_package
+from digitalmodel.infrastructure.analysis_criteria import (
+    Criterion, CriterionResult, Quantity,
+)
 from digitalmodel.ansys.analysis_records import (
     canonical_bytes, decimal_text, digest_bytes, nonempty, require_fields,
     verify_reference, parse_json,
@@ -179,17 +180,34 @@ def _qualify(package: dict, case: dict, response: dict, intended_use: str,
         raise ValueError("verification not qualified for intended use")
     if not set(response["limitations"]).issubset(entry["allowed_limitations"]):
         raise ValueError("disqualifying readiness limitation")
-    # Analysis criteria revision 1 (2026), AC-07: use the supplied absolute
-    # tolerance, with zero as its mathematical lower bound, never a default.
-    # Python 3.11 Library Reference, fractions.Fraction(Decimal): conversion is
-    # exact. Rational subtraction/abs also avoid ambient exponent limits/traps.
-    # https://docs.python.org/3.11/library/fractions.html#fractions.Fraction
-    expected = Fraction(Decimal(decimal_text(entry["expected"])))
-    tolerance = Fraction(Decimal(decimal_text(entry["absolute_tolerance"])))
-    actual = Fraction(Decimal(response["value"]))
-    if tolerance < 0 or abs(actual - expected) > tolerance:
+    if _independent_comparison(entry, response).status != "PASS":
         raise ValueError("independent comparison criterion failed")
     return entry
+
+
+def _independent_comparison(entry: dict, response: dict) -> CriterionResult:
+    """|actual - expected| <= absolute_tolerance with the shared operator (#6998).
+
+    Analysis criteria revision 1 (2026), AC-07: use the supplied absolute
+    tolerance, with zero as its mathematical lower bound, never a default.
+    The shared operator compares exact rationals, so ambient Decimal
+    exponent limits and traps do not affect the verdict.
+    """
+    unit = response["unit"]
+    tolerance = Quantity(decimal_text(entry["absolute_tolerance"]), unit)
+    if tolerance.value < 0:
+        raise ValueError("independent comparison criterion failed")
+    criterion = Criterion(
+        operator="absolute_residual",
+        comparator="<=",
+        response_unit=unit,
+        limit=tolerance,
+        source=f"Analysis criteria revision 1 (2026), AC-07; criterion {entry['criterion_id']}",
+    )
+    return criterion.evaluate(
+        Quantity(response["value"], unit),
+        Quantity(decimal_text(entry["expected"]), unit),
+    )
 
 
 def _check_provenance(package: dict, case: dict, response: dict, authority: dict, resolver: dict) -> None:
