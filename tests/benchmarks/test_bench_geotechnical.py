@@ -39,8 +39,6 @@ KNOWN_GAPS: dict[str, str] = {
     "mudmat-undrained-deep-DB2": _HANSEN_DEPTH,
     "mudmat-negative-su": _MUDMAT_SIGN,
     "mudmat-negative-cohesion": _MUDMAT_SIGN,
-    "py-matlock-transition-below-2p5D":
-        "#5993: soft_clay_py floors XR at 2.5 D (5 m, not 3.2432 m)",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}

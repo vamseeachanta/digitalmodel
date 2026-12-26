@@ -220,3 +220,113 @@ def test_reject_ambiguous_curve_flags(flag):
                      displacements_m=(0, 0.05), cyclic=flag)
     with pytest.raises(ValueError):
         Curve((0, 1), (0, 2), "kN/m", flag)
+
+
+# --- #5993: API minimum XR (default) and the no-minimum option ----------------
+# su=5, gamma'=8, eps50=0.02, J=0.5, D=2, z=2 (benchmark py-matlock-transition-below-2p5D):
+# formula XR = 12/(8*2/5 + 0.5) = 12/3.7 = 3.243243 m < 2.5D = 5 m.
+# pu = (3*5 + 8*2)*2 + 0.5*5*2 = 67 kN/m (< 9*5*2 = 90). y50 = 2.5*0.02*2 = 0.1 m.
+# At y = 15y50 = 1.5 m: p = 0.72*67*2/XR.
+
+def _low_xr(**kwargs):
+    return soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
+                        displacements_m=(0, 1.5), cyclic=True, **kwargs)
+
+
+def test_default_applies_api_minimum_transition_depth():
+    """API RP 2A-WSD 6.8.2 minimum XR of about 2.5D: 0.72*67*2/5 = 19.296 kN/m."""
+    result = _low_xr()
+    assert result.ultimate_kn_m == pytest.approx(67)
+    assert result.transition_depth_m == 5.0
+    assert result.curve.resistances[1] == pytest.approx(19.296)
+
+
+def test_option_drops_minimum_as_fhwa_eq_3_22():
+    """FHWA/RD-85/106 Eq. 3.22, no minimum: 0.72*67*2/(12/3.7) = 29.748 kN/m."""
+    result = _low_xr(api_xr_minimum=False)
+    assert result.transition_depth_m == pytest.approx(12 / 3.7)
+    assert result.curve.resistances[1] == pytest.approx(29.748)
+    assert 29.748 / 19.296 == pytest.approx(1.5417, abs=1e-4)  # +54 %
+
+
+def test_option_changes_only_cyclic_tail():
+    """D=1, su=20, gamma'=1000, J=0.5, z=2: XR=6/50.5=0.118812 m < 2.5 m.
+
+    pu=min((60+2000)*1+0.5*20*2, 180)=180 kN/m; y50=0.05 m. Static p(y50)=90
+    and cyclic p(3y50)=129.6 do not depend on XR. Cyclic p(15y50): default
+    0.72*180*2/2.5=103.68; option, z > XR, the plateau 0.72*180=129.6.
+    """
+    soil_ = SoftClay(20, 1000, 0.02, 0.5)
+    for flag, tail in ((True, 103.68), (False, 129.6)):
+        static = soft_clay_py(soil_, depth_m=2, diameter_m=1, displacements_m=(0, 0.05),
+                              api_xr_minimum=flag)
+        assert static.curve.resistances[1] == pytest.approx(90)
+        cyc = soft_clay_py(soil_, depth_m=2, diameter_m=1, displacements_m=(0, 0.15, 0.75),
+                           cyclic=True, api_xr_minimum=flag)
+        assert cyc.curve.resistances[1] == pytest.approx(129.6)
+        assert cyc.curve.resistances[2] == pytest.approx(tail)
+
+
+def test_option_has_no_effect_when_formula_reaches_2p5d():
+    """su=8, gamma'=7.6, D=2: XR = 12/(7.6*2/8 + 0.5) = 12/2.4 = 5.0 m = 2.5D."""
+    for flag in (True, False):
+        result = soft_clay_py(SoftClay(8, 7.6, 0.02, 0.5), depth_m=2, diameter_m=2,
+                              displacements_m=(0, 1.5), cyclic=True, api_xr_minimum=flag)
+        assert result.transition_depth_m == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("flag", [1, 0, None, "no", math.nan])
+def test_reject_non_bool_xr_option(flag):
+    with pytest.raises(ValueError):
+        _low_xr(api_xr_minimum=flag)
+
+
+def test_xr_option_unusual_inputs():
+    """NaN refused; NumPy float64 accepted; NumPy int32 and numpy bool refused."""
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError):
+        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
+                     displacements_m=(0, math.nan), cyclic=True, api_xr_minimum=False)
+    result = soft_clay_py(SoftClay(np.float64(5), 8, 0.02, 0.5), depth_m=np.float64(2),
+                          diameter_m=2, displacements_m=(0, 1.5), cyclic=True,
+                          api_xr_minimum=False)
+    assert result.curve.resistances[1] == pytest.approx(29.748)
+    with pytest.raises(ValueError):
+        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=np.int32(2), diameter_m=2,
+                     displacements_m=(0, 1.5), cyclic=True, api_xr_minimum=False)
+    with pytest.raises(ValueError):
+        _low_xr(api_xr_minimum=np.bool_(False))
+
+
+def test_guide_states_api_minimum_and_option():
+    """The calculation guide matches the code: API minimum default, option off."""
+    from pathlib import Path
+    guide = (Path(__file__).resolve().parents[2] / "docs" / "domains"
+             / "geotechnical" / "soft-clay-pile-analysis.md").read_text(encoding="utf-8")
+    assert "API RP 2A-WSD 6.8.2" in guide
+    assert "api_xr_minimum=False" in guide
+    assert "29.748 against 19.296 kN/m" in guide
+
+
+def test_option_refuses_underflowed_transition_depth():
+    """su=1e-300, gamma'=1e10, D=2: gamma'D/su overflows, XR = 6D/inf = 0.
+
+    The option must refuse it with ValueError, not divide z/XR by zero.
+    The default keeps XR = 2.5D = 5 m and returns a curve.
+    """
+    soil_ = SoftClay(1e-300, 1e10, 0.02, 0.5)
+    kwargs = dict(depth_m=2, diameter_m=2, displacements_m=(0, 1.5), cyclic=True)
+    assert soft_clay_py(soil_, **kwargs).transition_depth_m == 5.0
+    with pytest.raises(ValueError, match="transition depth"):
+        soft_clay_py(soil_, api_xr_minimum=False, **kwargs)
+
+
+def test_source_check_register_states_default_minimum():
+    """The register entry geotech.py_curves.matlock matches the default code."""
+    from pathlib import Path
+    register = (Path(__file__).resolve().parents[2] / "docs" / "standards"
+                / "code-provision-source-check-geotechnical-drilling.yaml").read_text(
+                    encoding="utf-8")
+    assert "already removes it" not in register
+    assert "keeps it by default in py_curves.py" in register
+    assert _low_xr().transition_depth_m == 5.0

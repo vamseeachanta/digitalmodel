@@ -73,6 +73,19 @@ zr = max[6 D / (gamma_average' D / su + J), 2.5 D]
 gamma_average' = sigma' / z, for z > 0
 ```
 
+The 2.5 D lower limit on zr is the minimum that API RP 2A-WSD 6.8.2
+recommends (about 2.5 pile diameters); it is the default.
+`soft_clay_py(..., api_xr_minimum=False)` drops it and uses
+zr = 6 D / (gamma_average' D / su + J), as defined with no minimum in
+FHWA/RD-85/106 (March 1986) Eq. 3.22 and DNV-OS-J101 (2011) App. F B201.
+That option is a choice against the API recommendation: where the formula
+gives zr below 2.5 D, the cyclic tail at z < 2.5 D is larger than the API
+basis gives (+54 % at su = 5 kPa, gamma' = 8 kN/m3, J = 0.5, D = 2 m,
+z = 2 m, y = 15 yc: 29.748 against 19.296 kN/m). zr enters only the cyclic
+tail (y > 3 yc), so static curves do not depend on it (#5993).
+`wind_energy.monopile_checks` and `lateral_soil_response` keep the API
+minimum.
+
 At mudline, sigma' is zero and the supplied effective unit weight supplies the
 limiting average. For a homogeneous profile, sigma'=gamma' z. At nonzero depth,
 the optional `effective_stress_kpa` argument permits integrated overburden.

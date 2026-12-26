@@ -64,6 +64,19 @@ def test_clay_lateral_resistance_app_f_b200():
     assert mc.lateral_resistance_kn_m(clay, 20.0, 2.0) == pytest.approx(0.72 * 720.0)
 
 
+def test_clay_lateral_resistance_keeps_api_minimum_xr():
+    """#5993: monopile_checks uses soft_clay_py's default, the API 2.5D minimum XR.
+
+    su 20 (characteristic), gamma' 7, J 0.5, D 7 m, z 7 m: formula XR = 6 x 7 /
+    (7 x 7 / 20 + 0.5) = 42/2.95 = 14.237 m < 2.5 D = 17.5 m, so XR = 17.5 m.
+    pu = (3 x 20 + 7 x 7) x 7 + 0.5 x 20 x 7 = 833 kN/m (< 9 x 20 x 7 = 1260).
+    p = 0.72 x 833 x 7/17.5 = 239.904 kN/m. Without the minimum it would be
+    0.72 x 833 x 2.95/6 = 294.882 kN/m.
+    """
+    clay = [mc.SoilLayer(0.0, 30.0, "clay", 7.0, su_kpa=20.0, eps50=0.02, j=0.5)]
+    assert mc.lateral_resistance_kn_m(clay, 7.0, 7.0, design=False) == pytest.approx(239.904)
+
+
 @pytest.mark.parametrize("eccentricity", [0.0, 10.0, 100.0])
 def test_rigid_pile_capacity_uniform_resistance(eccentricity):
     # Force and moment balance for constant p: H / (p L) = sqrt((1 + 2e/L)^2 + 1) - (1 + 2e/L)

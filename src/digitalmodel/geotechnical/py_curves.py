@@ -13,7 +13,13 @@ normative cross-reference only: compliance is NOT_EVALUATED.
 The soft-clay constants of ``soft_clay_py`` were verified against API RP
 2A-WSD, 21st edition (December 2000) with Supplement 3 (October 2007), 6.8.2
 and 6.8.3, which give the same values (``citations/edition_evidence.yaml``,
-``api-rp-2a-wsd-2000-pile-soil``).
+``api-rp-2a-wsd-2000-pile-soil``). That includes the default minimum
+transition depth: API RP 2A-WSD 6.8.2 says minimum values of XR should be
+about 2.5 pile diameters, and the code applies exactly XR >= 2.5 D.
+``soft_clay_py(..., api_xr_minimum=False)`` drops that minimum and gives
+XR = 6D/(gamma'D/su + J) as defined, with no minimum, in FHWA/RD-85/106 (1986)
+Eq. 3.22 and DNV-OS-J101 (2011) App. F B201. That basis goes past the API
+recommendation (#5993).
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ from dataclasses import dataclass
 import math
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common.validate import positive
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
@@ -174,6 +181,7 @@ def soft_clay_py(
     cyclic: bool = False,
     degradation: CyclicDegradation | None = None,
     effective_stress_kpa: float | None = None,
+    api_xr_minimum: bool = True,
 ) -> SoftClayPY:
     """Generate a submerged soft-clay p-y backbone, sampled at caller points.
 
@@ -183,6 +191,13 @@ def soft_clay_py(
     below come from those equations. The exact cube root replaces the
     reproduction's rounded exponent 0.33. Capping the initial cyclic branch
     at 0.72 resolves its rounded junction without a force discontinuity.
+    The transition depth is zr = max(6D/(gamma'D/su + J), 2.5D): API RP
+    2A-WSD 6.8.2 recommends a minimum of about 2.5 pile diameters. With
+    ``api_xr_minimum=False`` the minimum is dropped, as in FHWA/RD-85/106
+    (1986) Eq. 3.22 and DNV-OS-J101 (2011) App. F B201; the cyclic tail can
+    then exceed the API-basis value (#5993). zr affects only cyclic samples
+    with y > 3yc. The code applies exactly 2.5D. A zr that is not finite and
+    positive (gamma'D/su overflowing to inf) raises ValueError.
 
     For layered soils pass integrated effective stress; the transition-depth
     approximation uses average gamma'=sigma'/z. It is not a layered failure
@@ -194,6 +209,8 @@ def soft_clay_py(
     d = _number(diameter_m, "diameter_m", positive=True)
     if not isinstance(cyclic, bool):
         raise ValueError("cyclic must be a boolean")
+    if not isinstance(api_xr_minimum, bool):
+        raise ValueError("api_xr_minimum must be a boolean")
     if degradation is not None and not isinstance(degradation, CyclicDegradation):
         raise ValueError("degradation must be a CyclicDegradation or None")
     stress = _number(soil.effective_unit_weight_kn_m3 * z if effective_stress_kpa is None
@@ -213,7 +230,10 @@ def soft_clay_py(
     yc = _number(2.5 * soil.eps50 * d * (pu / baseline_pu) / stiffness_factor,
                  "degraded y50", positive=True)
     gamma = stress / z if z else soil.effective_unit_weight_kn_m3
-    zr = max(6 * d / (gamma * d / su + soil.j), 2.5 * d)
+    zr = 6 * d / (gamma * d / su + soil.j)
+    if api_xr_minimum:
+        zr = max(zr, 2.5 * d)
+    zr = positive("transition depth", zr)
     values = []
     for displacement in displacements_m:
         r = _number(displacement, "displacement_m") / yc
