@@ -58,6 +58,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |
 | 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |
 | 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |
+| 33 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |
 
 Table 1. Register revision history.
 
@@ -87,7 +88,7 @@ Table 1. Register revision history.
 | Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
-| Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/spudcan_penetration/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |

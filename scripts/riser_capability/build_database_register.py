@@ -590,7 +590,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |",
              "| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |",
              "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
-             "| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |", "",
+             "| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |",
+             "| 33 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

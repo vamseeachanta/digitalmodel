@@ -3,7 +3,8 @@
 """Cited spudcan case catalogue, solver-neutral case specs and their screen.
 
 The catalogue in ``data/spudcan_penetration/`` holds published sand-over-clay
-field profiles (Hossain et al. 2019, Sites 2 and 3) with a citation per row.
+field profiles (Hossain et al. 2019, Sites 2 to 5; Site 5 also on its
+weighted-average clay strength) with a citation per row.
 ``expand_cases`` turns rows and parameter ranges into solver-neutral case
 specs (geometry, materials, environment, soil, load case, method, sources).
 ``evaluate_case`` runs the existing Hu et al. (2015) equations 4-14 screen in
@@ -13,7 +14,10 @@ Limits: water depth is recorded but does not enter the screen, which uses
 effective stresses only (buoyancy, dynamics, cyclic loading and scour are
 excluded). The post-peak and mobilisation branches are the illustrative
 connections documented in the spudcan module. Site 2 is a documented false
-negative of this formulation and stays one; at its published preload the
+negative of this formulation and stays one, as are Site 4 (stiff clay beyond
+the Hu calibration, one leg of three punched through) and Site 5 on its
+statistical-average clay strength; Site 5 on the weighted-average strength
+flags the observed punch-through. At its published preload the
 Site 3 screen agrees with the field record (no punch-through). No solver writer exists for
 spudcans yet; the neutral spec is the interface for one.
 """
