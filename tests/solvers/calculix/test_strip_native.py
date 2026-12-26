@@ -1,4 +1,4 @@
-"""Independent solid comparison for #5585 step 7 with CalculiX 2.21 or 2.22."""
+"""Independent solid comparison for #5585 step 7 with CalculiX 2.21, 2.22 or 2.23."""
 
 import os
 import re
