@@ -1,0 +1,268 @@
+"""Plate anchor cyclic loading factor and design resistance, DNV-RP-E302 (December 2002) (#7320).
+
+Builds on the static resistance Rs of ``plate_anchors`` (Sec. 3.2.1-3.2.4).
+
+- Ucy, Sec. 3.2.5.1: Ucy,Drammen = a0 + a1 x + a2 x^2 + a3 x^3 with x = tau_a / su,D,
+  Eq. (3.11); a0..a3 from ln(Neqv), Eq. (3.13); Ucy0,Drammen = a0, Eq. (3.12).
+  The printed Eq. (3.13) shows "-05795" for the a2 slope; -0.5795 is the reading
+  that reproduces Figure 3-4 (peak about 1.49 near x = 0.55 for Neqv = 3).
+- OCR, Sec. 3.2.5.2: KOCR = 1 - B (2 / pi) arctan[A (OCR - 1)], Eq. (3.16), with
+  A = 0.359 exp(-0.543 x) and B = 0.429 ln[1 + 1.496 (1 - x)]. The printed A shows
+  "0543" and a lower-case "a" inside the arctan; 0.543 and A reproduce Figure 3-5
+  (0.945 at OCR = 40 for x = 0.9, 0.775 for x = 0.5). OCR from the DSS strength
+  ratio, Eq. (3.15), with m = 0.82 given there for guidance.
+- Characteristic Ucy, Sec. 3.2.5.3: Eq. (3.19)
+  Ucy = KOCR Ucy,Drammen [(Ucy0 / Ucy0,Drammen)(1 - x) + x], with x = (Td,mean / Td) Ucy,
+  Eq. (3.18), iterated to a fixed point (Steps 1-5). Ucy0 is the clay's own mean
+  Ucy in purely two-way cyclic loading; it is an input, never a default.
+- Design, Sec. 3.3: Rd = Rs Ucy / gamma_m, Eq. (3.20); Rd - Td >= 0, Eq. (3.21);
+  minimum depth for one layer, Eq. (3.24). Td = TC,mean gamma_mean + TC,dyn gamma_dyn,
+  Eq. (2.2). Partial factors from Table 3-1.
+
+Not covered: the guidance that Ucy = 1.0 is normally on the safe side (Sec. 3.2.5.1
+Guidance Note) is a choice for the user, not applied here; keying loss remains not
+established. Units: kN, kPa, m.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
+
+SOURCE = "DNV-RP-E302 (December 2002)"
+# Eq. (3.13): (slope on ln Neqv, intercept) for a0, a1, a2, a3.
+DRAMMEN_COEFFICIENTS = ((-0.1401, 1.2415), (0.0995, 1.0588), (-0.5795, 0.3426), (0.6170, -1.6048))
+# Figure 3-4 plots Neqv = 3, 6, 10 and 25.
+NEQV_PLOTTED = (3.0, 25.0)
+OCR_EXPONENT_GUIDANCE = 0.82
+# Table 3-1: (gamma_mean, gamma_dyn, gamma_m) by (limit state, consequence class).
+PARTIAL_FACTORS = {
+    ("ULS", 1): (1.10, 1.50, 1.40),
+    ("ULS", 2): (1.40, 2.10, 1.40),
+    ("ALS", 1): (1.00, 1.10, 1.00),
+    ("ALS", 2): (1.00, 1.25, 1.30),
+}
+_MAX_ITERATIONS = 500
+_TOLERANCE = 1e-13
+
+
+def _at_least_one(name: str, value: float) -> float:
+    number = finite(name, value)
+    if number < 1.0:
+        raise ValueError(f"{name} must be at least 1, got {number!r}")
+    return number
+
+
+def _neqv(neqv: float) -> float:
+    return _at_least_one("neqv", neqv)
+
+
+def _tau_ratio(tau_ratio: float) -> float:
+    return in_range("tau_ratio", tau_ratio, 0.0, 1.0)
+
+
+def drammen_coefficients(neqv: float) -> tuple[float, float, float, float]:
+    """a0, a1, a2, a3 of Eq. (3.13) for Neqv >= 1 equivalent cycles."""
+    log_n = math.log(_neqv(neqv))
+    return tuple(slope * log_n + intercept for slope, intercept in DRAMMEN_COEFFICIENTS)
+
+
+def ucy_drammen(neqv: float, tau_ratio: float) -> float:
+    """Ucy,Drammen of Eq. (3.11) for Neqv >= 1 and 0 <= tau_a / su,D <= 1."""
+    a0, a1, a2, a3 = drammen_coefficients(neqv)
+    x = _tau_ratio(tau_ratio)
+    return a0 + a1 * x + a2 * x * x + a3 * x ** 3
+
+
+def ocr_adjustment_factor(ocr: float, tau_ratio: float) -> float:
+    """KOCR of Eq. (3.16) for OCR >= 1 and 0 <= tau_a / su,D <= 1."""
+    ocr_value = _at_least_one("ocr", ocr)
+    x = _tau_ratio(tau_ratio)
+    a = 0.359 * math.exp(-0.543 * x)
+    b = 0.429 * math.log(1.0 + 1.496 * (1.0 - x))
+    return 1.0 - b * (2.0 / math.pi) * math.atan(a * (ocr_value - 1.0))
+
+
+def ocr_from_strength_ratio(
+    su_d_overconsolidated_kpa: float, su_d_normally_consolidated_kpa: float,
+    m: float = OCR_EXPONENT_GUIDANCE,
+) -> float:
+    """OCR = [(su,D)OCR / (su,D)OCR=1]^(1/m), Eq. (3.15); m = 0.82 is the guidance value."""
+    ratio = positive("su_d_overconsolidated_kpa", su_d_overconsolidated_kpa) / positive(
+        "su_d_normally_consolidated_kpa", su_d_normally_consolidated_kpa)
+    return ratio ** (1.0 / positive("m", m))
+
+
+def cyclic_loading_factor(neqv: float, tau_ratio: float, *, ucy0: float, ocr: float = 1.0) -> float:
+    """Ucy of Eq. (3.19) at a given tau_a / su,D; Ucy0 > 0 is the clay's two-way mean Ucy."""
+    x = _tau_ratio(tau_ratio)
+    u0 = positive("ucy0", ucy0)
+    a0 = drammen_coefficients(neqv)[0]
+    return ocr_adjustment_factor(ocr, x) * ucy_drammen(neqv, x) * ((u0 / a0) * (1.0 - x) + x)
+
+
+@dataclass(frozen=True)
+class CyclicLoadingFactor:
+    """Characteristic Ucy at the fixed point of Eqs. (3.18) and (3.19)."""
+
+    ucy: float
+    tau_ratio: float
+    ucy_drammen: float
+    kocr: float
+    iterations: int
+    notes: tuple[str, ...]
+    solver: str = "fixed point (Sec. 3.2.5.3 Steps 1-5)"
+    locator: str = "Sec. 3.2.5.1 Eqs. (3.11)-(3.13), Sec. 3.2.5.2 Eq. (3.16), Sec. 3.2.5.3 Eqs. (3.18)-(3.19)"
+    source: str = SOURCE
+
+
+def characteristic_cyclic_loading_factor(
+    *, design_mean_tension_kn: float, design_tension_kn: float, neqv: float, ucy0: float,
+    ocr: float = 1.0,
+) -> CyclicLoadingFactor:
+    """Characteristic Ucy by the iteration of Sec. 3.2.5.3, starting from Ucy = 1.
+
+    Domain: 0 <= Td,mean <= Td, Td > 0 (kN); Neqv >= 1; Ucy0 > 0; OCR >= 1.
+    The fixed-point iteration of the RP is tried first; if a trial leaves [0, 1] or it
+    does not converge, a bisection on [0, 1] finds the root of x = (Td,mean / Td) Ucy(x).
+    Raises ValueError when no root lies in [0, 1] (Eq. (3.11) is fitted there only);
+    the result is then not established.
+    """
+    td = positive("design_tension_kn", design_tension_kn)
+    td_mean = non_negative("design_mean_tension_kn", design_mean_tension_kn)
+    if td_mean > td:
+        raise ValueError(f"design_mean_tension_kn {td_mean} must not exceed design_tension_kn {td}")
+    neqv_value = _neqv(neqv)
+    positive("ucy0", ucy0)
+    ratio = td_mean / td
+
+    def ucy_at(x: float) -> float:
+        return cyclic_loading_factor(neqv_value, x, ucy0=ucy0, ocr=ocr)
+
+    ucy, iteration, solver = None, 0, "fixed point (Sec. 3.2.5.3 Steps 1-5)"
+    trial = 1.0
+    for iteration in range(1, _MAX_ITERATIONS + 1):
+        x = ratio * trial
+        if x > 1.0:
+            break  # a trial overshoot does not place the solution outside [0, 1]
+        updated = ucy_at(x)
+        if abs(updated - trial) <= _TOLERANCE * max(1.0, abs(updated)):
+            ucy = updated
+            break
+        trial = updated
+    if ucy is None:
+        # Bracketed solve of g(x) = x - (Td,mean / Td) Ucy(x) = 0 on [0, 1]; g(0) <= 0.
+        solver = "bisection on [0, 1] after the fixed-point iteration left the range"
+        low, high = 0.0, 1.0
+        if high - ratio * ucy_at(high) < 0.0:
+            raise ValueError("no tau_a / su,D in [0, 1] satisfies Eqs. (3.18)-(3.19): Ucy is "
+                             "not established outside the fitted range of Eq. (3.11)")
+        for iteration in range(iteration + 1, iteration + 201):
+            mid = 0.5 * (low + high)
+            if mid - ratio * ucy_at(mid) < 0.0:
+                low = mid
+            else:
+                high = mid
+            if high - low <= 1e-15:
+                break
+        ucy = ucy_at(high)
+    x = ratio * ucy
+    if x > 1.0 + 1e-12:
+        raise ValueError(f"tau_a / su,D = {x:.6f} exceeds 1 at convergence: Ucy is not established")
+    x = min(x, 1.0)
+    notes = []
+    if not (NEQV_PLOTTED[0] <= neqv_value <= NEQV_PLOTTED[1]):
+        notes.append(f"Neqv = {neqv_value:g} is outside the range plotted in Figure 3-4 (3 to 25)")
+    notes.append("Eq. (3.11) is fitted to Drammen clay; Ucy0 sets the clay in question (Eq. (3.19))")
+    return CyclicLoadingFactor(
+        ucy=ucy, tau_ratio=x, ucy_drammen=ucy_drammen(neqv_value, x),
+        kocr=ocr_adjustment_factor(ocr, x), iterations=iteration, notes=tuple(notes),
+        solver=solver,
+    )
+
+
+def partial_factors(limit_state: str, consequence_class: int) -> tuple[float, float, float]:
+    """(gamma_mean, gamma_dyn, gamma_m) of Table 3-1 for ULS or ALS and class 1 or 2."""
+    key = (limit_state, consequence_class)
+    if isinstance(consequence_class, bool) or key not in PARTIAL_FACTORS:
+        raise ValueError(f"no Table 3-1 factors for limit state {limit_state!r} and "
+                         f"consequence class {consequence_class!r} (ULS or ALS, class 1 or 2)")
+    return PARTIAL_FACTORS[key]
+
+
+@dataclass(frozen=True)
+class DesignLineTension:
+    """Td of Eq. (2.2), Td,mean = TC,mean gamma_mean, and the Table 3-1 factors."""
+
+    design_tension_kn: float
+    design_mean_tension_kn: float
+    gamma_mean: float
+    gamma_dyn: float
+    gamma_m: float
+    locator: str = "Eq. (2.2), Table 3-1"
+    source: str = SOURCE
+
+
+def design_line_tension(
+    *, mean_tension_kn: float, dynamic_tension_kn: float, limit_state: str, consequence_class: int,
+) -> DesignLineTension:
+    """Td = TC,mean gamma_mean + TC,dyn gamma_dyn, Eq. (2.2); tensions >= 0 kN."""
+    t_mean = non_negative("mean_tension_kn", mean_tension_kn)
+    t_dyn = non_negative("dynamic_tension_kn", dynamic_tension_kn)
+    g_mean, g_dyn, g_m = partial_factors(limit_state, consequence_class)
+    return DesignLineTension(
+        design_tension_kn=t_mean * g_mean + t_dyn * g_dyn, design_mean_tension_kn=t_mean * g_mean,
+        gamma_mean=g_mean, gamma_dyn=g_dyn, gamma_m=g_m,
+    )
+
+
+@dataclass(frozen=True)
+class PlateAnchorDesignCheck:
+    """Rd = Rs Ucy / gamma_m against Td, Eqs. (3.20) and (3.21)."""
+
+    design_resistance_kn: float
+    characteristic_resistance_kn: float
+    design_tension_kn: float
+    margin_kn: float
+    utilisation: float
+    passes: bool
+    locator: str = "Sec. 3.3 Eqs. (3.20)-(3.22)"
+    source: str = SOURCE
+
+
+def plate_anchor_design_check(
+    *, static_resistance_kn: float, ucy: float, gamma_m: float, design_tension_kn: float,
+) -> PlateAnchorDesignCheck:
+    """Design check Rd - Td >= 0 with Rd = Rs Ucy / gamma_m; all inputs > 0."""
+    rs = positive("static_resistance_kn", static_resistance_kn)
+    rc = rs * positive("ucy", ucy)
+    rd = rc / positive("gamma_m", gamma_m)
+    td = positive("design_tension_kn", design_tension_kn)
+    return PlateAnchorDesignCheck(
+        design_resistance_kn=rd, characteristic_resistance_kn=rc, design_tension_kn=td,
+        margin_kn=rd - td, utilisation=td / rd, passes=rd - td >= 0.0,
+    )
+
+
+def minimum_plate_depth(
+    *, design_tension_kn: float, gamma_m: float, bearing_capacity_factor: float,
+    shape_factor: float, eta: float, plate_area_m2: float, ucy: float,
+    su_seabed_kpa: float, su_gradient_kpa_per_m: float,
+) -> float:
+    """z_plate >= (1 / k1) [Td gamma_m / (Nc sc eta A Ucy) - su,0], Eq. (3.24), m.
+
+    One clay layer with su = su,0 + k1 z and k1 > 0. Nc depends on z (Sec. 3.2.2), so
+    the caller passes the Nc of the depth being checked. A value at or below 0 m means
+    the strength at the seabed already meets Td.
+    """
+    td = positive("design_tension_kn", design_tension_kn)
+    capacity_per_kpa = (positive("bearing_capacity_factor", bearing_capacity_factor)
+                        * positive("shape_factor", shape_factor)
+                        * in_range("eta", eta, 0.0, 1.0, low_inclusive=False)
+                        * positive("plate_area_m2", plate_area_m2) * positive("ucy", ucy))
+    su0 = non_negative("su_seabed_kpa", su_seabed_kpa)
+    k1 = positive("su_gradient_kpa_per_m", su_gradient_kpa_per_m)
+    depth = (td * positive("gamma_m", gamma_m) / capacity_per_kpa - su0) / k1
+    return finite("minimum plate depth", depth)

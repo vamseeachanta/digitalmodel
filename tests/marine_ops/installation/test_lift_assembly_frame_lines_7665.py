@@ -104,13 +104,26 @@ def test_no_lines_file_gives_the_buoy_sums(tmp_path):
     assert not any("line nodes" in gap for gap in result["not_established"])
 
 
+@pytest.mark.parametrize("other_end", ["Fixed", "Block B"])
+def test_line_with_an_end_off_the_parent_is_named_not_summed(tmp_path, other_end):
+    # Frame 1 (128.364 kg, see above) with end B moved to another object or
+    # to a child: its weight is shared, so it is named, not summed (#7675).
+    def edit(d):
+        d["Lines"][0][KEY][1][0] = other_end
+    full = assembly_totals(MANIFOLD, "Main Buoy")
+    result = assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
+    assert result["lines_not_summed"] == ["Frame 1"]
+    assert result["line_totals"]["line_count"] == 29
+    assert "Frame 1" in result["not_established"][0]
+    assert "1 line with an end" in result["not_established"][0]
+    assert full["mass_kg"] - result["mass_kg"] == pytest.approx(
+        full["lines"][0]["mass_kg"], rel=1e-9)
+    assert full["lines"][0]["mass_kg"] == pytest.approx(128.364, abs=5e-4)
+
+
 @pytest.mark.parametrize("edit, match", [
-    (lambda d: d["Lines"][0][KEY][1].__setitem__(0, "Fixed"), "both ends"),
-    (lambda d: d["Lines"][0][KEY][1].__setitem__(0, "Block B"), "both ends"),
-    (lambda d: d["Lines"][0][KEY][0].__setitem__(1, 5.0), "straight"),
     (lambda d: d["Lines"][0]["Sections"][0].__setitem__("Length", float("nan")), "finite"),
     (lambda d: d["Lines"][0]["Sections"][0].__setitem__("NumberOfSegments", 1.5), "whole"),
-    (lambda d: d["Lines"][0].pop("Sections"), "Sections|NumberOfSegments"),
     (lambda d: d["Lines"][0].__setitem__("ContentsDensity", None), "real scalar"),
     (lambda d: d["Lines"][0].__setitem__("ContentsDensity", True), "real scalar"),
     (lambda d: d["Lines"][0].__setitem__("ContentsDensity", "1.025"), "real scalar"),
@@ -121,10 +134,33 @@ def test_line_inputs_outside_the_domain_are_refused(tmp_path, edit, match):
         assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
 
 
+@pytest.mark.parametrize("name, edit, reason", [
+    ("07_lines.yml", lambda d: d["Lines"][0][KEY][0].__setitem__(1, 5.0), "not straight"),
+    ("07_lines.yml", lambda d: d["Lines"][0].pop("Sections"), "no sections"),
+    ("07_lines.yml", lambda d: d["Lines"][0].__setitem__("ContentsMethod", "Free flooding"),
+     "contents not uniform"),
+    ("07_lines.yml", lambda d: d["Lines"][0].__setitem__("AttachmentType", ["Clump"]),
+     "attachments"),
+    ("07_lines.yml", lambda d: d["Lines"][0][KEY][0].append("Main Buoy"),
+     "z relative"),
+    ("05_line_types.yml", lambda d: d["LineTypes"][2].__setitem__("Category", "General"),
+     "section 1 is not a homogeneous pipe"),
+    ("05_line_types.yml", lambda d: d["LineTypes"][2].__setitem__("CoatingThickness", 0.01),
+     "section 1 is coated or lined"),
+])
+def test_parent_line_not_read_as_a_pipe_is_named_not_summed(tmp_path, name, edit, reason):
+    # Frame 1 (Steel Tube#2, the third line type) is left out with its reason;
+    # the buoys are still summed (#7675: named, not summed).
+    result = assembly_totals(_edited(tmp_path, name, edit), "Main Buoy")
+    assert "Frame 1" in result["lines_not_summed"]
+    assert "Frame 1" not in [line["name"] for line in result["lines"]]
+    assert f"Frame 1: {reason}" in result["not_established"][0]
+    assert result["buoy_totals"]["mass_kg"] == pytest.approx(119281.0, rel=1e-12)
+    assert result["line_totals"]["line_count"] + len(result["lines_not_summed"]) == 30
+
+
 @pytest.mark.parametrize("edit, match", [
     (lambda d: d["LineTypes"][2].__setitem__("ID", 0.2), "ID"),
-    (lambda d: d["LineTypes"][2].__setitem__("Category", "General"), "homogeneous"),
-    (lambda d: d["LineTypes"][2].__setitem__("CoatingThickness", 0.01), "coated"),
     (lambda d: d["LineTypes"][2].__setitem__("MaterialDensity", float("inf")), "finite"),
 ])
 def test_line_type_inputs_outside_the_domain_are_refused(tmp_path, edit, match):
@@ -144,7 +180,7 @@ def _block_b(d):
     (lambda d: _block_b(d).__setitem__("Mass", -1.0), "nonnegative"),
     (lambda d: _block_b(d).__setitem__("Volume", float("nan")), "finite"),
     (lambda d: _block_b(d).pop("Mass"), "Mass"),
-    (lambda d: _block_b(d).__setitem__("CentreOfMass", [0, 0]), "reshape"),
+    (lambda d: _block_b(d).__setitem__("CentreOfMass", [0, 0]), "3 values"),
     (lambda d: _block_b(d).__setitem__("InitialAttitude", [0, float("nan"), 0]), "finite"),
     (lambda d: _block_b(d).__setitem__("MomentsOfInertia", [1, -1, 1]), "non-negative"),
     (lambda d: _block_b(d).__setitem__("Name", "Block A"), "unique"),
@@ -208,5 +244,5 @@ def test_massless_assembly_is_refused(tmp_path):
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     massless(data)
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    with pytest.raises(ValueError, match="mass is zero"):
+    with pytest.raises(ValueError, match="assembly mass_kg"):
         assembly_totals(copy, "Main Buoy")

@@ -155,3 +155,13 @@ def test_row_without_trailing_columns_is_read(tmp_path):
 def test_malformed_end_table_is_refused(tmp_path, edit, match):
     with pytest.raises(ValueError, match=match):
         assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
+
+
+@pytest.mark.parametrize("text", ["", "# no lines\n", "Lines:\n"])
+def test_empty_lines_file_gives_the_buoy_sums(tmp_path, text):
+    copy = tmp_path / "m"
+    shutil.copytree(MANIFOLD, copy)
+    (copy / "includes" / "07_lines.yml").write_text(text, encoding="utf-8")
+    result = assembly_totals(copy, "Main Buoy")
+    assert result["lines"] == [] and result["lines_not_summed"] == []
+    assert result["mass_kg"] == pytest.approx(119281.0, rel=1e-12)

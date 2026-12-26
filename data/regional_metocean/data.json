@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin.",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin.",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -389,6 +389,41 @@
       ],
       "current_profiles": [],
       "not_established": "extremes by return period (a five-year operational record; the hurricane extremes of this area are the API 2INT-MET regions, whose 26 N bound lies 0.05 deg north of the buoy), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3208 m station waves to other water depths"
+    },
+    {
+      "id": "us_east_montauk_44017",
+      "label": "US East Coast, south-west of Montauk Point (NDBC 44017, ISD 996330, 40.70 N 72.00 W)",
+      "transcribed_region": "not transcribed: statistics computed from the ISD 996330 buoy record held in the repository",
+      "bounds": {"west_lon_deg": -72.0, "east_lon_deg": -72.0, "north_of_lat_deg": 40.7, "south_of_lat_deg": 40.7},
+      "basis": "single-station operational wind statistics at one buoy (a point, not a regional field)",
+      "citation_id": "isd_996330_44017",
+      "locator": "file data/regional_metocean/isd_996330_44017_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_44017_hourly.py; completeness table in sources.yml",
+      "applicability": {"wave_min_water_depth_m": 0, "current_min_water_depth_m": 0, "wind_min_water_depth_m": 0},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "waves (the ISD buoy record holds no wave fields; the NDBC host is refused by the cloud network), current profiles, extremes by return period, water depth at the buoy (not read from a source), the wind lease areas themselves",
+      "wind_resource": {
+        "citation_id": "isd_996330_44017",
+        "locator": "file data/regional_metocean/isd_996330_44017_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_44017_hourly.py; completeness table in sources.yml",
+        "series_file": "data/regional_metocean/isd_996330_44017_hourly.csv.gz",
+        "height_m": null,
+        "height_status": "not established: the ISD record gives no anemometer height and the NDBC station page was not readable",
+        "averaging": "not established: the ISD record does not state the averaging period of the buoy wind",
+        "speed_resolution_m_s": 1.0,
+        "years_used": [2003, 2004],
+        "record_hours": 16346,
+        "calm_hours": 123,
+        "mean_m_s": 6.891,
+        "std_m_s": 3.547,
+        "max_m_s": 21.0,
+        "weibull_mle_non_calm": {"k": 2.0944, "scale_m_s": 7.853},
+        "weibull_moments_all": {"k": 2.0348, "scale_m_s": 7.778},
+        "direction_sector_count": 12,
+        "sector_frequencies": [0.0592, 0.0731, 0.0897, 0.0627, 0.0456, 0.0494, 0.0824, 0.1186, 0.1156, 0.104, 0.1144, 0.0853],
+        "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly values only), extremes by return period (2 years of record), joint wind-wave distribution, 1991 to 2002 and 2008 (under 70 % of hours in the ISD files), 1993, 1995 to 2000 and 2005 to 2007 (no ISD file)"
+      }
     }
   ],
   "not_established": {
