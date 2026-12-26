@@ -20,6 +20,7 @@ from digitalmodel.current_loads.loads import MemberLoad, member_load, reynolds_n
 from digitalmodel.current_loads.profiles import (
     CurrentProfile,
     PowerLawProfile,
+    _refuse_bool,
     linear_shear_profile,
     slab_profile,
 )
@@ -35,6 +36,7 @@ def dnv_cd_steady(roughness_ratio: float) -> float:
     Delta = k/D. Post-critical Reynolds number. Register keys ``dnv.cd.steady_*``.
     """
     reg = load_register()
+    _refuse_bool(roughness_ratio, "roughness_ratio")
     if roughness_ratio < 0 or not math.isfinite(roughness_ratio):
         raise ValueError("roughness_ratio must be finite and >= 0")
     smooth = float(reg["dnv.cd.steady_smooth"].require())

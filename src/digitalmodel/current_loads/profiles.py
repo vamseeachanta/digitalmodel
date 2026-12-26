@@ -24,7 +24,26 @@ from typing import Sequence
 import numpy as np
 
 
+def _refuse_bool(value: object, name: str) -> None:
+    """Raise ValueError for Booleans, which float() would read as 1 or 0 (#6367).
+
+    Covers ``bool``, ``numpy.bool_``, any ndarray of bool dtype (0-d, size-1 or
+    larger, masked or not) and an object-dtype ndarray holding any of these,
+    at any nesting depth. The
+    array is not unwrapped with ``.item()``, which would drop a mask (#6715).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a real number, not a boolean ({value!r})")
+    if isinstance(value, np.ndarray) and value.dtype.kind == "b":
+        raise ValueError(f"{name} must be a real number, not a boolean ({value!r})")
+    if isinstance(value, np.ndarray) and value.dtype == object:
+        # Recurse: an object array can hold a 0-d or size-1 Boolean array (review s1).
+        for x in value.flat:
+            _refuse_bool(x, name)
+
+
 def _check_positive(value: float, name: str) -> float:
+    _refuse_bool(value, name)
     value = float(value)
     if not np.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0")
@@ -32,6 +51,7 @@ def _check_positive(value: float, name: str) -> float:
 
 
 def _check_speed(value: float, name: str) -> float:
+    _refuse_bool(value, name)
     value = float(value)
     if not np.isfinite(value) or value < 0.0:
         raise ValueError(f"{name} must be finite and >= 0 (unidirectional current)")
@@ -51,6 +71,7 @@ class CurrentProfile:
         return np.array([self.speed(s) for s in depths])
 
     def _check_depth(self, depth: float) -> float:
+        _refuse_bool(depth, "depth")
         depth = float(depth)
         # Both bound comparisons are false for NaN, so check it first (#6213).
         if not math.isfinite(depth):
@@ -115,6 +136,9 @@ class TabulatedProfile(CurrentProfile):
 
     def __post_init__(self) -> None:
         _check_positive(self.water_depth, "water_depth")
+        # Check the raw entries: the float cast below would turn True into 1.0 (#6367).
+        _refuse_bool(np.asarray(self.depths, dtype=object), "depths")
+        _refuse_bool(np.asarray(self.speeds_table, dtype=object), "speeds")
         z = np.asarray(self.depths, dtype=float)
         v = np.asarray(self.speeds_table, dtype=float)
         if z.ndim != 1 or z.size < 2 or z.size != v.size:
