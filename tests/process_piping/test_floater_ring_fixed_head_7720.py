@@ -140,3 +140,37 @@ def test_pump_check_with_a_fixed_head_supply_is_refused():
                                       "clause": "rate table"},
                           ring_main=network, remote_pressure_required_kpa=700.0,
                           pump_systems=pumps, redundancy=redundancy)
+
+
+def _colebrook_head_loss(q_m3_h, length, d, eps, nu):
+    """Darcy-Weisbach head loss (m) with Colebrook-White, signed with the flow."""
+    q = q_m3_h / 3600.0
+    v = abs(q) / (math.pi * d ** 2 / 4.0)
+    re = v * d / nu
+    f = 0.02
+    for _ in range(200):
+        f = (-2.0 * math.log10(eps / (3.7 * d) + 2.51 / (re * math.sqrt(f)))) ** -2
+    return math.copysign(f * length / d * v ** 2 / (2.0 * G), q)
+
+
+def test_fixed_head_far_from_the_laminar_start_converges():
+    # Review case of #8400 (r5060192439): the undamped Newton step overshot from the
+    # laminar start and the inner Hardy Cross balance failed after 500 sweeps.
+    r = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h={"2": 1.0}, supply_node="0",
+                       supply_heads_m={"3": 50.0}, **PIPE)
+    assert r["fixed_head_residual_m"] <= 1e-9
+    flows = [p["flow_m3_h"] for p in r["pipes"]]
+    # Independent comparator: Colebrook head losses along 0-1-2-3 sum to the 50 m set
+    # at node 3 (node 3 above the reference supply, so the losses run 3 -> 0).
+    path = sum(_colebrook_head_loss(q, length, 0.3, 4.5e-5, 1.19e-6)
+               for q, (_, _, length) in zip(flows[:3], TWO_LOOPS[:3]))
+    assert -path == pytest.approx(50.0, rel=1e-6)
+    # Continuity at every node from the reported pipe flows.
+    by_node = {n["node"]: n for n in r["nodes"]}
+    for node, row in by_node.items():
+        out = sum(q for q, (a, _, _) in zip(flows, TWO_LOOPS) if a == node)
+        inn = sum(q for q, (_, b, _) in zip(flows, TWO_LOOPS) if b == node)
+        supplied = row["supply_m3_h"]
+        assert supplied - row["offtake_m3_h"] == pytest.approx(out - inn, abs=1e-6)
+    assert by_node["3"]["supply_m3_h"] > 0
+    assert r["reference_supply_m3_h"] < 0
