@@ -79,9 +79,18 @@ def _value(spec: Any) -> Any:
     if "lookup" in spec:
         return _resolve(spec["lookup"])[spec["key"]]
     if "repeat" in spec:
-        return [_value(spec["repeat"]) for _ in range(int(spec["times"]))]
+        times = spec["times"]
+        if type(times) is not int or not 0 <= times <= sys.maxsize:
+            raise ValueError("times must be a nonnegative list length")
+        return [_value(spec["repeat"]) for _ in range(times)]
     if "numpy" in spec:
-        return getattr(np, spec["numpy"])(_value(spec["value"]))
+        dtype = np.dtype(spec["numpy"])
+        value = _value(spec["value"])
+        if dtype.kind in "iu":
+            bounds = np.iinfo(dtype)
+            if type(value) is not int or not bounds.min <= value <= bounds.max:
+                raise ValueError(f"expected an integer in range for {dtype}")
+        return dtype.type(value)
     if "value" in spec:
         return _value(spec["value"])
     raise ValueError(f"unrecognised input spec {spec!r}")
@@ -100,15 +109,26 @@ def _extract(result: Any, path: str | None) -> Any:
     return result
 
 
+class _CaseError(Exception):
+    """The case could not be prepared or its output could not be read."""
+
+
 def evaluate(case: dict[str, Any]) -> Any:
-    """Call the case's public function (and method, if any); return the output."""
-    func = _resolve(case["function"])
-    inputs = {k: _value(v) for k, v in case.get("inputs", {}).items()}
+    """Only exceptions from the scored call can satisfy an expected refusal."""
+    try:
+        func = _resolve(case["function"])
+        inputs = {k: _value(v) for k, v in case.get("inputs", {}).items()}
+        if "method" in case:
+            func = getattr(func(**inputs), case["method"])
+            inputs = {k: _value(v) for k, v in case.get("method_inputs", {}).items()}
+    except Exception as exc:
+        raise _CaseError(f"input setup failed: {exc}") from exc
+
     result = func(**inputs)
-    if "method" in case:
-        method_inputs = {k: _value(v) for k, v in case.get("method_inputs", {}).items()}
-        result = getattr(result, case["method"])(**method_inputs)
-    return _extract(result, case.get("output"))
+    try:
+        return _extract(result, case.get("output"))
+    except Exception as exc:
+        raise _CaseError(f"output extraction failed: {exc}") from exc
 
 
 def _expected(case: dict[str, Any]) -> Any:
@@ -118,8 +138,8 @@ def _expected(case: dict[str, Any]) -> Any:
     return _value(spec)
 
 
-def _real(value: Any) -> float | None:
-    """``value`` as a float when it is a real number, else None.
+def _real(value: Any) -> int | float | None:
+    """Return a real scalar, preserving integer precision, or None.
 
     Booleans (``bool``, ``numpy.bool_``), durations (``numpy.timedelta64``,
     which NumPy registers as ``numbers.Real``), complex numbers (even with a zero
@@ -133,23 +153,36 @@ def _real(value: Any) -> float | None:
     if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
         return None
     try:
-        return float(value)
+        converted = float(value)
+        # Narrowing a finite longdouble can manufacture an exact zero or infinity.
+        if (converted == 0 or math.isinf(converted)) and value != converted:
+            return None
+        return int(value) if isinstance(value, numbers.Integral) else converted
     except (TypeError, ValueError, OverflowError):
         return None
 
 
 def _compare(actual: Any, expected: Any, tol: dict[str, float]) -> tuple[bool, float | None]:
     if expected is None or isinstance(expected, (bool, str)):
-        return actual == expected and type(actual) is type(expected), None
+        return type(actual) is type(expected) and actual == expected, None
     actual = _real(actual)
-    if actual is None:
+    expected = _real(expected)
+    if actual is None or expected is None or not isinstance(tol, dict):
         return False, None
-    expected = float(expected)
-    if math.isinf(expected) or math.isnan(actual):
+    rtol, atol = _real(tol.get("rel", 0.0)), _real(tol.get("abs", 0.0))
+    if any(t is None or not math.isfinite(t) or t < 0 for t in (rtol, atol)):
+        return False, None
+    if not math.isfinite(expected) or not math.isfinite(actual):
         return actual == expected, None
-    rel = abs(actual - expected) / abs(expected) if expected != 0.0 else None
-    ok = math.isclose(actual, expected, rel_tol=tol.get("rel", 0.0), abs_tol=tol.get("abs", 0.0))
-    return ok, rel
+    error = abs(actual - expected)
+    rel = error / abs(expected) if expected else None
+    # Compare inclusive bounds directly to avoid cancellation at a decimal edge.
+    limit = max(atol, abs(expected) * rtol)
+    if limit == 0:
+        return actual == expected, rel
+    if isinstance(actual, int) and isinstance(expected, int):
+        return error <= limit, rel
+    return expected - limit <= actual <= expected + limit, rel
 
 
 def run_case(case: dict[str, Any], defaults: dict[str, Any]) -> Outcome:
@@ -159,13 +192,18 @@ def run_case(case: dict[str, Any], defaults: dict[str, Any]) -> Outcome:
     gap_issue = gap.get("issue") if isinstance(gap, dict) else None
     observed = str(gap.get("observed", "")) if isinstance(gap, dict) else ""
     wants_raise = isinstance(expected, dict) and "raises" in expected
+    if wants_raise:
+        wanted = getattr(builtins, str(expected["raises"]), None)
+        if not isinstance(wanted, type) or not issubclass(wanted, Exception):
+            return Outcome(case["id"], "ERROR", None, expected, None, "invalid exception type")
     try:
         actual = evaluate(case)
+    except _CaseError as exc:
+        return Outcome(case["id"], "ERROR", None, expected, None, str(exc))
     except Exception as exc:  # a raise is a result, not a runner failure
         name = type(exc).__name__
         message = f"{name}: {exc}"
         if wants_raise:
-            wanted = getattr(builtins, expected["raises"])
             status = "PASS" if isinstance(exc, wanted) else ("GAP" if gap and name == observed else "ERROR")
             return Outcome(case["id"], status, name, expected["raises"], None, message, gap_issue)
         status = "GAP" if gap and name == observed else "ERROR"
@@ -194,7 +232,7 @@ def load_cases(path: Path = CASES_FILE) -> tuple[list[dict[str, Any]], dict[str,
 
 def run_all(case_id: str | None = None) -> list[Outcome]:
     cases, defaults = load_cases()
-    if case_id:
+    if case_id is not None:
         cases = [c for c in cases if c["id"] == case_id]
         if not cases:
             raise SystemExit(f"no case {case_id!r}")

@@ -109,7 +109,7 @@ def test_no_free_span_function_is_rescored():
 
 
 def test_runner_prints_score(capsys):
-    bench.main([])
+    assert bench.main([]) == 0
     out = capsys.readouterr().out
     assert f"/{len(_CASES)} cases pass" in out
 
@@ -198,3 +198,98 @@ def test_duration_is_not_scored_as_coefficient(value):
 )
 def test_compare_rejects_time_values(value):
     assert bench._compare(value, 4.0, {"rel": 1e-9}) == (False, None)
+
+
+@pytest.mark.parametrize("case_id, value", [
+    ("scr-lock-in-mid-band", np.array([True, False])),
+    ("scr-near-band-marginal", np.array(["marginal", "safe"])),
+    ("tv-bands-between", np.array([None, None])),
+])
+def test_array_cannot_match_categorical_output(case_id, value):
+    assert bench._compare(value, _case(case_id)["expected"], {}) == (False, None)
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).maxexp <= 1024, reason="no wider float")
+@pytest.mark.parametrize("exponent, expected", [(400, np.inf), (-400, 0.0)])
+def test_float_conversion_cannot_create_infinity_or_zero(exponent, expected):
+    actual = np.longdouble(f"1e{exponent}")
+    assert bench._compare(actual, expected, {"abs": 0.0}) == (False, None)
+
+
+@pytest.mark.parametrize("invalid", [True, "1", 1.5, [], -1])
+def test_repeat_requires_nonnegative_integer(invalid):
+    with pytest.raises(ValueError):
+        bench._value({"repeat": 1, "times": invalid})
+
+
+@pytest.mark.parametrize("invalid", [True, "1", 1.5, [], -1, 2**64])
+def test_numpy_integer_spec_cannot_change_input(invalid):
+    with pytest.raises(ValueError):
+        bench._value({"numpy": "uint64", "value": invalid})
+
+
+@pytest.mark.parametrize("bad_spec", [{"unknown": 1}, {"numpy": "int64", "value": np.nan}])
+def test_setup_error_is_not_expected_refusal(bad_spec):
+    case = dict(_case("st-shedding-nan-velocity"), method_inputs={"velocity": bad_spec})
+    assert bench.run_case(case, _DEFAULTS).status == "ERROR"
+
+
+def test_constructor_error_is_not_method_refusal():
+    case = dict(_case("ov-beam-euler-compression-refused"), inputs={"length": -1})
+    assert bench.run_case(case, _DEFAULTS).status == "ERROR"
+
+
+def test_only_exception_types_can_be_expected():
+    case = dict(_case("st-shedding-nan-velocity"), expected={"raises": "object"})
+    assert bench.run_case(case, _DEFAULTS).status == "ERROR"
+
+
+@pytest.mark.parametrize("limit", [True, np.inf, np.nan, -1.0, None, "1"])
+def test_invalid_tolerance_cannot_pass_even_on_match(limit):
+    assert bench._compare(1.0, 1.0, {"rel": limit})[0] is False
+
+
+def test_relative_limit_uses_the_reference_value():
+    # 1/128 exactly, then the next larger representable result.
+    limit = 1 / 128
+    assert bench._compare(1 + limit, 1.0, {"rel": limit}) == (True, limit)
+    outside = np.nextafter(1 + limit, np.inf)
+    assert bench._compare(outside, 1.0, {"rel": limit})[0] is False
+
+
+def test_empty_filter_does_not_run_all_cases():
+    with pytest.raises(SystemExit, match="no case"):
+        bench.run_all("")
+
+
+@pytest.mark.parametrize("edge", [0.99, 1.01])
+def test_one_percent_limit_is_inclusive(edge):
+    assert bench._compare(edge, 1.0, {"rel": 0.01})[0]
+    outside = np.nextafter(edge, 0.0 if edge < 1 else np.inf)
+    assert not bench._compare(outside, 1.0, {"rel": 0.01})[0]
+
+
+def test_exact_integer_comparison_preserves_large_values():
+    value = np.int64(2**53 + 1)
+    assert not bench._compare(value, 2**53, {"abs": 0.0})[0]
+    assert bench._compare(value, 2**53 + 1, {"abs": 0.0})[0]
+
+
+def test_extraction_error_is_not_expected_refusal():
+    case = dict(_case("scr-lock-in-mid-band"), output="4", expected={"raises": "IndexError"})
+    assert bench.run_case(case, _DEFAULTS).status == "ERROR"
+
+
+def test_linear_tension_midpoint_error():
+    """Compare the midpoint travel time with the linear-tension integral."""
+    import math
+
+    case = _case("tb-wkb-linear-tension-string")
+    n = case["inputs"]["segment_lengths"]["times"]
+    travel = math.fsum(
+        (1000 / n) * math.sqrt(200 / (1e6 + (i + 0.5) * 1e6 / n)) for i in range(n)
+    )
+    exact = 2000 * math.sqrt(200) / (math.sqrt(2e6) + math.sqrt(1e6))
+    assert case["expected"]["value"] == pytest.approx(math.pi / exact, rel=1e-12)
+    assert "4.06e-9" in case["hand_calc"]
+    assert exact / travel - 1 == pytest.approx(4.06e-9, rel=0.002)

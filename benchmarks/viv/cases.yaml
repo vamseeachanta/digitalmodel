@@ -24,6 +24,11 @@
 # from two public primary sources (the DNV documents need a sign-in to download,
 # and unofficial copies are not used). The case then scores the module's
 # arithmetic with that coefficient as the module states it.
+# Independent checks used OpenStax University Physics vol. 1 (14.6, 16.3,
+# 16.6), OpenFAST AeroDyn Aeroacoustics (Strouhal definition), and welib
+# (beams/theory.py, tools/damping.py, hydro/addedmass.py). Exact Blevins,
+# Newman, EN and DNV locators are not established from accessible editions.
+# St = 0.2 and the screening bands are model assumptions.
 # `known_gap` marks a case that fails against its expected value; the issue holds
 # the evidence and the module is not changed by the benchmark. `observed` is the
 # exception the code raises instead, or `value` when it returns a value.
@@ -119,7 +124,6 @@ cases:
   expected: {value: 0.2, unit: "-"}
   source: {type: hand_calculation, basis: "as st-strouhal-subcritical; a NumPy integer Re is a finite number"}
   hand_calc: "Re = numpy.int64(100000) is the same Reynolds number as 1e5: St = 0.2"
-  known_gap: {issue: 6233, observed: ValueError}
 
 - id: st-strouhal-below-qualified-range
   function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
@@ -152,7 +156,6 @@ cases:
   expected: {value: 0.2, unit: "-"}
   source: {type: hand_calculation, basis: "as ov-strouhal-subcritical; a NumPy integer Re is a finite number"}
   hand_calc: "Re = numpy.int64(100000): St = 0.2"
-  known_gap: {issue: 6234, observed: ValueError}
 
 # ===========================================================================
 # Stability parameter and reduced velocity (orcaflex.viv_screening)
@@ -212,7 +215,6 @@ cases:
   tolerance: {abs: 5.0e-4}
   source: {type: hand_calculation, basis: "V_R = U / (f_n D); a NumPy integer frequency is a number"}
   hand_calc: "V_R = 0.8 / (1 x 0.3239) = 2.469898 (reported 2.470)"
-  known_gap: {issue: 6234, observed: ValueError}
 
 # ===========================================================================
 # Beam natural frequencies, orcaflex.viv_screening.BeamProperties (beam B)
@@ -302,7 +304,6 @@ cases:
   expected: {value: 3.0376661059130914, unit: Hz}
   source: {type: hand_calculation, basis: "pinned beam f_2 = 4 f_1; numpy.int64(2) is the whole number 2"}
   hand_calc: "f_2 = 4 x 0.759416526 = 3.037666106 Hz"
-  known_gap: {issue: 6234, observed: ValueError}
 
 # ===========================================================================
 # Natural frequencies, subsea.viv_analysis.FrequencyCalculator (member R)
@@ -453,8 +454,7 @@ cases:
   method_inputs: {top_tension: {value: 2.0e+6, unit: N}, member: *member_tensioned, depth: {value: .nan, unit: m}}
   expected: {raises: ValueError}
   source: {type: hand_calculation, basis: "T_eff is undefined at an unknown depth (#5364)"}
-  hand_calc: "z = NaN: ValueError expected; the method returns NaN"
-  known_gap: {issue: 6235, observed: value}
+  hand_calc: "z = NaN: ValueError expected"
 
 # ===========================================================================
 # Reduced velocity, lock-in and critical current, subsea.viv_analysis.VIVScreening
@@ -700,7 +700,7 @@ cases:
     integral_0^L omega sqrt(m / T(x)) dx = omega sqrt(m) 2L (sqrt(T_t) - sqrt(T_b)) / (T_t - T_b) = pi
     omega = pi (T_t - T_b) / (2 L sqrt(m) (sqrt(T_t) - sqrt(T_b)))
           = pi x 1e6 / (2000 x 14.142136 x (1414.2136 - 1000)) = 0.268151706 rad/s
-    2000 mid-point segments: rule error about 1e-9 relative, tolerance 1e-6
+    2000 mid-point segments: relative error 4.06e-9, tolerance 1e-6
 
 - id: tb-wkb-numpy-int-stiffness
   function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:wkb_natural_circular_frequency
@@ -709,7 +709,6 @@ cases:
   tolerance: {rel: 1.0e-10}
   source: {type: hand_calculation, basis: "as tb-wkb-uniform-equals-closed-form; a NumPy integer scalar EI is a scalar"}
   hand_calc: "omega = 2.232376927 rad/s"
-  known_gap: {issue: 6236, observed: TypeError}
 
 - id: tb-pipe-mass-per-length
   function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:pipe_mass_per_length
@@ -975,17 +974,15 @@ cases:
   function: digitalmodel.wind.vortex:shedding_frequency
   inputs: {strouhal: 0.2, speed: {value: 10.0, unit: m/s}, diameter: {value: .nan, unit: m}}
   expected: {raises: ValueError}
-  source: {type: hand_calculation, basis: "f_s is undefined for an unknown diameter (#5364); the same guard gap as #6018 in a public helper"}
-  hand_calc: "D = NaN: ValueError expected; the function returns NaN"
-  known_gap: {issue: 6237, observed: value}
+  source: {type: hand_calculation, basis: "f_s is undefined for an unknown diameter (#5364)"}
+  hand_calc: "D = NaN: ValueError expected"
 
 - id: wv-critical-speed-nan-frequency
   function: digitalmodel.wind.vortex:critical_speed
   inputs: {natural_frequency: {value: .nan, unit: Hz}, diameter: {value: 0.5, unit: m}, strouhal: 0.2}
   expected: {raises: ValueError}
   source: {type: hand_calculation, basis: "U_cr is undefined for an unknown frequency (#5364)"}
-  hand_calc: "f_n = NaN: ValueError expected; the function returns NaN"
-  known_gap: {issue: 6237, observed: value}
+  hand_calc: "f_n = NaN: ValueError expected"
 
 - id: tv-beam-natural-frequency-numpy-int
   function: digitalmodel.wind.tubular_vortex:beam_natural_frequency
@@ -1032,8 +1029,7 @@ cases:
   inputs: {reduced_velocity: .nan, stability_parameter: 1.0, in_line_band: [1.7, 3.2], in_line_max_stability: 1.8, cross_flow_band: [4.7, 8.0], cross_flow_max_stability: 25.0}
   expected: {raises: ValueError}
   source: {type: hand_calculation, basis: "a NaN V_R is not 'no lock-in' (#5364; #6018 for vortex_check)"}
-  hand_calc: "V_R = NaN: ValueError expected; the function returns None (no lock-in)"
-  known_gap: {issue: 6238, observed: value}
+  hand_calc: "V_R = NaN: ValueError expected"
 
 # ===========================================================================
 # Added mass, subsea.riser.dynamics
