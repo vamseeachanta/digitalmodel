@@ -52,10 +52,10 @@ records:
     basis: >-
       Table values pinned by tests/fatigue/test_c203_sn_values.py against the
       October 2011 tables (#2165). Multi-source check, 23 Dec 2026: DNV's
-      public October 2011 PDF agrees; two peer-reviewed papers show the later
-      editions keep class D and the C1 intercepts (2021) and the generic D
-      curve (2024), but give a different C1 thickness exponent from 2021
-      (#6023). A 2023 abstract discusses revised ground-weld curves; whether
+      public October 2011 PDF agrees. One paper reports unchanged class D
+      and C1 intercepts for 2021 with a different C1 thickness exponent in
+      air and with CP (#6023). The 2024 comparison covers generic D only.
+      A 2023 abstract discusses revised ground-weld curves. Whether
       the final 2024 edition adopted them is unresolved. The later editions
       stay not checked.
   - id: dnv-os-f101-2013-table-5-3

@@ -11,9 +11,13 @@ Metadata and arithmetic only; no runtime value of the package is asserted.
 
 from __future__ import annotations
 
+import ast
 import math
+import operator
+import re
 from collections import Counter
-from decimal import ROUND_HALF_UP, Decimal
+from copy import deepcopy
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
 from pathlib import Path
 
 import numpy as np
@@ -24,17 +28,25 @@ REPO = Path(__file__).resolve().parents[2]
 AUDIT = REPO / "docs" / "standards" / "code-provision-source-check-structural-fatigue-cp.yaml"
 REGISTER = REPO / "src" / "digitalmodel" / "corrosion_allowance" / "data" / "corrosion_basis_register.yml"
 VERDICTS = ("confirmed", "issue", "assumed")
-_NAMES = {"sqrt": math.sqrt, "log": math.log, "log10": math.log10, "min": min, "max": max}
+_NAMES = {"sqrt": Decimal.sqrt, "log": Decimal.ln, "log10": Decimal.log10, "min": min, "max": max}
+_BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+           ast.Div: operator.truediv, ast.Pow: operator.pow}
+
+
+def _text(value):
+    return isinstance(value, str) and bool(value.strip())
 
 
 def tally(rows) -> dict[str, int]:
     """Count verdicts; refuse a row without an id or with an unknown verdict."""
+    if not isinstance(rows, list):
+        raise TypeError("provisions must be a list")
     counts = Counter()
     for row in rows:
-        if not isinstance(row, dict) or not row.get("id"):
+        if not isinstance(row, dict) or not _text(row.get("id")):
             raise ValueError(f"row without id: {row!r}")
         verdict = row.get("verdict")
-        if verdict not in VERDICTS:
+        if not isinstance(verdict, str) or verdict not in VERDICTS:
             raise ValueError(f"{row['id']}: unknown verdict {verdict!r}")
         counts[verdict] += 1
     return {"provisions": sum(counts.values()), **{v: counts[v] for v in VERDICTS}}
@@ -50,13 +62,38 @@ def check_counts(counts: dict, rows) -> None:
         raise ValueError(f"counts {counts} differ from rows {expected}")
 
 
-def evaluate(expr: str) -> float:
-    """Evaluate a check expression with arithmetic and math names only."""
-    value = eval(expr, {"__builtins__": {}}, dict(_NAMES))  # noqa: S307 - repo-owned text
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"non-finite result for {expr!r}")
-    return value
+def evaluate(expr: str) -> Decimal:
+    """Read decimal operands as written and evaluate only the audit arithmetic."""
+    if not _text(expr):
+        raise ValueError("expected an arithmetic expression")
+
+    def visit(node):
+        value = compute(node)
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite operand in {expr!r}")
+        return value
+
+    def compute(node):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return Decimal(ast.get_source_segment(expr, node))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            value = visit(node.operand)
+            return -value if isinstance(node.op, ast.USub) else value
+        if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
+            return _BINARY[type(node.op)](visit(node.left), visit(node.right))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+            if node.func.id not in _NAMES:
+                raise NameError(f"unknown function {node.func.id}")
+            return _NAMES[node.func.id](*(visit(arg) for arg in node.args))
+        raise ValueError(f"unsupported arithmetic in {expr!r}")
+
+    with localcontext() as ctx:
+        ctx.prec = max(64, 2 * len(expr))
+        ctx.Emax = 308
+        try:
+            return visit(ast.parse(expr, mode="eval").body)
+        except (DecimalException, SyntaxError) as exc:
+            raise ValueError(f"invalid arithmetic in {expr!r}") from exc
 
 
 class Printed(float):
@@ -66,7 +103,11 @@ class Printed(float):
 
 
 class _Loader(yaml.SafeLoader):
-    pass
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep)
+        if len(mapping) != len(node.value):
+            raise ValueError(f"duplicate YAML key at {node.start_mark}")
+        return mapping
 
 
 def _printed_float(loader, node):
@@ -103,14 +144,16 @@ def printed(value) -> Decimal:
     return Decimal(value.text.replace("_", ""))
 
 
-def rounded(result: float, place: Decimal) -> Decimal:
-    """Round ``result`` once to the exponent of ``place``, ties away from zero.
-
-    The float is taken at its shortest round-trip text (``repr``), so a result
-    that prints as 1.6705 is an exact tie and rounds to 1.671.
-    """
-    exponent = Decimal(1).scaleb(place.as_tuple().exponent)
-    return Decimal(repr(result)).quantize(exponent, rounding=ROUND_HALF_UP)
+def rounded(result: Decimal | float, place: Decimal) -> Decimal:
+    """Round once at the printed place, with ties away from zero."""
+    if type(result) not in (Decimal, int, float) or not isinstance(place, Decimal):
+        raise TypeError("expected a numeric result and decimal place")
+    value = Decimal(str(result))
+    if not value.is_finite() or not place.is_finite():
+        raise ValueError("rounding requires finite numbers")
+    with localcontext() as ctx:
+        ctx.prec = max(ctx.prec, value.adjusted() - place.as_tuple().exponent + 2)
+        return value.quantize(place, rounding=ROUND_HALF_UP)
 
 
 def check_matches(c) -> bool:
@@ -129,6 +172,7 @@ def audit():
 
 @pytest.fixture(scope="module")
 def rows(audit):
+    tally(audit["provisions"])
     return {r["id"]: r for r in audit["provisions"]}
 
 
@@ -144,7 +188,7 @@ def test_meta_counts_match_rows(audit):
 def test_issue_rows_name_an_issue_and_others_do_not(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "issue":
-            assert str(row.get("issue", "")).startswith("#"), row["id"]
+            assert re.fullmatch(r"#[1-9][0-9]*", str(row.get("issue", ""))), row["id"]
         else:
             assert "issue" not in row, row["id"]
 
@@ -152,12 +196,18 @@ def test_issue_rows_name_an_issue_and_others_do_not(audit):
 def test_confirmed_rows_have_two_sources(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "confirmed":
-            assert len(row["sources"]) >= 2, row["id"]
+            urls = set()
+            for source in row["sources"]:
+                assert isinstance(source, dict), row["id"]
+                for field in ("url", "locator", "value"):
+                    assert _text(source.get(field)), (row["id"], field)
+                urls.add(source["url"].strip().split("#")[0].rstrip("/"))
+            assert len(urls) >= 2, row["id"]
 
 
 def test_every_check_recomputes(audit):
     checks = [(r["id"], c) for r in audit["provisions"] for c in r.get("checks", [])]
-    assert len(checks) >= 20
+    assert len(checks) >= 37
     for rid, c in checks:
         assert check_matches(c), (rid, evaluate(c["expr"]), c)
 
@@ -221,7 +271,7 @@ def register_note_counts(values: dict) -> Counter:
 
 
 def test_register_rows_downgraded_with_audit():
-    values = yaml.safe_load(REGISTER.read_text(encoding="utf-8"))["values"]
+    values = load(REGISTER.read_text(encoding="utf-8"))["values"]
     for key in ("b314.design_factor", "api570.interval.half_life", "api570.interval.class2_max"):
         row = values[key]
         assert "assumed" in row and "source" not in row, key
@@ -234,7 +284,7 @@ def test_register_refuses_deleted_note():
     lines = REGISTER.read_text(encoding="utf-8").splitlines(keepends=True)
     start = lines.index("  rpf101.growth.linear:\n")
     hit = next(i for i in range(start, len(lines)) if lines[i].startswith("    assumed: "))
-    values = yaml.safe_load("".join(lines[:hit] + lines[hit + 1:]))["values"]
+    values = load("".join(lines[:hit] + lines[hit + 1:]))["values"]
     with pytest.raises(ValueError, match="rpf101.growth.linear"):
         register_note_counts(values)
 
@@ -361,3 +411,99 @@ def test_printed_keeps_places_and_refuses_lost_text():
 def test_check_rounds_once_at_the_midpoint(expr, printed_text, expected):
     c = load(f'checks: [{{expr: "{expr}", value: {printed_text}}}]')["checks"][0]
     assert check_matches(c) is expected
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, -1, 10**100, "   "])
+def test_tally_refuses_nontext_or_blank_id(bad):
+    with pytest.raises(ValueError):
+        tally([{"id": bad, "verdict": "confirmed"}])
+
+
+@pytest.mark.parametrize("bad", ["", {}])
+def test_empty_nonlist_cannot_stand_for_zero_provisions(bad):
+    with pytest.raises(TypeError):
+        tally(bad)
+
+
+@pytest.mark.parametrize(
+    "expr", ["True", "'1'", "1 < 2", "1 + False", "min(1, 1e400)", "1/1e400",
+             "max(1, log(0))", "min(0, 1e308*1.8)"],
+)
+def test_evaluate_refuses_non_arithmetic_and_nonfinite_operands(expr):
+    with pytest.raises(ValueError):
+        evaluate(expr)
+
+
+@pytest.mark.parametrize(("expr", "incorrect"), [
+    ("0.5*(1-0.33)", "0.33"),
+    ("-0.5*(1-0.33)", "-0.33"),
+    ("1.67049999999999999", "1.671"),
+    ("9007199254740993", "9007199254740992"),
+])
+def test_expression_does_not_round_before_comparison(expr, incorrect):
+    assert not check_matches({"expr": expr, "value": load(incorrect)})
+
+
+def test_large_finite_check_and_nonfinite_rounding():
+    assert check_matches({"expr": "10**100", "value": 10**100})
+    with pytest.raises(ValueError):
+        rounded(float("nan"), Decimal("0.1"))
+
+
+@pytest.mark.parametrize("text", ["value: 9\nvalue: 1", "source: one\nsource: two"])
+def test_duplicate_yaml_fields_cannot_hide_a_value_or_note(text):
+    with pytest.raises(ValueError, match="duplicate"):
+        load(text)
+
+
+def test_reject_empty_issue_and_repeated_or_missing_sources():
+    row = {"id": "a", "verdict": "issue", "issue": "#"}
+    with pytest.raises(AssertionError):
+        test_issue_rows_name_an_issue_and_others_do_not({"provisions": [row]})
+    source = {"url": "https://example.org/a", "locator": "p. 1", "value": "1"}
+    for other in [source, None, {**source, "url": " "}, {**source, "url": source["url"] + "#page=2"}]:
+        row = {"id": "a", "verdict": "confirmed", "sources": [source, other]}
+        with pytest.raises(AssertionError):
+            test_confirmed_rows_have_two_sources({"provisions": [row]})
+
+
+def test_historical_verdicts_identify_the_reviewed_revision_and_followups(audit, rows):
+    assert audit["meta"]["revision"] == "b19f094ba19d358e49f4bddbb8b5c26e0b3e75c2"
+    fixes = {"#6021": "#6136", "#6023": "#6131", "#6024": "#6137",
+             "#6025": "#6127", "#5789": "#5897"}
+    for row in rows.values():
+        if row["verdict"] == "issue":
+            assert fixes[row["issue"]] in row["followup"], row["id"]
+
+
+def test_api_2a_reference_stresses_and_category_names(rows):
+    for key, stress in [("x", "100 MPa"), ("x_prime", "79 MPa")]:
+        assert stress in rows["fatigue.api2a." + key]["sources"][1]["value"]
+    finding = rows["fatigue.api2a.x_prime"]["finding"]
+    assert "11.4 ksi" in finding and "origin of 10.3 is not established" in finding
+    assert "standalone K" in rows["fatigue.api2a.e_et_k_k2"]["finding"]
+
+
+def test_c203_distinguishes_result_edition_from_layout(rows):
+    from digitalmodel.fatigue.c203_editions import DNV_RP_C203_RESULT_EDITION
+
+    provision = rows["edition.dnv-rp-c203-2011-sn-tables"]["provision"]
+    assert f"records labelled {DNV_RP_C203_RESULT_EDITION}" in provision
+
+
+def test_neqsim_source_revision(rows):
+    source, = rows["cp.norsok_m506_expected_point"]["sources"]
+    assert source["year"] == 2026
+    assert "/308bef1dfb17a2c01ce6f6a22997e0b656d9dc75/" in source["url"]
+
+
+def test_checklist_refuses_lost_calculation(audit):
+    incomplete = deepcopy(audit)
+    incomplete["provisions"][0]["checks"].pop()
+    with pytest.raises(AssertionError):
+        test_every_check_recomputes(incomplete)
+
+
+def test_hsci_density_includes_the_module_datasheet(rows):
+    sources = rows["cp.iccp.hsci_density"]["sources"]
+    assert any("04-200-R1" in s["title"] and "7.0 g/cm3" in s["value"] for s in sources)
