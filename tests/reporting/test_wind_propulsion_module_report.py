@@ -3,10 +3,11 @@
 
 """Hand checks and delivery integrity of the wind_propulsion module report (#7994).
 
-Expected values are the hand calculations H1 to H9 of the report, section 5,
+Expected values are the hand calculations H1 to H10 of the report, section 5,
 never builder output.
 """
 import copy
+import csv
 import importlib.util
 import json
 import math
@@ -18,6 +19,42 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_wind_propulsion_module_report.py"
 REPORT = ROOT / "docs/reports/modules/wind_propulsion"
 EXACT = {"rel": 1e-12, "abs": 0}
+MATRIX_CSV = ROOT / "src/digitalmodel/wind_propulsion/data/imo_circ896_global_wind_matrix.csv"
+
+
+def hand_matrix():
+    """H10, independent of ``performance``: the CSV read here, bin centre
+    lower + 0.5 m/s, U = U10 3^(1/9) at 30 m, V = 0.5144 x 12 m/s and, in
+    closed form, X = 0.6125 x 1000 AWS (1.5 U |sin TWA| - 0.3 (V + U cos TWA))
+    [N], zero above AWS 25 m/s and capped at R(V) = 360 + 140 (V - 6) kN."""
+    v = 0.5144 * 12.0
+    cap = 360.0 + 140.0 * (v - 6.0)
+    cells = []
+    with MATRIX_CSV.open(encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            u10 = float(row["lower_mps"]) + 0.5
+            u = u10 * 3.0 ** (1.0 / 9.0)
+            for key, value in row.items():
+                if not key.startswith("a"):
+                    continue
+                twa = math.radians(float(key[1:]))
+                ux, uy = v + u * math.cos(twa), u * abs(math.sin(twa))
+                aws = math.hypot(ux, uy)
+                x = 0.0 if aws > 25.0 else 0.6125 * 1000.0 * aws * (1.5 * uy - 0.3 * ux) / 1000.0
+                cells.append((min(x, cap), float(value), u10, float(key[1:])))
+    cells.sort(key=lambda c: -c[0])
+    cum, q = 0.0, 0
+    for c in cells:
+        q += 1
+        cum += c[1]
+        if cum >= 0.5:
+            break
+    used = cells[:q]
+    sw, sfw = sum(c[1] for c in used), sum(c[0] * c[1] for c in used)
+    swapped = cells[:q - 1] + [cells[q]]
+    sw2, sfw2 = sum(c[1] for c in swapped), sum(c[0] * c[1] for c in swapped)
+    return {"cap": cap, "q": q, "sw": sw, "sfw": sfw, "result": 0.5144 * 12.0 / 0.7 * sfw / sw,
+            "boundary": cells[q - 1], "next": cells[q], "swapped": 0.5144 * 12.0 / 0.7 * sfw2 / sw2}
 
 
 def builder():
@@ -91,6 +128,20 @@ def assert_hand_values(data):
     assert ae["feff_peff_kw"] == pytest.approx(
         (0.5144 * 12.0 / 0.7 * (100.0 * 0.3 + 50.0 * 0.3) - 5.0 * 0.3) / 0.6, **EXACT)
     assert data["circ896_matrix"]["cells"] == 26 * 72
+    # H10: the Appendix 2 matrix run, recomputed from the CSV in closed form.
+    mx, hm = data["circ896_matrix"], hand_matrix()
+    assert mx["q"] == hm["q"] == 1049
+    assert mx["probability_used"] == pytest.approx(hm["sw"], **EXACT)
+    assert mx["resistance_cap_kn"] == pytest.approx(hm["cap"], **EXACT)
+    assert mx["sum_force_probability_kn"] == pytest.approx(hm["sfw"], **EXACT)
+    assert mx["feff_peff_kw"] == pytest.approx(hm["result"], **EXACT)
+    for side, cell in (("boundary_cell", hm["boundary"]), ("next_cell", hm["next"])):
+        assert mx[side]["force_kn"] == pytest.approx(cell[0], **EXACT)
+        assert (mx[side]["probability"], mx[side]["tws10_mps"], mx[side]["twa_deg"]) == cell[1:]
+    # F6: the 135 and 225 deg mirror cells tie at the q boundary.
+    assert mx["boundary_cell"]["force_kn"] == mx["next_cell"]["force_kn"]
+    assert hm["boundary"][2:] == (5.5, 135.0) and hm["next"][2:] == (5.5, 225.0)
+    assert mx["tie_swapped_feff_peff_kw"] == pytest.approx(hm["swapped"], **EXACT)
     # F1 and F5.
     assert data["f5_refused"] == ["WindBin tws10 = nan", "HullResistance resistance = nan",
                                   "available_effective_power eta_d = 0"]
@@ -140,6 +191,10 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert f"U = {10 * 30 ** (1 / 9):.6f} m/s" in steps
     assert f"AWA = atan2({t:.6f}, 6) = {math.degrees(math.atan2(t, 6.0)):.6f}°" in steps
     assert f"= {q:.3f} Pa" in steps
+    hm = hand_matrix()
+    assert f"R(6.1728) = 360 + 140 × 0.1728 = {hm['cap']:.3f} kN" in steps
+    assert f"= {hm['result']:.3f} kW" in steps
+    assert "(computed, not hand-checked)" not in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
 def test_sources_match_the_reviewed_revision_except_the_f5_correction():
