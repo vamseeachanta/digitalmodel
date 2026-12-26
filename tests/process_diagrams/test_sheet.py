@@ -95,6 +95,29 @@ class TestLint:
         sheet.add_instrument(300, 100, "LIC-401", kind="bpcs")
         assert sheet.lint() == ["tag LIC-401 is used 2 times"]
 
+    def test_duplicate_that_differs_only_by_case_is_reported(self, sheet):
+        # F4 (#8197): identity is the parsed letters and loop, not raw text.
+        sheet.add_instrument(100, 100, "LIC-401", kind="bpcs")
+        sheet.add_instrument(300, 100, "lic-401", kind="bpcs")
+        assert sheet.lint() == ["tag LIC-401 is used 2 times"]
+
+    def test_duplicate_that_differs_only_by_sis_suffix_is_reported(self, sheet):
+        sheet.add_instrument(100, 100, "PZHH-102 (SIS)", kind="sis")
+        sheet.add_instrument(300, 100, "PZHH-102", kind="sis")
+        assert sheet.lint() == ["tag PZHH-102 is used 2 times"]
+
+    def test_duplicate_across_instrument_and_valve_with_spacing(self, sheet):
+        sheet.add_instrument(100, 100, " lv-401 ", kind="field")
+        sheet.add_control_valve(200, 100, "LV-401(SIS)", fail="FC")
+        sheet.add_control_valve(300, 100, "LV-401", fail="FC")
+        assert sheet.lint() == ["tag LV-401 is used 3 times"]
+
+    def test_same_loop_different_letters_is_not_a_duplicate(self, sheet):
+        sheet.add_instrument(100, 100, "LIC-401", kind="bpcs")
+        sheet.add_control_valve(200, 100, "LV-401", fail="FC")
+        sheet.add_instrument(300, 100, "LIC-401A", kind="bpcs")
+        assert sheet.lint() == []
+
     def test_fail_open_is_accepted_and_annotated(self, sheet):
         # The anti-surge recycle valve is normally the only FO on a
         # compressor sheet; it must survive lint and appear on the drawing.
