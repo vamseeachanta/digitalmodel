@@ -311,7 +311,9 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     firing-line supports itself, at ``firing_line_spacing`` from the curve start
     forward, with the first roller's type and z offset: the block takes the
     spacing from the source straight supports and refuses the row if a source
-    station would be lost or the straight supports differ in type or offset.
+    station would be lost, the straight supports differ in type or offset, or
+    the first curved roller is not at the curve start (its rewritten z offset
+    would move the straight supports).
     Stations the generator adds are listed in ``notes``.
 
     ``support_types`` gives the geometry of the roller support types as
@@ -361,6 +363,10 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
                for s in on_straight):
             raise ValueError("straight-section supports differ from the first roller in "
                              "type or z offset; the generator uses the first roller's")
+        if round(first["arc_length_m"], 9) != round(straight, 9):
+            raise ValueError("straight-section supports are written at the first curved "
+                             "roller's z offset, and the first curved roller is not at the "
+                             "curve start: its path-normal rewrite would move them")
     count = math.ceil(straight / spacing) if straight else 0
     generated = {round(index * spacing, 9) for index in range(count)}
     source = {round(s["arc_length_m"], 9) for s in on_straight}
