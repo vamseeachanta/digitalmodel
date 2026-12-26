@@ -107,3 +107,49 @@ def test_refuses_negative_magnitudes(name):
 def test_refuses_non_bool_flag():
     with pytest.raises(TypeError):
         api_rp2a_check(**CASE, one_third_increase=1)
+
+
+# --- API 5L grade -> Fy (ksi), item (3) of #1643 ------------------------------
+# X65 = L450: SMYS 450 MPa (registry, API 5L 46th ed. Table 6/7, SI).
+# 450 MPa * 145.0377 psi/MPa / 1000 = 65.266965 ksi.
+
+from digitalmodel.structural.jacket_topside.api_rp2a_check import api_5l_fy_ksi
+
+
+def test_x65_fy_from_si_minimum():
+    assert api_5l_fy_ksi("X65") == pytest.approx(65.266965, rel=1e-9)
+
+
+def test_iso_name_and_case_give_same_fy():
+    assert api_5l_fy_ksi("L450") == api_5l_fy_ksi("x65") == api_5l_fy_ksi("X65")
+
+
+@pytest.mark.parametrize("grade, mpa", [("B", 245.0), ("X52", 360.0), ("X120", 830.0)])
+def test_first_mid_last_api_5l_grades(grade, mpa):
+    assert api_5l_fy_ksi(grade) == pytest.approx(mpa * 0.1450377, rel=1e-9)
+
+
+def test_x65_fy_feeds_the_member_check():
+    r = api_rp2a_check(**{**CASE, "Fy": api_5l_fy_ksi("X65")})
+    assert r["axial_tension"].allowable_stress == pytest.approx(0.6 * 65.266965, rel=1e-9)
+
+
+@pytest.mark.parametrize("bad", ["S355", "DH36", "TP316L"])
+def test_non_api_5l_grade_refused(bad):
+    with pytest.raises(ValueError, match="API 5L"):
+        api_5l_fy_ksi(bad)
+
+
+@pytest.mark.parametrize("bad", ["", "  ", "X65X", "65", "X 65"])
+def test_malformed_grade_text_refused(bad):
+    with pytest.raises(ValueError):
+        api_5l_fy_ksi(bad)
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), 65, np.int32(65), 65.0,
+                                 float("nan"), complex(65, 0), b"X65",
+                                 timedelta(1), datetime(2026, 1, 1),
+                                 np.ma.masked])
+def test_non_text_grade_refused(bad):
+    with pytest.raises(TypeError):
+        api_5l_fy_ksi(bad)

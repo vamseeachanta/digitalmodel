@@ -272,6 +272,13 @@ class TestConfidenceClassification:
         )
         result = scorer.score(test)
         assert 50 <= result.score < 80 or result.confidence in {"Amber", "Red"}
+        # The line above also passes for any Red result. Hand score with the
+        # module's weights: duration 6 h >= 4 h -> 25; rate change
+        # 400 / 500 = 0.80 > 0.10 -> 0; drawdown 5 / 1000 = 0.005 < 0.05 -> 0;
+        # separator 100 < 0.8 * 995 = 796 -> 15; not gas lift -> 10.
+        # Total 50, the lower edge of the Amber band (50-79).
+        assert result.score == pytest.approx(50.0, abs=1e-12)
+        assert result.confidence == "Amber"
 
     def test_score_bounded_0_to_100(self):
         test = make_flowing_test()

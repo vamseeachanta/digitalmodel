@@ -92,6 +92,15 @@ def _touchdown_embedment(result):
     return [result.penetration_m, result.lay_factor, result.static_penetration_m]
 
 
+def _assess_piping(result):
+    import datetime as dt
+
+    latest = dt.date.fromisoformat(result["readings_used"]["actual"]["date"])
+    days = (dt.date.fromisoformat(result["next_inspection_date"]) - latest).days
+    return [result["long_term_rate_mm_yr"], result["short_term_rate_mm_yr"],
+            result["t_min_mm"], result["remaining_life_years"], days]
+
+
 # Conversion of the table's plain inputs to the call's types, keyed by name.
 PREPARE = {
     "dirlik_damage": _dirlik_inputs,
@@ -99,6 +108,7 @@ PREPARE = {
 
 # Reduction of each function's result to the table's ``output``, keyed by name.
 REDUCE = {
+    "arc_flash_incident_energy": lambda result: result["incident_energy_j_per_cm2"],
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,
     "touchdown_state": _touchdown_state,
@@ -109,6 +119,7 @@ REDUCE = {
     "ballast_list_trim": _ballast_list_trim,
     "static_embedment": _static_embedment,
     "touchdown_embedment": _touchdown_embedment,
+    "assess_piping": _assess_piping,
 }
 
 
