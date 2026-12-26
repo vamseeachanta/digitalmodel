@@ -1,0 +1,1 @@
+- `ring_main_mesh` halves each fixed-head Newton step until the inner Hardy Cross balance converges and the head residual falls; a 50 m fixed head with a 1 m³/h offtake now converges (#7720).

@@ -34,8 +34,17 @@ angle in the drained sliding calculation.
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
 defines NaN and both infinities as non-finite, and zero as finite. Boolean rejection
 is an additional calculator contract. The existing physical range checks still
-apply after this validation. No additional engineering coefficient, friction-angle
-limit, or unit-weight sign limit is introduced.
+apply after this validation. No additional engineering coefficient or unit-weight
+sign limit is introduced.
+
+Sign and range checks (#5990): `undrained_shear_strength_kpa` and
+`effective_cohesion_kpa` must be non-negative, `interface_friction_angle_deg` must
+lie in [0, 90) deg, and the friction angle must be below 90 deg. Each violation
+raises `ValueError`. Before this check a negative strength or interface angle gave
+a negative capacity, and a friction angle of 89.9 deg ended in `OverflowError`,
+because `exp(pi tan(phi))` in Nq exceeds the float range above about 89.75 deg;
+that overflow now also raises `ValueError`. These are input-domain limits, not
+design limits on the friction angle.
 
 ## Worked example
 
@@ -121,8 +130,9 @@ For a positive horizontal load, zero or negative sliding resistance now gives
 infinite sliding utilization and a `fail` screening status. Zero horizontal
 load gives zero sliding utilization, including when resistance is nonpositive;
 bearing screening still applies. This prevents a missing sliding resistance
-from being reported as a sliding pass. It does not validate the physical basis
-of a negative interface angle or effective cohesion.
+from being reported as a sliding pass. A negative interface angle or effective
+cohesion is refused before this point (#5990), so nonpositive resistance arises
+only from zero strength and zero interface angle.
 
 ## Scope and remaining audit
 
