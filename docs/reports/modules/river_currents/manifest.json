@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "856ab0b549904619f942fc39e9b0b0e32999ad4e542f04d8db317995c7831ef2",
     "changes.json": "eaad98bbafea482d36ff6483622ba9e9363e8c681f6d058eab4e99295ba6be0c",
-    "index.html": "6858e8dc6ffa127acce47d1611e678c57eb12f397c7af97b483c37f2552dd614",
+    "index.html": "d13c74c8d080d563d4471b0a01140ee13d9ee7e02073cf75a4ccc180d9241629",
     "results.json": "e1d05a219e04fee6044b304352d9e943bf5761c0aebd1f2e52c285fd4e19f379"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -24,6 +24,6 @@
     "src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py": "9a583a437aa4ee65879a6e2d295c6d69724aad6361756254c4c6ec7058594156",
     "tests/hydrodynamics/river_currents/test_profiles.py": "825b7ad172bf914335531a8ccb652c2ce127f083538a6c90a39919bf31f2b3ca",
     "tests/hydrodynamics/river_currents/test_review_fixes_3328.py": "bccda994d26b12a8dcf93c1850e9f37ff8d36d9912a7848d5abaac1cf6a46312",
-    "tests/reporting/test_river_currents_module_report.py": "d780505b448186000dc96038111d233b8730ee2fa0435647b8283cf8219a4d6d"
+    "tests/reporting/test_river_currents_module_report.py": "544381d5340c974977391f2e0d3f3661e57e33473f6d6fe040e6c4dc94a7a9f1"
   }
 }
