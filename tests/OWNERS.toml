@@ -1531,6 +1531,7 @@ tests = [
   "tests/solvers/openfoam/validation/test_wave_excited_body_decay.py",
   "tests/solvers/openfoam/validation/test_wave_excited_body_rao.py",
   "tests/solvers/openfoam/validation/test_wave_tank.py",
+  "tests/solvers/opensees/test_pile_chain.py",
   "tests/solvers/smoke/test_bar_value_readback.py",
   "tests/solvers/smoke/test_ci_registration.py",
   "tests/solvers/smoke/test_model_data_readback.py",
@@ -1557,6 +1558,7 @@ tests = [
 ]
 extras = [
   "cfd",
+  "opensees",
   "test",
 ]
 
@@ -1907,6 +1909,7 @@ tests = [
   "tests/fatigue/test_weld_classification.py",
   "tests/fatigue/test_weld_fatigue_quickcheck.py",
   "tests/fatigue/test_woehler_fitting.py",
+  "tests/lifting_lug/test_padeye_design_space.py",
   "tests/structural/analysis/test_f101_combined_form_review.py",
   "tests/structural/analysis/test_wall_thickness_geometry_finite.py",
   "tests/structural/analysis/wall_thickness_codes/test_api_rp_1111.py",
@@ -2468,6 +2471,7 @@ tests = [
   "tests/infrastructure/",
   "tests/installation/",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2600,6 +2604,7 @@ tests = [
   "tests/infrastructure/",
   "tests/installation/",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -4075,6 +4080,7 @@ tests = [
   "tests/installation/test_installation_pamphlet.py",
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
@@ -4138,6 +4144,7 @@ tests = [
   "tests/solvers/elmer/",
   "tests/solvers/gmsh_meshing/test_spool_pilot.py",
   "tests/solvers/openfoam/test_workflow_router.py",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/file_preparation/",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_physics.py",
@@ -6095,6 +6102,7 @@ tests = [
 
 [sources."src/digitalmodel/lifting_lug/"]
 tests = [
+  "tests/lifting_lug/",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
   "tests/workflows/test_welded_padeye_study.py",
@@ -7938,6 +7946,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8283,6 +8292,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8592,6 +8602,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8752,6 +8763,11 @@ tests = [
   "tests/workflows/test_vessel_capability_report.py",
   "tests/workflows/test_vessel_capability_screening.py",
   "tests/workflows/test_viv_screening_workflow.py",
+]
+
+[sources."src/digitalmodel/solvers/opensees/"]
+tests = [
+  "tests/solvers/opensees/",
 ]
 
 [sources."src/digitalmodel/solvers/orcaflex/"]
