@@ -274,7 +274,7 @@ other_contractor_floaters:
   checked: '2026-12-25'
   page: 3
   scope: Valaris floater rows of the S7 rig table (printed page 3, sections Drillships, Stacked and Semisubmersible), with rig, design and year delivered as printed. S7 prints
-    no BOP pressure rating, water depth rating or generation, so none is recorded. Contract rows are not transcribed. One contractor only; not a census of the floater market.
+    no BOP pressure rating, water depth rating or generation, so none is recorded. Contract rows are in other_contractor_contracts. One contractor only; not a census of the floater market.
   rows:
   - {rig: VALARIS DS-18, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2015, section: Drillships}
   - {rig: VALARIS DS-17, rig_type: drillship, design: 'GustoMSC P10000', year_delivered: 2014, section: Drillships}
@@ -290,6 +290,33 @@ other_contractor_floaters:
   - {rig: VALARIS DS-13, rig_type: drillship, design: 'DSME 12000', year_delivered: 2023, section: Stacked, stacked_location: Spain}
   - {rig: VALARIS DS-11, rig_type: drillship, design: 'DSME 12000', year_delivered: 2013, section: Stacked, stacked_location: Spain}
   - {rig: VALARIS MS-1, rig_type: semisubmersible, design: 'F&G ExD Millennium, Moored', year_delivered: 2011, section: Semisubmersible, stacked_location: Malaysia, status_as_published: 'Warm stacked'}
+other_contractor_contracts:
+  contractor: Valaris
+  source_key: S7
+  as_published_on: '2026-08-05'
+  checked: '2026-12-26'
+  page: 3
+  scope: Valaris floater contract rows of the S7 rig table (printed page 3), with location, contract start and end dates (month and two-digit year, as printed)
+    and day rate. S7 footnote 2 gives day rates to the nearest thousand and omits them where confidentiality provisions restrict disclosure; a blank day rate cell is
+    recorded as not_disclosed. Contract end dates exclude unexercised options (footnote 1). Customer names, total contract values and comments are not transcribed. One contractor only;
+    not a census of floater dayrates.
+  rows:
+  - {rig: VALARIS DS-18, location: Undisclosed, start: Nov 26, end: May 27, dayrate_usd: not_disclosed, letter_of_award: true}
+  - {rig: VALARIS DS-18, location: Gulf of America, start: Jun 27, end: Dec 29, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-17, location: Brazil, start: Mar 26, end: Jan 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-16, location: Gulf of America, start: Jun 24, end: Jun 26, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-16, location: Gulf of America, start: Jun 26, end: Dec 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-15, location: 'Cote d''Ivoire', start: Sep 26, end: May 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-12, location: Egypt, start: Apr 26, end: Apr 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-10, location: Nigeria, start: Jun 26, end: Jul 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-9, location: Angola, start: Jul 22, end: Jul 26, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-9, location: Angola, start: Jul 26, end: Jul 28, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-8, location: Brazil, start: Dec 23, end: Dec 26, dayrate_usd: 428000}
+  - {rig: VALARIS DS-8, location: Brazil, start: Mar 27, end: May 29, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-7, location: Angola, start: Jun 24, end: Oct 26, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-7, location: Angola, start: Oct 26, end: Sep 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-4, location: Brazil, start: Dec 24, end: Nov 27, dayrate_usd: not_disclosed}
+  - {rig: VALARIS DS-4, location: Brazil, start: Nov 27, end: Oct 30, dayrate_usd: not_disclosed}
 secondary_reports:
 - source_key: S6
   as_published_on: '2024-07-10'

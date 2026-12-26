@@ -64,6 +64,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |
 | 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |
 | 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |
+| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |
 
 Table 1. Register revision history.
 
@@ -85,7 +86,7 @@ Table 1. Register revision history.
 | Steel catenary risers | `data/scr_design_bases/data.json` | json | 4 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
 | Steel lazy-wave risers | `data/steel_lazy_wave_risers/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
-| Steel lazy-wave risers | `data/slwr_design_bases/data.json` | json | 2 | published design bases | populated | citation_id per row resolved in sources.yml | none |
+| Steel lazy-wave risers | `data/slwr_design_bases/data.json` | json | 6 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
@@ -115,9 +116,9 @@ Table 1. Register revision history.
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
 | Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/regional_metocean/data.json` | json | 15 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
-| Metocean | `data/wave_scatter/data.json` | json | 8 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/seawater_properties/data.json` | json | 61 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 17 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/wave_scatter/data.json` | json | 11 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/seawater_properties/data.json` | json | 81 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | csv | 5 | rows | populated | wiki_path, code_id, registry_revision | none |
 | Vessels (drillship basis) | `data/vessels/processed/drillship_basis.json` | json | 50 | drillship dimension rows | populated | source block (repository, file, revision, SHA-256) | none |
