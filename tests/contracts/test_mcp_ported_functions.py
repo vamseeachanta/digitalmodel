@@ -283,6 +283,14 @@ def _equipment_pad_bearing_check(fn):
     )["bearing"]
 
 
+def _equipment_support_load_screen(fn):
+    # Tool example: 100 kN skid on two 4 m beams 1.5 m apart, SDS 1.0 g at grade; the governing entry is pinned.
+    catalog = Path(__file__).resolve().parents[2] / "data" / "aisc_shapes.yaml"
+    return fn(
+        100.0, (2.0, 1.5), 4.0, 1.0, 1.0, 0.0, 0.0, ap=1.0, rp=2.5, cg_height_m=1.0, catalog_path=catalog,
+    )["governing"]
+
+
 def _weld_preheat(fn):
     # C-Mn steel, CET 0.302, d 30 mm, Q 1.5 kJ/mm, HD 5 ml/100 g (EN 1011-2 method B, CET).
     composition = {"C": 0.15, "Mn": 1.40, "Cr": 0.05, "Mo": 0.02, "V": 0.01, "Ni": 0.10, "Cu": 0.10, "Si": 0.30}
