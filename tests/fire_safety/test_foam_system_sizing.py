@@ -375,3 +375,22 @@ def test_engine_routes_basename():
 
     source = Path(engine_module.__file__).read_text()
     assert 'basename == "foam_system_sizing"' in source
+
+
+def test_router_reports_flow_and_concentrate_from_different_areas(tmp_path):
+    # #7993 F5 through the routed workflow: helideck 300 m2 x 13 = 3900 L/min
+    # for 5 min (19 500 L) governs the flow; drill floor 2600 L/min for 15 min
+    # (39 000 L) governs the concentrate: 39 000 x 0.03 = 1170 L.
+    cfg = _base_config(tmp_path)
+    settings = cfg["foam_system_sizing"]
+    settings["criteria"]["helideck_foam"]["application_rate_lpm_per_m2"] = 13.0
+    settings["criteria"]["helideck_foam"]["discharge_time_min"] = 5.0
+    settings.pop("proportioner")
+    settings.pop("hydraulics")
+    out = router(cfg)["foam_system_sizing"]
+    assert out["demand"]["governing_area"] == "helideck"
+    conc = out["concentrate_result"]
+    assert conc["concentrate_area"] == "drill floor"
+    assert conc["area_concentrate_l"] == pytest.approx(1170.0)
+    assert len(conc["warnings"]) == 1
+    assert "helideck" in conc["warnings"][0] and "drill floor" in conc["warnings"][0]
