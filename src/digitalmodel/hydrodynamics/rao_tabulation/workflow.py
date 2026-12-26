@@ -152,14 +152,16 @@ def _query_period_and_frequency(
             f"rao_tabulation query_points[{index}] requires period_s or frequency_rad_s"
         )
     if period is not None:
-        period_s = float(period)
+        period_s = _query_number(period, f"query_points[{index}].period_s")
         if period_s <= 0.0:
             raise ValueError(
                 f"rao_tabulation query_points[{index}].period_s must be positive"
             )
         frequency_from_period = (2.0 * math.pi) / period_s
     if frequency is not None:
-        frequency_value = float(frequency)
+        frequency_value = _query_number(
+            frequency, f"query_points[{index}].frequency_rad_s"
+        )
         if frequency_value <= 0.0:
             raise ValueError(
                 f"rao_tabulation query_points[{index}].frequency_rad_s must be positive"
@@ -183,12 +185,17 @@ def _query_heading(query: dict[str, Any], index: int) -> float:
         raise ValueError(
             f"rao_tabulation query_points[{index}].heading_deg is required"
         )
-    heading_value = float(heading)
-    if not math.isfinite(heading_value):
-        raise ValueError(
-            f"rao_tabulation query_points[{index}].heading_deg must be finite"
-        )
-    return heading_value
+    return _query_number(heading, f"query_points[{index}].heading_deg")
+
+
+def _query_number(value: Any, name: str) -> float:
+    """A finite number; booleans are refused, not read as 0 or 1 (#8003 F1)."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"rao_tabulation {name} must be a number, not a boolean")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"rao_tabulation {name} must be finite")
+    return number
 
 
 def _interpolation_method(settings: dict[str, Any]) -> str:
@@ -282,6 +289,12 @@ def _write_results_csv(path: Path, rows: list[dict[str, float]]) -> None:
 
 
 def _float_vector(value: Any, name: str) -> np.ndarray:
+    raw = value if isinstance(value, np.ndarray) else np.asarray(value, dtype=object)
+    if raw.dtype == bool or (
+        raw.dtype == object
+        and any(isinstance(item, (bool, np.bool_)) for item in raw.ravel())
+    ):
+        raise ValueError(f"{name} must be numbers, not booleans")
     values = np.asarray(value, dtype=float)
     if values.ndim != 1 or len(values) == 0:
         raise ValueError(f"{name} must be a non-empty list")

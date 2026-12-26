@@ -69,6 +69,7 @@
           "contents_density_kg_m3",
           "line_length_m",
           "line_sections",
+          "slider_line_types",
           "vessel_end",
           "stinger",
           "tensioner_set_tension_n",
@@ -207,6 +208,84 @@
                     "null"
                   ],
                   "minimum": 1
+                }
+              }
+            }
+          },
+          "slider_line_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "OrcaFlex General-category line type of a tensioner slider section (one segment), converted from te and kN to kg and N. The source leaves the y entries of EI, Ca and Cd blank.",
+              "required": [
+                "name",
+                "outer_diameter_m",
+                "inner_diameter_m",
+                "mass_per_length_kg_m",
+                "bending_stiffness_n_m2",
+                "axial_stiffness_n",
+                "torsional_stiffness_n_m2",
+                "poisson_ratio",
+                "drag_coefficient_normal",
+                "drag_coefficient_axial",
+                "added_mass_coefficient_normal",
+                "added_mass_coefficient_axial",
+                "seabed_lateral_friction_coefficient"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "outer_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "inner_diameter_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "mass_per_length_kg_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "bending_stiffness_n_m2": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_stiffness_n": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "torsional_stiffness_n_m2": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "poisson_ratio": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.5
+                },
+                "drag_coefficient_normal": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "drag_coefficient_axial": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "added_mass_coefficient_normal": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "added_mass_coefficient_axial": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "seabed_lateral_friction_coefficient": {
+                  "type": "number",
+                  "minimum": 0
                 }
               }
             }
