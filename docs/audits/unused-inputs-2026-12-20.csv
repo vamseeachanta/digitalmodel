@@ -100,7 +100,7 @@ riser-fatigue,1,riser_fatigue.segments.1.viv_cases.0.frequency_hz,changed,change
 riser-fatigue,1,riser_fatigue.segments.1.viv_cases.0.exposure_fraction,changed,changed the result,used
 riser-fatigue,1,default.config.overwrite.output,changed,changed the result,used
 riser-fatigue-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-riser-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+riser-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 riser-fatigue-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 riser-fatigue-atlas-query,1,parametric_query.point.scf,changed,changed the result,used: the earlier row was recorded while the atlas was stale (PRO-107 rerun)
 riser-fatigue-atlas-query,1,parametric_query.point.viv_stress_scale,changed,changed the result,used: the earlier row was recorded while the atlas was stale (PRO-107 rerun)
@@ -149,7 +149,7 @@ mooring-fatigue,2,mooring_fatigue.lines.1.tension_range_bins.2.tension_range_kN,
 mooring-fatigue,2,mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 mooring-fatigue,2,default.config.overwrite.output,changed,changed the result,used
 mooring-fatigue-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mooring-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 mooring-fatigue-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mooring-fatigue-atlas-query,1,parametric_query.point.area_mm2,changed,changed the result,used
 mooring-fatigue-atlas-query,1,parametric_query.point.dff,changed,changed the result,used
@@ -192,7 +192,7 @@ synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.lines.1.tension_
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,default.config.overwrite.output,changed,changed the result,used
 synthetic-rope-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-synthetic-rope-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+synthetic-rope-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 synthetic-rope-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 synthetic-rope-atlas-query,1,parametric_query.point.MBL_kN,changed,changed the result,used
 synthetic-rope-atlas-query,1,parametric_query.point.dff,changed,changed the result,used
@@ -220,7 +220,7 @@ spectral-fatigue,1,spectral_fatigue.locations.1.sea_states.0.frequency_Hz,change
 spectral-fatigue,1,spectral_fatigue.locations.1.sea_states.0.stress_psd_MPa2_Hz,changed,changed the result,used
 spectral-fatigue,1,default.config.overwrite.output,changed,changed the result,used
 spectral-fatigue-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-spectral-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+spectral-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 spectral-fatigue-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 spectral-fatigue-atlas-query,1,parametric_query.point.Hs,changed,changed the result,used
 spectral-fatigue-atlas-query,1,parametric_query.point.Tp,changed,changed the result,used
@@ -333,7 +333,7 @@ viv-analysis,1,modes.eigen_values.clamped,changed,no effect,reported: named in i
 viv-analysis,1,default.config.generate_plots,changed,changed the result,used
 viv-analysis,1,default.config.overwrite.output,changed,changed the result,used
 viv-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-viv-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+viv-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 viv-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 viv-atlas-query,1,parametric_query.point.span_length_ft,changed,changed the result,used
 viv-atlas-query,1,parametric_query.point.current_speed_in_s,changed,changed the result,used
@@ -367,7 +367,7 @@ api-rp-2rd-riser,1,code_check.inputs.bending_moment_kNm,changed,changed the resu
 api-rp-2rd-riser,1,code_check.inputs.pressure_diff_MPa,changed,changed the result,used
 api-rp-2rd-riser,1,default.config.overwrite.output,changed,changed the result,used
 code-check-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-code-check-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+code-check-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 code-check-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 code-check-atlas-query,1,parametric_query.point.outer_diameter,changed,changed the result,used
 code-check-atlas-query,1,parametric_query.point.wall_thickness,changed,changed the result,used
@@ -499,7 +499,7 @@ rao-tabulation,1,rao_tabulation.query_points.2.period_s,changed,refused (ValueEr
 rao-tabulation,1,rao_tabulation.query_points.2.heading_deg,changed,changed the result,used
 rao-tabulation,1,default.config.overwrite.output,changed,changed the result,used
 rao-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-rao-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+rao-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 rao-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 rao-atlas-query,1,parametric_query.point.period_s,changed,changed the result,used
 rao-atlas-query,1,parametric_query.point.heading_deg,changed,changed the result,used
@@ -729,7 +729,7 @@ free-span-f105,1,free_span.alpha,changed,refused (ValueError),refused with a mes
 free-span-f105,1,free_span.KC,changed,no effect,"harmless: used in the wave-dominated regime; alpha = 1 > 0.8 here (current-dominated, F105 Sec. 4.4.4)"
 free-span-f105,1,default.config.overwrite.output,changed,changed the result,used
 free-span-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-free-span-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+free-span-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 free-span-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 free-span-atlas-query,1,parametric_query.point.span_length_m,changed,changed the result,used
 free-span-atlas-query,1,parametric_query.point.od_m,changed,changed the result,used
@@ -748,7 +748,7 @@ fowt-mooring,1,fowt_mooring.cable.mbr_limit_m,changed,changed the result,used
 fowt-mooring,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 fowt-mooring,1,default.config.overwrite.output,changed,changed the result,used
 fowt-mooring-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-fowt-mooring-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+fowt-mooring-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 fowt-mooring-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 fowt-mooring-atlas-query,1,parametric_query.point.watch_circle_radius,changed,changed the result,used
 fowt-mooring-atlas-query,1,parametric_query.point.mbr_limit_m,changed,changed the result,used
@@ -859,7 +859,7 @@ span-rectification,1,span_rectification.submerged_weight_N_m,changed,no effect,r
 span-rectification,1,span_rectification.actual_span_length_m,changed,changed the result,used
 span-rectification,1,default.config.overwrite.output,changed,changed the result,used
 span-rectification-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-span-rectification-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+span-rectification-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 span-rectification-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 span-rectification-atlas-query,1,parametric_query.point.actual_span_length_m,changed,changed the result,used
 span-rectification-atlas-query,1,parametric_query.point.current_velocity_ms,changed,changed the result,used
@@ -867,18 +867,18 @@ span-rectification-atlas-query,1,default.config.overwrite.output,changed,changed
 orcawave-input-prep,1,,baseline,FileNotFoundError,not run: FileNotFoundError
 aqwa-diffraction-deck-prep,1,,baseline,FileNotFoundError,not run: FileNotFoundError
 diffraction-library-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-diffraction-library-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+diffraction-library-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 diffraction-library-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 diffraction-library-query,1,parametric_query.point.frequency_rad_s,changed,changed the result,used
 diffraction-library-query,1,parametric_query.point.heading_deg,changed,changed the result,used
 diffraction-library-query,1,default.config.overwrite.output,changed,changed the result,used
 orcaflex-library-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-orcaflex-library-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+orcaflex-library-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 orcaflex-library-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 orcaflex-library-query,1,parametric_query.point.heading_deg,changed,changed the result,used
 orcaflex-library-query,1,default.config.overwrite.output,changed,changed the result,used
 drilling-riser-envelope-library-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-drilling-riser-envelope-library-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+drilling-riser-envelope-library-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 drilling-riser-envelope-library-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 drilling-riser-envelope-library-query,1,parametric_query.point.offset_pct,changed,changed the result,used
 drilling-riser-envelope-library-query,1,parametric_query.point.current_speed_mps,changed,changed the result,used
@@ -886,7 +886,7 @@ drilling-riser-envelope-library-query,1,parametric_query.point.hs_m,changed,chan
 drilling-riser-envelope-library-query,1,parametric_query.point.tp_s,changed,changed the result,used
 drilling-riser-envelope-library-query,1,default.config.overwrite.output,changed,changed the result,used
 drilling-riser-operability-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-drilling-riser-operability-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+drilling-riser-operability-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 drilling-riser-operability-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 drilling-riser-operability-query,1,parametric_query.point.offset_pct,changed,changed the result,used
 drilling-riser-operability-query,1,parametric_query.point.current_speed_mps,changed,changed the result,used
@@ -951,7 +951,7 @@ fpso-mooring-full,1,mooring.pretension,changed,changed the result,used
 fpso-mooring-full,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 fpso-mooring-full,1,default.config.overwrite.output,changed,changed the result,used
 fpso-mooring-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-fpso-mooring-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+fpso-mooring-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 fpso-mooring-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 fpso-mooring-atlas-query,1,parametric_query.point.Hs,changed,changed the result,used
 fpso-mooring-atlas-query,1,parametric_query.point.Tp,changed,changed the result,used
@@ -972,7 +972,7 @@ inspection-planning,1,inspection_planning.corrosion.years_between,changed,change
 inspection-planning,1,inspection_planning.design.code_max_interval_years,changed,changed the result,used
 inspection-planning,1,inspection_planning.design.required_remaining_life_years,changed,changed the result,used
 inspection-planning-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-inspection-planning-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+inspection-planning-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 inspection-planning-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 inspection-planning-atlas-query,1,parametric_query.point.corrosion_rate_mm_yr,changed,changed the result,used
 inspection-planning-atlas-query,1,parametric_query.point.current_wall_thickness_mm,changed,changed the result,used
@@ -1120,7 +1120,7 @@ nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.gor_scf_per_bbl,chang
 nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.test_quality_score,changed,no effect,"harmless: used: 85 and the changed 116.55 are both at least 80, the same band"
 anchor-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 anchor-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,accepted silently,open
+anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 anchor-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 anchor-capacity,1,default.config.overwrite.output,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.drag_anchor.weight_kn,changed,changed the result,used
@@ -1135,7 +1135,7 @@ anchor-capacity,1,anchor_capacity.suction_anchor.soil.Nc,changed,changed the res
 anchor-capacity,1,anchor_capacity.suction_anchor.design.factor_of_safety,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.suction_anchor.design.required_capacity_kn,changed,changed the result,used
 anchor-capacity-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-anchor-capacity-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+anchor-capacity-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 anchor-capacity-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 anchor-capacity-atlas-query,1,parametric_query.point.diameter_m,changed,changed the result,used
 anchor-capacity-atlas-query,1,parametric_query.point.length_m,changed,changed the result,used
@@ -1145,7 +1145,7 @@ anchor-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,ch
 anchor-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 pile-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-pile-capacity,1,pile_capacity.zz_misspelled_key,added,accepted silently,open
+pile-capacity,1,pile_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 pile-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 pile-capacity,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,pile_capacity.pile.diameter_m,changed,changed the result,used
@@ -1157,7 +1157,7 @@ pile-capacity,1,pile_capacity.soil.sigma_v_kpa,changed,changed the result,used
 pile-capacity,1,pile_capacity.design.factor_of_safety,changed,changed the result,used
 pile-capacity,1,pile_capacity.design.applied_load_kn,changed,changed the result,used
 pile-capacity-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-pile-capacity-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+pile-capacity-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 pile-capacity-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 pile-capacity-atlas-query,1,parametric_query.point.diameter_m,changed,changed the result,used
 pile-capacity-atlas-query,1,parametric_query.point.embedded_length_m,changed,changed the result,used
@@ -1168,7 +1168,7 @@ pile-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,chan
 pile-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 scour-assessment,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-scour-assessment,1,scour.zz_misspelled_key,added,accepted silently,open
+scour-assessment,1,scour.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 scour-assessment,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 scour-assessment,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,scour.pipeline.pipe_od_m,changed,changed the result,used
@@ -1193,7 +1193,7 @@ scour-assessment,1,scour.rock_armour.stability_limit,changed,changed the result,
 scour-assessment,1,scour.rock_armour.layer_count,changed,refused (ValueError),refused with a message
 mudmat-bearing-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mudmat-bearing-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,accepted silently,open
+mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 mudmat-bearing-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 mudmat-bearing-capacity,1,default.config.overwrite.output,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.foundation.width_B_m,changed,refused (ValueError),refused with a message
@@ -1206,14 +1206,14 @@ mudmat-bearing-capacity,1,mudmat_bearing_capacity.loads.horizontal_kN,changed,ch
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.loads.moment_kNm,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.design.factor_of_safety,changed,changed the result,used
 mudmat-bearing-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mudmat-bearing-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+mudmat-bearing-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 mudmat-bearing-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mudmat-bearing-atlas-query,1,parametric_query.point.vertical_load_kN,changed,changed the result,used
 mudmat-bearing-atlas-query,1,parametric_query.point.undrained_shear_strength_kpa,changed,changed the result,used
 mudmat-bearing-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 liquefaction-triggering,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,accepted silently,open
+liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 liquefaction-triggering,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 liquefaction-triggering,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,liquefaction.seismic.pga_g,changed,changed the result,used
@@ -1539,7 +1539,7 @@ esp-pump-hydraulics,1,esp_pump_hydraulics.pump.min_rate_m3_per_day,changed,no ef
 esp-pump-hydraulics,1,esp_pump_hydraulics.pump.max_rate_m3_per_day,changed,changed the result,used
 esp-pump-hydraulics,1,esp_pump_hydraulics.motor.rating_hp,changed,changed the result,used
 esp-pump-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-esp-pump-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+esp-pump-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 esp-pump-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 esp-pump-atlas-query,1,parametric_query.point.flow_rate_m3_per_day,changed,changed the result,used
 esp-pump-atlas-query,1,parametric_query.point.dynamic_fluid_level_m,changed,changed the result,used
@@ -1572,7 +1572,7 @@ lifting-lug-design,1,lifting_lug.load.dynamic_amplification_factor,changed,chang
 lifting-lug-design,1,lifting_lug.load.consequence_factor,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.load.skew_load_factor,changed,changed the result,used
 lifting-lug-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-lifting-lug-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+lifting-lug-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 lifting-lug-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 lifting-lug-atlas-query,1,parametric_query.point.static_load_kN,changed,changed the result,used
 lifting-lug-atlas-query,1,parametric_query.point.plate_thickness_mm,changed,changed the result,used
@@ -1588,7 +1588,7 @@ weather-window,1,weather_window.operation.required_workability_pct,changed,chang
 weather-window,1,weather_window.metocean.time_step_hours,changed,changed the result,used
 weather-window,1,weather_window.metocean.hs_timeseries_m,changed,changed the result,used
 weather-window-atlas-query,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-weather-window-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
+weather-window-atlas-query,1,parametric_query.zz_misspelled_key,added,refused (ValueError),refused: the router declares its block keys (refuse_unknown_keys)
 weather-window-atlas-query,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 weather-window-atlas-query,1,parametric_query.point.hs_limit_m,changed,changed the result,used
 weather-window-atlas-query,1,parametric_query.point.required_window_hours,changed,changed the result,used

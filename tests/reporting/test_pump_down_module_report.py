@@ -124,6 +124,6 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
 
 
-def test_docs_index_points_to_report():
-    text = (ROOT / "docs/README.md").read_text(encoding="utf-8")
-    assert "reports/modules/pump_down/index.html" in text
+def test_report_folder_is_listed_in_the_module_index():
+    # docs/reports/modules is the index since #8157; the folder must hold index.html.
+    assert (ROOT / "docs/reports/modules/pump_down/index.html").is_file()
