@@ -85,7 +85,7 @@
     "revision": "Q"
   },
   {
-    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run between anchors 30 m apart, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
+    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run of developed length 30 m, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "R"
   },
@@ -118,5 +118,10 @@
     "change": "Adds flexibility_screen.py (#8064), the second pipe_flexibility_screen, as a bound source: one symmetric expansion loop (legs 6 m and 6 m) on the revision R pipe is checked against hand calculation H19. Rebinds the reviewed source revision to main commit 428b2eb2, since branch commit 0fa774aa of revision W was dropped by the squash merge. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "X"
+  },
+  {
+    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length. B31.3-2024 clause references and applicability are assumed.",
+    "date": "2026-12-26",
+    "revision": "Y"
   }
 ]

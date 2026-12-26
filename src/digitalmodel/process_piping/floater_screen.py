@@ -414,9 +414,12 @@ def ballast_list_trim(
     increasing) and free_surface_inertia_m4, free_surface_inertia_long_m4 or
     both (the same columns in every row, m4, from the caller's tank tables);
     the inertias at each part-filled step are interpolated linearly in fill
-    fraction and reported per step in ``free_surface_inertias``; between rows
-    the chord is an estimate (for a V-section tank it overstates i_T, see
-    tests/process_piping/test_floater_free_surface_table_7720.py). Trim is
+    fraction and reported per step in ``free_surface_inertias``. Use the
+    limiting inertias just above empty and just below full for the endpoint
+    rows. Exactly empty or full tanks have zero applied correction. For a
+    V-section with these limiting values the chord overstates i_T between
+    rows. Substituting zero for a nonzero limit can understate the correction
+    in the adjacent interval and overstate GM or effective MCT. Trim is
     positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
@@ -553,6 +556,20 @@ def ballast_list_trim(
     warnings = []
     if any(s["gm_t_m"] <= 0 for s in steps):
         warnings.append("GM <= 0 at one or more fill steps")
+
+    for tank in parsed:
+        rows = tank["fs_table"]
+        if rows is None:
+            continue
+        for end, row, lo, hi in (("empty", rows[0], 0, rows[1]["fill_fraction"]),
+                                 ("full", rows[-1], rows[-2]["fill_fraction"], 1)):
+            if any(row.get(k) == 0 for k in FREE_SURFACE_KEYS) and any(
+                    lo < f < hi for f in fractions):
+                warnings.append(
+                    f"{tank['name']}: zero free-surface inertia at {end} fill may understate "
+                    "the adjacent part-fill correction. Check the limiting inertia."
+                )
+
     def missing_inertia(t: dict[str, Any], key: str, short: str) -> bool:
         return t[short] is None and (t["fs_table"] is None or key not in t["fs_table"][0])
 
@@ -1041,6 +1058,7 @@ def ring_main_mesh(
     head_residual = 0.0
     if names:
         # Newton on the fixed-head supply flows (m3/h); residual = head - target.
+        head_tolerance_m = 1e-9
         step = max(total * 1e-6, 1e-9)
 
         def misfit(x: list[float]) -> list[float]:
@@ -1051,7 +1069,7 @@ def ring_main_mesh(
         for _ in range(60):
             r = misfit(extra)
             head_residual = max(abs(v) for v in r)
-            if head_residual <= 1e-9:
+            if head_residual <= head_tolerance_m:
                 break
             columns = []
             for j in range(len(names)):
@@ -1082,12 +1100,21 @@ def ring_main_mesh(
             raise RuntimeError(f"fixed-head supplies did not converge; largest head "
                                f"residual {head_residual:.3e} m")
         extra = [float(x) for x in extra]
-        for n, q in zip(names, extra):
-            if n in curves and not (curves[n][0][0] - 1e-9 <= q <= curves[n][-1][0] + 1e-9):
+        # A head tolerance implies no fixed flow tolerance. Test all crossed
+        # endpoints together so every coupled head still meets the same limit.
+        bounded = extra.copy()
+        for i, n in enumerate(names):
+            if n in curves:
+                bounded[i] = min(max(extra[i], curves[n][0][0]), curves[n][-1][0])
+        if bounded != extra:
+            head_residual = max(map(abs, misfit(bounded)))
+            if head_residual > head_tolerance_m:
+                n, q = next((n, q) for n, q, b in zip(names, extra, bounded) if q != b)
                 raise ValueError(
                     f"node {n!r} runs at {q:.6g} m3/h, outside the supplied pump curve "
                     f"({curves[n][0][0]:g} to {curves[n][-1][0]:g} m3/h); the operating "
                     f"point is not established")
+            extra = bounded
         feed = {**feed, **dict(zip(names, extra))}
         given = math.fsum(feed.values())
     if live:

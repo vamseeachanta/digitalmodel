@@ -13,6 +13,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -101,3 +102,38 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+@pytest.mark.parametrize("destination", ["", "   "])
+@pytest.mark.parametrize("cli", [False, True])
+def test_blank_destination_preserves_working_directory(tmp_path, monkeypatch, destination, cli):
+    monkeypatch.chdir(tmp_path)
+    original = b"unrelated contents"
+    Path("README.md").write_bytes(original)
+    module = builder()
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--output-dir", destination])
+    with pytest.raises(ValueError, match="output_dir"):
+        if cli:
+            module.main()
+        else:
+            module.build(destination)
+    assert list(tmp_path.iterdir()) == [tmp_path / "README.md"]
+    assert Path("README.md").read_bytes() == original
+
+
+@pytest.mark.parametrize("name", ARTIFACTS)
+@pytest.mark.parametrize("symbolic", [True, False])
+def test_linked_target_stops_all_writes(tmp_path, name, symbolic):
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"unrelated contents")
+    output = tmp_path / "report"
+    output.mkdir()
+    target = output / name
+    if symbolic:
+        target.symlink_to(outside)
+    else:
+        target.hardlink_to(outside)
+    with pytest.raises(ValueError, match="link"):
+        builder().build(output)
+    assert outside.read_bytes() == b"unrelated contents"
+    assert list(output.iterdir()) == [target]
