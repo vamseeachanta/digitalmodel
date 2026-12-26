@@ -111,3 +111,12 @@ def test_catalogue_refuses_span_type_on_other_factors(tmp_path):
     _copy_catalogue(tmp_path, edit)
     with pytest.raises(catalogues.CatalogueValidationError):
         catalogues.load_free_span(tmp_path)
+
+
+def test_gamma_f_rises_with_uncertainty_and_safety_class():
+    """Table 2-3: within a safety class gamma_f does not fall from very well to
+    not well defined spans, and within a span type it does not fall with class."""
+    grid = [[gamma_f_from_catalogue(c, t, DIRECTORY)["value"] for c in ("low", "normal", "high")]
+            for t in ("very_well_defined", "well_defined", "not_well_defined")]
+    assert all(a <= b for row in grid for a, b in zip(row, row[1:]))
+    assert all(a <= b for col in zip(*grid) for a, b in zip(col, col[1:]))
