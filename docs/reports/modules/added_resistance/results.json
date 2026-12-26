@@ -1,0 +1,79 @@
+{
+  "added_shaft_power_w": 173449.7166658,
+  "equivalent_k_n_m2": 71949.51209842,
+  "equivalent_omega_rad_s": [
+    0.3925495123657,
+    3.511069576737
+  ],
+  "equivalent_transfer": 2.795084971875,
+  "f1_boolean_shaft_power_w": 1.0,
+  "gate_heading_60_reason": "heading outside the +/-45 degree bow sector",
+  "gate_heading_60_resistance_n": null,
+  "gate_heading_60_status": "NOT_EVALUATED",
+  "gate_hs_2p3_reason": "significant height exceeds section 6.3 limit",
+  "gate_hs_2p3_status": "NOT_EVALUATED",
+  "gate_hs_limit_m": 2.25,
+  "inputs": {
+    "evidence": {
+      "bow_acceleration_m_s2": 0.2,
+      "height_basis": "measured",
+      "hs_m": 1.5,
+      "short_waves_confirmed": true
+    },
+    "operating_point": {
+      "heading_deg": 0.0,
+      "speed_m_s": 6.0
+    },
+    "propulsion": {
+      "curve_resistance_n": [
+        0.0,
+        50000.0,
+        200000.0,
+        450000.0
+      ],
+      "curve_speed_m_s": [
+        0.0,
+        3.0,
+        6.0,
+        9.0
+      ],
+      "max_iterations": 200,
+      "propulsive_efficiency": 0.7,
+      "speed_tolerance_m_s": 1e-10
+    },
+    "regular_table": {
+      "amplitude_m": [
+        1.0,
+        1.0
+      ],
+      "wavelength_m": [
+        400.0,
+        5.0
+      ]
+    },
+    "ship": {
+      "beam_m": 16.0,
+      "bow_length_m": 20.0,
+      "density_kg_m3": 1025.0,
+      "draft_m": 6.0,
+      "gravity_m_s2": 9.81,
+      "length_pp_m": 100.0
+    },
+    "spectrum": {
+      "n_points": 200,
+      "omega_max": 3.0,
+      "omega_min": 0.4,
+      "tp_s": 8.0
+    }
+  },
+  "pm_omitted_fraction": 0.005854781506918,
+  "pm_variance_m2": 0.140625,
+  "reduced_speed_m_s": 5.761131974665,
+  "spectral_mean_n": 20235.80027768,
+  "speed_loss_iterations": 36,
+  "speed_loss_m_s": 0.2388680253353,
+  "speed_loss_status": "EVALUATED",
+  "stawave_coefficient_n_m2": 8993.689012302,
+  "stawave_resistance_n": 20235.80027768,
+  "stawave_status": "EVALUATED"
+}
