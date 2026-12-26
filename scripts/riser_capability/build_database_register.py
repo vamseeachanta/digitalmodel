@@ -52,6 +52,7 @@ INPUTS = (
     ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
     ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
     ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
+    ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
