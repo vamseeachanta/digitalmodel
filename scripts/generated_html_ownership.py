@@ -265,6 +265,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_mooring_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_motion_forecast_module_report.py": (
+        "renders the motion_forecast analysis under docs/reports/modules/motion_forecast, "
+        "not docs/api; tests/reporting/test_motion_forecast_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
@@ -326,6 +331,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_reservoir_module_report.py": (
         "renders the reservoir analysis under docs/reports/modules/reservoir, "
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_code_checks_module_report.py": (
+        "renders the code_checks analysis under docs/reports/modules/code_checks, "
+        "not docs/api; tests/reporting/test_code_checks_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_code_sensitivity_module_report.py": (
