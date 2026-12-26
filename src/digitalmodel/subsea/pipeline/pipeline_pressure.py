@@ -16,6 +16,7 @@ All pressures in MPa; all dimensions in metres (SI throughout).
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from dataclasses import dataclass
 
@@ -353,6 +354,58 @@ def _characteristic_burst_strength(
     return min(f_y, f_u / 1.15)
 
 
+# A remaining wall below this many times its first-order rounding bound is
+# rounding noise, not steel. The bound (see _t1_rounding_bound) already takes
+# a full eps per rounding, about twice the half-ulp worst case; 8 is a margin.
+_CANCEL_ULPS = 8.0
+
+# Machine epsilon by floating itemsize (NumPy half, single, double).
+_FLOAT_EPS_BY_SIZE = {2: 2.0**-10, 4: 2.0**-23, 8: 2.0**-52}
+
+
+def _representation_eps(value: object) -> float:
+    """Relative error with which an operand can carry its intended decimal value.
+
+    Integers (Python or NumPy) are exact and give 0. A NumPy float gives the
+    epsilon of its own width, never less than float64's (the arithmetic is
+    float64). Anything else (Python float, Decimal, string) gives float64's.
+    """
+    if isinstance(value, (bool, int)):
+        return 0.0
+    dtype = getattr(value, "dtype", None)
+    kind = getattr(dtype, "kind", None)
+    if kind in ("i", "u", "b"):
+        return 0.0
+    eps = sys.float_info.epsilon
+    if kind == "f":
+        eps = max(eps, _FLOAT_EPS_BY_SIZE.get(dtype.itemsize, eps))
+    return eps
+
+
+def _t1_rounding_bound(
+    t_nom: float, tol_frac: float, t_corr: float,
+    eps_t: float, eps_tol: float, eps_corr: float,
+) -> float:
+    """First-order bound on the error of t1 = t*(1 - tol/100) - t_corr in float64.
+
+    Each operand's representation error is scaled by its own share of the
+    subtraction, so an exact operand (an integer, or zero) adds nothing::
+
+        a = tol/100        |da| <= a (eps_tol + eps)
+        f = 1 - a          |df| <= |da| + eps f
+        t f                |d|  <= t |df| + t f (eps_t + eps)
+        t f - t_corr       |d|  += t_corr eps_corr  (the difference itself is
+                                    exact near cancellation, Sterbenz)
+
+    The first term is what a tolerance near 100 % brings: 1 - a cancels, and
+    its error is set by a, not by the much smaller remainder f.
+    """
+    eps = sys.float_info.epsilon
+    f = 1.0 - tol_frac
+    df = tol_frac * (eps_tol + eps) + eps * f
+    return t_nom * df + t_nom * f * (eps_t + eps) + t_corr * eps_corr
+
+
 def dnv_burst_resistance(
     D: float,
     t_nom: float,
@@ -387,21 +440,39 @@ def dnv_burst_resistance(
         Burst resistance p_b [MPa].
 
     Raises:
-        ValueError: If the wall t1 left after the deductions is not positive.
+        ValueError: If the wall t1 left after the deductions is not positive,
+            or is no larger than the rounding error of its operands.
     """
     positive("D", D)
     positive("t_nom", t_nom)
     if 2.0 * t_nom >= D:
         raise ValueError(f"t_nom ({t_nom}) must be < D/2 ({D / 2.0})")
     non_negative("temp_derating", temp_derating)
+    eps_t = _representation_eps(t_nom)
+    eps_corr = _representation_eps(t_corr)
+    eps_tol = _representation_eps(t_fab_neg)
     t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     f_cb = _characteristic_burst_strength(mat, temp_derating)
-    t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    if not t1 > 0.0:
-        # Issue #6187: a consumed wall gave a negative p_b and MAOP.
+    # float64 throughout: a NumPy float16/float32 t_nom would otherwise round
+    # the whole expression at its own width.
+    t_nom_f = float(t_nom)
+    tol_frac = t_fab_neg / 100.0
+    t1 = t_nom_f * (1.0 - tol_frac) - t_corr
+    # Issue #6187: a consumed wall gave a negative p_b and MAOP. When the
+    # subtraction nearly cancels, rounding can leave a remainder of a few ulps
+    # (1.7e-18 m for 18.3 mm, 18 %, 15.006 mm, which is exactly zero; 2.0e-18 m
+    # for 20 mm, 99.99 %, 0.002 mm), so the sign is only trusted above the
+    # rounding bound of its operands. Exact zero allowances add no noise. With
+    # no corrosion the true t1 = t*(1 - tol/100) is positive for any accepted
+    # tol < 100, so its sign is certain and any positive t1 stands.
+    t1_noise = _CANCEL_ULPS * _t1_rounding_bound(
+        t_nom_f, tol_frac, t_corr, eps_t, eps_tol, eps_corr,
+    ) if t_corr > 0.0 else 0.0
+    if not t1 > t1_noise:
         raise ValueError(
             f"wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, "
-            f"got t1={t1} (t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
+            f"got t1={t1}, within rounding {t1_noise:.3g} m "
+            f"(t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
         )
     return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
 
@@ -555,7 +626,8 @@ def dnv_maop(
         MAOP [MPa].
 
     Raises:
-        ValueError: If safety_class is invalid.
+        ValueError: If safety_class is invalid, or the wall t1 left after the
+            deductions is consumed (see :func:`dnv_burst_resistance`).
     """
     _validate_safety_class(safety_class)
     gsc = dnv_containment_resistance_factor(safety_class)
