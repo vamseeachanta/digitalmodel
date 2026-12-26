@@ -108,3 +108,18 @@ def test_filter_refuses_zero_or_unsorted_qc():
     with pytest.raises(ValueError):
         unified_axial_capacity([0.0, 30.0], [1.0, 1.0], [0.0, 300.0], outer_diameter_m=1.0,
                                inner_diameter_m=0.0, penetration_m=20.0, qp_method="dutch")
+
+
+def test_filter_refuses_parameters_that_give_a_nonpositive_z50():
+    # Codex review on #8341: z50_ref = 0.1 makes z'50 negative and the weights
+    # negative, so qm left the range of qc.
+    with pytest.raises(ValueError, match="z'50"):
+        boulanger_dejong_filtered_qc([0.0, 1.0, 2.0], [1.0, 100.0, 1.0], tip_depth_m=1.0,
+                                     diameter_m=1.0, z50_ref=0.1)
+
+
+def test_filter_refuses_a_window_without_samples():
+    # Codex review on #8341: samples 10 m apart with a 6 m window (d = 0.1 m).
+    with pytest.raises(ValueError, match="sample"):
+        boulanger_dejong_filtered_qc([0.0, 10.0], [10000.0, 10000.0], tip_depth_m=5.0,
+                                     diameter_m=0.1)

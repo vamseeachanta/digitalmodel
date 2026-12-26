@@ -133,7 +133,8 @@ def boulanger_dejong_filtered_qc(depth_m, qc_kpa, *, tip_depth_m: float, diamete
 
     Domain: depth finite, strictly increasing and evenly spaced (the paper
     sums samples of a uniform interval); qc finite and > 0, one per depth;
-    the tip inside the sounding; d > 0; parameters finite and > 0.
+    the tip inside the sounding with at least one sample within 30 d of it;
+    d > 0; parameters finite and > 0 and giving z'50 > 0.
     """
     depth = finite_values("depth_m", depth_m)
     qc = finite_values("qc_kpa", qc_kpa)
@@ -151,11 +152,17 @@ def boulanger_dejong_filtered_qc(depth_m, qc_kpa, *, tip_depth_m: float, diamete
     q_tip = float(np.interp(tip, depth, qc))
     z = (depth - tip) / d
     keep = np.abs(z) <= 30.0
+    if not np.any(keep):
+        raise ValueError("no CPT sample lies within 30 diameters of the tip; "
+                         "the sampling interval is too coarse for the filter")
     z, q = z[keep], qc[keep]
     below = z >= 0.0
     c1 = np.where(below, 1.0, np.where(z >= -4.0, 1.0 + z / 8.0, 0.5))
     c2 = np.where(below, 1.0, 0.8)
     z50 = 1.0 + 2.0 * (c2 * z50_ref - 1.0) * (1.0 - 1.0 / (1.0 + (q_tip / q) ** m_50))
+    if np.any(z50 <= 0.0):
+        raise ValueError("z'50 must be greater than 0; raise z50_ref (C2 z50_ref >= 0.5 "
+                         "keeps it positive)")
     w1 = c1 / (1.0 + (np.abs(z) / z50) ** m_z)
     w2 = np.sqrt(2.0 / (1.0 + (q / q_tip) ** m_q))
     w = w1 * w2
