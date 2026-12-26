@@ -1,0 +1,132 @@
+{
+  "apparent_wind": {
+    "awa_deg": 62.02933405653,
+    "aws_mps": 12.79264635253,
+    "tws_at_zref_mps": 11.2983096391
+  },
+  "f1_refused": [
+    "sail_forces aws = nan",
+    "sail_forces rho = inf",
+    "heel_angle_deg displacement = nan",
+    "Rig area = nan"
+  ],
+  "heel_deg": 0.472656521711,
+  "inputs": {
+    "heel": {
+      "displacement_t": 20000.0,
+      "gm_m": 1.5
+    },
+    "heights_m": [
+      10.0,
+      30.0,
+      400.0
+    ],
+    "refused": [
+      [
+        "sail_forces aws",
+        "nan"
+      ],
+      [
+        "sail_forces rho",
+        "inf"
+      ],
+      [
+        "heel_angle_deg displacement",
+        "nan"
+      ],
+      [
+        "Rig area",
+        "nan"
+      ]
+    ],
+    "rotor": {
+      "awa_deg": 90.0,
+      "aws_mps": 10.0,
+      "diameter_m": 5.0,
+      "heel_lever_m": 20.0,
+      "height_m": 30.0,
+      "spin_ratio": 2.0,
+      "table_cd": [
+        0.5,
+        0.9
+      ],
+      "table_cl": [
+        0.0,
+        10.0
+      ],
+      "table_cp": [
+        0.0,
+        0.2
+      ],
+      "table_spin_ratio": [
+        0.0,
+        4.0
+      ],
+      "z_ref_m": 20.0
+    },
+    "ship_speed_mps": 6.0,
+    "stow_aws_mps": 26.0,
+    "twa_deg": 90.0,
+    "tws10_mps": 10.0,
+    "wing": {
+      "area_m2": 500.0,
+      "cd": 0.3,
+      "cl": 1.5,
+      "count": 2,
+      "heel_lever_m": 25.0,
+      "max_aws_mps": 25.0,
+      "z_ref_m": 30.0
+    }
+  },
+  "reference_keys": [
+    "air_density_1p225",
+    "available_effective_power",
+    "bin_centre_speed",
+    "eta_d_default_0p7",
+    "force_from_cfx",
+    "global_wind_probability_matrix",
+    "height_power_law_alpha_1_9_cap_300m",
+    "ittc_wind_assisted_power_prediction",
+    "knot_factor_0p5144",
+    "limit_force_to_resistance",
+    "operational_limit_zero_force",
+    "secondary_effects_ignored",
+    "side_force_and_list_documented",
+    "wind_angle_5deg_72_sectors",
+    "wind_speed_at_10m"
+  ],
+  "rotor": {
+    "area_m2": 150.0,
+    "cd": 0.7,
+    "cl": 5.0,
+    "drive_power_w": 9187.5,
+    "side_force_n": 6431.25,
+    "thrust_n": 45937.5
+  },
+  "stowed": {
+    "notes": [
+      "above max_aws_mps: rig stowed, force zero (Circ.896 2.4.4.2)"
+    ],
+    "operating": false,
+    "thrust_n": 0.0
+  },
+  "to_verify": [
+    "ittc_wind_assisted_power_prediction"
+  ],
+  "wind_at_height_mps": {
+    "10": 10.0,
+    "30": 11.2983096391,
+    "400": 14.59232802961
+  },
+  "wing": {
+    "cfx": 1.184075916837,
+    "drag_n": 30071.01837879,
+    "heel_moment_nm": 2426945.516095,
+    "lift_n": 150355.091894,
+    "side_force_n": 97077.82064379,
+    "thrust_from_cfx_n": 118687.8955237,
+    "thrust_n": 118687.8955237,
+    "thrust_per_m2": 118.6878955237,
+    "total_area_m2": 1000.0
+  }
+}

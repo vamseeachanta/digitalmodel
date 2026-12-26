@@ -30,7 +30,11 @@ Method
   pressure drop: each branch flow solves dp_i(Q_i) = dp, and dp is found so
   that the branch flows sum to the total (nested bisection; dp_i is monotone in
   Q_i). Header and CDU losses are not modelled: the loop pressure drop is the
-  branch pressure drop.
+  branch pressure drop. dp_i jumps up at Re = 2300 (64/Re to Colebrook), so a
+  branch can sit on the jump with no flow giving the shared drop. The branch
+  drops of the final split are checked against dp: when one differs by more
+  than SPLIT_REL_TOL of dp, the split is not established, the loop pressure
+  drop is returned as None and the residual is reported.
 * Pump operating point: the tabulated pump curve (L/min, kPa; linear between
   points, pressure not rising with flow) intersected with the system curve of
   the same branches, a closed loop without static head.
@@ -52,9 +56,9 @@ up from or lost to the room.
 from __future__ import annotations
 
 import math
-from numbers import Real
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.thermal.liquid_cooling import coolant_flow
 from digitalmodel.water_pipelines.rising_main import colebrook_white_friction_factor
 
@@ -69,6 +73,7 @@ __all__ = [
 US_GALLON_M3 = 3.785411784e-3  # exact by definition (231 cubic inches)
 LAMINAR_LIMIT_RE = 2300.0
 TURBULENT_LIMIT_RE = 4000.0
+SPLIT_REL_TOL = 1e-6  # largest branch drop residual, as a fraction of the shared drop
 
 # (T degC, density kg/m3, cp J/(g K), dynamic viscosity Pa s): NIST WebBook,
 # water, isobar 0.101325 MPa, six digits, rows 15 to 60 degC.
@@ -135,15 +140,11 @@ GLYCOL_NAMES = ("pg25", "pg50", "propylene_glycol", "glycol", "eg25", "eg50")
 
 
 def _real(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
+    """Finite real scalar by ``common.validate.finite``; every refusal is a ValueError."""
     try:
-        x = float(value)
-    except OverflowError:
-        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return x
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _positive(name: str, value: Any) -> float:
@@ -388,8 +389,18 @@ def liquid_cooling_loop_screen(
     if len(branches) > 1:
         fr = [r["flow_fraction"] for r in branch_rows]
         imbalance = max(fr) / min(fr)
+        residual_kpa = max(abs(r["pressure_drop_kpa"] - dp / 1000.0) for r in branch_rows)
     else:
         imbalance = 1.0
+        residual_kpa = 0.0
+    limit_kpa = SPLIT_REL_TOL * dp / 1000.0
+    split_ok = residual_kpa <= limit_kpa or math.isclose(residual_kpa, limit_kpa, rel_tol=1e-9)
+    if not split_ok:
+        drops = ", ".join(f"{r['pressure_drop_kpa']:.6f}" for r in branch_rows)
+        flags.append(f"parallel split has no equal-drop solution: branch drops {drops} kPa "
+                     "(a branch sits on the Re 2300 friction jump)")
+        not_established.append("parallel split and loop pressure drop (branch drops differ at "
+                               "the Re 2300 laminar/turbulent friction jump)")
 
     pump = None
     if pts is None:
@@ -450,8 +461,9 @@ def liquid_cooling_loop_screen(
         "coolant": props,
         "flow": {"mass_flow_kg_s": flow.mass_flow_kg_s, "total_lpm": flow.volume_flow_lpm,
                  "total_gpm": q / US_GALLON_M3 * 60.0},
-        "hydraulics": {"loop_pressure_drop_kpa": dp / 1000.0, "branches": branch_rows,
-                       "flow_imbalance_ratio": imbalance},
+        "hydraulics": {"loop_pressure_drop_kpa": dp / 1000.0 if split_ok else None,
+                       "branches": branch_rows, "flow_imbalance_ratio": imbalance,
+                       "split_established": split_ok, "split_max_residual_kpa": residual_kpa},
         "pump": pump,
         "temperatures": {"supply_temp_c": t_sup, "return_temp_c": t_ret,
                          "approach_temp_k": approach, "junction_temp_c": t_j,

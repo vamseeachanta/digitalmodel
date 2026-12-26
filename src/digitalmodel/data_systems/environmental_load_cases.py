@@ -38,8 +38,11 @@ Western and West-Central Gulf of Mexico, Tables 4.5.1-1A and 4.5.2-1A): Hs
 and Tp, the 1-hour mean wind at 10 m and the surface current. The associated
 (non-governing) values stay caller inputs: those tables list independent
 extremes only. A water depth outside a table's listed range is refused as
-``not established``. Passing its ``metocean`` block to :func:`generate_cases`
-records the citation and locator in each case's provenance.
+``not established``; the refusal gives the region's ``applicability_status``,
+or states the depth limit as assumed (not re-read from the source). Its
+``metocean`` block carries the region, citation, locator, status and the
+extreme of each component; :func:`generate_cases` records the extremes as
+cited only when the events' extremes equal the block's.
 
 A second source is DNV-OS-E301 (Det Norske Veritas, October 2010), Ch.2 Sec.1:
 
@@ -75,6 +78,10 @@ from digitalmodel.data_systems.regional_metocean import (
     load_regional_metocean,
 )
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
+
+# Depth-limit status when the region states none: the limits were taken from
+# the transcription, not re-read from the source table (#7494 after-merge read).
+ASSUMED_APPLICABILITY = "assumed: depth limit not re-read from the source"
 
 DEFAULT_DIRECTORY = (
     Path(__file__).resolve().parents[3] / "data" / "environmental_load_cases"
@@ -140,8 +147,7 @@ def check_return_period(rule_id: str, years: int, rules: Mapping[str, Any]) -> d
     rows = {row["id"]: row for row in rules["return_period_rules"]}
     if rule_id not in rows:
         raise ValueError(f"unknown return-period rule {rule_id}")
-    if isinstance(years, bool) or not isinstance(years, int) or years < 1:
-        raise ValueError("return_period_years: expected a positive integer")
+    years = _years(years, "return_period_years")
     row = rows[rule_id]
     limit, comparator = row["return_period_years"], row["comparator"]
     if comparator == "at_least":
@@ -233,28 +239,39 @@ def cited_alignments(rules: Mapping[str, Any], *, side: int = 1) -> dict[str, An
     return out
 
 
+def _years(value: Any, name: str) -> int:
+    """A whole positive number of years (``validate.positive``) as an int."""
+    try:
+        number = validate.positive(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(str(exc)) from None
+    if not number.is_integer():
+        raise ValueError(f"{name} must be a whole number of years, got {value!r}")
+    return int(number)
+
+
 def _magnitude(value: Any, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name}: expected a number")
-    value = float(value)
-    if not math.isfinite(value) or value < 0.0:
-        raise ValueError(f"{name}: expected a finite non-negative number")
-    return value
+    """A finite non-negative real (``validate.non_negative``) as a float."""
+    try:
+        return validate.non_negative(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _direction(value: Any, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name}: expected a number")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name}: expected a finite number")
+    """A finite real (``validate.finite``) in degrees, wrapped to [0, 360)."""
+    try:
+        value = validate.finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(str(exc)) from None
     wrapped = math.fmod(value, 360.0)
     wrapped = wrapped + 360.0 if wrapped < 0.0 else wrapped
     return 0.0 if wrapped == 0.0 else wrapped
 
 
 def _component(events: Mapping[str, Any], name: str, level: str) -> dict[str, float]:
-    if name not in events or level not in events[name]:
+    if (not isinstance(events, Mapping) or not isinstance(events.get(name), Mapping)
+            or not isinstance(events[name].get(level), Mapping)):
         raise ValueError(f"events: missing {name} {level} values")
     data = events[name][level]
     return {key: _magnitude(data.get(key), f"{name}.{level}.{key}")
@@ -290,7 +307,16 @@ def regional_events(
 
     Returns:
         ``events`` (extreme and associated per component) and ``metocean``,
-        the provenance block for :func:`generate_cases`.
+        the provenance block for :func:`generate_cases`, which carries the
+        extreme of each component and the region's status
+        (``extreme_status``: ``cited`` or the region's ``basis_status``).
+
+    Accepted domain: ``region_id`` is text; ``return_period_years`` is a
+    whole positive real (``validate.positive``; Python or NumPy integers or
+    a whole float); ``water_depth_m`` and each associated value are finite
+    non-negative reals (``validate.non_negative``). Booleans, NumPy
+    booleans, masked values, NaN, infinity, None, timedelta, datetime,
+    complex values and text are refused.
     """
     catalogue = catalogue if catalogue is not None else load_regional_metocean()
     depth = _magnitude(water_depth_m, "water_depth_m")
@@ -299,9 +325,10 @@ def regional_events(
     for name in COMPONENTS:
         minimum = region["applicability"][f"{name}_min_water_depth_m"]
         if depth < minimum:
+            status = region.get("applicability_status", ASSUMED_APPLICABILITY)
             raise ValueError(
-                f"{NOT_ESTABLISHED}: {region['locator']} lists {name} values for water "
-                f"depth >= {minimum:g} m only, not {depth:g} m")
+                f"{NOT_ESTABLISHED}: {name} values of {region['locator']} for water depth "
+                f"{depth:g} m; depth limit >= {minimum:g} m, {status}")
     if not isinstance(associated, Mapping):
         raise ValueError("associated: expected a mapping of wave, wind and current")
     events = {}
@@ -316,16 +343,46 @@ def regional_events(
     first = next(iter(values.values()))
     metocean = {
         "region": region_id,
-        "return_period_years": return_period_years,
+        "return_period_years": first["return_period_years"],
         "water_depth_m": depth,
         "citation": first["citation"],
         "locator": first["locator"],
         "basis": region["basis"],
         "wind_averaging": "1-hour mean at 10 m (wind_1h_10m_m_s)",
-        "extreme_status": "cited",
+        "extreme_status": first["basis_status"],
         "associated_status": "caller-supplied",
+        "extremes": {name: dict(events[name]["extreme"]) for name in COMPONENTS},
     }
     return {"events": events, "metocean": metocean}
+
+
+def _check_metocean(metocean: Any, return_period_years: int,
+                    extreme: Mapping[str, Mapping[str, float]]) -> None:
+    """Refuse a block that does not name its source or hold these extremes."""
+    if not isinstance(metocean, Mapping):
+        raise ValueError("metocean: expected the regional_events block")
+    if _years(metocean.get("return_period_years"),
+              "metocean.return_period_years") != return_period_years:
+        raise ValueError(f"metocean.return_period_years: "
+                         f"{metocean['return_period_years']!r} is not "
+                         f"{return_period_years} years")
+    if metocean.get("extreme_status") != "cited":
+        raise ValueError(f"metocean.extreme_status: expected 'cited', got "
+                         f"{metocean.get('extreme_status')!r}")
+    for key in ("region", "citation", "locator"):
+        if not isinstance(metocean.get(key), str) or not metocean[key].strip():
+            raise ValueError(f"metocean.{key}: expected nonempty text")
+    blocks = metocean.get("extremes")
+    for name in COMPONENTS:
+        try:
+            cited = _component({name: {"extreme": (blocks or {}).get(name)}}
+                               if isinstance(blocks, Mapping) else {}, name, "extreme")
+        except ValueError as exc:
+            raise ValueError(f"metocean.extremes: {exc}") from None
+        if cited != extreme[name]:
+            raise ValueError(
+                f"metocean: {name} extremes {extreme[name]} differ from the block's "
+                f"{cited} ({metocean['region']}, {metocean['locator']})")
 
 
 def generate_cases(
@@ -356,11 +413,22 @@ def generate_cases(
             relative to the heading; caller inputs, not cited values.
         basis_id: Caller's basis label carried into every case.
         metocean: The ``metocean`` block of :func:`regional_events` when the
-            extremes come from a cited region; its return period must match.
+            extremes come from a cited region. Its return period must match,
+            its ``extreme_status`` must be ``cited``, its ``region``,
+            ``citation`` and ``locator`` must be nonempty text, and the
+            events' extremes must equal its ``extremes``.
         alignment_rules: Output of :func:`cited_alignments`. An alignment whose
             label is one of its rule ids must equal the cited offsets and is
             recorded as cited, with its basis and wave angle to the bow; other
             labels stay caller-supplied.
+
+    Accepted domain: ``rule_id`` and ``basis_id`` are text;
+    ``return_period_years`` is a whole positive real (``validate.positive``);
+    event magnitudes are finite non-negative reals
+    (``validate.non_negative``); headings and offsets are finite reals
+    (``validate.finite_values`` and ``validate.finite``), wrapped to
+    [0, 360). Booleans, NumPy booleans, masked values, NaN, infinity, None,
+    timedelta, datetime, complex values and text are refused.
     """
     check = check_return_period(rule_id, return_period_years, rules)
     if check["status"] != "meets":
@@ -370,15 +438,20 @@ def generate_cases(
             f"clause {check['clause']})")
     if not isinstance(basis_id, str) or not basis_id.strip():
         raise ValueError("basis_id: expected a nonempty label")
-    if metocean is not None and (not isinstance(metocean, Mapping)
-                                 or metocean.get("return_period_years") != return_period_years
-                                 or metocean.get("extreme_status") != "cited"):
-        raise ValueError("metocean: expected the regional_events block for this return period")
+    return_period_years = check["return_period_years"]
     extreme = {name: _component(events, name, "extreme") for name in COMPONENTS}
     associated = {name: _component(events, name, "associated") for name in COMPONENTS}
-    if isinstance(headings, (str, bytes)) or not headings:
+    if metocean is not None:
+        _check_metocean(metocean, return_period_years, extreme)
+    if isinstance(headings, (str, bytes)):
         raise ValueError("headings: expected a nonempty sequence")
-    directions = [_direction(h, "headings") for h in headings]
+    try:
+        values = validate.finite_values("headings", headings)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(str(exc)) from None
+    if values.ndim != 1 or values.size == 0:
+        raise ValueError("headings: expected a nonempty sequence")
+    directions = [_direction(h, "headings") for h in values.tolist()]
     if len(set(directions)) != len(directions):
         raise ValueError("headings: duplicate values after wrapping")
     if not isinstance(alignments, Mapping) or not alignments:

@@ -1,0 +1,170 @@
+{
+  "inputs": {
+    "database": {
+      "amplitudes": [
+        [
+          [
+            0,
+            0,
+            1.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2.0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            3.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4.0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "frequencies_rad_s": [
+        0.5,
+        1.0
+      ],
+      "headings_deg": [
+        0.0,
+        90.0
+      ],
+      "phases_deg": [
+        [
+          [
+            0,
+            0,
+            0.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0.0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            90.0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            90.0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "vessel_name": "Synthetic"
+    },
+    "queries": [
+      {
+        "frequency_rad_s": 0.75,
+        "heading_deg": 45.0
+      },
+      {
+        "heading_deg": 30.0,
+        "period_s": 10.47197551197
+      }
+    ],
+    "screen": {
+      "basis": "synthetic dataset policy (report #8003)",
+      "frequencies_rad_s": [
+        0.2,
+        0.3,
+        0.5
+      ],
+      "minimum_frequency_rad_s": 0.3
+    },
+    "wrap_headings_deg": [
+      0.0,
+      45.0,
+      90.0,
+      135.0,
+      180.0,
+      225.0,
+      270.0,
+      315.0
+    ],
+    "wrap_query_deg": 350.0
+  },
+  "refusals": {
+    "boolean frequency": "rao_tabulation query_points[0].frequency_rad_s must be a number, not a boolean",
+    "boolean heading": "rao_tabulation query_points[0].heading_deg must be a number, not a boolean",
+    "boolean heading axis": "rao_tabulation headings_deg must be numbers, not booleans",
+    "frequency above the table": "rao_tabulation query frequency is outside the RAO database range",
+    "heading 350 on a 0 to 315 deg table": "rao_tabulation query heading is outside the RAO database range",
+    "period and frequency disagree": "rao_tabulation query_points[0] period_s and frequency_rad_s disagree"
+  },
+  "screen": [
+    {
+      "frequency_rad_s": 0.2,
+      "reliability": "low_freq_artifact",
+      "status": "low_freq_artifact"
+    },
+    {
+      "frequency_rad_s": 0.3,
+      "reliability": "",
+      "status": "screening_range"
+    },
+    {
+      "frequency_rad_s": 0.5,
+      "reliability": "irregular_frequency",
+      "status": "screening_range"
+    }
+  ],
+  "screen_without_policy": "NOT_EVALUATED",
+  "summary": {
+    "frequency_convention": "omega_rad_s = 2*pi/period_s",
+    "interpolation_method": "linear",
+    "n_query_points": 2,
+    "peak_heave_amplitude": 2.5,
+    "peak_heave_heading_deg": 45.0,
+    "peak_heave_period_s": 8.377580409573
+  },
+  "table": [
+    {
+      "heading_deg": 45.0,
+      "heave": 2.5,
+      "heave_phase_deg": 45.0,
+      "period_s": 8.377580409573
+    },
+    {
+      "heading_deg": 30.0,
+      "heave": 1.733333333333,
+      "heave_phase_deg": 14.03624346793,
+      "period_s": 10.47197551197
+    }
+  ],
+  "wrap_heave_350": 2.555555555556
+}
