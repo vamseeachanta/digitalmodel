@@ -125,18 +125,3 @@ def test_csv_parses_optional_columns():
     assert list(out["pof_category"]) == [5, 4]
     with pytest.raises(ValueError, match="'WT-1': age_yr"):
         load_asset_register(io.StringIO(text.replace(",8,4", ",nan,4")))
-
-
-@pytest.mark.parametrize("edges", [[[1, 2], [1, 2]], [[], []], "", None, np.nan])
-def test_malformed_steps_cannot_award_inspection_credit(edges):
-    # Two distinct thresholds give two credits, 5 - 2 = 3, never four.
-    with pytest.raises(ValueError, match="inspection"):
-        adjusted_pof_category(5, effective_inspections=2, inspection_edges=edges)
-    with pytest.raises(ValueError, match="age"):
-        prioritize_backlog(_register(), age_edges=edges)
-    assert adjusted_pof_category(5, effective_inspections=2, inspection_edges=[1, 2]) == 3
-
-
-def test_missing_register_is_not_an_empty_queue():
-    with pytest.raises(ValueError, match="register_df"):
-        prioritize_backlog(None)

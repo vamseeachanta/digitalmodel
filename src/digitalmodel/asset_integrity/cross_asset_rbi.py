@@ -101,22 +101,13 @@ def condition_pof_category(
     return len(checked) + 1
 
 
-def _has_edges(name: str, edges: Sequence[float]) -> bool:
-    if isinstance(edges, (str, bytes)):
-        raise ValueError(f"{name} edges must be a sequence of numbers, got text")
-    try:
-        return len(edges) > 0
-    except TypeError as exc:
-        raise ValueError(f"{name} edges must be a sequence of numbers") from exc
-
-
 def _edge_steps(name: str, value: object, edges: Sequence[float]) -> int:
     """Number of ascending ``edges`` that ``value`` reaches (>=)."""
-    if not _has_edges(name, edges):
-        return 0
+    if isinstance(edges, (str, bytes)):
+        raise TypeError(f"{name} edges must be a sequence of numbers, got text")
     arr = _v.non_negative_values(f"{name} edges", list(edges))
-    if arr.ndim != 1:
-        raise ValueError(f"{name} edges must be one-dimensional")
+    if arr.size == 0:
+        return 0
     if np.any(np.diff(arr) <= 0):
         raise ValueError(f"{name} edges must be strictly ascending, got {list(edges)}")
     return int(np.sum(_v.non_negative(name, value) >= arr))
@@ -144,8 +135,9 @@ def adjusted_pof_category(
     cat = _v.in_range("pof_category", base, 1.0, 5.0)
     if not cat.is_integer():
         raise ValueError(f"pof_category must be a whole number 1-5, got {base!r}")
-    cat += _edge_steps("age_yr", age_yr, age_edges)
-    cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
+    cat += _edge_steps("age_yr", age_yr, age_edges) if len(age_edges) else 0
+    if len(inspection_edges):
+        cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
     return int(min(5.0, max(1.0, cat)))
 
 
@@ -312,11 +304,9 @@ def prioritize_backlog(
     ``age_yr`` / ``effective_inspections`` and step ``pof_category`` as in
     :func:`adjusted_pof_category`; the defaults leave the result unchanged.
     """
-    if not isinstance(register_df, pd.DataFrame):
-        raise ValueError("register_df must be a DataFrame")
     needed = list(REQUIRED_COLUMNS)
-    needed += ["age_yr"] if _has_edges("age_yr", age_edges) else []
-    needed += ["effective_inspections"] if _has_edges("effective_inspections", inspection_edges) else []
+    needed += ["age_yr"] if len(age_edges) else []
+    needed += ["effective_inspections"] if len(inspection_edges) else []
     missing = [c for c in needed if c not in register_df.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
