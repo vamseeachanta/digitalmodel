@@ -173,6 +173,7 @@ def validate_other_contractor_floaters(block, sources):
     assert block["source_key"] in sources
     assert block["as_published_on"] == sources[block["source_key"]]["published"]
     iso_date(block["checked"])
+    positive("page", block["page"])
     positive_integer(block["page"])
     assert block["page"] == 3
     assert "not a census" in block["scope"]
@@ -411,6 +412,8 @@ def test_other_contractor_floater_values(data):
     ("year_delivered", complex(2015, 0)),
     ("year_delivered", 2027),
     ("year_delivered", np.int32(1949)),
+    ("year_delivered", np.timedelta64(2015, "D")),
+    ("year_delivered", np.datetime64("2015")),
     ("rig_type", "semisubmersible"),
     ("section", "Jackups"),
     ("rig", "DS-18"),
