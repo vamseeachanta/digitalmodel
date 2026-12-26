@@ -359,6 +359,11 @@ def capacity_outage_table(
     return rows
 
 
+# Capacity comparisons use this tolerance so that decimal ratings summing to the
+# load (10.1 + 20.2 = 30.299999999999997) count as carrying it.
+_MW_TOL = 1e-9
+
+
 def generation_capacity_reliability(
     unit_ratings_mw: Sequence[float],
     forced_outage_rates: Sequence[float],
@@ -382,11 +387,13 @@ def generation_capacity_reliability(
 
     table = capacity_outage_table(ratings, fors)
     installed = sum(ratings)
-    lolp = sum(row["probability"] for row in table if row["capacity_available_mw"] < load - 1e-9)
+    lolp = sum(
+        row["probability"] for row in table if row["capacity_available_mw"] < load - _MW_TOL
+    )
     expected = sum(c * (1.0 - q) for c, q in zip(ratings, fors))
     after = installed - sum(sorted(ratings, reverse=True)[:k])
     warnings: list[str] = []
-    if installed < load:
+    if installed < load - _MW_TOL:
         warnings.append(f"installed capacity {installed:.3f} MW is below the load {load:.3f} MW")
     warnings.append(
         "independent two-state units: common-cause outages, fuel supply, derated states "
@@ -405,7 +412,7 @@ def generation_capacity_reliability(
             "k": k,
             "capacity_after_outage_mw": after,
             "margin_mw": after - load,
-            "passes": after >= load,
+            "passes": after >= load - _MW_TOL,
         },
         "warnings": warnings,
         "review": [],

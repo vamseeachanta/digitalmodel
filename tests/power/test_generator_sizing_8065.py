@@ -1,0 +1,135 @@
+"""Generator sizing screen (issue #8065): values worked by hand."""
+
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.power.generator_sizing import generator_sizing_screen
+
+MAKER = dict(
+    unit_rating_kw=1000.0,
+    altitude_derate_pct_per_100m=1.0,
+    derate_above_altitude_m=1000.0,
+    temp_derate_pct_per_c=0.5,
+    derate_above_temp_c=25.0,
+    xd_subtransient_pu=0.15,
+)
+
+
+def _run(**kw):
+    args = dict(
+        load_profile_kw=[900.0, 1800.0, 1200.0],
+        step_load_kw=400.0,
+        motor_starting_kva=600.0,
+        power_factor=0.8,
+        altitude_m=1500.0,
+        ambient_temp_c=40.0,
+        redundancy="n+1",
+        **MAKER,
+    )
+    args.update(kw)
+    return generator_sizing_screen(**args)
+
+
+def test_hand_worked_case():
+    r = _run()
+    # altitude 1 - 0.01 * 500 / 100 = 0.95; temperature 1 - 0.005 * 15 = 0.925
+    assert r["derating_factors"]["altitude"] == pytest.approx(0.95, rel=1e-12)
+    assert r["derating_factors"]["temperature"] == pytest.approx(0.925, rel=1e-12)
+    assert r["derating_factors"]["combined"] == pytest.approx(0.87875, rel=1e-12)
+    assert r["required_site_kva"] == pytest.approx(2250.0)
+    # 1800 / 0.87875 = 2048.364 kW -> 3 running units of 1000 kW, 4 with n+1
+    assert r["required_rated_kw"] == pytest.approx(2048.364153, rel=1e-9)
+    assert r["required_rated_kva"] == pytest.approx(2560.455192, rel=1e-9)
+    assert (r["units_running"], r["units_total"]) == (3, 4)
+    # step 600 + 400 / 0.8 = 1100 kVA on 3 x 1250 kVA: S = 0.293333;
+    # dip = 0.15 S / (1 + 0.15 S) = 0.044 / 1.044 = 4.2146 %
+    assert r["step_kva"] == pytest.approx(1100.0)
+    assert r["voltage_dip_pct"] == pytest.approx(100 * 0.044 / 1.044, rel=1e-9)
+    assert r["review"] == [] and r["edition_basis"]
+
+
+@pytest.mark.parametrize("scheme,total", [("n", 3), ("N+2", 5), ("2n", 6)])
+def test_redundancy(scheme, total):
+    assert _run(redundancy=scheme)["units_total"] == total
+
+
+def test_edges_count_as_on_them():
+    # site exactly at both thresholds: no derating
+    r = _run(altitude_m=1000.0, ambient_temp_c=25.0, load_profile_kw=[3000.0])
+    assert r["derating_factors"]["combined"] == 1.0
+    assert r["units_running"] == 3
+    # a peak built from decimal steps, 0.1 * 3 * 10000 = 3000.0000000000005 kW,
+    # is on 3 units of 1000 kW, not 4
+    r = _run(altitude_m=0.0, ambient_temp_c=20.0, load_profile_kw=[0.1 * 3 * 10000])
+    assert r["units_running"] == 3
+    # just above the edge needs one more unit
+    r = _run(altitude_m=0.0, ambient_temp_c=20.0, load_profile_kw=[3000.001])
+    assert r["units_running"] == 4
+    assert _run(power_factor=1.0)["required_site_kva"] == pytest.approx(1800.0)
+
+
+def test_array_first_last_and_numpy_types():
+    for profile in ([1800.0, 1.0], [1.0, 1800.0], np.array([1800], dtype=np.int32)):
+        assert _run(load_profile_kw=profile)["peak_load_kw"] == 1800.0
+    r = _run(step_load_kw=np.int32(400), altitude_m=np.float32(1500.0))
+    assert r["voltage_dip_pct"] == pytest.approx(100 * 0.044 / 1.044, rel=1e-6)
+
+
+def test_missing_maker_data_is_not_established():
+    r = generator_sizing_screen([1800.0], 400.0, 600.0, 0.8, 1500.0, 40.0)
+    assert r["required_rated_kw"] is None and r["units_total"] is None
+    assert r["voltage_dip_pct"] is None
+    assert sum("not established" in w for w in r["warnings"]) == 4
+    assert r["required_site_kw"] == 1800.0
+
+
+def test_zero_step_has_zero_dip():
+    assert _run(step_load_kw=0.0, motor_starting_kva=0.0)["voltage_dip_pct"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("load_profile_kw", [1.0, math.nan]),
+        ("load_profile_kw", []),
+        ("load_profile_kw", [0.0, 0.0]),
+        ("load_profile_kw", [1.0, True]),
+        ("load_profile_kw", np.ma.masked_array([1.0, 2.0], mask=[0, 1])),
+        ("load_profile_kw", [1.0 + 1j]),
+        ("load_profile_kw", "1800"),
+        ("step_load_kw", math.nan),
+        ("step_load_kw", -1.0),
+        ("step_load_kw", None),
+        ("step_load_kw", True),
+        ("motor_starting_kva", np.bool_(True)),
+        ("motor_starting_kva", 1j),
+        ("power_factor", 0.0),
+        ("power_factor", 1.0 + 1e-9),
+        ("altitude_m", math.inf),
+        ("altitude_m", 11001.0),
+        ("ambient_temp_c", "40"),
+        ("ambient_temp_c", 61.0),
+        ("redundancy", "n+3"),
+        ("redundancy", None),
+        ("unit_rating_kw", 0.0),
+        ("xd_subtransient_pu", -0.1),
+        ("temp_derate_pct_per_c", -0.5),
+        ("derate_above_temp_c", None),
+        ("altitude_derate_pct_per_100m", 200.0),
+    ],
+)
+def test_refuses_bad_input(field, bad):
+    with pytest.raises((TypeError, ValueError)):
+        _run(**{field: bad})
+
+
+def test_refuses_time_values():
+    import datetime
+
+    for bad in (datetime.timedelta(1), datetime.datetime(2026, 1, 1), np.timedelta64(1, "s")):
+        with pytest.raises((TypeError, ValueError)):
+            _run(ambient_temp_c=bad)
+    with pytest.raises((TypeError, ValueError)):
+        _run(load_profile_kw=np.array([1, 2], dtype="timedelta64[s]"))
