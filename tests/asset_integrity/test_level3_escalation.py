@@ -2,6 +2,8 @@
 # ABOUTME: beyond L1/L2 screening and the structured specialist handoff package.
 """Tests for digitalmodel.asset_integrity.assessment.level3_escalation."""
 
+import pytest
+
 from digitalmodel.asset_integrity.assessment.level3_escalation import (
     Level3Handoff,
     escalate_to_level3,
@@ -158,3 +160,36 @@ def test_handoff_not_triggered_empty_analysis_but_complete_record():
     # Even when not triggered, the package is a complete record.
     for key in ("geometry", "loads", "material", "level1_result", "level2_result"):
         assert key in handoff.data_package
+
+
+@pytest.mark.parametrize("update", [
+    {"rsf": 95}, {"rsf": 95, "rsf_a": 90}, {"verdict": None},
+    {"applicability": False}, {"applicability": {"ok": "False"}},
+    {"applicability": {"ok": False, "flags": None}}, {"applicability": {}},
+    {"applicability": None},
+])
+def test_invalid_result_cannot_clear_handoff(update):
+    # Level2Engine caps the fraction at 1. Percentages are not fractions.
+    result = {**l2(), **update}
+    assert should_escalate_to_level3(l1(), result)[0]
+    assert escalate_to_level3({}, {}, {}, l1(), result).triggered
+
+
+@pytest.mark.parametrize("field", ["has_crack_like_flaw", "interacting_defects", "complex_geometry"])
+@pytest.mark.parametrize("value", [None, "False", 1.1])
+def test_flaw_indicators_need_booleans(field, value):
+    with pytest.raises(ValueError, match=field):
+        should_escalate_to_level3(l1(), l2(), **{field: value})
+
+
+def test_rerating_floor_cannot_exceed_full_strength():
+    with pytest.raises(ValueError, match="rsf_floor"):
+        should_escalate_to_level3(l1(), l2(), rsf_floor=1.1)
+
+
+@pytest.mark.parametrize("first, second", [(None, l2()), (l1(), None)])
+def test_missing_result_container(first, second):
+    with pytest.raises(ValueError, match="result"):
+        should_escalate_to_level3(first, second)
+    with pytest.raises(ValueError, match="result"):
+        escalate_to_level3({}, {}, {}, first, second)

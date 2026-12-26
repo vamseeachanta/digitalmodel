@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 import math
 from numbers import Real
 
+from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.common.limits import within_limit
 
 # RSF at/below which the Level-2 closed-form re-rating is no longer applicable;
@@ -105,7 +106,7 @@ def should_escalate_to_level3(
     * **Level 2 fails** — ``rsf < rsf_a`` with no viable re-rate (the Level-2
       assessment itself does not pass).
     * **Strength not established** — ``rsf`` or ``rsf_a`` is missing or not
-      finite (``rsf_a`` must also be positive), the Level 2 verdict is present
+      a finite fraction in [0, 1] (``rsf_a`` must be positive), the Level 2 verdict is present
       but not ``ACCEPT``, the Level 1 verdict is present but neither
       ``ACCEPT`` nor ``FAIL_LEVEL_1``, or either result carries a raised
       ``applicability`` record (#3279 A21).
@@ -126,25 +127,30 @@ def should_escalate_to_level3(
         ``reasons`` is a list of human-readable trigger strings (empty when not
         triggered).
     """
+    for name, result in (("level1_result", level1_result), ("level2_result", level2_result)):
+        if not isinstance(result, dict):
+            raise ValueError(f"{name} must be a result dictionary")
+    for name, indicator in (("has_crack_like_flaw", has_crack_like_flaw),
+                            ("interacting_defects", interacting_defects),
+                            ("complex_geometry", complex_geometry)):
+        if not isinstance(indicator, bool):
+            raise ValueError(f"{name} must be boolean")
     floor = _finite(rsf_floor)
-    if floor is None or floor < 0.0:
-        raise ValueError(f"rsf_floor must be finite and nonnegative; got {rsf_floor!r}")
-    rsf = _finite(level2_result.get("rsf"))
-    rsf_a = _finite(level2_result.get("rsf_a"))
-    if rsf_a is not None and rsf_a <= 0.0:
-        rsf_a = None
+    if floor is None or not 0.0 <= floor <= 1.0:
+        raise ValueError(f"rsf_floor must be a finite fraction in [0, 1]; got {rsf_floor!r}")
+    rsf, rsf_a = _strength(level2_result)
 
     reasons: list = []
 
     if rsf is None:
         reasons.append(
-            f"RSF={level2_result.get('rsf')!r} is missing or not finite — Level 2 "
+            f"RSF={level2_result.get('rsf')!r} is missing or outside [0, 1] — Level 2 "
             "strength is not established; a Level 3 / detailed assessment is required."
         )
     if rsf_a is None:
         reasons.append(
-            f"RSFa={level2_result.get('rsf_a')!r} is missing, not finite or not "
-            "positive — the Level 2 acceptance criterion is not established."
+            f"RSFa={level2_result.get('rsf_a')!r} is missing or outside (0, 1] — "
+            "the Level 2 acceptance criterion is not established."
         )
 
     if rsf is not None and rsf < floor:
@@ -188,19 +194,21 @@ def should_escalate_to_level3(
         )
 
     l2_verdict = level2_result.get("verdict")
-    if l2_verdict is not None and l2_verdict != "ACCEPT" and not numeric_fail:
+    if "verdict" in level2_result and l2_verdict != "ACCEPT" and not numeric_fail:
         reasons.append(
             f"Level 2 verdict is {l2_verdict!r}, not ACCEPT — the closed-form "
             "result does not qualify continued service."
         )
     l1_verdict = level1_result.get("verdict")
-    if l1_verdict is not None and l1_verdict not in ("ACCEPT", "FAIL_LEVEL_1"):
+    if "verdict" in level1_result and l1_verdict not in ("ACCEPT", "FAIL_LEVEL_1"):
         reasons.append(
             f"Level 1 verdict {l1_verdict!r} is not a recognised screening "
             "outcome — the screening basis is not established."
         )
     for label, result in (("Level 1", level1_result), ("Level 2", level2_result)):
-        flags = _raised_flags(result.get("applicability"))
+        if "applicability" not in result:
+            continue
+        flags = _raised_flags(result["applicability"])
         if flags:
             reasons.append(
                 f"{label} applicability flag(s) raised [{', '.join(flags)}] — the "
@@ -218,14 +226,25 @@ def _finite(value) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def _strength(result: dict) -> tuple[float | None, float | None]:
+    """Both Level 2 paths cap RSF at one and require RSFa in (0, 1]."""
+    rsf = _finite(result.get("rsf"))
+    rsf_a = _finite(result.get("rsf_a"))
+    return (rsf if rsf is not None and 0 <= rsf <= 1 else None,
+            rsf_a if rsf_a is not None and 0 < rsf_a <= 1 else None)
+
+
 def _raised_flags(record) -> list:
-    """Flags of a raised Applicability object or ``{ok, flags}`` mapping."""
-    if record is None:
-        return []
-    ok = record.get("ok", True) if isinstance(record, dict) else getattr(record, "ok", True)
-    flags = (record.get("flags", []) if isinstance(record, dict)
-             else getattr(record, "flags", []))
-    if ok and not flags:
+    """An explicit applicability record must establish validity."""
+    if isinstance(record, Applicability):
+        ok, flags = record.ok, record.flags
+    elif isinstance(record, dict):
+        ok, flags = record.get("ok"), record.get("flags", [])
+    else:
+        return ["applicability.not_ok"]
+    if not isinstance(flags, (list, tuple)):
+        return ["applicability.not_ok"]
+    if ok is True and not flags:
         return []
     return [str(f) for f in flags] or ["applicability.not_ok"]
 
@@ -266,11 +285,6 @@ def escalate_to_level3(
     Returns:
         A fully-populated :class:`Level3Handoff`.
     """
-    rsf = _finite(level2_result.get("rsf"))
-    rsf_a = _finite(level2_result.get("rsf_a"))
-    if rsf_a is not None and rsf_a <= 0.0:
-        rsf_a = None
-
     triggered, triggers = should_escalate_to_level3(
         level1_result,
         level2_result,
@@ -280,6 +294,7 @@ def escalate_to_level3(
         rsf_floor=rsf_floor,
     )
 
+    rsf, rsf_a = _strength(level2_result)
     # Unknown strength is treated like severe loss for the analysis plan.
     severe_metal_loss = (rsf is None or rsf_a is None or rsf < float(rsf_floor)
                          or not within_limit(rsf_a, rsf))
