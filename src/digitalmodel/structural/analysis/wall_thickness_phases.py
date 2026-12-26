@@ -33,6 +33,8 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
     WallThicknessAnalyzer,
     WallThicknessResult,
+    _checked_ovality,
+    _Ovality,
 )
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     _von_mises_utilisation_grid,
@@ -97,8 +99,10 @@ class PipeDefinition:
     corrosion_allowance: float = 0.0  # m
     fabrication_tolerance: float = 0.125  # fraction
     fabrication_type: FabricationType = FabricationType.SEAMLESS
+    measured_ovality: float = _Ovality.UNMEASURED  # diameter spread divided by OD
 
     def __post_init__(self):
+        self.measured_ovality = _checked_ovality(self.measured_ovality)
         if self.outer_diameter <= 0:
             raise ValueError(f"outer_diameter must be > 0, got {self.outer_diameter}")
         if self.wall_thickness <= 0:
@@ -116,6 +120,7 @@ class PipeDefinition:
             wall_thickness=self.wall_thickness,
             corrosion_allowance=self.corrosion_allowance,
             fabrication_tolerance=self.fabrication_tolerance,
+            measured_ovality=self.measured_ovality,
         )
 
     def to_material(self) -> PipeMaterial:

@@ -30,6 +30,8 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     SafetyClass,
     WallThicknessAnalyzer,
+    _checked_ovality,
+    _Ovality,
 )
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,10 @@ class SweepConfig:
     fabrication_type: FabricationType = FabricationType.SEAMLESS
     corrosion_allowance: float = 0.0  # m
     code: DesignCode = DesignCode.DNV_ST_F101
+    measured_ovality: float = _Ovality.UNMEASURED  # diameter spread divided by OD
+
+    def __post_init__(self):
+        self.measured_ovality = _checked_ovality(self.measured_ovality)
 
 
 class ParametricSweep:
@@ -71,6 +77,7 @@ class ParametricSweep:
             DataFrame with one row per parameter combination,
             columns for each input parameter and each utilisation check.
         """
+        ovality = _checked_ovality(self.config.measured_ovality)
         rows: List[Dict] = []
         combos = list(itertools.product(
             self.config.wall_thicknesses,
@@ -99,6 +106,7 @@ class ParametricSweep:
                     outer_diameter=od,
                     wall_thickness=wt,
                     corrosion_allowance=self.config.corrosion_allowance,
+                    measured_ovality=ovality,
                 )
                 mat = PipeMaterial(
                     grade=grade,

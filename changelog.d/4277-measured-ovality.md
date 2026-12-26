@@ -1,0 +1,1 @@
+- Structural F101 collapse now uses measured ovality when it exceeds the existing 0.005 default (#4277).

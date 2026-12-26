@@ -9,6 +9,7 @@ import warnings
 from typing import Dict, List, Optional, Tuple
 
 from digitalmodel.citations.edition_evidence import EditionLabelWarning
+from digitalmodel.common.validate import in_range, positive
 from digitalmodel.code_checks.dnv_os_f101 import (
     PropagationValidityWarning,
     propagation_d_over_t_in_range,
@@ -22,6 +23,8 @@ from digitalmodel.structural.analysis.wall_thickness import (
     DesignLoads,
     PipeGeometry,
     PipeMaterial,
+    _checked_ovality,
+    _Ovality,
 )
 from .base import register_code
 
@@ -268,15 +271,31 @@ class DnvStF101Strategy:
         (Eq. 5.4 without temperature de-rating; Table 5-4, supplementary
         requirement U not claimed). Clause numbers are those of DNV-OS-F101,
         October 2013. The 2021 text is not held.
+
+        The result always reports the applied fraction as ``f_0``. It also
+        reports ``measured_ovality`` when supplied, even at or below the floor.
         """
         D = geometry.outer_diameter
         if f_y is None:
             f_y = self._factors["f_y"] * material.smys
-        f_0 = self._factors["f_0"]
+        try:
+            t = in_range("wall thickness", t, 0, D / 2, low_inclusive=False, high_inclusive=False)
+            f_y = positive("f_y", f_y)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+        # Geometry is mutable. Validate before max can mask a NaN as the floor.
+        measured = _checked_ovality(geometry.measured_ovality)
+        f_0 = max(self._factors["f_0"], measured)
         p_el = 2 * material.youngs_modulus * (t / D) ** 3 / (1 - material.poissons_ratio**2)
         p_p = f_y * material.alpha_fab * 2 * t / D
+        # The cubic needs a finite, positive intercept to bracket its root.
+        positive("collapse intercept from wall thickness and f_y", p_el * p_p * p_p)
         p_c = self._solve_collapse_pressure(p_el, p_p, f_0, D, t)
-        return {"p_el": p_el, "p_p": p_p, "f_0": f_0, "f_y": f_y, "p_c": p_c}
+        result = {"p_el": p_el, "p_p": p_p, "f_0": f_0, "f_y": f_y, "p_c": p_c}
+        if measured is not _Ovality.UNMEASURED:
+            result["measured_ovality"] = measured
+        return result
 
     def _check_collapse(self, geometry, material, loads, factors):
         """System collapse, Sec. 5 D401, Eq. 5.10, on the minimum wall t1.

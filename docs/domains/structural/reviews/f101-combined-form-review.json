@@ -8,11 +8,11 @@
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
     "reviewed_revision_role": "historical baseline",
-    "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
+    "sha256": "23e7fe764084c1ea5f53b85cb9bbb5799a76e7ed7fa2449a05a18f11c049ec58",
     "calculation_source": {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
-      "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
-      "changes_since_baseline": "#6112: moment and tension terms use gamma_sc_other; #6356: propagation validity flags only; the review's comparison points are unaffected"
+      "sha256": "23e7fe764084c1ea5f53b85cb9bbb5799a76e7ed7fa2449a05a18f11c049ec58",
+      "changes_since_baseline": "#6112: moment and tension terms use gamma_sc_other; #6356: propagation validity flags only; #4277: measured ovality above the floor reduces collapse resistance; the review's comparison points are unaffected"
     },
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
