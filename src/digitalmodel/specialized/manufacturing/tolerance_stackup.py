@@ -223,10 +223,11 @@ def tolerance_stackup_1d(
         else _normal_out_of_spec(mean, sigma, lo, hi),
         "capability": process_capability(mean, sigma, lo, hi),
     }
-    if sigma > 0:
-        contrib = {lk["name"]: 100.0 * lk["sigma"] ** 2 / sigma**2 for lk in links}
-    else:
-        contrib = {lk["name"]: 0.0 for lk in links}
+    # links that share a name are summed, so the shares always total 100 %
+    contrib: dict[str, float] = {}
+    for lk in links:
+        share = 100.0 * lk["sigma"] ** 2 / sigma**2 if sigma > 0 else 0.0
+        contrib[lk["name"]] = contrib.get(lk["name"], 0.0) + share
 
     warnings: list[str] = []
     if any(lk["distribution"] != "normal" for lk in links):

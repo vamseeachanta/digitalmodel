@@ -131,3 +131,12 @@ def test_zero_tolerance_chain_has_no_capability_but_no_crash():
     assert r["rss"]["sigma"] == 0.0
     assert r["rss"]["capability"]["cpk"] is None
     assert r["rss"]["percent_out_of_spec"] == 0.0
+
+
+def test_duplicate_link_names_keep_every_variance_contribution():
+    chain = [
+        {"name": "washer", "nominal": 2.0, "tol": 0.1},
+        {"name": "washer", "nominal": 2.0, "tol": 0.2},
+    ]
+    contrib = tolerance_stackup_1d(chain, method="rss")["variance_contribution_percent"]
+    assert contrib == {"washer": pytest.approx(100.0)}
