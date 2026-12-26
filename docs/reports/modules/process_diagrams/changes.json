@@ -20,7 +20,7 @@
     "revision": "D"
   },
   {
-    "change": "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter block on top and loop number alone below, both upper case, so a (SIS) suffix is no longer drawn on the loop line. Section 2 now says the package loads NumPy on import. Rebinds the reviewed source revision to the branch commit that holds the new sheet.py and __init__.py bytes.",
+    "change": "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter block on top and loop number alone below, both upper case, so a (SIS) suffix is no longer drawn on the loop line. Section 2 now says the package loads NumPy on import. Rebinds the reviewed source revision to branch commit 2b0776fa, which holds the merged sheet.py and the new __init__.py bytes.",
     "date": "2026-12-26",
     "revision": "E"
   }
