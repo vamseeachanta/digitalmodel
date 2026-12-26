@@ -202,7 +202,7 @@ def test_anchored_search_finds_what_the_plain_patterns_find():
     texts = [
         "/tmp/a/usr/b", " /tmp/a /usr/b", "x/tmp/a", "//tmp/a", "~/tmp/a", "/tmp//usr/b", "/tmpx/a",
         "C:\\a\\D:\\x\\y", "C:/a/b:/c/d", "1C:/a/b", "_C:\\a\\b", "C:\\a\\b D:/c/d", ":/a/b", "C:\\\\a\\b",
-        r"\\\a\b", r"\\a\b\\c\d", r"\\a\\b\c", "",
+        r"\\\a\b", r"\\a\b\\c\d", r"\\a\\b\c", "",  # identifier-gate: example
     ]
     for text in [*texts, " ".join(texts), "".join(texts)]:
         for pattern, anchor, offset in _PATTERNS:

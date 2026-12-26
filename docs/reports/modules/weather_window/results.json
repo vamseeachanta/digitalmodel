@@ -1,0 +1,198 @@
+{
+  "forecast_first_viable_window_start": "2026-01-01T09:00:00",
+  "hs_limit_sweep": [
+    {
+      "calm_hours_pct": 33.333333333333336,
+      "hs_limit_m": 1.0,
+      "longest_window_hours": 6.0,
+      "screening_status": "fail",
+      "workability_pct": 0.0
+    },
+    {
+      "calm_hours_pct": 50.0,
+      "hs_limit_m": 1.2,
+      "longest_window_hours": 6.0,
+      "screening_status": "fail",
+      "workability_pct": 0.0
+    },
+    {
+      "calm_hours_pct": 66.66666666666667,
+      "hs_limit_m": 1.4,
+      "longest_window_hours": 6.0,
+      "screening_status": "fail",
+      "workability_pct": 0.0
+    },
+    {
+      "calm_hours_pct": 75.0,
+      "hs_limit_m": 1.5,
+      "longest_window_hours": 12.0,
+      "screening_status": "pass",
+      "workability_pct": 33.333333333333336
+    },
+    {
+      "calm_hours_pct": 83.33333333333333,
+      "hs_limit_m": 2.0,
+      "longest_window_hours": 21.0,
+      "screening_status": "pass",
+      "workability_pct": 58.333333333333336
+    },
+    {
+      "calm_hours_pct": 91.66666666666667,
+      "hs_limit_m": 2.5,
+      "longest_window_hours": 27.0,
+      "screening_status": "pass",
+      "workability_pct": 75.0
+    }
+  ],
+  "inputs": {
+    "forecast_start": "2026-01-01T00:00:00",
+    "hs_limit_m": 1.5,
+    "hs_m": [
+      1.0,
+      1.2,
+      2.0,
+      1.4,
+      1.5,
+      1.3,
+      1.1,
+      2.5,
+      0.9,
+      -99.0,
+      1.0,
+      1.0
+    ],
+    "om": {
+      "alpha": 0.8,
+      "downtime_cost_per_hour": 100.0,
+      "hs_m": [
+        1.0,
+        1.2,
+        1.6,
+        2.0,
+        2.5,
+        1.4,
+        1.0,
+        3.5
+      ],
+      "step_hours": 1.0,
+      "task_hours": 12.0,
+      "tp_s": [
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0,
+        7.0
+      ],
+      "vessels": [
+        {
+          "day_rate": 3000.0,
+          "hs_max_m": 1.5,
+          "vessel": "CTV",
+          "wind_max_ms": 12.0
+        },
+        {
+          "day_rate": 30000.0,
+          "hs_max_m": 3.0,
+          "vessel": "SOV",
+          "wind_max_ms": 15.0
+        }
+      ],
+      "wind_speed_ms": [
+        8.0,
+        9.0,
+        10.0,
+        12.0,
+        14.0,
+        9.0,
+        8.0,
+        20.0
+      ],
+      "window_task_hours": 2.0
+    },
+    "required_duration_hours": 9.0,
+    "required_workability_pct": 50.0,
+    "sweep_hs_limit_m": [
+      1.0,
+      1.2,
+      1.4,
+      1.5,
+      2.0,
+      2.5
+    ],
+    "time_step_hours": 3.0
+  },
+  "om_ctv_alpha_workability": 0.375,
+  "om_tradeoff": [
+    {
+      "calendar_hours": 24.0,
+      "downtime_cost": 2400.0,
+      "feasible": true,
+      "standby_hours": 12.0,
+      "total_cost": 5400.0,
+      "vessel": "CTV",
+      "vessel_cost": 3000.0,
+      "workability_pct": 50.0
+    },
+    {
+      "calendar_hours": 13.714285714285714,
+      "downtime_cost": 1371.4285714285713,
+      "feasible": true,
+      "standby_hours": 1.7142857142857135,
+      "total_cost": 18514.285714285714,
+      "vessel": "SOV",
+      "vessel_cost": 17142.85714285714,
+      "workability_pct": 87.5
+    }
+  ],
+  "om_windows": [
+    {
+      "usable_window_count": 2,
+      "usable_window_pct": 50.0,
+      "vessel": "CTV",
+      "windows_hours": [
+        2.0,
+        2.0
+      ]
+    },
+    {
+      "usable_window_count": 1,
+      "usable_window_pct": 87.5,
+      "vessel": "SOV",
+      "windows_hours": [
+        7.0
+      ]
+    }
+  ],
+  "screen": {
+    "calm_hours_pct": 75.0,
+    "longest_window_hours": 12.0,
+    "mean_window_hours": 6.8,
+    "num_viable_windows": 1,
+    "num_windows": 4,
+    "record_hours": 36.0,
+    "screening_status": "pass",
+    "windows": [
+      {
+        "duration_hours": 6.0,
+        "start_hours": 0.0
+      },
+      {
+        "duration_hours": 12.0,
+        "start_hours": 9.0
+      },
+      {
+        "duration_hours": 3.0,
+        "start_hours": 24.0
+      },
+      {
+        "duration_hours": 6.0,
+        "start_hours": 30.0
+      }
+    ],
+    "workability_pct": 33.333333333333336
+  },
+  "screen_with_target_status": "fail"
+}

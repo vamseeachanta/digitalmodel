@@ -1,0 +1,1 @@
+- Added database-backed mudmat soil profiles (`data/mudmat_soil/`, `geotechnical.mudmat_soil`): su and unit weight resolved from geotechnical database rows with source and locator, water unit weight given by the caller with its source, and profiles without the needed values refused with the gap named (#7319).

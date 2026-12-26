@@ -1,0 +1,1 @@
+- current_loads (#7986): module report in `docs/reports/modules/current_loads/` with its builder and rebuild test. A sum of sums now splits its quadrature at the inner kink depths, and `spread_summary` raises ValueError instead of ZeroDivisionError at zero current.

@@ -2,7 +2,8 @@
 
 ## Coordinate System
 
-All formulations use a right-handed coordinate system centered at the moored vessel midship:
+All formulations use a coordinate system centered at the moored vessel midship. With +y to
+starboard it is right-handed only with +z down:
 
 ```
 +x (forward/bow)
@@ -101,13 +102,14 @@ code.
 | This Module | OrcaFlex | AQWA | Notes |
 |-------------|----------|------|-------|
 | +x (fwd) | +x (fwd) | +x (fwd) | Aligned |
-| +y (stbd) | +y (stbd) | +y (port) | **AQWA FLIPPED** |
-| +yaw (CW) | +Rz (CW) | +Rz (CCW) | **AQWA FLIPPED** |
+| +y (stbd) | +y (port) | +y (port) | **Both flipped** |
+| +z (down) | +z (up) | +z (up) | **Both flipped** |
+| +yaw (bow to stbd) | +Rz (bow to port) | +Rz (bow to port) | **Both flipped** |
 
-When applying forces to AQWA: negate Fy and Mz. The AQWA exporter
-(`exporters.py`, `to_aqwa_format`) keeps this module's axes and writes a
-header telling the caller to negate FY and MZ; the OrcaFlex row above is under
-review (#6245).
+Both programs use right-handed vessel axes with +z up (Orcina OrcaFlex help, Coordinate
+systems; Ansys AQWA help, Axes Systems). The two frames differ by a 180° rotation about x,
+so Fy and Mz change sign and Fx does not. `to_aqwa_format` and `to_orcaflex_format` apply
+this change; values from the calculator itself stay in this module's axes.
 
 ## Quasi-static response
 

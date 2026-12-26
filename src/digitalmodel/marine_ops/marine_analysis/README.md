@@ -50,8 +50,6 @@ pip install memory_profiler psutil openpyxl xlrd
 
 ### Using the CLI
 
-> **Current state (#6248):** on main the dispatcher passes an argument list to `main()` functions that take none (profile, validate, the hydro extract type, and the integration and performance visualize types), calls `main()` in modules that have none (the ocimf extract type and analyze), and hands the list to `ocimf_charts.main` as its CSV path. Use the Python API until that is fixed.
-
 ```bash
 # Profile performance
 python -m digitalmodel.marine_ops.marine_analysis profile --module wave_spectra
@@ -63,7 +61,7 @@ python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input d
 python -m digitalmodel.marine_ops.marine_analysis validate --phase 2
 
 # Generate integration charts
-python -m digitalmodel.marine_ops.marine_analysis visualize --type integration --input data/
+python -m digitalmodel.marine_ops.marine_analysis visualize --type integration
 
 # Analyze Excel data
 python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xlsx
@@ -181,8 +179,6 @@ excel_analyzer.analyze_excel_file('vessel_data.xlsx')
 
 ## CLI Commands
 
-Most commands in this section do not run on main (#6248); they document the intended interface.
-
 ### Profile Command
 
 Run performance profiling on marine engineering modules.
@@ -191,7 +187,7 @@ Run performance profiling on marine engineering modules.
 python -m digitalmodel.marine_ops.marine_analysis profile [OPTIONS]
 
 Options:
-  --module TEXT   Module to profile (default: all)
+  --module TEXT   Module to profile [all|wave_spectra|ocimf|catenary|hydro] (default: all)
   --output PATH   Output directory (default: tests/outputs/profiling)
 
 Examples:
@@ -208,12 +204,15 @@ python -m digitalmodel.marine_ops.marine_analysis extract [OPTIONS]
 
 Options:
   --type TEXT     Type of extraction [ocimf|hydro|mooring] (required)
-  --input PATH    Input file or database (required)
+  --input PATH    Input Excel workbook; must exist (required)
   --output PATH   Output directory (default: tests/outputs/extraction)
+
+ocimf writes <output>/ocimf_database.csv; mooring writes chain, wire and line
+property CSVs into <output>.
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis extract --type ocimf --input database.xlsx
-  python -m digitalmodel.marine_ops.marine_analysis extract --type hydro --input aqwa_output.lis
+  python -m digitalmodel.marine_ops.marine_analysis extract --type hydro --input coefficients.xlsx
 ```
 
 ### Validate Command
@@ -224,7 +223,7 @@ Run validation tests on marine engineering computations.
 python -m digitalmodel.marine_ops.marine_analysis validate [OPTIONS]
 
 Options:
-  --phase INT     Phase to validate [1|2|3] (default: 2)
+  --phase INT     Phase to validate; only phase 2 has a suite [2] (default: 2)
   --output PATH   Output directory (default: tests/outputs/validation)
 
 Examples:
@@ -241,24 +240,28 @@ python -m digitalmodel.marine_ops.marine_analysis visualize [OPTIONS]
 
 Options:
   --type TEXT     Type of visualization [integration|ocimf|performance] (required)
-  --input PATH    Input data file or directory (required)
+  --input PATH    ocimf: database CSV (optional); performance: metrics JSON
+                  (required); integration: not used
   --output PATH   Output directory (default: tests/outputs/visualization)
 
 Examples:
-  python -m digitalmodel.marine_ops.marine_analysis visualize --type integration --input data/
+  python -m digitalmodel.marine_ops.marine_analysis visualize --type integration
   python -m digitalmodel.marine_ops.marine_analysis visualize --type ocimf --input ocimf_data.csv
 ```
 
 ### Analyze Command
 
-Run general analysis on marine engineering datasets.
+Analyze the structure of an Excel workbook.
+
+Exit status for every command: 0 success, 1 command failed, 2 usage error
+(unknown option, missing input file).
 
 ```bash
 python -m digitalmodel.marine_ops.marine_analysis analyze [OPTIONS]
 
 Options:
-  --input PATH    Input file to analyze (required)
-  --output PATH   Output directory (default: tests/outputs/analysis)
+  --input PATH    Excel workbook to analyze (required); the JSON report is
+                  written beside it as <stem>_analysis.json
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xlsx

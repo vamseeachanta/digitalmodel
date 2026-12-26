@@ -1,0 +1,1 @@
+- thermal: chiller, cooling-tower and pump MTBF and MTTR from TM 5-698-5 appendix B with page locators, for `cooling_redundancy_screen` (#8044)

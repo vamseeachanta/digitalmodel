@@ -17,7 +17,7 @@ import math
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.common.limits import within_limit
 
@@ -43,6 +43,14 @@ class ScatterDiagram(BaseModel):
         None,
         description="2D array [n_hs x n_tp] of occurrence counts or probabilities",
     )
+
+    @field_validator("occurrences", mode="before")
+    @classmethod
+    def _refuse_bad_cells(cls, value):
+        """Refuse boolean, NaN, infinite or negative cells (#6408)."""
+        if value is not None:
+            _check_cells(value)
+        return value
 
     def generate_default_scatter(self) -> List[List[float]]:
         """Generate a default scatter diagram (GOM-like distribution).
@@ -89,19 +97,58 @@ class ScatterDiagram(BaseModel):
             hs_limit: Maximum significant wave height (m).
             tp_limit: Maximum peak period (s). If None, no Tp limit.
 
+        Occurrences may be counts or probabilities: the operable sum is divided
+        by the sum of all cells that have both an Hs and a Tp bin, so the result
+        is a share of that total (#6408). Cells beyond the bins are not counted.
+
         Returns:
-            Total probability (0-1).
+            Total probability (0-1), rounded to 4 decimals.
+
+        Raises:
+            ValueError: ``hs_limit`` or ``tp_limit`` is NaN; a cell is boolean,
+                NaN, infinite or negative; or the counted cells sum to zero.
         """
+        if math.isnan(hs_limit):
+            raise ValueError("hs_limit must not be NaN")
+        if tp_limit is not None and math.isnan(tp_limit):
+            raise ValueError("tp_limit must not be NaN")
+        if self.occurrences is not None:
+            _check_cells(self.occurrences)  # also covers assignment after construction
         scatter = self.get_occurrences()
+        below = 0.0
         total = 0.0
         for i, hs in enumerate(self.hs_bins):
             for j, tp in enumerate(self.tp_bins):
                 if i < scatter.shape[0] and j < scatter.shape[1]:
+                    total += scatter[i, j]
                     if within_limit(hs, hs_limit) and (
                         tp_limit is None or within_limit(tp, tp_limit)
                     ):
-                        total += scatter[i, j]
-        return round(total, 4)
+                        below += scatter[i, j]
+        if total <= 0.0:
+            raise ValueError("scatter has no occurrences within its Hs/Tp bins")
+        return round(float(below / total), 4)
+
+
+def _check_cells(rows) -> None:
+    """Raise ValueError unless every cell is a finite, non-negative number."""
+    if isinstance(rows, (str, bytes)):
+        raise ValueError("scatter occurrences must be a 2D array of numbers")
+    for row in rows:
+        if isinstance(row, (str, bytes)) or not hasattr(row, "__iter__"):
+            raise ValueError("scatter occurrences must be a 2D array of numbers")
+        for cell in row:
+            if isinstance(cell, (bool, np.bool_)):
+                raise ValueError("scatter occurrences must be numbers, not booleans")
+            try:
+                value = float(cell)
+            except (TypeError, ValueError):
+                raise ValueError(f"scatter occurrence {cell!r} is not a number") from None
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError(
+                    "scatter occurrences must be finite and non-negative, got "
+                    f"{cell!r}"
+                )
 
 
 # ---------------------------------------------------------------------------
@@ -336,10 +383,19 @@ class WoWEstimate(BaseModel):
         """Screen using the operability fraction, ignoring storm clustering.
 
         Return the historical estimates rounded to one decimal place.
+        Raise ValueError when operability_pct is so small that the wait is
+        not a finite number of hours (#8420).
         """
         op_frac = self.operability_pct / 100.0
-        wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
-        return {k: round(v, 1) for k, v in self._duration_summary(wow_base).items()}
+        summary = None
+        if op_frac > 0.0:
+            wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+            summary = self._duration_summary(wow_base)
+        if summary is None or not all(math.isfinite(v) for v in summary.values()):
+            raise ValueError(
+                f"operability_pct={self.operability_pct!r} gives no finite wait in hours"
+            )
+        return {k: round(v, 1) for k, v in summary.items()}
 
     def screening_wow_hours(self) -> Dict[str, float]:
         """Alias for the operability screening estimate."""
