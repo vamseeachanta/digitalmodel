@@ -191,3 +191,30 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     row = {row["module"]: row for row in register["rows"]}[f"{sub}/{name}"]
     assert row["class"] == cls, row
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
+VALIDATION = "src/digitalmodel/solvers/openfoam/validation"
+VALIDATION_VERDICT_MODULES = {
+    "__init__.py": "def within_tolerance(",
+    "cylinder_stats.py": "settled = ",
+    "double_body_form_factor.py": "stable = ",
+    "free_surface_closed_form.py": "verdict = PASS if",
+    "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
+    "maccamy_fuchs.py": "within_force = ",
+    "referent_free_resistance.py": "if identity_residual <=",
+    "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
+    "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
+    "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
+    "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
+}
+
+
+def test_openfoam_validation_is_enumerated(register):
+    """Each validation module that sets a verdict against a limit has a row whose
+    line is that comparison (part of #2122)."""
+    assert VALIDATION in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for name, text in VALIDATION_VERDICT_MODULES.items():
+        row = rows[f"{VALIDATION}/{name}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (row["module"], row["line"], line)
