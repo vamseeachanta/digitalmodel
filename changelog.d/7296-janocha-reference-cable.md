@@ -1,0 +1,1 @@
+- Power cable catalogue: the Janocha et al. (2024) 66 kV reference dynamic cable (Sustainability 16, 2899, CC BY 4.0) as a cited block with outer diameter, weight in air, torsional stiffness, conductor curvature limit, minimum bend radius (reciprocal, the source's definition) and conductor tension limit; bending stiffness is given only as curves and stays not established (#7296).

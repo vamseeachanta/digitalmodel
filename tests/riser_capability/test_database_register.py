@@ -572,9 +572,9 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert all(r["status"] == "cited" for r in records)
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Soil"
-    # Hossain et al. (2019) Sites 2 to 5, with Site 5 also on its weighted-average
-    # clay strength, are the five catalogue rows (#7342, #7321).
-    assert row["count"] == len(records) == 5
+    # Hossain et al. (2019) Sites 1 to 5, with Site 5 also on its weighted-average
+    # clay strength, are the six catalogue rows (#7342, #7321).
+    assert row["count"] == len(records) == 6
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
