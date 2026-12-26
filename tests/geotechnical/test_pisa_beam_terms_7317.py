@@ -50,6 +50,12 @@ G0 = 5.0e4  # kPa, assumed
 
 def _collocation(k, km, dkm, kh, kmb, shear, moment, length, ei, rotation_at=0.0):
     """Head displacement, and rotation at ``rotation_at``, of the beam in the module docstring."""
+    sol = _collocation_solution(k, km, dkm, kh, kmb, shear, moment, length, ei)
+    return float(sol.sol(0.0)[0]), float(sol.sol(rotation_at)[1])
+
+
+def _collocation_solution(k, km, dkm, kh, kmb, shear, moment, length, ei):
+    """solve_bvp solution (y and its first three derivatives) of the beam in the module docstring."""
 
     def ode(z, s):
         y, t, c, v = s
@@ -66,7 +72,7 @@ def _collocation(k, km, dkm, kh, kmb, shear, moment, length, ei, rotation_at=0.0
     z = np.linspace(0.0, length, 400)
     sol = solve_bvp(ode, bc, z, np.zeros((4, z.size)), tol=1e-10, max_nodes=200000)
     assert sol.success
-    return float(sol.sol(0.0)[0]), float(sol.sol(rotation_at)[1])
+    return sol
 
 
 def _linear_rotation_spring(component, stiffness, unit):
@@ -177,6 +183,39 @@ def test_clay_case_with_all_four_pisa_components_matches_collocation():
     assert result["head_displacement_m"] == pytest.approx(expected, rel=0.005)
     assert abs(result["force_balance_kn"]) < 1e-5
     assert abs(result["moment_balance_kn_m"]) < 1e-5 * L
+
+
+def _cowden_small_load_springs():
+    p, mt, hb, mb = COWDEN_CLAY, COWDEN_CLAY_MT, COWDEN_CLAY_HB, COWDEN_CLAY_MB
+    ld = L / D
+    return {"k": lambda z: G0 * (p["k_p1"] + p["k_p2"] * z / D),
+            "km": lambda z: G0 * D**2 * (mt["k_m1"] + mt["k_m2"] * z / D),
+            "dkm": lambda z: G0 * D * mt["k_m2"] + 0 * z,
+            "kh": G0 * D * (hb["k_h1"] + hb["k_h2"] * ld),
+            "kmb": G0 * D**3 * (mb["k_m1"] + mb["k_m2"] * ld)}
+
+
+@pytest.mark.parametrize("head_moment", [0.0, 10.0])
+def test_clay_case_moment_profile_ends_carry_the_boundary_moments(head_moment):
+    # Natural boundary conditions: EI y''(0) = -M and EI y''(L) = -kM y'(L) = -M_b.
+    # Collocation at H = 0.5 kN: EI y''(L) = 0.012697 kN m (M = 0) and 0.017713 kN m
+    # (M = 10 kN m); the finite-difference toe values are 0.012705 and 0.017714.
+    spec = clay_case()
+    spec["load_case"]["head_moment_kn_m"] = head_moment
+    result = run_lateral_pile_case(spec)
+    profile = result["moment_profile_kn_m"]
+    sol = _collocation_solution(**_cowden_small_load_springs(), shear=0.5,
+                                moment=head_moment, length=L, ei=EI)
+    assert profile[0] == -head_moment
+    assert profile[-1] == -result["base_moment_kn_m"]
+    assert result["base_moment_kn_m"] != 0.0
+    assert profile[-1] == pytest.approx(EI * float(sol.sol(L)[2]), rel=2e-3)
+
+
+def test_clay_case_without_base_spring_has_a_free_toe():
+    result = run_lateral_pile_case(clay_case(components="distributed_load"))
+    assert result["base_moment_kn_m"] == 0.0
+    assert result["moment_profile_kn_m"][-1] == 0.0
 
 
 def test_clay_case_moment_and_base_terms_stiffen_the_response():
