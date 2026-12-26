@@ -5,7 +5,7 @@
 
 A squash merge leaves the pull request branch commits out of main, so a report
 that names one fails in any checkout holding only main's history. Each report
-here must name an ancestor of ``refs/remotes/origin/main`` (else HEAD) that
+here must name an ancestor of ``refs/remotes/origin/main`` (skip if unavailable) that
 holds every bound package source (``src/``) byte for byte. The builder and the
 report test are bound too, but they change when the revision is repinned, so
 only the package bytes are compared. When a change binds package bytes main
@@ -66,9 +66,31 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
     assert sources, f"{report} binds no package source"
     if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
-    ref = MAIN if git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
+    if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
+        pytest.skip("origin/main is unavailable, cannot prove ancestry")
+    ref = MAIN
     if not holds(git, ref, sources):
         pytest.skip(f"this change binds package bytes {ref} does not hold yet")
     assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
     assert holds(git, revision, sources), f"{revision} does not hold the bound package bytes"
+
+
+def test_missing_main_cannot_certify_a_branch_commit(monkeypatch):
+    from types import SimpleNamespace
+
+    def no_main(*args):
+        return SimpleNamespace(returncode=int(MAIN in args), stdout=b"false")
+
+    monkeypatch.setitem(globals(), "kit", lambda: SimpleNamespace(_git=no_main))
+    monkeypatch.setitem(globals(), "holds", lambda *args: True)
+    with pytest.raises(pytest.skip.Exception, match="origin/main"):
+        test_reviewed_revision_is_on_main_and_holds_the_package_bytes("capping_stack")
+
+
+def test_foam_rebind_preserves_criteria_library_revision():
+    directory = ROOT / "docs/reports/modules/foam_system"
+    changes = json.loads((directory / "changes.json").read_text(encoding="utf-8"))
+    entries = {row["revision"]: row["change"] for row in changes}
+    assert "criteria_library" in entries["F"]
+    assert "31423c7e" in entries["G"]

@@ -348,7 +348,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The review found one input-domain defect, now fixed: <code>PipeMaterial</code> accepted non-finite strengths or modulus and a Poisson's ratio of &plusmn;1, which gave a division by zero or a collapse utilisation of order 10<sup>6</sup>. Open findings that need an owner decision are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S], a commit of main that holds the files hashed in section 10, revision D (#6112) included. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
+<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S], a commit of main that holds the package files hashed in section 10, revision D (#6112) included. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
 <p>Related evidence is linked, not repeated: the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers section properties only and leaves pressure checks NOT_EVALUATED, so it does not overlap; the <a href="../../../examples/wall-thickness-load-example.html">wall-thickness load-interaction example</a> covers the moment-tension grid; the <a href="../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md">module knowledge pack</a> holds the audit history and QA gates; the <a href="../../../domains/structural/reviews/f101-combined-form-review.md">F101 combined-form review</a> records the status of the combined-loading form [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every input as a synthetic arithmetic value for this calculation only. The material is labelled <code>synthetic</code>; no line-pipe grade, product specification or project case is implied. Young's modulus, Poisson's ratio and fabrication tolerance equal the implementation defaults [S]; they are passed explicitly.</p>
@@ -461,7 +461,7 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "reviewed_source_revision_role": "holds the bound package sources",
-        "calculation_source": "The files and digests under sources, held by the reviewed revision, revision D (#6112) included.",
+        "calculation_source": "The reviewed revision holds the package files listed under sources, including revision D (#6112).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

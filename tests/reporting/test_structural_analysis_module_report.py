@@ -191,6 +191,7 @@ def assert_manifest(directory):
     # #8557: the revision is a commit of main holding the calculation source,
     # revision D (#6112) included.
     assert manifest["reviewed_source_revision_role"] == "holds the bound package sources"
+    assert "package files" in manifest["calculation_source"]
     assert "#6112" in manifest["calculation_source"]
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
@@ -277,7 +278,7 @@ def test_report_links_and_required_sections():
     changes = json.loads((REPORT / "changes.json").read_text())
     assert changes[-2]["revision"] == "D" and "#6112" in changes[-2]["change"]
     assert changes[-1]["revision"] == "E" and "#8557" in changes[-1]["change"]
-    assert "a commit of main that holds the files hashed" in page
+    assert "a commit of main that holds the package files hashed" in page
     assert "Public package source at reviewed revision" not in page
 
 
