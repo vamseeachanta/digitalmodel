@@ -1,0 +1,1 @@
+- Subsea lift structures: the F01 Manifold block assembly totals now include the 30 framework tubes on the Main Buoy (1 420.5 kg steel, 12.1 kN in water), so the block weighs 835.2 kN in water, not 823.1 kN; every input is range-checked (follow-up to #7665).
