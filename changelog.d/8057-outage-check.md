@@ -1,0 +1,1 @@
+- Check critical power availability against a seven-unit teaching example and retain small shortfalls and rare outage probabilities. Explicit nulls and numeric strings now raise errors (#8057).
