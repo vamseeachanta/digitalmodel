@@ -1910,6 +1910,7 @@ tests = [
   "tests/fatigue/test_weld_classification.py",
   "tests/fatigue/test_weld_fatigue_quickcheck.py",
   "tests/fatigue/test_woehler_fitting.py",
+  "tests/lifting_lug/test_abs_lifting_allowables.py",
   "tests/lifting_lug/test_padeye_design_space.py",
   "tests/structural/analysis/test_f101_combined_form_review.py",
   "tests/structural/analysis/test_wall_thickness_geometry_finite.py",
