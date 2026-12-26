@@ -14,17 +14,89 @@ References:
 """
 
 import math
+from collections.abc import Mapping, Set
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative_values
 
 
 # ---------------------------------------------------------------------------
 # Scatter diagram
 # ---------------------------------------------------------------------------
+
+def _require_real_cells(rows) -> None:
+    """Raise ValueError unless ``rows`` is a nested sequence of real numbers."""
+    def _is_seq(x):
+        # A set or dict has a length, but iterates unordered or over keys; a
+        # bytes-like row iterates over bytes; a 0-d array cannot be iterated.
+        if isinstance(x, (str, bytes, bytearray, memoryview, Set, Mapping)):
+            return False
+        if isinstance(x, np.ndarray):
+            return x.ndim >= 1
+        return hasattr(x, "__len__") and hasattr(x, "__iter__")
+
+    if not _is_seq(rows) or not all(_is_seq(row) for row in rows):
+        raise ValueError("occurrences must be a 2D array of numbers")
+    for row in rows:
+        for cell in row:
+            # np.timedelta64 subclasses np.signedinteger but is not a count.
+            if isinstance(cell, (bool, np.bool_, np.timedelta64)) or not isinstance(
+                cell, (int, float, np.integer, np.floating)
+            ):
+                raise ValueError(
+                    "occurrences cells must be real numbers (int or float), "
+                    f"not {type(cell).__name__}"
+                )
+
+
+def _as_rows(value):
+    """Return ``value`` as nested lists if it is a NumPy array, else unchanged.
+
+    A ``datetime64`` or ``timedelta64`` array is refused first: for ``ns``,
+    ``ps`` and unitless dtypes ``.tolist()`` gives plain ``int`` ticks, which
+    the cell check would then read as counts (#6411).
+    """
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind in "mM":
+            raise ValueError(
+                "occurrences cells must be real numbers (int or float), "
+                f"not {value.dtype}"
+            )
+        return value.tolist()
+    return value
+
+
+def _checked_occurrences(occurrences, n_hs: int, n_tp: int) -> np.ndarray:
+    """Return ``occurrences`` as a float array after checking it (#6411).
+
+    Accepted domain: a rectangular ``[n_hs x n_tp]`` nested sequence (list,
+    tuple, range, NumPy array, or rows such as a pandas Series) of finite,
+    non-negative real numbers: ``int``, ``float`` or NumPy integer/floating
+    scalars. Booleans, strings, None, NumPy time scalars and
+    ``datetime64``/``timedelta64`` arrays, NaN, inf, an int
+    beyond the float range, negative counts, ragged rows, rows that are sets,
+    dicts, bytes-like or 0-d arrays, and a shape that differs from the bins
+    are refused with ``ValueError``; a missing row or column is not read as
+    zero.
+    """
+    rows = _as_rows(occurrences)
+    shape_err = ValueError(
+        f"occurrences shape must be (len(hs_bins), len(tp_bins)) = "
+        f"({n_hs}, {n_tp}), with every row of length {n_tp}"
+    )
+    _require_real_cells(rows)
+    if len(rows) != n_hs or any(len(row) != n_tp for row in rows):
+        raise shape_err
+    try:
+        arr = np.array([[float(c) for c in row] for row in rows], dtype=float)
+    except OverflowError:  # an int beyond the float range (about 1.8e308)
+        raise ValueError("occurrences must be finite (no NaN or inf)") from None
+    return non_negative_values("occurrences", arr.reshape(n_hs, n_tp))
+
 
 class ScatterDiagram(BaseModel):
     """Wave scatter diagram (Hs-Tp joint probability).
@@ -47,10 +119,25 @@ class ScatterDiagram(BaseModel):
     @field_validator("occurrences", mode="before")
     @classmethod
     def _refuse_bad_cells(cls, value):
-        """Refuse boolean, NaN, infinite or negative cells (#6408)."""
-        if value is not None:
-            _check_cells(value)
-        return value
+        """Refuse non-real cells before pydantic coerces them (#6411).
+
+        NaN, infinite and negative cells and the shape are refused by the
+        model validator, which runs ``_checked_occurrences`` (#6408, #6411).
+        """
+        if value is None:
+            return value
+        rows = _as_rows(value)
+        _require_real_cells(rows)
+        return rows
+
+    @model_validator(mode="after")
+    def _check_occurrence_shape_and_values(self) -> "ScatterDiagram":
+        """Refuse a shape that differs from the bins, NaN/inf and negatives."""
+        if self.occurrences is not None:
+            _checked_occurrences(
+                self.occurrences, len(self.hs_bins), len(self.tp_bins)
+            )
+        return self
 
     def generate_default_scatter(self) -> List[List[float]]:
         """Generate a default scatter diagram (GOM-like distribution).
@@ -85,9 +172,15 @@ class ScatterDiagram(BaseModel):
         return scatter.tolist()
 
     def get_occurrences(self) -> np.ndarray:
-        """Return occurrences as numpy array, generating default if not provided."""
+        """Return occurrences as numpy array, generating default if not provided.
+
+        Supplied occurrences are re-checked here so that a value set by
+        assignment or ``model_construct`` is refused too (#6411).
+        """
         if self.occurrences is not None:
-            return np.array(self.occurrences)
+            return _checked_occurrences(
+                self.occurrences, len(self.hs_bins), len(self.tp_bins)
+            )
         return np.array(self.generate_default_scatter())
 
     def total_probability_below(self, hs_limit: float, tp_limit: Optional[float] = None) -> float:
@@ -99,56 +192,37 @@ class ScatterDiagram(BaseModel):
 
         Occurrences may be counts or probabilities: the operable sum is divided
         by the sum of all cells that have both an Hs and a Tp bin, so the result
-        is a share of that total (#6408). Cells beyond the bins are not counted.
+        is a share of that total (#6408). The scatter shape must match the bins
+        (#6411).
 
         Returns:
             Total probability (0-1), rounded to 4 decimals.
 
         Raises:
-            ValueError: ``hs_limit`` or ``tp_limit`` is NaN; a cell is boolean,
-                NaN, infinite or negative; or the counted cells sum to zero.
+            ValueError: ``hs_limit`` or ``tp_limit`` is NaN; the occurrences
+                fail ``_checked_occurrences`` (shape, non-real, NaN, infinite
+                or negative cells), which ``get_occurrences`` re-runs so that
+                assignment after construction is covered; or the counted
+                cells sum to zero.
         """
         if math.isnan(hs_limit):
             raise ValueError("hs_limit must not be NaN")
         if tp_limit is not None and math.isnan(tp_limit):
             raise ValueError("tp_limit must not be NaN")
-        if self.occurrences is not None:
-            _check_cells(self.occurrences)  # also covers assignment after construction
         scatter = self.get_occurrences()
         below = 0.0
         total = 0.0
+        # get_occurrences guarantees shape (len(hs_bins), len(tp_bins)) (#6411).
         for i, hs in enumerate(self.hs_bins):
             for j, tp in enumerate(self.tp_bins):
-                if i < scatter.shape[0] and j < scatter.shape[1]:
-                    total += scatter[i, j]
-                    if within_limit(hs, hs_limit) and (
-                        tp_limit is None or within_limit(tp, tp_limit)
-                    ):
-                        below += scatter[i, j]
+                total += scatter[i, j]
+                if within_limit(hs, hs_limit) and (
+                    tp_limit is None or within_limit(tp, tp_limit)
+                ):
+                    below += scatter[i, j]
         if total <= 0.0:
             raise ValueError("scatter has no occurrences within its Hs/Tp bins")
         return round(float(below / total), 4)
-
-
-def _check_cells(rows) -> None:
-    """Raise ValueError unless every cell is a finite, non-negative number."""
-    if isinstance(rows, (str, bytes)):
-        raise ValueError("scatter occurrences must be a 2D array of numbers")
-    for row in rows:
-        if isinstance(row, (str, bytes)) or not hasattr(row, "__iter__"):
-            raise ValueError("scatter occurrences must be a 2D array of numbers")
-        for cell in row:
-            if isinstance(cell, (bool, np.bool_)):
-                raise ValueError("scatter occurrences must be numbers, not booleans")
-            try:
-                value = float(cell)
-            except (TypeError, ValueError):
-                raise ValueError(f"scatter occurrence {cell!r} is not a number") from None
-            if not math.isfinite(value) or value < 0.0:
-                raise ValueError(
-                    "scatter occurrences must be finite and non-negative, got "
-                    f"{cell!r}"
-                )
 
 
 # ---------------------------------------------------------------------------

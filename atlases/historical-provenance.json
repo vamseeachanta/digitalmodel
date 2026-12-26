@@ -13951,6 +13951,76 @@
         "atlases/fpso_mooring_full/939433b6bf45/surrogate.json": "9e01332d78706cb129a95b77224451e7cf7ba6295c75f31819692fe3b3a8ede6",
         "atlases/fpso_mooring_full/939433b6bf45/validation.json": "cf79855c8153b264d5ecb284bd1547ef115efd0dc69037102b1c07919fc26e6a"
       }
+    },
+    {
+      "manifest": "atlases/weather_window/876213c887e0/manifest.yaml",
+      "workflow_id": "weather-window",
+      "recorded_code_version": "d9ba270ba",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "876213c887e0a84fd8e15ce0b922be3ae2c2f60f4f00fc510f7fe514b825a87b",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "operability_pct",
+          "axes": [
+            {
+              "name": "hs_limit_m",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                2.5,
+                3.0,
+                3.5,
+                4.0
+              ]
+            },
+            {
+              "name": "required_window_hours",
+              "scale": "linear",
+              "grid": [
+                12,
+                24,
+                36,
+                48,
+                72
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-OS-H101",
+            "edition": "2011-10"
+          },
+          {
+            "id": "DNV-RP-H103",
+            "edition": "2014-04"
+          }
+        ],
+        "input": "examples/workflows/weather-window/input.yml",
+        "response_sources": [
+          "src/digitalmodel/orcaflex/weather_window.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/weather-window.yaml": "4c450b4423aefada4ecc55a0b3a6048ab48acb7a719599cc43a20a7043871250",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/weather-window/input.yml": "1ccdca559401cdf7c3d373bb8e8a53819511f19468dc8d6ec002fad82bccb2a7",
+        "src/digitalmodel/orcaflex/weather_window.py": "039645175f527618f739e0920d4c8af443a5f82e30e3283754bf2495e1f3e733",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/weather_window/876213c887e0/manifest.yaml": "b09782abddfbc631e58e3ca20475925fcb589fdeef59729ac68ca26b6a04a443",
+        "atlases/weather_window/876213c887e0/grid.parquet": "073aea57617011fcd7c770e6e083850ded58a1edf9e9fc51fe9f3452607be28e",
+        "atlases/weather_window/876213c887e0/surrogate.json": "0cbde3c96794dab3dd9068cef5132f7dde2bc6b3496f42a00ed9c40b2bdc768f",
+        "atlases/weather_window/876213c887e0/validation.json": "0957f0ac81ad0a5dff5b09233b86ce0f38039cf700a82cc0d58c05c390ad1cd6"
+      }
     }
   ]
 }

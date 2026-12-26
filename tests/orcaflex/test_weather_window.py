@@ -221,3 +221,184 @@ class TestWoW:
             WoWEstimate().replay_wow_hours([1], hs_limit=value)
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
+
+
+class TestScatterOccurrenceValidation:
+    """ScatterDiagram refuses occurrence arrays it cannot read safely (#6411).
+
+    Accepted domain: a rectangular [len(hs_bins) x len(tp_bins)] array of
+    finite, non-negative real numbers (int, float or NumPy integer/floating
+    scalars). None means "use the default synthetic scatter".
+    """
+
+    HS = [1.0, 2.0]
+    TP = [6.0, 8.0]
+
+    def _sd(self, occ):
+        return ScatterDiagram(hs_bins=self.HS, tp_bins=self.TP, occurrences=occ)
+
+    def test_negative_occurrence_refused(self):
+        # Issue reproduction: the -3 cancelled an inoperable row.
+        with pytest.raises(ValueError, match="non-negative"):
+            self._sd([[5.0, 0.0], [-3.0, 0.0]])
+
+    def test_fewer_rows_than_hs_bins_refused(self):
+        # Issue reproduction: the missing Hs row was read as zero -> 100 %.
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.5, 0.5]])
+
+    def test_fewer_columns_than_tp_bins_refused(self):
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.5], [0.5]])
+
+    def test_more_rows_than_hs_bins_refused(self):
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.25, 0.25], [0.25, 0.0], [0.25, 0.0]])
+
+    def test_ragged_rows_refused(self):
+        with pytest.raises(ValueError, match="shape"):
+            self._sd([[0.5], [0.25, 0.25]])
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
+    def test_non_finite_refused(self, bad):
+        with pytest.raises(ValueError, match="finite"):
+            self._sd([[bad, 0.0], [0.0, 0.0]])
+
+    @pytest.mark.parametrize("bad", [True, np.bool_(False), "0.5", None])
+    def test_non_numeric_cell_refused(self, bad):
+        with pytest.raises(ValueError):
+            self._sd([[bad, 0.5], [0.0, 0.5]])
+
+    def test_numpy_scalars_and_array_accepted(self):
+        sd = self._sd(np.array([[np.int32(1), 0], [0, 3]], dtype=np.int32))
+        assert sd.get_occurrences().tolist() == [[1.0, 0.0], [0.0, 3.0]]
+        sd = self._sd([[np.float32(0.25), np.int64(0)], [0.25, 0.5]])
+        assert sd.get_occurrences().dtype == np.float64
+
+    def test_valid_probabilities_unchanged(self):
+        # Hs <= 1.5 keeps the hs=1.0 row only: 0.1 + 0.2 = 0.3 (hand sum).
+        sd = self._sd([[0.1, 0.2], [0.3, 0.4]])
+        assert sd.total_probability_below(1.5) == pytest.approx(0.3)
+
+    def test_assignment_after_construction_refused_at_use(self):
+        sd = self._sd([[0.5, 0.0], [0.5, 0.0]])
+        sd.occurrences = [[5.0, 0.0], [-3.0, 0.0]]
+        with pytest.raises(ValueError, match="non-negative"):
+            OperabilityInput(hs_limit=1.5, scatter=sd).calculate_operability()
+
+    def test_model_construct_bypass_refused_at_use(self):
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=[[0.5, 0.5]]
+        )
+        with pytest.raises(ValueError, match="shape"):
+            sd.total_probability_below(1.5)
+
+    @pytest.mark.parametrize("bad", [[0.5, 0.5], "0.5", 0.5])
+    def test_not_two_dimensional_refused(self, bad):
+        with pytest.raises(ValueError):
+            self._sd(bad)
+
+    def test_int_too_large_for_float_refused_as_value_error(self):
+        # 10**400 exceeds the float range (~1.8e308); float() raised
+        # OverflowError, which escaped pydantic as a non-ValueError.
+        with pytest.raises(ValueError):
+            self._sd([[10**400, 0.0], [0.0, 1.0]])
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=[[10**400, 0.0], [0.0, 1.0]]
+        )
+        with pytest.raises(ValueError, match="finite"):
+            sd.get_occurrences()
+
+    @pytest.mark.parametrize(
+        "bad", [np.timedelta64(1, "s"), np.timedelta64("NaT"), np.datetime64("2020-01-01")]
+    )
+    def test_time_scalar_refused_via_model_construct(self, bad):
+        # np.timedelta64 subclasses np.signedinteger; it is not a count.
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=[[bad, 0.5], [0.0, 0.5]]
+        )
+        with pytest.raises(ValueError, match="real numbers"):
+            sd.get_occurrences()
+
+    @pytest.mark.parametrize(
+        "dtype", ["timedelta64[ns]", "timedelta64[ps]", "timedelta64", "datetime64[ns]"]
+    )
+    @pytest.mark.parametrize("path", ["constructor", "assignment", "model_construct"])
+    def test_time_dtype_array_refused(self, dtype, path):
+        # For these dtypes .tolist() gives int ticks, which were read as
+        # counts: 0.3 at Hs <= 1 (second reader, round 4, CHANGES 1).
+        occ = np.array([[1, 2], [3, 4]], dtype=dtype)
+        with pytest.raises(ValueError, match="real numbers"):
+            if path == "constructor":
+                sd = self._sd(occ)
+            elif path == "assignment":
+                sd = self._sd([[1.0, 0.0], [0.0, 1.0]])
+                sd.occurrences = occ
+            else:
+                sd = ScatterDiagram.model_construct(
+                    hs_bins=self.HS, tp_bins=self.TP, occurrences=occ
+                )
+            sd.total_probability_below(1.0)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [b"1", np.timedelta64(1)]
+        + [np.timedelta64(5, u) for u in ("ns", "ps", "fs", "as", "Y", "M")]
+        + [np.datetime64(5, u) for u in ("ns", "ps", "fs", "as")]
+        + [np.datetime64("2020-01-01T00:00:00", "ns")],
+    )
+    def test_cells_main_accepted_now_refused(self, bad):
+        # Main read a bytes cell b"1" and a generic np.timedelta64(1) as 1
+        # (second-reader round-3 NOTE 3); neither is a count. Main also read
+        # these time cells as their ticks or unit counts: in [[5, 1], [2, 3]]
+        # a 5 gave (5 + 1) / (5 + 1 + 2 + 3) = 6/11 = 0.5455 at Hs <= 1.
+        with pytest.raises(ValueError):
+            self._sd([[bad, 1.0], [2.0, 3.0]])
+
+    @pytest.mark.parametrize("bad", ["0.5", None, True, float("nan"), -1.0])
+    def test_bad_cell_by_assignment_refused_at_use(self, bad):
+        sd = self._sd([[0.5, 0.0], [0.5, 0.0]])
+        sd.occurrences = [[bad, 0.0], [0.5, 0.0]]
+        with pytest.raises(ValueError):
+            sd.total_probability_below(1.5)
+
+    @pytest.mark.parametrize(
+        "rows",
+        [
+            [{1: 9, 2: 9}, {3: 9, 4: 9}],  # dict rows: keys were read as cells
+            [{0.1, 0.2}, {0.3, 0.4}],  # set rows: order is not defined
+            [bytearray(b"\x01\x02"), bytearray(b"\x03\x04")],
+            {0: [0.1, 0.2], 1: [0.3, 0.4]},  # dict as the outer container
+        ],
+    )
+    def test_unordered_or_byte_rows_refused(self, rows):
+        # Set, dict and bytes-like rows are refused (second-reader round-2
+        # NOTE 1); the previous head read dict keys as cells on assignment.
+        sd = self._sd([[0.5, 0.0], [0.5, 0.0]])
+        sd.occurrences = rows
+        with pytest.raises(ValueError, match="2D array"):
+            sd.total_probability_below(1.5)
+        sd = ScatterDiagram.model_construct(
+            hs_bins=self.HS, tp_bins=self.TP, occurrences=rows
+        )
+        with pytest.raises(ValueError, match="2D array"):
+            sd.get_occurrences()
+
+    def test_zero_d_array_row_refused_as_value_error(self):
+        # Iterating a 0-d array raised TypeError (round-2 NOTE 3).
+        with pytest.raises(ValueError, match="2D array"):
+            self._sd([np.array(0.5), np.array(0.5)])
+
+    def test_range_int32_and_series_rows_accepted(self):
+        sd = self._sd([range(0, 2), np.array([1, 2], dtype=np.int32)])
+        # Hs <= 1.5 keeps the first row: (0 + 1) / (0 + 1 + 1 + 2) = 0.25.
+        assert sd.total_probability_below(1.5) == pytest.approx(0.25)
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame([[0.1, 0.2], [0.3, 0.4]])
+        sd = self._sd([df.iloc[0], df.iloc[1]])
+        # (0.1 + 0.2) / 1.0 = 0.3, as before this check.
+        assert sd.total_probability_below(1.5) == pytest.approx(0.3)
+
+    def test_explicit_none_uses_default_scatter(self):
+        sd = ScatterDiagram(occurrences=None)
+        assert sd.get_occurrences().shape == (len(sd.hs_bins), len(sd.tp_bins))
