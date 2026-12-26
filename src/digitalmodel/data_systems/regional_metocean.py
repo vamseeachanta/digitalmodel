@@ -26,6 +26,11 @@ associated (non-governing) values for a combined load case are not given by
 these tables and are left to :mod:`digitalmodel.data_systems.environmental_load_cases`
 with caller inputs.
 
+Gulf of Mexico buoy (#7308): the region ``gom_west_ndbc_42002`` holds no
+extremes, wind or current. It references the NDBC 42002 (West Gulf, 3208 m)
+2019-2023 Hs-Tp scatter of ``data/wave_scatter``; the buoy lies 0.05 deg south
+of the 26 N bound of the API 2INT-MET regions, so it is a point region of its own.
+
 US East Coast (#7312): the region ``us_east_nantucket_44008`` holds no
 extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 ``data/wave_scatter`` and carries long-term wind statistics computed by
@@ -34,6 +39,9 @@ extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
+
+A second US East Coast region, ``us_east_montauk_44017``, holds wind
+statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
 
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
