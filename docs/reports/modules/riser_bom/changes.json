@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, the synthetic five-line roll-up worked by hand, a riser-length sweep across whole-joint steps and a solved lazy-wave length through the adapter. Quantities and rates outside the float range are now refused with ValueError; exact arithmetic on an exponent such as 1E+1000000 had taken 13 s in the whole-joint ceiling.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
