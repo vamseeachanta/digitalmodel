@@ -96,6 +96,44 @@
       0.8
     ]
   },
+  "loop": {
+    "go_only": {
+      "longest_operable_run": 3,
+      "n": 8,
+      "operable_fraction": 0.625,
+      "waiting_on_weather_fraction": 0.375
+    },
+    "heave": {
+      "bias_m": 0.125,
+      "correlation_median": null,
+      "n_samples": 22,
+      "rmse_m": 0.39528470752104744
+    },
+    "states": [
+      "GO",
+      "GO",
+      "MARGINAL",
+      "NO_GO",
+      "GO",
+      "GO",
+      "GO",
+      "MARGINAL"
+    ],
+    "text_state_refusal": "operability_summary needs DecisionState values, got 'GO'",
+    "with_marginal": {
+      "longest_operable_run": 4,
+      "n": 8,
+      "operable_fraction": 0.875,
+      "waiting_on_weather_fraction": 0.125
+    },
+    "yaw": {
+      "bias": null,
+      "correlation_median": null,
+      "n_samples": 0,
+      "rmse": null
+    },
+    "zero_bins_refusal": "n_bins must be a positive integer, got 0"
+  },
   "omega_rad_s": 0.6283185307179586,
   "pitch_at_t0_deg": 0.6779097508549571,
   "rao_heave": {
