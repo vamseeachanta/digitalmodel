@@ -47,12 +47,14 @@
           "reynolds_number": [10e3, 50e3, 240e3, 255e3, 300e3, 340e3, 380e3, 425e3, 510e3, 600e3, 675e3, 850e3, 1.3e6, 1.7e6, 8.5e6, 25e6],
           "cdn": [1.44286712598425, 1.44286712598425, 1.44286712598425, 1.43384212598425, 1.40676712598425, 1.30749212598425, 1.08186712598425, 0.738917125984252, 0.720867125984252, 0.738917125984252, 0.793067125984252, 0.874292125984252, 0.973567125984252, 0.991617125984252, 0.991617125984252, 0.991617125984252]}
       },
+      "drag_axial": {"flex_joint": 0.008, "straked": 0.25, "bare": 0.008, "buoyed": 0.100807126929134},
       "buoyed_section": {
         "outer_diameter_m": 0.679287,
         "inner_diameter_m": 0.247904,
         "mass_per_length_kg_m": 295.585,
         "axial_stiffness_n": 4.72657e9,
         "bending_stiffness_nm2": 46.5032e6,
+        "drag_diameter_m": 0.316992,
         "module_details": "not established: the example gives smeared section properties only"
       },
       "hang_off": {

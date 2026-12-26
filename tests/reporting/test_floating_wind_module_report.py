@@ -942,10 +942,26 @@ def test_report_records_revision_y_coupled_lateral_periods():
         assert nfq["coupled_periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
     assert nfq["coupled_periods_s"]["yaw"] == pytest.approx(nfq["yaw_coupled_s"], rel=1e-6)
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "Y"
-    assert changes[-1]["change"].startswith("Solves the coupled sway-roll-yaw")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["Y"].startswith("Solves the coupled sway-roll-yaw")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>Y</td>" in text
     assert "still not solved by the module" not in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision Y solves the coupled sway-roll-yaw modes" in readme
+
+
+def test_report_records_revision_z_six_dof_coupling():
+    """Revision Z: the full 6x6 coupling; the H29 hull has no cross-block term (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    assert nfq["coupled_6dof_basis"] == "blocks uncoupled"
+    assert nfq["coupled_6dof_cross_terms"] == []
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "Z"
+    assert changes[-1]["change"].startswith("Adds the full 6x6 coupling")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>Z</td>" in text
+    assert "full 6x6 coupling of surge-heave-pitch with sway-roll-yaw is not solved" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision Z adds the full 6x6 coupling" in readme
