@@ -127,9 +127,12 @@ OPEN_WATER: Tuple[Tuple[float, float, float], ...] = (
 
 def ittc57_cf(reynolds: float) -> float:
     """ITTC 1957 correlation line, Cf0 = 0.075 / (log10 Re - 2)^2."""
-    if reynolds <= 100.0:
-        raise ValueError(f"Reynolds number must exceed 100, got {reynolds}")
-    return 0.075 / (math.log10(reynolds) - 2.0) ** 2
+    if not math.isfinite(reynolds) or reynolds <= 100.0:
+        raise ValueError(f"Reynolds number must be finite and exceed 100, got {reynolds}")
+    denom = math.log10(reynolds) - 2.0
+    if denom <= 0.0:  # log10 rounds to 2 just above Re = 100 (e.g. 100.00000000000001)
+        raise ValueError(f"ITTC-57 line is singular at Re = {reynolds!r}")
+    return 0.075 / denom**2
 
 
 def reference_components(

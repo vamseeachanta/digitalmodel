@@ -873,8 +873,8 @@ def _acceptance_status(maop_psi, applicability) -> str:
 def _validate_geometry(D: float, t: float) -> None:
     if not (_is_finite_number(D) and _is_finite_number(t)):
         raise ValueError(f"Invalid geometry: D={D}, t={t} must be finite.")
-    if D <= 0 or t <= 0 or t >= D:
-        raise ValueError(f"Invalid geometry: D={D}, t={t} (need D > t > 0).")
+    if D <= 0 or t <= 0 or 2 * t >= D:  # #6250: 2t >= D leaves no pipe bore
+        raise ValueError(f"Invalid geometry: D={D}, t={t} (need t > 0 and 2t < D, else no pipe bore).")
 
 
 def _validate(D: float, t: float, d: float, L: float) -> None:

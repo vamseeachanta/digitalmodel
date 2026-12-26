@@ -1,0 +1,1 @@
+- The unused-inputs sweep runs `platform-screen` trials without the sensitivity pass and runs again in full each trial whose light result equals the light baseline, so the nightly case fits its 600 s limit with the same reported effects (#6619).

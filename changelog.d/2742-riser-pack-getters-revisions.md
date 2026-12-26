@@ -1,0 +1,1 @@
+- riser_database: the knowledge-pack self-check (RDB-11) reports a citation to a directory as a file absent instead of counting the directory listing, and the getters.py citations and site labels of rows S05 and S12–S17 are marked with the revisions they were written at, with a check that each holds its getter there (follow-up to #7205).

@@ -81,6 +81,7 @@
     "stinger_conformity": {
       "status": "defined",
       "requirement": "S1: maximum overbend strain <= 1.10*D/(2R) and zero static force on the last stinger support. D/(2R) is a screen.",
+      "factor_basis": "The multiplier on D/(2R) is a maintainer-adopted conformity factor; it is not derived from a published standard. Its retrievable design basis is pending.",
       "numeric_limit": 0.002794,
       "last_support_force_kn": 0,
       "source": {

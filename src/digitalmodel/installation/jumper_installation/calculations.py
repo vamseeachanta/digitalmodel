@@ -98,7 +98,20 @@ def load_jumper_data(
     return common, jumpers
 
 
+def _checked_real(value: Any, name: str, *, positive: bool) -> float:
+    """Refuse a boolean, non-finite, negative (or, if ``positive``, zero) input."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    value = float(value)
+    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+        bound = "positive" if positive else "non-negative"
+        raise ValueError(f"{name} must be finite and {bound}, got {value!r}")
+    return value
+
+
 def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
+    """Peak period Tp = coefficient * sqrt(Hs) [s], Hs in metres (finite, positive)."""
+    hs = _checked_real(hs, "significant wave height hs_m", positive=True)
     coeff = _cfg(config, "tp_coefficient", 4.0)
     return coeff * math.sqrt(hs)
 
@@ -221,6 +234,7 @@ def calc_phase_3_splash(
     daf_splash = _cfg(config, "daf_splash", DAF_SPLASH)
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
     splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
+    hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
     od = common["od_m"]
     length = jumper["length_m"]
@@ -265,6 +279,8 @@ def calc_phase_4_lowering(
     cable_w = _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB)
     wire_factor = _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR)
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
+    depth = _checked_real(depth, "water depth depth_m", positive=False)
+    hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
     od = common["od_m"]
     length = jumper["length_m"]

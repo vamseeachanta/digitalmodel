@@ -1,0 +1,1 @@
+- Refuse a detached OpenFOAM run on a prebuilt mesh at preflight, and name the execution status in every post-run recording failure (follow-up to #7082, #2128).

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsea control systems module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Subsea control systems module report</h1>
+<p>Control topology, FMEA connectivity propagation, signal-loss budget and availability roll-up; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic multiplex layout with two parallel umbilicals, one manifold and one subsea control module (SCM) per tree, the module reports 6 single-point components of 9 FMEA rows: both SCMs and the four in-field links. The dual umbilicals are not single points [H, S]. Each tree has an availability of 0.864000, the expected number of trees controlled is 1.728000 and both trees are controlled together with probability 0.777600, from 16 enumerated states [H, S]. A 30 km link at 0.5 dB/km leaves a margin of 12.000 dB over the receiver threshold against a required 6 dB, so the budget passes; the maximum length at that margin is 42.000 km [H, S]. Each value agrees with the hand arithmetic of section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed. <code>reachable_tree_ids</code> iterated a bare string fault set by character, so <code>disabled_nodes="ab"</code> disabled nodes <code>a</code> and <code>b</code> without error (F1). A string is now refused. Five findings stay open (section 8). Connectivity is not physical qualification: hydraulic and electrical feasibility, safety integrity and standards compliance are not established.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: public API inventory, a synthetic two-tree multiplex topology with dual umbilicals worked by hand (FMEA single points, signal-loss budget, availability by state enumeration). reachable_tree_ids now refuses a bare string as a fault set (F1: disabled_nodes=&#x27;ab&#x27; was read as nodes &#x27;a&#x27; and &#x27;b&#x27; and silently disabled both).</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/control_systems</code> holds a directed acyclic control graph (<code>architecture.py</code>) and three calculations on it (<code>reliability.py</code>) [S]. No failure rates, availabilities, attenuation values, signal levels or thresholds are built in; every value is supplied by the caller [S]. The package docstring states that the API 17F / ISO 13628-6 edition and clause mapping are unverified, and no clause is cited [S]. This report covers every public name, one worked example and the review findings.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field layout, a vendor reliability figure or a modem specification. Control mode is multiplex and architecture electro-hydraulic; both are labels only [S].</p>
+<table><thead><tr><th>Node</th><th>Kind</th><th>Availability [-]</th><th>Source</th></tr></thead><tbody><tr><td><code>host</code></td><td>host</td><td>1.00</td><td>[H]</td></tr><tr><td><code>manifold</code></td><td>manifold</td><td>1.00</td><td>[H]</td></tr><tr><td><code>scm-1</code></td><td>scm</td><td>0.90</td><td>[H]</td></tr><tr><td><code>scm-2</code></td><td>scm</td><td>0.90</td><td>[H]</td></tr><tr><td><code>tree-1</code></td><td>tree</td><td>1.00</td><td>[H]</td></tr><tr><td><code>tree-2</code></td><td>tree</td><td>1.00</td><td>[H]</td></tr></tbody></table>
+<p class="caption">Table 2. Nodes and their availabilities.</p>
+<table><thead><tr><th>Link</th><th>Direction</th><th>Availability [-]</th><th>Source</th></tr></thead><tbody><tr><td><code>umb-a</code></td><td>host → manifold</td><td>0.80</td><td>[H]</td></tr><tr><td><code>umb-b</code></td><td>host → manifold</td><td>0.80</td><td>[H]</td></tr><tr><td><code>ctl-1</code></td><td>manifold → scm-1</td><td>1.00</td><td>[H]</td></tr><tr><td><code>ctl-2</code></td><td>manifold → scm-2</td><td>1.00</td><td>[H]</td></tr><tr><td><code>well-1</code></td><td>scm-1 → tree-1</td><td>1.00</td><td>[H]</td></tr><tr><td><code>well-2</code></td><td>scm-2 → tree-2</td><td>1.00</td><td>[H]</td></tr></tbody></table>
+<p class="caption">Table 3. Links and their availabilities. umb-a and umb-b are parallel umbilicals.</p>
+<table><thead><tr><th>Signal-budget input</th><th>Value (dB, dB/km or km)</th><th>Source</th></tr></thead><tbody><tr><td><code>launch_level_db</code></td><td>10</td><td>[H]</td></tr><tr><td><code>attenuation_db_per_km</code></td><td>0.5</td><td>[H]</td></tr><tr><td><code>length_km</code></td><td>30</td><td>[H]</td></tr><tr><td><code>fixed_loss_db</code></td><td>3</td><td>[H]</td></tr><tr><td><code>receiver_threshold_db</code></td><td>-20</td><td>[H]</td></tr><tr><td><code>required_margin_db</code></td><td>6</td><td>[H]</td></tr></tbody></table>
+<p class="caption">Table 4. Signal-budget inputs. Levels share one dB reference.</p>
+<p>Failure modes declared [H]: manifold external leak (no loss of connectivity), SCM module loss (loss of connectivity), link severed (loss of connectivity).</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>FMEA: for each declared mode and each component of its class, the trees reached with all components up but not reached with only that component down are lost; a row with any lost tree is a single point [S]. Signal budget: received = launch − α L − fixed loss; margin = received − threshold; passes when margin ≥ required margin (1e-9 dB allowance); maximum length = (launch − fixed loss − threshold − required margin) / α, floored at 0 km [S]. Availability: every up and down state of the components with availability strictly between 0 and 1 is enumerated, with independent components; the probability of the states in which a tree is reached is its availability [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>COMPONENT_CLASSES</code></td><td>-</td><td>Tuple host, manifold, scm, tree, link; FMEA classes and sort order. [S]</td></tr><tr><td><code>MAX_UNCERTAIN_COMPONENTS</code></td><td>-</td><td>16; cap on components with availability strictly between 0 and 1. [S]</td></tr><tr><td><code>AvailabilityResult</code></td><td>-</td><td>Per-tree availability, expected trees controlled, all-trees availability, states enumerated. [S]</td></tr><tr><td><code>ControlTopology</code></td><td>Nodes, links, host id, control mode (multiplex or direct-hydraulic), architecture (electro-hydraulic or all-electric).</td><td>Validated acyclic graph; reachable_tree_ids(disabled_nodes, disabled_links) gives the trees still reached. [S]</td></tr><tr><td><code>FailureMode</code></td><td>Component class, nonblank mode name, loses_connectivity flag.</td><td>Caller-declared failure mode. [S]</td></tr><tr><td><code>FmeaRow</code></td><td>-</td><td>Component, class, mode, flag, lost tree ids; single_point property. [S]</td></tr><tr><td><code>Link</code></td><td>Nonblank id, source and target node ids.</td><td>Validated directed link; parallel links allowed. [S]</td></tr><tr><td><code>Node</code></td><td>Nonblank id; kind host, manifold, scm or tree.</td><td>Validated immutable node. [S]</td></tr><tr><td><code>SignalBudget</code></td><td>-</td><td>Received level [dB], margin [dB], pass flag, maximum length [km]. [S]</td></tr><tr><td><code>availability_rollup</code></td><td>Topology; availability in [0, 1] for every node and every link.</td><td>AvailabilityResult by exact enumeration of up and down states. [S]</td></tr><tr><td><code>propagate_failure_modes</code></td><td>Topology and failure modes.</td><td>Sorted FmeaRow tuple; one row per component and mode. [S]</td></tr><tr><td><code>signal_budget</code></td><td>Launch level [dB], attenuation [dB/km], length [km], fixed loss [dB], receiver threshold [dB], required margin [dB].</td><td>SignalBudget. [S]</td></tr></tbody></table>
+<p class="caption">Table 5. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>FMEA. With everything up, both trees are reached. Losing umb-a leaves umb-b, so no tree is lost; likewise umb-b. Losing scm-1, ctl-1 or well-1 cuts the only path to tree-1; scm-2, ctl-2 and well-2 cut tree-2. The manifold leak mode does not remove connectivity, so its row has no lost tree. That gives 9 rows (1 manifold, 2 SCM, 6 link) and 6 single points [H].</p>
+<p>Signal budget. Received = 10 − 0.5 × 30 − 3 = −8.000 dB; margin = −8 − (−20) = 12.000 dB ≥ 6 dB, so the budget passes; maximum length = (10 − 3 + 20 − 6) / 0.5 = 42.000 km [H].</p>
+<p>Availability. Four components are uncertain (umb-a, umb-b, scm-1, scm-2), so 2<sup>4</sup> = 16 states are enumerated. At least one umbilical is up with probability 1 − 0.2 × 0.2 = 0.96. Each tree also needs its own SCM: 0.96 × 0.9 = 0.864. Expected trees controlled: 2 × 0.864 = 1.728. Both trees together need one umbilical and both SCMs: 0.96 × 0.9 × 0.9 = 0.7776. These follow from the product rule for independent events and the complement rule [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_control_systems_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5, shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/subsea/control_systems/test_review_8001.py</code> holds the F1 counterexample [T]. The comparator class is closed-form hand calculation; no field reliability data or independent tool comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Component</th><th>Class</th><th>Mode</th><th>Loses connectivity</th><th>Lost trees</th><th>Single point</th></tr></thead><tbody><tr><td><code>manifold</code></td><td>manifold</td><td>external leak</td><td>no</td><td>-</td><td>no</td></tr><tr><td><code>scm-1</code></td><td>scm</td><td>module loss</td><td>yes</td><td>tree-1</td><td>yes</td></tr><tr><td><code>scm-2</code></td><td>scm</td><td>module loss</td><td>yes</td><td>tree-2</td><td>yes</td></tr><tr><td><code>ctl-1</code></td><td>link</td><td>severed</td><td>yes</td><td>tree-1</td><td>yes</td></tr><tr><td><code>ctl-2</code></td><td>link</td><td>severed</td><td>yes</td><td>tree-2</td><td>yes</td></tr><tr><td><code>umb-a</code></td><td>link</td><td>severed</td><td>yes</td><td>-</td><td>no</td></tr><tr><td><code>umb-b</code></td><td>link</td><td>severed</td><td>yes</td><td>-</td><td>no</td></tr><tr><td><code>well-1</code></td><td>link</td><td>severed</td><td>yes</td><td>tree-1</td><td>yes</td></tr><tr><td><code>well-2</code></td><td>link</td><td>severed</td><td>yes</td><td>tree-2</td><td>yes</td></tr></tbody></table>
+<p class="caption">Table 6. FMEA rows from <code>propagate_failure_modes</code>, in the module's sort order.</p>
+<table><thead><tr><th>Tree</th><th>Availability [-]</th></tr></thead><tbody><tr><td><code>tree-1</code></td><td>0.864000</td></tr><tr><td><code>tree-2</code></td><td>0.864000</td></tr></tbody></table>
+<p class="caption">Table 7. Per-tree availability from <code>availability_rollup</code>. Expected trees controlled 1.728000; all trees 0.777600; 16 states.</p>
+<p>Signal budget from <code>signal_budget</code>: received -8.000 dB, margin 12.000 dB, passes, maximum length 42.000 km. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>reachable_tree_ids</code> built its fault sets with <code>set(...)</code>, so a bare string was split into characters. With one-letter node IDs, <code>disabled_nodes="ab"</code> disabled both SCMs without error; with longer IDs the call failed with a misleading unknown-ID message. A string or bytes value now raises ValueError [S, T].</li>
+<li><b>F2, open.</b> Availability assumes statistically independent components. Common-cause failure is represented only by a shared node or link, so two umbilicals in one corridor are counted as independent [S].</li>
+<li><b>F3, open.</b> Enumeration is exact but capped at 16 uncertain components (65,536 states); larger layouts are refused rather than approximated [S].</li>
+<li><b>F4, open.</b> <code>FailureMode.loses_connectivity</code> is a caller judgement; partial loss (one function of an SCM) cannot be expressed [S].</li>
+<li><b>F5, open.</b> Signal attenuation is a single caller value at the operating frequency; frequency dependence, noise, crosstalk and modem coding gain are not modelled [S].</li>
+<li><b>F6, open.</b> No API 17F / ISO 13628-6 clause is mapped; standards compliance is NOT_EVALUATED because the standard text is not available to this package [S].</li>
+<li>NOT_EVALUATED: hydraulic response time, electrical power budget, safety integrity level, failure rates and repair times, and any code acceptance check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 is recommended next: a common-cause group (a beta factor over named components) would stop corridor-shared umbilicals from being counted as independent. F6 needs the standard edition before any clause is cited. A Deckhand tool should expose <code>availability_rollup</code> and <code>propagate_failure_modes</code> together, since the FMEA single points explain the availability numbers.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: public API inventory, a synthetic two-tree multiplex topology with dual umbilicals worked by hand (FMEA single points, signal-loss budget, availability by state enumeration). reachable_tree_ids now refuses a bare string as a fault set (F1: disabled_nodes=&#x27;ab&#x27; was read as nodes &#x27;a&#x27; and &#x27;b&#x27; and silently disabled both).</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/control_systems/__init__.py</code>; SHA-256: <code>3442fb7115945ee0eae183e381c8d48861e20a66e668c894ee30979689c4ba95</code></li><li><code>src/digitalmodel/subsea/control_systems/architecture.py</code>; SHA-256: <code>7894d66ff1a3e27ea8566f7f09c06b48ae0fcadb9e344899e5f5e4aef3f29b0d</code></li><li><code>src/digitalmodel/subsea/control_systems/reliability.py</code>; SHA-256: <code>babbd5a5c5601f8b14568822490ffb491f95d0b503aa843b78387181a9387649</code></li><li><code>scripts/reports/build_control_systems_module_report.py</code>; SHA-256: <code>bb90410578e6bf782f73e83e750bdf7fa3fd05d634ca27268ed9c8213969d5f1</code></li><li><code>tests/reporting/test_control_systems_module_report.py</code>; SHA-256: <code>e5e2b15c9f05499998f081c42d91649a01c97b92c1c84154fa5f8dafd65bf62a</code></li><li><code>tests/subsea/control_systems/test_review_8001.py</code>; SHA-256: <code>27774584a86bd6a3a1fcbaaacc49e7db3c49aa91c4f51ace65af47f3ef8e4356</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"availability": {"all_trees_availability": 0.7776000000000001, "enumerated_states": 16, "expected_trees_controlled": 1.728, "tree_availability": {"tree-1": 0.864, "tree-2": 0.864}}, "fmea": [{"component_class": "manifold", "component_id": "manifold", "loses_connectivity": false, "lost_tree_ids": [], "mode": "external leak", "single_point": false}, {"component_class": "scm", "component_id": "scm-1", "loses_connectivity": true, "lost_tree_ids": ["tree-1"], "mode": "module loss", "single_point": true}, {"component_class": "scm", "component_id": "scm-2", "loses_connectivity": true, "lost_tree_ids": ["tree-2"], "mode": "module loss", "single_point": true}, {"component_class": "link", "component_id": "ctl-1", "loses_connectivity": true, "lost_tree_ids": ["tree-1"], "mode": "severed", "single_point": true}, {"component_class": "link", "component_id": "ctl-2", "loses_connectivity": true, "lost_tree_ids": ["tree-2"], "mode": "severed", "single_point": true}, {"component_class": "link", "component_id": "umb-a", "loses_connectivity": true, "lost_tree_ids": [], "mode": "severed", "single_point": false}, {"component_class": "link", "component_id": "umb-b", "loses_connectivity": true, "lost_tree_ids": [], "mode": "severed", "single_point": false}, {"component_class": "link", "component_id": "well-1", "loses_connectivity": true, "lost_tree_ids": ["tree-1"], "mode": "severed", "single_point": true}, {"component_class": "link", "component_id": "well-2", "loses_connectivity": true, "lost_tree_ids": ["tree-2"], "mode": "severed", "single_point": true}], "healthy_trees": ["tree-1", "tree-2"], "inputs": {"link_availability": {"ctl-1": 1.0, "ctl-2": 1.0, "umb-a": 0.8, "umb-b": 0.8, "well-1": 1.0, "well-2": 1.0}, "links": [["umb-a", "host", "manifold"], ["umb-b", "host", "manifold"], ["ctl-1", "manifold", "scm-1"], ["ctl-2", "manifold", "scm-2"], ["well-1", "scm-1", "tree-1"], ["well-2", "scm-2", "tree-2"]], "modes": [["manifold", "external leak", false], ["scm", "module loss", true], ["link", "severed", true]], "node_availability": {"host": 1.0, "manifold": 1.0, "scm-1": 0.9, "scm-2": 0.9, "tree-1": 1.0, "tree-2": 1.0}, "nodes": [["host", "host"], ["manifold", "manifold"], ["scm-1", "scm"], ["scm-2", "scm"], ["tree-1", "tree"], ["tree-2", "tree"]], "signal_budget": {"attenuation_db_per_km": 0.5, "fixed_loss_db": 3.0, "launch_level_db": 10.0, "length_km": 30.0, "receiver_threshold_db": -20.0, "required_margin_db": 6.0}}, "signal_budget": {"margin_db": 12.0, "max_length_km": 42.0, "passes": true, "received_level_db": -8.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: public API inventory, a synthetic two-tree multiplex topology with dual umbilicals worked by hand (FMEA single points, signal-loss budget, availability by state enumeration). reachable_tree_ids now refuses a bare string as a fault set (F1: disabled_nodes='ab' was read as nodes 'a' and 'b' and silently disabled both).", "date": "2026-12-25", "revision": "A"}]</script></body></html>
