@@ -1,0 +1,51 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvSolution;
+}
+
+// rhoPimpleFoam with local time stepping (LTS): a steady pseudo-time march.
+// Steady rhoSimpleFoam (SIMPLE and SIMPLEC, transonic on and off) diverged in
+// 2-4 iterations from the impulsive start on the 1.1 M test grid; see README.
+solvers
+{
+    // GAMG diverged on the first pressure solve on this grid family (tip
+    // trailing-edge cells: interpolation weight 0.005, volume ratio 0.004).
+    p
+    {
+        solver          PBiCGStab;
+        preconditioner  DIC;
+        tolerance       1e-10;
+        relTol          0.01;
+        maxIter         2000;
+    }
+    pFinal              { $p; relTol 0.01; }
+    "(rho|U|e|h|nuTilda)"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-12;
+        relTol          0.1;
+    }
+    "(rho|U|e|h|nuTilda)Final" { $U; relTol 0.1; }
+}
+PIMPLE
+{
+    momentumPredictor yes;
+    transonic       no;
+    nOuterCorrectors 1;
+    nCorrectors     2;
+    nNonOrthogonalCorrectors 0;
+    maxCo           0.1;        // ramped by run_case.sh
+    rDeltaTSmoothingCoeff 0.1;
+    rDeltaTDampingCoeff 0.5;
+    maxDeltaT       1;
+    pMinFactor      0.2;
+    pMaxFactor      3;
+}
+relaxationFactors
+{
+    equations       { ".*" 1; }
+}
