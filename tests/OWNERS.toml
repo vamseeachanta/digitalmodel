@@ -1565,6 +1565,7 @@ extras = [
 tests = [
   "tests/corrosion/test_galvanic_screening.py",
   "tests/geotechnical/slope_input_labels/test_slope_input_labels.py",
+  "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_anchor_fos.py",
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
@@ -1617,6 +1618,7 @@ tests = [
   "tests/power/analysis/test_load_flow.py",
   "tests/power/analysis/test_reference_cases.py",
   "tests/power/commissioning/test_commissioning_doc_verified.py",
+  "tests/power/commissioning/test_commissioning_resistance_criterion.py",
   "tests/power/datacenter/test_audit_regressions.py",
   "tests/power/datacenter/test_campus_cost.py",
   "tests/power/datacenter/test_examples.py",
@@ -4057,6 +4059,7 @@ tests = [
   "tests/field_development/test_timeline_benchmarks.py",
   "tests/field_development/test_visualization.py",
   "tests/field_development/test_workflow.py",
+  "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
@@ -4097,6 +4100,7 @@ tests = [
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/orcawave/test_spec_validation.py",
+  "tests/power/commissioning/",
   "tests/report_pack/test_alt_fuel_report_pack_demo.py",
   "tests/report_pack/test_foam_report_pack.py",
   "tests/report_pack/test_hull_girder_report_pack_demo.py",
@@ -4624,6 +4628,7 @@ tests = [
 tests = [
   "tests/ansys/test_mudmat.py",
   "tests/geotechnical/slope_input_labels/",
+  "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_anchor_fos.py",
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
@@ -9176,6 +9181,7 @@ tests = [
   "tests/drilling_riser/test_riser_stackup_workflow.py",
   "tests/drilling_riser/test_tsj_workflow.py",
   "tests/fatigue/",
+  "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
@@ -9524,6 +9530,11 @@ tests = [
 [sources."src/digitalmodel/structural/plate_capacity/"]
 tests = [
   "tests/structural/plate_capacity/",
+]
+
+[sources."src/digitalmodel/structural/stress/"]
+tests = [
+  "tests/geotechnical/test_2geo_edition_label_6183.py",
 ]
 
 [sources."src/digitalmodel/structural/structural_analysis/"]
