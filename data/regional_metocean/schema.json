@@ -37,7 +37,17 @@
         "weibull_moments_all": {"$ref": "#/$defs/weibull"},
         "direction_sector_count": {"type": "integer", "minimum": 1},
         "sector_frequencies": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 0, "maximum": 1}},
-        "not_established": {"type": "string", "minLength": 1}
+        "not_established": {"type": "string", "minLength": 1},
+        "monthly": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["record_hours", "mean_m_s", "max_m_s"],
+          "properties": {
+            "record_hours": {"type": "array", "minItems": 12, "maxItems": 12, "items": {"type": "integer", "minimum": 1}},
+            "mean_m_s": {"type": "array", "minItems": 12, "maxItems": 12, "items": {"type": "number", "minimum": 0}},
+            "max_m_s": {"type": "array", "minItems": 12, "maxItems": 12, "items": {"type": "number", "minimum": 0}}
+          }
+        }
       }
     },
     "current_bin": {
