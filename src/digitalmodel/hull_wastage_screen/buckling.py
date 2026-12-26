@@ -126,7 +126,13 @@ def plate_screen(block, local):
 
 
 def buckling_screen(block, local):
-    """Keep the single-case result shape and combine multiple load cases."""
+    """Keep the single-case result shape and combine multiple load cases.
+
+    Accepted domain: None, one case mapping or a nonempty list of them. Each
+    case's numbers pass ``number`` (common.validate): sigma_x_mpa >= 0 and,
+    when given, gamma_m > 0; booleans, NaN, None, masked, time and complex
+    values and text are refused. The echoed values are those checked floats.
+    """
     if block is None:
         return not_evaluated("Plate geometry, material, loads and capacity basis required")
     cases = block if isinstance(block, list) else [block]
@@ -136,7 +142,10 @@ def buckling_screen(block, local):
     for case in cases:
         result = plate_screen(case, local)
         results.append({"element_id": case["element_id"], "source": case["source"],
-                        "sigma_x_mpa": case["sigma_x_mpa"], "gamma_m": case.get("gamma_m"),
+                        # Echo the checked floats: number() accepts a 0-d array or a Decimal.
+                        "sigma_x_mpa": number(case, "sigma_x_mpa"),
+                        "gamma_m": (None if case.get("gamma_m") is None
+                                    else number(case, "gamma_m", positive=True)),
                         "code_qualified": False, **result})
     if isinstance(block, dict):
         return results[0]

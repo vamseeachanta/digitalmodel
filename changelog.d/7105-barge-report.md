@@ -1,0 +1,1 @@
+- Floating wind module report revision F: barge hydrostatics and periods by hand; Spar, Barge and TurbineTopside refuse infinite and boolean inputs (part of #7105). The new numbers in results.json are synthetic inputs and their API outputs; no existing value changes.

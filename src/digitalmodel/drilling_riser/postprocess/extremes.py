@@ -48,9 +48,14 @@ class GumbelFit:
 
 
 def gumbel_quantile(loc: float, scale: float, p: float) -> float:
-    """Quantile of a Gumbel maximum distribution at non-exceedance probability ``p``."""
+    """Quantile of a Gumbel maximum distribution at non-exceedance probability ``p``.
+
+    x_p = loc - scale ln(-ln p) is defined for 0 < p < 1 only, so any other
+    ``p``, NaN included, raises ValueError naming ``p`` (#6211).
+    """
     _v.finite("loc", loc)
     _v.non_negative("scale", scale)
+    _v.in_range("p", p, 0.0, 1.0, low_inclusive=False, high_inclusive=False)
     return loc - scale * math.log(-math.log(p))
 
 

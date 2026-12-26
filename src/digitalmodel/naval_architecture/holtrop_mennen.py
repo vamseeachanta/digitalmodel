@@ -8,13 +8,23 @@ example on p. 170 (total 1793.26 kN) is reproduced component by component in
 tests/naval_architecture/test_holtrop_published_example.py.
 
 H84: J. Holtrop, "A statistical re-analysis of resistance and propulsion data",
-International Shipbuilding Progress 31 (363), 1984, pp. 272-276. Two limits are
-taken from it: Fn <= 0.4 for this wave formula and hB <= 0.6 TF. Its revised
-form factor and revised wave exponent m4 are not used; H84 prints no example.
+International Shipbuilding Progress 31 (363), 1984 (pages 272-276 not checked
+against the publisher). Two limits are taken from its section 2, "Re-analysis of
+resistance test results". It suggests a wave formula that "closely resembles the
+original formula" of H82 "up to a Froude number of 0.4"; this module applies that
+limit to the H82 formula. It also says hB "should not exceed the upper limit of
+0.6 TF". Both were read in the MARIN reprint held in an open university copy
+(docs/domains/naval_architecture/holtrop-reference-qualification.md, SHA-256
+3bcdf413...), not in the publisher's text. Its revised form factor and revised
+wave exponent m4 are not used; H84 prints no example.
 """
 
 import math
 import warnings
+
+import numpy as np
+
+from digitalmodel.common import validate
 
 from digitalmodel.naval_architecture.holtrop_coefficients import (
     G,
@@ -35,10 +45,12 @@ from digitalmodel.naval_architecture.holtrop_coefficients import (
 from digitalmodel.naval_architecture.resistance import ittc_1957_cf
 
 
-#: Upper Froude number for the wave-resistance formula used here (H84 section 2).
+#: Upper Froude number of the low-speed wave formula that H84 section 2 suggests,
+#: which closely resembles the H82 formula used here (read in the MARIN reprint).
 FN_MAX_WAVE = 0.4
 
-#: Upper limit of bulb centre height over forward draught (H84 section 2).
+#: Upper limit of bulb centre height over forward draught (H84 section 2, read
+#: in the MARIN reprint).
 HB_OVER_TF_MAX = 0.6
 
 #: Hull-form envelope over all ship types of the method, (low, high). Secondary
@@ -355,3 +367,151 @@ def effective_power(resistance_n: float, speed_ms: float) -> float:
     """Effective power PE = RT * V (watts)."""
     _validate_non_negative(resistance_n=resistance_n, speed_ms=speed_ms)
     return resistance_n * speed_ms
+
+
+#: International knot, 1852 m per hour (NIST SP 811, 2008, table 9).
+KNOT_MS = 1852.0 / 3600.0
+
+#: Method references reported with every speed sweep.
+REFERENCES = (
+    "J. Holtrop and G.G.J. Mennen, An approximate power prediction method, "
+    "International Shipbuilding Progress 29 (335), 1982, pp. 166-170",
+    "J. Holtrop, A statistical re-analysis of resistance and propulsion data, "
+    "International Shipbuilding Progress 31 (363), 1984, section 2 'Re-analysis of "
+    "resistance test results': a wave formula close to the 1982 one is suggested up to "
+    "Fn = 0.4, and hB should not exceed 0.6 TF (read in the MARIN reprint, not in the "
+    "publisher's text)",
+    "ITTC 1957 model-ship correlation line for the frictional coefficient",
+)
+
+
+def hull_resistance_holtrop(
+    *,
+    length_waterline_m: float,
+    beam_m: float,
+    draft_m: float,
+    draft_forward_m: float,
+    displacement_volume_m3: float,
+    midship_coefficient: float,
+    waterplane_coefficient: float,
+    lcb_percent_lwl_forward: float,
+    stern_shape_cstern: int,
+    bulb_transverse_area_m2: float,
+    bulb_centre_height_m: float,
+    transom_area_m2: float,
+    appendage_areas_m2: list[float],
+    appendage_form_factors: list[float],
+    speeds_knots: list[float],
+) -> dict:
+    """Calm-water resistance and effective power over a speed range (H82, H84).
+
+    Shaped for the Deckhand tool ``hull_resistance_holtrop``. CB and CP are
+    derived from the displacement volume on the waterline length, as in H82.
+    Each row reports RF, RAPP, RW, RB, RTR and RA in N, RT in N and PE in kW.
+    A speed above Fn = 0.4 (H84 section 2) is reported ``not established``
+    instead of computed. Hull-form values outside the method envelope are
+    listed in ``warnings``; the result is still computed.
+
+    Accepted input domain, checked with ``digitalmodel.common.validate`` before
+    any speed is computed, so a hull is refused even when every speed lies
+    above Fn = 0.4. Each scalar is a Python or NumPy real (integers included):
+
+    - length, beam, draught, forward draught and displacement volume: positive;
+    - midship coefficient CM: in (0, 1]; waterplane coefficient CWP: in (0, 1);
+    - LCB (percent of LWL forward of midships) and Cstern: finite;
+    - bulb area ABT, bulb centre height hB and transom area AT: non-negative;
+    - appendage areas and form factors: one-dimensional, non-negative, paired
+      one to one (both may be empty);
+    - speeds: one-dimensional, at least one, each finite and positive.
+
+    Booleans, NumPy booleans, masked entries, NaN, infinity, None, timedelta,
+    datetime, complex values and text are refused for every input. The derived
+    hull is then refused if CB is above 1, CP is outside the length-of-run
+    regression, hB exceeds 0.6 TF (with a bulb) or AT exceeds B T CM.
+    """
+    lwl = validate.positive("length_waterline_m", length_waterline_m)
+    beam = validate.positive("beam_m", beam_m)
+    draft = validate.positive("draft_m", draft_m)
+    tf = validate.positive("draft_forward_m", draft_forward_m)
+    volume = validate.positive("displacement_volume_m3", displacement_volume_m3)
+    cm = validate.in_range("midship_coefficient", midship_coefficient, 0.0, 1.0,
+                           low_inclusive=False)
+    cwp = validate.in_range("waterplane_coefficient", waterplane_coefficient, 0.0, 1.0,
+                            low_inclusive=False, high_inclusive=False)
+    lcb_pct = validate.finite("lcb_percent_lwl_forward", lcb_percent_lwl_forward)
+    cstern = validate.finite("stern_shape_cstern", stern_shape_cstern)
+    abt = validate.non_negative("bulb_transverse_area_m2", bulb_transverse_area_m2)
+    hb = validate.non_negative("bulb_centre_height_m", bulb_centre_height_m)
+    at = validate.non_negative("transom_area_m2", transom_area_m2)
+    areas = validate.non_negative_values("appendage_areas_m2", appendage_areas_m2)
+    factors = validate.non_negative_values("appendage_form_factors",
+                                           appendage_form_factors)
+    speeds = validate.non_negative_values("speeds_knots", speeds_knots)
+    if areas.ndim != 1 or factors.ndim != 1 or areas.shape != factors.shape:
+        raise ValueError(
+            f"appendage_areas_m2 {areas.shape} and appendage_form_factors "
+            f"{factors.shape} must be one-dimensional and paired one to one"
+        )
+    if speeds.ndim != 1 or speeds.size == 0:
+        raise ValueError("speeds_knots must be a one-dimensional list of at least one speed")
+    if np.any(speeds == 0.0):
+        raise ValueError("each speed must be finite and positive, got 0.0")
+    cb = volume / (lwl * beam * draft)
+    cp = cb / cm
+    _validate_bulb(abt, tf, hb)
+    if at > beam * draft * cm:
+        raise ValueError(f"transom area at = {at} exceeds the midship area {beam * draft * cm}")
+    hull = {
+        "lwl": lwl, "beam": beam, "draft": draft, "cb": cb, "cm": cm,
+        "cwp": cwp, "cp": cp, "lcb_pct": lcb_pct, "cstern": cstern,
+        "abt": abt, "tf": tf, "hb": hb, "at": at,
+    }
+    s = wetted_surface_holtrop(lwl, beam, draft, cb, cm, cwp, abt)
+    k1 = form_factor_k1(lwl, beam, draft, cp, lcb_pct, cstern)
+    c2 = coeff_c2(coeff_c3(abt, beam, draft, tf, hb))
+    ca = correlation_allowance(lwl, cb, tf, c2)
+
+    rows = []
+    for speed_kn in speeds.tolist():
+        v = speed_kn * KNOT_MS
+        fn = v / math.sqrt(G * lwl)
+        row = {"speed_knots": speed_kn, "speed_m_s": v, "froude_number": fn}
+        if fn > FN_MAX_WAVE:
+            row.update(
+                status="not established", rf_n=None, rapp_n=None, rw_n=None,
+                rb_n=None, rtr_n=None, ra_n=None, rt_n=None, pe_kw=None,
+                reason=f"Fn = {fn:.3f} exceeds Fn = {FN_MAX_WAVE}, the upper limit "
+                       "H84 section 2 gives for a wave formula close to the 1982 "
+                       "one (read in the MARIN reprint)",
+            )
+            rows.append(row)
+            continue
+        rf = frictional_resistance(lwl, v, s)
+        rapp = appendage_resistance(v, areas.tolist(), factors.tolist(), lwl)
+        rw = wave_resistance(speed_ms=v, **hull)
+        rb = bulbous_bow_resistance(v, abt, tf, hb)
+        rtr = transom_resistance(v, at, beam, cwp, lwl)
+        ra = 0.5 * RHO_SW * v ** 2 * s * ca
+        rt = rf * k1 + rapp + rw + rb + rtr + ra
+        row.update(
+            status="computed", rf_n=rf, rapp_n=rapp, rw_n=rw, rb_n=rb,
+            rtr_n=rtr, ra_n=ra, rt_n=rt, pe_kw=effective_power(rt, v) / 1000.0,
+        )
+        rows.append(row)
+
+    return {
+        "method": "Holtrop-Mennen 1982 statistical resistance prediction",
+        "derived": {
+            "block_coefficient": cb,
+            "prismatic_coefficient": cp,
+            "wetted_surface_m2": s,
+            "form_factor_1_plus_k1": k1,
+            "correlation_allowance": ca,
+        },
+        "rows": rows,
+        "warnings": [
+            f"Holtrop-Mennen range: {flag}"
+            for flag in range_flags(lwl, beam, draft, cp, cstern)
+        ],
+        "references": list(REFERENCES),
+    }

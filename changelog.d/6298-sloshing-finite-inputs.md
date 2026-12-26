@@ -1,0 +1,1 @@
+- Sloshing: `oval_tank_periods` and `horizontal_cylinder_periods` refuse NaN, infinite, non-positive or bool sizes and g, and every period function refuses an omega² that underflows or overflows with a `ValueError` instead of returning NaN or raising `ZeroDivisionError`. The implementation map carries the new `sloshing.py` line numbers and digests (#6298).

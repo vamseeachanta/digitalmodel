@@ -1,5 +1,6 @@
 """Publication projections preserve observations; no engineering model is solved."""
 
+import numpy as np
 import pytest
 
 from scripts.hf import build_capability_datasets as builder
@@ -294,4 +295,99 @@ def test_original_json_export_command_includes_new_tables(tmp_path, monkeypatch)
         )
         == 330
     )
-    assert len(list(tmp_path.rglob("*.json"))) == 10
+    assert len(list(tmp_path.rglob("*.json"))) == 12
+
+
+def _casing_doc():
+    """Arbitrary projection inputs (not ratings): one product, two checks."""
+    check = {"load_case": "c", "rating": 7.0, "max_load": 3.0,
+             "min_design_factor": 2.0, "governing_depth_ft": 0.0,
+             "required_design_factor": 1.5, "passes": True}
+    return {
+        "profiles": {"depth_ft": [0.0, 200.0], "frac_net_psi": [9.0, -2.0]},
+        "products": [{
+            "label": "p", "grade": "g", "od_in": 5.0, "weight_ppf": 9.0,
+            "wall_in": 0.25, "id_in": 4.5, "d_over_t": 20.0,
+            "ratings": {"burst_psi": 7.0, "collapse_psi": 6.0,
+                        "body_yield_lbf": 8.0, "collapse_regime": "plastic"},
+            "checks": {"burst": {**check, "mode": "burst"},
+                       "tension": {**check, "mode": "tension"}},
+            "passes_all": True, "max_frac_surface_pressure_psi": 5.0,
+        }],
+    }
+
+
+def test_casing_checks_unpivot_one_row_per_product_and_mode():
+    rows = builder.casing_design_check_rows(_casing_doc())
+    assert [(r["product"], r["mode"], r["load_unit"]) for r in rows] == [
+        ("p", "burst", "psi"), ("p", "tension", "lbf")]
+    assert rows[1] == {
+        "product": "p", "grade": "g", "od_in": 5.0, "weight_ppf": 9.0,
+        "wall_in": 0.25, "id_in": 4.5, "d_over_t": 20.0,
+        "burst_rating_psi": 7.0, "collapse_rating_psi": 6.0,
+        "body_yield_lbf": 8.0, "collapse_regime": "plastic",
+        "passes_all": True, "max_frac_surface_pressure_psi": 5.0,
+        "mode": "tension", "load_case": "c", "load_unit": "lbf",
+        "rating": 7.0, "max_load": 3.0, "min_design_factor": 2.0,
+        "governing_depth_ft": 0.0, "required_design_factor": 1.5,
+        "passes": True,
+    }
+
+
+def test_casing_profiles_zip_columns_and_accept_numpy_integers():
+    doc = _casing_doc()
+    doc["profiles"]["depth_ft"] = [np.int32(0), np.int32(200)]
+    assert builder.casing_design_profile_rows(doc) == [
+        {"depth_ft": 0.0, "frac_net_psi": 9.0},
+        {"depth_ft": 200.0, "frac_net_psi": -2.0},
+    ]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, 1j, "7", float("inf")])
+@pytest.mark.parametrize("where", ["rating", "od_in", "burst_psi", "profile"])
+def test_casing_projection_refuses_non_finite_or_non_real(bad, where):
+    doc = _casing_doc()
+    product = doc["products"][0]
+    if where == "rating":
+        product["checks"]["burst"]["rating"] = bad
+    elif where == "od_in":
+        product["od_in"] = bad
+    elif where == "burst_psi":
+        product["ratings"]["burst_psi"] = bad
+    else:
+        doc["profiles"]["frac_net_psi"][1] = bad
+    fn = (builder.casing_design_profile_rows if where == "profile"
+          else builder.casing_design_check_rows)
+    with pytest.raises((TypeError, ValueError)):
+        fn(doc)
+
+
+@pytest.mark.parametrize("table,change", [
+    ("checks", lambda d: d["products"][0]["checks"]["burst"].update(passes=1)),
+    ("checks", lambda d: d["products"][0].update(passes_all=np.bool_(True))),
+    ("checks", lambda d: d["products"][0]["checks"]["burst"].update(mode="shear")),
+    ("checks", lambda d: d["products"][0].update(label="")),
+    ("checks", lambda d: d["products"][0].update(grade=7)),
+    ("checks", lambda d: d["products"][0]["checks"]["burst"].pop("max_load")),
+    ("profiles", lambda d: d["profiles"]["frac_net_psi"].pop()),
+    ("profiles", lambda d: d["profiles"].pop("depth_ft")),
+    ("profiles", lambda d: d["profiles"].update(depth_ft=[-200.0, 0.0])),
+    ("profiles", lambda d: d["profiles"].update(
+        frac_net_psi=np.ma.masked_array([9.0, 2.0], mask=[0, 1]))),
+])
+def test_casing_projection_refuses_malformed_records(table, change):
+    doc = _casing_doc()
+    change(doc)
+    fn = {"checks": builder.casing_design_check_rows,
+          "profiles": builder.casing_design_profile_rows}[table]
+    with pytest.raises((KeyError, TypeError, ValueError)):
+        fn(doc)
+
+
+def test_committed_casing_sidecar_cardinalities():
+    """build_casing_design_explorer.py: eight products x four checks, and a
+    61-point depth grid (0 to 12000 ft, step 200 ft: 12000 / 200 + 1 = 61)."""
+    tables = builder.DATASETS["digitalmodel-well"]
+    assert len(tables["casing_design_checks"]()) == 8 * 4
+    profiles = tables["casing_design_profiles"]()
+    assert len(profiles) == 61 and len(profiles[0]) == 6
