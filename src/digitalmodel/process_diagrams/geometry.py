@@ -14,7 +14,12 @@ Coordinates are SVG user units with y increasing downward.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
+
+import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values
 
 HOP_RADIUS = 7.0
 """Radius of a line-crossing jump, in user units."""
@@ -24,10 +29,33 @@ def _hops_between(crossings: Iterable[float], start: float, end: float) -> list[
     """Crossings strictly inside the run, ordered along the direction of travel.
 
     A crossing at or beyond an endpoint is not a crossing — the run terminates
-    there, which is a connection rather than a jump.
+    there, which is a connection rather than a jump. ``crossings`` must be a
+    one-dimensional collection of finite real numbers.
+
+    Each hop spans ``HOP_RADIUS`` either side of its crossing, so a crossing
+    closer than ``HOP_RADIUS`` to an endpoint, or two crossings closer than
+    ``2 * HOP_RADIUS``, would draw the path behind its start, past its end or
+    back over itself. Such crossings raise ValueError; a gap equal to the
+    limit (within a relative 1e-9) is accepted, where the arcs just touch.
     """
-    inside = [c for c in crossings if min(start, end) < c < max(start, end)]
-    return sorted(inside, reverse=end < start)
+    if not isinstance(crossings, (np.ndarray, Sequence)):
+        crossings = tuple(crossings)
+    values = finite_values("crossings", crossings)
+    if values.ndim != 1:
+        raise ValueError(f"crossings must be one-dimensional, got shape {values.shape}")
+    low, high = min(start, end), max(start, end)
+    inside = sorted(float(c) for c in values if low < c < high)
+    edges = [low, *inside, high]
+    for i, (a, b) in enumerate(zip(edges, edges[1:])):
+        ends = (i == 0) + (i == len(edges) - 2)
+        limit = HOP_RADIUS * (2 - ends) if inside else 0.0
+        gap = b - a
+        if gap < limit and not math.isclose(gap, limit, rel_tol=1e-9):
+            raise ValueError(
+                f"hop at {b if i == 0 else a:g} leaves {gap:g} user units to the "
+                f"{'run end' if ends else 'next hop'}; a hop needs "
+                f"{limit:g} (HOP_RADIUS = {HOP_RADIUS:g})")
+    return inside[::-1] if end < start else inside
 
 
 def horizontal(x1: float, x2: float, y: float,
@@ -44,7 +72,12 @@ def horizontal(x1: float, x2: float, y: float,
     True
     >>> horizontal(0, 100, 50, crossings=[100])   # endpoint is a connection
     'M0,50 L100,50'
+
+    ``x1``, ``x2`` and ``y`` must be finite real numbers. A crossing within
+    ``HOP_RADIUS`` of an end, or two within ``2 * HOP_RADIUS`` of each other,
+    raise ValueError (see :func:`_hops_between`).
     """
+    x1, x2, y = finite("x1", x1), finite("x2", x2), finite("y", y)
     step = HOP_RADIUS if x2 > x1 else -HOP_RADIUS
     d = f"M{_n(x1)},{_n(y)}"
     for hop in _hops_between(crossings, x1, x2):
@@ -63,7 +96,11 @@ def vertical(y1: float, y2: float, x: float,
     'M50,0 L50,100'
     >>> "A7" in vertical(0, 100, 50, crossings=[40])
     True
+
+    ``y1``, ``y2`` and ``x`` must be finite real numbers; crossings are
+    checked as for :func:`horizontal`.
     """
+    y1, y2, x = finite("y1", y1), finite("y2", y2), finite("x", x)
     step = HOP_RADIUS if y2 > y1 else -HOP_RADIUS
     d = f"M{_n(x)},{_n(y1)}"
     for hop in _hops_between(crossings, y1, y2):

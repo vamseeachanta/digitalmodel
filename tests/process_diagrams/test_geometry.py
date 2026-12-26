@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_diagrams.geometry import (
@@ -68,3 +69,60 @@ class TestRuns:
     def test_coordinates_drop_trailing_zeros(self):
         assert horizontal(0.0, 100.0, 50.0) == "M0,50 L100,50"
         assert "12.5" in horizontal(0, 100, 12.5)
+
+
+class TestHopSpacing8195:
+    """F3 (#8195): a hop must fit inside the run and not overlap the next one."""
+
+    @pytest.mark.parametrize("draw", [horizontal, vertical])
+    @pytest.mark.parametrize("start, end, crossings", [
+        (0, 100, [3]),             # report input near_start_F3: arc starts at -4
+        (0, 100, [97]),            # arc ends at 104, beyond the end
+        (0, 100, [40, 45]),        # report input close_pair_F3: path backs up 47 -> 38
+        (0, 100, [40, 40]),        # duplicate crossing
+        (100, 0, [96]),            # reversed run, 4 units from its start
+        (100, 0, [60, 50.5]),      # reversed run, gap 9.5
+        (0, 100, [6.999999]),
+    ])
+    def test_crossing_too_close_is_refused(self, draw, start, end, crossings):
+        with pytest.raises(ValueError, match="hop"):
+            draw(start, end, 50, crossings)
+
+    @pytest.mark.parametrize("draw", [horizontal, vertical])
+    def test_hop_exactly_on_the_limits_is_drawn(self, draw):
+        # 7 from each end and 14 between hops: arcs touch the end and each other.
+        assert _arc_count(draw(0, 100, 50, [7, 21, 93])) == 3
+        # Decimal steps the way a caller builds them: 0.1 * 70 and 7 + 0.1 * 140.
+        assert _arc_count(draw(0, 100, 50, [0.1 * 70, 7 + 0.1 * 140])) == 2
+        assert _arc_count(draw(0.1 * 3, 0.1 * 3 + 14, 50, [0.1 * 3 + 7])) == 1
+
+    def test_endpoint_and_outside_crossings_still_ignored(self):
+        assert horizontal(0, 100, 50, [0, 100, -3, 103]) == "M0,50 L100,50"
+
+    @pytest.mark.parametrize("draw", [horizontal, vertical])
+    @pytest.mark.parametrize("bad", [
+        float("nan"), float("inf"), None, True, np.bool_(False), "10", 1 + 0j,
+        np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    ])
+    @pytest.mark.parametrize("slot", [0, 1, 2])
+    def test_non_finite_or_non_real_coordinate_is_refused(self, draw, bad, slot):
+        args = [0, 100, 50]
+        args[slot] = bad
+        with pytest.raises((TypeError, ValueError)):
+            draw(*args)
+
+    @pytest.mark.parametrize("bad", [
+        [float("nan")], [None], [True], [40, "x"], "40", [1 + 0j], 40,
+        np.ma.array([40.0, 60.0], mask=[False, True]), [[40.0]],
+        [np.timedelta64(1, "s")],
+    ])
+    def test_malformed_crossings_are_refused(self, bad):
+        with pytest.raises((TypeError, ValueError)):
+            horizontal(0, 100, 50, bad)
+
+    def test_numpy_integer_inputs_and_iterables_are_accepted(self):
+        expected = "M0,50 L33,50 A7,7 0 0 1 47,50 L100,50"
+        assert horizontal(np.int32(0), np.int64(100), np.int32(50),
+                          np.array([40], dtype=np.int32)) == expected
+        assert horizontal(0, 100, 50, (c for c in [40])) == expected
+        assert horizontal(0, 100, 50, np.array([], dtype=float)) == "M0,50 L100,50"

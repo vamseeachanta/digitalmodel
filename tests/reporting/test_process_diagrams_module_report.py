@@ -50,9 +50,9 @@ def assert_hand_values(data):
     assert runs["reversed"] == "M100,50 L47,50 A7,7 0 0 1 33,50 L0,50"
     assert runs["endpoint"] == "M0,50 L100,50"
     assert runs["vertical_one_hop"] == "M50,0 L50,33 A7,7 0 0 1 50,47 L50,100"
-    # F3 (open): the path runs behind its start and doubles back.
-    assert runs["near_start_F3"] == "M0,50 L-4,50 A7,7 0 0 1 10,50 L100,50"
-    assert runs["close_pair_F3"] == "M0,50 L33,50 A7,7 0 0 1 47,50 L38,50 A7,7 0 0 1 52,50 L100,50"
+    # F3 (fixed, #8195): 3 < 7 from the start, and 45 - 40 = 5 < 14, are refused.
+    assert runs["near_start_F3"].startswith("ValueError: hop at 3 leaves 3 ")
+    assert runs["close_pair_F3"].startswith("ValueError: hop at 40 leaves 5 ")
     # H4: 30 + 40 + 50.
     assert data["run_length"] == pytest.approx(30 + 40 + math.hypot(30, 40), rel=1e-12, abs=0)
     assert data["run_length"] == 120.0
