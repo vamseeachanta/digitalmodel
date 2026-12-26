@@ -33,10 +33,16 @@ tension, and the submerged pile and plug weight, which are not added.
 Clay profiles resolved from the geotechnical database rows come from
 :func:`digitalmodel.geotechnical.pile_axial_soil.pile_axial_soil_profile`.
 
-The Unified CPT-based method for sand is in
-:mod:`digitalmodel.geotechnical.pile_axial_cpt`. Not covered here (see #7316):
-ICP-05, UWA-05, Fugro-05 and NGI-05, sand and layered profiles from the
-database, and benchmark piles.
+A CPT profile (``type: cpt``) lists ``depth_m`` from the mudline, ``qc_kpa``
+and either ``sigma_v_kpa`` or one ``submerged_unit_weight_kn_m3`` (then
+s_v = gamma' z). Its cases are evaluated by the Unified CPT-based method for
+sand, :func:`digitalmodel.geotechnical.pile_axial_cpt.unified_axial_capacity`
+(Lehane et al. 2020, Tables 4 and 5). That method needs the inner diameter, so
+a CPT case takes ``wall_thickness_ratio`` (Di = D - 2 t) or
+``tip_condition="closed"`` (Di = 0); "plugged" and "open_lower_bound" are API
+RP 2GEO tip bases and are refused for it. Not covered here (see #7316):
+ICP-05, UWA-05, Fugro-05 and NGI-05, filtered qp in layered sand, sand and
+layered profiles from the database, and benchmark piles.
 """
 
 from __future__ import annotations
@@ -47,6 +53,8 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.data_systems.engineering_databases import load_pile_axial_capacity
+from digitalmodel.geotechnical.pile_axial_cpt import SOURCE as UNIFIED_CPT_SOURCE
+from digitalmodel.geotechnical.pile_axial_cpt import unified_axial_capacity
 from digitalmodel.geotechnical.piles import SandDesignParameters, axial_capacity
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "pile_axial_capacity"
@@ -55,6 +63,8 @@ DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "pile_axial_c
 CASE_SCHEMA = ("case_id", "geometry", "material", "environment", "soil", "load_case", "method")
 
 LOAD_DIRECTIONS = ("compression", "tension")
+
+API_METHOD = "API RP 2GEO (2011) Sec. 8.1.2 to 8.1.4"
 
 TENSION_SOURCE = ("API RP 2A-WSD 21st ed. Sec. 6.4.1 (pullout capacity not above Qf, "
                   "the total skin friction) and Sec. 6.4.3 (K = 0.8 in tension and compression)")
@@ -118,10 +128,43 @@ def _check_layer(layer: dict[str, Any], *, su_keys: tuple[str, str]) -> None:
         raise ValueError(f"soil type must be 'sand' or 'clay', got {layer.get('type')!r}")
 
 
+def _number_list(name: str, values: Any) -> list[float]:
+    if isinstance(values, (str, bytes, dict)) or not hasattr(values, "__iter__"):
+        raise ValueError(f"{name} must be a list of numbers")
+    values = list(values)
+    for value in values:
+        _check_number(name, value, positive=False)
+    return [float(v) for v in values]
+
+
+def _check_cpt_profile(profile: dict[str, Any]) -> None:
+    for key in ("depth_m", "qc_kpa"):
+        if key not in profile:
+            raise ValueError(f"CPT profile needs {key!r}")
+    depth = _number_list("depth_m", profile["depth_m"])
+    if len(depth) < 2 or depth[0] != 0.0 or any(b <= a for a, b in zip(depth, depth[1:])):
+        raise ValueError("CPT depth_m must start at 0 (the mudline) and strictly increase")
+    if len(_number_list("qc_kpa", profile["qc_kpa"])) != len(depth):
+        raise ValueError("CPT qc_kpa must have one value per depth")
+    stress_keys = [k for k in ("sigma_v_kpa", "submerged_unit_weight_kn_m3") if k in profile]
+    if len(stress_keys) != 1:
+        raise ValueError("CPT profile needs exactly one of 'sigma_v_kpa' or "
+                         "'submerged_unit_weight_kn_m3'")
+    if stress_keys[0] == "sigma_v_kpa":
+        if len(_number_list("sigma_v_kpa", profile["sigma_v_kpa"])) != len(depth):
+            raise ValueError("CPT sigma_v_kpa must have one value per depth")
+    else:
+        _check_number("submerged_unit_weight_kn_m3", profile["submerged_unit_weight_kn_m3"],
+                      positive=True)
+
+
 def _check_profile(profile: dict[str, Any]) -> None:
     for key in ("name", "status", "basis", "type"):
         if key not in profile:
             raise ValueError(f"soil profile needs {key!r}")
+    if profile["type"] == "cpt":
+        _check_cpt_profile(profile)
+        return
     if profile["type"] == "layered":
         layers = profile.get("layers")
         if not isinstance(layers, list) or not layers:
@@ -180,6 +223,9 @@ def expand_cases(
         raise ValueError("soil_profiles must not be empty")
     for profile in soil_profiles:
         _check_profile(profile)
+        if profile["type"] == "cpt" and wall_thickness_ratio is None and tip_condition != "closed":
+            raise ValueError("a CPT profile (Unified method) needs wall_thickness_ratio or "
+                             "tip_condition='closed'; the inner diameter sets Are")
 
     cases = []
     for depth, diameter, penetration, profile in itertools.product(
@@ -194,7 +240,7 @@ def expand_cases(
             "environment": {"water_depth_m": depth},
             "soil": {**profile, "slice_m": slice_m},
             "load_case": {"type": f"static_axial_{load_direction}"},
-            "method": "API RP 2GEO (2011) Sec. 8.1.2 to 8.1.4",
+            "method": UNIFIED_CPT_SOURCE if profile["type"] == "cpt" else API_METHOD,
         })
     return cases
 
@@ -269,6 +315,42 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
     return layers
 
 
+def _evaluate_cpt_case(case: dict[str, Any], direction: str) -> dict[str, Any]:
+    """Unified CPT-based capacity of a ``type: cpt`` case (Lehane et al. 2020)."""
+    geometry, soil = case["geometry"], case["soil"]
+    _check_cpt_profile(soil)
+    diameter, wall = geometry["outer_diameter_m"], geometry["wall_thickness_m"]
+    if wall is not None:
+        inner = diameter - 2.0 * wall
+    elif geometry["tip_condition"] == "closed":
+        inner = 0.0
+    else:
+        raise ValueError("a CPT case (Unified method) needs a wall thickness or a closed tip")
+    depth = [float(z) for z in soil["depth_m"]]
+    if "sigma_v_kpa" in soil:
+        sigma_v = [float(s) for s in soil["sigma_v_kpa"]]
+    else:
+        sigma_v = [soil["submerged_unit_weight_kn_m3"] * z for z in depth]
+    result = unified_axial_capacity(depth, soil["qc_kpa"], sigma_v, outer_diameter_m=diameter,
+                                    inner_diameter_m=inner,
+                                    penetration_m=geometry["penetration_m"],
+                                    load_direction=direction)
+    return {
+        "case_id": case["case_id"],
+        "load_direction": direction,
+        "total_capacity_kn": result.total_kn,
+        "skin_friction_kn": result.shaft_kn,
+        "end_bearing_kn": result.base_kn,
+        "tip_basis": f"inner diameter {inner:g} m, Are {result.effective_area_ratio:.6g}",
+        "plug_length_ratio": result.plug_length_ratio,
+        "effective_area_ratio": result.effective_area_ratio,
+        "qp_kpa": result.qp_kpa,
+        "sources": [result.source],
+        "not_established": list(result.limits),
+        "method": case["method"],
+    }
+
+
 def evaluate_case(
     case: dict[str, Any], catalogue_directory: str | Path = DEFAULT_CATALOGUE
 ) -> dict[str, Any]:
@@ -283,6 +365,8 @@ def evaluate_case(
     if load_type not in {f"static_axial_{d}" for d in LOAD_DIRECTIONS}:
         raise ValueError(f"unknown load case type {load_type!r}")
     tension = load_type == "static_axial_tension"
+    if case["soil"]["type"] == "cpt":
+        return _evaluate_cpt_case(case, "tension" if tension else "compression")
     wall, tip_condition = geometry["wall_thickness_m"], geometry["tip_condition"]
     if tension and wall is None and tip_condition is None:
         # The shaft friction does not depend on the tip basis; the end bearing

@@ -869,6 +869,48 @@ def _seastate_matrix(kind: str, tmp: Path) -> Probe:
     return Probe(page, _tr(page, "<th>1.5</th>"))
 
 
+def _forecast_metrics(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.installation_forecast_report import _metrics_table
+
+    if kind == "failed":
+        rmse = {"autoregression": 1.0000000001, "persistence": 1.0, "history_mean": 2.0}
+        cells = {"bias": 0.25, "correlation": 0.5, "sample_count": 60}
+    else:
+        rmse = {"autoregression": NAN, "persistence": None, "history_mean": float("inf")}
+        cells = {"bias": None, "correlation": NAN, "sample_count": None}
+    methods = {name: {"rmse": value, **cells} for name, value in rmse.items()}
+    results = {"hook": {"metrics": {"30": methods}, "origin_metrics": {}}}
+    table = _metrics_table(results, {"channels": {"hook": {"units": "kN"}}})
+    return Probe(table, _tr(table, "<td>history_mean</td>"))
+
+
+def _replay_diagnostic(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.installation_replay_diagnostic import render_diagnostic
+
+    settings = {"absolute_tolerance": 1.0, "relative_tolerance": 0}
+    lineage = {"status": "failed", "manifest": {
+        "case_index": 0, "comparison": settings,
+        "inputs": {"reference_summary": {"path": "reference.json", "sha256": "b" * 64}}}}
+    case = {"index": 0, "hs_m": 1.5, "tp_s": 8.0, "seed": 7, "run_dir": "pilot/run",
+            "channels": {"sling": {"units": "kN"}}}
+    if kind == "missing":
+        case.update(hs_m=None, tp_s=NAN, seed=True, settings={"buildup_s": None})
+    actual = 11.000000002  # difference 1.000000002 just over the 1.0 tolerance
+    row = {"channel": "sling", "metric": "maximum", "actual": actual, "reference": 10,
+           "absolute_difference": abs(actual - 10), "tolerance": 1.0, "passed": False}
+    files = {"lineage": lineage,
+             "summary": {"engineering_acceptance": "NOT EVALUATED", "cases": [case]},
+             "comparison": {"passed": False, "settings": settings, "metrics": [row]}}
+    (tmp / "pilot").mkdir()
+    paths = []
+    for name, value in files.items():
+        paths.append(tmp / "pilot" / f"{name}.json")
+        paths[-1].write_text(json.dumps(value), encoding="utf-8")
+    page = render_diagnostic(*paths, tmp / "diagnostic")["html"].read_text(encoding="utf-8")
+    assert "1.000000002" in _tr(page, "<td>maximum</td>")
+    return Probe(page, _tr(page, "<th>Hs (m)</th>"))
+
+
 _VALIDATION_REPORTERS = (
     "digitalmodel.solvers.orcaflex.modular_input_validation.reporters"
 )
@@ -1066,6 +1108,18 @@ WRITERS: tuple[Writer, ...] = (
         ("_html", "_matrix_table", "_details"),
         _seastate_matrix,
     ),
+    Writer(
+        "installation forecast benchmark metrics",
+        "digitalmodel.workflows.installation_forecast_report",
+        ("_metrics_table",),
+        _forecast_metrics,
+    ),
+    Writer(
+        "installation failed-replay diagnostic",
+        "digitalmodel.workflows.installation_replay_diagnostic",
+        ("render_diagnostic", "_html", "_pdf"),
+        _replay_diagnostic,
+    ),
 )
 
 
@@ -1174,12 +1228,10 @@ EXCLUDED: dict[str, str] = {
     "workflows/installation_added_mass_comparison.py": _NOT_YET,
     "workflows/installation_envelope_dashboard.py": _NOT_YET,
     "workflows/installation_envelope_pdf.py": _NOT_YET + "; PDF output",
-    "workflows/installation_forecast_report.py": _NOT_YET,
     "workflows/installation_full_report.py": _NOT_YET,
     "workflows/installation_full_report_pdf.py": _NOT_YET + "; PDF output",
     "workflows/installation_partial_report.py": _NOT_YET,
     "workflows/installation_pdf_appendices.py": _NOT_YET + "; PDF output",
-    "workflows/installation_replay_diagnostic.py": _NOT_YET,
     "workflows/installation_replay_report.py": _NOT_YET,
     "workflows/openfoam_batch_config.py": _DECK,
     "workflows/subsea_lowering.py": _NOT_YET,

@@ -86,3 +86,62 @@ def test_expand_cases_meshes_bends_when_asked():
     assert bent["method"].endswith("; mesh: tangent arcs, 6 chords per bend")
     with pytest.raises(ValueError, match="bend_radius_m"):
         expand_cases(**{**common, "bend_radius_m": None}, elements_per_bend=6)
+
+
+def test_nearly_collinear_vertex_gets_no_arc_and_no_division_by_zero():
+    # (1, 2, 19) lies on the line from the origin to (2, 4, 38); rounding gives
+    # a deflection angle too small to fix a bend plane (#8304 review).
+    vertices = [(0.0, 0.0, 0.0), (1.0, 2.0, 19.0), (2.0, 4.0, 38.0)]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=2, elements_per_bend=4)
+    assert len(mesh.elements) == 4
+    assert mesh.nodes_m[2] == pytest.approx(vertices[1], abs=1e-9)
+    assert mesh.nodes_m[-1] == pytest.approx(vertices[-1], abs=1e-12)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(2 * math.sqrt(366.0), rel=1e-12)
+
+
+def test_short_straight_far_from_the_origin_is_kept():
+    # A 0.5 m straight at x = 1e9 m: the skip tolerance must follow the leg
+    # length, not the coordinate size (#8304 review).
+    vertices = [(1e9, 0.0, 0.0), (1e9 + 0.5, 0.0, 0.0)]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=2, elements_per_bend=2)
+    assert len(mesh.elements) == 2
+    assert mesh.nodes_m[0] == (1e9, 0.0, 0.0)
+    assert mesh.nodes_m[-1] == (1e9 + 0.5, 0.0, 0.0)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(0.5, rel=1e-12)
+
+
+def test_bend_far_from_the_origin_keeps_its_short_straights():
+    # The L shape shifted by 1e9 m in x: same element count as at the origin.
+    shift = 1e9
+    shifted = [(x + shift, y, z) for x, y, z in L_SHAPE]
+    mesh = mesh_bent_centreline(shifted, 1.0, elements_per_straight=2, elements_per_bend=6)
+    assert len(mesh.elements) == 10
+    assert mesh.nodes_m[-1] == shifted[-1]
+
+
+def test_touching_tangent_arcs_far_from_the_origin_need_no_zero_length_straight():
+    # Square U: two 90 deg bends of R 1 m on a 2 m middle leg meet tangent to
+    # tangent, so the middle straight has zero length. Rotated 0.1 rad in XY
+    # and shifted by 1e9 m, rounding of the coordinates (about 1e-7 m) exceeds
+    # 1e-9 of the leg; the skip tolerance must also cover the coordinate size
+    # (#8331 review, thread r5059856368). Hand count: straight 1 m (4), arc (4),
+    # no straight, arc (4), straight 1 m (4) = 16 elements.
+    c, s = math.cos(0.1), math.sin(0.1)
+    shift = 1e9
+    square_u = [(0.0, 0.0, 0.0), (0.0, 2.0, 0.0), (2.0, 2.0, 0.0), (2.0, 0.0, 0.0)]
+    vertices = [(c * x - s * y + shift, s * x + c * y + shift, z) for x, y, z in square_u]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=4, elements_per_bend=4)
+    assert len(mesh.elements) == 16
+    assert mesh.nodes_m[-1] == pytest.approx(vertices[-1], abs=1e-6)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(
+        2.0 + 2 * 8 * math.sin(math.pi / 16), rel=1e-6)
+
+
+def test_one_metre_straight_at_1e15_m_is_kept():
+    # The coordinate allowance applies only where the analytic straight is
+    # zero; a 1 m leg at z = 1e15 m keeps its two elements (#8382 review).
+    vertices = [(0.0, 0.0, 1e15), (1.0, 0.0, 1e15)]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=2, elements_per_bend=2)
+    assert len(mesh.elements) == 2
+    assert mesh.nodes_m[1] == (0.5, 0.0, 1e15)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(1.0, rel=1e-12)

@@ -200,3 +200,26 @@ def test_ranges_refuse_rows_without_an_od() -> None:
     assert len(rows) == 1
     with pytest.raises(ValueError, match="with an OD"):
         cited_design_basis_ranges(rows)
+
+
+def test_ranges_take_the_paper_od_from_its_nominal_size_when_asked() -> None:
+    # Opt-in: the paper's 8 in nominal size read as NPS 8, OD 8.625 in per the
+    # ASME B36.10M table in digitalmodel.materials.line_pipe.
+    rows = load_scr_design_bases(DATA)
+    ranges = cited_design_basis_ranges(rows, od_from_nominal_size=True)
+    assert ranges["od_m"] == pytest.approx((8.625 * INCH, 24.0 * INCH), rel=1e-12)
+    assert ranges["od_row_count"] == 4
+    assert ranges["od_from_nominal_size_row_ids"] == (PAPER_ROW_ID,)
+    # 8.625 in / 16.7 mm = 13.118 sits inside the D/t span of the other rows.
+    assert ranges["od_over_wall"] == pytest.approx((8.6, 24.0 / 0.938), rel=1e-12)
+    # The default keeps the cited ODs only.
+    default = cited_design_basis_ranges(rows)
+    assert default["od_row_count"] == 3
+    assert default["od_from_nominal_size_row_ids"] == ()
+
+
+def test_ranges_refuse_a_nominal_size_outside_the_nps_table() -> None:
+    rows = load_scr_design_bases(DATA)
+    _paper(rows)["nominal_size_in"] = 7.0
+    with pytest.raises(ValueError, match="NPS"):
+        cited_design_basis_ranges(rows, od_from_nominal_size=True)

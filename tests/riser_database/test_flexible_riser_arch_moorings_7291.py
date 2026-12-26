@@ -119,13 +119,17 @@ def test_arch_hydrodynamics(rows):
         assert arch["added_mass_coefficient"] == [0.7, 0.3, 2.6]
 
 
-def test_moorings_reach_the_neutral_case_and_the_bridge_still_refuses(rows):
+def test_moorings_reach_the_neutral_case_and_the_bridge(rows):
     waves = [{"name": "source", "height_m": 7.0, "period_s": 8.0}]
     (case,) = expand_cases([rows["orcina-a02-steep-s"]], waves=waves, vessel_offsets_m=[0.0])
     geometry = case["geometry"]
     assert geometry["arch_moorings"] == rows["orcina-a02-steep-s"]["arch_moorings"]
+    names = [line["name"] for line in to_modular_spec(case)["riser"]["lines"]]
+    assert names[2:] == ["Tether E", "Tether W", "Bridle NE", "Bridle SE", "Bridle NW",
+                         "Bridle SW"]
+    (pliant,) = expand_cases([rows["orcina-a02-pliant-s"]], waves=waves, vessel_offsets_m=[0.0])
     with pytest.raises(ValueError, match="mid-water arch"):
-        to_modular_spec(case)
+        to_modular_spec(pliant)
 
 
 def _copy_with(tmp_path, change):
@@ -396,3 +400,17 @@ def test_chain_gap_line_names_every_input_not_held(rows):
             assert phrase in gap, (row_id, key)
         assert "y-direction values of EI, Ca and Cd" in gap
         assert chain["EI"][1] is None and chain["Ca"][1] is None and chain["Cd"][1] is None
+
+
+def test_module_docstring_states_the_steep_s_chain_and_bridge():
+    from digitalmodel.riser_database import flexible_riser_cases as frc
+
+    doc = " ".join(frc.__doc__.split())
+    start = doc.index("The steep-S row (A02 Steep S")
+    steep = doc[start:doc.index("The pliant-S rows", start)]
+    assert "whether its compression is limited" in steep
+    assert "the Cd apply to these, not to the OD" in steep
+    assert "anchor z of a tether is a height above the seabed" in steep
+    assert "The bridge writes both rows" in steep
+    assert "ARCH_BRIDGE_GAPS" in steep
+    assert "the bridge refuses both rows" not in steep
