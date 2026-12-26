@@ -26,6 +26,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | UFC beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from UFC 4-159-03 (2020) as inputs for `tug_push_alongside`. |
 | ROM 3.1 beam coefficients (#7718) | 2026-12-25 | Beam wind and current coefficients from ROM 3.1-99 Tables 4.1 to 4.3, with the spread against UFC 4-159-03. |
 | ROM 3.1 bollard pull (#7718) | 2026-12-25 | Bollard pull from brake power by ROM 3.1-99 5.4.4 K_PF, with the spread against the toolkit factors. |
+| Push at speed and in waves (#7718) | 2026-12-26 | Compare assumed sustained contact forces with the factored demand at one station. |
 
 ## 1. Purpose and scope
 
@@ -55,6 +56,7 @@ Defaults cited below are implementation assumptions, not recommendations.
 
 | Public symbol | Inputs, units and validation | Output contract and public data members | Evidence |
 |---|---|---|---|
+| `push_capacity_at_condition` | ASD or conventional tug, positive bollard pull and static push, matched calm and wave push per tug (tf), speed through water (m/s), significant wave height (m), unfactored station demand (tf), tug count. Only reductions are covered. | Push fractions, minimum required fraction and margin (tf) at one position. A shortfall fails. Otherwise suitability remains not established. | [src/digitalmodel/tug/push_capacity.py:L32-L113] |
 | `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L37-L45] |
 | `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L48-L55] |
 | `bollard_pull` | Finite positive `installed_power_kw`; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override finite and positive; booleans and text refused (#7113) | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L58-L99] |
@@ -207,6 +209,29 @@ The executable test reads this block from the pack, checks the explicit inputs
 and compares its result with independently squared rational values and the
 hand-derived clamped vector. Merely repeating the production formula is not the
 test oracle. [tests/docs/test_tug_agent_pack.py:L92-L112]
+
+### Alongside push at one station
+
+One conventional tug falls 1 tf short in the assumed example. For a 20 tf
+unfactored station load from `tug_push_alongside`, the ROM 3.1-99 (Spanish
+edition) §5.7.3 a) factor of 1.25 (assumed) gives 25 tf. A 50 tf tug
+therefore needs to sustain 50% of its bollard pull normal to the ship.
+
+| Assumed tug | Static calm (tf) | Calm at speed (tf) | Waves at speed (tf) | Fraction of rating | Margin (tf) |
+|---|---:|---:|---:|---:|---:|
+| Conventional | 40 | 32 | 24 | 0.48 | −1 |
+| ASD | 45 | 36 | 27 | 0.54 | +2 |
+
+Table E2. Synthetic readings for two 50 tf tugs at 1.5 m/s through water
+and 1 m significant wave height, each considered separately.
+
+For the conventional tug, (40/50) × (32/40) × (24/32) = 0.48. For the ASD
+tug, (45/50) × (36/45) × (27/36) = 0.54. The difference comes entirely
+from the assumed readings. Published type-specific fractions are not
+established. ROM 3.1-99 Figure 5.05 describes ahead thrust. A positive
+margin leaves wave loads on the ship and continuity of contact unchecked.
+Run `tests/tug/test_push_capacity_7718.py` for both cases and a separate
+load check against UFC 4-159-03 (12 March 2020), Table 4-6.
 
 ## 5. QA gates and executable checks
 

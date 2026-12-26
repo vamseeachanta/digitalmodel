@@ -1,0 +1,1 @@
+- Compare ASD and conventional tug push readings at speed and in waves with the required fraction of bollard pull at each station. Published push factors remain unconfirmed.

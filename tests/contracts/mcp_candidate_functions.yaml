@@ -304,3 +304,36 @@ functions:
     output: [list_deg, trim_change_m, draft_change_fwd_m, gm_t_m]
     expected: [1.730463961529385, -0.36772216547497444, 0.2838610827374872, 3.245098039215687]
     source: "hand, box barge 100 x 20 x 5 m at rho 1.025 t/m3 (KM = T/2 + B^2/(12T), MCT = D (T/2 + L^2/(12T) - KG) / L); w = 205 t at 30 m forward of LCF and 5 m to starboard; trim = -w 30 / MCT; tan(list) = (w 5 / D1) / (KM - KG1); a wall-sided box with KM at the new draft gives 1.773 deg (-2.4 % spread) in tests/process_piping/test_floater_list_trim_7720.py; inputs assumed, not a published case"
+
+  - path: digitalmodel.tug.push_capacity.push_capacity_at_condition
+    issue: 7718
+    tool: tug_push_capacity_at_condition
+    standard: Puertos del Estado ROM 3.1-99 (Spanish edition) §5.7.3 a), p. 163, holding load factor 1.25 (assumed). Push ratios are defined by the caller's matched readings.
+    parameters: [propulsion, bollard_pull_tf, static_push_tf, speed_m_s, calm_push_at_speed_tf, significant_wave_height_m, wave_push_at_speed_tf, unfactored_station_push_tf, tugs_available]
+    units:
+      propulsion: asd or conventional
+      bollard_pull_tf: tf per tug
+      static_push_tf: tf per tug at rest in calm water
+      speed_m_s: m/s through water
+      calm_push_at_speed_tf: tf per tug at speed in calm water
+      significant_wave_height_m: m
+      wave_push_at_speed_tf: tf per tug at speed in waves
+      unfactored_station_push_tf: tf at one position before the holding factor
+      tugs_available: count of identical tugs at this position
+      output: dimensionless fractions and factor, station forces and margin in tf
+    limits:
+      refused: Missing, nonfinite, boolean, text or negative numeric inputs, noninteger count, zero rating or static push, gains at any stage, loss at zero speed or zero wave height for the corresponding stage
+      server_only: none proposed
+    inputs:
+      propulsion: conventional
+      bollard_pull_tf: 50
+      static_push_tf: 40
+      speed_m_s: 1.5
+      calm_push_at_speed_tf: 32
+      significant_wave_height_m: 1
+      wave_push_at_speed_tf: 24
+      unfactored_station_push_tf: 20
+      tugs_available: 1
+    output: [push_fraction_of_bollard_pull, minimum_push_fraction, margin_tf]
+    expected: [0.48, 0.5, -1]
+    source: Hand check with assumed readings. (40/50) x (32/40) x (24/32) = 0.48. Demand is 20 x 1.25 = 25 tf, requiring 25/50 = 0.50. Margin is 24 - 25 = -1 tf. Published push factors are not established.
