@@ -14,7 +14,7 @@ convert to SI and compute, without a licensed solver:
 
 The elastic catenary with seabed contact follows the closed-form equations
 used in quasi-static mooring codes (e.g. Jonkman 2007, NREL/TP-500-41958,
-section 4.2; zero seabed friction). Hydrostatics are linear about the
+section 2.5, pp. 39 and 41, with zero seabed friction). Hydrostatics are linear about the
 undisplaced position, using the generator's full OrcaFlex matrix, which holds
 both buoyancy and weight moment-arm terms.
 """
@@ -331,20 +331,19 @@ def mooring_stiffness(model: Model, q0: np.ndarray, step: float = 0.01,
 
     ``step`` (m) and ``angle`` (rad) are the finite-difference increments and
     must be finite and positive; a boolean is refused (F35, issue 7105).
-    ``q0`` must hold six finite real numbers. It is copied as floats, so an
-    integer array no longer truncates the step to zero, and a boolean array, or
-    a list holding a boolean, is refused (F37, issue 7105).
+    ``q0`` must hold six finite, unmasked real numbers. Copying them as floats
+    preserves fractional steps at integer positions (F37, issue 7105).
     """
     for name, value in (("step", step), ("angle", angle)):
         if (isinstance(value, bool) or not isinstance(value, (int, float))
                 or not math.isfinite(value) or value <= 0.0):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    if np.ma.is_masked(q0):
+        raise ValueError("q0 must not contain masked positions")
     raw = np.asarray(q0)
-    mixed_bool = raw.dtype == object or any(
+    mixed_bool = any(
         isinstance(x, (bool, np.bool_)) for x in (q0 if isinstance(q0, (list, tuple)) else ()))
-    if (raw.shape != (6,) or raw.dtype == np.bool_ or mixed_bool
-            or not np.issubdtype(raw.dtype, np.number)
-            or np.issubdtype(raw.dtype, np.complexfloating)
+    if (raw.shape != (6,) or raw.dtype.kind not in "iuf" or mixed_bool
             or not np.all(np.isfinite(raw))):
         raise ValueError(f"q0 must be six finite real numbers, got {q0!r}")
     q0 = raw.astype(float)

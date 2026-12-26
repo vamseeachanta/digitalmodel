@@ -24777,7 +24777,7 @@ families:
     signals: *a9f5c42b015
     relation: independent
     module: subsea/pipeline
-    file_sha256: 81c8ab0d18fa5456d44b2ca00ca7d742b76e3fa6cd4be87bf8d23406dca24719
+    file_sha256: 7233a550d4f425a198c817cde0e73124140cdeeb4e85e4f4f4717f5d29f89d5e
     table_name: MATERIAL_LIBRARY
   - path: src/digitalmodel/subsea/pipeline/pipeline_pressure_workflow.py
     symbol: WallThicknessSizingWorkflow.run
@@ -38612,7 +38612,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipeline_pressure.py
   symbol: _require_net_internal_pressure
-  line: 871
+  line: 950
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -49077,14 +49077,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipeline_pressure.py
   symbol: _validate_safety_class
-  line: 191
+  line: 194
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipeline_pressure.py
   symbol: _validate_sizing_allowances
-  line: 221
+  line: 224
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -61572,14 +61572,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: submerged_weight_n_per_m
-  line: 422
+  line: 475
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: evaluate_case
-  line: 484
+  line: 537
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62755,7 +62755,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipeline_pressure.py
   symbol: api_transition_water_depth
-  line: 1017
+  line: 1096
   families:
   - linear-wave-kinematics
   disposition: needs_review
