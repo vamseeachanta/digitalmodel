@@ -13,6 +13,7 @@ from digitalmodel.structural.pipe_capacity.api_std_2rd import (
 )
 from digitalmodel.structural.pipe_capacity.burst_regime import required_wall_in_its_regime
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
+from digitalmodel.common import validate
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 from ..common.update_deep import update_deep_dictionary
@@ -523,6 +524,80 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         return minimum_thickness
 
 
+_POSITIVE_STRESS_INPUTS = ('D', 't', 'S', 'F', 'WeldFactor', 'T', 'E')
+
+
+def _restrained_stress_inputs(data, omitted_components):
+    """Checked inputs of the legacy restrained-pipe stress helpers (#3279 A86).
+
+    Accepted domain: Condition is "Restrained"; D, t, S, F, WeldFactor, T and
+    E are finite and positive; Alpha, Pi and Po are finite and nonnegative;
+    T1 and T2 are finite; Poissionsratio is in (0, 0.5]. Each component in
+    ``omitted_components`` is not part of these helpers: it may be absent or
+    exactly zero, and any other value is refused rather than replaced by zero.
+    """
+    if data['Condition'] != "Restrained":
+        raise ValueError(
+            f"Condition must be 'Restrained', got {data['Condition']!r}")
+    for name in omitted_components:
+        if name in data and validate.finite(name, data[name]) != 0:
+            raise NotImplementedError(
+                f"{name} is not included in this helper; a supplied "
+                f"{data[name]!r} would be replaced by zero")
+    values = {name: validate.positive(name, data[name])
+              for name in _POSITIVE_STRESS_INPUTS}
+    values.update({name: validate.non_negative(name, data[name])
+                   for name in ('Alpha', 'Pi', 'Po')})
+    values.update({name: validate.finite(name, data[name])
+                   for name in ('T1', 'T2')})
+    values['Poissionsratio'] = validate.in_range(
+        'Poissionsratio', data['Poissionsratio'], 0, 0.5, low_inclusive=False)
+    return values
+
+
+def _restrained_minimum_wall(v, stress_hoop):
+    """Minimum wall for a hoop-stress allowance; D/t == 30 counts as 30."""
+    if not stress_hoop > 0:
+        raise ValueError(
+            f"no positive hoop stress allowance is left, got {stress_hoop!r}")
+    pressure = v['Pi'] - v['Po']
+    ratio = v['D'] / v['t']
+    if ratio >= 30 or math.isclose(ratio, 30, rel_tol=1e-9):
+        return pressure * v['D'] / (2 * stress_hoop)
+    return pressure * v['D'] / (2 * stress_hoop + pressure)
+
+
+def _restrained_longitudinal(data):
+    v = _restrained_stress_inputs(data, ('Stress_Moment', 'Stress_Axial'))
+    stress_elongation = -v['E'] * v['Alpha'] * (v['T1'] - v['T2'])
+    stress_longitudinal = v['S'] * v['F'] * v['WeldFactor'] * v['T']
+    # Moment and axial stresses are not included; only zero is accepted.
+    stress_hoop = (stress_longitudinal - stress_elongation) / v['Poissionsratio']
+    data.update({
+        "MinimumWallThickness_Longitudinal": _restrained_minimum_wall(v, stress_hoop),
+        "Stress_Elongation": stress_elongation,
+        "Stress_Logitudinal": stress_longitudinal,
+        "Stress_Hoop": stress_hoop, "Stress_Axial": 0, "Stress_Moment": 0})
+    return data
+
+
+def _restrained_equivalent(data):
+    v = _restrained_stress_inputs(
+        data, ('Stress_Moment', 'Stress_Axial', 'Stress_Torsion'))
+    stress_elongation = -v['E'] * v['Alpha'] * (v['T1'] - v['T2'])
+    stress_equivalent = v['S'] * v['F'] * v['WeldFactor'] * v['T']
+    nu = v['Poissionsratio']
+    # Moment, axial and torsional stresses are not included; only zero is accepted.
+    stress_hoop = ((-1 * math.sqrt(stress_equivalent**2 / 2) / (nu - 1))
+                   - stress_elongation) / (1 + nu)
+    data.update({
+        "MinimumWallThickness_Equivalent": _restrained_minimum_wall(v, stress_hoop),
+        "Stress_Elongation": stress_elongation,
+        "Stress_Hoop": stress_hoop, "Stress_Axial": 0, "Stress_Moment": 0,
+        "Stress_Equivalent": stress_equivalent})
+    return data
+
+
 class InternalPressureMethods():
     pass
 
@@ -550,62 +625,12 @@ class OtherMethodsTobeIncorporated():
         return data
 
     def ASMEB314LogitudinalStress(data):
-        if data['Condition'] == "Restrained":
-            Stress_Elongation = -data['E'] * data['Alpha'] * (data['T1'] -
-                                                              data['T2'])
-            Stress_Longitudinal = data['S'] * data['F'] * data[
-                'WeldFactor'] * data['T']
-            Stress_Moment = 0
-            Stress_Axial = 0
-            Stress_Hoop = (Stress_Longitudinal - Stress_Elongation -
-                           Stress_Moment -
-                           Stress_Axial) / data['Poissionsratio']
-
-            DbytRatio = data['D'] / data['t']
-            if DbytRatio >= 30:
-                ThicknessMinimum_Longitudinal = (
-                    data['Pi'] - data['Po']) * data['D'] / (2 * Stress_Hoop)
-            else:
-                ThicknessMinimum_Longitudinal = (data['Pi'] -
-                                                 data['Po']) * data['D'] / (
-                                                     2 * Stress_Hoop +
-                                                     (data['Pi'] - data['Po']))
-
-            data.update({"MinimumWallThickness_Longitudinal": ThicknessMinimum_Longitudinal, \
-            "Stress_Elongation": Stress_Elongation, "Stress_Logitudinal": Stress_Longitudinal,
-            "Stress_Hoop": Stress_Hoop, "Stress_Axial": Stress_Axial,
-            "Stress_Moment": Stress_Moment})
-
-            return data
+        """Restrained longitudinal check; see ``_restrained_stress_inputs``."""
+        return _restrained_longitudinal(data)
 
     def ASMEB314EquivalentStress(data):
-        if data['Condition'] == "Restrained":
-            Stress_Elongation = -data['E'] * data['Alpha'] * (data['T1'] -
-                                                              data['T2'])
-            Stress_Equivalent = data['S'] * data['F'] * data[
-                'WeldFactor'] * data['T']
-            Stress_Moment = 0
-            Stress_Axial = 0
-            Stress_Torsion = 0
-            Stress_Hoop = ((-1*math.sqrt(Stress_Equivalent**2/2 - Stress_Torsion)/(data['Poissionsratio']-1)) \
-                            - Stress_Elongation - Stress_Moment)/(1+data['Poissionsratio'])
-
-            DbytRatio = data['D'] / data['t']
-            if DbytRatio >= 30:
-                ThicknessMinimum_Equivalent = (
-                    data['Pi'] - data['Po']) * data['D'] / (2 * Stress_Hoop)
-            else:
-                ThicknessMinimum_Equivalent = (data['Pi'] -
-                                               data['Po']) * data['D'] / (
-                                                   2 * Stress_Hoop +
-                                                   (data['Pi'] - data['Po']))
-
-            data.update({"MinimumWallThickness_Equivalent": ThicknessMinimum_Equivalent, \
-            "Stress_Elongation": Stress_Elongation,
-            "Stress_Hoop": Stress_Hoop, "Stress_Axial": Stress_Axial,
-            "Stress_Moment": Stress_Moment, "Stress_Equivalent" : Stress_Equivalent})
-
-            return data
+        """Restrained equivalent check; see ``_restrained_stress_inputs``."""
+        return _restrained_equivalent(data)
 
     def ASMEB318InternalPressure(data):
         DesignPressure = 2 * data['S'] * data['t'] / data['D'] * data[
@@ -630,61 +655,12 @@ class OtherMethodsTobeIncorporated():
         return data
 
     def ASMEB318LogitudinalStress(data):
-        if data['Condition'] == "Restrained":
-            Stress_Elongation = -data['E'] * data['Alpha'] * (data['T1'] -
-                                                              data['T2'])
-            Stress_Longitudinal = data['S'] * data['F'] * data[
-                'WeldFactor'] * data['T']
-            Stress_Moment = 0
-            Stress_Axial = 0
-            Stress_Hoop = (Stress_Longitudinal - Stress_Elongation -
-                           Stress_Moment) / data['Poissionsratio']
-
-            DbytRatio = data['D'] / data['t']
-            if DbytRatio >= 30:
-                ThicknessMinimum_Longitudinal = (
-                    data['Pi'] - data['Po']) * data['D'] / (2 * Stress_Hoop)
-            else:
-                ThicknessMinimum_Longitudinal = (data['Pi'] -
-                                                 data['Po']) * data['D'] / (
-                                                     2 * Stress_Hoop +
-                                                     (data['Pi'] - data['Po']))
-
-            data.update({"MinimumWallThickness_Longitudinal": ThicknessMinimum_Longitudinal, \
-            "Stress_Elongation": Stress_Elongation, "Stress_Logitudinal": Stress_Longitudinal,
-            "Stress_Hoop": Stress_Hoop, "Stress_Axial": Stress_Axial,
-            "Stress_Moment": Stress_Moment})
-
-            return data
+        """Restrained longitudinal check; see ``_restrained_stress_inputs``."""
+        return _restrained_longitudinal(data)
 
     def ASMEB318EquivalentStress(data):
-        if data['Condition'] == "Restrained":
-            Stress_Elongation = -data['E'] * data['Alpha'] * (data['T1'] -
-                                                              data['T2'])
-            Stress_Equivalent = data['S'] * data['F'] * data[
-                'WeldFactor'] * data['T']
-            Stress_Moment = 0
-            Stress_Axial = 0
-            Stress_Torsion = 0
-            Stress_Hoop = ((-1*math.sqrt(Stress_Equivalent**2/2 - Stress_Torsion)/(data['Poissionsratio']-1)) \
-                            - Stress_Elongation - Stress_Moment)/(1+data['Poissionsratio'])
-
-            DbytRatio = data['D'] / data['t']
-            if DbytRatio >= 30:
-                ThicknessMinimum_Equivalent = (
-                    data['Pi'] - data['Po']) * data['D'] / (2 * Stress_Hoop)
-            else:
-                ThicknessMinimum_Equivalent = (data['Pi'] -
-                                               data['Po']) * data['D'] / (
-                                                   2 * Stress_Hoop +
-                                                   (data['Pi'] - data['Po']))
-
-            data.update({"MinimumWallThickness_Equivalent": ThicknessMinimum_Equivalent, \
-            "Stress_Elongation": Stress_Elongation,
-            "Stress_Hoop": Stress_Hoop, "Stress_Axial": Stress_Axial,
-            "Stress_Moment": Stress_Moment, "Stress_Equivalent" : Stress_Equivalent})
-
-            return data
+        """Restrained equivalent check; see ``_restrained_stress_inputs``."""
+        return _restrained_equivalent(data)
 
 
 class API_RP_2RD():
