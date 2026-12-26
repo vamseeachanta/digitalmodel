@@ -1172,3 +1172,30 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
     data_path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="P99"):
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
+
+
+# #7314: the ITTC 7.5-02-01-03 (2011) Table 3 seawater catalogue is a register row.
+def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
+    path = "data/seawater_properties/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    # Table 3: 1 to 30 degC in 1 degC steps.
+    assert row["count"] == len(records) == 30
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7314: the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth catalogue is a register row.
+def test_marine_growth_catalogue_is_registered_and_recounted(builder):
+    path = "data/marine_growth/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Two latitude bands x two elevation zones.
+    assert rows[0]["category"] == "Metocean"
+    assert rows[0]["count"] == len(records) == 4
+    assert rows[0]["status"] == "populated"
