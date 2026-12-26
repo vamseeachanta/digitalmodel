@@ -921,11 +921,31 @@ def test_report_records_revision_x_f41_note():
     assert nfq["yaw_coupled_terms"] == ["M26", "M46"]
     assert nfq["yaw_coupling_note"].startswith("yaw is the uncoupled period")
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "X"
-    assert changes[-1]["change"].startswith("Fixes F41")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["X"].startswith("Fixes F41")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F41, fixed (revision X).</b>" in text
     assert "F41, open" not in text
     assert "<td>X</td>" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision X fixes F41" in readme
+
+
+def test_report_records_revision_y_coupled_lateral_periods():
+    """Revision Y: the module solves the coupled sway-roll-yaw modes (#7105)."""
+    from tests.floating_wind.test_fowt_sway_roll_yaw_coupled_7105 import hand_lateral
+
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    hand = hand_lateral(cog=tuple(nfq["cog_m"]))
+    for name in ("sway", "roll", "yaw"):
+        assert nfq["coupled_periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
+    assert nfq["coupled_periods_s"]["yaw"] == pytest.approx(nfq["yaw_coupled_s"], rel=1e-6)
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "Y"
+    assert changes[-1]["change"].startswith("Solves the coupled sway-roll-yaw")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>Y</td>" in text
+    assert "still not solved by the module" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision Y solves the coupled sway-roll-yaw modes" in readme
