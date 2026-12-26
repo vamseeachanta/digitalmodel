@@ -4,7 +4,10 @@ Water properties are the NIST Chemistry WebBook (SRD 69) isobar at
 0.101325 MPa; every other input is synthetic.
 """
 
+import datetime
 import math
+
+import numpy as np
 
 import pytest
 
@@ -139,7 +142,6 @@ def test_warnings_and_gaps():
 
 @pytest.mark.parametrize("change, match", [
     ({"redundancy": "N+2"}, "redundancy"),
-    ({"it_load_kw": True}, "it_load_kw"),
     ({"supply_c": 13.0, "return_c": 7.0}, "return_c"),
     ({"pump_efficiency": 1.5}, "efficiency"),
     ({"candidate_bores_m": 0.2}, "candidate_bores_m"),
@@ -149,3 +151,79 @@ def test_warnings_and_gaps():
 def test_bad_inputs_are_value_error(change, match):
     with pytest.raises(ValueError, match=match):
         chilled_water_plant_screen(**dict(BASE, **change))
+
+
+# Review findings on #8049: each loop endpoint must lie on the NIST rows, and a
+# null friction basis must not fall back to a smooth pipe.
+@pytest.mark.parametrize("supply, ret", [(-10.0, 30.0), (4.0, 12.0), (8.0, 16.0)])
+def test_each_endpoint_must_be_within_the_nist_rows(supply, ret):
+    # -10 and 30 C average to 10 C, which the mean-only check let through.
+    with pytest.raises(ValueError, match="5 to 15"):
+        chilled_water_plant_screen(**dict(BASE, supply_c=supply, return_c=ret))
+
+
+@pytest.mark.parametrize("supply, ret", [(5.0, 3 * 0.1 * 50), (5 - 1e-12, 15 + 1e-12)])
+def test_endpoints_on_the_table_edges_are_accepted(supply, ret):
+    # 3 * 0.1 * 50 is 15.000000000000002 in binary; it counts as on the 15 C row.
+    r = chilled_water_plant_screen(**dict(BASE, supply_c=supply, return_c=ret))
+    assert r["flow"]["delta_t_k"] == pytest.approx(10.0, rel=1e-9)
+    assert r["water"]["temperature_c"] == pytest.approx(10.0, rel=1e-9)
+    assert water_properties(ret)["density_kg_m3"] == 999.103
+
+
+def test_just_outside_the_table_edge_is_refused():
+    with pytest.raises(ValueError, match="5 to 15"):
+        chilled_water_plant_screen(**dict(BASE, supply_c=7.0, return_c=15.001))
+
+
+@pytest.mark.parametrize("leg", ["main", "branch"])
+@pytest.mark.parametrize("key", ["friction_factor", "roughness_m"])
+def test_null_friction_basis_is_refused(leg, key):
+    spec = {"length_m": 50.0, key: None, "minor_loss_k": 1.0}
+    if leg == "branch":
+        change = {"branch": dict(spec, flow_fraction=0.5)}
+    else:
+        change = {"main": spec}
+    with pytest.raises(ValueError, match=f"{leg}.{key}"):
+        chilled_water_plant_screen(**dict(BASE, **change))
+
+
+@pytest.mark.parametrize("field, value", [
+    ("length_m", None), ("length_m", True), ("minor_loss_k", None), ("friction_factor", "0.02"),
+])
+def test_non_real_pipe_fields_are_type_error(field, value):
+    with pytest.raises(TypeError, match=f"main.{field}"):
+        chilled_water_plant_screen(**dict(BASE, main=dict(BASE["main"], **{field: value})))
+
+
+@pytest.mark.parametrize("name", ["supply_c", "return_c", "it_load_kw", "non_it_load_kw",
+                                  "chiller_capacity_kw", "pump_capacity_m3_s",
+                                  "velocity_limit_m_s", "fixed_head_m", "pump_efficiency"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, 7 + 0j, "7", np.ma.masked,
+                                 datetime.timedelta(seconds=7), datetime.datetime(2026, 1, 1)])
+def test_non_real_scalars_are_type_error(name, bad):
+    with pytest.raises(TypeError, match=name):
+        chilled_water_plant_screen(**dict(BASE, **{name: bad}))
+
+
+def test_edges_count_as_on_them():
+    # 1050.0000001 / 350 is 3 within rel 1e-9: three units, not four.
+    assert plant_count(1050.0000001, 350.0, "N")["required"] == 3
+    assert plant_count(1050.01, 350.0, "N")["required"] == 4
+    # A flow giving exactly the limit on the 0.2 m bore, built as callers do.
+    q = 2.0 * math.pi * 0.2 ** 2 / 4.0 * (1 + 1e-12)
+    assert select_bore(q, [0.15, 0.2, 0.25], 2.0)["bore_m"] == 0.2
+    # 13.1 - 7.1 is 5.999999999999999 in binary; it is on the stated 6 K edge.
+    r = chilled_water_plant_screen(**dict(BASE, supply_c=7.1, return_c=13.1, delta_t_range_k=(6.0, 9.0)))
+    assert r["warnings"] == []
+
+
+@pytest.mark.parametrize("change, error, match", [
+    ({"delta_t_range_k": (9.0, 6.0)}, ValueError, "must not exceed"),
+    ({"delta_t_range_k": (6.0, float("nan"))}, ValueError, r"delta_t_range_k\[1\]"),
+    ({"branch": {"length_m": 50.0, "friction_factor": 0.02}}, TypeError, "flow_fraction"),
+])
+def test_range_and_branch_inputs_are_refused(change, error, match):
+    with pytest.raises(error, match=match):
+        chilled_water_plant_screen(**dict(BASE, **change))
+
