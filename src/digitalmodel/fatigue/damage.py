@@ -13,6 +13,7 @@ import pandas as pd
 from pylife.materiallaws.woehlercurve import WoehlerCurve
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, positive
 
 from ._deterministic import deterministic_power
 
@@ -160,8 +161,8 @@ def validate_histogram(stress_ranges, cycles):
     try:
         for values in (stress_ranges, cycles):
             raw = np.asarray(values, dtype=object)
-            if any(isinstance(value, (bool, np.bool_, complex)) for value in raw.flat):
-                raise ValueError("histogram entries must be real numbers, not booleans or complex values")
+            if any(isinstance(value, (bool, np.bool_, complex, str, bytes)) for value in raw.flat):
+                raise ValueError("histogram entries must be real numbers")
         stress = np.asarray(stress_ranges, dtype=float)
         counts = np.asarray(cycles, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -197,17 +198,22 @@ def design_life_check(
     sn_curve : WoehlerCurve
         pyLife WoehlerCurve instance.
     target_years : float
-        Required design life in years (default 25).
+        Positive required design life in years (default 25).
     annual_cycles_factor : float
-        Multiplier on histogram cycles to get annual loading (default 1.0).
+        Positive multiplier on histogram cycles to get annual loading (default 1.0).
 
     Returns
     -------
     dict
         Keys: damage, life_factor, years_to_failure, pass_fail.
     """
+    target_years = positive("target_years", target_years)
+    annual_cycles_factor = positive("annual_cycles_factor", annual_cycles_factor)
+    # Validate before multiplication can hide booleans or wrap integer counts.
+    _, cycles = validate_histogram(stress_histogram["stress_range"], stress_histogram["cycles"])
     scaled = stress_histogram.copy()
-    scaled["cycles"] = scaled["cycles"] * annual_cycles_factor
+    with np.errstate(over="ignore"):
+        scaled["cycles"] = cycles * annual_cycles_factor
     result = miner_damage(scaled, sn_curve)
     annual_damage = result.attrs["total_damage"]
 
@@ -219,7 +225,7 @@ def design_life_check(
     life_factor = years_to_failure / target_years
 
     return {
-        "damage": annual_damage * target_years,
+        "damage": finite("damage", annual_damage * target_years),
         "life_factor": life_factor,
         "years_to_failure": years_to_failure,
         "pass_fail": "PASS" if within_limit(1.0, life_factor) else "FAIL",

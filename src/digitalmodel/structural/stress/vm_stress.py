@@ -265,10 +265,8 @@ class PipeStressAnalyzer:
             Dictionary containing radial, circumferential, and axial stresses
         """
         # NaN compared False against the negative guard and flowed out (#6291).
-        for name, value in (("internal_pressure", internal_pressure),
-                            ("external_pressure", external_pressure)):
-            if not math.isfinite(value):
-                raise ValueError(f"{name} must be finite, got {value}")
+        internal_pressure = finite("internal_pressure", internal_pressure)
+        external_pressure = finite("external_pressure", external_pressure)
         if internal_pressure < 0 or external_pressure < 0:
             raise ValueError("Pressures must be non-negative")
 
@@ -291,8 +289,8 @@ class PipeStressAnalyzer:
 
         return {
             'radial': sigma_radial,
-            'circumferential': sigma_circumferential,
-            'axial_pressure': sigma_axial_pressure
+            'circumferential': finite('circumferential', sigma_circumferential),
+            'axial_pressure': finite('axial_pressure', sigma_axial_pressure)
         }
 
     def calculate_axial_stress(self, axial_force: float) -> float:

@@ -50,6 +50,14 @@ class TestStressState:
         # in the general form (137.30).
         assert vm == pytest.approx(142.1267040, rel=1e-9)
 
+    @pytest.mark.parametrize("bad", [np.nan, True])
+    def test_invalid_stress_component(self, bad):
+        with pytest.raises((TypeError, ValueError), match="tau_xy"):
+            StressState(tau_xy=bad).von_mises()
+
+    def test_uniaxial_integer_square_does_not_wrap(self):
+        assert StressState(sigma_x=np.int64(2**32)).von_mises() == 2**32
+
     def test_principal_stresses_ordering(self):
         """Test principal stresses are ordered correctly"""
         stress = StressState(sigma_x=100.0, sigma_y=50.0, sigma_z=25.0)
@@ -162,6 +170,11 @@ class TestPlateBuckling:
         assert analyzer.johnson_ostenfeld(100.0) == 100.0
         assert analyzer.johnson_ostenfeld(300.0) == pytest.approx(249.9791667, rel=1e-9)
 
+    def test_elastic_stress_limits(self, analyzer):
+        assert analyzer.johnson_ostenfeld(177.5) == 177.5
+        with pytest.raises(ValueError, match="sigma_e"):
+            analyzer.johnson_ostenfeld(-1)
+
     def test_plate_buckling_passes(self, analyzer):
         """Test plate buckling check that passes"""
         plate = PlateGeometry(length=2000, width=1000, thickness=20)
@@ -236,6 +249,11 @@ class TestColumnBuckling:
         # chi = 1/(2.806 + sqrt(2.806**2 - 4.0)) = 0.2094611
         # The old band 0 < chi < 0.5 also passed curve a's alpha (0.2229).
         assert chi == pytest.approx(0.2094611, rel=1e-6)
+
+    def test_slenderness_limits(self, analyzer):
+        assert analyzer.reduction_factor(0.2) == pytest.approx(1.0)
+        with pytest.raises(ValueError, match="lambda_bar"):
+            analyzer.reduction_factor(-1)
 
     def test_column_buckling_passes(self, analyzer):
         """Test column buckling check that passes"""

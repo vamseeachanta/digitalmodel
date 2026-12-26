@@ -6,6 +6,7 @@ References:
 - Barlow's formula for pipe wall thickness
 """
 
+import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.stackup import (
@@ -132,6 +133,15 @@ class TestMinimumSlipRingTension:
         # T = 2100 - 768 + 0.15*6427.5
         # T = 2100 - 768 + 964.125 = 2296.125 (swapped columns: 2115.75)
         assert result == pytest.approx(2296.125, rel=1e-12)
+
+    def test_column_product_does_not_wrap(self):
+        # Unit area and zero other terms leave the fluid head alone.
+        result = minimum_slip_ring_tension(0, 0, 1, np.int64(2**62), np.int64(4), 0, 0)
+        assert result == 2**64
+
+    def test_overflowing_fluid_head(self):
+        with pytest.raises(ValueError):
+            minimum_slip_ring_tension(0, 0, 1, 1e308, 4, 0, 0)
 
     def test_slip_ring_tension_increases_with_weight(self):
         """Heavier riser requires more tension."""

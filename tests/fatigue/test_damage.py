@@ -87,7 +87,7 @@ class TestMinerDamage:
 
 
 class TestDesignLifeCheck:
-    def test_safe_design(self, simple_histogram, f_curve):
+    def test_design_fails_25_year_target(self, simple_histogram, f_curve):
         """Hand check on the DNV-RP-C203 (2011) Table 2-1 F curve in air.
 
         Table values: m1 = 3, log a1 = 11.855; m2 = 5, log a2 = 15.091; knee
@@ -109,6 +109,39 @@ class TestDesignLifeCheck:
         assert result["damage"] == pytest.approx(2.2354374, rel=1e-6)
         assert result["years_to_failure"] == pytest.approx(11.183494, rel=1e-6)
         assert result["life_factor"] == pytest.approx(0.44733974, rel=1e-6)
+
+    @pytest.mark.parametrize("name, bad", [
+        ("target_years", True), ("target_years", np.nan),
+        ("target_years", 0), ("target_years", -1),
+        ("annual_cycles_factor", False), ("annual_cycles_factor", 0),
+    ])
+    def test_invalid_exposure(self, simple_histogram, f_curve, name, bad):
+        with pytest.raises((TypeError, ValueError), match=name):
+            design_life_check(simple_histogram, f_curve, **{name: bad})
+
+    @pytest.mark.parametrize("column, bad", [("cycles", True), ("stress_range", "1")])
+    def test_invalid_bin_before_scaling(self, f_curve, column, bad):
+        hist = pd.DataFrame({"stress_range": [120], "cycles": [1000]})
+        hist[column] = bad
+        with pytest.raises(ValueError):
+            design_life_check(hist, f_curve)
+
+    def test_integer_cycle_scaling_does_not_wrap(self, f_curve):
+        hist = pd.DataFrame({"stress_range": [f_curve.SD], "cycles": [2**62]})
+        result = design_life_check(hist, f_curve, target_years=1, annual_cycles_factor=4)
+        assert result["damage"] == pytest.approx(2**64 / f_curve.ND)
+        assert result["pass_fail"] == "FAIL"
+
+    def test_damage_overflow(self, f_curve):
+        hist = pd.DataFrame({"stress_range": [f_curve.SD], "cycles": [2 * f_curve.ND]})
+        with pytest.raises(ValueError, match="damage"):
+            design_life_check(hist, f_curve, target_years=1e308)
+
+    def test_damage_limit(self, f_curve):
+        # At the knee, ND cycles consume exactly one design life.
+        hist = pd.DataFrame({"stress_range": [f_curve.SD], "cycles": [f_curve.ND / 25]})
+        assert design_life_check(hist, f_curve, target_years=25)["pass_fail"] == "PASS"
+        assert design_life_check(hist, f_curve, target_years=25.01)["pass_fail"] == "FAIL"
 
     def test_annual_factor_scales_damage(self, simple_histogram, f_curve):
         r1 = design_life_check(simple_histogram, f_curve, annual_cycles_factor=1.0)

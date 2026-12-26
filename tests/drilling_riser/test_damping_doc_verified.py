@@ -6,6 +6,8 @@ References:
 - Rayleigh damping theory for structural dynamics
 """
 
+import math
+
 import pytest
 
 from digitalmodel.drilling_riser.damping import (
@@ -62,6 +64,10 @@ class TestRayleighDampingCoefficients:
         assert alpha == pytest.approx(0.01, rel=1e-12)
         assert beta == pytest.approx(0.04 / 1.8, rel=1e-12)
 
+    def test_nonfinite_coefficients_rejected(self):
+        with pytest.raises(ValueError):
+            rayleigh_damping_coefficients(0.3, 1.5, 1e308)
+
     def test_alpha_positive(self):
         """Mass-proportional coefficient must be positive."""
         alpha, _ = rayleigh_damping_coefficients(0.3, 1.5, 0.02)
@@ -83,8 +89,8 @@ class TestRayleighDampingCoefficients:
 class TestModalDampingEquivalent:
     """Compute equivalent modal damping from Rayleigh coefficients."""
 
-    def test_modal_damping_at_target_frequency(self):
-        """At mid-frequency, damping should approximate target zeta."""
+    def test_modal_damping_between_targets(self):
+        """At the geometric mean frequency the damping ratio is minimal."""
         # For omega_1=0.5, omega_2=2.0, zeta=0.03:
         alpha, beta = rayleigh_damping_coefficients(0.5, 2.0, 0.03)
         freq_hz = 1.0 / (2 * 3.14159)  # omega=1.0 rad/s
@@ -97,6 +103,15 @@ class TestModalDampingEquivalent:
         # + 0.012*omega = 0.024 to 12 digits. The old band 0.01 to 0.06
         # also passed alpha/omega (0.036) and a dropped beta term (0.012).
         assert result == pytest.approx(0.024, rel=1e-9)
+
+    def test_modal_damping_at_target_frequency(self):
+        # At 0.3 rad/s, alpha/(2w) = 1/60 and beta*w/2 = 1/300.
+        result = modal_damping_equivalent(0.01, 0.04 / 1.8, 0.3 / (2 * math.pi))
+        assert result == pytest.approx(0.02, rel=1e-12)
+
+    def test_modal_damping_overflow(self):
+        with pytest.raises(ValueError):
+            modal_damping_equivalent(0.01, 0.02, 1e308)
 
     def test_modal_damping_increases_with_alpha(self):
         """Higher mass-proportional damping increases modal damping."""

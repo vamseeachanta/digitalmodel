@@ -91,13 +91,13 @@ def rayleigh_damping_coefficients(
         (alpha, beta) — mass-proportional coefficient alpha [1/s] and
         stiffness-proportional coefficient beta [s].
     """
-    _v.positive("omega_1", omega_1)
-    _v.positive("omega_2", omega_2)
-    _v.non_negative("zeta", zeta)
+    omega_1 = _v.positive("omega_1", omega_1)
+    omega_2 = _v.positive("omega_2", omega_2)
+    zeta = _v.non_negative("zeta", zeta)
     omega_sum = omega_1 + omega_2
     alpha = 2.0 * zeta * omega_1 * omega_2 / omega_sum
     beta = 2.0 * zeta / omega_sum
-    return alpha, beta
+    return _v.finite("alpha", alpha), _v.finite("beta", beta)
 
 
 def modal_damping_equivalent(
@@ -123,8 +123,9 @@ def modal_damping_equivalent(
     float
         Equivalent modal damping ratio [-].
     """
-    _v.non_negative("mass_proportional", mass_proportional)
-    _v.non_negative("stiffness_proportional", stiffness_proportional)
-    _v.positive("freq_hz", freq_hz)
+    mass_proportional = _v.non_negative("mass_proportional", mass_proportional)
+    stiffness_proportional = _v.non_negative("stiffness_proportional", stiffness_proportional)
+    freq_hz = _v.positive("freq_hz", freq_hz)
     omega_n = 2.0 * math.pi * freq_hz
-    return mass_proportional / (2.0 * omega_n) + stiffness_proportional * omega_n / 2.0
+    damping = mass_proportional / (2.0 * omega_n) + stiffness_proportional * omega_n / 2.0
+    return _v.finite("damping", damping)

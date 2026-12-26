@@ -67,6 +67,14 @@ class TestLinearExtrapolation:
         # passes a wrong lever arm such as (d2 + d1).
         assert result.gradient == pytest.approx(1.3333, abs=5e-5)
 
+    def test_linear_refuses_boolean(self):
+        with pytest.raises(TypeError):
+            extrapolate_hotspot_linear(True, 200, 180)
+
+    def test_linear_refuses_overflow(self):
+        with pytest.raises(ValueError):
+            extrapolate_hotspot_linear(25, 1.1e308, 180)
+
     def test_linear_result_method_string(self):
         """Result method should mention linear and DNV-RP-C203."""
         result = extrapolate_hotspot_linear(25.0, 200.0, 180.0)
@@ -138,6 +146,19 @@ class TestExtrapolateHotspot:
         # rounded coefficients 1.67 / 0.67 give 213.4 instead.
         # A tolerance of 1.5 MPa also passed a fit evaluated at x = 1 mm (212.0).
         assert result.hotspot_stress == pytest.approx(213.333, abs=5e-4)
+
+    @pytest.mark.parametrize("field, bad", [
+        ("plate_thickness", 0), ("plate_thickness", np.nan),
+        ("plate_thickness", True), ("distances", [-1, 25]),
+        ("distances", [10, 1e308]), ("distances", [10, 10]), ("distances", [25, 10]),
+        ("stresses", [np.nan, 180]), ("stresses", [True, 180]),
+        ("stresses", ["200", 180]), ("stresses", [1e308, -1e308]),
+    ])
+    def test_invalid_fit(self, field, bad):
+        data = dict(plate_thickness=25, distances=[10, 25], stresses=[200, 180])
+        data[field] = bad
+        with pytest.raises(ValueError):
+            extrapolate_hotspot(HotspotInput(**data))
 
     def test_general_quadratic_needs_three_points(self):
         """Quadratic with only 2 points should raise ValueError."""

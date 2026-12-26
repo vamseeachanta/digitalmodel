@@ -178,6 +178,14 @@ class TestPipeStressAnalyzer:
         assert stresses['circumferential'] == pytest.approx(25.454545e6, rel=1e-7)
         assert stresses['axial_pressure'] == pytest.approx(10.637720e6, rel=1e-7)
 
+    def test_pressure_rejects_boolean(self):
+        with pytest.raises(TypeError, match="internal_pressure"):
+            self.analyzer.calculate_pressure_stresses(True)
+
+    def test_pressure_refuses_hoop_overflow(self):
+        with pytest.raises(ValueError):
+            self.analyzer.calculate_pressure_stresses(1e308)
+
     def test_combined_stress_analysis(self):
         """Test combined stress analysis"""
         loading = LoadingCondition(

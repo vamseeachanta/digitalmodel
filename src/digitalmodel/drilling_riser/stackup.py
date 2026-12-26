@@ -156,19 +156,19 @@ def minimum_slip_ring_tension(
     float
         Minimum required slip ring tension [kN].
     """
-    for _name, _value in (
-        ("submerged_weight_kn", submerged_weight_kn), ("buoyancy_uplift_kn", buoyancy_uplift_kn),
-        ("internal_area_m2", internal_area_m2), ("mud_column_m", mud_column_m),
-        ("seawater_column_m", seawater_column_m), ("mud_density_kn_m3", mud_density_kn_m3),
-        ("seawater_density_kn_m3", seawater_density_kn_m3),
-    ):
-        _v.non_negative(_name, _value)
-    _v.positive("f_wt", f_wt)
-    _v.non_negative("f_bt", f_bt)  # 0: complete loss of buoyancy
+    submerged_weight_kn = _v.non_negative("submerged_weight_kn", submerged_weight_kn)
+    buoyancy_uplift_kn = _v.non_negative("buoyancy_uplift_kn", buoyancy_uplift_kn)
+    internal_area_m2 = _v.non_negative("internal_area_m2", internal_area_m2)
+    mud_density_kn_m3 = _v.non_negative("mud_density_kn_m3", mud_density_kn_m3)
+    mud_column_m = _v.non_negative("mud_column_m", mud_column_m)
+    seawater_density_kn_m3 = _v.non_negative("seawater_density_kn_m3", seawater_density_kn_m3)
+    seawater_column_m = _v.non_negative("seawater_column_m", seawater_column_m)
+    f_wt = _v.positive("f_wt", f_wt)
+    f_bt = _v.non_negative("f_bt", f_bt)  # 0: complete loss of buoyancy
     weight_term = submerged_weight_kn * f_wt
     buoyancy_term = buoyancy_uplift_kn * f_bt
     pressure_term = internal_area_m2 * (
         mud_density_kn_m3 * mud_column_m
         - seawater_density_kn_m3 * seawater_column_m
     )
-    return weight_term - buoyancy_term + pressure_term
+    return _v.finite("slip_ring_tension", weight_term - buoyancy_term + pressure_term)
