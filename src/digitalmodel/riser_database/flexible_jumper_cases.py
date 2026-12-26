@@ -27,8 +27,12 @@ Limits:
   at the can connection's initial global position, so can motion and the
   can's static equilibrium are not modelled. ``extract_tower`` reads the
   can's spar-buoy data and the anchored tower lines below it, with two
-  hand checks (``can_net_buoyancy_n``, ``tower_lines_submerged_weight_n``);
-  the bridge does not yet write them. The mesh target (2 m) and the
+  hand checks (``can_net_buoyancy_n``, ``tower_lines_submerged_weight_n``).
+  ``to_modular_spec(case, tower=...)`` writes the can instead as a free
+  lumped buoy (``lumped_can_equivalent``, a stated equivalence: loads at one
+  point, drag moments and rotational added inertia of the stack written as
+  zero) with the tower lines below it; the spec holds one jumper, so the
+  other jumpers' loads on the can are absent. The mesh target (2 m) and the
   simulation stages are modelling choices, not source values.
 - Normal drag is the first (subcritical) value of the example's Reynolds
   number drag table; the Reynolds dependence is dropped.
@@ -216,6 +220,9 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
             "added_mass_coefficient": _axis_pair(cyl["AddedMassForceCoefficient"]),
         })
     types = _include(source_dir, "05_line_types.yml")["LineTypes"]
+    var = _include(source_dir, "02_var_data.yml").get("VariableData", {})
+    tables = {item["Name"]: item["IndependentValue, DependentValue"]
+              for item in var.get("Dragcoefficient", [])}
     lines = []
     for line in _include(source_dir, "07_lines.yml")["Lines"]:
         end_a, end_b = line[_CONNECTION]
@@ -227,6 +234,9 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
             raise ValueError("tower line types must be homogeneous pipes")
         if float(lt["ID"]) >= float(lt["OD"]):
             raise ValueError("tower line inner diameter must be below outer")
+        stiff = next(v for k, v in line.items() if k.startswith(_STIFFNESS))
+        fixity_a, fixity_b = (_end_fixity(pair[0]) for pair in stiff)
+        cdn = lt["Cdn"]
         lines.append({
             "name": line["Name"],
             "line_type": lt["Name"],
@@ -236,8 +246,20 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
                      "youngs_modulus_pa": float(lt["E"]) * 1000.0},
             "length_m": float(section[1]),
             "contents_density_kg_m3": float(line["ContentsDensity"]) * 1000.0,
+            "contents_pressure_pa": float(line["ContentsPressure"]) * 1000.0,
             "position_on_can_m": [float(v) for v in end_a[1:4]],
             "anchor_position_m": [float(v) for v in end_b[1:4]],
+            "target_segment_length_m": float(section[2]),
+            "poisson_ratio": float(lt["PoissonRatio"]),
+            "normal_drag_coefficient": (float(tables[cdn][0][1]) if isinstance(cdn, str)
+                                        else float(cdn)),
+            "axial_drag_coefficient": float(lt["Cdz"]),
+            "normal_added_mass_coefficient": float(lt["Can"]),
+            "seabed_lateral_friction": float(lt["SeabedLateralFrictionCoefficient"]),
+            "end_a": {"azimuth_deg": float(end_a[4]), "declination_deg": float(end_a[5]),
+                      "fixity": fixity_a},
+            "end_b": {"azimuth_deg": float(end_b[4]), "declination_deg": float(end_b[5]),
+                      "fixity": fixity_b},
         })
     if not lines:
         raise ValueError("no anchored line hangs from the tower can")
@@ -296,6 +318,100 @@ def tower_lines_submerged_weight_n(tower: dict[str, Any], *,
         total += ((mass - rho_w * area_o + line["contents_density_kg_m3"] * area_i)
                   * STANDARD_GRAVITY * line["length_m"])
     return total
+
+
+def lumped_can_equivalent(tower: dict[str, Any]) -> dict[str, Any]:
+    """The spar-buoy can as one lumped buoy, in SI units and buoy axes.
+
+    A stated equivalence, not a source value:
+
+    - mass, moments of inertia and centre of mass are the can's own;
+    - volume is the sum of the solid cylinder volumes ``pi / 4 * D^2 * L``
+      and height is the stack length;
+    - the cylinders stack upwards from the stack base along buoy z, so the
+      centre of volume is the volume-weighted mean of the cylinder centres
+      (in A03 the tower lines hang from the base at z = -20 m and the jumpers
+      connect at z = +20.5 m, at the top of the 40 m stack);
+    - drag area per axis is the sum of the cylinder drag areas (normal for x
+      and y, axial for z) and the drag coefficient keeps ``sum(Cd * A)``;
+    - the added mass coefficient per axis is the volume-weighted mean, which
+      keeps ``sum(Ca * rho * V)``. It reproduces the spar buoy's added mass
+      only where the spar buoy refers each coefficient to the cylinder's
+      displaced volume; for the axial direction this reference is not
+      established here.
+
+    Lost in the equivalence: the hydrodynamic loads act at one point instead
+    of along the stack, so the drag moments and the rotational added inertia
+    of the distributed cylinders are not represented. ``to_modular_spec``
+    writes them as zero.
+    """
+    can = tower["can"]
+    cylinders = can["cylinders"]
+    if not cylinders:
+        raise ValueError("the can has no cylinders")
+    base_z = can["stack_base_centre_m"][2]
+    volumes, centres = [], []
+    for cyl in cylinders:
+        volumes.append(math.pi / 4 * cyl["outer_diameter_m"] ** 2 * cyl["length_m"])
+        centres.append(base_z + cyl["length_m"] / 2)
+        base_z += cyl["length_m"]
+    volume = sum(volumes)
+
+    def area(axis: str) -> float:
+        return sum(c["drag_area_m2"][axis] for c in cylinders)
+
+    def cd(axis: str) -> float:
+        total = area(axis)
+        if total == 0:
+            return 0.0
+        return sum(c["drag_coefficient"][axis] * c["drag_area_m2"][axis]
+                   for c in cylinders) / total
+
+    def ca(axis: str) -> float:
+        return sum(c["added_mass_coefficient"][axis] * v
+                   for c, v in zip(cylinders, volumes)) / volume
+
+    x0, y0 = can["stack_base_centre_m"][:2]
+    return {
+        "name": can["name"],
+        "initial_position_m": list(can["initial_position_m"]),
+        "mass_kg": can["mass_kg"],
+        "moments_of_inertia_kg_m2": list(can["moments_of_inertia_kg_m2"]),
+        "centre_of_mass_m": list(can["centre_of_mass_m"]),
+        "volume_m3": volume,
+        "height_m": sum(c["length_m"] for c in cylinders),
+        "centre_of_volume_m": [x0, y0, sum(v * z for v, z in zip(volumes, centres)) / volume],
+        "drag_area_m2": [area("normal"), area("normal"), area("axial")],
+        "drag_coefficient": [cd("normal"), cd("normal"), cd("axial")],
+        "added_mass_coefficient": [ca("normal"), ca("normal"), ca("axial")],
+        "basis": "stated lumped equivalent of the spar-buoy stack",
+    }
+
+
+def _tower_line_type(name: str, line: dict[str, Any]) -> dict[str, Any]:
+    """Homogeneous pipe as a modular line type (te, kN): ``EA = E * A``,
+    ``EI = E * I``, ``GJ = E / (2 * (1 + nu)) * 2 * I``."""
+    pipe = line["pipe"]
+    od, id_ = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
+    area = math.pi / 4 * (od ** 2 - id_ ** 2)
+    inertia = math.pi / 64 * (od ** 4 - id_ ** 4)
+    e_kpa = pipe["youngs_modulus_pa"] / 1000.0
+    nu = line["poisson_ratio"]
+    return {
+        "name": name,
+        "description": line["line_type"],
+        "outer_diameter": od,
+        "inner_diameter": id_,
+        "mass_per_length": pipe["material_density_kg_m3"] / 1000.0 * area,
+        "bending_stiffness": e_kpa * inertia,
+        "axial_stiffness": e_kpa * area,
+        "torsional_stiffness": e_kpa / (2 * (1 + nu)) * 2 * inertia,
+        "poisson_ratio": nu,
+        "drag_coefficient": line["normal_drag_coefficient"],
+        "axial_drag_coefficient": line["axial_drag_coefficient"],
+        "added_mass_coefficient": line["normal_added_mass_coefficient"],
+        "seabed_lateral_friction": line["seabed_lateral_friction"],
+    }
 
 
 def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
@@ -501,15 +617,24 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     return cases
 
 
-def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
+def to_modular_spec(case: dict[str, Any], *,
+                    tower: dict[str, Any] | None = None) -> dict[str, Any]:
     """Write a neutral jumper case as a ``ProjectInputSpec`` dictionary (m, te, kN).
 
-    End A is on the host vessel. The tower can is held fixed: End B is a
-    ``fixed`` end at the can connection's global position from
+    End A is on the host vessel. Without ``tower`` the can is held fixed:
+    End B is a ``fixed`` end at the can connection's global position from
     ``end_positions_m`` (can initial position, level start), with the row's
     azimuth, declination and end fixity. Can motion and the can's static
-    equilibrium are therefore not modelled. The power-law current is written
-    as OrcaFlex ``Power law`` data, unchanged.
+    equilibrium are therefore not modelled.
+
+    With ``tower`` (from ``extract_tower`` for the row's can) the can is a
+    free lumped buoy from ``lumped_can_equivalent``, End B is on that buoy at
+    the row's connection, and the anchored tower lines hang from it as
+    homogeneous-pipe lines. The case holds one jumper: the loads of the
+    example's other jumpers on the can are absent.
+
+    The power-law current is written as OrcaFlex ``Power law`` data,
+    unchanged.
     """
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
@@ -541,10 +666,67 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     end_a, end_b = geometry["end_a"], geometry["end_b"]
     _, b_global = end_positions_m(geometry)
     stiffness = {"pinned": 0.0, "fixed": math.inf}
+    jumper_end_b: dict[str, Any] = {"type": "fixed", "position": b_global}
+    description = "held fixed at its initial position"
+    buoys: list[dict[str, Any]] = []
+    tower_lines: list[dict[str, Any]] = []
+    if tower is not None:
+        can = tower["can"]
+        if (can["name"] != end_b["buoy_name"]
+                or can["initial_position_m"] != end_b["buoy_initial_position_m"]):
+            raise ValueError(f"tower can {can['name']!r} is not the case's End B buoy "
+                             f"{end_b['buoy_name']!r}")
+        lumped = lumped_can_equivalent(tower)
+        buoys.append({
+            "name": can["name"], "connection": "Free",
+            "position": lumped["initial_position_m"],
+            "mass": lumped["mass_kg"] / 1000.0,
+            "moments_of_inertia": [v / 1000.0 for v in lumped["moments_of_inertia_kg_m2"]],
+            "centre_of_mass": lumped["centre_of_mass_m"],
+            "volume": lumped["volume_m3"], "height": lumped["height_m"],
+            "centre_of_volume": lumped["centre_of_volume_m"],
+            "drag_area": lumped["drag_area_m2"],
+            "drag_coefficient": lumped["drag_coefficient"],
+            "added_mass_coefficient": lumped["added_mass_coefficient"],
+            "drag_area_moment": [0.0, 0.0, 0.0], "drag_moment_coefficient": [0.0, 0.0, 0.0],
+            "hydrodynamic_inertia": [0.0, 0.0, 0.0],
+            "added_inertia_coefficient": [0.0, 0.0, 0.0],
+        })
+        jumper_end_b = {"type": "buoy", "name": can["name"],
+                        "position": list(end_b["position_on_buoy_m"])}
+        description = "as a free lumped buoy on the anchored tower"
+        tower_names: dict[str, str] = {}
+        for line in tower["lines"]:
+            if line["line_type"] not in tower_names:
+                tower_names[line["line_type"]] = f"tt{len(tower_names) + 1}"
+                line_types.append(_tower_line_type(tower_names[line["line_type"]], line))
+            tower_lines.append({
+                "name": line["name"],
+                "configuration": "free_hanging",
+                "end_a": {"type": "buoy", "name": can["name"],
+                          "position": list(line["position_on_can_m"]),
+                          "azimuth": line["end_a"]["azimuth_deg"],
+                          "declination": line["end_a"]["declination_deg"],
+                          "bending_stiffness": stiffness[line["end_a"]["fixity"]]},
+                "end_b": {"type": "anchor", "position": list(line["anchor_position_m"]),
+                          "azimuth": line["end_b"]["azimuth_deg"],
+                          "declination": line["end_b"]["declination_deg"],
+                          "bending_stiffness": stiffness[line["end_b"]["fixity"]]},
+                "sections": [{"line_type": tower_names[line["line_type"]],
+                              "length": line["length_m"],
+                              "segment_length": line["target_segment_length_m"]}],
+                "contents": {"density": line["contents_density_kg_m3"] / 1000.0,
+                             "pressure": line["contents_pressure_pa"] / 1000.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            })
+    jumper_end_b.update({"azimuth": end_b["azimuth_deg"],
+                         "declination": end_b["declination_deg"],
+                         "bending_stiffness": stiffness[end_b["fixity"]]})
     return {
         "metadata": {"name": case["case_id"],
                      "description": f"Flexible {geometry['service']} jumper to a tower can "
-                                    "held fixed at its initial position",
+                                    f"{description}",
                      "structure": "riser", "operation": "in-place",
                      "project": "Flexible jumper database (#7302)", "version": "1.0"},
         "environment": {
@@ -569,6 +751,7 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                        "position": list(end_a["host_position_m"]),
                        "orientation": [0, 0, end_a["host_heading_deg"]]},
             "line_types": line_types,
+            "buoys": buoys,
             "lines": [{
                 "name": "Flexible jumper",
                 "configuration": "free_hanging",
@@ -577,10 +760,7 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                           "azimuth": end_a["azimuth_deg"],
                           "declination": end_a["declination_deg"],
                           "bending_stiffness": stiffness[end_a["fixity"]]},
-                "end_b": {"type": "fixed", "position": b_global,
-                          "azimuth": end_b["azimuth_deg"],
-                          "declination": end_b["declination_deg"],
-                          "bending_stiffness": stiffness[end_b["fixity"]]},
+                "end_b": jumper_end_b,
                 "sections": [{"line_type": names[s["line_type"]], "length": s["length_m"],
                               "segment_length": min(2.0, s["length_m"])}
                              for s in geometry["sections"]],
@@ -588,7 +768,7 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                              "pressure": materials["contents"]["pressure_pa"] / 1000.0},
                 "statics_method": "Catenary",
                 "statics_step2": "Full statics",
-            }],
+            }, *tower_lines],
         },
         "simulation": {"time_step": 0.1, "stages": [10, 60]},
     }

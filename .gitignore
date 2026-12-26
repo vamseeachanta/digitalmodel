@@ -488,6 +488,14 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic rao_tabulation module report deliverables (#8003).
+!/docs/reports/modules/rao_tabulation/
+/docs/reports/modules/rao_tabulation/*
+!/docs/reports/modules/rao_tabulation/index.html
+!/docs/reports/modules/rao_tabulation/changes.json
+!/docs/reports/modules/rao_tabulation/results.json
+!/docs/reports/modules/rao_tabulation/manifest.json
+!/docs/reports/modules/rao_tabulation/README.md
 # Retain the deterministic flange_analysis module report deliverables (#7990).
 !/docs/reports/modules/flange_analysis/
 /docs/reports/modules/flange_analysis/*
@@ -1156,6 +1164,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_rao_tabulation_module_report.py
 !/scripts/reports/build_flange_analysis_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
 !/scripts/reports/build_current_loads_module_report.py
