@@ -13,5 +13,10 @@
     "change": "#6740: the combined check takes optional buckling_curve_y and buckling_curve_z. With both, χ = min(χ_y, χ_z) from the EN 1993-1-1 6.3.1.2 curves and the result carries COMBINED_CURVE_REFERENCE (chi per clause 6.3.1.2, linear sum, not the clause 6.3.3 interaction). Without them the Euler-ratio screen and its values are unchanged. F4 is partly closed: the linear sum and the 6.3.3 factors stay open.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "#6740: with both curves and interaction=\"annex_b\", the combined check applies EN 1993-1-1 6.3.3 Eqs. 6.61 and 6.62 with Annex B Table B.1 factors (class 1 and 2, chi_LT = 1; caller gives section, C_my, C_mz and gamma_m0), takes the larger of those and the 6.2.1(7) cross-section sum N/N_pl,Rd + |M_y|/M_pl,y,Rd + |M_z|/M_pl,z,Rd, and carries COMBINED_INTERACTION_REFERENCE. The default and curve-only routes and their values are unchanged, and the annex_b options are refused on them. F4 is closed on the annex_b route for members not susceptible to torsional deformation; chi_LT stays open.",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]
