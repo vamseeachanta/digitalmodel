@@ -36,6 +36,9 @@ With the corresponding surge and lateral areas, the method returns
 `Fx = q * surge_area * Cx` and `Fy = q * lateral_area * Cy` in N and
 `Mz = q * lateral_area * LOA * Cm` in N·m. Wind and current use their own
 headings and speeds. Their three signed components are summed independently.
+`calculate_total_forces` reports the wind-direction lookup in `coefficients`
+and the current-direction lookup, the one its current loads use, in
+`current_coefficients`.
 Regular coefficient surfaces use bilinear interpolation; a single populated
 axis uses piecewise linear interpolation. Unit conversion at the boundary can
 use the existing `digitalmodel.units.Q_` registry; calculations remain in SI.
@@ -50,6 +53,9 @@ Input gaps and limits:
   and choice of reference areas and length require caller evidence.
 - The existing database folds headings to 0–180 degrees without reversing
   lateral force or yaw sign. Resolve the physical quadrant convention upstream.
+- A heading that is not a finite number, or a displacement that is not a
+  positive finite number, raises `ValueError` naming the input; booleans and
+  text are refused.
 - Out-of-range queries warn and clamp (no extrapolation).
 - The database checks required columns but does not comprehensively reject
   nonfinite coefficient data or conflicting rows. Geometry and environmental
