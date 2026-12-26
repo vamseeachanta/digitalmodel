@@ -11,6 +11,25 @@ minimum now governs the failed screen). Revision C adds the outflow traverse
 worked by hand, with fixes F10 (zero rate) and F11 (no intersection).
 Revision D adds the method selector (`method_selector.py`) checked against its
 decision rule, with fix F14 (a non-text VLP regime is refused as unknown).
+Revision E adds the PI diagnostics (`pi_diagnostics.py`) worked by hand, with
+fix F15 (the triage refuses a NaN choke, a water cut outside 0 to 1 and a
+negative GOR). Revision F adds the test quality scorer
+(`test_quality_scorer.py`) worked by hand, with fixes F16 (a 0 psi static
+pressure raised ZeroDivisionError) and F17 (invalid records are refused instead
+of scored). Revision G adds the nonlinearity flags (`nonlinearity_flags.py`)
+checked against their rules, with fix F19 (invalid records are refused instead
+of reported clean). Revision H adds the model-to-test rate check
+(`gigo_detector.py`) worked by hand, with fixes F22 (invalid records are
+refused), F23 (a test GOR of 0 is no longer read as 500 scf/bbl) and F24 (a
+non-finite model rate is refused instead of reported unflagged). Revision I
+adds the reconciliation workflow (`reconciliation_workflow.py`) checked against
+its stage rules, with fix F27 (the choke and gas-lift nonlinearity flags get a
+recommendation instead of the closing "proceed" line). Revision J adds the
+marginal well economics (`marginal_well_economics.py`) worked by hand and the
+engine route (`workflow.py`) against the revision C nodal point, with fixes F29
+(non-finite prices and discount rates are refused instead of giving NaN NPVs and
+a decision), F30 (invalid workover inputs are refused), F31 (the horizon must be
+an integer) and F33 (the rationale counts the positive months correctly).
 
 Rebuild from the repository root:
 

@@ -74,18 +74,28 @@ def _non_negative(name: str, value: float) -> float:
     return value
 
 
+def _finite(name: str, value: float) -> float:
+    """Refuse a NaN or infinite input or result (F14)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return value
+
+
 def ppg_from_lb_ft3(density_lb_ft3: float) -> float:
     """Density in lb/US gal from lb/ft^3: ``rho * 231 / 1728``."""
+    _non_negative("density_lb_ft3", density_lb_ft3)
     return density_lb_ft3 * IN3_PER_GAL / 1728.0
 
 
 def gradient_from_lb_ft3(density_lb_ft3: float) -> float:
     """Hydrostatic gradient [psi/ft] of a fluid of ``density_lb_ft3``: ``rho / 144``."""
+    _non_negative("density_lb_ft3", density_lb_ft3)
     return density_lb_ft3 / 144.0
 
 
 def gradient_from_ppg(density_ppg: float) -> float:
     """Hydrostatic gradient [psi/ft] of a fluid of ``density_ppg``: ``rho * 1728 / 231 / 144``."""
+    _non_negative("density_ppg", density_ppg)
     return density_ppg * 1728.0 / IN3_PER_GAL / 144.0
 
 
@@ -116,7 +126,7 @@ def steel_weight_per_foot(area_in2: float, density_lb_ft3: float = STEEL_DENSITY
     """Weight per foot [lb/ft] of a section of ``area_in2`` [in^2]: ``A * 12 / 1728 * rho``."""
     _non_negative("area_in2", area_in2)
     _non_negative("density_lb_ft3", density_lb_ft3)
-    return area_in2 * 12.0 / 12.0**3 * density_lb_ft3
+    return _finite("steel weight per foot", area_in2 * 12.0 / 12.0**3 * density_lb_ft3)
 
 
 def fluid_column_weight(outer_diameter_in: float, inner_diameter_in: float, length_ft: float,
@@ -177,21 +187,36 @@ def buoyancy_module_weight(module_od_in: float, pipe_od_in: float, length_ft: fl
 
 
 def top_tension(wet_weight: float, tension_factor: float) -> float:
-    """Required top tension as a factor on the wet string weight."""
-    return wet_weight * tension_factor
+    """Required top tension as a factor on the wet string weight.
+
+    Refuses a non-finite weight, a non-finite or negative factor and a product
+    beyond the float range (F14). A negative wet weight (net uplift) is kept.
+    """
+    _finite("wet_weight", wet_weight)
+    _non_negative("tension_factor", tension_factor)
+    return _finite("top tension", wet_weight * tension_factor)
 
 
 def buoyancy_compensation(uplift: float, gross_weight: float) -> float:
     """Fraction of the gross string weight carried by buoyancy, ``-U / W``."""
+    _finite("uplift", uplift)
+    _finite("gross_weight", gross_weight)
     if gross_weight == 0.0:
         raise ValueError("gross weight must be non-zero")
-    return -uplift / gross_weight
+    return _finite("buoyancy compensation", -uplift / gross_weight)
 
 
 def shut_in_surface_pressure(reservoir_pressure: float, true_vertical_depth: float,
                              gradient: float) -> float:
-    """Shut-in surface pressure ``p_res - G TVD`` [psi with ft and psi/ft]."""
-    return reservoir_pressure - true_vertical_depth * gradient
+    """Shut-in surface pressure ``p_res - G TVD`` [psi with ft and psi/ft].
+
+    Depth and gradient must be finite and non-negative (F14). A negative
+    result (the static column exceeds the reservoir pressure) is returned.
+    """
+    _finite("reservoir_pressure", reservoir_pressure)
+    _non_negative("true_vertical_depth", true_vertical_depth)
+    _non_negative("gradient", gradient)
+    return _finite("shut-in surface pressure", reservoir_pressure - true_vertical_depth * gradient)
 
 
 def hydrostatic_head_pressure(depth: float, gradient: float, factor: float = 1.0) -> float:
@@ -199,5 +224,8 @@ def hydrostatic_head_pressure(depth: float, gradient: float, factor: float = 1.0
 
     The gradient has no default: pass :data:`SEAWATER_GRADIENT_PSI_FT`,
     :data:`FRESHWATER_GRADIENT_PSI_FT` or :func:`gradient_from_ppg` of the fluid.
+    Depth, gradient and factor must be finite and non-negative (F14).
     """
-    return depth * gradient * factor
+    for name, value in (("depth", depth), ("gradient", gradient), ("factor", factor)):
+        _non_negative(name, value)
+    return _finite("hydrostatic head", depth * gradient * factor)

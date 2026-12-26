@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="616f15e74cd93d64a5ea4675c535298d84a0cb55",
+    reviewed_revision="16d3b96080b23eeb3d199d87824bae4bdbe4b17d",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -41,7 +41,22 @@ SPEC = kit.ReportSpec(
               "equivalent range clamps a life rounded one ulp past the cap also when "
               "the curve has a fatigue limit. Section 8 no longer says a fatigue "
               "limit removes the cap. Reviewed source revision moved to the fix "
-              "commit 616f15e. No other result changed."}],
+              "commit 616f15e. No other result changed."},
+             {"revision": "D", "date": "2026-12-25", "change":
+              "Reviewed source revision moved to d967a4c (#6855), the merge commit on "
+              "main; revision C named 616f15e, a branch commit the squash merge left "
+              "out of main (#7529). Both commits hold the same bound source bytes. "
+              "No result changed."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 8accf24 (#5433 D6): "
+              "SNDataFitting.fit_power_law no longer sets a fatigue limit from the "
+              "10th-percentile test stress and refuses bad entries; the inventory "
+              "line numbers after it move by 11. No result changed."},
+             {"revision": "F", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 16d3b96 (#5433 D6). "
+              "SNDataFitting.fit_power_law rejects ambiguous columns, flat or rising "
+              "fits and unrepresentable lives. Later inventory entries move another "
+              "17 lines. No report result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

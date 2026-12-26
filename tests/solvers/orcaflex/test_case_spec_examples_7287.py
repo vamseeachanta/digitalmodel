@@ -44,7 +44,7 @@ def test_chain_values_match_the_cited_moorpy_coefficients():
 
 def test_every_example_loads_and_names_its_sources():
     examples = load_case_spec_examples()
-    assert list(examples) == ["moordyn_chain76_single_line"]
+    assert list(examples) == ["moordyn_chain76_single_line", "orcaflex_scr_a05_semisub_bare_pipe"]
     ex = examples["moordyn_chain76_single_line"]
     src = ex.value_sources["structure.lines.0.segments.0.mass_per_length_kg_m"]
     assert src["source_id"] == "M01"

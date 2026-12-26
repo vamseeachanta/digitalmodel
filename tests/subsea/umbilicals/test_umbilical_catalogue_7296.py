@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DIRECTORY = ROOT / "data/umbilicals"
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
 TE, KN = 1000.0, 1000.0
+LINK_CONNECTION = "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
 # row id -> (model folder, line type name)
 LINE_TYPES = {
     "a03-umbilical": ("A03/A03 Jumper to high tower", "Umbilicals"),
@@ -33,6 +34,9 @@ LINE_TYPES = {
     "c03-umbilical-buoyancy": ("C03/C03 Turret moored FPSO", "Umb+Buoys"),
     "a02-umbilical": ("A02/A02 Steep S", "Umb"),
 }
+# model folder -> folder whose line type rows it uses (field-by-field equal,
+# see test_a02_pliant_s_umbilical_pair)
+SHARED_LINE_TYPES = {"A02/A02 Pliant S": "A02/A02 Steep S"}
 # configuration id -> (model folder, line name)
 CONFIGURATIONS = {
     "a03-control-n": ("A03/A03 Jumper to high tower", "Control N"),
@@ -40,6 +44,8 @@ CONFIGURATIONS = {
     "c03-umb-1": ("C03/C03 Turret moored FPSO", "Umb 1"),
     "a02-umb-upper": ("A02/A02 Steep S", "Umb upper"),
     "a02-umb-lower": ("A02/A02 Steep S", "Umb lower"),
+    "a02-pliant-s-umb-upper": ("A02/A02 Pliant S", "Umb upper"),
+    "a02-pliant-s-umb-lower": ("A02/A02 Pliant S", "Umb lower"),
 }
 
 
@@ -85,14 +91,42 @@ def _expected_configuration(config_id):
     depth = env.get("WaterDepth", env.get("SeabedOriginDepth"))
     line = _named(_model(folder, "07_lines.yml")["Lines"], name)
     connection = next(v for k, v in line.items() if k.startswith("Connection,"))
-    by_name = {LINE_TYPES[r][1]: r for r in LINE_TYPES if LINE_TYPES[r][0] == folder}
-    return {
+    types_folder = SHARED_LINE_TYPES.get(folder, folder)
+    by_name = {LINE_TYPES[r][1]: r for r in LINE_TYPES if LINE_TYPES[r][0] == types_folder}
+    expected = {
         "water_depth_m": depth,
         "seawater_density_kg_m3": env["Density"] * TE,
         "end_a": connection[0][0],
         "end_b": connection[1][0],
         "sections": [{"line_type_id": by_name[s[0]], "length_m": s[1]}
                      for s in line["LineType, Length, TargetSegmentLength"]],
+    }
+    tether = _expected_tether(folder, name)
+    if tether is not None:
+        expected["tether"] = tether
+    return expected
+
+
+def _expected_tether(folder, name):
+    """The seabed tether link on the line in the example's 11_links.yml, or None."""
+    path = ROOT / "docs/domains/orcaflex/examples/modular" / folder / "includes/11_links.yml"
+    if not path.exists():
+        return None
+    links = [link for link in yaml.safe_load(path.read_text(encoding="utf-8"))["Links"]
+             if any(c[0] == name for c in link[LINK_CONNECTION])]
+    if not links:
+        return None
+    (link,) = links
+    ends = {c[0]: c for c in link[LINK_CONNECTION]}
+    anchor, on_line = ends["Anchored"], ends[name]
+    return {
+        "link": link["Name"],
+        "link_type": link["LinkType"].lower(),
+        "anchor_position_m": anchor[1:4],
+        "line_arclength_m": on_line[3],
+        "arclength_from": on_line[4],
+        "unstretched_length_m": link["UnstretchedLength"],
+        "axial_stiffness_n": float(link["Stiffness"]) * KN,
     }
 
 
@@ -130,6 +164,29 @@ def test_configurations_match_their_source_models(catalogue):
     assert set(configs) == set(CONFIGURATIONS)
     for config_id, config in configs.items():
         _assert_close(config, _expected_configuration(config_id), config_id)
+
+
+def test_only_tethered_lines_carry_a_tether(catalogue):
+    configs = catalogue["configurations"]
+    tethered = {cid for cid, row in configs.items() if "tether" in row}
+    expected = {cid for cid, (folder, name) in CONFIGURATIONS.items()
+                if _expected_tether(folder, name) is not None}
+    assert tethered == expected == {"a02-pliant-s-umb-lower"}
+
+
+def test_a02_pliant_s_umb_tether(catalogue):
+    # A02 Pliant S 11_links.yml "Umb tether": on "Umb lower" at z = 55.4166666666668 m
+    # from End B, anchored at (141.3592373, 18.75400319, 4) m; 2.2 m, 545e3 kN.
+    tether = catalogue["configurations"]["a02-pliant-s-umb-lower"]["tether"]
+    assert tether == {
+        "link": "Umb tether", "link_type": "tether",
+        "anchor_position_m": [141.3592373, 18.75400319, 4.0],
+        "line_arclength_m": 55.4166666666668, "arclength_from": "End B",
+        "unstretched_length_m": 2.2, "axial_stiffness_n": 545e6,
+    }
+    spec = uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)
+    assert spec["structure"]["tether"] == tether
+    assert "tether" not in uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"]
 
 
 def test_spot_values(catalogue):
@@ -186,6 +243,32 @@ def test_a02_steep_s_umbilical_pair(catalogue):
     # Submerged mass: 116.1288 - 1025 pi/4 0.254^2 = 64.191 kg/m.
     props = uc.line_type(umb, 1025.0)
     assert props["submerged_mass_kg_per_m"] == pytest.approx(64.191, abs=1e-3)
+
+
+def test_a02_pliant_s_umbilical_pair(catalogue):
+    # A02 Pliant S 05_line_types.yml "Umb" equals the A02 Steep S "Umb" field by field,
+    # so both pairs use the one line type row a02-umbilical.
+    steep = _named(_model("A02/A02 Steep S", "05_line_types.yml")["LineTypes"], "Umb")
+    pliant = _named(_model("A02/A02 Pliant S", "05_line_types.yml")["LineTypes"], "Umb")
+    assert steep == pliant
+    # 07_lines.yml: "Umb upper" FPSO to 6D buoy Arch, 5 + 118 + 12 m;
+    # "Umb lower" Arch to the anchor, 9 + 95 m; 100 m of water.
+    upper = catalogue["configurations"]["a02-pliant-s-umb-upper"]
+    lower = catalogue["configurations"]["a02-pliant-s-umb-lower"]
+    assert (upper["configuration"], upper["end_a"], upper["end_b"]) == (
+        "pliant_s_upper", "FPSO", "Arch")
+    assert (lower["configuration"], lower["end_a"], lower["end_b"]) == (
+        "pliant_s_lower", "Arch", "Anchored")
+    assert {s["line_type_id"] for s in upper["sections"] + lower["sections"]} == {"a02-umbilical"}
+    assert [s["length_m"] for s in upper["sections"]] == [5, 118, 12]
+    assert [s["length_m"] for s in lower["sections"]] == [9, 95]
+    assert upper["water_depth_m"] == lower["water_depth_m"] == 100
+    # 03_environment.yml Density 1.025 te/m^3 = 1025 kg/m^3.
+    assert upper["seawater_density_kg_m3"] == lower["seawater_density_kg_m3"] == 1025.0
+    assert uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"][
+        "total_length_m"] == 135
+    assert uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)["structure"][
+        "total_length_m"] == 104
 
 
 def test_derived_masses_match_hand_values(catalogue):
@@ -264,3 +347,10 @@ def test_rejects_unresolved_citation_and_bad_units(tmp_path):
 def test_unknown_configuration_is_refused():
     with pytest.raises(ValueError, match="no umbilical configuration"):
         uc.base_case_spec("steep-wave-example", DIRECTORY)
+
+
+def test_umb_tether_anchor_is_on_the_seabed_side(catalogue):
+    # The anchor z (4 m above the 100 m seabed origin) lies within the water depth.
+    lower = catalogue["configurations"]["a02-pliant-s-umb-lower"]
+    assert 0.0 <= lower["tether"]["anchor_position_m"][2] < lower["water_depth_m"]
+    assert lower["tether"]["line_arclength_m"] < sum(s["length_m"] for s in lower["sections"])
