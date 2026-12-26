@@ -90,7 +90,7 @@ def api_round_force_lbf(f_lbf: float) -> float:
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class PressureProfile:
-    """A piecewise-linear pressure vs true-vertical-depth profile."""
+    """Piecewise-linear pressure at strictly increasing true vertical depths."""
 
     depths_ft: tuple[float, ...]
     pressures_psi: tuple[float, ...]
@@ -101,8 +101,10 @@ class PressureProfile:
             raise ValueError("depths and pressures must have equal length")
         if len(self.depths_ft) < 2:
             raise ValueError("a profile needs at least two anchor points")
-        if any(b < a for a, b in zip(self.depths_ft, self.depths_ft[1:])):
-            raise ValueError("depths must be non-decreasing")
+        # Interpolation at a repeated depth can hide one side of a pressure step.
+        depths = tuple(_v.finite("depths_ft", d) for d in self.depths_ft)
+        if any(b <= a for a, b in zip(depths, depths[1:])):
+            raise ValueError("depths_ft must be strictly increasing")
 
     def at(self, depth_ft: "float | np.ndarray") -> np.ndarray:
         """Interpolate the profile at one or more depths (ft)."""
@@ -378,6 +380,7 @@ def check_collapse(casing_product: Casing,
                    ) -> ModeCheckResult:
     """Collapse design-factor check: rating vs net external pressure.
 
+    ``td_ft`` must be positive and ``weight_ppf`` nonnegative if supplied.
     ``internal`` defaults to full evacuation (zero pressure inside).  When
     ``weight_ppf`` is given, the collapse rating is derated for the buoyed
     string tension at each depth per API 5C3 combined loading
@@ -412,10 +415,13 @@ def check_collapse(casing_product: Casing,
     if edition not in COLLAPSE_EDITIONS:
         raise ValueError(f"edition must be one of {COLLAPSE_EDITIONS}, "
                          f"got {edition!r}")
+    td_ft = _v.positive("td_ft", td_ft)
+    if weight_ppf is not None:
+        weight_ppf = _v.non_negative("weight_ppf", weight_ppf)
     rating = api_round_pressure_psi(casing_product.collapse_psi)
     if internal is None:
         internal = full_evacuation_internal_profile(td_ft)
-    z = _depth_grid(float(td_ft), (internal, external))
+    z = _depth_grid(td_ft, (internal, external))
     pi_factor = 0.0 if edition == "bulletin_1994" else 1.0
 
     def net_load(depths: np.ndarray) -> np.ndarray:
@@ -448,7 +454,7 @@ def check_collapse(casing_product: Casing,
         # Full precision: a rating rounded to 10 psi is a step function of
         # depth, so a grid can miss a step and a redundant profile anchor can
         # flip the verdict (PR #6075 review).  Round for display only.
-        s = (sa_per_ft * (float(td_ft) - depth)
+        s = (sa_per_ft * (td_ft - depth)
              + pi_factor * float(internal.at(depth)))
         return collapse_pressure_under_tension(
             casing_product.od_in, casing_product.wt_in, yp, s)

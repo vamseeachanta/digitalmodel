@@ -181,7 +181,7 @@ def collapse_pressure(od_in: float, wt_in: float,
     dt = od_in / wt_in
     # A Python float: a NumPy int32 yield (the default int on Windows with
     # NumPy 1.x) would wrap in yp ** 2 and yp ** 3 (PR #6075 review, round 5).
-    yp = float(min_yield_psi)
+    yp = positive("min_yield_psi", min_yield_psi)
     a, b, c, f, g = _collapse_constants(yp)
 
     # Regime boundaries on D/t.  Real grades (40 ksi and up) give ordered

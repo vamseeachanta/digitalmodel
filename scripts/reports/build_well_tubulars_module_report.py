@@ -28,7 +28,7 @@ CHANGES = [{
     "change": "The public function inventory now lists burst_collapse_limits.py (#7859, NOT_EVALUATED), which was added to the package after revision C, and casing_design.gas_column_gradient_psi_ft (#7909, NOT_EVALUATED), the real-gas column gradient that may replace the 0.1 psi/ft default. Section 10 digests now include burst_collapse_limits.py. No casing rating, load profile, design factor or pass result of this example changed.",
 }, {
     "revision": "E", "date": "2026-12-26",
-    "change": "check_collapse gained internal-pressure derating (#6015), and collapse_pressure now raises ValueError below a yield of about 17,302 psi, where the regime limits have no root or are out of order; this applies only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
+    "change": "check_collapse now derates the collapse rating for internal pressure (#6015). It requires a positive total depth and a nonnegative hanging weight when supplied. PressureProfile requires strictly increasing depths so interpolation cannot hide a pressure step. collapse_pressure rejects yields below about 17,302 psi because the regime limits have no root or fall out of order. This example uses full evacuation without hanging weight. Its calculated values and verdicts are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
@@ -60,7 +60,7 @@ INVENTORY = {
     "casing_design.py": {
         "api_round_pressure_psi": "Rounds a pressure to 10 psi with Python round (ties to even). Evaluated.",
         "api_round_force_lbf": "Rounds a force to 1,000 lbf with Python round. Evaluated.",
-        "PressureProfile": "Piecewise-linear pressure [psi] against depth [ft]; numpy interpolation. Evaluated.",
+        "PressureProfile": "Piecewise-linear pressure [psi] at strictly increasing depths [ft]. Evaluated.",
         "fluid_column_profile": "Surface pressure plus 0.052 x density x depth [psi]. Evaluated.",
         "shut_in_tubing_pressure": "Reservoir pressure minus gas gradient x depth [psi]. Evaluated.",
         "gas_column_gradient_psi_ft": "Average real-gas column gradient (p_bh - WHP) / TVD [psi/ft] from well.gas_column. NOT_EVALUATED.",
@@ -384,7 +384,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <p>Table 1. Input basis. Exact values follow.</p>
 <pre>{escape(json_text(i))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
-<p>Ratings, as implemented [S]: burst P_iy = 0.875 &times; 2 Y_p t/D; body yield F_y = Y_p &pi;(D<sup>2</sup> &minus; d<sup>2</sup>)/4; collapse by D/t against three boundaries built from the grade constants A, B, C (cubic or linear in Y_p) and the derived F, G: yield 2Y_p(D/t &minus; 1)/(D/t)<sup>2</sup>, plastic Y_p(A/(D/t) &minus; B) &minus; C, transition Y_p(F/(D/t) &minus; G), elastic 46.95&times;10<sup>6</sup>/((D/t)(D/t &minus; 1)<sup>2</sup>). <code>check_burst</code> and <code>check_collapse</code> round the rating to 10 psi and <code>check_tension</code> to 1,000 lbf before dividing.</p>
+<p>Ratings, as implemented [S]: burst P_iy = 0.875 &times; 2 Y_p t/D; body yield F_y = Y_p &pi;(D<sup>2</sup> &minus; d<sup>2</sup>)/4; collapse by D/t against three boundaries built from the grade constants A, B, C (cubic or linear in Y_p) and the derived F, G: yield 2Y_p(D/t &minus; 1)/(D/t)<sup>2</sup>, plastic Y_p(A/(D/t) &minus; B) &minus; C, transition Y_p(F/(D/t) &minus; G), elastic 46.95&times;10<sup>6</sup>/((D/t)(D/t &minus; 1)<sup>2</sup>). In this full-evacuation example without hanging weight in the collapse check, <code>check_burst</code> and <code>check_collapse</code> round the rating to 10 psi and <code>check_tension</code> to 1,000 lbf before dividing.</p>
 <p>Load cases, as implemented [S]: a fluid column adds 0.052 &times; density psi per ft. Tubing leak: SITP = reservoir pressure &minus; gas gradient &times; TD, applied on the packer fluid. Frac screen-out: surface pressure on the frac fluid with no friction. Burst backup: mud to TOC, mix water to the outer shoe, pore gradient to TD. Collapse: mud column outside, empty inside. Each check evaluates net pressure on a 201-point depth grid plus every profile anchor and reports DF = rating/maximum net load. Tension: buoyed hanging weight w(TD &minus; z)(1 &minus; &rho;_mud/65.4). Triaxial: thin-wall hoop stress &sigma;_t = &Delta;p D_m/(2t) with D_m the mean diameter, axial stress = tension/area, VME = &radic;(&sigma;_a<sup>2</sup> + &sigma;_t<sup>2</sup> &minus; &sigma;_a&sigma;_t), DF = Y_p/max VME. Burst minimum is 1.1 when SICP &lt; 5,000 psi, otherwise 1.25; here SICP = {psi(sitp)} psi, so 1.25 applies to both burst cases.</p>
 <table><thead><tr><th>File</th><th>Public symbol</th><th>Role and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p>Table 2. Public classes and functions of every package file, bound to the source by the builder; drift fails the build.</p>

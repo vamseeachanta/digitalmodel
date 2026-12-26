@@ -199,11 +199,67 @@ def test_nan_external_pressure_rejected(l80_7_29):
         check_collapse(l80_7_29, external, TD, internal=internal)
 
 
-def test_nan_weight_rejected(l80_7_29):
+def test_pressure_step_at_duplicate_depth_is_refused():
+    # PR #6075: interpolation lost the 9,350 psi peak and reported a pass.
+    with pytest.raises(ValueError, match="depths_ft"):
+        PressureProfile((0.0, 5_000.0, 5_000.0, TD),
+                        (3_000.0, 9_350.0, 3_000.0, 3_000.0))
+
+
+@pytest.mark.parametrize("depth", [math.nan, math.inf])
+def test_nonfinite_anchor_depth_is_refused(depth):
+    with pytest.raises(ValueError, match="depths_ft"):
+        PressureProfile((0.0, depth), (3_000.0, 9_350.0))
+
+
+def test_pressure_step_with_distinct_depths_retains_peak(l80_7_29):
+    external = PressureProfile((0.0, 5_000.0, 5_000.00001, TD),
+                               (3_000.0, 9_350.0, 3_000.0, 3_000.0))
+    internal = PressureProfile((0.0, TD), (3_000.0, 3_000.0))
+    result = check_collapse(l80_7_29, external, TD, internal=internal)
+    assert result.governing_depth_ft == 5_000.0
+    assert result.max_load == result.governing_load == 6_350.0
+    # Same hand rating as Example 1 with Sa = 0, now at 9,350 - 3,000 psi.
+    assert result.min_design_factor == pytest.approx(6_935.541594 / 6_350)
+    assert result.required_design_factor == 1.10
+    assert not result.passes
+
+
+@pytest.mark.parametrize("weight, error", [
+    (-29.0, ValueError), (math.nan, ValueError), (math.inf, ValueError), (True, TypeError),
+])
+def test_invalid_weight_rejected(l80_7_29, weight, error):
+    external = PressureProfile((0.0, TD), (9_350.0, 3_000.0))
+    internal = PressureProfile((0.0, TD), (3_000.0, 3_000.0))
+    with pytest.raises(error, match="weight_ppf"):
+        check_collapse(l80_7_29, external, TD, internal=internal, weight_ppf=weight)
+
+
+@pytest.mark.parametrize("weight, expected_df", [(None, 1.092211), (29.0, 0.846028)])
+def test_surface_load_fails_with_or_without_hanging_weight(l80_7_29, weight, expected_df):
+    """PR #6075 review case, 6,350 psi net at surface and no buoyancy."""
+    external = PressureProfile((0.0, TD), (9_350.0, 3_000.0))
+    internal = PressureProfile((0.0, TD), (3_000.0, 3_000.0))
+    result = check_collapse(l80_7_29, external, TD, internal=internal, weight_ppf=weight)
+    assert result.governing_depth_ft == 0.0
+    assert result.min_design_factor == pytest.approx(expected_df, abs=5e-7)
+    assert not result.passes
+
+
+@pytest.mark.parametrize("td, error", [
+    (0.0, ValueError), (-1.0, ValueError), (True, TypeError), (False, TypeError),
+    (math.nan, ValueError), (math.inf, ValueError),
+])
+def test_invalid_td_rejected_with_explicit_profiles(l80_7_29, td, error):
     external, internal = _ex1_profiles()
-    with pytest.raises(ValueError):
-        check_collapse(l80_7_29, external, TD, internal=internal,
-                       weight_ppf=math.nan)
+    with pytest.raises(error, match="td_ft"):
+        check_collapse(l80_7_29, external, td, internal=internal)
+
+
+def test_collapse_pressure_refuses_zero_yield():
+    from digitalmodel.well.tubulars.casing import collapse_pressure
+    with pytest.raises(ValueError, match="min_yield_psi"):
+        collapse_pressure(7.0, 0.408, 0)
 
 
 def test_nan_internal_pressure_rejected(l80_7_29):
