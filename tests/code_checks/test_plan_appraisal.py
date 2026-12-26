@@ -1081,3 +1081,133 @@ def test_low_class_system_test_at_unity_and_just_above():
         )
         assert result["governing"]["utilization"] == 1.0
         assert result["code_pass"] is passes
+
+
+# --- Propagation buckling (#5945 item 2, part) -------------------------------
+# Ppr = 35 fy alpha_fab (t/D)^2.5 (DNV-OS-F101 2013 Eq. 5.16, as in
+# dnv_os_f101.propagation_pressure): 35 * 450 * 0.04^2.5 = 15750 * 0.00032.
+PPR = 5.04
+
+
+def _prop_packet(**case):
+    packet = _packet(**case)
+    packet["additional_checks"] = ["propagation_buckling"]
+    return packet
+
+
+def test_propagation_is_opt_in_and_old_packets_are_unchanged():
+    result = run_appraisal(_packet())
+    assert {r["check"] for r in result["checks"]} == {"pressure_containment", "collapse"}
+
+
+def test_propagation_row_matches_hand_calculation_and_governs():
+    medium = {"pressure_containment": 1.3087, "collapse": 1.311,
+              "propagation_buckling": 1.311}  # fmt: skip
+    result = run_appraisal(_prop_packet(resistance_factors=medium))
+    row = _row(result, "propagation_buckling")
+    assert row["capacity"] == pytest.approx(PPR, rel=1e-12)
+    assert row["demand"] == 5.0  # pe - pmin, pmin default 0
+    assert row["utilization"] == pytest.approx(1.311 * 5.0 / PPR)  # 1.3006
+    assert row["passes"] is False
+    assert row["safety_class"] == "medium" and row["basis"] == "factored code check"
+    assert row["d_over_t"] == 25.0 and row["d_over_t_in_range"] is True
+    assert result["governing"]["check"] == "propagation_buckling"
+    assert result["code_pass"] is False
+
+
+def test_propagation_demand_subtracts_min_internal_pressure():
+    row = _row(run_appraisal(_prop_packet(min_internal_pressure=2.0)),
+               "propagation_buckling")  # fmt: skip
+    assert row["demand"] == 3.0
+    assert row["utilization"] == pytest.approx(3.0 / PPR)
+
+
+def test_propagation_factor_missing_makes_case_a_screen():
+    two = {"pressure_containment": 1.3087, "collapse": 1.311}
+    result = run_appraisal(_prop_packet(resistance_factors=two))
+    assert result["code_pass"] is None
+    assert all(r["safety_class"] is None for r in result["checks"])
+
+
+def test_propagation_demand_on_the_limit_passes():
+    # pe = Ppr built from decimals: ratio is 1 within rounding, counted as on it.
+    for pe in (PPR, 35 * 450.0 * (20 / 500.0) ** 2.5, 0.1 * 50.4):
+        row = _row(run_appraisal(_prop_packet(external_pressure=pe)),
+                   "propagation_buckling")  # fmt: skip
+        assert row["passes"] is True
+    row = _row(run_appraisal(_prop_packet(external_pressure=PPR * (1 + 1e-6))),
+               "propagation_buckling")  # fmt: skip
+    assert row["passes"] is False
+
+
+def _edge_pipe(k, steps):
+    t = steps * 0.1  # wall built from 0.1 steps, D = k * t as callers do
+    return k * t, t
+
+
+@pytest.mark.parametrize("d, t, in_range", [
+    (500.0, 10.0, False),  # D/t 50
+    (500.0, 500 / 15, False),  # 14.999999999999998
+    (*_edge_pipe(15, 7), False),  # 15.000000000000002, on the open edge
+    (*_edge_pipe(45, 17), False),  # 45.00000000000001, on the open edge
+    (300.0, 20.0, False),  # exactly 15
+    (900.0, 20.0, False),  # exactly 45
+    (500.0, 500 / 44.99, True),
+    (500.0, 500 / 15.01, True),
+])  # fmt: skip
+def test_propagation_outside_eq_5_16_range_is_a_screen(d, t, in_range):
+    packet = _prop_packet(internal_pressure=0.0, external_pressure=0.1,
+                          resistance_factors={
+        "pressure_containment": 1.3087, "collapse": 1.311,
+        "propagation_buckling": 1.311})  # fmt: skip
+    packet["pipe"].update(diameter=d, t=t)
+    result = run_appraisal(packet)
+    row = _row(result, "propagation_buckling")
+    assert row["d_over_t_in_range"] is in_range
+    assert row["basis"] == ("factored code check" if in_range else "unfactored screen")
+    assert result["code_pass"] is (True if in_range else None)
+
+
+def test_propagation_submitted_ratio_is_compared():
+    case = {"submitted": {"propagation_buckling": 0.9 * 5.0 / PPR}}
+    row = _row(run_appraisal(_prop_packet(**case)), "propagation_buckling")
+    assert row["discrepancy"] is True
+
+
+@pytest.mark.parametrize("value", [
+    "propagation_buckling", ["propagation"], [True], [None], [1],
+    ["propagation_buckling", "propagation_buckling"], ["Propagation_Buckling "],
+    [np.str_("x")], {"propagation_buckling": 1},
+])  # fmt: skip
+def test_additional_checks_malformed_is_refused(value):
+    packet = _packet()
+    packet["additional_checks"] = value
+    with pytest.raises(ValueError, match="additional_checks must"):
+        run_appraisal(packet)
+
+
+def test_propagation_names_refused_without_opt_in():
+    # The message names the opt-in, so this fails on the unfixed code.
+    with pytest.raises(ValueError, match="additional_checks"):
+        run_appraisal(_packet(submitted={"propagation_buckling": 0.5}))
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, "1.3",
+                                 complex(1.3, 0), np.timedelta64(1, "s"), 0.5])  # fmt: skip
+def test_propagation_factor_bad_values_refused(bad):
+    with pytest.raises(ValueError, match="resistance_factors.propagation_buckling"):
+        run_appraisal(_prop_packet(resistance_factors={"propagation_buckling": bad}))
+
+
+def test_propagation_accepts_numpy_integer_pressures():
+    row = _row(run_appraisal(_prop_packet(external_pressure=np.int32(5),
+                                          internal_pressure=np.int64(30))),
+               "propagation_buckling")  # fmt: skip
+    assert row["utilization"] == pytest.approx(5.0 / PPR)
+
+
+def test_propagation_result_renders_in_markdown_report():
+    from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+
+    text = appraisal_markdown(run_appraisal(_prop_packet()))
+    assert "propagation_buckling" in text and "5.040" in text
