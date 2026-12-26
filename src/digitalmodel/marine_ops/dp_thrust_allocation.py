@@ -22,25 +22,14 @@ thruster the change along its line lies within +/- ``max_change_kN``. This
 bounds the change of the thrust vector only; separate limits on azimuth
 turning rate and on thrust magnitude rate are not modelled.
 
-Each combination is first checked for feasibility with the linear program of
-``dp_capability`` (rate rows added). The quadratic program is then solved
-exactly (#6954 after-merge read): the weights are divided by the largest and
-the forces by the largest thrust limit, the balance rows are reduced to their
-independent part (an SVD; a dependent row, such as the perpendicular row of a
-fixed thruster or a balance row a single thruster cannot vary, is dropped),
-and the rest is a least-distance program solved by non-negative least squares
-(Lawson and Hanson, Solving Least Squares Problems, 1974, ch. 23). That
-method does not need the active limits to be independent of the balance rows
-(thrust forced along a sector edge) and works with fewer free variables than
-balance rows. The result is checked for optimality (KKT complementarity) and
-against the balance and the limits in the caller's units. A demand the linear
-program accepts within its tolerance but that is just outside a limit is
-solved with the limits widened in steps up to half of ``_LIMIT_RTOL``. When
-NNLS or the KKT check stops short at one widening (a thruster held by
-``max_change_kN`` = 0 puts every polygon row on one point), the next widening
-is tried; the failure is raised only when every widening stops. Weights are
-accepted up to a ratio of 1e12, largest to smallest: past a ratio of about
-1e24 the rank test drops an independent balance row.
+Each combination uses the constraints of ``dp_capability`` (rate rows
+added). A thruster with zero change is held at its previous thrust and leaves
+the program. The balance is solved through its null space, a linear program
+finds a feasible start and SLSQP the least cost from it; if either fails, the
+limits are widened by a small fraction of ``_LIMIT_RTOL`` and the solve is
+repeated; if SLSQP fails in the last pass, Frank-Wolfe steps find the least
+cost within a stated duality gap. The result is checked against the balance
+in the caller's units.
 """
 
 from __future__ import annotations
@@ -51,146 +40,23 @@ from dataclasses import dataclass
 from itertools import product
 
 import numpy as np
-from scipy.optimize import linprog
+from scipy.optimize import linprog, minimize
 
 from digitalmodel.common import validate
 from digitalmodel.marine_ops.dp_capability import (
+    _BALANCE_RTOL,
     _MAX_COMBINATIONS,
     Thruster,
     _check_balance,
     _program,
-    _solve,
 )
 
 __all__ = ["Allocation", "allocate_thrust"]
 
 # Limit violation allowed, relative to the largest thrust limit.
 _LIMIT_RTOL = 1e-6
-# Singular values of the balance rows below this fraction of the largest are
-# treated as zero (dependent rows).
-_RANK_RTOL = 1e-10
-# KKT complementarity allowed in the normalised program.
-_KKT_TOL = 1e-8
-# Limit widenings tried in turn, relative to the largest thrust limit.
-_WIDEN = (0.0, 1e-12, 1e-10, 1e-8, 0.5 * _LIMIT_RTOL)
-# Largest ratio of the largest to the smallest weight accepted. The scaled
-# balance rows lose about sqrt(ratio) times the rounding unit: on the two-thruster
-# check (weights 1 and 1/ratio, surge 120 kN) the thrust error is 2e-9 kN at
-# 1e12, 1.2e-6 kN at 1e16, and the rank test drops a row from 1e24 on (#7090 read).
-_MAX_WEIGHT_RATIO = 1e12
-
-
-class _NotConverged(RuntimeError):
-    """NNLS or its KKT check stopped short; the next limit widening is tried."""
-
-
-def _nnls(e: np.ndarray, f: np.ndarray) -> np.ndarray:
-    """Minimise ||e u - f|| over u >= 0 (Lawson and Hanson, 1974, ch. 23, algorithm NNLS).
-
-    Written out because ``scipy.optimize.nnls`` in SciPy 1.15.3 stopped with
-    an active variable whose gradient was -0.013 on a four-thruster case
-    (#6954 after-merge read). The problems here are small: e has at most
-    2 n + 1 rows.
-    """
-    m = e.shape[1]
-    u = np.zeros(m)
-    passive = np.zeros(m, dtype=bool)
-    tol = 1e-12 * max(1.0, float(np.max(np.abs(e), initial=0.0)))
-    # A column whose own coefficient comes out <= 0 when it enters (rounding in
-    # a degenerate problem) is set aside until u moves, so the loop cannot cycle.
-    aside = np.zeros(m, dtype=bool)
-    for _ in range(3 * m + 10):
-        grad = e.T @ (f - e @ u)
-        grad[passive | aside] = -np.inf
-        j = int(np.argmax(grad))
-        if grad[j] <= tol:
-            return u
-        passive[j] = True
-        first = True
-        while True:
-            s = np.zeros(m)
-            s[passive] = np.linalg.lstsq(e[:, passive], f, rcond=None)[0]
-            if first and s[j] <= 0.0:
-                passive[j] = False
-                aside[j] = True
-                s = u
-                break
-            first = False
-            aside[:] = False
-            if np.all(s[passive] > 0.0):
-                break
-            neg = passive & (s <= 0.0)
-            alpha = float(np.min(u[neg] / (u[neg] - s[neg])))
-            u = u + alpha * (s - u)
-            passive &= u > tol * 1e-3
-            u[~passive] = 0.0
-            if not passive.any():
-                s = np.zeros(m)
-                break
-        u = s
-    raise _NotConverged("thrust allocation did not converge: NNLS iteration limit")
-
-
-def _least_distance(g: np.ndarray, h: np.ndarray,
-                    bound: float) -> tuple[np.ndarray, np.ndarray] | None:
-    """Minimise ||y|| subject to g @ y >= h; return (y, multipliers), or None.
-
-    Lawson and Hanson (1974), ch. 23: with E = [g^T; h^T] and f = (0, ..., 0, 1),
-    the non-negative least squares solution u of E u ~ f gives the residual
-    r = E u - f, and y = -r[:-1] / r[-1]; r = 0 means no y exists. None is
-    also returned when ||y||^2 exceeds ``bound``, the most a feasible point
-    can have: a problem infeasible by rounding leaves a small nonzero r.
-    """
-    k = g.shape[1]
-    e = np.vstack([g.T, h[None, :]])
-    f = np.zeros(k + 1)
-    f[-1] = 1.0
-    u = _nnls(e, f)
-    r = e @ u - f
-    # ||y||^2 = (1 + r[-1]) / -r[-1]
-    if -r[-1] * (1.0 + bound) <= 1.0:
-        return None
-    return -r[:-1] / r[-1], u / -r[-1]
-
-
-def _quadratic(cost_w: np.ndarray, a_eq: np.ndarray, b_eq: np.ndarray, a_ub: np.ndarray,
-               b_ub: np.ndarray) -> np.ndarray | None:
-    """Minimise sum(cost_w z^2) with a_eq z = b_eq, a_ub z <= b_ub; None when infeasible.
-
-    The inputs are normalised (largest weight 1, forces in units of the
-    largest limit). With v = sqrt(cost_w) z the cost is ||v||^2; the balance
-    gives v = v0 + N y, v0 its least-norm solution and N an orthonormal basis
-    of its null space, so the cost is ||v0||^2 + ||y||^2 and the limits are a
-    least-distance program in y.
-    """
-    root = np.sqrt(cost_w)
-    e = a_eq / root
-    norm = np.linalg.norm(e, axis=1)
-    keep = norm > 0.0
-    e, rhs = e[keep] / norm[keep, None], b_eq[keep] / norm[keep]
-    _, sv, vt = np.linalg.svd(e)
-    rank = int(np.sum(sv > _RANK_RTOL * sv[0])) if sv.size else 0
-    v0 = np.linalg.lstsq(e, rhs, rcond=_RANK_RTOL)[0]
-    null = vt[rank:].T
-    a = a_ub / root
-    rows = np.linalg.norm(a, axis=1)
-    rows[rows == 0.0] = 1.0
-    g = -(a @ null) / rows[:, None]
-    h = -(b_ub - a @ v0) / rows
-    # |z| <= 1 per thruster and cost_w <= 1, so a feasible point has
-    # ||v||^2 <= number of thrusters, and ||y||^2 <= ||v||^2.
-    solved = _least_distance(g, h, 1.01 * cost_w.size / 2)
-    if solved is None:
-        return None
-    y, lam = solved
-    slack = g @ y - h
-    if np.min(slack, initial=0.0) < -_KKT_TOL:
-        return None
-    # KKT: y = g^T lam holds by construction and lam >= 0; check complementarity,
-    # so a stopped NNLS is never returned as the minimum.
-    if float(lam @ np.abs(slack)) > _KKT_TOL * (1.0 + float(y @ y)):
-        raise _NotConverged("thrust allocation did not converge: KKT conditions not met")
-    return (v0 + null @ y) / root
+# Widening of every limit in the retry passes, relative to the largest thrust limit.
+_RELAX = (1e-2 * _LIMIT_RTOL, 0.5 * _LIMIT_RTOL)
 
 
 @dataclass(frozen=True)
@@ -203,11 +69,12 @@ class Allocation:
 
 
 def _rate_rows(thrusters: Sequence[Thruster], previous_kN: object, max_change_kN: object,
-               n_sides: int) -> tuple[np.ndarray, np.ndarray]:
-    """Rows a @ (fx_1, fy_1, ...) <= b bounding each thrust change; empty without limits."""
+               n_sides: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Rows a @ (fx_1, fy_1, ...) <= b bounding each thrust change, the previous thrust
+    (fx_1, fy_1, ...) and the change per thruster; all empty without limits."""
     n = len(thrusters)
     if previous_kN is None and max_change_kN is None:
-        return np.zeros((0, 2 * n)), np.zeros(0)
+        return np.zeros((0, 2 * n)), np.zeros(0), np.zeros(0), np.zeros(0)
     if previous_kN is None or max_change_kN is None:
         name = "previous_kN" if previous_kN is None else "max_change_kN"
         raise ValueError(f"{name} is required with the other rate-limit input")
@@ -224,11 +91,13 @@ def _rate_rows(thrusters: Sequence[Thruster], previous_kN: object, max_change_kN
     normals = [(k + 0.5) * 2.0 * math.pi / n_sides for k in range(n_sides)]
     rows: list[np.ndarray] = []
     rhs: list[float] = []
+    previous = np.zeros(2 * n)
     for i, t in enumerate(thrusters):
         label = f"previous_kN[{t.name!r}]"
         prev = validate.finite_values(label, previous_kN[t.name])
         if prev.shape != (2,):
             raise ValueError(f"{label} must hold (Fx, Fy), got shape {prev.shape}")
+        previous[2 * i: 2 * i + 2] = prev
         if t.azimuth:
             directions = [(math.cos(phi), math.sin(phi)) for phi in normals]
             limit = change[i] * apothem
@@ -244,7 +113,124 @@ def _rate_rows(thrusters: Sequence[Thruster], previous_kN: object, max_change_kN
             row[2 * i], row[2 * i + 1] = u, v
             rows.append(row)
             rhs.append(limit + u * prev[0] + v * prev[1])
-    return np.array(rows), np.array(rhs)
+    return np.array(rows), np.array(rhs), previous, change
+
+
+def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.ndarray,
+                cost_w: np.ndarray, eq_tol: float) -> np.ndarray | None:
+    """Least sum(cost_w z^2) with a_ub z <= b_ub and a_eq z = b_eq, in scaled units.
+
+    None when no z meets the balance within ``eq_tol`` and the limits within
+    ``_LIMIT_RTOL``. The balance is solved first: z = z0 + N y, with z0 its
+    least-norm solution and N a basis of its null space (from the SVD), so
+    held thrusters, fixed thruster lines and a fully determined layout leave
+    no equality rows for SLSQP. The first pass then solves the limits as
+    given: a linear program finds a feasible start and SLSQP the least cost
+    from it. If the linear program finds none, or SLSQP fails, the next pass
+    widens every limit by the next ``_RELAX`` margin and starts from the
+    first feasible start found. A limit that is just met (a rate limit a
+    hair below the change the demand needs, or a demand on the thrust-limit
+    boundary) then leaves SLSQP room to move instead of a single point.
+    If SLSQP still fails in the last pass, where the region can be a sliver
+    about one margin wide, the least cost is found by Frank-Wolfe steps from
+    the linear-program point: each step is a linear program over the same
+    region, so every iterate meets the limits within the margin, and the
+    duality gap it gives bounds the cost error. The point is returned once
+    that gap is at most ``_LIMIT_RTOL`` times the cost (or 1, scaled), so a
+    region the linear program finds non-empty always gives a result
+    (#7632 read). Only a linear program that reports infeasibility in every
+    pass gives None; any other failure raises RuntimeError.
+
+    Accepted input: finite real arrays (``validate.finite_values``) with
+    ``a_ub`` of shape (m, n), ``b_ub`` (m,), ``a_eq`` (k, n), ``b_eq`` (k,),
+    ``cost_w`` (n,) positive, and ``eq_tol`` >= 0 (``validate.non_negative_values``),
+    one value for every balance row or a single value for all.
+    """
+    a_ub = validate.finite_values("a_ub", a_ub)
+    b_ub = validate.finite_values("b_ub", b_ub)
+    a_eq = validate.finite_values("a_eq", a_eq)
+    b_eq = validate.finite_values("b_eq", b_eq)
+    cost_w = validate.non_negative_values("cost_w", cost_w)
+    eq_tol = np.broadcast_to(validate.non_negative_values("eq_tol", eq_tol), b_eq.shape)
+    if (a_eq.ndim != 2 or a_ub.ndim != 2 or a_ub.shape[1] != a_eq.shape[1]
+            or b_ub.shape != (a_ub.shape[0],) or b_eq.shape != (a_eq.shape[0],)
+            or cost_w.shape != (a_eq.shape[1],) or np.any(cost_w == 0.0)):
+        raise ValueError("least-cost program arrays do not agree in shape or weight")
+    n = a_eq.shape[1]
+    if n == 0:
+        return np.zeros(0)
+    _, s, vt = np.linalg.svd(a_eq)
+    rank = int(np.sum(s > s.max(initial=0.0) * max(a_eq.shape) * np.finfo(float).eps))
+    z0 = np.linalg.pinv(a_eq) @ b_eq
+    if np.any(np.abs(a_eq @ z0 - b_eq) > eq_tol):
+        return None  # held thrusters leave a balance the others cannot give
+    basis = vt[rank:].T
+    a_y, b_y = a_ub @ basis, b_ub - a_ub @ z0
+    if basis.shape[1] == 0:
+        return z0 if np.max(-b_y, initial=0.0) <= _LIMIT_RTOL else None
+    w_y = basis.T * cost_w  # cost in y: (z0 + N y)' W (z0 + N y)
+    hess, grad0 = w_y @ basis, w_y @ z0
+    start = None
+    message = ""
+    for margin in (0.0, *_RELAX):
+        lp = linprog(np.zeros(basis.shape[1]), A_ub=a_y if b_y.size else None,
+                     b_ub=b_y + margin if b_y.size else None, bounds=(None, None),
+                     method="highs")
+        if lp.status != 0:
+            if lp.status != 2:  # not a proof of infeasibility (#7071 read)
+                message = f"feasibility check: {lp.message}"
+            continue
+        if start is None:
+            start = lp.x
+        constraints = []
+        if b_y.size:
+            constraints.append({"type": "ineq", "fun": lambda y, m=margin: b_y + m - a_y @ y,
+                                "jac": lambda y: -a_y})
+        res = minimize(lambda y: float(y @ hess @ y + 2.0 * grad0 @ y), start,
+                       jac=lambda y: 2.0 * (hess @ y + grad0), method="SLSQP",
+                       constraints=constraints, options={"ftol": 1e-14, "maxiter": 500})
+        if res.success and np.max(a_y @ res.x - b_y, initial=0.0) <= _LIMIT_RTOL:
+            return z0 + basis @ res.x
+        message = res.message
+        if margin == _RELAX[-1]:
+            y = _frank_wolfe(lp.x, res.x, a_y, b_y + margin, hess, grad0, float(z0 @ (cost_w * z0)))
+            if y is not None and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
+                return z0 + basis @ y
+            message = f"{message}; Frank-Wolfe gap above tolerance"
+    if start is None and not message:
+        return None
+    raise RuntimeError(f"thrust allocation did not converge: {message}")
+
+
+def _frank_wolfe(y_lp: np.ndarray, y_qp: np.ndarray, a_y: np.ndarray, b_y: np.ndarray,
+                 hess: np.ndarray, grad0: np.ndarray, cost0: float,
+                 max_steps: int = 200) -> np.ndarray | None:
+    """Least y'Hy + 2 g'y + cost0 over a_y y <= b_y from a feasible start, or None.
+
+    Frank-Wolfe with exact line search: s minimises the gradient over the
+    region (a linear program), and the gap grad . (y - s) bounds the cost
+    above its minimum. Returns y once the gap is at most ``_LIMIT_RTOL``
+    times max(1, cost); None if it is not reached in ``max_steps`` steps or
+    a linear program fails. The SLSQP point starts instead of the
+    linear-program point when it meets the limits and costs less.
+    """
+    starts = [y_lp]
+    if np.all(np.isfinite(y_qp)) and np.max(a_y @ y_qp - b_y, initial=0.0) <= 1e-2 * _LIMIT_RTOL:
+        starts.append(y_qp)
+    costs = [float(y @ hess @ y + 2.0 * grad0 @ y) + cost0 for y in starts]
+    y = starts[int(np.argmin(costs))]
+    for _ in range(max_steps):
+        grad = 2.0 * (hess @ y + grad0)
+        lp = linprog(grad, A_ub=a_y, b_ub=b_y, bounds=(None, None), method="highs")
+        if lp.status != 0:
+            return None
+        step = lp.x - y
+        gap = -float(grad @ step)
+        if gap <= _LIMIT_RTOL * max(1.0, float(y @ hess @ y + 2.0 * grad0 @ y) + cost0):
+            return y
+        curve = float(step @ hess @ step)
+        y = y + (min(1.0, gap / (2.0 * curve)) if curve > 0.0 else 1.0) * step
+    return None
 
 
 def allocate_thrust(
@@ -258,19 +244,40 @@ def allocate_thrust(
 ) -> Allocation:
     """Least-cost thrust that delivers ``demand`` = (Fx kN, Fy kN, Mz kN m).
 
+    ``thrusters`` is a non-empty sequence of ``Thruster`` with unique names.
     ``demand`` is the load the thrusters must give (the negative of the
     environment load): three finite reals. ``weights`` holds one finite
     positive cost weight per thruster, in thruster order (default 1 each),
-    the largest at most 1e12 times the smallest.
-    ``n_sides`` is an integer, a multiple of 4 and at least 8.
+    the largest at most about 4.5e307 times the smallest (1 / the smallest
+    normal float). The solve uses the weights divided by the largest, so the
+    thrust does not depend on the weight unit or scale; ``cost`` is reported
+    with the caller's weights (#7090).
+    ``n_sides`` is a Python or NumPy integer (not a boolean or a time
+    value), a multiple of 4 and at least 8.
     ``previous_kN`` and ``max_change_kN`` are given together or not at all:
     ``previous_kN`` maps every thruster name, and no other, to two finite
-    reals (Fx, Fy), on the thrust line for a fixed thruster;
-    ``max_change_kN`` holds one finite value >= 0 per thruster, in thruster
-    order (0 holds that thruster at its previous thrust).
+    reals (Fx, Fy), on the thrust line for a fixed thruster, and should lie
+    within that thruster's thrust limits (a thruster held outside them makes
+    the demand infeasible); ``max_change_kN`` holds one finite value >= 0 per
+    thruster, in thruster order (0 holds that thruster at its previous
+    thrust). Booleans, masked entries, NaN, None, time values, complex values
+    and text are refused in every numeric input.
+
+    ``feasible`` means the force balance (Fx, Fy) and each limit hold within
+    ``_LIMIT_RTOL`` times the largest thrust limit (1e-4 kN for 100 kN), and
+    the moment balance within ``_BALANCE_RTOL`` times the largest force or
+    moment in the problem (kN or kN m, as ``_check_balance``); a demand
+    within that tolerance of a limit may return a feasible result just
+    outside it (with n thrusters at a limit, up to about n times half the
+    tolerance past their combined reach). A region that the feasibility
+    program finds non-empty gives a result, not a RuntimeError (#7632 read).
     """
+    if isinstance(thrusters, (str, bytes)) or not isinstance(thrusters, Sequence):
+        raise TypeError(f"thrusters must be a sequence of Thruster, got {thrusters!r}")
     if not thrusters:
         raise ValueError("at least one thruster is required")
+    if not all(isinstance(t, Thruster) for t in thrusters):
+        raise TypeError("thrusters must be a sequence of Thruster")
     names = [t.name for t in thrusters]
     if len(set(names)) != len(names):
         raise ValueError("thruster names must be unique")
@@ -285,25 +292,41 @@ def allocate_thrust(
             raise ValueError(f"weights must hold one value per thruster, got shape {w.shape}")
         if np.any(w == 0.0):
             raise ValueError("weights must be positive")
-        if np.max(w) / _MAX_WEIGHT_RATIO > np.min(w):  # no overflow at 1e300
-            raise ValueError(f"weights must lie within a ratio of {_MAX_WEIGHT_RATIO:g} "
-                             f"(largest to smallest)")
-    if isinstance(n_sides, (bool, np.bool_)) or not isinstance(n_sides, (int, np.integer)):
+        # The solve uses the weights divided by the largest (below); a ratio
+        # past about 4.5e307 would make the smallest underflow to a subnormal or 0.
+        if np.any(w / np.max(w) < np.finfo(float).tiny):
+            raise ValueError("weights must lie within a ratio of about 4.5e307 "
+                             "(largest to smallest)")
+    validate.finite("n_sides", n_sides)  # refuses booleans, time values, None, text, complex
+    if not isinstance(n_sides, (int, np.integer)):
         raise TypeError(f"n_sides must be an integer, got {n_sides!r}")
+    n_sides = int(n_sides)
     if n_sides < 8 or n_sides % 4:
         raise ValueError("n_sides must be a multiple of 4 and >= 8")
-    n_sides = int(n_sides)
     options = [t.allowed_wedges() for t in thrusters]
     if any(not o for o in options):
         raise ValueError("a thruster has every azimuth forbidden")
     if math.prod(len(o) for o in options) > _MAX_COMBINATIONS:
         raise ValueError("too many forbidden-zone sector combinations")
-    rate_a, rate_b = _rate_rows(thrusters, previous_kN, max_change_kN, n_sides)
+    rate_a, rate_b, previous, change = _rate_rows(thrusters, previous_kN, max_change_kN, n_sides)
 
+    # A thruster with zero change is held at its previous thrust: its load
+    # joins the demand and its variables leave the program (#7071 read).
+    held = np.repeat(change == 0.0, 2) if change.size else np.zeros(2 * len(thrusters), bool)
+    x_held = previous[held] if change.size else np.zeros(0)
     scale = max(t.max_thrust_kN for t in thrusters)  # solve in units of the largest limit
-    # Weights divided by the largest, so the solve does not depend on their unit;
-    # the cost is reported with the caller's weights (#6954 after-merge read).
+    # Balance residual allowed per row of _program, scaled: Fx, Fy, Mz, then
+    # one line row (perpendicular thrust, kN) per fixed thruster. Force rows
+    # keep _LIMIT_RTOL of the largest limit, as the docstring states; a large
+    # moment demand loosened them to 1.9e-3 kN (#7632 read, CHANGES 2). The
+    # moment row keeps _BALANCE_RTOL of the largest force or moment, as
+    # _check_balance.
+    eq_tol = np.full(3 + sum(not t.azimuth for t in thrusters), _LIMIT_RTOL)
+    eq_tol[2] = _BALANCE_RTOL * max(1.0, float(np.max(np.abs(tau))) / scale)
     cost_w = np.repeat(w, 2)
+    # The solve uses the weights divided by the largest, so its tolerances do
+    # not depend on the weight unit (kN or N) or scale; the cost is reported
+    # with the caller's weights (#6954 after-merge read, #7090).
     unit_w = cost_w / np.max(cost_w)
     zero = np.zeros(3)
     best: tuple[float, np.ndarray] | None = None
@@ -312,36 +335,22 @@ def allocate_thrust(
         a_ub = np.vstack([a_ub[:, :-1], rate_a])
         b_ub = np.concatenate([b_ub, rate_b])
         a_eq = a_eq[:, :-1]
-        if rate_b.size:
-            lp = linprog(np.zeros(a_eq.shape[1]), A_ub=a_ub, b_ub=b_ub, A_eq=a_eq, b_eq=b_eq,
-                         bounds=(None, None), method="highs")
-        else:
-            lp = _solve(thrusters, wedges, -tau, zero, n_sides, pin_level=True)
-        if lp.status != 0:
+        if a_eq.shape[0] != eq_tol.size:
+            raise RuntimeError(f"balance has {a_eq.shape[0]} rows, expected {eq_tol.size}")
+        b_ub = (b_ub - a_ub[:, held] @ x_held) / scale
+        b_eq = (b_eq - a_eq[:, held] @ x_held) / scale
+        a_ub, a_eq = a_ub[:, ~held], a_eq[:, ~held]
+        # Rows left with no variable bound the held thrusters alone.
+        fixed_ub = ~np.any(a_ub, axis=1)
+        fixed_eq = ~np.any(a_eq, axis=1)
+        if np.any(b_ub[fixed_ub] < -_LIMIT_RTOL) or np.any(np.abs(b_eq[fixed_eq]) > eq_tol[fixed_eq]):
             continue
-        # A demand the LP accepts within its tolerance can lie just outside a
-        # limit: the limits are then widened in steps up to half _LIMIT_RTOL. A
-        # degenerate point (a thruster held by max_change_kN = 0 has every polygon
-        # row active) can stop NNLS; the next widening is then tried, and only when
-        # every widening stops is the failure raised (#7090 read).
-        stopped: _NotConverged | None = None
-        for widen in _WIDEN:
-            try:
-                z = _quadratic(unit_w, a_eq, b_eq / scale, a_ub, b_ub / scale + widen)
-            except _NotConverged as err:
-                stopped, z = err, None
-            if z is not None:
-                break
-        else:
-            if stopped is not None:
-                raise RuntimeError(str(stopped)) from stopped
+        z = _least_cost(a_ub[~fixed_ub], b_ub[~fixed_ub], a_eq[~fixed_eq], b_eq[~fixed_eq],
+                        unit_w[~held], eq_tol[~fixed_eq])
+        if z is None:
             continue
-        x = z * scale
-        # Limits, and the perpendicular-zero row of each fixed thruster (balance
-        # rows 3 onward; force and moment are checked by _check_balance).
-        if (np.max(a_ub @ x - b_ub, initial=0.0) > _LIMIT_RTOL * scale
-                or np.max(np.abs(a_eq[3:] @ x), initial=0.0) > _LIMIT_RTOL * scale):
-            continue
+        x = np.empty(2 * len(thrusters))
+        x[held], x[~held] = x_held, z * scale
         cost = float(np.sum(cost_w * x * x))
         if best is None or cost < best[0]:
             best = (cost, x)

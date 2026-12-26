@@ -23,11 +23,14 @@ SCATTER = ROOT / "data" / "wave_scatter"
 REGIONS = {
     "sw_australia_rottnest_island_02": "dotwa-rottnest-island-02-2005-2010",
     "nw_australia_exmouth": "dotwa-exmouth-2006-2009",
+    "sw_australia_cape_naturaliste_02": "dotwa-cape-naturaliste-02-2011-2020",
 }
-# Valid hours stated in the #7313 slices (#7526 Rottnest Island 02, #7548 Exmouth).
+# Valid hours stated in the #7313 slices (#7526 Rottnest Island 02, #7548 Exmouth,
+# #7602 Cape Naturaliste 02).
 VALID_HOURS = {
     "dotwa-rottnest-island-02-2005-2010": 50_202,
     "dotwa-exmouth-2006-2009": 21_555,
+    "dotwa-cape-naturaliste-02-2011-2020": 81_384,
 }
 
 
@@ -95,3 +98,12 @@ def test_catalogue_still_records_north_west_shelf_cyclone_extremes_as_open(catal
     # The Exmouth scatter does not establish cyclone extremes; the catalogue-level gap stays.
     assert "North West Shelf cyclone extremes" in catalogue.not_established["asia_pacific_extremes"]
     assert "tropical-cyclone extremes" in catalogue.regions["nw_australia_exmouth"]["not_established"]
+
+
+def test_cape_naturaliste_region_names_the_uncounted_waverider_fl_years(catalogue):
+    # Source attribute ``instrument``: the files up to 2010-02-10 name Datawell Waverider FL;
+    # the 2010-02-11 to 2010-12-31 file names the MK III but lies before the 2011 window.
+    reason = catalogue.regions["sw_australia_cape_naturaliste_02"]["not_established"]
+    assert "2004-2010 files name another instrument" not in reason
+    assert "up to 2010-02-10" in reason and "Waverider FL" in reason
+    assert "2010-02-11 to 2010-12-31" in reason and "MK III" in reason

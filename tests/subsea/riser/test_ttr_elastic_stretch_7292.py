@@ -149,6 +149,16 @@ def test_gaps_name_the_stretch_model_instead_of_the_rigid_riser():
     assert with_stretch.not_established[1:] == TENSIONER_NOT_ESTABLISHED[1:]
 
 
+def test_inner_string_gap_is_an_assumption_with_its_bias_named():
+    # Follow-up to #7591: an inner string fixed downhole and hung from the tree
+    # shares the tension change, so "inner strings carry no tension change" is a
+    # modelling assumption, not a fact; the gap line must say so and name the bias.
+    line = _screen().not_established[0]
+    assert "carry no tension change)" not in line
+    assert "inner strings are assumed to carry no tension change" in line
+    assert "the stretch is overstated and the stroke and tension are understated" in line
+
+
 def test_bad_inputs_are_refused():
     with pytest.raises(ValueError, match="elastic_stretch"):
         _screen(elastic_stretch=1)

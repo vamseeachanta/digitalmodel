@@ -1,0 +1,1 @@
+- Contract-table row for `weld_preheat`, the Deckhand tool ported from `digitalmodel.materials.weld_preheat` (aceengineer-website#546).

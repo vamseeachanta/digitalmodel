@@ -63,7 +63,7 @@ CHANGES = [{
         "(bottom and deck strakes, one neutral-axis web) worked by hand at gross offered "
         "11.000 mm and at two measured lower bounds. At 8.800 mm every member passes the "
         "local thickness screen, but both moduli fall to 0.800 of gross and the web area "
-        "to 0.0088 of the required 0.0095 m2, so the global check is RENEW; at 10.300 mm "
+        "to 0.0088 m2 against the required 0.0095 m2, so the global check is RENEW; at 10.300 mm "
         "it is ACCEPT. The percentage-family and incomplete-section refusals are shown. "
         "The review found no status-changing defect; finding F7 records that the 0.9D "
         "deck-zone test rejects a vertical member reaching the deck unless it is zoned deck."
@@ -90,6 +90,27 @@ CHANGES = [{
         "shorter than the spacing and a flat bar with a flange are shown. The review found "
         "no status-changing defect; the tripping length is fixed at the panel span."
     ),
+}, {
+    "revision": "H", "date": "2026-12-25",
+    "change": (
+        "Fixes finding F9 (after-merge read of the revision E report): the method text says a "
+        "fully consumed member gives RENEW, but global_screen built the member at its 0 mm "
+        "lower bound first and raised ValueError, so a reading at or below its uncertainty "
+        "crashed the global check. The check now reports RENEW with the consumed members "
+        "before any section property. Every number of the check now passes "
+        "digitalmodel.common.validate, which also refuses an np.timedelta64 reading that "
+        "screen.number accepted. The revision E section with every member read at 0.200 mm is "
+        "shown. No status of an input that was accepted before changes."
+    ),
+}, {
+    "revision": "I", "date": "2026-12-26",
+    "change": (
+        "Fixes finding F8: the router takes the HTML revision row from an optional issue "
+        "mapping (revision, ISO date, note) in the configuration. Two runs of the revision A "
+        "CSR plate with the same issue give identical HTML bytes, and an issue with a "
+        "non-ISO date or an unknown key is refused before any file is written. Without the "
+        "mapping the row is still revision 0 dated with the run date. No status changes."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", CORE, PITTING, "buckling.py", TM_CSV, WORKFLOW)] + [
     "src/digitalmodel/common/limits.py",
@@ -101,6 +122,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", CORE, PITTING, "buckl
     "scripts/reports/build_hull_wastage_screen_module_report.py",
     "tests/reporting/test_hull_wastage_screen_module_report.py",
     "tests/asset_integrity/hull_wastage_screen/test_screen.py",
+    "tests/asset_integrity/hull_wastage_screen/test_global_consumed.py",
     "tests/asset_integrity/hull_wastage_screen/test_tm_csv.py",
     "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
     "docs/api/_assets/brand.css",
@@ -109,7 +131,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", CORE, PITTING, "buckl
 INVENTORY = {
     "CSR_SOURCE": ("-", "Citation text: IACS CSR BC&OT, 01 July 2025, Pt 1 Ch 13 Sec 2 [2.1, 2.2]."),
     "Z7_SOURCE": ("-", "Citation text: IACS UR Z7 Rev.21 (2014), 1.2.8."),
-    "number": ("Mapping; key; positive flag.", "Finite real value; ValueError for booleans, text, NaN or a negative (or zero, if positive)."),
+    "number": ("Mapping; key; positive flag.", "Finite real value, checked with digitalmodel.common.validate; ValueError for booleans, text, None, NaN, complex, masked or time values (np.timedelta64 included) or a negative (or zero, if positive)."),
     "source": ("Mapping.", "Non-blank source text naming the selected limits; ValueError otherwise."),
     "fraction": ("Mapping; key.", "Value in (0, 1]."),
     "not_evaluated": ("Reason text.", "NOT_EVALUATED record with its reason."),
@@ -120,7 +142,7 @@ INVENTORY = {
     "decimal": ("Number.", "Decimal of its text form, so 9.0 - 0.5 is exactly 8.5."),
     "lower_bound_mm": ("Measured; uncertainty [mm].", "max(0, measured - uncertainty) [mm]."),
     "local_screen": ("Element; rule family; limits.", "Renewal, monitor boundary, lower bound, margins [mm] and status."),
-    "global_screen": ("Section block; elements; local rows; family.", "Hull-girder modulus and neutral-axis area check, CSR family only."),
+    "global_screen": ("Section block; elements; local rows; family.", "Hull-girder modulus and neutral-axis area check, CSR family only; RENEW with the consumed members when a member's lower bound is 0 mm."),
     "assess": ("Input mapping (rule family, limits, elements, optional global, buckling, pitting).", "Governing status, verdict, decision and every check."),
 }
 PITTING_INVENTORY = {
@@ -369,7 +391,10 @@ def calculate_global():
             "renew_local_status": governing_local(renew["elements"]),
             "accept_local_status": governing_local(accept["elements"]),
             "percentage_family": assess(global_case(q["renew_measured_mm"], "percentage"))["checks"]["global"],
-            "incomplete_section": assess(global_case(q["renew_measured_mm"], complete=False))["checks"]["global"]}
+            "incomplete_section": assess(global_case(q["renew_measured_mm"], complete=False))["checks"]["global"],
+            "consumed_section": {key: value for key, value in assess(global_case(
+                INPUTS["csr"]["uncertainty_mm"]))["checks"]["global"].items()
+                if key in ("status", "reason", "consumed_members")}}
 
 
 def governing_local(elements):
@@ -413,9 +438,10 @@ def calculate_csv():
 
 
 def calculate_workflow():
-    """Run workflow.router on the revision A CSR plate in fresh folders (revision F).
+    """Run workflow.router on the revision A CSR plate in fresh folders (revisions F, I).
 
-    The HTML carries the run date, so only date-independent facts are recorded.
+    Without an issue mapping the HTML carries the run date, so only date-independent
+    facts are recorded for that run; the configured-issue runs are compared byte for byte.
     """
     from digitalmodel.hull_wastage_screen.screen import assess
     from digitalmodel.hull_wastage_screen.workflow import router
@@ -451,7 +477,24 @@ def calculate_workflow():
         marked["elements"][0]["id"] = "<b>plate</b>"
         router(config(folder / "marked", marked))
         marked_page = (folder / "marked" / "out" / "hull-wastage.html").read_text(encoding="utf-8")
+        issue = {"revision": "G", "date": "2026-12-25", "note": "Re-issue with a configured revision."}
+        issued = []
+        for name in ("issued-1", "issued-2"):
+            cfg = config(folder / name, case)
+            cfg["hull_wastage_screen"]["issue"] = dict(issue)
+            router(cfg)
+            issued.append((folder / name / "out" / "hull-wastage.html").read_bytes())
+        bad = config(folder / "bad-date", case)
+        bad["hull_wastage_screen"]["issue"] = {**issue, "date": "25/12/2026"}
+        try:
+            router(bad)
+        except ValueError as error:
+            bad_date_refusal = str(error)
+        else:
+            raise RuntimeError("a non-ISO issue date was not refused")
+        bad_date_wrote = (folder / "bad-date" / "out").exists() and any((folder / "bad-date" / "out").iterdir())
     history = page.split("<h2>Revision history</h2>", 1)[1]
+    issued_history = issued[0].decode("utf-8").split("<h2>Revision history</h2>", 1)[1]
     return {
         "files": files,
         "saved_equals_assess": saved == result == assess(csr_case(INPUTS["csr"]["measured_mm"])),
@@ -468,6 +511,11 @@ def calculate_workflow():
         "reissue_refusal": reissue,
         "reissue_left_files_unchanged": unchanged,
         "both_inputs_refusal": both_refusal,
+        "configured_issue": issue,
+        "configured_row": "<tr><td>G</td><td>2026-12-25</td><td>Re-issue with a configured revision.</td></tr>" in issued_history,
+        "configured_runs_identical": issued[0] == issued[1],
+        "bad_date_refusal": bad_date_refusal,
+        "bad_date_wrote_files": bad_date_wrote,
     }
 
 
@@ -627,11 +675,11 @@ nav a {{ margin-right: 1em; }}
 <p>Revision E works the global check of <code>global_screen</code> by hand. Three members of the CSR plate above (a 2.000 m bottom strake, a 1.000 m deck strake and a 1.000 m neutral-axis web, depth 2.000 m) have gross offered thickness 11.000 mm. At the 8.800 mm lower bound each member passes the local thickness screen ({esc(gl['renew_local_status'])}), but the deck and bottom moduli are {gr['modulus_ratios']['sm_deck_m3']:.3f} of gross against the selected 0.9, and the web area is {gr['na_area_m2']:.4f} m<sup>2</sup> against the required {gr['na_required_m2']:.4f} m<sup>2</sup>, so the global check is {esc(gr['status'])}. At a 10.300 mm lower bound the ratio is {ga['modulus_ratios']['sm_keel_m3']:.3f} and the web area {ga['na_area_m2']:.4f} m<sup>2</sup>, so it is {esc(ga['status'])} [H, S]. A thickness pass on every member does not clear the hull girder.</p>
 <p>Revision F adds the offline workflow <code>workflow.py</code>. Run on the CSR plate above, <code>router</code> writes {esc(", ".join(wf['files']))} into a fresh folder. The JSON file equals the <code>assess</code> result (lower bound {wf['lower_bound_mm']:.3f} mm, element {esc(wf['element_status'])}, overall {esc(wf['status'])}), and the HTML file holds {len(wf['html_sections'])} sections. A second issue into the same folder is refused and leaves the first issue's files unchanged [S].</p>
 <p>Revision G adds the stiffened-panel path of <code>buckling.py</code>. The revision C plate field carries one {kq['web_height_mm']:.0f} mm flat-bar stiffener whose web is a second CSR element read at the same 8.800 mm lower bound. At {kq['sigma_x_accept_mpa']:.1f} MPa the plate field gives {ka['plate_utilization']:.3f}, the DNV-RP-C201 Sec. 7.7.1 column check {ka['column_utilization']:.3f} and the Sec. 7.5.2 tripping check {ka['torsional_utilization']:.3f}; the column mode governs and the panel is {esc(ka['status'])}. At {kq['sigma_x_renew_mpa']:.1f} MPa the column mode gives {kr['column_utilization']:.3f}, above 1.000, so {esc(kr['status'])}. The column check governs because the slender flat bar trips first: its torsional strength, 204.609 MPa, sets the stiffener-side column strength. Each utilization is worked by hand in section 5 and Table 12.</p>
-<p>No status of a valid input changes. Seven open findings and one fixed finding are in section 8; revision B corrects the statement in F1 about the pitting check, revision C adds F5, revision D adds F6, fixed, revision E adds F7 and revision F adds F8. The CSR and UR Z7 clause references are as the module states them; the 0.5 mm reserve and the 75 % fraction are inputs the caller selects, or opt-in defaults, and are not verified here against the publisher copies.</p>
+<p>No status of a valid input changes. Six open findings and three fixed findings are in section 8; revision B corrects the statement in F1 about the pitting check, revision C adds F5, revision D adds F6, fixed, revision E adds F7, revision F adds F8, revision H fixes F9 and revision I fixes F8. The CSR and UR Z7 clause references are as the module states them; the 0.5 mm reserve and the 75 % fraction are inputs the caller selects, or opt-in defaults, and are not verified here against the publisher copies.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> screens hull-structure wastage from representative thickness readings: a local thickness screen, a hull-girder modulus and neutral-axis area check, plate and stiffened-panel buckling, a pitting-intensity screen, a CSV reader and an offline HTML workflow [S]. This report covers the core, <code>screen.py</code>: the local thickness screen, the opt-in defaults and the governing decision. Revision B adds <code>pitting.py</code>. Revision C adds the unstiffened plate path of <code>buckling.py</code> (<code>plate_screen</code> without a stiffener, and <code>buckling_screen</code>). Revision D adds <code>tm_csv.py</code>. Revision E works the global check (<code>global_screen</code>) on a three-member section. Revision F adds <code>workflow.py</code>. The stiffened-panel path of <code>buckling.py</code> is listed on issue #7120 as a follow-up report.</p>
+<p>The package <code>{PACKAGE}</code> screens hull-structure wastage from representative thickness readings: a local thickness screen, a hull-girder modulus and neutral-axis area check, plate and stiffened-panel buckling, a pitting-intensity screen, a CSV reader and an offline HTML workflow [S]. This report covers the core, <code>screen.py</code>: the local thickness screen, the opt-in defaults and the governing decision. Revision B adds <code>pitting.py</code>. Revision C adds the unstiffened plate path of <code>buckling.py</code> (<code>plate_screen</code> without a stiffener, and <code>buckling_screen</code>). Revision D adds <code>tm_csv.py</code>. Revision E works the global check (<code>global_screen</code>) on a three-member section. Revision F adds <code>workflow.py</code>, and revision G fixes its finding F8. The stiffened-panel path of <code>buckling.py</code> is listed on issue #7120 as a follow-up report.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. No value is added by this report.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -686,7 +734,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 8. Revision E section members, depth {gq['depth_m']:.3f} m.</p>
 <table><thead><tr><th>State</th><th>Thickness [mm]</th><th>A [m<sup>2</sup>]</th><th>z<sub>NA</sub> [m]</th><th>I [m<sup>4</sup>]</th><th>Z<sub>deck</sub> [m<sup>3</sup>]</th><th>Z<sub>keel</sub> [m<sup>3</sup>]</th><th>Modulus ratio</th><th>Web area [m<sup>2</sup>]</th><th>Status</th></tr></thead><tbody>{global_rows}</tbody></table>
 <p class="caption">Table 9. Global check from the public API; measured thickness is the lower bound, reading less 0.200 mm.</p>
-<p>The same section in the percentage family gives {esc(gl['percentage_family']['status'])} ({esc(gl['percentage_family']['reason'])}); with <code>complete_section</code> false it gives {esc(gl['incomplete_section']['status'])} ({esc(gl['incomplete_section']['reason'])}). Age 15 years at a special survey records {esc(ga['age_applicability']['status'])}, applicable {ga['age_applicability']['applicable']} [S].</p>
+<p>The same section in the percentage family gives {esc(gl['percentage_family']['status'])} ({esc(gl['percentage_family']['reason'])}); with <code>complete_section</code> false it gives {esc(gl['incomplete_section']['status'])} ({esc(gl['incomplete_section']['reason'])}). Age 15 years at a special survey records {esc(ga['age_applicability']['status'])}, applicable {ga['age_applicability']['applicable']}. With every member read at 0.200 mm, each lower bound is 0.200 - 0.200 = 0 mm and the check is {esc(gl['consumed_section']['status'])} ({esc(gl['consumed_section']['reason'])}: {esc(", ".join(gl['consumed_section']['consumed_members']))}) [S].</p>
 <p>With a second measured element and no grid for it, the pitting check is {esc(pc['missing_grid']['status'])} and lists the element as missing [S].</p>
 <p><b>Workflow.</b> The revision A CSR plate, with <code>output_dir</code> <code>out</code>, gives the same element row as Table 4: lower bound 9.000 - 0.200 = {wf['lower_bound_mm']:.3f} mm, {esc(wf['element_status'])}. The overall status is {esc(wf['status'])}, because the global, buckling and pitting checks are not supplied. The saved JSON {'equals' if wf['saved_equals_assess'] else 'differs from'} a direct <code>assess</code> call. The HTML {'shows' if wf['html_has_verdict'] else 'omits'} the verdict and holds the sections {esc(", ".join(wf['html_sections']))}. With the element ID <code>&lt;b&gt;plate&lt;/b&gt;</code>, the HTML {'holds the escaped text' if wf['escaped_id']['escaped'] else 'lacks the escaped text'} and {'a raw tag' if wf['escaped_id']['raw'] else 'no raw tag'} [S].</p>
 <table><thead><tr><th>Second call</th><th>Refusal from the public API</th></tr></thead><tbody><tr><td>Same output folder again (first issue's files {'unchanged' if wf['reissue_left_files_unchanged'] else 'changed'})</td><td><code>{esc(wf['reissue_refusal'])}</code></td></tr><tr><td><code>elements</code> and <code>elements_csv</code> both given</td><td><code>{esc(wf['both_inputs_refusal'])}</code></td></tr></tbody></table>
@@ -708,7 +756,8 @@ nav a {{ margin-right: 1em; }}
 <li><b>F5, open (revision C).</b> The plate record gives the utilization and retained fraction but not the elastic or critical stress, the buckling coefficient k or the half-yield bound it was screened against. The 90.113 MPa of section 5 cannot be read from the result, only derived from it. Adding these fields is recommended; no status changes [S].</li>
 <li><b>F6, fixed (revision D).</b> <code>read_elements_csv</code> and <code>assess</code> accepted an element ID with leading or trailing whitespace. A file with rows <code>plate</code> and <code> plate</code> therefore screened two elements where a reviewer reads one, and a section member naming <code>plate</code> bound to only one of them. Both paths now refuse such an ID; <code>test_tm_csv.py</code> holds the regression tests [S, T].</li>
 <li><b>F7, open (revision E).</b> The deck-zone test makes a vertical member whose top reaches 0.9D a deck member, and a neutral-axis member must be vertical. A side shell or longitudinal bulkhead modelled as one member from keel to deck is therefore refused: the 2.000 m web centred at 1.000 m gives <code>{esc(gl['full_depth_web_refusal'])}</code>. The caller must split it into a deck segment and a neutral-axis segment. Recording the split rule in the docstring is recommended; no status changes [S].</li>
-<li><b>F8, open (revision F).</b> The HTML revision table has one row, revision 0, dated with the day of the run (<code>date.today()</code>). Two runs on the same inputs on different days therefore give different HTML bytes, and a re-issue in a fresh folder is again revision 0. The JSON record carries no date and is unaffected. Taking the issue date and revision from the configuration is recommended; no status changes [S].</li>
+<li><b>F8, fixed (revision I).</b> The HTML revision table had one row, revision 0, dated with the day of the run (<code>date.today()</code>). Two runs on the same inputs on different days therefore gave different HTML bytes, and a re-issue in a fresh folder was again revision 0. The JSON record carries no date and is unaffected. The router now takes the row from an optional <code>issue</code> mapping (<code>revision</code>, <code>date</code> as YYYY-MM-DD, <code>note</code>): two runs with issue {esc(wf['configured_issue']['revision'])}, {esc(wf['configured_issue']['date'])} {'give identical' if wf['configured_runs_identical'] else 'give different'} HTML bytes, and the row {'reads' if wf['configured_row'] else 'does not read'} that revision and date. The date 25/12/2026 is refused with <code>{esc(wf['bad_date_refusal'])}</code>, and {'files were' if wf['bad_date_wrote_files'] else 'no file is'} written. Without the mapping the row is still revision 0 with the run date. No status changes; <code>test_workflow.py</code> holds the regression tests [S, T].</li>
+<li><b>F9, fixed (revision H).</b> The method text said a fully consumed member gives RENEW, but <code>global_screen</code> built each member at its lower bound before that branch, so a 0 mm lower bound raised <code>strake dimensions must be finite and positive</code>. The check now returns RENEW with the consumed members, after the geometry and zone checks and before any section property. <code>screen.number</code> now checks its value with <code>digitalmodel.common.validate</code>, so an <code>np.timedelta64</code> value is refused; <code>test_global_consumed.py</code> holds the regression tests [S, T].</li>
 <li><b>Workflow limits.</b> The router writes an initial issue only; retaining earlier issues and their revision history stays with the caller. The HTML repeats the result and adds no check of its own [S].</li>
 <li><b>Global check limits.</b> Lumped thin-walled members about a horizontal keel axis, one thickness per member, no shear lag, no openings and no effective-width reduction. The modulus and area fractions are caller inputs; 0.9 and 0.5 are the values the module states for CSR [2.2.2 a, b] and are not checked here against the publisher copy. Which members contribute, and whether the section is complete, stay with the reviewer [S].</li>
 <li><b>CSV reader limits.</b> Local files only; no URL or network share. One row is one representative element; selecting the readings and assigning zones stay with the reviewer. The SHA-256 binds the bytes read, not the survey record they came from [S].</li>
@@ -718,7 +767,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: class acceptance, survey applicability, selection of representative readings, zone membership, local pitting and grooving relaxations, and any strength check beyond the supplied section and load cases.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F1 and F2 are recommended to become warnings in the element row. F4 needs the publisher copies. F5, F7 and F8 are recommended as small issues. A tripping-bracket spacing in the case block is recommended as a small issue, so that a bracket between frames can be credited.</p>
+<p>F1 and F2 are recommended to become warnings in the element row. F4 needs the publisher copies. F5 and F7 are recommended as small issues. A tripping-bracket spacing in the case block is recommended as a small issue, so that a bracket between frames can be credited.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -744,8 +793,10 @@ hand. Revision D adds the CSV reader (`tm_csv.py`) and fixes finding F6 (IDs
 with surrounding whitespace). Revision E works the hull-girder global check
 (`global_screen`) by hand on a three-member section. Revision F adds the
 offline workflow (`workflow.py`). Revision G adds the stiffened-panel path of
-`buckling.py` (column and tripping) worked by hand. It records seven open
-findings and one fixed.
+`buckling.py` (column and tripping) worked by hand. Revision H fixes finding
+F9 (a fully consumed section member). Revision `I` fixes finding F8 (the workflow
+HTML revision row now comes from the configuration). It records six open
+findings and three fixed.
 
 Rebuild from the repository root:
 
