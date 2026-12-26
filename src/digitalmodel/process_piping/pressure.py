@@ -14,7 +14,7 @@ import sys
 
 from digitalmodel.citations.schema import Citation
 from digitalmodel.common.limits import within_limit
-from ._basis import citations, is_real, positive, nonnegative
+from ._basis import as_python, citations, is_real, positive, nonnegative
 
 
 _NORMAL_MIN = sys.float_info.min
@@ -174,6 +174,21 @@ def hydrotest_pressure(
     )
     if not is_real(other_longitudinal_stress_pa):
         raise ValueError("other longitudinal stress must be finite")
+    # Python numbers from here on: a NumPy unsigned difference below zero
+    # wraps to a large positive margin instead of failing the check below.
+    (
+        design_pressure_pa, design_allowable_pa, test_allowable_pa,
+        design_temperature_k, test_temperature_k, outside_diameter_m,
+        minimum_test_wall_m, test_yield_pa, other_longitudinal_stress_pa,
+        component_test_limit_pa,
+    ) = (
+        as_python(v) for v in (
+            design_pressure_pa, design_allowable_pa, test_allowable_pa,
+            design_temperature_k, test_temperature_k, outside_diameter_m,
+            minimum_test_wall_m, test_yield_pa, other_longitudinal_stress_pa,
+            component_test_limit_pa,
+        )
+    )
     nonnegative(longitudinal_magnitude=abs(other_longitudinal_stress_pa))
     if within_limit(outside_diameter_m / 6, minimum_test_wall_m):
         raise ValueError("hydro screen requires wall < D/6")
