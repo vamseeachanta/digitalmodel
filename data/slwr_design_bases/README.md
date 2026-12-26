@@ -43,3 +43,60 @@ Not established for the Chen rows, and listed in each row's `gaps`:
 - the minimum bend radius, which is 3.675 m in Table 1 and 3.75 m in the section 3.2 text;
 - the touchdown soil, buoyancy section lengths and positions, contents and vessel motions;
 - the buoy the conventional SLWR carries.
+
+## Assumed pipe for the four Ogbeifun configurations
+
+Use these estimates only to reproduce the buoyancy calculation. The published
+OD, ID, SMYS and top-tension unit remain **not established**. The catalogue
+keeps the three pipe fields null. The following call returns a separate
+mapping keyed by row ID. It supplies no load or design verdict.
+
+```python
+from digitalmodel.data_systems.slwr_pipe import ogbeifun_pipe_estimates
+
+estimates = ogbeifun_pipe_estimates("data/slwr_design_bases")
+for row_id, result in estimates.items():
+    print(row_id, result["status"], result["smeared_buoyancy_thickness_m"])
+```
+
+Ogbeifun et al. (2021), §3.1 and Table 4, give the 12 in designation, X70,
+27.500 mm wall, contents density 600 kg/m³ and buoyancy density 500 kg/m³.
+The paper citation and reuse terms are in [sources.yml](sources.yml).
+Two interpretations are **assumed**.
+
+- NPS 12 gives OD 12.750 in in the [public pipe chart comparison](../../docs/domains/materials/line-pipe-walls.md#all-new-matches).
+  The dimensional reference is ASME B36.10M-2004, Table 1, NPS 12.
+  [Fluids 1.2.0](https://github.com/CalebBell/fluids/blob/1.2.0/fluids/piping.py)
+  lists 323.8 mm for that size in `NPS40` and `S40o`, within 0.05 mm
+  of the inch conversion. The schedule is not assumed.
+- The [public grade matrix](../../src/digitalmodel/materials/grades.py)
+  maps X70 to L485, SMYS 485 MPa on the API 5L 46th edition (2018),
+  §9.3.2, Table 7 SI basis. The paper's product specification level is
+  not established. Both standard references are indirect. The public
+  lookups were checked on 2026-12-26.
+
+### Hand checks for 92a/92b and 107a/107b
+
+The uncoated pipe, steel density 7850 kg/m³, seawater density 1025 kg/m³
+and continuous concentric buoyancy layer are **assumed**. With dimensions
+in metres, OD D = 12.750 × 0.0254 = 0.323850 and ID d = D − 2 × 0.027500
+= 0.268850. Steel area A = π × 0.027500 × (D − 0.027500) = 0.025602802 m².
+The bare submerged mass per metre is 7850 A + 600 π d²/4 − 1025 π D²/4
+= 200.9820 + 34.0613 − 84.4309 = 150.6124 kg/m.
+
+For apparent mass ratio r (Table 10), each cubic metre of added buoyancy
+material removes 1025 − 500 = 525 kg of submerged mass. The annulus needs
+area B = (1 − r) × 150.6124 / 525. Solve π t (D + t) = B for radial thickness t.
+
+| Cases | r | B (m²) | Hand t (m) | Table 11 (m) | Absolute difference (m) |
+|---|---:|---:|---:|---:|---:|
+| 92a, 92b | −1.50 | 0.717202 | 0.342567 | 0.34 | 0.002567 |
+| 107a, 107b | −1.75 | 0.788922 | 0.364707 | 0.36 | 0.004707 |
+
+Table 2. Both differences are below half the reported step (0.005 m).
+Agreement at that precision cannot uniquely identify the pipe.
+
+Gross area × SMYS = 0.025602802 × 485 = 12.41736 MN. Taken literally,
+the Table 11 range 2265.41 to 2400.12 MN would be 182.44 to 193.29 times
+that force. Gross yield gives a scale comparison only. An allowable load
+and a corrected unit cannot be inferred. The design check remains unevaluated.

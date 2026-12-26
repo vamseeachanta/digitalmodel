@@ -20,6 +20,7 @@ from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     load_slwr_design_bases,
 )
+from digitalmodel.data_systems.slwr_pipe import ogbeifun_pipe_estimates
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "slwr_design_bases"
@@ -112,3 +113,74 @@ def _copy(tmp_path, mutate):
 def test_refuses_inconsistent_rows(tmp_path, mutate, message):
     with pytest.raises(CatalogueValidationError, match=message):
         load_slwr_design_bases(_copy(tmp_path, mutate))
+
+
+def test_assumed_pipe_reproduces_both_table_11_thicknesses():
+    estimates = ogbeifun_pipe_estimates(DATA)
+    assert set(estimates) == set(IDS)
+    for key, estimate in estimates.items():
+        assert estimate["status"] == "assumed"
+        assert estimate["citation_id"] == "ogbeifun-et-al-2021"
+        # Public line-pipe chart comparison, NPS 12. Hand ID = 323.850 - 2 x 27.500 mm.
+        assert estimate["od_m"] == pytest.approx(0.32385)
+        assert estimate["id_m"] == pytest.approx(0.26885)
+        # API 5L 46th ed. 9.3.2, Table 7 SI, via the public grade matrix.
+        assert estimate["smys_mpa"] == 485
+        assert "9.3.2" in estimate["smys_basis"]
+        # Hand balance (kg/m): steel 200.9820 + contents 34.0613 - displaced 84.4309.
+        assert estimate["bare_submerged_mass_kg_m"] == pytest.approx(150.6124, abs=0.0001)
+        # Annulus areas 0.717202 and 0.788922 m². See the README for the hand steps.
+        hand = 0.342567 if key in IDS[:2] else 0.364707
+        thickness = estimate["smeared_buoyancy_thickness_m"]
+        assert thickness == pytest.approx(hand, abs=0.000001)
+        published = TABLE_10_11[key][-1]
+        assert estimate["published_thickness_m"] == published
+        assert abs(thickness - published) < 0.005
+
+
+def test_table_11_tension_header_cannot_supply_a_design_load():
+    for estimate in ogbeifun_pipe_estimates(DATA).values():
+        # Gross area pi * t * (OD - t) = 25602.802 mm², times 485 N/mm².
+        force = estimate["gross_yield_force_mn"]
+        assert force == pytest.approx(12.41736, abs=0.00001)
+        # Table 11 endpoints if interpreted literally as MN.
+        assert 2265.41 / force == pytest.approx(182.44, abs=0.01)
+        assert 2400.12 / force == pytest.approx(193.29, abs=0.01)
+        assert estimate["top_tension_unit"] == "not established"
+        assert estimate["design_check"] == "not evaluated"
+        assert "top_tension_mn" not in estimate
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), None, True, "0.0275", 0, -1, 0.2])
+def test_refuse_invalid_pipe_inputs(tmp_path, bad):
+    def mutate(records):
+        records[IDS[0]]["pipe"]["wall_thickness_m"] = bad
+
+    with pytest.raises(CatalogueValidationError, match="finite|wall_thickness_m"):
+        ogbeifun_pipe_estimates(_copy(tmp_path, mutate))
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda row: row["pipe"].pop("wall_thickness_m"),
+    lambda row: row["pipe"].update(nominal_size_in=10),
+    lambda row: row["pipe"].update(grade_printed="X65"),
+    lambda row: row["pipe"].update(od_m=0.32385),
+    lambda row: row["pipe"].update(id_m=0.26885),
+    lambda row: row["pipe"].update(smys_mpa=485),
+    lambda row: row.update(contents_density_kg_m3=0.6),
+    lambda row: row.update(buoyancy_material_density_kg_m3=1025),
+    lambda row: row.pop("lazy_wave"),
+    lambda row: row["lazy_wave"].update(apparent_mass_ratio=-1.75),
+    lambda row: row["lazy_wave"].update(smeared_buoyancy_thickness_m=0.35),
+    lambda row: row.update(id="unrecognised"),
+])
+def test_refuse_unsupported_assumptions_and_source_drift(tmp_path, mutate):
+    with pytest.raises(CatalogueValidationError):
+        ogbeifun_pipe_estimates(_copy(tmp_path, lambda records: mutate(records[IDS[0]])))
+
+
+def test_refuse_a_pipe_that_misses_the_published_thickness(monkeypatch):
+    # Assumed fresh water reduces uplift and moves the prediction outside 5 mm.
+    monkeypatch.setattr("digitalmodel.data_systems.slwr_pipe._WATER_KG_M3", 1000.0)
+    with pytest.raises(CatalogueValidationError, match="does not reproduce"):
+        ogbeifun_pipe_estimates(DATA)
