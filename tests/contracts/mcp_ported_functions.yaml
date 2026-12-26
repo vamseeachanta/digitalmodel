@@ -343,3 +343,11 @@ functions:
     output: half_band
     expected: 0.30000000000000004
     source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
+
+  - path: digitalmodel.power.generator_sizing.generator_sizing_screen
+    tool: generator_sizing_screen
+    tool_file: mcp-server/tools/generator-sizing-screen.js
+    parameters: [load_profile_kw, step_load_kw, motor_starting_kva, power_factor, altitude_m, ambient_temp_c, redundancy, unit_rating_kw, altitude_derate_pct_per_100m, derate_above_altitude_m, temp_derate_pct_per_c, derate_above_temp_c, xd_subtransient_pu]
+    output: required_rated_kw
+    expected: 2048.364153627311
+    source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
