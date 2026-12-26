@@ -1,0 +1,1 @@
+- The process_piping module report binds its reviewed source revision to main commit ade6f5f5, the merge of #8171, as revision T; revision S named a branch commit the squash merge dropped (#8175).

@@ -26,7 +26,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="4580f74a33d37cfdef6d83db6f4d65b836bb628e",
+    reviewed_revision="ade6f5f5dedd1c63079cbd687654a38a3f988a82",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -154,7 +154,12 @@ SPEC = kit.ReportSpec(
               "1e300 m, whose cube overflowed; a subnormal square lost precision. "
               "screen_flexibility iterated the string \"6\" into one 6 m leg and read [True] "
               "as a 1 m leg. Each is now refused with ValueError. Binds branch commit "
-              "4580f74a, which holds the new pipe_flexibility.py. No reported value changes."}],
+              "4580f74a, which holds the new pipe_flexibility.py. No reported value changes."},
+             {"revision": "T", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit ade6f5f5 (the merge of "
+              "#8171), which holds the bound bytes. Revision S named branch commit 4580f74a, "
+              "which the squash merge dropped, so the ancestry test failed on main. No "
+              "reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"

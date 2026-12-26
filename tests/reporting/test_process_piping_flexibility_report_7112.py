@@ -106,5 +106,6 @@ def test_report_names_revisions_r_and_s_and_h18():
     assert "pipe_flexibility.py" in html
     assert "[H18]" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert [c["revision"] for c in changes[-2:]] == ["R", "S"]
+    revisions = [c["revision"] for c in changes]
+    assert revisions[revisions.index("R"):revisions.index("R") + 2] == ["R", "S"]
     assert "F17 (fixed)" in html and "(open)" not in html
