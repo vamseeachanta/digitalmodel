@@ -60,6 +60,8 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |
 | 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |
 | 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |
+| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
+| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |
 
 Table 1. Register revision history.
 
@@ -81,16 +83,17 @@ Table 1. Register revision history.
 | Steel catenary risers | `data/scr_design_bases/data.json` | json | 4 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
 | Steel lazy-wave risers | `data/steel_lazy_wave_risers/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
+| Steel lazy-wave risers | `data/slwr_design_bases/data.json` | json | 2 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
-| Pipeline free spans | `data/free_span/data.json` | json | 8 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline free spans | `data/free_span/data.json` | json | 20 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline lateral buckling | `data/f110_friction_bounds/data.json` | json | 6 | friction bound pairs | populated | citation_id per row resolved in sources.yml | none |
 | Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
-| Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/spudcan_penetration/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
@@ -98,13 +101,15 @@ Table 1. Register revision history.
 | Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
 | Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 8 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/seabed_roughness/data.json` | json | 8 | seabed roughness records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/f109_peak_load_coefficients/data.json` | json | 22 | peak load coefficient rows | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
+| Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
 | Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/regional_metocean/data.json` | json | 12 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 14 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
 | Metocean | `data/wave_scatter/data.json` | json | 8 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/seawater_properties/data.json` | json | 30 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |

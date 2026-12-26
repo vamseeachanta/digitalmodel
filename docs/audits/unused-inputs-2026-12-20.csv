@@ -1120,7 +1120,7 @@ nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.gor_scf_per_bbl,chang
 nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.test_quality_score,changed,no effect,"harmless: used: 85 and the changed 116.55 are both at least 80, the same band"
 anchor-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 anchor-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,accepted silently,open
+anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 anchor-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 anchor-capacity,1,default.config.overwrite.output,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.drag_anchor.weight_kn,changed,changed the result,used
@@ -1145,7 +1145,7 @@ anchor-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,ch
 anchor-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 pile-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-pile-capacity,1,pile_capacity.zz_misspelled_key,added,accepted silently,open
+pile-capacity,1,pile_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 pile-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 pile-capacity,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,pile_capacity.pile.diameter_m,changed,changed the result,used
@@ -1168,7 +1168,7 @@ pile-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,chan
 pile-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 scour-assessment,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-scour-assessment,1,scour.zz_misspelled_key,added,accepted silently,open
+scour-assessment,1,scour.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 scour-assessment,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 scour-assessment,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,scour.pipeline.pipe_od_m,changed,changed the result,used
@@ -1193,7 +1193,7 @@ scour-assessment,1,scour.rock_armour.stability_limit,changed,changed the result,
 scour-assessment,1,scour.rock_armour.layer_count,changed,refused (ValueError),refused with a message
 mudmat-bearing-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mudmat-bearing-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,accepted silently,open
+mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 mudmat-bearing-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 mudmat-bearing-capacity,1,default.config.overwrite.output,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.foundation.width_B_m,changed,refused (ValueError),refused with a message
@@ -1213,7 +1213,7 @@ mudmat-bearing-atlas-query,1,parametric_query.point.undrained_shear_strength_kpa
 mudmat-bearing-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 liquefaction-triggering,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,accepted silently,open
+liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 liquefaction-triggering,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 liquefaction-triggering,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,liquefaction.seismic.pga_g,changed,changed the result,used
