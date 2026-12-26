@@ -105,9 +105,11 @@ the effective base B' x L' with su at base level; above 1 the case fails and
 "sliding with torsion" governs when it is the largest utilisation. Skirt side
 resistance is not counted in it, and torsion does not reduce the bearing
 capacity here (not established). A drained case with the key is refused.
+``vh_envelope`` takes the same optional ``torsion_knm``: each envelope point
+also passes this check, so torsion caps the horizontal reach of the envelope.
 
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), torsion in ``vh_envelope``,
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion's reduction of bearing,
 code factor values and comparisons with load tests.
 """
 
@@ -242,12 +244,25 @@ def _base_capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float,
 
 
 def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
-              moment_other: float = 0.0) -> bool:
+              moment_other: float = 0.0, torsion: float = 0.0) -> bool:
     try:
         result = _capacity(base, soil, vertical, horizontal, moment, moment_other)
     except ValueError:
         return False  # eccentricity outside the base: overturning
-    return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
+    if horizontal > result.sliding_capacity_kn or vertical > result.vertical_capacity_kn:
+        return False
+    return torsion == 0.0 or _torsion_utilisation(
+        base, soil, vertical, horizontal, moment, moment_other, torsion) <= 1.0
+
+
+def _torsion_utilisation(base, soil, vertical: float, horizontal: float, moment: float,
+                         moment_other: float, torsion: float) -> float:
+    """Dunne (2016) H-T sliding utilisation on B' x L' with su at base level."""
+    return horizontal_torsion_sliding(
+        width_b_m=base["width_b_m"] - 2.0 * abs(moment) / vertical,
+        length_l_m=base["length_l_m"] - 2.0 * abs(moment_other) / vertical,
+        su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal,
+        torsion_knm=torsion)["utilisation"]
 
 
 def _checked_base(base: Any) -> dict[str, Any]:
@@ -344,24 +359,24 @@ def _vertical_upper_bound(base, soil) -> float:
 
 
 def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int,
-           moment_other: float = 0.0) -> float | None:
+           moment_other: float = 0.0, torsion: float = 0.0) -> float | None:
     step = v_upper / grid
     last = None
     for index in range(1, grid + 1):
-        if _feasible(base, soil, index * step, horizontal, moment, moment_other):
+        if _feasible(base, soil, index * step, horizontal, moment, moment_other, torsion):
             last = index
     if last is None:
         return None
     if last == grid:
         raise ValueError("envelope exceeds the vertical upper bound; widen it")
-    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
+    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other, torsion),
                    last * step, (last + 1) * step)
 
 
 def vh_envelope(
     base: dict[str, Any], soil: dict[str, Any], *, moment_knm: float = 0.0,
     n_points: int = 11, grid: int = 400, moment_other_axis_knm: float = 0.0,
-    resistance_factors: dict[str, Any] | None = None,
+    resistance_factors: dict[str, Any] | None = None, torsion_knm: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Upper branch V_max(H) of the failure envelope at one moment.
 
@@ -378,6 +393,12 @@ def vh_envelope(
         resistance_factors: Optional {"bearing", "sliding", "source"} given by
             the caller; adds vertical_factored_kn = V / bearing,
             horizontal_factored_kn = H / sliding and resistance_factor_source.
+        torsion_knm: Torsion about the vertical axis (kNm, sign ignored),
+            undrained only. Each point must also pass the Dunne (2016) H-T
+            sliding check on B' x L' with su at base level, as in
+            :func:`evaluate_case`; skirt side resistance is not counted in it
+            and torsion does not reduce the bearing capacity (not
+            established). Default 0: the envelope is unchanged.
 
     Returns:
         [{"horizontal_kn": H, "vertical_kn": V_max}, ...] in increasing H.
@@ -390,12 +411,18 @@ def vh_envelope(
     base, soil = _checked_base(base), _checked_soil(soil)
     moment_knm = finite("moment_knm", moment_knm)
     other = finite("moment_other_axis_knm", moment_other_axis_knm)
+    torsion = abs(finite("torsion_knm", torsion_knm))
+    if torsion > 0.0:
+        _torsion(soil, {"torsion_knm": torsion})
 
     def v_max(horizontal: float) -> float | None:
-        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other)
+        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other, torsion)
 
     v_upper = _vertical_upper_bound(base, soil)
     if v_max(0.0) is None:
+        if torsion > 0.0 and _v_max(base, soil, 0.0, moment_knm, v_upper, grid, other) is not None:
+            raise ValueError("no vertical load is carried at this moment: torsion_knm exceeds "
+                             "the torsion sliding capacity of the effective base")
         raise ValueError("no vertical load is carried at this moment: the base overturns")
     h_upper = _capacity(base, soil, v_upper, 0.0, 0.0).sliding_capacity_kn
     if v_max(h_upper) is not None:
