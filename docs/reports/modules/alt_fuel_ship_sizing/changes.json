@@ -3,5 +3,10 @@
     "change": "Initial module report for the tonnage and sail_forces modules: code review, hand-calculated worked example (ITC 1969 gross and net tonnage without and with passengers and with the Reg 4 floors; apparent wind and sail forces) and a true wind angle sweep. tonnage took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN); they must now be nonnegative integers. apparent_wind and sail_forces_apparent returned NaN or infinite forces for non-finite inputs and now refuse them.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds the lh2_fuel_chain module: inventory, hand-calculated energy chain, tank geometry, boil-off and a three-leg voyage with port dwell, converged tank volume checked as a fixed point, consumed and lost BOG handling. cylindrical_tank_geometry took NaN and infinite volume and L/D (NaN or infinite tanks, or D 0 m); size_fuel_chain_voyage and size_fuel_chain took a NaN or infinite fuel margin and failed with 'did not converge'. Both now raise ValueError naming the input.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]

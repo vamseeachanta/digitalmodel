@@ -1,0 +1,1 @@
+- floating_wind module report revision AC: fixes F45, the `iea15_mass_basis` disposition sentence that printed "outside", "inside it", "above" and "sinks" whatever the computed flags and signs were, part of #7105.
