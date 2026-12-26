@@ -449,7 +449,14 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       by the proportion wet and applied at the centre of wetted volume, taken
       (1 - PW) h/2 below the specified centre of volume (retrieved
       25 Dec 2026). Fully submerged, the load point is the centre of volume.
-      :func:`assembly_drag_moment_nm` sums r x F over these parts.
+      :func:`assembly_drag_moment_nm` sums r x F over these parts. Each
+      part also carries its proportion-wet-scaled ``added_mass_tensor_kg``
+      (Ca dM) and ``fluid_inertia_tensor_kg`` (Cm dM, parent axes), the two
+      terms of the fluid inertia load that :func:`assembly_wave_inertia`
+      forms. Cm is the part's ``FluidAccelerationForceCoefficient``, ``~``
+      meaning 1 + Ca (``docs/domains/orcaflex/reference/
+      6d-buoys-lumped-properties.md``, "Fluid inertia specified by diagonal
+      values").
 
     ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
     ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
@@ -507,12 +514,17 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         local = [[0.0] * 3 for _ in range(3)]
         local_drag = [[0.0] * 3 for _ in range(3)]
         local_moment_drag = [[0.0] * 3 for _ in range(3)]
+        local_cm = [[0.0] * 3 for _ in range(3)]
+        cm_values = b.get("FluidAccelerationForceCoefficient", [None, None, None])
         moment_area = b.get("DragAreaMoment", [0.0, 0.0, 0.0])
         moment_cd = b.get("DragMomentCoefficient", [0.0, 0.0, 0.0])
         for axis in range(3):
             reference = b["HydrodynamicMass"][axis]
             mass = displaced if reference is None else float(reference) * 1000.0
             local[axis][axis] = float(b["AddedMassCoefficient"][axis]) * mass
+            # Cm, '~' meaning 1 + Ca (6d-buoys-lumped-properties.md, line 53).
+            local_cm[axis][axis] = (mass + local[axis][axis] if cm_values[axis] is None
+                                    else float(cm_values[axis]) * mass)
             local_drag[axis][axis] = (float(b["DragForceCoefficient"][axis])
                                       * float(b["DragArea"][axis]))
             local_moment_drag[axis][axis] = float(moment_cd[axis]) * float(moment_area[axis])
@@ -521,9 +533,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added = _turned_tensor(rotation, local)
             part_drag = _turned_tensor(rotation, local_drag)
             part_moment_drag = _turned_tensor(rotation, local_moment_drag)
+            part_cm = _turned_tensor(rotation, local_cm)
         else:
             part_added, part_drag = local, local_drag
             part_moment_drag = local_moment_drag
+            part_cm = local_cm
         wet = 1.0
         own_centre = _floats(b["CentreOfVolume"])
         centre = own_centre if b is parent else _turned_offset(
@@ -546,7 +560,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                            "load_point_m": load_point,
                            "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag],
                            "cd_moment_area_tensor_m5": [[wet * v for v in row]
-                                                        for row in part_moment_drag]})
+                                                        for row in part_moment_drag],
+                           "added_mass_tensor_kg": [[wet * v for v in row] for row in part_added],
+                           "fluid_inertia_tensor_kg": [[wet * v for v in row]
+                                                       for row in part_cm]})
         for i in range(3):
             for j in range(3):
                 added[i][j] += wet * part_added[i][j]
@@ -863,6 +880,35 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
             "about_m": about}
 
 
+def _matched_kinematics(hydro: dict[str, Any], kinematics: dict[str, Any]
+                        ) -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    """Pair each lumped part of ``hydro`` with its wave kinematics, or ``None`` if dry.
+
+    Refuses kinematics of another hydro result: each part's point and surface
+    elevation must agree to 1e-9 m.
+    """
+    parent_depth = hydro.get("parent_depth_m")
+    eta_by_part = hydro.get("surface_elevation_by_part") or {}
+    by_part = kinematics.get("by_part", {})
+    if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
+            by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
+        raise ValueError("kinematics do not belong to this hydro result")
+    pairs: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    for part in hydro["lumped_drag_parts"]:
+        name, kin = part["name"], by_part[part["name"]]
+        if kin is None:
+            if part["proportion_wet"] != 0.0:
+                raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+            pairs.append((part, None))
+            continue
+        expected = [*part["load_point_m"][:2], part["load_point_m"][2] - float(parent_depth)]
+        if (any(abs(a - b) > 1e-9 for a, b in zip(kin["point_m"], expected))
+                or not abs(kin["surface_elevation_m"] - eta_by_part.get(name, math.nan)) <= 1e-9):
+            raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+        pairs.append((part, kin))
+    return pairs
+
+
 def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
                        current_m_s: Iterable[float] = (0.0, 0.0, 0.0),
                        structure_velocity_m_s: Iterable[float] = (0.0, 0.0, 0.0),
@@ -892,28 +938,16 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     current = _three_finite(current_m_s, "current_m_s")
     structure = _three_finite(structure_velocity_m_s, "structure_velocity_m_s")
     about = _three_finite(about_m, "about_m")
-    parent_depth = hydro.get("parent_depth_m")
-    eta_by_part = hydro.get("surface_elevation_by_part") or {}
-    by_part = kinematics.get("by_part", {})
-    if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
-            by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
-        raise ValueError("kinematics do not belong to this hydro result")
     rho = float(hydro["water_density_kg_m3"])
     force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
     forces: dict[str, list[float]] = {}
     relative: dict[str, list[float]] = {}
     dry: list[str] = []
-    for part in hydro["lumped_drag_parts"]:
-        name, kin = part["name"], by_part[part["name"]]
+    for part, kin in _matched_kinematics(hydro, kinematics):
+        name = part["name"]
         if kin is None:
-            if part["proportion_wet"] != 0.0:
-                raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
             dry.append(name)
             continue
-        expected = [*part["load_point_m"][:2], part["load_point_m"][2] - float(parent_depth)]
-        if (any(abs(a - b) > 1e-9 for a, b in zip(kin["point_m"], expected))
-                or not abs(kin["surface_elevation_m"] - eta_by_part.get(name, math.nan)) <= 1e-9):
-            raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
         u = [kin["velocity_m_s"][i] + current[i] - structure[i] for i in range(3)]
         speed = math.sqrt(sum(c * c for c in u))
         tensor = part["cd_area_tensor_m2"]
@@ -933,10 +967,77 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         "relative_velocity_by_part_m_s": relative,
         "dry_parts": dry,
         "not_established": [
-            "fluid inertia (Froude-Krylov and added-mass) load from the wave acceleration",
+            "fluid inertia (Froude-Krylov and added-mass) load: not in this drag result; "
+            "assembly_wave_inertia gives it",
             "current profile with depth and wave-current interaction: a uniform current is "
             "added to the wave velocity as given",
             "slam at the surface crossing, shielding between parts and the spar parts",
+        ],
+    }
+
+
+def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
+                          structure_acceleration_m_s2: Iterable[float] = (0.0, 0.0, 0.0),
+                          about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+    """Fluid inertia load on the lumped parts from the wave acceleration, N and N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
+    hydro (checked as in :func:`assembly_wave_drag`). In the parent axes,
+    ``structure_acceleration_m_s2`` is the translational acceleration of the
+    assembly relative to earth (no angular acceleration) and ``about_m`` the
+    moment point. Per wet part p, on each local buoy axis (Orcina, "6D buoy
+    theory: Lumped buoy added mass, damping and drag", section "Added mass
+    and inertia", "Specified by diagonal values", retrieved 26 Dec 2026):
+
+        f_A = Cm dM a_f - Ca dM a_b,   dM = PW M_ref
+
+    with a_f the fluid acceleration and a_b the buoy acceleration relative
+    to earth, Cm ``~`` meaning 1 + Ca (the 1 is the Froude-Krylov force and
+    the Ca term the added mass force). In the parent axes this is
+
+        F_p = C_p a_f(p) - A_p a_b
+
+    with ``C_p`` the part's ``fluid_inertia_tensor_kg`` and ``A_p`` its
+    ``added_mass_tensor_kg``, applied at its ``load_point_m``; the moment is
+    sum (r_p - about) x F_p. a_f(p) is the linear-wave local acceleration at
+    the part from ``kinematics``. Dry parts carry no load and are named in
+    ``dry_parts``.
+    """
+    structure = _three_finite(structure_acceleration_m_s2, "structure_acceleration_m_s2")
+    about = _three_finite(about_m, "about_m")
+    force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    forces: dict[str, list[float]] = {}
+    dry: list[str] = []
+    for part, kin in _matched_kinematics(hydro, kinematics):
+        name = part["name"]
+        if kin is None:
+            dry.append(name)
+            continue
+        cm, ca = part["fluid_inertia_tensor_kg"], part["added_mass_tensor_kg"]
+        a_f = kin["acceleration_m_s2"]
+        f = [sum(cm[i][k] * a_f[k] - ca[i][k] * structure[k] for k in range(3))
+             for i in range(3)]
+        r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        for i in range(3):
+            force[i] += f[i]
+        moment[0] += r[1] * f[2] - r[2] * f[1]
+        moment[1] += r[2] * f[0] - r[0] * f[2]
+        moment[2] += r[0] * f[1] - r[1] * f[0]
+        forces[name] = f
+    return {
+        "force_n": force,
+        "moment_nm": moment,
+        "about_m": about,
+        "force_by_part_n": forces,
+        "dry_parts": dry,
+        "method": "lumped-buoy fluid inertia, diagonal values: Cm dM a_f - Ca dM a_b "
+                  "(Orcina 6D buoy theory, retrieved 26 Dec 2026)",
+        "not_established": [
+            "rotational added inertia (Ca^r dI) and the assembly's angular acceleration",
+            "convective terms of the fluid acceleration: the linear-wave local time "
+            "derivative is used",
+            "spar parts, shielding between parts and slam at the surface crossing",
         ],
     }
 

@@ -1,0 +1,1 @@
+- `assembly_wave_inertia` gives the fluid inertia load of the lumped parts from the wave acceleration, Cm dM a_f - Ca dM a_b per part at its centre of wetted volume, and its moment; `assembly_lumped_hydrodynamics` now lists each part's scaled Ca dM and Cm dM tensors (part of #7305).
