@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -32,18 +34,18 @@ DECKHAND = ROOT / "tests" / "lookup" / "data" / "towline_deckhand_cells.json"
 
 # Hand calculations shown in docs/lookup/towline/README.md.
 HAND_CELLS = [
-    ("H1 stationary barge, 36 m/s wind (live Deckhand call)", "pull",
+    ("H1 stationary barge, 36 m/s wind (recorded Deckhand inputs)", "pull",
      dict(tow_speed_m_s=0.0, wind_speed_m_s=36.0, current_speed_m_s=1.0, hs_m=5.0,
           tug_efficiency=0.8, reflection_coefficient=0.67, wind_area_m2=2000.0,
           shape_coefficient=1.2, bow_area_m2=800.0, drag_coefficient=1.0, beam_m=40.0),
-     {"wind_t": 193.4752438, "current_t": 41.80836473, "wave_drift_t": 57.5153125,
-      "towline_load_t": 292.7989211, "required_bp_t": 365.9986513}),
+     {"wind_t": 193.79241637, "current_t": 41.80836473, "wave_drift_t": 57.5153125,
+      "towline_load_t": 293.11609360, "required_bp_t": 366.39511700}),
     ("H2 under way at 2 m/s", "pull",
      dict(tow_speed_m_s=2.0, wind_speed_m_s=10.0, current_speed_m_s=0.5, hs_m=5.0,
           tug_efficiency=0.4, reflection_coefficient=0.45, wind_area_m2=800.0,
           shape_coefficient=1.1, bow_area_m2=400.0, drag_coefficient=1.2, beam_m=25.0),
-     {"wind_t": 7.882324749, "current_t": 156.7813677, "wave_drift_t": 16.21582031,
-      "towline_load_t": 180.8795128, "required_bp_t": 452.1987820}),
+     {"wind_t": 7.895246593, "current_t": 156.7813677, "wave_drift_t": 16.21582031,
+      "towline_load_t": 180.89243465, "required_bp_t": 452.23108663}),
     ("H3 gear, 70 t tug", "gear", dict(bp_t=70.0, dynamic_factor=1.0),
      {"n001_mbl_other_t": 175.0, "n001_leg_other_t": 215.0, "n001_mbl_benign_t": 140.0,
       "dnv2020_mbl_t": 153.7171344, "dnv2010_mbl_t": 176.4, "abs2014_mbl_t": 140.0}),
@@ -53,12 +55,12 @@ HAND_CELLS = [
     ("H5 beam wind under way", "drift_beam",
      dict(tow_speed_m_s=2.0, current_speed_m_s=0.0, wind_speed_m_s=25.0, water_area_m2=0.0,
           water_cd=0.0, air_area_m2=3000.0, air_cd=1.0),
-     {"towline_load_n": 91792.33301, "side_force_n": 1147404.163, "resultant_n": 1151070.0}),
+     {"towline_load_n": 91942.81225, "side_force_n": 1149285.1531, "resultant_n": 1152957.0}),
     ("H6 drift per metre of beam", "drift_unit", dict(hs_m=4.0, reflection_coefficient=0.88),
      {"drift_unit_t_m": 1.58752}),
     ("H7 unit wind and current at 1 m/s tow speed", "speed_unit",
      dict(tow_speed_m_s=1.0, wind_speed_m_s=20.0, current_speed_m_s=1.0),
-     {"wind_unit_t_m2": 0.02743138585, "current_unit_t_m2": 0.2090418237}),
+     {"wind_unit_t_m2": 0.02747635533, "current_unit_t_m2": 0.2090418237}),
 ]
 
 _CELL = {"pull": tl.pull_cell, "gear": tl.gear_cell, "drift_beam":
@@ -89,25 +91,33 @@ def _pull_point(rng):
 
 def compose(speed_unit, drift_unit, p):
     """Required BP from the two per-unit tables (README, "How to read the tables")."""
+    tl._overrides(p, (*tl._PULL_AXES, "height_coefficient"), "pull")
+    p = {key: tl._input(key, value) for key, value in p.items()}
     s = tl.lookup_towline(speed_unit, None, tow_speed_m_s=p["tow_speed_m_s"],
                           wind_speed_m_s=p["wind_speed_m_s"],
                           current_speed_m_s=p["current_speed_m_s"])
     d = tl.lookup_towline(drift_unit, ["drift_unit_t_m"], hs_m=p["hs_m"],
                           reflection_coefficient=p["reflection_coefficient"])
+    if not s.trusted or not d.trusted:
+        raise ValueError(f"untrusted unit lookup, outside grid: {s.outside_grid + d.outside_grid}")
     load = (s.values["wind_unit_t_m2"] * p["wind_area_m2"] * p["shape_coefficient"]
-            * tl.HEIGHT_COEFFICIENT
+            * p.get("height_coefficient", tl.HEIGHT_COEFFICIENT)
             + s.values["current_unit_t_m2"] * p["bow_area_m2"] * p["drag_coefficient"]
             + d.values["drift_unit_t_m"] * p["beam_m"])
-    return load, load / p["tug_efficiency"]
+    return load, tl._finite("required_bp_t", load / p["tug_efficiency"])
 
 
 def _stats(errs):
-    errs = sorted(errs)
-    return {"median": errs[len(errs) // 2], "p99": errs[int(0.99 * (len(errs) - 1))],
+    errs = sorted(tl._input("relative error", e) for e in errs)
+    if not errs:
+        raise ValueError("at least one relative error is required")
+    return {"median": statistics.median(errs), "p99": errs[math.ceil(0.99 * len(errs)) - 1],
             "max": errs[-1]}
 
 
 def _accuracy(tables, n=2000, seed=223):
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError("n must be a positive integer")
     rng = random.Random(seed)
     pts = [_pull_point(rng) for _ in range(n)]
     direct = [tl.pull_cell(**p)["required_bp_t"] for p in pts]

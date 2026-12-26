@@ -52,8 +52,11 @@ from __future__ import annotations
 
 import math
 import types
+from numbers import Integral
 from typing import Mapping, Optional, Sequence
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import LookupResult, Table, lookup, sweep
 from digitalmodel.marine_operations.towing.bollard_pull import check_bollard_pull
@@ -62,7 +65,7 @@ from digitalmodel.marine_operations.towing.design_checks import (
     check_towing_gear,
 )
 from digitalmodel.marine_operations.towing.drift_force import Flow, drift_force
-from digitalmodel.tug._inputs import _finite
+from digitalmodel.tug._inputs import _checked, _finite
 from digitalmodel.tug.bollard_pull import WindPart, required_bollard_pull
 from digitalmodel.tug.constants import (
     AIR_DENSITY_T_M3,
@@ -192,15 +195,26 @@ def _tow(wind_area, cs, ch, bow_area, cd, beam, hs, r, wind, current):
                                  hs_m=hs, reflection_coefficient=r, flow=flow)
 
 
-def _floats(**named) -> list:
-    """Each value as a finite float, in order; the error names the input.
+def _input(name, value) -> float:
+    """Validate the physical domain before taking magnitudes or converting grid nodes."""
+    check = positive if name in ("beam_m", "tug_efficiency", "bp_t", "selected_mbl_t") else non_negative
+    x = _checked(check, name, value)
+    if name in ("tug_efficiency", "reflection_coefficient") and x > 1:
+        raise ValueError(f"{name} must be <= 1")
+    if name == "dynamic_factor" and x < 1:
+        raise ValueError("dynamic_factor must be >= 1")
+    return x
 
-    Uses :func:`digitalmodel.tug._inputs._finite`: Python and NumPy booleans,
-    None, text, complex numbers, arrays with ndim > 0 and NaN or infinity are
-    refused with a ``ValueError``. NumPy integers, floats and 0-d arrays are
-    accepted.
-    """
-    return [_finite(name, v) for name, v in named.items()]
+
+def _floats(**named) -> list:
+    return [_input(name, v) for name, v in named.items()]
+
+
+def _finite_row(row):
+    for key, value in row.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{key} overflows a float")
+    return row
 
 
 def pull_cell(tow_speed_m_s: float, wind_speed_m_s: float, current_speed_m_s: float,
@@ -216,9 +230,6 @@ def pull_cell(tow_speed_m_s: float, wind_speed_m_s: float, current_speed_m_s: fl
         shape_coefficient=shape_coefficient, bow_area_m2=bow_area_m2,
         drag_coefficient=drag_coefficient, beam_m=beam_m,
         height_coefficient=height_coefficient)
-    if not (math.isfinite(vt) and vt >= 0):
-        # _pull adds the speed to both fluid speeds and does not check its sign.
-        raise ValueError(f"tow_speed_m_s must be finite and >= 0, got {tow_speed_m_s!r}")
     res = _pull(_tow(aw, cs, ch, ab, cd, b, hs, r, vw, vc), vt, eta)
     # Per-unit columns from the same module call with unit linear inputs: they
     # depend only on the non-linear axes and drive the refinement.
@@ -234,11 +245,11 @@ def pull_cell(tow_speed_m_s: float, wind_speed_m_s: float, current_speed_m_s: fl
         "wave_drift_t": res.wave_drift_t,
         "towline_load_t": res.tow_force_t,
         "required_bp_t": res.required_bp_t,
-        "required_bp_n001_t": n001.required_bp_n / N_PER_TF,
+        "required_bp_n001_t": _finite("required_bp_n001_t", n001.required_bp_n / N_PER_TF),
         "wind_unit_t_m2": unit.wind_t,
         "current_unit_t_m2": unit.current_t,
         "drift_unit_t_m": unit.wave_drift_t,
-        "efficiency_factor": eff.required_bp_t / eff.tow_force_t,
+        "efficiency_factor": _finite("efficiency_factor", eff.required_bp_t / eff.tow_force_t),
     }
 
 
@@ -247,8 +258,6 @@ def speed_unit_cell(tow_speed_m_s: float, wind_speed_m_s: float,
     """One cell of ``speed_unit``: wind and current load per unit A Cs Ch and A Cd (tf/m2)."""
     vt, vw, vc = _floats(tow_speed_m_s=tow_speed_m_s, wind_speed_m_s=wind_speed_m_s,
                          current_speed_m_s=current_speed_m_s)
-    if not (math.isfinite(vt) and vt >= 0):
-        raise ValueError(f"tow_speed_m_s must be finite and >= 0, got {tow_speed_m_s!r}")
     u = _pull(_tow(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, vw, vc), vt, 1.0)
     return {"wind_unit_t_m2": u.wind_t, "current_unit_t_m2": u.current_t}
 
@@ -285,7 +294,7 @@ def gear_cell(bp_t: float, dynamic_factor: float) -> dict:
         row[f"{col}_factor"] = res.safety_factor
         row[f"{col}_mbl_t"] = res.required_mbl_t
         row[f"{col}_design_load_t"] = res.design_load_t
-    return row
+    return _finite_row(row)
 
 
 def gear_check_cell(bp_t: float, selected_mbl_t: float) -> dict:
@@ -295,13 +304,13 @@ def gear_check_cell(bp_t: float, selected_mbl_t: float) -> dict:
     """
     bp, mbl = _floats(bp_t=bp_t, selected_mbl_t=selected_mbl_t)
     g = check_towing_gear(TowEquipment(bp * N_PER_TF, 1.0, mbl * N_PER_TF, mbl * N_PER_TF))
-    return {
+    return _finite_row({
         "required_mbl_t": g.required_mbl_n / N_PER_TF,
         "required_leg_ulc_t": g.required_leg_ulc_n / N_PER_TF,
         "utilisation": g.required_mbl_n / (mbl * N_PER_TF),
         "towline_ok": bool(g.towline_ok),
         "bridle_ok": bool(g.bridle_ok),
-    }
+    })
 
 
 def drift_cell(tow_speed_m_s: float, current_speed_m_s: float, wind_speed_m_s: float,
@@ -317,11 +326,9 @@ def drift_cell(tow_speed_m_s: float, current_speed_m_s: float, wind_speed_m_s: f
         tow_speed_m_s=tow_speed_m_s, current_speed_m_s=current_speed_m_s,
         wind_speed_m_s=wind_speed_m_s, water_area_m2=water_area_m2, water_cd=water_cd,
         air_area_m2=air_area_m2, air_cd=air_cd)
-    if not (math.isfinite(vt) and vt >= 0):
-        raise ValueError(f"tow_speed_m_s must be finite and >= 0, got {tow_speed_m_s!r}")
-    if heading == "head":
+    if isinstance(heading, str) and heading == "head":
         cv, wv = (-vc, 0.0), (-vw, 0.0)
-    elif heading == "beam":
+    elif isinstance(heading, str) and heading == "beam":
         cv, wv = (0.0, vc), (0.0, vw)
     else:
         raise ValueError(f"heading must be 'head' or 'beam', got {heading!r}")
@@ -350,10 +357,30 @@ def drift_cell(tow_speed_m_s: float, current_speed_m_s: float, wind_speed_m_s: f
     return row
 
 
+def _overrides(values, names, label):
+    if values is None:
+        return {}
+    if not isinstance(values, Mapping):
+        raise ValueError(f"{label} must be a mapping")
+    for key in values:
+        if key not in names:
+            raise ValueError(f"unknown {label} key {key!r}")
+    return values
+
+
 def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
-    over = dict(overrides or {})
-    return {a: list(over.get(a, AXES[_AXIS_DEFAULT.get((name, a), a)]))
-            for a in _TABLE_AXES[name]}
+    axes = _TABLE_AXES[name]
+    over = _overrides(overrides, axes, "grid")
+    grid = {}
+    for a in axes:
+        nodes = over.get(a, AXES[_AXIS_DEFAULT.get((name, a), a)])
+        if isinstance(nodes, (str, bytes, bytearray)):
+            raise ValueError(f"{a} needs a sequence of numeric nodes")
+        try:
+            grid[a] = [_input(a, v) for v in nodes]
+        except TypeError as exc:
+            raise ValueError(f"{a} needs a sequence of numeric nodes") from exc
+    return grid
 
 
 def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None, *,
@@ -371,6 +398,11 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
         raise ValueError(f"name must be one of {TABLES}, got {name!r}")
     if max_cells is None:
         max_cells = MAX_CELLS[name]
+    if not isinstance(refine, bool):
+        raise ValueError("refine must be a boolean")
+    if isinstance(max_cells, bool) or not isinstance(max_cells, Integral) or max_cells < 1:
+        raise ValueError("max_cells must be a positive integer")
+    max_cells = int(max_cells)
     g = _grid(name, grid)
     units = {}
     extra = {}
@@ -403,8 +435,8 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
         units = {"bp_t": "tf", "selected_mbl_t": "tf"}
     else:
         heading = name.split("_")[1]
-        tol = {"current_unit_n_m2": 0.02 * 0.5 * 1025.0 * 15.0 ** 2,
-               "wind_unit_n_m2": 0.02 * 0.5 * 1.22 * 105.0 ** 2}
+        tol = {"current_unit_n_m2": 0.02 * 500 * SEAWATER_DENSITY_T_M3 * 15.0 ** 2,
+               "wind_unit_n_m2": 0.02 * 500 * AIR_DENSITY_T_M3 * 105.0 ** 2}
         table = sweep(lambda **kw: drift_cell(**kw, heading=heading), g, {}, refine_tol=tol,
                       refine=refine, max_cells=max_cells)
         units = {"speeds": "m/s", "areas": "m2", "forces": "N"}
@@ -418,14 +450,14 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
 def build_all(refine: bool = True, max_cells: Optional[Mapping[str, int]] = None,
               grid: Optional[Mapping[str, Mapping[str, Sequence[float]]]] = None) -> dict:
     """Every table, keyed by name. ``grid`` maps a table name to its axis overrides."""
-    caps = dict(MAX_CELLS)
-    caps.update(max_cells or {})
-    return {name: build_table(name, (grid or {}).get(name), refine=refine, max_cells=caps[name])
+    caps = {**MAX_CELLS, **_overrides(max_cells, TABLES, "max_cells")}
+    grid = _overrides(grid, TABLES, "grid")
+    return {name: build_table(name, grid.get(name), refine=refine, max_cells=caps[name])
             for name in TABLES}
 
 
 def _close(a: float, b: float, rel: float = REL) -> bool:
-    return abs(a - b) <= rel * max(abs(a), abs(b))
+    return math.isfinite(a) and math.isfinite(b) and math.isclose(a, b, rel_tol=rel)
 
 
 def _scaled(r, col, unit, factors) -> bool:
@@ -514,9 +546,7 @@ def invariants(name: str) -> list:
             Monotone("drift_unit_t_m", "reflection_coefficient", "non_decreasing",
                      name="drift non-decreasing in R"),
             RowRule("drift depends on R Hs only (drift / (R Hs)^2 is one constant)",
-                    lambda r: r["r_hs_m"] == 0 and r["drift_unit_t_m"] == 0
-                    or _close(r["drift_unit_t_m"] / r["r_hs_m"] ** 2,
-                              _DRIFT_CONSTANT, 1e-12),
+                    lambda r: _close(r["drift_unit_t_m"], _DRIFT_CONSTANT * r["r_hs_m"] ** 2),
                     lambda r: repr(r["drift_unit_t_m"])),
         ]
     if name == "gear":
@@ -565,8 +595,7 @@ def invariants(name: str) -> list:
             Monotone("required_mbl_t", "bp_t", "non_decreasing",
                      name="required MBL non-decreasing in BP"),
             RowRule("towline_ok = utilisation <= 1",
-                    lambda r: bool(r["towline_ok"]) == (r["utilisation"] <= 1.0 + 1e-9)
-                    or abs(r["utilisation"] - 1.0) <= 1e-9,
+                    lambda r: r["towline_ok"] == within_limit(r["utilisation"], 1.0),
                     lambda r: f"{r['towline_ok']!r} {r['utilisation']!r}"),
             RowRule("bridle_ok implies towline_ok",
                     lambda r: not r["bridle_ok"] or r["towline_ok"],
@@ -724,12 +753,18 @@ def lookup_towline(table: Table, outputs: Optional[Sequence[str]] = None,
 
     NumPy integers, floats and 0-d arrays are accepted; the point is converted
     to plain floats. Python and NumPy booleans, None, text and NaN or infinity
-    are refused with a ``ValueError`` that names the input
-    (:func:`digitalmodel.tug._inputs._finite`).
+    and values outside the physical domain raise a ``ValueError`` naming the
+    input. Valid off-grid points are flagged.
+    Read verdicts from the result flags. They cannot be interpolated.
     """
-    clean = {}
+    if outputs is not None and (
+        isinstance(outputs, str) or not isinstance(outputs, Sequence)
+        or any(not isinstance(c, str) or c not in table.outputs for c in outputs)
+    ):
+        raise ValueError(f"outputs must name numeric columns {table.outputs}. Read flags separately.")
+    clean = dict(point)
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        clean[a] = _finite(a, point[a])
+        clean[a] = _input(a, point[a])
     return lookup(table, clean, outputs)
