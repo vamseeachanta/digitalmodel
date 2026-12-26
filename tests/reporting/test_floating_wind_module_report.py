@@ -1008,10 +1008,38 @@ def test_report_records_revision_ab_platform_builder():
     for key in ("f44_orcaflex_on_oc4", "f44_upper_case_iea15"):
         assert pb[key].startswith("ValueError: case builder must be one of"), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AB"
-    assert changes[-1]["change"].startswith("Records F44")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AB"].startswith("Records F44")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AB</td>" in text
     assert "F44, fixed (revision AB)" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AB records F44" in readme
+
+
+def test_report_records_revision_ac_oc3_member_drag():
+    """Revision AC: OC3 member drag against a closed-form hand integral (H31), F45 and F46."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    oc3 = data["oc3_spec"]
+    # H31: 0.5 rho Cd int D dz and 0.5 rho Cd int D |z|^3 dz over the three members,
+    # 9.4 m from z = -120 to -12 m, a linear taper to 6.5 m at -4 m, 6.5 m to the surface.
+    k = 0.5 * 1.025 * 0.6
+    area = 9.4 * 108.0 + 8.0 * (9.4 + 6.5) / 2.0 + 6.5 * 4.0
+    # taper D(s) = 5.05 + 0.3625 s for s = -z in [4, 12]
+    taper = 5.05 * (12.0**4 - 4.0**4) / 4.0 + 0.3625 * (12.0**5 - 4.0**5) / 5.0
+    inertia = 9.4 * (120.0**4 - 12.0**4) / 4.0 + taper + 6.5 * 4.0**4 / 4.0
+    assert oc3["water_density_te_m3"] == 1.025 and oc3["cd"] == 0.6
+    assert oc3["quadratic_damping"][0] == pytest.approx(k * area, rel=1e-12)
+    assert oc3["quadratic_damping"][4] == pytest.approx(k * inertia, rel=1e-12)
+    assert oc3["linear_damping"] == [100.0, 100.0, 130.0, 0.0, 0.0, 13000.0]
+    for key in ("f45_nan_density", "f45_negative_cd", "f45_zero_diameter", "f46_negative_damping"):
+        assert oc3[key].startswith("ValueError: "), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AC"
+    assert changes[-1]["change"].startswith("Adds the OC3 spar builder")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AC</td>" in text
+    assert "F45, fixed (revision AC)" in text and "F46, fixed (revision AC)" in text
+    assert "[H31]" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AC adds the OC3 spar builder" in readme

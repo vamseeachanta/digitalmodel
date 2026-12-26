@@ -21,6 +21,7 @@ damping (``member_quadratic_damping``); the source note states its departures.
 from __future__ import annotations
 
 import copy
+import math
 from pathlib import Path
 from typing import Any
 
@@ -92,6 +93,17 @@ def load_sources(folder: Path = FOLDER) -> tuple[dict, dict]:
     return merged, data
 
 
+def _finite(value: Any, name: str, *, lower: float | None = None, strict: bool = False) -> float:
+    """Return ``value`` as a float; refuse booleans, non-numbers and non-finite values,
+    and values below ``lower`` (or equal to it when ``strict``)."""
+    bound = "" if lower is None else f" {'>' if strict else '>='} {lower:g}"
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number{bound}; got {value!r}")
+    if lower is not None and (value <= lower if strict else value < lower):
+        raise ValueError(f"{name} must be a finite number{bound}; got {value!r}")
+    return float(value)
+
+
 def _linear_terms(data: dict) -> tuple[list[float], float]:
     """Diagonal AddBLin (kN units) and the AddCLin yaw spring (N m/rad).
 
@@ -107,7 +119,9 @@ def _linear_terms(data: dict) -> tuple[list[float], float]:
                 raise ValueError("off-diagonal AddBLin cannot be written as other damping")
             if (i, j) != (YAW, YAW) and stiffness[i][j] != 0.0:
                 raise ValueError("AddCLin entries other than yaw are not handled")
-    return [damping[i][i] / 1000.0 for i in range(6)], stiffness[YAW][YAW]
+    diagonal = [_finite(damping[i][i], f"AddBLin[{i + 1},{i + 1}]", lower=0.0) for i in range(6)]
+    yaw_spring = _finite(stiffness[YAW][YAW], f"AddCLin[{YAW + 1},{YAW + 1}]")
+    return [b / 1000.0 for b in diagonal], yaw_spring
 
 
 def _column_integrals(z1: float, d1: float, z2: float, d2: float) -> tuple[float, float]:
@@ -139,14 +153,25 @@ def member_quadratic_damping(data: dict, water_density_te_m3: float) -> list[flo
     still water level: surge and sway ``0.5 rho Cd int D dz``, roll and pitch
     ``0.5 rho Cd int D |z|^3 dz``. Heave and yaw are 0. Refuses inclined or
     off-axis members, non-zero axial drag and marine-growth drag, which this
-    form does not carry.
+    form does not carry. Refuses a water density that is not a finite number > 0,
+    a ``SimplCd`` that is not a finite number >= 0, a member diameter that is not
+    a finite number > 0 and a joint coordinate that is not finite.
     """
+    rho = _finite(water_density_te_m3, "water_density_te_m3", lower=0.0, strict=True)
     hydro = data["hydrodynamics"]
     coeff = hydro["member_simple_coefficients"]["value"]
     if coeff["SimplAxCd"] != 0.0 or coeff["SimplCdMG"] != 0.0:
         raise ValueError("axial or marine-growth member drag is not handled")
-    joints = {row[0]: row[1:4] for row in hydro["member_joints"]["value"]}
-    props = {row[0]: row[1] for row in hydro["member_property_sets"]["value"]}
+    cd = _finite(coeff["SimplCd"], "SimplCd", lower=0.0)
+    joints = {}
+    for row in hydro["member_joints"]["value"]:
+        xyz = row[1:4]
+        if any(isinstance(c, bool) or not isinstance(c, (int, float)) or not math.isfinite(c)
+               for c in xyz):
+            raise ValueError(f"member joint {row[0]} coordinates must be finite numbers; got {xyz!r}")
+        joints[row[0]] = xyz
+    props = {row[0]: _finite(row[1], f"member property set {row[0]} diameter", lower=0.0, strict=True)
+             for row in hydro["member_property_sets"]["value"]}
     area = inertia = 0.0
     for row in hydro["members"]["value"]:
         (x1, y1, z1), (x2, y2, z2) = joints[row[1]], joints[row[2]]
@@ -155,7 +180,7 @@ def member_quadratic_damping(data: dict, water_density_te_m3: float) -> list[flo
         da, di = _column_integrals(z1, props[row[3]], z2, props[row[4]])
         area += da
         inertia += di
-    k = 0.5 * water_density_te_m3 * coeff["SimplCd"]
+    k = 0.5 * rho * cd
     return [k * area, k * area, 0.0, k * inertia, k * inertia, 0.0]
 
 
