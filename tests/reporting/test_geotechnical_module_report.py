@@ -1145,6 +1145,16 @@ def test_api_replay_gravity_anchor_matches_hand_values():
     assert_gravity_anchor_oracle(builder().calculate())
 
 
+def test_gravity_anchor_zero_friction_angle():
+    module = builder()
+    case = dict(module.INPUTS["gravity_anchor"], phi_deg=0.0)
+    result = module.gravity_anchor_case({"gravity_anchor": case})
+    # tan²(45°) = 1, so passive and active pressure cancel.
+    assert result["passive_coefficient"] == 1.0
+    assert result["reaction_factor"] == result["base_friction_kn"] == 0.0
+    assert result["front_resistance_kn"] == result["drained_factor_of_safety"] == 0.0
+
+
 def test_wrong_gravity_anchor_value_fails_oracle():
     data = builder().calculate()
     data["gravity_anchor"]["base_friction_kn"] *= 1.001
