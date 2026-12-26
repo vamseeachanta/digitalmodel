@@ -13,14 +13,18 @@ displacements. ``write_strip_deck`` writes the same quarter bar as a 2D
 plane-stress strip of CPS4 elements with several elements across the half
 width, so the neck can narrow within the section; the refined solid and
 the strip give the 3D and the 2D plane-stress answer for the same bar.
-A gauge-section coupon
-meshed in gmsh_meshing is not modelled.
+``width`` is the modelled half width for ``write_bar_deck`` but the full
+width for ``write_strip_deck``, so the same inputs give the strip half the
+brick's section.
+The gauge-section coupon outline is meshed by
+``gmsh_meshing.tensile_coupon``; no deck is written for it yet.
 
 Accepted inputs: length, width, thickness, Young's modulus and end
 displacement finite and positive; Poisson's ratio and imperfection in
 [0, 0.5); plastic rows
-finite pairs of (true stress, plastic strain) as ``add_plasticity`` takes
-them; elements along, across and through positive integers (NumPy
+finite pairs of (true stress, plastic strain) that ``inp_writer.plastic_curve``
+accepts, as ``add_plasticity`` does (non-empty, first strain zero, stress
+above zero, strain rising, stress not falling); elements along, across and through positive integers (NumPy
 integers accepted).
 """
 
@@ -33,7 +37,7 @@ from pathlib import Path
 import numpy as np
 
 from digitalmodel.common.validate import finite_values, in_range, positive
-from digitalmodel.solvers.calculix.inp_writer import INPWriter
+from digitalmodel.solvers.calculix.inp_writer import INPWriter, plastic_curve
 
 _TOTAL = re.compile(
     r"total force \(fx,fy,fz\) for set (\S+) and time\s+(\S+)\s*\n\s*\n?"
@@ -110,7 +114,7 @@ def write_strip_deck(path, *, length, width, thickness, youngs_modulus,
     displacement = positive("end_displacement", end_displacement)
     step = in_range("increment", increment, 0.0, 1.0, low_inclusive=False)
     reduction = in_range("imperfection", imperfection, 0.0, 0.5, high_inclusive=False)
-    rows = _rows(plastic_rows)
+    curve = plastic_curve(_rows(plastic_rows).tolist())
     nx = _count(elements_along)
     ny = _count(elements_across, "elements_across")
 
@@ -129,7 +133,7 @@ def write_strip_deck(path, *, length, width, thickness, youngs_modulus,
                       ("YZERO", [node(i, 0) for i in range(nx + 1)])):
         lines += [f"*NSET, NSET={name}", *(f"{n}," for n in ids)]
     lines += ["*MATERIAL, NAME=BAR", "*ELASTIC", f"{modulus!r}, {nu!r}", "*PLASTIC",
-              *(f"{s!r}, {e!r}" for s, e in rows.tolist()),
+              *(f"{s!r}, {e!r}" for s, e in curve),
               "*SOLID SECTION, ELSET=EALL, MATERIAL=BAR", f"{thickness!r}",
               f"*STEP, NLGEOM, INC={int(10 / step) + 100}", "*STATIC",
               f"{step!r}, 1.0, {step / 100!r}, {step!r}",

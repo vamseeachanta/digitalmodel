@@ -282,6 +282,19 @@ def test_six_public_drift_values(od, weight, drift):
     assert api_drift(product.id_in) == pytest.approx(drift)
 
 
+@pytest.mark.parametrize("ppg", [65.4, 70.0])
+def test_buoyancy_refuses_fluid_at_or_above_steel_density(ppg):
+    with pytest.raises(ValueError, match="fluid density"):
+        buoyancy_factor(Q_(ppg, "ppg"))
+
+
+def test_buoyancy_uses_supplied_material_density_in_consistent_units():
+    material = Q_(2.0, "g/cm**3")
+    assert buoyancy_factor(Q_(1000, "kg/m**3"), material) == pytest.approx(0.5)
+    with pytest.raises(ValueError, match="fluid density"):
+        buoyancy_factor(Q_(2100, "kg/m**3"), material)
+
+
 def test_geometry_limits_and_drift_clearance():
     assert not runnable(4.5, api_drift(4.778))
     assert runnable(4.45, 4.653)

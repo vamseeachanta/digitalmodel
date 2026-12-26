@@ -16,6 +16,7 @@ solution or licensed solver result is produced by these infrastructure checks.
 | 4 | 2026-12-24 | Add `require_hosted_enrollment`, the hosted refusal check for the classified adapters. |
 | 5 | 2026-12-24 | Make the CalculiX thread count and MYSTRAN timeout strict, checked before launch or output removal. |
 | 6 | 2026-12-24 | Launch CalculiX by absolute path with only `OMP_NUM_THREADS` in its environment. |
+| 7 | 2026-12-24 | Remove MYSTRAN stale outputs with `lstat` and descriptor-relative unlink, checking every slot first. |
 
 ## Inputs, method and guarantees
 
@@ -170,7 +171,13 @@ executable itself is not digest-witnessed.
 `mystran.MystranChain.solve(timeout)` accepts a finite real number of seconds
 greater than 0 (Python or NumPy) and passes it on as a float; booleans, text,
 `None`, NaN, infinity, masked, complex and time values are refused before any
-stale output is removed. Both adapters remain **NOT_ENROLLED**.
+stale output is removed. Before launch, `solve` inspects the six stale
+output names (`F06`, `OP2`, `ERR`, upper and lower case) with `lstat`, relative
+to one descriptor of the work directory where the platform supports `dir_fd`. A
+link is removed, never followed, so a dangling link cannot redirect solver
+output. A directory in any slot raises `IsADirectoryError` before anything is
+removed. The executable is not digest-witnessed. Both adapters remain
+**NOT_ENROLLED**.
 
 `require_hosted_enrollment(adapter)` is the hosted refusal check. Its registry
 `HOSTED_ADAPTER_STATUS` holds the eight paths above (relative to
@@ -204,6 +211,8 @@ use real filesystem descriptors. Production checks have no such exclusion.
 `tests/solvers/calculix/test_solve_inputs.py` and
 `tests/solvers/mystran/test_solve_inputs.py` replace `subprocess.run`, so no
 solver starts, and check that refused values launch nothing and remove no output.
+`tests/solvers/mystran/test_stale_output_removal.py` uses synthetic links
+and directories in the output slots; no solver starts.
 `tests/workflows/test_hosted_enrollment.py` checks the registry against the
 classification table, refusal of each adapter, unknown and malformed names and
 non-text values.
