@@ -7,7 +7,9 @@ The yearly files are public, for example::
     https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz
 
 Columns ``WVHT`` (significant wave height, m) and ``DPD`` (dominant wave
-period, s) are used; ``99.00`` marks a missing value (NDBC, Measurement
+period, s) are used, at the positions named by each file's header line
+(``YYYY ...`` before 2007, without a minute column before 2005; ``#YY ...``
+from 2007); ``99.00`` marks a missing value (NDBC, Measurement
 Descriptions and Units, https://www.ndbc.noaa.gov/faq/measdes.shtml). A record
 is used only when both are present and DPD is positive. For each UTC hour the used record nearest
 the top of the hour within 30 minutes is kept; on a tie the earlier record is
