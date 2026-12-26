@@ -27,8 +27,8 @@ Relations (per MMBtu of LNG loaded unless stated):
   ``m * HH + fee`` (gas indexed at ``m`` times Henry Hub plus a fixed fee).
 * Payback of the plant on the fixed fee: yearly cash ``fee * E_contracted -
   fixed operating cost``. Simple payback is ``capex / cash``; discounted
-  payback is the first year in which the present value of the cash reaches
-  ``capex`` at discount rate ``r``. Construction time and interest during
+  payback interpolates within the year when discounted receipts reach
+  ``capex``. Neither recovery time extends beyond the supplied contract. Construction time and interest during
   construction are outside, and tax is ignored: a screening figure.
 
 Synthetic check (numbers chosen for arithmetic only)::
@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
-from numbers import Integral
+from numbers import Integral, Real
 
 from digitalmodel.field_development.lng_train_energy import Cited
 
@@ -63,17 +63,55 @@ __all__ = [
 ]
 
 
+def _number(name: str, value: Real, *, minimum: float | None = None) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
+    try:
+        x = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} is out of range") from exc
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite")
+    if minimum is not None and x < minimum:
+        raise ValueError(f"{name} must be >= {minimum}")
+    return x
+
+
+def _positive(name: str, value: Real) -> float:
+    x = _number(name, value)
+    if x <= 0:
+        raise ValueError(f"{name} must be positive")
+    return x
+
+
+def _cited(name: str, item: Cited) -> float:
+    if not isinstance(item, Cited):
+        raise ValueError(f"{name} needs a cited value")
+    return _positive(name, item.value)
+
+
 def _frac(c: Cited, name: str) -> float:
-    if not 0 < c.value < 1:
-        raise ValueError(f"{name} is a fraction between 0 and 1 ({c.source})")
-    return c.value
+    value = _cited(name, c)
+    if value >= 1:
+        raise ValueError(f"{name} must be below 1")
+    return value
+
+
+def _periods(name: str, value: int) -> int:
+    # Bound the annual series allocated by payback, including for JSON input.
+    if isinstance(value, bool) or not isinstance(value, Integral) or not 1 <= value <= 10_000:
+        raise ValueError(f"{name} must be an integer from 1 to 10000")
+    return int(value)
 
 
 def annual_output_mmbtu(*, capacity_mtpa: Cited, mmbtu_per_tonne: Cited, utilisation: Cited) -> float:
     """MMBtu a year at a share of nameplate capacity."""
-    if utilisation.value > 1.2:
+    u = _cited("utilisation", utilisation)
+    if u > 1.2:
         raise ValueError("utilisation above 120% of nameplate is not credible")
-    return capacity_mtpa.value * 1e6 * mmbtu_per_tonne.value * utilisation.value
+    capacity = _cited("capacity_mtpa", capacity_mtpa)
+    energy = _cited("mmbtu_per_tonne", mmbtu_per_tonne)
+    return _positive("annual_mmbtu", capacity * 1e6 * energy * u)
 
 
 @dataclass(frozen=True)
@@ -98,24 +136,29 @@ def operating_cost(
 ) -> OperatingCost:
     """Operating cost per MMBtu of LNG, gas excluded. See module docstring."""
     f = _frac(fuel_share_of_feed, "fuel_share_of_feed")
-    if not annual_mmbtu > 0:
-        raise ValueError("annual_mmbtu must be positive")
-    fuel = f / (1 - f) * henry_hub_usd_per_mmbtu.value
-    fixed = om_usd_per_mmbtu.value
-    fixed_year = fixed * annual_mmbtu
+    annual = _positive("annual_mmbtu", annual_mmbtu)
+    fuel = f / (1 - f) * _cited("henry_hub_usd_per_mmbtu", henry_hub_usd_per_mmbtu)
+    fixed = _cited("om_usd_per_mmbtu", om_usd_per_mmbtu)
+    fixed_year = _positive("fixed_usd_per_year", fixed * annual)
     power = 0.0
-    if grid_power_usd_per_mwh is not None:
-        if grid_kwh_per_tonne is None or mmbtu_per_tonne is None:
-            raise ValueError("grid power needs kWh per tonne and MMBtu per tonne")
-        power = grid_power_usd_per_mwh.value * grid_kwh_per_tonne.value / 1e3 / mmbtu_per_tonne.value
-    return OperatingCost(fuel, fixed, power, fuel + fixed + power, fixed_year, f)
+    if any(v is not None for v in (grid_power_usd_per_mwh, grid_kwh_per_tonne, mmbtu_per_tonne)):
+        price = _cited("grid_power_usd_per_mwh", grid_power_usd_per_mwh)
+        demand = _cited("grid_kwh_per_tonne", grid_kwh_per_tonne)
+        energy = _cited("mmbtu_per_tonne", mmbtu_per_tonne)
+        power = _positive("power_usd_per_mmbtu", price * demand / 1e3 / energy)
+    total = _positive("total_usd_per_mmbtu", fuel + fixed + power)
+    return OperatingCost(fuel, fixed, power, total, fixed_year, f)
 
 
 def cargo_mmbtu(*, cargo_m3: Cited, fill: Cited, lng_density_kg_m3: Cited, mmbtu_per_tonne: Cited) -> float:
     """Energy loaded in one cargo."""
-    if fill.value > 1:
+    fraction = _cited("fill", fill)
+    if fraction > 1:
         raise ValueError("fill is a fraction of ship volume")
-    return cargo_m3.value * fill.value * lng_density_kg_m3.value / 1e3 * mmbtu_per_tonne.value
+    volume = _cited("cargo_m3", cargo_m3)
+    density = _cited("lng_density_kg_m3", lng_density_kg_m3)
+    energy = _cited("mmbtu_per_tonne", mmbtu_per_tonne)
+    return _positive("cargo_mmbtu", volume * fraction * density / 1e3 * energy)
 
 
 def shipping_cost_per_mmbtu(
@@ -128,16 +171,17 @@ def shipping_cost_per_mmbtu(
     fob_usd_per_mmbtu: float,
 ) -> tuple[float, float]:
     """Cost per MMBtu delivered and the delivered MMBtu, for one round trip."""
-    # #6299: a zero cargo raised ZeroDivisionError; NaN gave a NaN cost.
-    if not (math.isfinite(loaded_mmbtu) and loaded_mmbtu > 0):
-        raise ValueError(f"loaded_mmbtu must be finite and > 0, got {loaded_mmbtu}")
-    _non_negative("port_and_canal_usd", port_and_canal_usd)
-    _non_negative("fob_usd_per_mmbtu", fob_usd_per_mmbtu)
+    loaded = _positive("loaded_mmbtu", loaded_mmbtu)
+    port = _number("port_and_canal_usd", port_and_canal_usd, minimum=0)
+    fob = _number("fob_usd_per_mmbtu", fob_usd_per_mmbtu, minimum=0)
     b = _frac(boil_off_per_day, "boil_off_per_day")
-    lost = loaded_mmbtu * (1 - (1 - b) ** one_way_days.value)
-    delivered = loaded_mmbtu - lost
-    charter = charter_usd_per_day.value * 2 * one_way_days.value
-    return (charter + port_and_canal_usd + lost * fob_usd_per_mmbtu) / delivered, delivered
+    days = _cited("one_way_days", one_way_days)
+    log_retained = days * math.log1p(-b)
+    delivered = _positive("delivered_mmbtu", loaded * math.exp(log_retained))
+    lost = -loaded * math.expm1(log_retained)
+    charter = _cited("charter_usd_per_day", charter_usd_per_day) * 2 * days
+    cost = (charter + port + lost * fob) / delivered
+    return _positive("shipping_cost_per_mmbtu", cost), delivered
 
 
 @dataclass(frozen=True)
@@ -149,7 +193,7 @@ class CargoEconomics:
     shipping_usd_per_mmbtu: float
     delivered_cost_usd_per_mmbtu: float
     destination_price_usd_per_mmbtu: float
-    margin_usd_per_mmbtu: float
+    margin_usd_per_mmbtu: float | None
     fob_value_usd: float
     destination_value_usd: float
 
@@ -170,19 +214,25 @@ def cargo_economics(
     """What one cargo costs to deliver ex ship and is worth at the destination.
 
     The destination price should be a delivered-ex-ship (DES) price, such as
-    JKM, so that no regasification cost needs adding.
+    JKM, so that no regasification cost needs adding. Without a cited port
+    cost, shipping and landed costs exclude port charges and margin is unknown.
     """
-    fob = hh_multiplier.value * henry_hub_usd_per_mmbtu.value + fixed_fee_usd_per_mmbtu.value
+    if not isinstance(route, str) or not route.strip():
+        raise ValueError("route needs a name")
+    loaded_mmbtu = _positive("loaded_mmbtu", loaded_mmbtu)
+    gas = _cited("henry_hub_usd_per_mmbtu", henry_hub_usd_per_mmbtu)
+    fob = _cited("hh_multiplier", hh_multiplier) * gas + _cited("fixed_fee_usd_per_mmbtu", fixed_fee_usd_per_mmbtu)
+    port = 0.0 if port_and_canal_usd is None else _cited("port_and_canal_usd", port_and_canal_usd)
     ship, delivered = shipping_cost_per_mmbtu(
         loaded_mmbtu=loaded_mmbtu,
         charter_usd_per_day=charter_usd_per_day,
         one_way_days=one_way_days,
         boil_off_per_day=boil_off_per_day,
-        port_and_canal_usd=0.0 if port_and_canal_usd is None else port_and_canal_usd.value,
+        port_and_canal_usd=port,
         fob_usd_per_mmbtu=fob,
     )
-    landed = fob + ship
-    price = destination_price_usd_per_mmbtu.value
+    landed = _positive("delivered_cost_usd_per_mmbtu", fob + ship)
+    price = _cited("destination_price_usd_per_mmbtu", destination_price_usd_per_mmbtu)
     return CargoEconomics(
         route=route,
         loaded_mmbtu=loaded_mmbtu,
@@ -191,45 +241,40 @@ def cargo_economics(
         shipping_usd_per_mmbtu=ship,
         delivered_cost_usd_per_mmbtu=landed,
         destination_price_usd_per_mmbtu=price,
-        margin_usd_per_mmbtu=price - landed,
-        fob_value_usd=fob * loaded_mmbtu,
-        destination_value_usd=price * delivered,
+        margin_usd_per_mmbtu=None if port_and_canal_usd is None else price - landed,
+        fob_value_usd=_positive("fob_value_usd", fob * loaded_mmbtu),
+        destination_value_usd=_positive("destination_value_usd", price * delivered),
     )
-
-
-def _non_negative(name: str, value: float) -> None:
-    if not (math.isfinite(value) and value >= 0):
-        raise ValueError(f"{name} must be finite and >= 0, got {value}")
-
-
-def _finite_value(name: str, value: float) -> None:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite, got {value}")
 
 
 def simple_payback_years(*, capex_usd: float, annual_cash_usd: float) -> float:
     """Capital divided by a level yearly cash flow; infinite if the cash is not positive."""
-    _non_negative("capex_usd", capex_usd)
-    _finite_value("annual_cash_usd", annual_cash_usd)
+    capex_usd = _number("capex_usd", capex_usd, minimum=0)
+    annual_cash_usd = _number("annual_cash_usd", annual_cash_usd)
     if annual_cash_usd <= 0:
         return math.inf
     return capex_usd / annual_cash_usd
 
 
 def discounted_payback_years(*, capex_usd: float, annual_cash_usd: float, rate: float, horizon: int = 60) -> float:
-    """Years until discounted level cash repays the capital, interpolated within the year."""
-    _non_negative("capex_usd", capex_usd)
-    _finite_value("annual_cash_usd", annual_cash_usd)
-    _non_negative("rate", rate)
-    if isinstance(horizon, bool) or not isinstance(horizon, Integral) or horizon < 1:
-        raise ValueError(f"horizon must be an integer >= 1, got {horizon}")
+    """Interpolate recovery within the horizon (1 to 10000 periods), else return infinity."""
+    capex_usd = _number("capex_usd", capex_usd, minimum=0)
+    annual_cash_usd = _number("annual_cash_usd", annual_cash_usd)
+    rate = _number("rate", rate, minimum=0)
+    horizon = _periods("horizon", horizon)
     if annual_cash_usd <= 0:
         return math.inf
-    if rate <= 0:
-        return simple_payback_years(capex_usd=capex_usd, annual_cash_usd=annual_cash_usd)
+    if capex_usd == 0:
+        return 0.0
+    if rate == 0:
+        years = capex_usd / annual_cash_usd
+        return years if years <= horizon else math.inf
     pv = 0.0
+    step = annual_cash_usd
     for year in range(1, horizon + 1):
-        step = annual_cash_usd / (1 + rate) ** year
+        step /= 1 + rate
+        if step == 0:
+            break
         if pv + step >= capex_usd:
             return year - 1 + (capex_usd - pv) / step
         pv += step
@@ -240,15 +285,14 @@ def breakeven_fee_usd_per_mmbtu(
     *, capex_usd: float, contracted_mmbtu_per_year: float, fixed_opex_usd_per_year: float, rate: float, years: int
 ) -> float:
     """Fixed fee that repays the capital within ``years`` at discount rate ``rate``."""
-    _non_negative("capex_usd", capex_usd)
-    _non_negative("fixed_opex_usd_per_year", fixed_opex_usd_per_year)
-    _non_negative("rate", rate)
-    _finite_value("contracted_mmbtu_per_year", contracted_mmbtu_per_year)
-    _finite_value("years", years)
-    if contracted_mmbtu_per_year <= 0 or years <= 0:
-        raise ValueError("contracted volume and years must be positive")
-    annuity = years if rate <= 0 else (1 - (1 + rate) ** -years) / rate
-    return (capex_usd / annuity + fixed_opex_usd_per_year) / contracted_mmbtu_per_year
+    capex_usd = _number("capex_usd", capex_usd, minimum=0)
+    fixed = _number("fixed_opex_usd_per_year", fixed_opex_usd_per_year, minimum=0)
+    rate = _number("rate", rate, minimum=0)
+    volume = _positive("contracted_mmbtu_per_year", contracted_mmbtu_per_year)
+    years = _periods("years", years)
+    # End-of-period annuity, checked against NumPy Financial v1.0.0, pmt, Examples.
+    annuity = years if rate == 0 else -math.expm1(-years * math.log1p(rate)) / rate
+    return _number("breakeven_fee_usd_per_mmbtu", (capex_usd / annuity + fixed) / volume)
 
 
 @dataclass(frozen=True)
@@ -273,19 +317,26 @@ def payback(
     discount_rate: Cited,
     years: int = 25,
 ) -> Payback:
-    """Payback of the plant on its fixed liquefaction fee (gas and fuel pass through)."""
-    revenue = contracted_mmbtu_per_year * fixed_fee_usd_per_mmbtu.value
-    cash = revenue - fixed_opex_usd_per_year
+    """Fixed-fee payback within years (1 to 10000). Infinity means no recovery in term."""
+    capital = _cited("capex_usd", capex_usd)
+    volume = _positive("contracted_mmbtu_per_year", contracted_mmbtu_per_year)
+    fee = _cited("fixed_fee_usd_per_mmbtu", fixed_fee_usd_per_mmbtu)
+    fixed = _number("fixed_opex_usd_per_year", fixed_opex_usd_per_year, minimum=0)
+    years = _periods("years", years)
+    revenue = _positive("fee_revenue_usd_per_year", volume * fee)
+    cash = revenue - fixed
     r = _frac(discount_rate, "discount_rate")
-    cumulative = [(-capex_usd.value + cash * y) / 1e9 for y in range(0, years + 1)]
+    cumulative = [_number("cumulative_cash_usd_bn", (-capital + cash * y) / 1e9) for y in range(years + 1)]
+    simple = simple_payback_years(capex_usd=capital, annual_cash_usd=cash)
     return Payback(
-        capex_usd=capex_usd.value,
-        contracted_mmbtu_per_year=contracted_mmbtu_per_year,
+        capex_usd=capital,
+        contracted_mmbtu_per_year=volume,
         fee_revenue_usd_per_year=revenue,
-        fixed_opex_usd_per_year=fixed_opex_usd_per_year,
+        fixed_opex_usd_per_year=fixed,
         annual_cash_usd=cash,
-        simple_years=simple_payback_years(capex_usd=capex_usd.value, annual_cash_usd=cash),
-        discounted_years=discounted_payback_years(capex_usd=capex_usd.value, annual_cash_usd=cash, rate=r),
+        simple_years=simple if simple <= years else math.inf,
+        discounted_years=discounted_payback_years(
+            capex_usd=capital, annual_cash_usd=cash, rate=r, horizon=years),
         discount_rate=r,
         cumulative_cash_usd_bn=cumulative,
     )
@@ -297,24 +348,50 @@ def run_inputs(inputs: dict) -> dict:
     ``plant`` holds the terminal, ``prices`` the gas and contract prices,
     ``ship`` the carrier and ``routes`` a list of destinations, each with its
     own one-way days, optional port and canal cost and a DES destination price.
-    ``fee_cases`` lists fixed fees to test the payback against.
+    A grid drive needs both ``prices.grid_power_usd_per_mwh`` and
+    ``plant.grid_kwh_per_tonne``. Without port costs the margin is unknown.
+    ``fee_cases`` lists fixed fees to test over the plant contract term.
     """
 
-    def c(group: dict, key: str) -> Cited:
-        item = group[key]
-        return Cited(float(item["value"]), str(item["source"]))
+    def read(item: dict, key: str) -> Cited:
+        if not isinstance(item, dict):
+            raise ValueError(f"{key} needs a value and source")
+        source = item.get("source")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError(f"{key} needs a source")
+        return Cited(_positive(key, item.get("value")), source)
 
+    def c(group: dict, key: str) -> Cited:
+        return read(group.get(key), key)
+
+    if not isinstance(inputs, dict):
+        raise ValueError("inputs must be a mapping")
+    for key in ("plant", "prices", "ship"):
+        if not isinstance(inputs.get(key), dict):
+            raise ValueError(f"{key} must be a mapping")
+    for key in ("routes", "fee_cases"):
+        rows = inputs.get(key)
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise ValueError(f"{key} must be a list of records")
     plant, prices, ship = inputs["plant"], inputs["prices"], inputs["ship"]
     e_t = c(plant, "mmbtu_per_tonne")
     annual = annual_output_mmbtu(
         capacity_mtpa=c(plant, "capacity_mtpa"), mmbtu_per_tonne=e_t, utilisation=c(plant, "utilisation")
     )
     capex = c(plant, "capex_usd")
+    grid = {}
+    if "grid_power_usd_per_mwh" in prices or "grid_kwh_per_tonne" in plant:
+        grid = {
+            "grid_power_usd_per_mwh": c(prices, "grid_power_usd_per_mwh"),
+            "grid_kwh_per_tonne": c(plant, "grid_kwh_per_tonne"),
+            "mmbtu_per_tonne": e_t,
+        }
     opex = operating_cost(
         henry_hub_usd_per_mmbtu=c(prices, "henry_hub_usd_per_mmbtu"),
         fuel_share_of_feed=c(plant, "fuel_share_of_feed"),
         om_usd_per_mmbtu=c(plant, "om_usd_per_mmbtu"),
         annual_mmbtu=annual,
+        **grid,
     )
     loaded = cargo_mmbtu(
         cargo_m3=c(ship, "cargo_m3"),
@@ -325,7 +402,7 @@ def run_inputs(inputs: dict) -> dict:
     routes = [
         asdict(
             cargo_economics(
-                route=r["name"],
+                route=r.get("name"),
                 loaded_mmbtu=loaded,
                 henry_hub_usd_per_mmbtu=c(prices, "henry_hub_usd_per_mmbtu"),
                 hh_multiplier=c(prices, "hh_multiplier"),
@@ -339,9 +416,15 @@ def run_inputs(inputs: dict) -> dict:
         )
         for r in inputs["routes"]
     ]
-    contracted = annual * c(plant, "contracted_share").value
+    share = c(plant, "contracted_share").value
+    if share > 1:
+        raise ValueError("contracted_share cannot exceed 1")
+    contracted = annual * share
     rate = _frac(c(plant, "discount_rate"), "discount_rate")
-    term = int(c(plant, "contract_years").value)
+    term = c(plant, "contract_years").value
+    if not term.is_integer():
+        raise ValueError("contract_years must be a whole number")
+    term = _periods("contract_years", int(term))
     breakeven = {
         "contract_years": term,
         "discount_rate": rate,
@@ -353,28 +436,31 @@ def run_inputs(inputs: dict) -> dict:
             fixed_opex_usd_per_year=opex.fixed_usd_per_year, rate=rate, years=term),
     }
     fob = c(prices, "hh_multiplier").value * c(prices, "henry_hub_usd_per_mmbtu").value + c(prices, "fixed_fee_usd_per_mmbtu").value
+    annual_sales = _positive("annual_sales_usd", fob * annual)
     sales = {
         "fob_usd_per_mmbtu": fob,
-        "annual_sales_usd": fob * annual,
-        "capex_over_annual_sales_years": capex.value / (fob * annual),
-        "cargo_fob_value_usd": fob * loaded,
+        "annual_sales_usd": annual_sales,
+        "capex_over_annual_sales_years": _positive("capex_over_annual_sales_years", capex.value / annual_sales),
+        "cargo_fob_value_usd": _positive("cargo_fob_value_usd", fob * loaded),
     }
     cases = []
-    for fee in inputs["fee_cases"]:
+    for index, fee in enumerate(inputs["fee_cases"]):
+        cited_fee = read(fee, f"fee_cases[{index}]")
         p = payback(
             capex_usd=capex,
             contracted_mmbtu_per_year=contracted,
-            fixed_fee_usd_per_mmbtu=Cited(float(fee["value"]), str(fee["source"])),
+            fixed_fee_usd_per_mmbtu=cited_fee,
             fixed_opex_usd_per_year=opex.fixed_usd_per_year,
             discount_rate=c(plant, "discount_rate"),
+            years=term,
         )
-        cases.append({"fee_usd_per_mmbtu": float(fee["value"]), "label": fee.get("label", ""), **asdict(p)})
+        cases.append({"fee_usd_per_mmbtu": cited_fee.value, "label": fee.get("label", ""), **asdict(p)})
     return {
         "method": "digitalmodel.economics.lng_export_economics",
         "inputs": inputs,
         "annual_mmbtu": annual,
         "cargo_loaded_mmbtu": loaded,
-        "cargoes_per_year": annual / loaded,
+        "cargoes_per_year": _positive("cargoes_per_year", annual / loaded),
         "operating_cost": asdict(opex),
         "contracted_mmbtu_per_year": contracted,
         "sales": sales,
@@ -412,10 +498,17 @@ def main(argv=None) -> int:
     print(f"opex {o['total_usd_per_mmbtu']:.2f} USD/MMBtu (fuel {o['fuel_usd_per_mmbtu']:.2f}, fixed {o['fixed_usd_per_mmbtu']:.2f}); "
           f"cargo {result['cargo_loaded_mmbtu'] / 1e6:.2f} million MMBtu")
     for r in result["routes"]:
+        value = r["margin_usd_per_mmbtu"]
+        margin = "NOT_EVALUATED (port cost missing)" if value is None else f"{value:.2f} USD/MMBtu"
         print(f"{r['route']}: landed {r['delivered_cost_usd_per_mmbtu']:.2f}, price {r['destination_price_usd_per_mmbtu']:.2f}, "
-              f"margin {r['margin_usd_per_mmbtu']:.2f} USD/MMBtu")
+              f"margin {margin}")
+
+    def recovery(years):
+        return "no recovery in term" if math.isinf(years) else f"{years:.3f} y"
+
     for p in result["payback"]:
-        print(f"fee {p['fee_usd_per_mmbtu']:.2f}: payback {p['simple_years']:.1f} y simple, {p['discounted_years']} y at {p['discount_rate']:.0%}")
+        print(f"fee {p['fee_usd_per_mmbtu']:.2f}: payback {recovery(p['simple_years'])} simple, "
+              f"{recovery(p['discounted_years'])} at {p['discount_rate']:.0%}")
     b = result["breakeven"]
     print(f"breakeven fee over {b['contract_years']} y: {b['simple_fee_usd_per_mmbtu']:.2f} simple, {b['discounted_fee_usd_per_mmbtu']:.2f} at {b['discount_rate']:.0%}")
     return 0
