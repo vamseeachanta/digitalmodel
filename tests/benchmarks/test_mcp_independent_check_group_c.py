@@ -294,3 +294,10 @@ def test_small_angle_bearing_factor_cannot_be_zero():
     for value, verdict in [(0.010301267891404058, "match"), (0, "wrong value")]:
         rows = RUNNER.mcp_rows(case, {"result": {"bearing_factors": {"ngamma": value}}})
         assert next(row[-1] for row in rows if row[0] == "bearing_factors.ngamma") == verdict
+
+
+@pytest.mark.parametrize("rates", [None, [], {}, False, "absent"])
+def test_missing_second_rate_requires_a_list_with_one_root(rates):
+    case = _case("cash_flow_value", "published_numpy_irr_28_percent")
+    item = {"result": {"irr_per_period": 0.28095, "rates_per_period": rates}}
+    assert RUNNER.case_state(RUNNER.mcp_rows(case, item)) == "fail"

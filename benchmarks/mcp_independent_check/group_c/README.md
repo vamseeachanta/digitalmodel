@@ -6,7 +6,7 @@ checked against values worked out without the tool.
 **165 of 167 cases pass on 11 tools, with 0 unchecked.** All 143 live cases matched the capture
 from 23 December 2026 (service revision `c6f946f9`). The ported functions passed 151 of 153 direct
 checks. Both failures involve NumPy integers in the pinned economics package.
-[Results by field](results.csv) contains 1,985 records.
+[Results by field](results.csv) contains 1,987 records.
 
 | Tool | Cases | Live (mcp) | Ported function (direct) | Schema only | Assumed |
 |---|---:|---:|---:|---:|---:|
@@ -52,8 +52,7 @@ of 2.88 × 1.162587 = 3.3483 million USD/km in 2026 money.
 
 `results.csv` was written with worldenergydata `c77dfeae4` importable. Use this revision
 for replay. From worldenergydata #2675 the exception at −100% changed to `FinancialCalculationError`.
-Without that package, the three
-economics tools' direct rows read `not run`. Those cases count as unchecked, never as passes, so the
+Without that package, the three economics tools' direct rows read `not run`. Those cases count as unchecked, never as passes, so the
 replay reports a difference and `--strict` fails. A missing digitalmodel, or a missing part of
 worldenergydata, is a finding, not a skip.
 
@@ -79,7 +78,7 @@ check of the tool's stated units and defaults against the function signature.
 
 ## Independent arithmetic check
 
-The recalculation covered 1,564 numeric rows. Cross-checks used OpenPile (`utils/misc.py`)
+The recalculation covered 1,566 numeric rows. Cross-checks used OpenPile (`utils/misc.py`)
 for clay shaft friction and unit tip resistance, geofound (`capacity_brinch_hansen_1970`) for
 bearing factors and deep embedment, CRAN pipenostics (`dnvpf`) for pressure, py_fatigue
 (`calc_pm`) for damage, NumPy Financial 1.0.0 for NPV and IRR, Python's inclusive quantiles

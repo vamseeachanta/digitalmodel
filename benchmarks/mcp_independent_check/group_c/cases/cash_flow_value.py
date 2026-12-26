@@ -180,7 +180,7 @@ CASES = [
         id="published_numpy_irr_28_percent",
         kind="typical",
         args=args([-100, 39, 59, 55, 20], 10),
-        expected={"irr_per_period": 0.28095, "rates_per_period.1": "absent"},
+        expected={"irr_per_period": 0.28095, "rates_per_period.0": 0.28095, "rates_per_period.1": "absent"},
         tol={"abs": 5e-6},
         units=UNITS,
         source=NUMPY + ": round(npf.irr([-100, 39, 59, 55, 20]), 5) = 0.28095",

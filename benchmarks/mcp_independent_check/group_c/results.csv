@@ -1256,8 +1256,10 @@ cash_flow_value,published_microsoft_irr_four_years_negative,nonlinear,mcp,paybac
 cash_flow_value,published_microsoft_irr_four_years_negative,nonlinear,direct,irr_per_period,-0.021,-0.021244848273410888,1.166e-02,abs=0.0005,match,confirmed
 cash_flow_value,published_microsoft_irr_four_years_negative,nonlinear,direct,payback_status,not_reached,not_reached,,abs=0.0005,match,confirmed
 cash_flow_value,published_numpy_irr_28_percent,typical,mcp,irr_per_period,0.28095,0.2809484211599613,-5.620e-06,abs=5e-06,match,confirmed
+cash_flow_value,published_numpy_irr_28_percent,typical,mcp,rates_per_period.0,0.28095,0.2809484211599613,-5.620e-06,abs=5e-06,match,confirmed
 cash_flow_value,published_numpy_irr_28_percent,typical,mcp,rates_per_period.1,absent,absent,,abs=5e-06,match,confirmed
 cash_flow_value,published_numpy_irr_28_percent,typical,direct,irr_per_period,0.28095,0.28094842115996066,-5.620e-06,abs=5e-06,match,confirmed
+cash_flow_value,published_numpy_irr_28_percent,typical,direct,rates_per_period.0,0.28095,0.28094842115996066,-5.620e-06,abs=5e-06,match,confirmed
 cash_flow_value,published_numpy_irr_28_percent,typical,direct,rates_per_period.1,absent,absent,,abs=5e-06,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,npv,0.18903591682420995,0.18903591682420995,0.000e+00,abs=1e-12 rel=1e-09,match,confirmed
 cash_flow_value,nonlinear_two_positive_roots_no_irr,nonlinear,mcp,irr_per_period,null,null,,abs=1e-12 rel=1e-09,match,confirmed
