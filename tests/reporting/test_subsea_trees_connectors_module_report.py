@@ -325,3 +325,11 @@ def test_embedded_text_and_json_are_escaped(tmp_path, monkeypatch):
     assert probe not in text
     assert "&lt;/script&gt;&lt;img" in text
     assert json.loads(Page(text).payloads["calculation"])["inventory"][0]["limits"] == probe
+
+
+def test_agent_pack_header_matches_reviewed_revision():
+    """The knowledge pack's line cites are read at the report's reviewed revision."""
+    pack = ROOT / "src/digitalmodel/subsea/trees/docs/agent-pack.md"
+    header = pack.read_text(encoding="utf-8").splitlines()[2]
+    pin = header.split("source revision `", 1)[1].split("`", 1)[0]
+    assert len(pin) >= 7 and builder().REVIEWED_REVISION.startswith(pin)

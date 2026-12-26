@@ -8,5 +8,10 @@
     "change": "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

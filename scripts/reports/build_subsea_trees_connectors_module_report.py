@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "cf72704251e22c1e2a369b251eed69d819636740"
+REVIEWED_REVISION = "b993b252f0dad33199678af4a2bf4bdf403d76dc"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -25,7 +25,9 @@ BRAND = "docs/api/_assets/brand.css"
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Compare bending stress and port flow with supplied limits and identify the missing design evidence."},
            {"revision": "B", "date": "2026-12-26", "change":
-            "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them."}]
+            "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them."},
+           {"revision": "C", "date": "2026-12-26", "change":
+            "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
