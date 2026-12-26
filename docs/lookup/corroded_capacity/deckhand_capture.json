@@ -1,0 +1,1037 @@
+{
+ "tool": "corrosion_capacity",
+ "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "how": "node mcp-server/local.js at the website commit the live service reported; one live call (D 24, t 0.5, d 0.25, L 6 in, SMTS 77,600 psi) matched exactly",
+ "live_spot_check": {
+  "args": {
+   "outside_diameter_in": 24,
+   "wall_thickness_in": 0.5,
+   "defect_depth_in": 0.25,
+   "defect_length_in": 6,
+   "smts_psi": 77600,
+   "pipe_temperature_c": 20
+  },
+  "capacity_pressure_psi": 2579.4159407176444,
+  "intact_pressure_psi": 3302.127659574468,
+  "Q": 1.3892443989449805
+ },
+ "cases": [
+  {
+   "name": "grid-01",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.1125,
+    "defect_length_in": 0.7115124735378854,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 13216.388500451576,
+    "intact_pressure_psi": 13377.77777777778,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-02",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.225,
+    "defect_length_in": 6.3639610306789285,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 8220.731820100598,
+    "intact_pressure_psi": 13377.77777777778,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-03",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.36000000000000004,
+    "defect_length_in": 7.115124735378854,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 3667.4021163284765,
+    "intact_pressure_psi": 13377.77777777778,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-04",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.125,
+    "defect_length_in": 1.7320508075688772,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 2530.797797958812,
+    "intact_pressure_psi": 2561.7021276595747,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-05",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.25,
+    "defect_length_in": 15.491933384829668,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1574.1826889554338,
+    "intact_pressure_psi": 2561.7021276595747,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-06",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.4,
+    "defect_length_in": 17.32050807568877,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 702.268490360772,
+    "intact_pressure_psi": 2561.7021276595747,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-07",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 0.6,
+    "defect_length_in": 5.366563145999495,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 6260.394552845482,
+    "intact_pressure_psi": 6336.8421052631575,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-08",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.2,
+    "defect_length_in": 48.0,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 3894.0308621529143,
+    "intact_pressure_psi": 6336.8421052631575,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-09",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 42000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.92,
+    "defect_length_in": 53.665631459994955,
+    "smts_psi": 60200.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1737.1904761555938,
+    "intact_pressure_psi": 6336.8421052631575,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-10",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.1125,
+    "defect_length_in": 0.7115124735378854,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 14643.4071923608,
+    "intact_pressure_psi": 14822.222222222223,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-11",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.225,
+    "defect_length_in": 6.3639610306789285,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 9108.352365460298,
+    "intact_pressure_psi": 14822.222222222223,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-12",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.36000000000000004,
+    "defect_length_in": 7.115124735378854,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 4063.3840724104543,
+    "intact_pressure_psi": 14822.222222222223,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-13",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.125,
+    "defect_length_in": 1.7320508075688772,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 2804.0566964095146,
+    "intact_pressure_psi": 2838.2978723404253,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-14",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.25,
+    "defect_length_in": 15.491933384829668,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1744.1525806200566,
+    "intact_pressure_psi": 2838.2978723404253,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-15",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.4,
+    "defect_length_in": 17.32050807568877,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 778.0948223764699,
+    "intact_pressure_psi": 2838.2978723404253,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-16",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 0.6,
+    "defect_length_in": 5.366563145999495,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 6936.3507753287995,
+    "intact_pressure_psi": 7021.0526315789475,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-17",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.2,
+    "defect_length_in": 48.0,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 4314.482699428561,
+    "intact_pressure_psi": 7021.0526315789475,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-18",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 52000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.92,
+    "defect_length_in": 53.665631459994955,
+    "smts_psi": 66700.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1924.7608764049521,
+    "intact_pressure_psi": 7021.0526315789475,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-19",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.1125,
+    "defect_length_in": 0.7115124735378854,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 17036.407768023957,
+    "intact_pressure_psi": 17244.444444444445,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-20",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.225,
+    "defect_length_in": 6.3639610306789285,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 10596.823741525024,
+    "intact_pressure_psi": 17244.444444444445,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-21",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.36000000000000004,
+    "defect_length_in": 7.115124735378854,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 4727.415352609464,
+    "intact_pressure_psi": 17244.444444444445,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-22",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.125,
+    "defect_length_in": 1.7320508075688772,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 3262.290849196077,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-23",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.25,
+    "defect_length_in": 15.491933384829668,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 2029.1790143345788,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-24",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.4,
+    "defect_length_in": 17.32050807568877,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 905.249748372025,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-25",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 0.6,
+    "defect_length_in": 5.366563145999495,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 8069.877363800821,
+    "intact_pressure_psi": 8168.421052631578,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-26",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.2,
+    "defect_length_in": 48.0,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 5019.5480880908,
+    "intact_pressure_psi": 8168.421052631578,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-27",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.92,
+    "defect_length_in": 53.665631459994955,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 2239.302009130799,
+    "intact_pressure_psi": 8168.421052631578,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-28",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.1125,
+    "defect_length_in": 0.7115124735378854,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 19890.445151842407,
+    "intact_pressure_psi": 20133.333333333336,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-29",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.225,
+    "defect_length_in": 6.3639610306789285,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 12372.064832244423,
+    "intact_pressure_psi": 20133.333333333336,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-30",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 10.0,
+    "D_in": 4.5,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 4.5,
+    "wall_thickness_in": 0.45,
+    "defect_depth_in": 0.36000000000000004,
+    "defect_length_in": 7.115124735378854,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 5519.379264773421,
+    "intact_pressure_psi": 20133.333333333336,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-31",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.125,
+    "defect_length_in": 1.7320508075688772,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 3808.8086460974814,
+    "intact_pressure_psi": 3855.31914893617,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-32",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.25,
+    "defect_length_in": 15.491933384829668,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 2369.1187976638253,
+    "intact_pressure_psi": 3855.31914893617,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-33",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.4,
+    "defect_length_in": 17.32050807568877,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1056.902412403421,
+    "intact_pressure_psi": 3855.31914893617,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "grid-34",
+   "cell": {
+    "d_t": 0.25,
+    "L_ratio": 0.5,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 0.6,
+    "defect_length_in": 5.366563145999495,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 9421.789808767455,
+    "intact_pressure_psi": 9536.842105263158,
+    "Q": 1.0380269746013346,
+    "d_over_t": 0.25
+   }
+  },
+  {
+   "name": "grid-35",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 4.47213595499958,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.2,
+    "defect_length_in": 48.0,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 5860.451762642095,
+    "intact_pressure_psi": 9536.842105263158,
+    "Q": 2.6832815729997477,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "grid-36",
+   "cell": {
+    "d_t": 0.8,
+    "L_ratio": 5.0,
+    "D_t": 20.0,
+    "D_in": 48.0,
+    "smys_psi": 80000.0
+   },
+   "args": {
+    "outside_diameter_in": 48.0,
+    "wall_thickness_in": 2.4,
+    "defect_depth_in": 1.92,
+    "defect_length_in": 53.665631459994955,
+    "smts_psi": 90600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 2614.442809629515,
+    "intact_pressure_psi": 9536.842105263158,
+    "Q": 2.958039891549808,
+    "d_over_t": 0.8
+   }
+  },
+  {
+   "name": "zero-depth",
+   "cell": {
+    "d_t": 0.0,
+    "L_ratio": 1.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.0,
+    "defect_length_in": 3.4641016151377544,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 3302.127659574468,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 1.1445523142259597,
+    "d_over_t": 0
+   }
+  },
+  {
+   "name": "d/t 0.85 edge",
+   "cell": {
+    "d_t": 0.85,
+    "L_ratio": 2.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.425,
+    "defect_length_in": 6.928203230275509,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1146.3867159422778,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 1.4966629547095767,
+    "d_over_t": 0.85
+   }
+  },
+  {
+   "name": "d/t 0.85 + 5e-9",
+   "cell": {
+    "d_t": 0.85000000425,
+    "L_ratio": 2.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.425000002125,
+    "defect_length_in": 6.928203230275509,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "refused": "Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85. Received: wall_thickness_in 0.5 in; defect_depth_in 0.425 in. Correct the inputs named above and call again."
+  },
+  {
+   "name": "d/t 0.9",
+   "cell": {
+    "d_t": 0.9,
+    "L_ratio": 2.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.45,
+    "defect_length_in": 6.928203230275509,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "refused": "Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85. Received: wall_thickness_in 0.5 in; defect_depth_in 0.45 in. Correct the inputs named above and call again."
+  },
+  {
+   "name": "through-wall",
+   "cell": {
+    "d_t": 1.0,
+    "L_ratio": 2.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.5,
+    "defect_length_in": 6.928203230275509,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "refused": "Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85. Received: wall_thickness_in 0.5 in; defect_depth_in 0.5 in. Correct the inputs named above and call again."
+  },
+  {
+   "name": "short L 0.05",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 0.05,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.25,
+    "defect_length_in": 0.17320508075688773,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 3300.8493234465377,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 1.0003874249509537,
+    "d_over_t": 0.5
+   }
+  },
+  {
+   "name": "long L 30",
+   "cell": {
+    "d_t": 0.5,
+    "L_ratio": 30.0,
+    "D_t": 48.0,
+    "D_in": 24.0,
+    "smys_psi": 65000.0
+   },
+   "args": {
+    "outside_diameter_in": 24.0,
+    "wall_thickness_in": 0.5,
+    "defect_depth_in": 0.25,
+    "defect_length_in": 103.92304845413263,
+    "smts_psi": 77600.0,
+    "pipe_temperature_c": 20
+   },
+   "result": {
+    "capacity_pressure_psi": 1701.918367888536,
+    "intact_pressure_psi": 3302.127659574468,
+    "Q": 16.73320053068151,
+    "d_over_t": 0.5
+   }
+  }
+ ]
+}
