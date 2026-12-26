@@ -72,6 +72,199 @@
       0.2
     ]
   },
+  "lng": {
+    "at_completion_usd_bn": {
+      "P10": 10.4,
+      "P50": 12.0,
+      "P80": 13.2,
+      "P90": 13.6
+    },
+    "base_usd_per_tpa": 1000.0,
+    "excluded": {
+      "x01": "EPC contract only, not comparable with plant cost",
+      "x02": "no USD cost at FID",
+      "x03": "development type not stated"
+    },
+    "four_trains": {
+      "name": "20 mtpa, four trains",
+      "total_usd_bn": 16.81792830507,
+      "usd_per_tpa": 840.8964152537
+    },
+    "inputs": {
+      "excluded": [
+        [
+          "x01",
+          "epc_only",
+          "greenfield",
+          true
+        ],
+        [
+          "x02",
+          "liquefaction_plant",
+          "greenfield",
+          false
+        ],
+        [
+          "x03",
+          "liquefaction_plant",
+          "",
+          true
+        ]
+      ],
+      "rows": [
+        [
+          "s01",
+          "north_america",
+          "greenfield",
+          "onshore",
+          "liquefaction_plant",
+          10.0,
+          1.0,
+          0.0
+        ],
+        [
+          "s02",
+          "north_america",
+          "greenfield",
+          "onshore",
+          "liquefaction_plant",
+          20.0,
+          1.25,
+          10.0
+        ],
+        [
+          "s03",
+          "north_america",
+          "brownfield",
+          "onshore",
+          "liquefaction_plant",
+          10.0,
+          1.0,
+          20.0
+        ],
+        [
+          "s04",
+          "north_america",
+          "greenfield",
+          "floating",
+          "liquefaction_plant",
+          10.0,
+          1.0,
+          30.0
+        ],
+        [
+          "s05",
+          "north_america",
+          "greenfield",
+          "onshore",
+          "integrated_upstream",
+          10.0,
+          1.0,
+          40.0
+        ],
+        [
+          "s06",
+          "north_america",
+          "greenfield",
+          "onshore",
+          "unknown",
+          10.0,
+          1.0,
+          null
+        ],
+        [
+          "s07",
+          "australia",
+          "greenfield",
+          "onshore",
+          "liquefaction_plant",
+          10.0,
+          1.0,
+          null
+        ],
+        [
+          "s08",
+          "other",
+          "greenfield",
+          "onshore",
+          "liquefaction_plant",
+          10.0,
+          1.0,
+          null
+        ],
+        [
+          "s09",
+          "australia",
+          "greenfield",
+          "onshore",
+          "integrated_upstream",
+          5.0,
+          1.0,
+          null
+        ],
+        [
+          "s10",
+          "other",
+          "brownfield",
+          "onshore",
+          "liquefaction_plant",
+          20.0,
+          1.0,
+          null
+        ]
+      ],
+      "true": {
+        "australia": 2.0,
+        "base": 1000.0,
+        "brownfield": 0.75,
+        "floating": 1.25,
+        "integrated_upstream": 1.5,
+        "log_capacity": -0.25,
+        "other_region": 1.6,
+        "scope_unknown": 0.9
+      }
+    },
+    "max_abs_residual_below_1e-9": true,
+    "multipliers": {
+      "australia": 2.0,
+      "brownfield": 0.75,
+      "floating": 1.25,
+      "integrated_upstream": 1.5,
+      "log_capacity": 0.7788007830714,
+      "other_region": 1.6,
+      "scope_unknown": 0.9
+    },
+    "n": 10,
+    "overrun": {
+      "mean_pct": 20.0,
+      "n": 5,
+      "quantiles": {
+        "P10": 4.0,
+        "P50": 20.0,
+        "P80": 32.0,
+        "P90": 36.0
+      },
+      "share_over_budget": 0.8
+    },
+    "scale_exponent": 0.75,
+    "typical": {
+      "name": "Typical US Gulf Coast terminal, two 5 mtpa trains",
+      "total_usd_bn": 10.0,
+      "usd_per_tpa": 1000.0
+    },
+    "used": [
+      "s01",
+      "s02",
+      "s03",
+      "s04",
+      "s05",
+      "s06",
+      "s07",
+      "s08",
+      "s09",
+      "s10"
+    ]
+  },
   "sweep": [
     {
       "steel_mass_kg": 1837.83170235,
