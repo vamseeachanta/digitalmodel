@@ -734,3 +734,57 @@ class TestEdgeCases:
         # The small sine produces ~20 range cycles
         assert stats.max_range > 50
         assert stats.unique_ranges >= 2
+
+
+def test_mean_stress_respects_gate():
+    # One closed range of 10 MPa inside one of 100. Only 100 clears 20 MPa.
+    counter = RainflowCounter(RainflowParameters(gate_value=0.2))
+    cycles = counter.extract_cycles_with_means([0, 100, 90, 100, 0])
+    assert cycles.to_dict("list") == {"range": [100], "mean": [50], "count": [1]}
+
+
+def test_constant_history_replaces_previous_histogram(default_counter):
+    default_counter.count_cycles([0, 10, 0])
+    default_counter.count_cycles([0, 0])
+    assert default_counter.create_histogram()[1].sum() == 0
+
+
+def test_one_range_has_one_fixed_width_bin():
+    counter = RainflowCounter(RainflowParameters(bin_width=2))
+    counter.count_cycles([0, 10, 0])  # two half cycles of range 10
+    edges, counts = counter.create_histogram()
+    assert np.diff(edges).tolist() == [2]
+    assert counts.tolist() == [1]
+
+
+def test_batch_preserves_damage_of_close_ranges():
+    batch = RainflowBatch()
+    for stress, count in [(1000, 1), (10.49, 100), (9.51, 1)]:
+        batch.results.append(batch.counter.count_cycles([0, stress] * count + [0]))
+    cycles = batch.get_combined_cycles()
+    small = cycles[cycles["range"] < 1000]
+    # Miner numerator for N=A/S^3, excluding the isolated 1000 MPa cycle.
+    assert sum(small["count"] * small["range"]**3) == pytest.approx(100 * 10.49**3 + 9.51**3)
+
+
+@pytest.mark.parametrize("settings", [
+    {"gate_value": np.nan}, {"gate_value": 1.1}, {"gate_value": -1},
+    {"gate_value": True}, {"gate_type": "percent"}, {"bin_width": np.nan},
+    {"bin_width": -1}, {"bin_width": 0},
+])
+def test_reject_invalid_filter(settings):
+    with pytest.raises(ValueError):
+        RainflowCounter(RainflowParameters(**settings)).count_cycles([0, 100, 90, 100, 0])
+
+
+@pytest.mark.parametrize("options", [{"n_bins": 0}, {"n_bins": True}, {"range_limits": (15, 5)}])
+def test_reject_invalid_histogram(default_counter, options):
+    default_counter.count_cycles([0, 10, 0])
+    with pytest.raises(ValueError):
+        default_counter.create_histogram(**options)
+
+
+@pytest.mark.parametrize("history", [None, [0, True, 0], [0, True, np.nan, 0], [0, "10", 0], [0, None, 0]])
+def test_refuse_non_numeric_history(history):
+    with pytest.raises(ValueError, match="time_series"):
+        rainflow_count(history)

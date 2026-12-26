@@ -27,6 +27,7 @@ import logging
 from pathlib import Path
 import warnings
 
+from digitalmodel.common.validate import finite_values, in_range, non_negative, positive
 from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
 
 # Configure pandas to use Python strings instead of pyarrow strings for compatibility
@@ -127,11 +128,29 @@ class RainflowCounter:
         CycleResults
             Dictionary containing cycle ranges, counts, and statistics
         """
-        # Convert input to numpy array
-        if isinstance(time_series, (list, pd.Series)):
-            data = np.asarray(time_series, dtype=np.float64)
+        self.last_result = None
+        try:
+            if self.params.gate_type == "relative":
+                in_range("gate_value", self.params.gate_value, 0, 1)
+            elif self.params.gate_type == "absolute":
+                non_negative("gate_value", self.params.gate_value)
+            else:
+                raise ValueError("gate_type must be relative or absolute")
+            if self.params.bin_width is not None:
+                positive("bin_width", self.params.bin_width)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+        # Keep the existing warning and omission policy for floating NaN/inf.
+        data = np.asarray(time_series)
+        if data.ndim != 1:
+            raise ValueError("time_series must be one-dimensional")
+        if data.dtype.kind == "f" and not np.isfinite(data).all():
+            if isinstance(time_series, (list, tuple)):
+                finite_values("time_series", [v for v in time_series if np.isfinite(v)])
+            data = data.astype(np.float64)
         else:
-            data = time_series.astype(np.float64)
+            data = finite_values("time_series", time_series)
 
         # Validate input
         if len(data) < 2:
@@ -225,22 +244,17 @@ class RainflowCounter:
         if self.params.gate_value <= 0:
             return ranges, counts, 0
 
-        # Determine threshold
+        keep_mask = self._gate_mask(ranges)
+        n_removed = np.sum(~keep_mask)
+        return ranges[keep_mask], counts[keep_mask], n_removed
+
+    def _gate_mask(self, ranges: np.ndarray) -> np.ndarray:
         if self.params.gate_type == 'relative':
             threshold = self.params.gate_value * np.max(ranges)
         else:
             threshold = self.params.gate_value
 
-        # Apply filter
-        keep_mask = ranges >= threshold
-        filtered_ranges = ranges[keep_mask]
-        filtered_counts = counts[keep_mask]
-        n_removed = np.sum(~keep_mask)
-
-        if n_removed > 0:
-            logger.debug(f"Gate filter removed {n_removed} small cycles")
-
-        return filtered_ranges, filtered_counts, n_removed
+        return ranges >= threshold
 
     def _combine_similar_cycles(self,
                                ranges: np.ndarray,
@@ -364,15 +378,23 @@ class RainflowCounter:
         counts = self.last_result['counts']
 
         # Determine range limits
-        if range_limits:
-            min_range, max_range = range_limits
+        if range_limits is not None:
+            limits = finite_values("range_limits", range_limits)
+            if limits.shape != (2,) or not 0 <= limits[0] < limits[1]:
+                raise ValueError("range_limits must be non-negative and increasing")
+            min_range, max_range = limits
         else:
             min_range, max_range = np.min(ranges), np.max(ranges)
 
         # Create bin edges
         if self.params.bin_width:
-            bin_edges = np.arange(min_range, max_range + self.params.bin_width, self.params.bin_width)
+            width = self.params.bin_width
+            bins = max(1, int(np.ceil((max_range - min_range) / width)))
+            bin_edges = min_range + width * np.arange(bins + 1)
+            bin_edges[-1] = max(max_range, bin_edges[-1])
         else:
+            if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins < 1:
+                raise ValueError("n_bins must be a positive integer")
             bin_edges = np.linspace(min_range, max_range, n_bins + 1)
 
         # Calculate histogram
@@ -440,6 +462,9 @@ class RainflowCounter:
         df = pd.DataFrame({'range': ranges, 'mean': means, 'count': counts})
         if len(df) == 0:
             return pd.DataFrame(columns=['range', 'mean', 'count'])
+
+        if self.params.gate_value > 0:
+            df = df.loc[self._gate_mask(ranges)].copy()
 
         # Group by range and mean (with tolerance)
         tolerance = np.max(df['range']) / 1000 if len(df) > 0 else 1.0
@@ -559,16 +584,8 @@ class RainflowBatch:
         if len(combined) == 0:
             return combined
 
-        # Group by range and sum counts
-        tolerance = combined['range'].max() / 1000 if len(combined) > 0 else 1.0
-        combined['range_rounded'] = np.round(combined['range'] / tolerance) * tolerance
-
-        grouped = combined.groupby('range_rounded').agg({
-            'range': 'mean',
-            'count': 'sum'
-        }).reset_index()
-
-        return grouped[['range', 'count']].sort_values('range').reset_index(drop=True)
+        # Averaging distinct ranges changes Miner damage even at equal counts.
+        return combined.groupby('range', as_index=False)['count'].sum()
 
 
 # Convenience functions

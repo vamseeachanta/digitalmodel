@@ -1,0 +1,1 @@
+- Structural fatigue preserves rainflow counts and batch damage, checks scatter and histogram inputs, applies design fatigue factors to life and plots the active S-N branch.

@@ -18,6 +18,8 @@ import matplotlib.pyplot as plt
 from typing import List, Dict, Optional, Tuple, Union
 from pathlib import Path
 
+from digitalmodel.common.validate import finite, positive
+
 
 class SNCurvePlotter:
     """
@@ -67,6 +69,8 @@ class SNCurvePlotter:
         Returns:
             Dictionary containing curve parameters
         """
+        if isinstance(lookup_index, (bool, np.bool_)):
+            raise ValueError("lookup_index must be an integer")
         curve = self.df[self.df['Lookup Index'] == lookup_index]
         if curve.empty:
             raise ValueError(f"Lookup index {lookup_index} not found")
@@ -97,79 +101,45 @@ class SNCurvePlotter:
             Tuple of (N_cycles, stress_range_MPa) arrays
         """
         curve = self.get_curve_data(lookup_index)
-        num_slopes = int(curve['# of Slopes'])
+        try:
+            n_min = positive("n_min", n_min)
+            n_max = positive("n_max", n_max)
+            scf = positive("scf", scf)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if n_max < n_min:
+            raise ValueError("n_max must be at least n_min")
+        if not isinstance(num_points, (int, np.integer)) or num_points < 2:
+            raise ValueError("num_points must be an integer of at least 2")
 
-        # Initialize arrays
-        N_all = []
-        S_all = []
+        # Sample only the requested interval. A knee separates two power
+        # laws and does not imply infinite life at the transfer stress.
+        num_slopes = positive("# of Slopes", curve["# of Slopes"])
+        if not num_slopes.is_integer():
+            raise ValueError("# of Slopes must be an integer")
+        cycles = np.geomspace(n_min, n_max, num_points)
+        stresses = np.empty_like(cycles)
+        start = 0.0
+        for i in range(1, int(num_slopes) + 1):
+            log_a = finite(f"Log a{i}~", curve.get(f"Log a{i}~", np.nan))
+            # The CSV solver accepts a signed first slope and positive later slopes.
+            slope = curve.get(f"m{i}", np.nan)
+            m = positive(f"m{i}", abs(slope) if i == 1 else slope)
+            end = np.inf
+            if i < num_slopes:
+                key = f"Transfer Cycles {i}"
+                end = positive(key, curve.get(key, np.nan))
+                if end <= start:
+                    raise ValueError("Transfer cycles must increase")
+            active = (cycles > start) & (cycles <= end)
+            stresses[active] = 10 ** ((log_a - np.log10(cycles[active])) / m)
+            start = end
 
-        # Generate points for each slope
-        for slope_idx in range(1, num_slopes + 1):
-            log_a = curve.get(f'Log a{slope_idx}~', np.nan)
-            m = curve.get(f'm{slope_idx}', np.nan)
-
-            # Convert to float if string
-            try:
-                log_a = float(log_a) if not pd.isna(log_a) else np.nan
-                m = float(m) if not pd.isna(m) else np.nan
-            except (ValueError, TypeError):
-                continue
-
-            if pd.isna(log_a) or pd.isna(m):
-                continue
-
-            # Determine N range for this slope
-            if slope_idx == 1:
-                n_start = n_min
-            else:
-                n_start = curve.get(f'Transfer Cycles {slope_idx-1}', n_min)
-                try:
-                    n_start = float(n_start) if not pd.isna(n_start) else n_min
-                except (ValueError, TypeError):
-                    n_start = n_min
-
-            if slope_idx < num_slopes:
-                n_end = curve.get(f'Transfer Cycles {slope_idx}', n_max)
-                try:
-                    n_end = float(n_end) if not pd.isna(n_end) else n_max
-                except (ValueError, TypeError):
-                    n_end = n_max
-            else:
-                n_end = n_max
-
-            # Generate points for this slope
-            N_slope = np.logspace(np.log10(n_start), np.log10(n_end), num_points // num_slopes)
-
-            # Calculate stress range: S = (10^log_a / N)^(1/m)
-            a_value = 10 ** log_a
-            S_slope = (a_value / N_slope) ** (1 / m)
-
-            N_all.extend(N_slope)
-            S_all.extend(S_slope)
-
-        # Convert to arrays and sort
-        N_array = np.array(N_all)
-        S_array = np.array(S_all)
-        sort_idx = np.argsort(N_array)
-        N_array = N_array[sort_idx]
-        S_array = S_array[sort_idx]
-
-        # Apply SCF
-        S_array = S_array / scf
-
-        # Apply fatigue limit if requested
-        if include_fatigue_limit and num_slopes > 1:
-            # Get the last transfer stress as fatigue limit
-            fatigue_limit = curve.get(f'Transfer Stress {num_slopes-1} (Mpa)', None)
-            if fatigue_limit is not None and not pd.isna(fatigue_limit):
-                try:
-                    fatigue_limit = float(fatigue_limit)
-                    # Set stress below fatigue limit to the limit value
-                    S_array = np.maximum(S_array, fatigue_limit / scf)
-                except (ValueError, TypeError):
-                    pass  # Skip fatigue limit if cannot convert
-
-        return N_array, S_array
+        limit = curve.get("CAFL (Mpa)")
+        # In a four-slope row CAFL marks the transition to the fourth branch.
+        if include_fatigue_limit and num_slopes < 4 and pd.notna(limit):
+            stresses = np.maximum(stresses, float(limit))
+        return cycles, stresses / scf
 
     def plot_curves(
         self,
