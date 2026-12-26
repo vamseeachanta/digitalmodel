@@ -72,6 +72,7 @@ The table below lists most of the reports merged before that change, sorted by f
 
 | Report | Contents |
 |---|---|
+| [Added resistance module analysis](reports/modules/added_resistance/index.html) | Public `hydrodynamics/added_resistance` screening API inventory: STAWAVE-1 reflection and its gates, the spectral equivalent and mean, added shaft power and constant-power speed loss against hand calculations, open findings F1 (booleans accepted) and F2 (radiated-energy route not covered) |
 | [AQWA module analysis](reports/modules/aqwa/index.html) | `hydrodynamics/aqwa` readers and damping utilities: deck-6 grid units, harmonic viscous damping (E2/E3), damping shares, resonance and critical damping ratio with constant and frequency-dependent added mass, LIS transform fix (F1), open findings F2 to F4; agreement with a licensed AQWA run not established |
 | [BEMRosetta module analysis](reports/modules/bemrosetta/index.html) | Module inventory, code-review findings, causality indicator, GDF mesh area and symmetry flags, coefficient-validator tolerance; parsed-coefficient accuracy not established |
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
