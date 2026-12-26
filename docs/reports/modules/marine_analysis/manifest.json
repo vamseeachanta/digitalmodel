@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "976a726cc569f175b43e049bae0250c60e2fcbd4f4a9ec005ee29f18f12048ea",
+    "changes.json": "90171671134096f0e683c37d251bf82802823034d138ce46ecd76dac742edb9d",
+    "index.html": "32eb4464d1ead54e0445142e6feaff13c561dacbeaa49477c0d4f905eacfe037",
+    "results.json": "d1af17d844b4a6f94a6a4968ac4d03d2008e1d657a52ef81accc0736267b518e"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_marine_analysis_module_report.py",
+  "generator_sha256": "57625948b1355339b332680fc133f91db0540b10506310f3731570a31a71ed91",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "cdb457d8ceef30dde8e0328c6b81a0b211797d1ddf8fabfd9f809d9f5103882d",
+    "tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py": "ef69e8e62b6a247ef78930e01c9bf0e11b3bf493232ee791bb06ec1975def283",
+    "tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py": "43fadb2163d779bfaa5f05e70e6f8ff17e60639fe261fa48332e1cbd3ca98650",
+    "tests/reporting/test_marine_analysis_module_report.py": "ed68f031a3524e64111eb981331b0cac28e0c82dbb11a6412d22bcb0e36a905e"
+  }
+}

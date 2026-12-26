@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marine analysis module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Marine analysis module analysis</h1><p>Closed-form simplified catenary: angle route, force route and fairlead forces</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The closed-form simplified catenary of <code>marine_ops/marine_analysis</code> reproduces independent hand values for a synthetic line with d = 100 m and w = 500 N/m. The angle route at 30° from vertical gives a = 100.000 m, S = 173.205 m and X = 131.696 m [H1]. The fairlead forces on that geometry are F_v = 86602.540 N, F = 100000.000 N and F_h = 50000.000 N [H2]. The force route fed F = 100 000 N returns the same catenary, H = 50000.000 N and X = 131.696 m [H3]. No defect changes a reported value. Open findings: F1 (a missing dictionary key escapes as KeyError), F2 (conflicting inputs) and F3 (the rest of the package). Code conformance is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7846: API inventory of the closed-form simplified catenary (catenary/simplified.py), a synthetic line worked by hand through the angle and force routes and the fairlead forces, open findings F1 (missing dictionary keys escape as KeyError), F2 (conflicting inputs) and F3 (rest of the package not covered).</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>e0161057e85cc044c559e530e0b22702a069544b</code>. The package holds 52 Python files: RAO readers and processors (AQWA, OrcaFlex), the catenary BVP, multi-segment and lazy-wave solvers, hydrodynamic-coefficient parsers, OCIMF extraction, profiling, validation and plotting. This revision covers the closed-form core, <code>catenary/simplified.py</code>, below. The rest are follow-ups (F3).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py">catenary/simplified</a></td><td><code>SimplifiedCatenaryInput [line 43]<br>SimplifiedCatenaryInput.angle_from_vertical_deg() [line 83]<br>SimplifiedCatenaryInput.angle_from_vertical_deg(value) [line 88]<br>SimplifiedCatenaryResults [line 93]<br>SimplifiedCatenarySolver [line 103]<br>SimplifiedCatenarySolver.solve_from_angle(angle_deg, vertical_distance) [line 121]<br>SimplifiedCatenarySolver.solve_from_force(force, weight_per_length, vertical_distance) [line 199]<br>SimplifiedCatenarySolver.calculate_forces(weight_per_length, arc_length, angle_deg) [line 276]<br>solve_catenary_dict(data) [line 344]<br>calculate_forces_dict(data) [line 458]</code></td><td>q from vertical (deg), d (m) → a, S, X (m); F (N), w (N/m), d (m) → H (N), S, X (m), W (N), w/H (1/m); w, S, angle from horizontal → F_v, F, F_h (N)</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic. The line is inextensible and uniform, with the catenary low point at the touchdown.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Vertical distance fairlead to touchdown d</td><td>100 m</td><td>Synthetic</td></tr><tr><td>Departure angle q</td><td>30° from vertical (60° from horizontal)</td><td>Synthetic</td></tr><tr><td>Submerged weight per length w</td><td>500 N/m</td><td>Synthetic</td></tr><tr><td>Fairlead force F (force route)</td><td>100 000 N</td><td>Synthetic; chosen to equal the H2 result</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[S] Catenary with the low point at the touchdown: y = a(cosh(x/a) − 1), a = H/w, T = H + w y. Angle route, with θ = 90° − q the angle from horizontal at the fairlead: sinh(X/a) = tan θ and cosh(X/a) = 1/cos θ, so a = d cos θ/(1 − cos θ), S = a tan θ and X = a asinh(tan θ). Fairlead forces: F_v = w S, F = F_v/sin θ, F_h = F cos θ. Force route: H = F − w d, a = H/w, X = a acosh(1 + d/a), S = a sinh(X/a), W = w S, shape parameter w/H. The model neglects elastic stretch, bending stiffness, seabed friction, current drag and dynamics.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] θ = 60°, cos θ = 0.5, tan θ = √3 = 1.732051. a = 100 × 0.5/0.5 = 100.000 m; S = 100 × 1.732051 = 173.205 m; X = 100 × asinh(√3) = 100 × ln(2 + √3) = 131.696 m.</p><p>[H2] F_v = 500 × 173.205081 = 86602.540 N; F = 86602.540/sin 60° = 100000.000 N; F_h = 100000.000 × 0.5 = 50000.000 N. Check: F_h = w a = 500 × 100 = 50 000 N and F = H + w d = 50 000 + 50 000 N.</p><p>[H3] H = 100 000 − 500 × 100 = 50000.000 N; a = 50 000/500 = 100.000 m; X = 100 × acosh(2) = 100 × ln(2 + √3) = 131.696 m; S = 100 × sinh(acosh 2) = 100 × √3 = 173.205 m; W = 500 × S = 86602.540 N; w/H = 0.010000 1/m. The force route closes on the angle route: same a, S and X.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H3 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong span and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover the angle datum and non-finite and boolean inputs.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Angle route: catenary parameter a (bend radius at touchdown)</td><td>100.000</td><td>m</td><td>[S, H1]</td></tr><tr><td>Angle route: suspended length S</td><td>173.205</td><td>m</td><td>[S, H1]</td></tr><tr><td>Angle route: horizontal span X</td><td>131.696</td><td>m</td><td>[S, H1]</td></tr><tr><td>Fairlead vertical force F_v</td><td>86602.540</td><td>N</td><td>[S, H2]</td></tr><tr><td>Fairlead total force F</td><td>100000.000</td><td>N</td><td>[S, H2]</td></tr><tr><td>Fairlead horizontal force F_h</td><td>50000.000</td><td>N</td><td>[S, H2]</td></tr><tr><td>Force route: horizontal tension H</td><td>50000.000</td><td>N</td><td>[S, H3]</td></tr><tr><td>Force route: catenary parameter a = H/w</td><td>100.000</td><td>m</td><td>[S, H3]</td></tr><tr><td>Force route: horizontal span X</td><td>131.696</td><td>m</td><td>[S, H3]</td></tr><tr><td>Force route: suspended length S</td><td>173.205</td><td>m</td><td>[S, H3]</td></tr><tr><td>Force route: suspended weight W</td><td>86602.540</td><td>N</td><td>[S, H3]</td></tr><tr><td>Force route: shape parameter w/H</td><td>0.010</td><td>1/m</td><td>[S, H3]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open). <code>solve_catenary_dict</code> documents ValueError for invalid input, and <code>calculate_forces_dict</code> states no error, but a missing <code>w</code>, <code>d</code>, <code>q</code>, <code>S</code> or <code>weightPerUnitLength</code> escapes as KeyError: the force-route call without <code>w</code> gives <code>KeyError: 'w'</code>. A name-checked ValueError is the intended fix. The source file is bound by digest in the mooring screening run record and the passing-ship preparation manifest, so the fix needs those records rebuilt in the same change.</p><p>F2 (open). <code>solve_catenary_dict</code> takes the force route whenever <code>F</code> is present and ignores a supplied <code>q</code> or <code>X</code> without a message, so a record with inconsistent F and q is not detected. Refusing, or checking, a second definition is a design decision for the next revision.</p><p>F3 (open). The RAO readers and processors, the BVP, multi-segment and lazy-wave catenary solvers, the hydrodynamic-coefficient parsers, OCIMF extraction, profiling, validation and plotting are not reviewed here. Their results are not established by this report.</p><p>NOT_EVALUATED: elastic stretch, seabed contact length and friction, current and wave loading, line dynamics, any mooring code check (no safety factor is applied) and physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The next revision should fix F1 and rebuild the two bound records, settle F2 with tests that fail on this revision, then extend the report to the multi-segment catenary (<code>catenary/multi_segment.py</code>) against an elastic hand case, and then to the RAO processing chain one module at a time (F3).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[S] <a href="../../../../src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py">src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py</a>: closed-form simplified catenary; the formulation is stated in the module docstrings (no external source is cited there).</li><li>[T] <a href="../../../../tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py">tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py</a>, <a href="../../../../tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py">tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py</a>: module tests.</li><li>[Q] <a href="../../../../tests/reporting/test_marine_analysis_module_report.py">tests/reporting/test_marine_analysis_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H3]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py">src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py</a>; SHA-256: <code>cdb457d8ceef30dde8e0328c6b81a0b211797d1ddf8fabfd9f809d9f5103882d</code></li><li><a href="../../../../tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py">tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py</a>; SHA-256: <code>ef69e8e62b6a247ef78930e01c9bf0e11b3bf493232ee791bb06ec1975def283</code></li><li><a href="../../../../tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py">tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py</a>; SHA-256: <code>43fadb2163d779bfaa5f05e70e6f8ff17e60639fe261fa48332e1cbd3ca98650</code></li><li><a href="../../../../tests/reporting/test_marine_analysis_module_report.py">tests/reporting/test_marine_analysis_module_report.py</a>; SHA-256: <code>ed68f031a3524e64111eb981331b0cac28e0c82dbb11a6412d22bcb0e36a905e</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;angle_arc_length_m&quot;: 173.2050807569,
+  &quot;angle_bend_radius_m&quot;: 100.0,
+  &quot;angle_horizontal_distance_m&quot;: 131.6957896925,
+  &quot;f1_missing_w&quot;: &quot;KeyError: &#x27;w&#x27;&quot;,
+  &quot;fairlead_horizontal_N&quot;: 50000.0,
+  &quot;fairlead_total_N&quot;: 100000.0,
+  &quot;fairlead_vertical_N&quot;: 86602.54037844,
+  &quot;force_arc_length_m&quot;: 173.2050807569,
+  &quot;force_catenary_parameter_m&quot;: 100.0,
+  &quot;force_horizontal_distance_m&quot;: 131.6957896925,
+  &quot;force_horizontal_tension_N&quot;: 50000.0,
+  &quot;force_shape_parameter_per_m&quot;: 0.01,
+  &quot;force_weight_suspended_N&quot;: 86602.54037844,
+  &quot;inputs&quot;: {
+    &quot;angle_from_vertical_deg&quot;: 30.0,
+    &quot;fairlead_force_N&quot;: 100000.0,
+    &quot;vertical_distance_m&quot;: 100.0,
+    &quot;weight_per_length_N_per_m&quot;: 500.0
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7846: API inventory of the closed-form simplified catenary (catenary/simplified.py), a synthetic line worked by hand through the angle and force routes and the fairlead forces, open findings F1 (missing dictionary keys escape as KeyError), F2 (conflicting inputs) and F3 (rest of the package not covered).&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "angle_arc_length_m": 173.2050807569,
+  "angle_bend_radius_m": 100.0,
+  "angle_horizontal_distance_m": 131.6957896925,
+  "f1_missing_w": "KeyError: 'w'",
+  "fairlead_horizontal_N": 50000.0,
+  "fairlead_total_N": 100000.0,
+  "fairlead_vertical_N": 86602.54037844,
+  "force_arc_length_m": 173.2050807569,
+  "force_catenary_parameter_m": 100.0,
+  "force_horizontal_distance_m": 131.6957896925,
+  "force_horizontal_tension_N": 50000.0,
+  "force_shape_parameter_per_m": 0.01,
+  "force_weight_suspended_N": 86602.54037844,
+  "inputs": {
+    "angle_from_vertical_deg": 30.0,
+    "fairlead_force_N": 100000.0,
+    "vertical_distance_m": 100.0,
+    "weight_per_length_N_per_m": 500.0
+  }
+}
+</script>
+</main></body></html>
