@@ -23,7 +23,7 @@ from digitalmodel.floating_wind.volturnus_dynamics import (
     sea,
     tower_frequency,
 )
-from digitalmodel.floating_wind.volturnus_structure import assemble
+from digitalmodel.floating_wind.volturnus_structure import assemble, _numeric
 
 HERE = Path(__file__).resolve().parents[2] / "docs/domains/floating_wind/volturnus"
 NAMES = ["Surge", "Heave", "Pitch"]
@@ -33,6 +33,9 @@ BLUE, RED, DARK = "#006E78", "#C05024", "#20384F"
 
 def reference(basis, data, frequencies):
     """Linearly interpolate dimensional WAMIT values in frequency, including DC."""
+    frequencies = _numeric("frequencies", frequencies)
+    if frequencies.shape != (3,) or np.any(frequencies <= 0):
+        raise ValueError("Expected positive surge, heave and pitch frequencies")
     env = basis["environment"]
     rho = env["water_density"]["value"]
     gravity = env["gravity"]["value"]
@@ -47,6 +50,8 @@ def reference(basis, data, frequencies):
         )
         b = np.interp(hz, frequency, [0.0] + [r["damping"][i][i] for r in radiation])
         period, _, real, imag = forces[forces[:, 1] == i + 1].T
+        if hz > min(frequency[-1], 1 / period[-1]):
+            raise ValueError("Requested frequency exceeds WAMIT coverage")
         f = np.interp(hz, np.r_[0.0, 1 / period], np.r_[0.0j, real + 1j * imag])
         result.append([a, b, abs(f) * rho * gravity])
     return np.array(result)
@@ -60,7 +65,7 @@ def coefficients(p, hz):
                 interpolate(p, "damping", h)[i, i],
                 abs(interpolate(p, "force", h)[i]),
             ]
-            for i, h in zip(AXES, hz)
+            for i, h in zip(AXES, hz, strict=True)
         ]
     )
 

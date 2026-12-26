@@ -9,18 +9,42 @@ from digitalmodel.marine_ops.fowt_quasi_static.response import mass_matrix
 from .iea15_flexible_spec import rna_about_own_centre, tower_sections
 
 
+def _numeric(name, values, *, complex_ok=False):
+    """Keep masks and non-numeric values from silently entering the solver."""
+    a = np.asarray(values)
+    if (
+        not a.size
+        or np.ma.is_masked(values)
+        or a.dtype.kind not in ("iufc" if complex_ok else "iuf")
+        or not np.isfinite(a).all()
+    ):
+        raise ValueError(f"{name} requires finite numeric values")
+    return a.astype(complex if np.iscomplexobj(a) else float, copy=False)
+
+
+# Diagnose non-finite assembled entries below, including intermediate overflow.
+@np.errstate(over="ignore", invalid="ignore", divide="ignore")
 def beam(lengths, density, ei, rotary):
     """Cubic Hermite beam with consistent translational and rotary mass.
 
     Node coordinates are transverse displacement and its derivative along z.
     Leave the base rows intact for the rigid to elastic inertia projection.
     """
+    properties = []
+    for name, values in (
+        ("lengths", lengths),
+        ("density", density),
+        ("ei", ei),
+        ("rotary", rotary),
+    ):
+        a = _numeric(name, values)
+        if a.ndim != 1 or np.any(a < 0 if name == "rotary" else a <= 0):
+            raise ValueError(f"Invalid beam {name}")
+        properties.append(a)
     m = np.zeros((2 * len(lengths) + 2,) * 2)
     k = np.zeros_like(m)
     nodes, weights = np.polynomial.legendre.leggauss(4)
-    for i, (h, mu, bending, inertia) in enumerate(
-        zip(lengths, density, ei, rotary, strict=True)
-    ):
+    for i, (h, mu, bending, inertia) in enumerate(zip(*properties, strict=True)):
         s = slice(2 * i, 2 * i + 4)
         for x, w in zip((nodes + 1) / 2, weights / 2):
             u = np.array(
@@ -44,12 +68,28 @@ def beam(lengths, density, ei, rotary):
             )
             m[s, s] += w * h * (mu * np.outer(u, u) + inertia * np.outer(du, du))
             k[s, s] += w * h * bending * np.outer(ddu, ddu)
+    if not (np.isfinite(m).all() and np.isfinite(k).all()):
+        raise ValueError("Beam properties overflow the element matrices")
     return m, k
 
 
 def reduce_modes(mass, stiffness):
     """First two fixed-interface modes, unit modal mass, positive tip."""
+    mass = _numeric("mass", mass)
+    stiffness = _numeric("stiffness", stiffness)
+    if (
+        mass.shape != stiffness.shape
+        or mass.ndim != 2
+        or mass.shape[0] != mass.shape[1]
+        or len(mass) < 4
+        or len(mass) % 2
+    ):
+        raise ValueError(
+            "Expected matching beam matrices with two coordinates per node"
+        )
     values, vectors = eigh(stiffness[2:, 2:], mass[2:, 2:], subset_by_index=(0, 1))
+    if not np.all(values > 0):
+        raise ValueError("Non-positive fixed-base stiffness mode")
     vectors[:, vectors[-2] < 0] *= -1
     return np.pad(vectors, ((2, 0), (0, 0))), np.sqrt(values)
 
@@ -68,6 +108,9 @@ class Frame:
 
 def _motion(r):
     """Map reference twists to linear velocity at r, v + omega cross r."""
+    r = _numeric("position", r)
+    if r.shape != (3,):
+        raise ValueError("Expected a three-component position")
     return np.column_stack((np.eye(3), np.cross(np.eye(3), r).T))
 
 
@@ -77,6 +120,9 @@ def assemble(basis, data, hydrostatic):
     Hydrostatics already include rigid weight restoring. Use the same rigid
     aggregation for both cases, then project only the additional elastic blocks.
     """
+    hydrostatic = _numeric("hydrostatic", hydrostatic)
+    if hydrostatic.shape != (6, 6):
+        raise ValueError("Expected a 6 by 6 hydrostatic matrix")
     system = basis["system"]
     g = basis["environment"]["gravity"]["value"]
     top = system["tower_top"]["value"]

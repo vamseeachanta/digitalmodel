@@ -8,6 +8,8 @@ from time import perf_counter
 import numpy as np
 
 from digitalmodel.floating_wind.iea15_orcaflex_spec import load_sources
+from digitalmodel.floating_wind.volturnus_dynamics import _scalar
+from digitalmodel.floating_wind.volturnus_structure import _numeric
 from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import (
     coefficient_arrays,
     solve_hydrodynamics,
@@ -33,6 +35,10 @@ def frequencies():
 
 def solve_chunk(inputs):
     step, hz = inputs
+    step = _scalar("step", step)
+    hz = _numeric("hz", hz)
+    if hz.ndim != 1 or hz[0] <= 0 or not np.all(np.diff(hz) > 0):
+        raise ValueError("Expected increasing positive hz")
     basis, _ = load_sources()
     dataset, info = solve_hydrodynamics(basis, step, 2 * np.pi * hz, np.array([0.0]))
     added, damping, excitation = coefficient_arrays(dataset)
@@ -42,6 +48,7 @@ def solve_chunk(inputs):
 
 def save_panels(folder, step, hz, added, damping, force, seconds, **info):
     """Plain SI tables, with a JSON comment for mesh and hydrostatic data."""
+    seconds = _scalar("seconds", seconds, allow_zero=True)
     columns = [
         f"{key}{i}{j}" for key in ("A", "B") for i in range(1, 7) for j in range(1, 7)
     ]
@@ -50,6 +57,8 @@ def save_panels(folder, step, hz, added, damping, force, seconds, **info):
     array = np.c_[
         hz, added.reshape(-1, 36), damping.reshape(-1, 36), force.real, force.imag
     ]
+    if not np.isfinite(array).all():
+        raise ValueError("Invalid panel coefficients")
     np.savetxt(
         folder / f"panels-{step}.csv", array, delimiter=",", fmt="%.12g", header=header
     )
@@ -66,7 +75,12 @@ def read_panels(folder, step):
         or not np.isfinite(values).all()
     ):
         raise ValueError("Invalid panel table")
-    np.testing.assert_allclose(values[:, 0], frequencies(), rtol=1e-10)
+    if not np.allclose(values[:, 0], frequencies(), rtol=1e-10, atol=0):
+        raise ValueError("Invalid panel frequency grid")
+    _scalar("seconds", info["seconds"], allow_zero=True)
+    _scalar("volume", info["volume"])
+    if _numeric("stiffness", info["stiffness"]).shape != (6, 6):
+        raise ValueError("Invalid panel stiffness")
     return dict(
         hz=values[:, 0],
         added=values[:, 1:37].reshape(-1, 6, 6),
@@ -77,6 +91,12 @@ def read_panels(folder, step):
 
 
 def run(folder, workers):
+    if (
+        isinstance(workers, bool)
+        or not isinstance(workers, int)
+        or not 1 <= workers <= 32
+    ):
+        raise ValueError("workers must be an integer from 1 to 32")
     folder.mkdir(parents=True, exist_ok=True)
     hz = frequencies()
     for step in (4, 2):

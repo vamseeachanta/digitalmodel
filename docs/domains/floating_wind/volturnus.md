@@ -1,6 +1,6 @@
 # IEA 15 MW on VolturnUS-S | Coupled wave response and tower loads
 
-**Tower flexibility increased the standard deviation of the fore-aft base moment by 4.3%**, from 63.61 to 66.34 MN m, in one hour of head seas with constant rated thrust. The three free-decay periods differ from published values by 0.15% to 6.06% in magnitude. The first coupled fore-aft frequency is 2.35% high. The largest unresolved effects are short-wave mesh sensitivity, weak radiation damping near the heave excitation minimum and the absence of aerodynamic feedback. The moment statistics have no independent benchmark for this exact case.
+**Tower flexibility increased the standard deviation of the fore-aft base moment by 4.3%**, from 63.61 to 66.34 MN m, in one hour of head seas with constant rated thrust. The three free-decay periods differ from published values by 0.15% to 6.06% in magnitude. The first coupled fore-aft frequency is 2.35% high. The largest unresolved effects are short-wave mesh sensitivity, weak radiation damping near the heave excitation minimum and the absence of aerodynamic feedback. The moment statistics have no independent benchmark for this exact case. Screening result. Verify with a qualified engineer before use.
 
 ## Verification against Allen et al. (2020)
 
@@ -113,6 +113,12 @@ Linux ARM64, Python 3.12, Capytaine 3.0.0, MoorPy 1.3.0, Shapely 2.1.2 and panda
 - The coupled model is linear about the mean. It omits large rotations, axial-load softening, blade flexibility, rotor gyroscopic loads and aerodynamic control. Compare identical OpenFAST mass and damping inputs first, then add unsteady aerodynamics and a controller and repeat with multiple seeds.
 - First-order waves omit mean drift and difference-frequency forcing. Add quadratic transfer functions and check low-frequency surge. Replace tangent mooring with dynamic lines and compare offsets and tensions. Resolve short-wave panels and the high-frequency radiation tail before assessing higher modes.
 - The comparisons cover selected diagonal coefficients, excitation magnitudes, decay periods, first fore-aft frequency and rigid RAO magnitudes. Excitation phase, cross terms, side-side and higher modes, decay damping, flexible RAOs and absolute tower loads still need independent checks.
+
+## Independent calculation check
+
+An independent assembly using the closed-form [CALFEM beam2de](https://github.com/CALFEM/calfem-python/blob/master/src/calfem/core.py) bending matrices and the integrated slope mass reproduced the four fixed-base frequencies to the precision shown. A determinant root in the fore-aft plane gave 0.50768 Hz. A velocity-based trapezoidal integration reproduced all three release periods within 0.001 s. These checks share the input data and mooring solver. Independent validation of the absolute tower loads is not established.
+
+The [OpenFAST radiation implementation](https://github.com/OpenFAST/openfast/blob/main/modules/hydrodyn/src/Conv_Radiation.f90) uses a cosine transform of damping. Changing integration variable from rad/s to Hz gives the factor (2/π) × 2π = 4. The average-acceleration parameters are β = 1/4 and γ = 1/2 in the [Newmark method](https://github.com/OpenSees/OpenSees/blob/master/SRC/analysis/integrator/Newmark.cpp). The spectrum uses the [OpenFAST JONSWAP shape](https://github.com/OpenFAST/openfast/blob/main/modules/seastate/src/Waves.f90) with numerical normalization to Hs²/16. Capytaine 3.1.0 modules `post_pro.impedance` and `io.wamit` give the harmonic convention and dimensional scaling.
 
 ## Sources and extraction
 

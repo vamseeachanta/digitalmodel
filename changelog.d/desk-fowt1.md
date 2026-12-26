@@ -1,0 +1,1 @@
+- Floating wind couples panel radiation, mooring equilibrium and tower bending for the IEA 15 MW VolturnUS-S verification case. The replay compares decay periods, wave response and tower-base loads.
