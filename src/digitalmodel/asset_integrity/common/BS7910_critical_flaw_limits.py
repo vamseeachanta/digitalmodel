@@ -14,6 +14,7 @@ from multiprocessing import Pool
 
 from digitalmodel.units import Q_
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 from .data import AttributeDict
 from .data import ReadData
 from .math_solvers import Scipy_Interpolation
@@ -104,6 +105,31 @@ def _stamp_basis(df, basis, qualified, demand_basis=None):
     if demand_basis is not None:
         df[DEMAND_BASIS_COLUMN] = demand_basis
     return df
+
+
+def _growth_seed_depth(initial_depths, flaw_length):
+    """Seed depth of the detailed growth: 0.75 x approximate depth, 0.1 mm step.
+
+    ``initial_depths`` holds the approximate result's initial flaw depth for
+    one flaw length. It must give one finite, positive depth whose seed is
+    positive after rounding. A missing row, None, NaN, non-numeric or
+    ambiguous depth used to become a 0.8 mm seed with no record (#3279 A78);
+    the length is now not assessed, with the reason.
+    """
+    where = "initial flaw depth for flaw length {}".format(flaw_length)
+    try:
+        depths = {positive(where, depth) for depth in initial_depths}
+    except (TypeError, ValueError) as exc:
+        raise FlawApplicabilityError(
+            "no valid approximate {}: {}".format(where, exc)) from exc
+    if len(depths) != 1:
+        raise FlawApplicabilityError(
+            "no single approximate {}: got {}".format(where, sorted(depths)))
+    seed = round(depths.pop() * 0.75, 1)
+    if seed <= 0:
+        raise FlawApplicabilityError(
+            "approximate {} gives a zero seed after rounding".format(where))
+    return seed
 
 
 def _require_assessed_length(stage, assessed_count, entries):
@@ -1371,15 +1397,8 @@ class BS7910_2013():
                    == flaw_orientation) &
                 (self.approximate_flaw_growth_df.initial_flaw_length
                  == self.flaw.dimensions['c'])].copy()
-            try:
-                if (len(df_temp) > 0) and (df_temp.initial_flaw_depth.iloc[0]
-                                           is not None):
-                    self.flaw.dimensions['a'] = round(
-                        df_temp.initial_flaw_depth.iloc[0] * 0.75, 1)
-                else:
-                    self.flaw.dimensions['a'] = 0.8
-            except Exception:
-                self.flaw.dimensions['a'] = 0.8
+            self.flaw.dimensions['a'] = _growth_seed_depth(
+                df_temp.initial_flaw_depth, c)
             service_life = 0
             solution_end_life = max(
                 self.cfg.default['settings']['service_life']['values'])
