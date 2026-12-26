@@ -99,3 +99,59 @@ def test_nan_sample_and_all_nan_signal():
     missing = _wfft(np.full(128, np.nan), 32, fs=4.0)
     assert len(missing) == 17
     assert np.isnan(missing["power"]).all()
+
+
+@pytest.mark.parametrize("overlap", [-0.125, False, 1.0, np.inf, 0.99])
+def test_invalid_overlap_or_zero_step_is_refused(overlap):
+    with pytest.raises((TypeError, ValueError), match="overlap"):
+        _wfft(np.ones(16), 8, 8, overlap=overlap)
+
+
+def test_one_sample_step_at_decimal_overlap():
+    # N=10, 90% overlap gives two windows with sums 9 and 20.
+    spec = _wfft([0] + [1] * 9 + [11], 10, 10, overlap=0.9)
+    assert spec.power.iloc[0] == pytest.approx((9**2 + 20**2) / (2 * 100))
+
+
+@pytest.mark.parametrize("size", [True, np.bool_(True), 2.5, 0, np.inf, 10**100])
+def test_invalid_window_size_is_refused_before_allocation(size):
+    with pytest.raises((TypeError, ValueError), match="window_size|too short"):
+        _wfft(np.ones(8), size, 8, window="hann")
+
+
+@pytest.mark.parametrize("window", [False, np.nan, -1, 0, np.inf])
+def test_window_name_cannot_silently_select_kaiser(window):
+    with pytest.raises(TypeError, match="window_function"):
+        _wfft(np.ones(8), 8, 8, window=window)
+
+
+@pytest.mark.parametrize("samples", [
+    [True, False], [1, True], [1, 1j], [1, np.inf],
+    np.ma.array([1, 2], mask=[False, True]),
+])
+def test_one_sided_density_requires_real_samples(samples):
+    with pytest.raises((TypeError, ValueError), match="signal"):
+        _wfft(samples, 2, 2)
+
+
+@pytest.mark.parametrize("amplitude, fs, expected", [
+    (1.0, 1e308, 8e-308),
+    (1e154, 8.0, 1e308),
+    (1e-160, 1e-308, 8e-12),
+])
+def test_extreme_finite_scales_preserve_dc_density(amplitude, fs, expected):
+    # Two identical boxcars, DC = (N*A)**2/(fs*N) = N*A**2/fs.
+    spec = _wfft(np.full(16, amplitude), 8, fs)
+    assert spec.frequency.iloc[-1] == pytest.approx(fs / 2, rel=1e-12, abs=0)
+    assert spec.power.iloc[0] == pytest.approx(expected, rel=1e-12, abs=0)
+    assert spec.magnitude.iloc[0] == pytest.approx(amplitude, rel=1e-12, abs=0)
+
+
+def test_unrepresentable_density_is_refused():
+    with pytest.raises(ValueError, match="signal"):
+        _wfft(np.full(8, 1e308), 8, 8)
+
+
+def test_unrepresentable_frequency_spacing_is_refused():
+    with pytest.raises(ValueError, match="sampling_rate"):
+        _wfft(np.zeros(8), 8, np.nextafter(0.0, 1.0))

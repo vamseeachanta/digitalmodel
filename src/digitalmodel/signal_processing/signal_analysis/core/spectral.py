@@ -7,6 +7,7 @@ FFT and spectral analysis tools for signal processing.
 import numpy as np
 import pandas as pd
 import scipy.signal
+import scipy.fft
 import scipy.fftpack
 from typing import Union, Tuple, Optional, Dict, Any
 import logging
@@ -290,11 +291,12 @@ class SpectralAnalyzer:
         Parameters
         ----------
         signal : array-like
-            Input signal
+            One-dimensional real samples. NaN samples propagate to the spectrum.
         window_size : int
-            Size of each window
+            Positive number of samples per window, at most the record length
         overlap : float, default=0.5
-            Overlap fraction (0 to 1)
+            Fraction in [0, 1) leaving at least one sample per step.
+            The step is rounded down to a whole number of samples.
         sampling_rate : float, optional
             Sampling rate in Hz, checked as in compute_spectrum (only None
             falls back; ValueError for NaN, inf or <= 0, TypeError for a
@@ -310,74 +312,68 @@ class SpectralAnalyzer:
             ``scaling='density'`` and no detrend.
         """
         fs = self._resolve_rate(sampling_rate)
-
-        # Convert to numpy array
+        # NumPy promotes booleans in a mixed list to numbers and drops masks.
+        if np.ma.is_masked(signal) or (
+            isinstance(signal, (list, tuple))
+            and any(isinstance(x, (bool, np.bool_)) for x in signal)
+        ):
+            raise TypeError("signal must contain real, unmasked samples")
         signal = np.asarray(signal)
+        if signal.ndim != 1 or signal.dtype.kind not in "iuf":
+            raise TypeError("signal must be a one-dimensional real array")
+        if np.isinf(signal).any():
+            raise ValueError("signal contains an infinite sample")
 
-        # Calculate step size
-        step = int(window_size * (1 - overlap))
-        
-        # Get window function
-        if window_function != 'boxcar':
-            window = scipy.signal.get_window(window_function, window_size)
-        else:
-            window = np.ones(window_size)
-        
-        # Initialize accumulator
-        accumulated_spectrum = None
-        num_windows = 0
-        
-        # Process windows
-        for start in range(0, len(signal) - window_size + 1, step):
-            # Extract window
-            windowed_signal = signal[start:start + window_size] * window
-            
-            # Compute FFT
-            fft = scipy.fftpack.fft(windowed_signal)
-            power = np.abs(fft) ** 2
-            
-            # Accumulate
-            if accumulated_spectrum is None:
-                accumulated_spectrum = power
-            else:
-                accumulated_spectrum += power
-            
-            num_windows += 1
-        
-        # Average
-        if num_windows > 0:
-            accumulated_spectrum /= num_windows
-        else:
-            raise ValueError("Signal too short for specified window size")
-        
-        # One-sided bins 0..window_size//2. fftfreq labels the even-window
-        # Nyquist bin -fs/2, so take |freq| to keep it as +fs/2.
+        if isinstance(window_size, (bool, np.timedelta64)) or not isinstance(
+            window_size, (int, np.integer)
+        ):
+            raise TypeError("window_size must be an integer")
+        window_size = int(window_size)
+        if window_size < 1:
+            raise ValueError("window_size must be positive")
+        if window_size > len(signal):
+            raise ValueError("Signal too short for specified window_size")
+        overlap = _validate.in_range("overlap", overlap, 0, 1, high_inclusive=False)
+        # Subtract in samples so N=10 and overlap=0.9 give a step of one.
+        step = int(window_size - window_size * overlap)
+        if step < 1:
+            raise ValueError("overlap must leave a step of at least one sample")
+        if not isinstance(window_function, str):
+            raise TypeError("window_function must be a window name")
+        window = scipy.signal.get_window(window_function, window_size)
+
         n_bins = window_size // 2 + 1
-        freq = np.abs(scipy.fftpack.fftfreq(window_size, d=1/fs)[:n_bins])
+        df = fs / window_size
+        if df == 0:
+            raise ValueError("sampling_rate is too small for this window_size")
+        freq = np.arange(n_bins) * df
 
-        spectrum_df = pd.DataFrame({
-            'frequency': freq,
-            'power': accumulated_spectrum[:n_bins],
-            'magnitude': np.sqrt(accumulated_spectrum[:n_bins])
-        })
+        # Accumulate the root sum of squares without overflowing |X|**2.
+        starts = range(0, len(signal) - window_size + 1, step)
+        rms = np.zeros(n_bins)
+        for start in starts:
+            block = signal[start:start + window_size] * window
+            np.hypot(rms, np.abs(scipy.fft.rfft(block)), out=rms)
+        rms /= np.sqrt(len(starts))
 
-        # One-sided: DC is not doubled, as in _compute_fft, and the
-        # even-window Nyquist bin has no negative twin either.
+        # Only interior bins have a negative-frequency partner.
         doubling = np.full(n_bins, 2.0)
         doubling[0] = 1.0
         if window_size % 2 == 0:
             doubling[-1] = 1.0
-        # magnitude: amplitude scale |X|/N per side, divided by the window's
-        # coherent gain sum(w)/N so a tone's amplitude does not depend on
-        # the window (Harris 1978, Table I: Hann 0.50, rectangular 1.00).
-        coherent_gain = window.sum() / window_size
-        spectrum_df['magnitude'] *= doubling / window_size / coherent_gain
-        # power: one-sided PSD 2|X_w|^2 / (fs * sum(w^2)) per Hz, as
-        # scipy.signal.welch(scaling='density') with no detrend (#6160).
-        spectrum_df['power'] *= doubling / (float(fs) * np.sum(window ** 2))
-        
-        logger.info(f"Computed window-averaged FFT with {num_windows} windows")
-        
+        # Coherent gain sum(w)/N (Harris 1978, Table I) applies to amplitude.
+        magnitude = rms * (doubling / window.sum())
+        # Welch density (#6160). Scale before squaring to avoid overflow
+        # in either |X|**2 or fs * sum(w**2) for representable results.
+        with np.errstate(over="ignore"):
+            power = (rms / np.sqrt(fs) * np.sqrt(doubling / np.sum(window**2))) ** 2
+        if np.isinf(power).any() or (np.isnan(power).any() and not np.isnan(signal).any()):
+            raise ValueError("signal power is outside the representable range")
+
+        spectrum_df = pd.DataFrame({
+            'frequency': freq, 'power': power, 'magnitude': magnitude
+        })
+        logger.info(f"Computed window-averaged FFT with {len(starts)} windows")
         self.last_spectrum = spectrum_df
         return spectrum_df
     
