@@ -220,7 +220,7 @@ class ConfigureApplicationInputs():
             cfg = self.ApplicationInputFile_dict
 
         if self.customYaml is not None:
-            with open(self.customYaml, 'r') as ymlfile:
+            with open(self.customYaml, 'r', encoding='utf-8') as ymlfile:
                 custom = self._load_input_mapping(ymlfile, self.customYaml)
             default_yaml_file = custom.get('default_yaml')
         elif self.CustomInputs is not None:
@@ -236,7 +236,7 @@ class ConfigureApplicationInputs():
         if default_yaml_file is not None:
             if not isinstance(default_yaml_file, (str, os.PathLike)) or not default_yaml_file:
                 raise ValueError("default_yaml or DefaultInputFile must be a file path")
-            with open(default_yaml_file) as fp:
+            with open(default_yaml_file, encoding='utf-8') as fp:
                 defaults = self._load_input_mapping(fp, default_yaml_file)
             cfg = update_deep_dictionary(cfg, defaults)
 

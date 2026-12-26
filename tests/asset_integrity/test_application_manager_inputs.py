@@ -96,10 +96,10 @@ def test_default_file_must_be_a_path(manager, tmp_path, monkeypatch, value):
     sys.argv.append(str(path))
 
     # A numeric open() argument would otherwise read or close a process descriptor.
-    def open_input(file, *args):
+    def open_input(file, *args, **kwargs):
         if isinstance(file, int):
             return io.StringIO("API579Parameters: {Age: 50}")
-        return open(file, *args)
+        return open(file, *args, **kwargs)
 
     monkeypatch.setattr(ApplicationManager, "open", open_input, raising=False)
     with pytest.raises(ValueError, match="default_yaml"):
