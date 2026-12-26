@@ -182,3 +182,28 @@ def test_power_path_availability_bad_inputs():
         power_path_availability([40.0], [1.5], 10.0)
     with pytest.raises(ValueError):
         power_path_availability([40.0, 40.0], [0.01], 10.0)
+
+
+def test_maintenance_mode_2n_one_path_carries_everything():
+    # one 900 kW path left carries the whole 800 kW: utilisation 800 / 900
+    r = critical_power_capacity_screen(
+        800.0, "2N", [1000.0, 1000.0], {"altitude": 0.9}, maintenance_mode=True
+    )
+    assert r["utilisation"] == pytest.approx(800.0 / 900.0)
+    assert r["path_load_kw"] == pytest.approx([0.0, 800.0])
+    assert r["worst_single_failure"]["shortfall_kw"] == pytest.approx(800.0)
+
+
+def test_maintenance_mode_block_reserve_takes_a_share():
+    # 3 x 600 kW active + 400 kW reserve, load 1,200 kW (400 kW per block): block 1 out,
+    # reserve carries 400 kW at 400 / 400
+    r = critical_power_capacity_screen(
+        1200.0, "block_redundant", [600.0, 600.0, 600.0, 400.0], maintenance_mode=True
+    )
+    assert r["path_load_kw"] == pytest.approx([0.0, 400.0, 400.0, 400.0])
+    assert r["utilisation"] == pytest.approx(1.0)
+
+
+def test_single_unit_maintenance_refused():
+    with pytest.raises(ValueError):
+        critical_power_capacity_screen(100.0, "N", [500.0], maintenance_mode=True)

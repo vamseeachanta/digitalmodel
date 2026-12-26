@@ -31,7 +31,9 @@ Method
   (2N, block redundant).
 - ``maintenance_mode=True``: the unit whose removal leaves the worst further
   single failure is taken out first (planned maintenance); the result then
-  describes that state and the worst further failure.
+  describes that state and the worst further failure. At least two units.
+- ``path_load_kw`` is the load on each unit in the evaluated state (0 for a
+  unit out) and ``utilisation`` the highest load-to-usable ratio among them.
 - ``power_path_availability``: capacity-outage probability table built by
   adding one two-state unit at a time (Billinton and Allan, Reliability
   Evaluation of Power Systems, 2nd ed., 1996, Chapter 2, capacity outage
@@ -174,14 +176,28 @@ def _usable_capacity(kind: str, usable: Sequence[float], out: set[int]) -> float
     return total
 
 
-def _path_loads(kind: str, usable: Sequence[float], load: float) -> list[float]:
+def _path_loads(kind: str, usable: Sequence[float], out: set[int], load: float) -> list[float]:
+    """Load on each unit in the state with ``out`` removed (0 for a removed unit)."""
+    n = len(usable)
+    live = [i for i in range(n) if i not in out]
+    loads = [0.0] * n
     if kind == "parallel":
-        total = sum(usable)
-        return [load * u / total for u in usable]
-    if kind == "2N":
-        return [load / 2.0, load / 2.0]
-    share = load / (len(usable) - 1)
-    return [share] * (len(usable) - 1) + [0.0]
+        total = sum(usable[i] for i in live)
+        for i in live:
+            loads[i] = load * usable[i] / total
+    elif kind == "2N":
+        for i in live:
+            loads[i] = load / len(live)
+    else:
+        reserve = n - 1
+        share = load / (n - 1)
+        for i in range(reserve):
+            if i not in out:
+                loads[i] = share
+        lost = sum(1 for i in range(reserve) if i in out)
+        if lost and reserve not in out:
+            loads[reserve] = share * lost
+    return loads
 
 
 def _worst(kind, usable, base_out, load):
@@ -233,6 +249,8 @@ def critical_power_capacity_screen(
     if kind == "block":
         names[-1] = f"block {len(usable)} (reserve)"
 
+    if maintenance_mode and len(usable) < 2:
+        raise ValueError("maintenance_mode needs at least two paths, modules or blocks")
     warnings: list[str] = []
     out: set[int] = set()
     maint_unit = None
@@ -296,12 +314,8 @@ def critical_power_capacity_screen(
         "transfer time and ride-through are not checked"
     )
 
-    loads_normal = _path_loads(kind, usable, load) if not out else None
-    if loads_normal is not None:
-        util = max(pl / u for pl, u in zip(loads_normal, usable) if pl > 0)
-    else:
-        cap = _usable_capacity(kind, usable, out)
-        util = (load / cap if kind != "2N" else load / 2.0 / cap) if cap > 0 else math.inf
+    loads = _path_loads(kind, usable, out, load)
+    util = max(pl / u for pl, u in zip(loads, usable) if pl > 0)
 
     return {
         "design_it_load_kw": load,
@@ -309,7 +323,7 @@ def critical_power_capacity_screen(
         "derating_product": factor,
         "usable_kw_per_path": usable,
         "usable_kw": _usable_capacity(kind, usable, out),
-        "path_load_kw": loads_normal,
+        "path_load_kw": loads,
         "utilisation": util,
         "normal_shortfall_kw": normal_short,
         "maintenance_unit": None if maint_unit is None else names[maint_unit],
