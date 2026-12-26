@@ -418,14 +418,6 @@ def commissioning_script_generator(
             pre_source = ASHRAE_11 if mech else NETA_ATS
             fun_source = ASHRAE_11 if mech else NETA_ATS
             sources.add(pre_source)
-            for step, criterion in spec["prefunctional"]:
-                prefunctional.append({
-                    "equipment_tag": tag,
-                    "equipment_type": etype,
-                    "step": step,
-                    "pass_criteria": criterion,
-                    "source": pre_source,
-                })
             for step, criterion in spec.get("safety", []):
                 sources.add(NFPA_70E)
                 prefunctional.append({
@@ -434,6 +426,14 @@ def commissioning_script_generator(
                     "step": step,
                     "pass_criteria": criterion,
                     "source": NFPA_70E,
+                })
+            for step, criterion in spec["prefunctional"]:
+                prefunctional.append({
+                    "equipment_tag": tag,
+                    "equipment_type": etype,
+                    "step": step,
+                    "pass_criteria": criterion,
+                    "source": pre_source,
                 })
             for step, criterion in spec["functional"]:
                 sources.add(fun_source)

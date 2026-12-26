@@ -8,6 +8,7 @@ validates results against expected sequences, and produces punch lists.
 import csv
 import re
 from dataclasses import dataclass
+from datetime import datetime, time
 from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, InvalidOperation, localcontext
 from enum import Enum
 
@@ -235,17 +236,18 @@ class TestResultsValidator:
         "<number> <unit>" text. Elsewhere the stated status stands; a non-text
         reading (e.g. None from a short CSV row) is then only reported as an error.
         """
-        if not isinstance(r.status, str) or r.status not in _STATUSES:
+        status = r.status.strip().lower() if isinstance(r.status, str) else None
+        if status not in _STATUSES:
             return None, f"Step {r.step_id}: unknown status {_display(r.status)}", False
         criteria = step.acceptance_criteria
         criterion = _RESISTANCE_CRITERION.fullmatch(criteria) if isinstance(criteria, str) else None
         if not isinstance(r.actual_value, str):
             error = f"Step {r.step_id}: actual_value must be text, got {_display(r.actual_value)}"
-            if r.status == "pass" and criterion is not None:
+            if status == "pass" and criterion is not None:
                 return "fail", f"{error} for {criteria!r}", True
-            return r.status, error, False
-        if r.status != "pass" or criterion is None:
-            return r.status, None, False
+            return status, error, False
+        if status != "pass" or criterion is None:
+            return status, None, False
         try:
             reading = _RESISTANCE_READING.fullmatch(r.actual_value)
             if reading is None:
@@ -276,39 +278,63 @@ class TestResultsValidator:
                 for row in reader
             ]
 
+    @staticmethod
+    def _unique(results: list[TestResult]) -> dict[str, TestResult]:
+        by_id = {}
+        for result in results:
+            if result.step_id in by_id:
+                raise ValueError(f"duplicate result for {result.step_id}")
+            by_id[result.step_id] = result
+        return by_id
+
+    @staticmethod
+    def _earlier(first: str, second: str) -> bool:
+        """Require comparable ISO timestamps or two times on the same day."""
+        try:
+            return datetime.fromisoformat(first) < datetime.fromisoformat(second)
+        except ValueError:
+            try:
+                return time.fromisoformat(first) < time.fromisoformat(second)
+            except (TypeError, ValueError):
+                return False
+        except TypeError:
+            return False
+
     def validate(self, results: list[TestResult]) -> dict:
         """Validate results against expected sequence.
 
-        Returns dict with passed, failed, not_run counts and error list.
+        A blocked pass counts as not_run and names the unmet dependency.
+        Duplicate step IDs raise ValueError. Timestamps on dependent passes
+        must establish strict order, using ISO datetimes or same-day times.
         """
-        passed = 0
-        failed = 0
-        not_run = 0
-        errors = []
-
-        seen_ids = set()
-        for r in results:
-            seen_ids.add(r.step_id)
-            if r.step_id not in self._step_map:
-                errors.append(f"Unknown step_id '{r.step_id}'")
+        by_id = self._unique(results)
+        errors = [f"Unknown step_id '{key}'" for key in by_id if key not in self._step_map]
+        credited = {}
+        failed = not_run = 0
+        # Follow the planned sequence, independent of CSV row order.
+        for step in self._sequence:
+            r = by_id.get(step.step_id)
+            if r is None:
+                not_run += 1
                 continue
-            status, error, _ = self._assess(self._step_map[r.step_id], r)
+            status, error, _ = self._assess(step, r)
             if error:
                 errors.append(error)
             if status == "pass":
-                passed += 1
+                for dep in step.dependencies:
+                    if dep not in credited or not self._earlier(credited[dep], r.timestamp):
+                        errors.append(f"Step {r.step_id} requires an earlier pass for {dep}")
+                        not_run += 1
+                        break
+                else:
+                    credited[r.step_id] = r.timestamp
             elif status == "fail":
                 failed += 1
             elif status == "not_run":
                 not_run += 1
 
-        # Count steps with no result as not_run
-        for step_id in self._step_map:
-            if step_id not in seen_ids:
-                not_run += 1
-
         return {
-            "passed": passed,
+            "passed": len(credited),
             "failed": failed,
             "not_run": not_run,
             "errors": errors,
@@ -318,7 +344,7 @@ class TestResultsValidator:
         """Generate a critical punch item for each failed result, including a
         "pass" whose reading misses its resistance criterion."""
         punch_items = []
-        for r in results:
+        for r in self._unique(results).values():
             step = self._step_map.get(r.step_id)
             if step is None:
                 continue

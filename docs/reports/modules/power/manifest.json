@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "d3e88118d31aeb3ea10b51f74ed539875603e79345356d373f5409706dc7a091",
     "changes.json": "9d10d8ec32ea855c929ccef8ea977bd50c4d32596f0f865f84a8084e43c25a60",
-    "index.html": "ee0c2cadb86cde84acf01000f13a84bd6c7ed0af0c904b0ce0186655e0119131",
+    "index.html": "8abcbd851b98394640a1dbd251252a46b3c1040454c5908fe4e7d5b7eb4806af",
     "results.json": "c980825b98ddd2e27b050bdf929915d3e61247e05bcfefec77513657de7088a0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,10 +12,10 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_power_module_report.py": "2fadc6149400bef79a9ba8487f7658c053461292deaff8f3dd29eaebc7027b4d",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
-    "src/digitalmodel/power/analysis/load_flow.py": "bd263292ab249e6b4cecb071e96798e3d9422eef2f539e8c710f9870b92da8cf",
+    "src/digitalmodel/power/analysis/load_flow.py": "b73214189daefc041f71a0e096cd7b337092afb5566eb0f6f8c6639e983ee7c5",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
     "src/digitalmodel/power/microgrid/droop_control.py": "b074e185b4191cba1d4040e2637e337d7870bd0fc51c319e759436e07460a8f6",
-    "tests/power/analysis/test_load_flow.py": "2cc1683e8bf17b40b9a42eb52a71d0ce8b8caa1cf477de33f83d06c43b0c7fff",
+    "tests/power/analysis/test_load_flow.py": "eebed2af5b6fd241801445f681daf80b9d861f6f7534fa089e93b15b22152917",
     "tests/power/analysis/test_load_flow_inputs_7106.py": "17bcf17fecea019b3182594b23d4610539687427f7ffeb62fef19444dadc21ea",
     "tests/power/microgrid/test_bess_controller.py": "2ef7cf2276d624cc2708d25f955e16752d5f3cb91a6d6289f70e074e74583169",
     "tests/power/microgrid/test_bess_inputs_7106.py": "66db7778f5e9785419e9ec8cda70ddfb675d9144a159bb352de50463618bac6d",

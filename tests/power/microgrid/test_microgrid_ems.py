@@ -125,3 +125,40 @@ class TestBlackStart:
         assert ems.mode == MicrogridMode.BLACK_START
         ems.reconnect()
         assert ems.mode == MicrogridMode.ISLANDED
+
+
+def test_unix_time_islanding_trip():
+    result = IslandDetector().detect([1700000000., 1700000001.], [60, 58], 0, 0)
+    assert result.rocof_value == pytest.approx(-2)
+    assert result.tripped
+
+
+def test_black_start_requires_known_soc():
+    ems = _make_ems()
+    ems.bess.soc = float("nan")
+    with pytest.raises(ValueError, match="SOC"):
+        ems.black_start()
+
+
+@pytest.mark.parametrize("rating,served", [(10, 20), (40, 50)])
+def test_dispatch_respects_individual_and_shared_limits(rating, served):
+    assets = [DERAsset(tag, DERType.BESS, rating, 0, 1) for tag in ("A", "B")]
+    ems = MicrogridEMS(assets, BESSController(100, 50), IslandDetector())
+    state = ems.update(100, [0, 1], [60, 58], 0, 0)
+    assert state.total_generation_kw == served
+    assert state.unserved_load_kw == 100 - served
+
+
+def test_text_battery_obeys_reserve():
+    asset = DERAsset("A", "bess", 100, 0, 1)
+    ems = MicrogridEMS([asset], BESSController(100, 100, .1), IslandDetector())
+    assert ems.update(100, [0, 1], [60, 58], 0, 0).unserved_load_kw == 100
+
+
+@pytest.mark.parametrize("times,hz", [
+    ([0, 1], []), ([0, 0], [60, 60]), ([0, 1], [60, float("nan")]),
+    ([0, float("inf")], [60, 60]),
+])
+def test_invalid_frequency_evidence_blocks_dispatch(times, hz):
+    with pytest.raises(ValueError):
+        _make_ems().update(100, times, hz, 0, 0)

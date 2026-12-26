@@ -105,7 +105,8 @@ class CorrodedPipeResult:
 # ---------------------------------------------------------------------------
 def folias_original(z: float) -> Optional[float]:
     """Original B31G Folias factor; ``None`` signals the infinite-length regime."""
-    if z <= 20.0:
+    # Conversion to inches can put z = 20 one binary64 step above the boundary.
+    if z <= math.nextafter(20.0, math.inf):
         return math.sqrt(1.0 + 0.8 * z)
     return None
 
@@ -187,9 +188,19 @@ def safety_factor_for_location_class(location_class: int) -> float:
 # ---------------------------------------------------------------------------
 # Methods
 # ---------------------------------------------------------------------------
+def _capped_flow(flow: float, smys: float, smts_psi: Optional[float]) -> float:
+    """Tensile ceiling for B31G flow stress (PRCI PR-244-18702-R01 §4.2.1)."""
+    if smts_psi is None:
+        return flow
+    if not _is_finite_number(smts_psi) or smts_psi < smys:
+        raise ValueError("smts_psi must be finite and at least smys_psi")
+    return min(flow, smts_psi)
+
+
 def b31g_original(
     D: float, t: float, d: float, L: float, smys_psi: float,
     *, maop_psi: Optional[float] = None, safety_factor: float = _DEFAULT_SAFETY_FACTOR,
+    smts_psi: Optional[float] = None,
 ) -> CorrodedPipeResult:
     """Original ASME B31G remaining-strength failure pressure.
 
@@ -197,6 +208,7 @@ def b31g_original(
         D: Pipe outside diameter (in). t: nominal wall thickness (in).
         d: maximum defect depth (in). L: axial defect length (in).
         smys_psi: specified minimum yield strength (psi).
+        smts_psi: optional specified minimum tensile strength (psi) limiting flow stress.
         maop_psi: maximum allowable operating pressure for an accept/reject flag.
         safety_factor: applied to failure pressure for the safe pressure.
 
@@ -208,7 +220,7 @@ def b31g_original(
     _validate(D, t, d, L)
     _validate_flaw_length(d, L)
     _validate_strength(smys_psi)
-    flow = 1.1 * smys_psi
+    flow = _capped_flow(1.1 * smys_psi, smys_psi, smts_psi)
     intact = 2.0 * flow * t / D
     z = L * L / (D * t)
     M = folias_original(z)
@@ -233,6 +245,7 @@ def b31g_original(
 def modified_b31g(
     D: float, t: float, d: float, L: float, smys_psi: float,
     *, maop_psi: Optional[float] = None, safety_factor: float = _DEFAULT_SAFETY_FACTOR,
+    smts_psi: Optional[float] = None,
 ) -> CorrodedPipeResult:
     """Modified B31G (0.85 dL) remaining-strength failure pressure.
 
@@ -242,7 +255,7 @@ def modified_b31g(
     _validate(D, t, d, L)
     _validate_flaw_length(d, L)
     _validate_strength(smys_psi)
-    flow = smys_psi + _FLOW_ADDER_PSI
+    flow = _capped_flow(smys_psi + _FLOW_ADDER_PSI, smys_psi, smts_psi)
     intact = 2.0 * flow * t / D
     z = L * L / (D * t)
     M = folias_modified(z)

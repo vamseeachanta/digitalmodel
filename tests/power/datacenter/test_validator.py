@@ -5,6 +5,8 @@ AC3: TopologyValidator with SPOF detection and tier classification — ≥10 tes
 
 from __future__ import annotations
 
+import pytest
+
 from digitalmodel.power.datacenter.models import (
     RedundancyScheme,
     UPSModule,
@@ -140,3 +142,10 @@ class TestTierClassification:
     def test_path_count(self):
         validator = TopologyValidator(paths=_make_dual_paths())
         assert validator.path_count == 2
+
+
+def test_empty_backup_cannot_remove_spofs():
+    path = DataCenterPowerPath("A", [UPSModule(rated_kva=100), STSModule(rated_kva=100)])
+    assert len(TopologyValidator([path]).find_spofs()) == 2
+    with pytest.raises(ValueError, match="empty"):
+        TopologyValidator([path, DataCenterPowerPath("B")]).classify_local_tier()

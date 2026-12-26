@@ -14,7 +14,7 @@ import math
 from typing import Any, Mapping
 
 from .core import (DEFAULT_VALUE, LOAD_FACTOR, MATERIAL_FACTOR, REQUIRED, RESULT, CodeEntry, CodeRun,
-                   ModuleEntry, OtherCode, Step, _number)
+                   ModuleEntry, NotAvailable, OtherCode, Step, _number)
 
 _FD = "digitalmodel.hydrodynamics.fender_design"
 PIANC2002, WG211, BS6349 = "PIANC WG33 (2002)", "PIANC WG211 (2024)", "BS 6349-4:2014"
@@ -60,9 +60,12 @@ def check_inputs(inputs: Mapping[str, Any]) -> None:
 def run(code: str):
     def calculate(inputs: Mapping[str, Any]) -> CodeRun:
         from digitalmodel.common.limits import within_limit
-        from digitalmodel.hydrodynamics.fender_design import energy_by_method
+        from digitalmodel.hydrodynamics.fender_design import EAU_VELOCITY, energy_by_method
 
-        res = energy_by_method(_case(inputs), method=METHOD_KEY[code], factor_position=inputs["factor_position"],
+        case = _case(inputs)
+        if code == EAU and case.ship.dwt_t < EAU_VELOCITY[0][0]:
+            raise NotAvailable(f"EAU velocity table starts at {EAU_VELOCITY[0][0]} DWT")
+        res = energy_by_method(case, method=METHOD_KEY[code], factor_position=inputs["factor_position"],
                                citations="off")
         required = res.design_energy_knm * res.capacity_divisor
         steps = {

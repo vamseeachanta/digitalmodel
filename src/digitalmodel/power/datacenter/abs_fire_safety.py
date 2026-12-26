@@ -37,7 +37,7 @@ UNIT_TYPES = frozenset({"offshore", "barge_near_shore", "jetty_moored_barge"})
 
 
 def _real(name: str, value: object, *, non_negative: bool = True) -> float:
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
         raise TypeError(f"{name} must be a real number, got {value!r}")
     out = float(value)
     if not math.isfinite(out):

@@ -11,6 +11,8 @@ Distributed Resource Island Systems with Electric Power Systems.
 
 from __future__ import annotations
 
+import math
+
 from digitalmodel.power.microgrid.bess_controller import BESSController
 from digitalmodel.power.microgrid.island_detector import IslandDetector
 from digitalmodel.power.microgrid.models import (
@@ -75,6 +77,7 @@ class MicrogridEMS:
             key=lambda a: (a.dispatch_priority, a.marginal_cost),
         )
         remaining = load_kw
+        battery_budget = self.bess.max_discharge_kw(island_mode=island_mode)
         dispatch: dict[str, float] = {}
         for asset in sorted_assets:
             if remaining <= 0:
@@ -83,13 +86,10 @@ class MicrogridEMS:
             if not asset.available:
                 dispatch[asset.asset_id] = 0.0
                 continue
+            dispatched = min(remaining, asset.capacity_kw)
             if asset.der_type == DERType.BESS:
-                max_avail = self.bess.max_discharge_kw(
-                    island_mode=island_mode,
-                )
-            else:
-                max_avail = asset.capacity_kw
-            dispatched = min(remaining, max_avail)
+                dispatched = min(dispatched, battery_budget)
+                battery_budget -= dispatched
             dispatch[asset.asset_id] = dispatched
             remaining -= dispatched
         return dispatch
@@ -141,13 +141,12 @@ class MicrogridEMS:
         if not is_island:
             unserved = 0.0  # grid covers shortfall
 
-        freq = frequencies[-1] if frequencies else 60.0
         return MicrogridState(
             mode=self.mode,
             total_load_kw=load_kw,
             total_generation_kw=total_gen,
             grid_import_kw=grid_import,
-            frequency_hz=freq,
+            frequency_hz=frequencies[-1],
             unserved_load_kw=unserved,
         )
 
@@ -161,6 +160,8 @@ class MicrogridEMS:
         ValueError
             If BESS SOC is insufficient for black start.
         """
+        if not math.isfinite(self.bess.soc):
+            raise ValueError("black start requires finite SOC")
         if self.bess.soc < BLACK_START_MIN_SOC:
             raise ValueError(
                 f"SOC {self.bess.soc:.2f} below minimum "

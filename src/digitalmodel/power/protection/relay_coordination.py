@@ -121,6 +121,8 @@ class OvercurrentRelay:
     def __post_init__(self) -> None:
         _require_positive("pickup_current_A", self.pickup_current_A)
         _require_positive("time_dial_setting", self.time_dial_setting)
+        if self.instantaneous_pickup_A is not None:
+            _require_positive("instantaneous_pickup_A", self.instantaneous_pickup_A)
 
 
 @dataclass
@@ -242,18 +244,21 @@ def coordination_check(
         Keys: ``pass`` (bool), ``margin_s`` (float),
         ``upstream_time_s`` (float), ``downstream_time_s`` (float).
     """
-    t_up = inverse_time_curve(
-        fault_current_A,
-        upstream.pickup_current_A,
-        upstream.time_dial_setting,
-        upstream.curve_type,
-    )
-    t_down = inverse_time_curve(
-        fault_current_A,
-        downstream.pickup_current_A,
-        downstream.time_dial_setting,
-        downstream.curve_type,
-    )
+    _require_finite("min_margin_s", min_margin_s)
+    if min_margin_s < 0:
+        raise ValueError("min_margin_s must be nonnegative")
+    _require_finite("fault_current_A", fault_current_A)
+
+    def trip_time(relay: OvercurrentRelay) -> float:
+        # Ideal instantaneous element, excluding breaker opening time.
+        if relay.instantaneous_pickup_A is not None and fault_current_A >= relay.instantaneous_pickup_A:
+            return 0.0
+        return inverse_time_curve(
+            fault_current_A, relay.pickup_current_A, relay.time_dial_setting, relay.curve_type,
+        )
+
+    t_up = trip_time(upstream)
+    t_down = trip_time(downstream)
     margin = t_up - t_down
     return {
         "pass": within_limit(min_margin_s, margin),
@@ -275,8 +280,8 @@ def time_current_intersection(
 ) -> tuple[float, float] | None:
     """Find the current at which two relays have equal operating time.
 
-    Uses the bisection method on the time difference function
-    across the specified current range.
+    Scan the timed curves in ascending log-current order and bisect the
+    first bracket. A tangency or two roots within one interval can be missed.
 
     Parameters
     ----------
@@ -295,7 +300,7 @@ def time_current_intersection(
     -------
     tuple[float, float] | None
         (intersection_current_A, operating_time_s) or None if no
-        intersection exists in the given range.
+        intersection is bracketed in the given range.
     """
     i_lo, i_hi = current_range
     # Ensure both relays can operate at range boundaries
@@ -316,27 +321,41 @@ def time_current_intersection(
         )
         return t1 - t2
 
-    d_lo = _delta(i_lo)
-    d_hi = _delta(i_hi)
+    def crossing(current: float) -> tuple[float, float]:
+        return current, inverse_time_curve(
+            current, relay1.pickup_current_A, relay1.time_dial_setting, relay1.curve_type,
+        )
 
-    # No sign change means no intersection in range
-    if d_lo * d_hi > 0:
+    d_lo = _delta(i_lo)
+    if d_lo == 0:
+        return crossing(i_lo)
+    if _delta(i_hi) == 0:
+        return crossing(i_hi)
+
+    # Equal endpoint signs can enclose more than one crossing.
+    start = i_lo
+    intervals = 256
+    for k in range(1, intervals + 1):
+        current = i_hi if k == intervals else start * (i_hi / start) ** (k / intervals)
+        delta = _delta(current)
+        if delta == 0:
+            return crossing(current)
+        if d_lo * delta < 0:
+            i_hi = current
+            break
+        i_lo, d_lo = current, delta
+    else:
         return None
 
     for _ in range(max_iterations):
         i_mid = (i_lo + i_hi) / 2.0
         d_mid = _delta(i_mid)
 
-        if abs(d_mid) < 1e-6 or (i_hi - i_lo) / 2.0 < tolerance:
-            t_at_cross = inverse_time_curve(
-                i_mid, relay1.pickup_current_A,
-                relay1.time_dial_setting, relay1.curve_type,
-            )
-            return (i_mid, t_at_cross)
+        if d_mid == 0 or (i_hi - i_lo) / 2.0 < tolerance:
+            return crossing(i_mid)
 
         if d_lo * d_mid < 0:
             i_hi = i_mid
-            d_hi = d_mid
         else:
             i_lo = i_mid
             d_lo = d_mid

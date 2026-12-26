@@ -159,3 +159,19 @@ def test_cli_reads_a_campus_csv(tmp_path, capsys):
     assert cc.main(["--campuses", str(path), "--it-mw", "1000"]) == 0
     out = capsys.readouterr().out
     assert '"n": 4' in out and '"total_mm": 45000.0' in out
+
+
+@pytest.mark.parametrize("investment,capacity", [
+    ("-1000", "100"), ("0", "100"), ("inf", "100"), ("1000", "nan"),
+])
+def test_reference_class_excludes_invalid_cost_or_capacity(investment, capacity):
+    rows = [
+        dict(CAMPUS_ID=str(i), ANNOUNCED_CAPEX_MM=cost, PLANNED_CAPACITY_MW=mw,
+             CAPEX_CURRENCY="USD", CAPACITY_BASIS="IT")
+        for i, (cost, mw) in enumerate([
+            (investment, capacity), ("1000", "100"), ("2000", "100"), ("3000", "100"),
+        ])
+    ]
+    rc = cc.reference_class(rows)
+    assert rc.n == 3
+    assert cc.reference_class_estimate(rc, 100)["central"]["total_mm"] == (20 + 30) * 100

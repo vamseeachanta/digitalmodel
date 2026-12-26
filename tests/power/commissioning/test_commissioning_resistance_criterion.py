@@ -26,8 +26,14 @@ def _result(step_id, actual_value, status="pass"):
 
 
 def _counts(validator, result):
-    summary = validator.validate([result])
-    return summary["passed"], summary["failed"], summary["errors"]
+    results = [result]
+    if result.step_id.endswith("-002"):
+        first = _result(result.step_id[:3] + "-001", "250 MOhm")
+        first.timestamp = "2026-12-24T09:00:00"
+        results.insert(0, first)
+    summary = validator.validate(results)
+    # Count only the reading under test, excluding its valid prerequisite.
+    return summary["passed"] - (len(results) - 1), summary["failed"], summary["errors"]
 
 
 # The last two each have 31 significant digits; the default 28-digit Decimal
@@ -98,14 +104,17 @@ def test_non_text_reading_fails_a_judged_pass(reading):
     # (passed, failed, not_run); the four FAT steps without a result count as not_run.
     [("FAT-001", "fail", (0, 1, 4), True), ("FAT-002", "fail", (0, 1, 4), True),
      ("FAT-001", "not_run", (0, 0, 5), False), ("FAT-002", "not_run", (0, 0, 5), False),
-     # FAT-002 "No breakdown" is not judged, so its stated pass stands.
-     ("FAT-002", "pass", (1, 0, 4), False)],
+     # FAT-002 cannot pass without FAT-001.
+     ("FAT-002", "pass", (0, 0, 5), False)],
 )
 def test_non_text_reading_keeps_an_unjudged_status(reading, step_id, status, counts, punched):
     result = _result(step_id, reading, status)
     summary = _FAT.validate([result])
     assert (summary["passed"], summary["failed"], summary["not_run"]) == counts
-    assert summary["errors"] == [f"Step {step_id}: actual_value must be text, got {reading!r}"]
+    errors = [f"Step {step_id}: actual_value must be text, got {reading!r}"]
+    if status == "pass":
+        errors.append("Step FAT-002 requires an earlier pass for FAT-001")
+    assert summary["errors"] == errors
     items = _FAT.generate_punch_list([result])
     assert [(i.step_id, i.severity) for i in items] == ([(step_id, "critical")] if punched else [])
     if punched:
@@ -121,8 +130,9 @@ def test_short_csv_row_with_stated_fail_stays_failed(tmp_path):
     path.write_text("\n".join(rows) + "\n")
     results = _FAT.load_results_csv(str(path))
     summary = _FAT.validate(results)
-    assert (summary["passed"], summary["failed"], summary["not_run"]) == (4, 1, 0)
-    assert summary["errors"] == ["Step FAT-002: actual_value must be text, got None"]
+    assert (summary["passed"], summary["failed"], summary["not_run"]) == (1, 1, 3)
+    assert summary["errors"][0] == "Step FAT-002: actual_value must be text, got None"
+    assert len(summary["errors"]) == 4
     assert [(i.step_id, i.severity) for i in _FAT.generate_punch_list(results)] == [("FAT-002", "critical")]
 
 
@@ -199,7 +209,7 @@ def test_missing_criterion_text_stays_advisory():
     assert _counts(validator, _result("FAT-001", "1 MOhm")) == (1, 0, [])
 
 
-@pytest.mark.parametrize("status", ["PASS", "passed", None, True, np.bool_(False), 1])
+@pytest.mark.parametrize("status", ["pending", "passed", None, True, np.bool_(False), 1])
 def test_unknown_status_is_refused(status):
     summary = _FAT.validate([_result("FAT-002", "OK", status)])
     # The refused result counts nowhere; the four other FAT steps have no result.
@@ -225,3 +235,25 @@ def test_stated_fail_stays_failed_without_criterion_note():
 @pytest.mark.parametrize("validator, step_id", [(_FAT, "FAT-002"), (_SAT, "SAT-001")])
 def test_other_criteria_stay_advisory(validator, step_id):
     assert _counts(validator, _result(step_id, "OK")) == (1, 0, [])
+
+
+def test_duplicate_and_uppercase_failure():
+    first = _result("FAT-001", "250 MOhm")
+    failure = _result("FAT-002", "Breakdown", "FAIL")
+    with pytest.raises(ValueError, match="duplicate"):
+        _FAT.validate([first, first, failure])
+    assert _FAT.validate([first, failure])["failed"] == 1
+    assert [item.step_id for item in _FAT.generate_punch_list([failure])] == ["FAT-002"]
+
+
+def test_prerequisite_must_pass_before_dependent_step():
+    first = _result("FAT-001", "250 MOhm")
+    second = _result("FAT-002", "OK")
+    second.timestamp = "2026-12-24T09:00:00"
+    summary = _FAT.validate([second, first])
+    assert summary["passed"] == 1
+    assert "FAT-001" in summary["errors"][0]
+    second.timestamp = "2026-12-24T11:00:00"
+    assert _FAT.validate([second, first])["passed"] == 2
+    first.actual_value = "99 MOhm"
+    assert _FAT.validate([first, second])["passed"] == 0

@@ -47,6 +47,8 @@ class TopologyValidator:
         list[PowerComponent]
             Components that are single points of failure.
         """
+        if any(not path.components for path in self.paths):
+            raise ValueError("empty power path cannot provide redundancy")
         if self.path_count <= 1:
             # Single path — every component is a SPOF
             if self.paths:

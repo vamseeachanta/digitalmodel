@@ -87,6 +87,7 @@ class DERAsset:
     available: bool = True
 
     def __post_init__(self) -> None:
+        self.der_type = DERType(self.der_type)
         if self.capacity_kw <= 0:
             raise ValueError(
                 f"capacity_kw must be positive, got {self.capacity_kw}"

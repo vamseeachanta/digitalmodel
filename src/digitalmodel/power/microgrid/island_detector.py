@@ -10,7 +10,9 @@ IEEE 1547.4-2011 §6.4 — Islanding detection requirements.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from statistics import linear_regression
 
 
 @dataclass
@@ -81,20 +83,19 @@ class IslandDetector:
         Raises
         ------
         ValueError
-            If fewer than 2 samples provided.
+            If samples are unpaired, nonfinite or have no time span.
         """
         n = len(timestamps)
         if n < 2:
             raise ValueError(f"Need at least 2 samples, got {n}")
-        # Linear regression: slope = (n*Σxy - Σx*Σy) / (n*Σx² - (Σx)²)
-        sum_t = sum(timestamps)
-        sum_f = sum(frequencies)
-        sum_tf = sum(t * f for t, f in zip(timestamps, frequencies))
-        sum_t2 = sum(t * t for t in timestamps)
-        denom = n * sum_t2 - sum_t * sum_t
-        if denom == 0.0:
-            return 0.0
-        return (n * sum_tf - sum_t * sum_f) / denom
+        if (n != len(frequencies) or not all(map(math.isfinite, timestamps))
+                or not all(map(math.isfinite, frequencies))):
+            raise ValueError("timestamps and frequencies must be paired and finite")
+        if min(timestamps) == max(timestamps):
+            raise ValueError("timestamps must span a nonzero interval")
+        # Remove the epoch before fitting to preserve sub-second differences.
+        elapsed = [t - timestamps[0] for t in timestamps]
+        return linear_regression(elapsed, frequencies).slope
 
     @staticmethod
     def compute_vector_shift(
@@ -118,6 +119,8 @@ class IslandDetector:
         float
             Absolute angular shift [degrees], in [0, 180].
         """
+        if not math.isfinite(angle_prev) or not math.isfinite(angle_curr):
+            raise ValueError("voltage angles must be finite")
         diff = (angle_curr - angle_prev) % 360.0
         if diff > 180.0:
             diff = 360.0 - diff

@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -78,6 +79,7 @@ class Bus:
     v_max_pu: float = 1.1
 
     def __post_init__(self) -> None:
+        self.bus_type = BusType(self.bus_type)
         for name in ("voltage_pu", "angle_rad", "p_gen_pu", "q_gen_pu",
                      "p_load_pu", "q_load_pu", "v_min_pu", "v_max_pu"):
             if not math.isfinite(getattr(self, name)):
@@ -263,13 +265,15 @@ def solve_power_flow(
     """
     n = len(network.buses)
     bus_id_to_idx = {b.bus_id: i for i, b in enumerate(network.buses)}
+    if isinstance(tol, bool) or not isinstance(tol, Real) or not math.isfinite(tol) or tol <= 0:
+        raise ValueError("tol must be a positive finite real number")
     ybus = build_ybus(network)
     g = ybus.real
     b = ybus.imag
 
     # Initial voltage vector
-    v = np.array([bus.voltage_pu for bus in network.buses])
-    theta = np.array([bus.angle_rad for bus in network.buses])
+    v = np.array([bus.voltage_pu for bus in network.buses], dtype=float)
+    theta = np.array([bus.angle_rad for bus in network.buses], dtype=float)
 
     # Scheduled power injections (generation - load)
     p_sched = np.array(
@@ -284,6 +288,17 @@ def solve_power_flow(
         i for i, bus in enumerate(network.buses)
         if bus.bus_type == BusType.SLACK
     ]
+    # A zero mismatch on a disconnected island cannot determine its angle.
+    pending = slack_idx.copy()
+    reached = set(pending)
+    while pending:
+        for neighbour in np.flatnonzero(ybus[pending.pop()]):
+            if neighbour not in reached:
+                reached.add(neighbour)
+                pending.append(neighbour)
+    if len(reached) != n:
+        raise ValueError("all buses must be connected to the SLACK bus")
+
     pv_idx = [
         i for i, bus in enumerate(network.buses)
         if bus.bus_type == BusType.PV

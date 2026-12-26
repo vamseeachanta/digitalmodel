@@ -351,3 +351,13 @@ def test_safe_work_gate_is_not_applied_to_mechanical_equipment():
 def test_non_bool_safe_work_flag_refused(bad):
     with pytest.raises(ValueError, match="safe_work_condition_confirmed"):
         _ready(safe_work_condition_confirmed=bad)
+
+
+def test_isolation_precedes_bus_testing():
+    # OSHA 1910.333(b)(2), de-energized work.
+    report = commissioning_script_generator(
+        [{"tag": "SW-1", "type": "switchgear"}], "electrical_distribution", "construction"
+    )
+    steps = [item["step"] for item in report["prefunctional_checklist"]]
+    assert "electrically safe" in steps[0]
+    assert any("contact-resistance" in step for step in steps[1:])

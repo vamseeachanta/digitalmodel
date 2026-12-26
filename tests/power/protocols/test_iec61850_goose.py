@@ -326,3 +326,38 @@ class TestGenerateSCLStructure:
         ds = ln0["DataSet"]
         assert ds["name"] == sample_publisher.dataset.dataset_ref
         assert len(ds["FCDA"]) == 1
+
+
+def test_binding_checks_actual_published_dataset(sample_publisher):
+    ref = sample_publisher.control_block.dataset_ref
+    sample_publisher.dataset.dataset_ref = "IED1/LLN0$Alarm"
+    assert not validate_binding(sample_publisher, GOOSESubscriber("S", 1, ref))["pass"]
+
+
+@pytest.mark.parametrize("kind,value", [
+    (DAType.INT32, 2**31), (DAType.INT32, -2**31 - 1), (DAType.INT32, True),
+    (DAType.BOOLEAN, None), (DAType.FLOAT32, 1e40), (DAType.VISIBLE_STRING, "\n"),
+    (DAType.QUALITY, -1), (DAType.TIMESTAMP, None),
+])
+def test_invalid_typed_value(kind, value):
+    attr = GOOSEDataAttribute("pos", kind, value)
+    assert not validate_dataset(GOOSEDataset("DS", [attr]))["pass"]
+
+
+@pytest.mark.parametrize("app_id", [1.5, True])
+def test_app_id_requires_integer(app_id):
+    with pytest.raises(ValueError, match="app_id"):
+        GOOSEControlBlock("CB", app_id, 1, "DS", 1000, 4)
+    with pytest.raises(ValueError, match="app_id"):
+        GOOSESubscriber("S", app_id, "DS")
+
+
+def test_valid_attribute_boundaries():
+    attrs = [
+        GOOSEDataAttribute("count", DAType.INT32, 2**31 - 1),
+        GOOSEDataAttribute("value", DAType.FLOAT32, 13.8),
+        GOOSEDataAttribute("label", DAType.VISIBLE_STRING, "Open"),
+        GOOSEDataAttribute("quality", DAType.QUALITY, 0),
+        GOOSEDataAttribute("timestamp", DAType.TIMESTAMP, bytes(8)),
+    ]
+    assert validate_dataset(GOOSEDataset("DS", attrs))["pass"]

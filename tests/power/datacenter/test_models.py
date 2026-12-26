@@ -106,3 +106,8 @@ class TestPowerComponent:
         assert comp.component_type == "transformer"
         assert comp.rated_kva == 2000.0
         assert comp.efficiency == 1.0
+
+
+def test_transformer_requires_finite_rating():
+    with pytest.raises(ValueError, match="rated_kva"):
+        PowerComponent("transformer", float("nan"))

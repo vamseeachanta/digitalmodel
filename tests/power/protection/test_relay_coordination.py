@@ -392,3 +392,34 @@ class TestTimecurrentIntersection:
         )
         result = time_current_intersection(r1, r2, (150.0, 5000.0))
         assert result is None
+
+
+def _relay(dial, curve=CurveType.DEFINITE_TIME, instantaneous=None):
+    return OvercurrentRelay("R", RelayType.OVERCURRENT_51, curve, 100, dial, instantaneous)
+
+
+def test_fastest_active_element_grades_first():
+    result = coordination_check(_relay(.6, instantaneous=800), _relay(.2), 1000)
+    assert result["margin_s"] == pytest.approx(0 - .2)
+    assert not result["pass"]
+
+
+def test_two_inverse_curve_crossings():
+    # Roots of the VI and MI time difference using the constants above.
+    vi = _relay(.3, CurveType.VERY_INVERSE)
+    mi = _relay(.2, CurveType.MODERATELY_INVERSE)
+    for low, expected in [(150, 637.527), (1000, 4949.921)]:
+        current, _ = time_current_intersection(vi, mi, (low, 8000))
+        assert current == pytest.approx(expected, abs=.002)
+
+
+def test_intersection_at_low_endpoint():
+    delay = .2 * (19.61 / (5**2 - 1) + .491)
+    assert time_current_intersection(
+        _relay(.2, CurveType.VERY_INVERSE), _relay(delay), (500, 2000)
+    ) == (500, delay)
+
+
+def test_negative_grading_requirement_rejected():
+    with pytest.raises(ValueError, match="min_margin_s"):
+        coordination_check(_relay(.1), _relay(.2), 1000, -.2)

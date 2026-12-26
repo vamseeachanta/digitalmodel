@@ -54,6 +54,8 @@ SECONDS = "s"
 
 def gamma_f_e301_2009(adjacent_damage_ratio: float | None, inspected_ashore: bool) -> float:
     """Fatigue safety factor of DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F402 and F404."""
+    if not isinstance(inspected_ashore, bool):
+        raise ValueError("inspected_ashore must be True or False")
     if inspected_ashore:
         return E301_GAMMA_F_INSPECTED
     if adjacent_damage_ratio is None:
@@ -81,8 +83,22 @@ def check_inputs(inputs):
             raise ValueError("adjacent_damage_ratio must be in [0, 1] (F402: d_F cannot be larger than one)")
     if not isinstance(inputs["inspected_ashore"], bool):
         raise ValueError("inspected_ashore must be True or False")
-    if inputs["gamma_f_dnvgl_2018"] is not None and _number("gamma_f_dnvgl_2018", inputs["gamma_f_dnvgl_2018"]) <= 0:
-        raise ValueError("gamma_f_dnvgl_2018 must be positive")
+    _check_gamma(inputs["gamma_f_dnvgl_2018"])
+    _check_rope_cycle(inputs)
+
+
+def _check_gamma(gamma_f):
+    if gamma_f is not None and _number("gamma_f_dnvgl_2018", gamma_f) < 1:
+        raise ValueError("gamma_f_dnvgl_2018 must be at least 1")
+
+
+def _check_rope_cycle(inputs):
+    if inputs["component"] not in ROPES or inputs.get("mbs_kn") is None or inputs.get("mean_load_ratio") is None:
+        return
+    mean = inputs["mean_load_ratio"] * inputs["mbs_kn"]
+    half_range = inputs["tension_range_kn"] / 2
+    if mean < half_range or mean + half_range > inputs["mbs_kn"]:
+        raise ValueError("rope tension must remain between zero and mbs_kn")
 
 
 def _cycles(inputs) -> float:
@@ -98,6 +114,7 @@ def run_api(inputs) -> CodeRun:
     if component in ROPES:
         if inputs["mbs_kn"] is None or inputs["mean_load_ratio"] is None:
             raise NotAvailable("wire rope needs mbs_kn and mean_load_ratio (K depends on L_m, API RP 2SK 6.2.1, Table 3)")
+        _check_rope_cycle(inputs)
         rbs = inputs["mbs_kn"]
         curve = curve.at_mean_load(inputs["mean_load_ratio"])
         steps["mean load ratio"] = Step(inputs["mean_load_ratio"], RESULT)
@@ -110,9 +127,9 @@ def run_api(inputs) -> CodeRun:
     damage = _cycles(inputs) / n_fail
     steps.update({
         "reference breaking strength": Step(rbs, RESULT, "kN"),
-        "load variable": Step(ratio, RESULT),
+        "tension range ratio": Step(ratio, RESULT),
         "curve slope": Step(curve.m, RESISTANCE),
-        "curve intercept": Step(curve.intercept, RESISTANCE),
+        "T-N curve intercept": Step(curve.intercept, RESISTANCE),
         "cycles to failure": Step(n_fail, RESULT),
         "Miner damage over the service life": Step(damage, RESULT),
         "fatigue safety factor": Step(API_FATIGUE_FACTOR, LOAD_FACTOR),
@@ -127,6 +144,7 @@ def _e301_damage(inputs) -> tuple[dict[str, Step], float]:
     from digitalmodel.mooring_fatigue.curves import MOORING_CURVES
 
     component = inputs["component"]
+    _check_rope_cycle(inputs)
     if component == "connecting_link":
         raise NotAvailable("no S-N curve for Kenter shackles; DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F202 bars them "
                            "from long-term moorings")
@@ -159,11 +177,12 @@ def run_e301_2009(inputs) -> CodeRun:
 
 
 def run_e301_2018(inputs) -> CodeRun:
-    steps, damage = _e301_damage(inputs)
     gamma_f = inputs["gamma_f_dnvgl_2018"]
     if gamma_f is None:
         raise NotAvailable("gamma_f_dnvgl_2018 is needed: the fatigue safety factor of DNVGL-OS-E301 (July 2018) "
                            "Ch.2 Sec.2 is not held (the text is not public); the caller supplies it")
+    _check_gamma(gamma_f)
+    steps, damage = _e301_damage(inputs)
     steps["fatigue safety factor"] = Step(gamma_f, LOAD_FACTOR)
     utilisation = gamma_f * damage
     return CodeRun(utilisation, within_limit(utilisation, 1.0), steps,

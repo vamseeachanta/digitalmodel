@@ -68,10 +68,9 @@ def b31g(method: str):
         fn = cp.b31g_original if method == "original" else cp.modified_b31g
         D, t, d, L = _inch(inputs)
         res = fn(D, t, d, L, inputs["smys_mpa"] * PSI_PER_MPA, maop_psi=_maop_psi(inputs),
-                 safety_factor=1.0 / inputs["design_factor"])
+                 smts_psi=inputs["smts_mpa"] * PSI_PER_MPA, safety_factor=1.0 / inputs["design_factor"])
         steps = {
             "flow stress": Step(_mpa(res.flow_stress_psi), RESISTANCE, "MPa"),
-            "bulging factor": Step(res.folias_factor, RESISTANCE),
             "metal-loss area ratio": Step(res.area_ratio, RESISTANCE),
             "modelling factor": Step(1.0, LOAD_FACTOR),
             "design factor": Step(inputs["design_factor"], LOAD_FACTOR),
@@ -82,6 +81,8 @@ def b31g(method: str):
         extra = (f"z = L^2/(D t) = {z:.4g}; B31G applies no modelling factor; safe pressure = failure pressure x F",)
         if res.details.get("regime") == "infinite_length":
             extra += ("z above 20: original B31G treats the defect as infinitely long",)
+        else:
+            steps["bulging factor"] = Step(res.folias_factor, RESISTANCE)
         return CodeRun(_mpa(res.safe_pressure_psi), res.acceptable, steps,
                        f"{res.code_reference}, {'original' if method == 'original' else 'modified (0.85 dL)'} "
                        "method (asset_integrity.corroded_pipe)", _notes(res, extra))
@@ -133,7 +134,8 @@ CORRODED_PIPE_PRESSURE = ModuleEntry(
         OtherCode("API 579-1/ASME FFS-1 Part 5", "takes a thickness grid and a remaining strength factor, not "
                                                  "one depth and length; not run in this entry"),
     ),
-    note="The same pipe, defect and design factor F go through each method. Original B31G: flow stress 1.1 SMYS, "
+    note="The same pipe, defect and design factor F go through each method. Both B31G flow stresses are capped at SMTS. "
+         "Original B31G: flow stress 1.1 SMYS, "
          "parabolic area 2/3 d/t, M = sqrt(1 + 0.8 z). Modified B31G: SMYS + 68.95 MPa (10 ksi), 0.85 d/t and a "
          "two-term M. DNV-RP-F101 Part B: SMTS on (D - t), d/t and Q = sqrt(1 + 0.31 z), then F1 = 0.9 times "
          "F2 = F. The spread is the strength basis and bulging factor, then F1. Validity: d/t at most 0.80 for "
