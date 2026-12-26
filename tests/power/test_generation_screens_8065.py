@@ -268,3 +268,33 @@ def test_rocof_shed_survives_a_reserve_shortfall():
     # 10 MW * (1 - 0.1 / 0.6): the RoCoF needs the step cut to 1/6 of its size.
     assert out["load_shed_required_mw"] == pytest.approx(10.0 * (1.0 - 0.1 / 0.6))
     assert out["load_shed_required_mw"] > 9.0 - 9.0  # above the 1 MW reserve shortfall
+
+
+def test_zero_margin_n_plus_k_passes_with_decimal_ratings():
+    """Binary rounding shall not fail an exactly met N+k criterion.
+
+    Ratings 10.1, 20.2 and 60.7 MW with the largest unit out leave
+    10.1 + 20.2 = 30.299999999999997 MW in binary floating point against a
+    30.3 MW load. The criterion is met; the comparison carries the same 1e-9
+    tolerance as the loss-of-load comparison.
+    """
+    out = generation_capacity_reliability(
+        [10.1, 20.2, 60.7], [0.02] * 3, 30.3, n_plus_k=1
+    )
+    assert out["n_plus_k"]["capacity_after_outage_mw"] == pytest.approx(30.3)
+    assert out["n_plus_k"]["margin_mw"] == pytest.approx(0.0, abs=1e-9)
+    assert out["n_plus_k"]["passes"] is True
+    # A real shortfall, one tenth of a MW below the load, still fails.
+    short = generation_capacity_reliability(
+        [10.1, 20.1, 60.7], [0.02] * 3, 30.3, n_plus_k=1
+    )
+    assert short["n_plus_k"]["passes"] is False
+
+
+def test_installed_capacity_warning_does_not_fire_on_an_exact_match():
+    """Installed capacity equal to the load shall not read as below it."""
+    out = generation_capacity_reliability([10.1, 20.2], [0.02] * 2, 30.3, n_plus_k=0)
+    assert sum([10.1, 20.2]) < 30.3  # the binary sum is short by 3.6e-15
+    assert not any("below the load" in warning for warning in out["warnings"])
+    short = generation_capacity_reliability([10.1, 20.1], [0.02] * 2, 30.3, n_plus_k=0)
+    assert any("below the load" in warning for warning in short["warnings"])

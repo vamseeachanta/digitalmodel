@@ -76,6 +76,11 @@ RELIABILITY_REFERENCES = [
 
 HOURS_PER_YEAR = 8760.0
 
+#: Tolerance [MW] on every capacity-against-load comparison in this module.
+#: It absorbs binary floating-point error in a sum of decimal ratings, not a
+#: real capacity margin: a shortfall worth reporting is many orders larger.
+CAPACITY_TOLERANCE_MW = 1e-9
+
 
 def _finite(name: str, value: Any, *, positive: bool = True, allow_zero: bool = False) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -382,11 +387,19 @@ def generation_capacity_reliability(
 
     table = capacity_outage_table(ratings, fors)
     installed = sum(ratings)
-    lolp = sum(row["probability"] for row in table if row["capacity_available_mw"] < load - 1e-9)
+    # Capacity comparisons carry the same tolerance throughout: a sum of
+    # decimal ratings is not exact in binary floating point (10.1 + 20.2 is
+    # 30.299999999999997), and an exactly met criterion shall not read as a
+    # shortfall of 3.6e-15 MW.
+    lolp = sum(
+        row["probability"]
+        for row in table
+        if row["capacity_available_mw"] < load - CAPACITY_TOLERANCE_MW
+    )
     expected = sum(c * (1.0 - q) for c, q in zip(ratings, fors))
     after = installed - sum(sorted(ratings, reverse=True)[:k])
     warnings: list[str] = []
-    if installed < load:
+    if installed < load - CAPACITY_TOLERANCE_MW:
         warnings.append(f"installed capacity {installed:.3f} MW is below the load {load:.3f} MW")
     warnings.append(
         "independent two-state units: common-cause outages, fuel supply, derated states "
@@ -405,7 +418,7 @@ def generation_capacity_reliability(
             "k": k,
             "capacity_after_outage_mw": after,
             "margin_mw": after - load,
-            "passes": after >= load,
+            "passes": after >= load - CAPACITY_TOLERANCE_MW,
         },
         "warnings": warnings,
         "review": [],
