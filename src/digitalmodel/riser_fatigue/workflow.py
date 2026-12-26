@@ -37,7 +37,7 @@ from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.riser_database.getters import get_riser_dff
 from digitalmodel.riser_fatigue.validation import (
-    evidence_text, finite_number, positive_damage,
+    assessment_factor, evidence_text, finite_number, positive_damage,
 )
 from digitalmodel.riser_fatigue.touchdown import (
     RiserSection,
@@ -55,8 +55,8 @@ def resolve_dff(settings: dict, repo_root: Optional[Path] = None) -> float:
 
     Precedence (fail-closed):
 
-    * an explicit ``dff`` in ``settings`` wins — validated exactly as before
-      (finite positive float); a present null is invalid;
+    * an explicit ``dff`` in ``settings`` wins and must be a finite number
+      of at least 1. A present null is invalid.
     * when ``dff`` is absent, the cited standard value resolves via
       :func:`digitalmodel.riser_database.getters.get_riser_dff` (DNV-OS-F201) —
       by ``safety_class`` (low 3.0, normal 6.0, high 10.0) when given, else the
@@ -64,12 +64,14 @@ def resolve_dff(settings: dict, repo_root: Optional[Path] = None) -> float:
       ``CitationResolutionError`` standalone. A pass/fail-driving input never
       silently defaults.
     """
+    if not isinstance(settings, dict):
+        raise ValueError("riser_fatigue settings must be a mapping")
     if "dff" in settings:
-        return _positive_float(settings, "dff")
+        return assessment_factor(settings["dff"], "dff")
     value = get_riser_dff(
         safety_class=settings.get("safety_class"), repo_root=repo_root
     ).value
-    return finite_number(value, "resolved dff")
+    return assessment_factor(value, "resolved dff")
 
 
 def _dff_basis(settings: dict) -> str:
@@ -140,7 +142,7 @@ def _evaluate_segment(
     if not isinstance(segment, dict):
         raise ValueError("riser_fatigue segment must be a mapping")
     design_life_years = finite_number(design_life_years, "design_life_years")
-    dff = finite_number(dff, "dff")
+    dff = assessment_factor(dff, "dff")
     finite_number(design_life_years * dff, "required_life_years")
     segment_id = str(segment.get("id", segment.get("name", "segment")))
     curve, environment = _curve_settings(segment, default_curve, default_env)
@@ -225,7 +227,7 @@ def _wave_damage(
         cycles=cycles,
         sn_class=curve,
         environment=environment,
-        scf=_positive_float(wave, "scf"),
+        scf=wave.get("scf"),
         scf_basis=wave.get("scf_basis"),
         sn_basis=sn_basis,
         histogram_basis=wave.get("histogram_basis"),
