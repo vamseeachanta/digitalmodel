@@ -422,3 +422,87 @@ def test_line_bad_flow_refused(q):
     flow = Flow("liquid", q, 1000.0, 1e-3, 100.0, 4.6e-5)
     with pytest.raises(ValueError, match="flow_m3_s"):
         evaluate_line(flow, nps=6, schedule="40", velocity_limit_m_s=3)
+
+
+@pytest.mark.parametrize("term", ["pressure", "height"])
+def test_suction_large_integer_difference_is_two(term):
+    # The inputs differ by 2. Rounding both to binary64 first gives 4.
+    a, b = np.int64(2**53 + 3), np.int64(2**53 + 1)
+    case = dict(SUCTION, required_ratio=1, density_kg_m3=1)
+    if term == "pressure":
+        case.update(surface_pressure_pa_abs=a, vapour_pressure_pa_abs=b,
+                    surface_height_m=0, suction_loss_m=0, npshr_m=0.3)
+        expected = 2 / 9.80665
+    else:
+        case.update(surface_pressure_pa_abs=2339, surface_height_m=a,
+                    suction_loss_m=b, npshr_m=3)
+        expected = 2
+    result = check_suction(**case)
+    assert result.npsha_m == pytest.approx(expected)
+    assert result.acceptable is False
+
+
+@pytest.mark.parametrize("change", [
+    dict(npshr_m=np.float64(5e-324)),  # 5.912 / NPSHr overflows
+    dict(surface_height_m=-1e308, npshr_m=1e308),  # margin = -2e308 m
+    dict(density_kg_m3=np.float64(1e308)),  # rho g overflows
+])
+def test_suction_refuses_unrepresentable_terms(change):
+    with pytest.raises(ValueError, match="overflow"):
+        check_suction(**{**SUCTION, "npshr_m": 5, **change})
+
+
+def test_two_phase_numpy_limit_one_below_velocity():
+    # Continuity, NPS 6 Sch 40. At 2**54 m/s, a limit one unit lower fails
+    # even though the two values coincide when compared in binary64.
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    bore = (6.625 - 2 * 0.280) * 0.0254
+    q = np.pi * bore**2 / 4 * 2**54
+    flow = Flow("two_phase", q, 40, None, 0, 0,
+                erosional_c_us=1e20, erosional_c_basis="synthetic limit test")
+    result = evaluate_line(flow, nps=6, schedule="40",
+                           velocity_limit_m_s=np.int64(2**54 - 1))
+    assert result.velocity_m_s == 2**54
+    assert result.within_velocity_limit is False
+
+
+@pytest.mark.parametrize("change", [
+    dict(phase="gas", inlet_pressure_pa_abs=np.float64(5e-324)),
+    dict(phase="gas", inlet_pressure_pa_abs=1e200, fittings_k=1e200),
+    dict(phase="two_phase", density_kg_m3=np.float64(5e-324)),
+    dict(phase="two_phase", viscosity_pa_s=np.timedelta64(1, "ns")),
+])
+def test_line_unusable_inputs_refused(change):
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    values = dict(flow_m3_s=0.1, density_kg_m3=40, viscosity_pa_s=1.1e-5,
+                  length_m=200, roughness_m=4.6e-5)
+    if change["phase"] == "two_phase":
+        values.update(erosional_c_us=100, erosional_c_basis="synthetic test")
+    with pytest.raises(ValueError):
+        evaluate_line(Flow(**{**values, **change}), nps=6, schedule="40",
+                      velocity_limit_m_s=200)
+
+
+@pytest.mark.parametrize("flow_rate,density", [(1e-170, 40), (1e155, 1e-170)])
+def test_line_unrepresentable_velocity_square_refused(flow_rate, density):
+    # V = 4Q/(pi D^2). At D = 0.154051 m these squares are below the
+    # smallest binary64 subnormal and above the largest finite value.
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    flow = Flow("liquid", np.float64(flow_rate), density, 1.1e-5, 200, 4.6e-5)
+    with pytest.raises(ValueError, match="velocity"):
+        evaluate_line(flow, nps=6, schedule="40", velocity_limit_m_s=200)
+
+
+@pytest.mark.parametrize("change", [
+    dict(resistance=np.nan), dict(resistance=-1), dict(resistance=False),
+    dict(velocity=-1), dict(velocity=True), dict(density=True),
+])
+def test_isothermal_invalid_root_inputs_refused(change):
+    from digitalmodel.process_piping.line_sizing import _isothermal_outlet
+
+    values = dict(p1=5e6, density=40, velocity=5, resistance=2000)
+    with pytest.raises(ValueError):
+        _isothermal_outlet(**{**values, **change})
