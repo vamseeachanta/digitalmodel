@@ -1,7 +1,7 @@
 # Issue 2090: YAML context and diagnostic provenance audit
 
 - Issue: [#2090](https://github.com/vamseeachanta/digitalmodel/issues/2090)
-- Status: audit done; two defects reproduced and repaired; no blanket refactor.
+- Status: audit done; two defects reproduced and repaired, and the census crash on unbuildable tagged keys fixed (section 5); no blanket refactor.
 - Date: 2026-12-24
 
 ## 1. Defect classes from issue 716
@@ -64,3 +64,11 @@ matches an earlier key. Raw-text matches such as `"1"`/`1` are still refused, so
 file that was refused before is now accepted. A key that cannot be built (for example
 `2026-02-30`) or has an unknown tag falls back to its raw text. The committed public
 inventory regenerates byte for byte.
+
+After-merge read: an explicit core tag that does not fit its text (`!!int ''`,
+`!!int '-'`, `!!float ''`, `!!bool ''`, `!!bool maybe`, `!!timestamp 10:30`,
+`!!timestamp ''`, `!!timestamp '2026-12-24 25:00'`) made SafeConstructor raise
+`IndexError`, `KeyError` or `AttributeError`, which were not caught, so one such key
+stopped the whole run and no artifact was written. `_resolved_key` now catches every
+`Exception`, so these keys fall back to raw text and the file stays a `local_census`,
+as before the first repair.

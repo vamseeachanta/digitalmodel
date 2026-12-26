@@ -462,3 +462,50 @@ def test_distinct_resolved_keys_are_not_duplicates(tmp_path, text):
     row = inspect_text(tmp_path, "Lines: [{Name: a}]\n" + text)
     assert "duplicate_key" not in row["issues"]
     assert row["object_counts"] == {"Lines": 1}
+
+
+# After-merge read of #7153: SafeConstructor raises IndexError, KeyError or
+# AttributeError (not YAMLError) when an explicit core tag does not fit its text.
+UNBUILDABLE_TAGGED_KEYS = [
+    "!!int ''",  # IndexError
+    "!!int '-'",  # IndexError
+    "!!float ''",  # IndexError
+    "!!bool ''",  # KeyError
+    "!!bool maybe",  # KeyError
+    "!!timestamp 10:30",  # AttributeError
+    "!!timestamp ''",  # AttributeError
+    "!!timestamp '2026-12-24 25:00'",  # AttributeError
+]
+
+
+@pytest.mark.parametrize("key", UNBUILDABLE_TAGGED_KEYS)
+def test_unbuildable_tagged_key_falls_back_to_raw_text(tmp_path, key):
+    """An explicit tag that cannot be built is a raw-text key, as before #7153."""
+    row = inspect_text(tmp_path, f"Lines: [{{Name: a}}]\n{key}: x\n")
+    assert row["status"] == "local_census"
+    assert row["issues"] == []
+    assert row["object_counts"] == {"Lines": 1}
+    # Raw text still matches: the same tagged key twice is one loader key.
+    twice = inspect_text(tmp_path, f"Lines: [{{Name: a}}]\n{key}: x\n{key}: y\n")
+    assert "duplicate_key" in twice["issues"]
+
+
+def test_cli_survives_unbuildable_tagged_key(tmp_path):
+    """One bad key must not stop the run; both artifacts are written."""
+    root = tmp_path / "corp"
+    root.mkdir()
+    (root / "good.yml").write_text("Lines: [{Name: a}]\n")
+    (root / "bad.yml").write_text("Lines: [{Name: a}]\n!!int '': x\n")
+    out = tmp_path / "out"
+    assert main([str(root), "--output", str(out)]) == 0
+    assert sorted(path.name for path in out.iterdir()) == [
+        "inventory.jsonl",
+        "manifest.json",
+    ]
+    rows = [
+        json.loads(line) for line in (out / "inventory.jsonl").read_text().splitlines()
+    ]
+    assert [(row["path"], row["status"]) for row in rows] == [
+        ("bad.yml", "local_census"),
+        ("good.yml", "local_census"),
+    ]

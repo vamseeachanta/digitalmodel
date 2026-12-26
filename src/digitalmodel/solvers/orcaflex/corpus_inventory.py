@@ -46,13 +46,17 @@ def _resolved_key(key: ScalarNode) -> object:
     """Return the value a safe loader would use for a scalar mapping key.
 
     Issue 2090: raw text alone missed ``1``/``0x1`` and ``true``/``yes``.
-    SafeConstructor builds only the safe scalar types; an unknown tag raises
-    and the key falls back to its raw text.
+    Accepted input: any composed ``ScalarNode``; the result is never an error.
+    SafeConstructor builds only the safe scalar types. A key it cannot build
+    falls back to its raw text: an unknown tag raises ``ConstructorError``, but
+    an explicit core tag that does not fit its text (``!!int ''``,
+    ``!!bool maybe``, ``!!timestamp 10:30``) raises ``IndexError``,
+    ``KeyError`` or ``AttributeError``, so every ``Exception`` is caught.
     """
     try:
         value = yaml.constructor.SafeConstructor().construct_object(key)
         hash(value)
-    except (yaml.YAMLError, ValueError, TypeError, OverflowError):
+    except Exception:  # noqa: BLE001 - any unbuildable key is raw text only
         # e.g. 2026-02-30 resolves as a timestamp but cannot be built: raw text only
         return ("raw", key.value)
     return ("value", value)
