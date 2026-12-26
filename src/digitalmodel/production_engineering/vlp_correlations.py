@@ -209,6 +209,7 @@ def simplified_homogeneous_pwf(
     Raises ValueError for a NaN input, a negative rate, GOR, depth or roughness,
     API gravity or wellhead pressure (psia), a diameter <= 0, a watercut outside
     [0, 1], a gas gravity <= 0 or a temperature at or below absolute zero.
+    A zero rate returns the static column, without friction.
     """
     _check_traverse_inputs(flow, tubing, fluid, whp_psi)
     # --- Step 1: first-pass hydrostatic estimate ---
@@ -237,9 +238,14 @@ def simplified_homogeneous_pwf(
     d_ft = tubing.tubing_id_in / 12.0
     visc_cp = 2.0  # simplified: 2 cP for typical oil/water mixture
     visc_lb_ft_s = visc_cp * 6.72e-4
-    reynolds = rho_mix * v_m * d_ft / visc_lb_ft_s if visc_lb_ft_s > 0 else 1e6
-    roughness_ratio = tubing.roughness_in / tubing.tubing_id_in
-    f = _friction_factor(reynolds, roughness_ratio)
+    if v_m == 0.0:
+        # Zero rate is the static column: no friction. The laminar branch
+        # 64 / Re divided by Re = 0 here (#7109, F10).
+        f = 0.0
+    else:
+        reynolds = rho_mix * v_m * d_ft / visc_lb_ft_s
+        roughness_ratio = tubing.roughness_in / tubing.tubing_id_in
+        f = _friction_factor(reynolds, roughness_ratio)
 
     # --- Step 5: pressure components (psi) ---
     dp_hydrostatic = rho_mix * tubing.depth_ft / 144.0

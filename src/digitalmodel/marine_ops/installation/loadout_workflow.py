@@ -66,6 +66,8 @@ def loadout_report(
     x = 0, the aft end); ``barge`` a BargeDimensions with finite positive
     fields; ``section`` SectionElement rows for ``check_barge_strength``. If a
     stage needs negative ballast the girder is stated as not established.
+    The verdict covers ballast capacity and 3-2-1/3.1 and /5 only; 3-2-1/1
+    (breadth / depth above 4) and 3-2-1/7 shear are stated as not established.
     """
     if not isinstance(barge, BargeDimensions):
         raise TypeError(f"barge must be a BargeDimensions, got {type(barge).__name__}")
@@ -107,9 +109,20 @@ def loadout_report(
             passes = passes and ok
             lines.append(f"| {name} | {clause} | {req:.4f} | {act:.4f} | {unit} | "
                          f"{display_round(req / act, 3, 1.0)} | {'PASS' if ok else 'FAIL'} |")
-        lines += ["", "Table 2. Ratio is required / actual, passing at 1.0 or less."]
+        lines += ["", "Table 2. Ratio is required / actual, passing at 1.0 or less.", ""]
+        if check.special_consideration:
+            lines.append(
+                f"Not established: breadth / depth is {barge.breadth_m / barge.depth_m:.2f}, "
+                "above about 4, so ABS 3-2-1/1 calls for special consideration (up to "
+                "about 4 is accepted with longitudinal bulkheads and trusses); the "
+                "ratios in Table 2 do not resolve it.")
+            lines.append("")
+        lines.append("Not established: still-water shear stress, ABS 3-2-1/7, is not "
+                     "checked; this report has no shear flow model of the section.")
     head = [f"# {title}", "", f"**{'PASS' if passes else 'FAIL'}**: ballast within "
-            "capacity at every stage (section 1) and hull girder (section 2).", ""]
+            "capacity at every stage (section 1) and hull girder section modulus and "
+            "inertia, ABS 3-2-1/3.1 and /5 (section 2). Other 3-2-1 requirements are "
+            "listed in section 2 as not established.", ""]
     return "\n".join(head + lines + ["", NOTICE, ""])
 
 

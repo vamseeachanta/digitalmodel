@@ -60,7 +60,6 @@ or verification record. It is not a design approval.
 - [FFS decision-layer showcase](ffs/ffs-showcase.html)
 - [FFS inspection campaign (synthetic data)](ffs/ffs-campaign-demo.html)
 - [FFS field dashboard](ffs/ffs-field-dashboard.html)
-- [Riser-joint flaw-acceptance explorer](ffs/riser-joint-acceptance-explorer.html)
 - [Reinspection timing under wall-loss uncertainty](installation/inspection-uncertainty.html)
 - [Cathodic-protection anode explorer](structural/cathodic-protection-explorer.html)
 - [Galvanic compatibility explorer](corrosion/galvanic-compatibility-explorer.html)
@@ -81,14 +80,15 @@ or verification record. It is not a design approval.
 - [Casing design explorer](well/casing-design-explorer.html)
 - [Pore-pressure and mud-weight explorer](structural/pore-pressure-explorer.html)
 - [Well inflow-performance explorer](structural/ipr-explorer.html)
-- [Dynacard troubleshooting explorer](artificial-lift/dynacard-troubleshooting.html)
 - [Mineral-scale saturation-index explorer](production/scale-si-explorer.html)
 - [Field-development economics explorer](structural/field-economics-explorer.html)
 
 ## Not in this gallery
 
 - Pages that record project status or evidence for review, rather than an
-  analysis, are excluded; the test file lists each one with its reason.
+  analysis, are excluded, and so are pages that show anonymised field
+  measurements rather than public data. The test file lists each one with its
+  reason.
 
 ## Confidentiality pass
 

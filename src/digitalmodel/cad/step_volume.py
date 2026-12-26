@@ -47,7 +47,15 @@ def mesh_step_tetra(
     extra) is imported only here. Nodes come from the surface facets, so the
     tetrahedra fill the faceted solid: their volume sum must equal the
     divergence-theorem volume of the facets within 1e-9 (relative), else
-    ``CadReadError``. A volume gmsh cannot fill also raises ``CadReadError``.
+    ``CadReadError``. Triangles with two exactly coincident corners (left by
+    the tessellation at a pole or apex, e.g. of a sphere or cone) are dropped
+    first; they enclose no volume. All solids go into one surface loop, so a
+    closed internal cavity or a nested solid is refused by the volume check,
+    and coincident nodes of separate solids are merged (two cubes touching on
+    an edge share its nodes). A volume gmsh cannot fill also raises
+    ``CadReadError``. When the caller has already initialised gmsh, its option
+    settings apply (``Mesh.ElementOrder`` 2 gives no C3D4 and is refused) and
+    ``General.Terminal`` is left at 0.
     """
     geometry = tessellate_step(path, linear_deflection_m, angular_deflection_rad)
     try:
@@ -56,6 +64,12 @@ def mesh_step_tetra(
         raise ImportError("gmsh meshing requires digitalmodel[cfd] (the gmsh Python API)") from exc
     points = np.array(geometry.points, dtype=float)
     triangles = np.array([e.indices for e in geometry.entities], dtype=np.int64)
+    # BRepMesh leaves zero-area triangles at a pole or apex (sphere, cone, dome):
+    # two corners are the same point, so after the node merge the triangle would
+    # repeat a node and gmsh refuses the volume. They bound nothing; drop them.
+    a, b, c = (points[triangles[:, k]] for k in range(3))
+    degenerate = (a == b).all(axis=1) | (b == c).all(axis=1) | (c == a).all(axis=1)
+    triangles = triangles[~degenerate]
     started = not gmsh.isInitialized()
     if started:
         gmsh.initialize(readConfigFiles=False)

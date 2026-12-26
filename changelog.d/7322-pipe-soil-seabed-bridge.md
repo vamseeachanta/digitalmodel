@@ -1,0 +1,1 @@
+- `seabed_spec_from_case` turns a pipe-soil case into a modular-generator `environment.seabed` (elastic stiffness and optional friction from the caller, with sources), keeping the case soil values and gaps (part of #7322).

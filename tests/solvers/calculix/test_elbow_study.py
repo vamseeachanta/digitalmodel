@@ -66,7 +66,11 @@ def test_study_refuses_bad_input_before_running(tmp_path, change):
 needs_ccx = pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx not on PATH")
 
 
+# Three ccx solves take over a minute where ccx is installed, so this runs
+# in the nightly run (slow), not in the pull request gate.
 @needs_ccx
+@pytest.mark.slow
+@pytest.mark.timeout(1800)
 def test_study_runs_three_meshes_past_the_peak(tmp_path):
     study = _study(tmp_path)
     sizes = [level.element_size for level in study.levels]
