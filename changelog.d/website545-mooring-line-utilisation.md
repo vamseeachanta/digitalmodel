@@ -1,1 +1,1 @@
-- `mooring_line_utilisation` screens each mooring line's tension at a prescribed offset, intact or with one line broken, against API RP 2SK (2005) §7.2 Table 5 or DNV-OS-E301 (2010 Tables D1/D2, 2021 Tables 1/2): engine of the Deckhand tool in aceengineer-website#545.
+- `mooring_line_utilisation` screens each mooring line's tension at a prescribed offset, intact or with one line broken, against API RP 2SK (2005) §7.2 Table 5 or DNV-OS-E301 (2010 Tables D1/D2; 2021 Tables 1/2, assumed, as the 2021 text was not checked): engine of the Deckhand tool in aceengineer-website#545.
