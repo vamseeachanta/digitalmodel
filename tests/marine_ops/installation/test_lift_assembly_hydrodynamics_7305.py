@@ -69,7 +69,7 @@ def test_spar_parts_are_excluded_and_named(hydro):
     assert any("proportion wet" in gap for gap in hydro["not_established"])
 
 
-def test_turned_lumped_part_is_read_with_drag_not_established(tmp_path):
+def test_turned_lumped_part_is_read_with_drag_turned(tmp_path):
     import shutil
 
     import yaml
@@ -83,10 +83,11 @@ def test_turned_lumped_part_is_read_with_drag_not_established(tmp_path):
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     turned = assembly_lumped_hydrodynamics(copy, "Main Buoy")
     # Block B has equal Ca on every axis, so its added mass is isotropic and
-    # a turn leaves the sums unchanged; its drag area makes drag not established.
+    # a turn leaves the sums unchanged. Its drag areas are equal on x and y,
+    # so a turn about z leaves the drag sums unchanged too (R D R^T, #7305).
     assert turned["turned_lumped_parts"] == ["Block B"]
     assert turned["added_mass_kg"] == pytest.approx(HAND_ADDED_MASS_KG, rel=1e-12)
-    assert turned["drag_cd_area_m2"] is None
+    assert turned["drag_cd_area_m2"] == pytest.approx([4.6, 4.6, 56 * 1.3125 * 1.14], rel=1e-12)
 
 
 def test_unknown_parent_is_refused():

@@ -29,7 +29,12 @@ Cdz 0.25, and the two layers of the source coating "Coating and Strake"
 coating and the Cdn; strake geometry (height, pitch, starts) is not held. The loader refuses a row without it, an OD or bore other than the
 riser pipe's, a start other than the End A section length, a run that leaves
 no riser pipe between it and the flowline, an empty layer list, and a Cdn
-other than the one `normal_drag` gives the line type. The
+other than the one `normal_drag` gives the line type. Every row carries
+`axial_drag`, the source Cdz of each line type on the line in the order of
+`normal_drag` (`05_line_types.yml`): 0 for `Flexjoint`, `TSJ`, `Riser Pipe`
+and `Flowline`, 0.25 for `Straked`. The loader refuses a negative or
+non-finite Cdz, line types other than those of `normal_drag` or in another
+order, and a straked Cdz other than the straked section's. The
 `a05-semisub-tsj` row carries `stress_joint`, the End A section of line type
 `TSJ`: 9.144 m long (30 ft) with 0.549 m target segments, bore 180.975 mm and
 no coating. Its OD follows the "TSJ Profile" table, arc length from the
@@ -69,6 +74,10 @@ section. The source's target segment lengths along the flowline run (80 ft
 on both semisubmersible lines; 40 ft then 80 ft on the spar line) are not held;
 the modular writer uses the caller's segment length.
 
-Not established: published field SCR configurations, TLP and FPSO hosts, site
-touchdown soil, and cited ranges for parametric studies. Study axes passed to
+Published case-study design bases (two semisubmersible, one FPSO; water
+depth, OD and wall only) are in `data/scr_design_bases/`, and
+`scr_cases.cited_design_basis_ranges` reads cited ranges from them.
+
+Not established: as-built field SCR configurations, TLP hosts, site touchdown
+soil, and cited ranges wider than those design bases. Study axes passed to
 the generator are the caller's and are recorded in each case's `parameters`.

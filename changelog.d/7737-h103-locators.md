@@ -1,0 +1,1 @@
+- Box hydrodynamic coefficients cite DNV-RP-H103 (April 2011) clauses 4.6.2.2, 4.6.2.4, 4.6.3.3, 4.6.4.1 and Tables A-2 and B-2, and flag the workbook's L/D = 1000 drag point as its own extension (part of #7737).

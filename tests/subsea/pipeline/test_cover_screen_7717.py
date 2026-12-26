@@ -242,3 +242,41 @@ def test_required_download_is_read_as_upheaval_buckling_reads_it():
 def test_invalid_required_download_is_refused(overrides):
     with pytest.raises(ValueError, match="required_download"):
         screen(**overrides)
+
+
+# DNV-RP-F109 (October 2010), free DNV edition read 25 Dec 2026; values and clause
+# numbers only. Sec. 3.2, Eq. (3.1): gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00,
+# gamma_W = 1.1 when a low probability of negative buoyancy is not documented.
+# Sec. 3.3: a pipe lighter than the soil needs no further sinking analysis; in soil
+# that is or may be liquefied the pipe should not be lighter than the soil.
+F109 = "DNV-RP-F109 (October 2010)"
+
+
+def test_f109_flotation_in_water_eq_3_1():
+    water = screen()["vertical_stability_in_water"]
+    assert water["safety_factor"] == 1.1
+    assert water["utilisation"] == pytest.approx(1.1 / 2.2, rel=1e-12)
+    assert water["status"] == "pass"
+    assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1)"
+    light = screen(pipe_specific_gravity=1.05)["vertical_stability_in_water"]
+    assert light["utilisation"] == pytest.approx(1.1 / 1.05, rel=1e-12)
+    assert light["status"] == "fail"
+
+
+def test_f109_sinking_light_pipe_needs_no_further_analysis():
+    sg_soil = (9000.0 + RHO_W * G) / (RHO_W * G)  # 1.8954
+    sink = screen(pipe_specific_gravity=1.5)["sinking"]
+    assert sink["status"] == "pass"
+    assert sink["soil_specific_gravity"] == pytest.approx(sg_soil, rel=1e-12)
+    assert sink["basis"] == f"{F109} Sec. 3.3"
+    heavy = screen()["sinking"]  # 2.2 > 1.8954: depth of sinking not established
+    assert heavy["status"] == "not established"
+    assert heavy["basis"] == f"{F109} Sec. 3.3"
+
+
+def test_f109_liquefied_backfill_minimum_ratio():
+    flot = screen()["liquefied_backfill"]
+    assert flot["f109_minimum_ratio"] == 1.0
+    assert flot["f109_status"] == "pass"
+    assert flot["basis"] == f"{F109} Sec. 3.3"
+    assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"

@@ -33,20 +33,45 @@ Threshold note: the workbook's label cell tests r < 1/6 but its branch formula
 tests r < 1.6. The workbook computes with 1.6, so that is the default; the
 value is a parameter and is not corrected here.
 
-References: DNV-RP-H103 (April 2011) is the basis of the plate added mass, the
-lambda three-dimensional correction and the perforation reduction; the section
-numbers are TO CONFIRM against the edition on the project basis (it was
-replaced by DNV-RP-N103, 2017). Tables T1 to T3 are the values used by the
-workbook. The rotational added-inertia polynomials are a legacy workbook fit;
-their published source is not established.
+References: DNV-RP-H103 (April 2011), checked against the free DNV edition on
+25 Dec 2026 (it was replaced by DNV-RP-N103, 2017; check the edition on the
+project basis). Locators, values only:
+
+- T1: Table B-2, square rod parallel to flow (L/D 1.0 to 5.0, Re = 1.7e5). The
+  point L/D = 1000 -> 1.0 is the workbook's own extension; it is not in the table.
+- T2: Table B-2, rectangular plate normal to flow (B/H; infinity as 1000).
+- T3 and VR = (pi/4) a^2 b: Table A-2, rectangular plates, vertical motion
+  (infinity as 1000).
+- Cd_splash: 4.6.2.4 gives CD >= 2.5 for typical subsea structures in
+  oscillatory flow; 4.6.2.2 gives CD typically two to three times CDS. The
+  factor 3 is the upper end of that range.
+- lambda correction: 4.6.3.3, stated for heave of a body with vertical sides,
+  lambda = sqrt(Ap)/(h + sqrt(Ap)). The workbook also applies it in x and y.
+- Perforation reduction: 4.6.4.1, heave added mass, p in percent, not applicable
+  above 50 %.
+
+The rotational added-inertia polynomials are a legacy workbook fit; they are not
+in Table A-2 and their published source is not established.
 
 Lookups interpolate linearly and refuse a ratio outside the table (the
 workbook returns #N/A there); they never clip.
+
+Input domain (checked with ``digitalmodel.common.validate``): weights, L, W, H
+and ``rotation_branch_ratio`` finite and positive; ``perforation_pct`` in
+[0, 50]; xg, yg, zg finite. Python and NumPy real scalars (int32 too) and 0-d
+numeric arrays are accepted. A bool, None, text, complex, datetime, timedelta or
+masked value raises TypeError; NaN, an infinity or a value outside its domain
+raises ValueError. A value within ``math.isclose(rel_tol=1e-9)`` of a table end,
+of the perforation limits 5, 34 and 50 or of the rotation threshold counts as on
+it, so ratios built from decimals (L/sqrt(W H) = 0.6/sqrt(0.4 * 0.9)) are not
+refused or moved to the other branch by a rounding step.
 """
 
 from __future__ import annotations
 
 import math
+
+from digitalmodel.common import validate
 
 #: Sea-water density fixed in the workbook, te/m^3.
 RHO_TE_PER_M3 = 1.025
@@ -61,6 +86,18 @@ T3_PLATE_CA = ((1.0, 0.579), (1.25, 0.642), (1.5, 0.690), (1.59, 0.704), (2.0, 0
                (2.5, 0.801), (3.0, 0.830), (3.17, 0.840), (4.0, 0.872), (5.0, 0.897),
                (6.25, 0.917), (8.0, 0.934), (10.0, 0.947), (1000.0, 1.0))
 
+_H103 = "DNV-RP-H103 (April 2011)"
+
+#: Where each table comes from, and the points the workbook adds to it.
+TABLE_SOURCES = {
+    "T1": {"locator": f"{_H103} Table B-2, square rod parallel to flow",
+           "workbook_extension": [[1000.0, 1.0]]},
+    "T2": {"locator": f"{_H103} Table B-2, rectangular plate normal to flow direction",
+           "workbook_extension": []},
+    "T3": {"locator": f"{_H103} Table A-2, rectangular plates, vertical motion",
+           "workbook_extension": []},
+}
+
 #: Legacy workbook polynomial fits, highest power first.
 _P_UP = (-0.8958, 5.1304, -11.616, 12.599, -5.3891, -0.8306, 1.0056)
 _P_LO = (-0.2602, 1.3492, -2.5645, 2.6105, -1.4314, 0.086, 0.2094)
@@ -68,29 +105,27 @@ _P_LO = (-0.2602, 1.3492, -2.5645, 2.6105, -1.4314, 0.086, 0.2094)
 _AXES = "xyz"
 
 
-def _positive(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive, got {value}")
-    return float(value)
+_positive = validate.positive
+_finite = validate.finite
 
 
-def _finite(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+def _on(value: float, edge: float) -> bool:
+    return math.isclose(value, edge, rel_tol=1e-9)
+
+
+def _snap(value: float, *edges: float) -> float:
+    """Return the edge ``value`` is within rel_tol=1e-9 of, else ``value``."""
+    return next((e for e in edges if _on(value, e)), value)
 
 
 def _perforation(p: float) -> float:
-    p = _finite("perforation_pct", p)
-    if not 0.0 <= p <= 50.0:
-        raise ValueError(f"perforation_pct must be within 0 to 50 %, got {p}")
-    return p
+    p = _snap(validate.finite("perforation_pct", p), 0.0, 5.0, 34.0, 50.0)
+    return validate.in_range("perforation_pct", p, 0.0, 50.0)
 
 
 def _lookup(table: tuple, name: str, ratio: float) -> float:
     """Linear interpolation in ``table``; a ratio outside it is refused."""
+    ratio = _snap(ratio, table[0][0], table[-1][0])
     if not table[0][0] <= ratio <= table[-1][0]:
         raise ValueError(
             f"table {name}: ratio {ratio:.4f} is outside {table[0][0]} to {table[-1][0]}; "
@@ -167,7 +202,7 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
         a_half = d[axis] / 2.0
         b_eq = math.sqrt(d[j] * d[k] / math.pi)
         r = b_eq / a_half
-        if r < threshold:
+        if r < threshold and not _on(r, threshold):
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))
@@ -222,11 +257,17 @@ def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, leng
             "bottom-face centre (zg + H/2)",
             f"rotational branch threshold r < {rotation_branch_ratio} (workbook formula; "
             "its label reads 1/6)",
+            "the lambda correction of DNV-RP-H103 4.6.3.3 is stated for heave; the "
+            "workbook also applies it in x and y",
         ],
         "references": [
-            "DNV-RP-H103 (April 2011): plate added mass, 3D correction, perforation "
-            "reduction; section numbers TO CONFIRM",
-            "rotational added-inertia polynomials: legacy workbook fit, published "
-            "source not established",
+            f"{TABLE_SOURCES['T1']['locator']} (T1; L/D = 1000 point is a workbook extension)",
+            f"{TABLE_SOURCES['T2']['locator']} (T2)",
+            f"{TABLE_SOURCES['T3']['locator']} (T3, VR = pi/4 a^2 b)",
+            f"{_H103} 4.6.2.4 (CD >= 2.5) and 4.6.2.2 (CD two to three times CDS)",
+            f"{_H103} 4.6.3.3: three-dimensional correction lambda",
+            f"{_H103} 4.6.4.1: perforation reduction of the heave added mass",
+            "rotational added-inertia polynomials: legacy workbook fit, not in "
+            "Table A-2; published source not established",
         ],
     }
