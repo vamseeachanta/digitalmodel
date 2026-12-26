@@ -88,13 +88,14 @@ def test_csv_cells_rebuild_the_record_comparison():
     assert round(sum(float(v) for v in cells.values()), 4) == 0.996
 
 
-def test_open_top_bin_is_zero_so_its_centre_does_not_change_the_result():
+def test_open_top_bin_is_zero_so_its_centre_does_not_change_power():
     top = [c for c in load_circ896_wind_matrix() if c.tws10_mps == 25.5]
     assert len(top) == 72
     assert all(c.probability == 0.0 for c in top)
     ref = REFERENCES["open_top_bin_centre_25p5"]
     assert ref.status == "to verify"
     assert "2.4.3.1.2" in ref.locator
+    assert "power is unchanged but q can vary" in ref.note
 
 
 def test_f2_operational_domain_basis_is_recorded():

@@ -234,13 +234,21 @@ def _axis_pair(pair: list[Any]) -> dict[str, float]:
     return {"normal": float(pair[0]), "axial": float(pair[1])}
 
 
+def _check_cylinders(cylinders: list[dict[str, Any]]) -> None:
+    if not cylinders:
+        raise ValueError("the can has no cylinders")
+    for cyl in cylinders:
+        for field in ("outer_diameter_m", "length_m"):
+            validate.positive(f"cylinder {field}", cyl[field])
+
+
 def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     """Read the tower can and the lines hanging from it, in SI units.
 
     The can must be a spar buoy (a stack of cylinders). Each line whose End A
     is on the can and whose End B is anchored is a tower line; its line type
-    must be a homogeneous pipe. Values are converted from te, te/m3 and kPa
-    to kg, kg/m3 and Pa; nothing is computed.
+    must be a homogeneous pipe without coatings or linings. Values are
+    converted from te, te/m3 and kPa to kg, kg/m3 and Pa.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -262,6 +270,7 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
             "drag_coefficient": _axis_pair(cyl["DragForceCoefficient"]),
             "added_mass_coefficient": _axis_pair(cyl["AddedMassForceCoefficient"]),
         })
+    _check_cylinders(cylinders)
     types = _include(source_dir, "05_line_types.yml")["LineTypes"]
     var = _include(source_dir, "02_var_data.yml").get("VariableData", {})
     tables = {item["Name"]: item["IndependentValue, DependentValue"]
@@ -269,12 +278,18 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     lines = []
     for line in _include(source_dir, "07_lines.yml")["Lines"]:
         end_a, end_b = line[_CONNECTION]
+        if any(not end or not isinstance(end[0], str) or not end[0].strip()
+               for end in (end_a, end_b)):
+            raise ValueError(f"missing connection name on {line['Name']}")
         if end_a[0] != buoy_name or end_b[0] != "Anchored":
             continue
         (section,) = line[_SECTIONS]
         lt = _named(types, section[0])
         if lt.get("Category") != "Homogeneous pipe":
             raise ValueError("tower line types must be homogeneous pipes")
+        for field in ("CoatingThickness", "LiningThickness"):
+            if lt.get(field, 0) != 0:
+                raise ValueError(f"tower pipe {lt['Name']} requires zero {field}")
         if float(lt["ID"]) >= float(lt["OD"]):
             raise ValueError("tower line inner diameter must be below outer")
         stiff = next(v for k, v in line.items() if k.startswith(_STIFFNESS))
@@ -337,6 +352,7 @@ def can_net_buoyancy_n(tower: dict[str, Any], *, water_density_kg_m3: float) -> 
     """
     rho_w = _positive_density(water_density_kg_m3)
     can = tower["can"]
+    _check_cylinders(can["cylinders"])
     volume = sum(math.pi / 4 * c["outer_diameter_m"] ** 2 * c["length_m"]
                  for c in can["cylinders"])
     return (rho_w * volume - can["mass_kg"]) * STANDARD_GRAVITY
@@ -390,8 +406,7 @@ def lumped_can_equivalent(tower: dict[str, Any]) -> dict[str, Any]:
     """
     can = tower["can"]
     cylinders = can["cylinders"]
-    if not cylinders:
-        raise ValueError("the can has no cylinders")
+    _check_cylinders(cylinders)
     base_z = can["stack_base_centre_m"][2]
     volumes, centres = [], []
     for cyl in cylinders:
