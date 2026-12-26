@@ -177,11 +177,12 @@ def test_chain_diameter_must_be_finite_and_positive(diameter, source):
 
 
 @pytest.mark.parametrize("diameter", [True, "120"])
-def test_screening_rejects_coerced_diameter(diameter):
+def test_screening_rejects_coerced_diameter(tmp_path, diameter):
+    cfg, summary, tensions = _example_cfg(tmp_path)
+    cfg["mooring"]["chain_diameter"] = diameter
     with pytest.raises(TypeError, match="chain_diameter"):
-        FPSOMooringFullWorkflow()._chain_properties(
-            {"chain_source": "empirical_screening", "chain_diameter": diameter}
-        )
+        FPSOMooringFullWorkflow().router(cfg)
+    assert not summary.exists() and not tensions.exists()
 
 
 @pytest.mark.parametrize("field", ["top_tension_N", "safety_factor"])
