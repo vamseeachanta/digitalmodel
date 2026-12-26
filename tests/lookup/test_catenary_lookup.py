@@ -1,0 +1,145 @@
+"""Catenary lookup table (#6135): invariants, hand-checked cells and the website tool.
+
+The hand values use the grounded-catenary closed form written out here, not the
+module: w = m g / 1000, a = H / w, s = sqrt(z^2 + 2 a z),
+x = a ln(1 + r + sqrt(r^2 + 2 r)) with r = z / a, T = sqrt(H^2 + (w s)^2) (which
+equals H + w z), k_geom = w / (acosh(1 + r) - 2 z / s), k_el = EA / s.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.lookup import check, lookup
+from digitalmodel.lookup import catenary
+
+DATA = Path(__file__).parent / "data" / "catenary_deckhand_cells.json"
+H = catenary.tension_axis()
+
+
+def _hand(wkg, ea, z, h, length):
+    w = wkg * 9.81 / 1000
+    a = h / w
+    r = z / a
+    s = math.sqrt(z * z + 2 * a * z)
+    ac = math.log(1 + r + math.sqrt(r * r + 2 * r))
+    kg, ke = w / (ac - 2 * z / s), ea / s
+    return {"arc_length_m": s, "span_m": a * ac, "fairlead_tension_kn": math.hypot(h, w * s),
+            "grounded_length_m": length - s, "anchor_offset_m": length - s + a * ac,
+            "k_geometric_kn_m": kg, "k_elastic_kn_m": ke, "k_horizontal_kn_m": 1 / (1 / kg + 1 / ke)}
+
+
+# (weight kg/m, EA kN, depth m, H kN, length m) -> values shown in docs/lookup/catenary/README.md
+SPOT = [
+    ((100.0, 5.0e5, 100.0, H[4], 1000.0), {"arc_length_m": 462.4647, "fairlead_tension_kn": 1098.1,
+                                           "anchor_offset_m": 985.446908, "k_horizontal_kn_m": 125.076467}),
+    ((300.0, 5.0e5, 300.0, H[3], 2000.0), {"arc_length_m": 393.027343, "fairlead_tension_kn": 1199.127766,
+                                           "anchor_offset_m": 1822.752816, "k_horizontal_kn_m": 6.082112}),
+    ((10.0, 5.0e5, 2000.0, H[2], 4000.0), {"arc_length_m": 2842.089367, "fairlead_tension_kn": 296.2,
+                                           "anchor_offset_m": 2941.004873, "k_horizontal_kn_m": 0.2865423}),
+    ((700.0, 5.0e5, 50.0, H[6], 500.0), {"arc_length_m": 384.868807, "fairlead_tension_kn": 10343.35,
+                                         "anchor_offset_m": 495.654796, "k_horizontal_kn_m": 1015.445778}),
+    ((30.0, 5.0e5, 1000.0, H[5], 6000.0), {"arc_length_m": 4742.379591, "fairlead_tension_kn": 3456.57766,
+                                           "anchor_offset_m": 5858.149054, "k_horizontal_kn_m": 31.939907}),
+]
+
+
+@pytest.fixture(scope="module")
+def small():
+    return catenary.build_table(weight_kg_m=[10.0, 100.0, 700.0], ea_kn=[1.0e5, 2.0e6],
+                                depth_m=[50.0, 1000.0], h_kn=[10.0, 100.0, 1000.0, 10000.0],
+                                length_m=[200.0, 2000.0], max_cells=2000)
+
+
+@pytest.mark.parametrize("inputs,shown", SPOT, ids=[f"spot{i + 1}" for i in range(len(SPOT))])
+def test_spot_cells_match_hand_calculation(inputs, shown):
+    cell = catenary.catenary_cell(*inputs)
+    hand = _hand(*inputs)
+    assert cell["status"] == "ok" and not cell["lifted_off"]
+    for key, value in hand.items():
+        assert cell[key] == pytest.approx(value, rel=1e-12), key
+    for key, value in shown.items():
+        assert cell[key] == pytest.approx(value, rel=1e-6), key
+    # second check of the tension: T = H + w z on a grounded catenary
+    w = inputs[0] * 9.81 / 1000
+    assert cell["fairlead_tension_kn"] == pytest.approx(inputs[3] + w * inputs[2], rel=1e-12)
+
+
+def test_lift_off_cell_is_flagged_not_dropped():
+    cell = catenary.catenary_cell(100.0, 5.0e5, 100.0, 1000.0, 200.0)
+    assert cell["status"] == "lift-off" and cell["lifted_off"] and cell["near_liftoff"]
+    assert math.isnan(cell["fairlead_tension_kn"])
+
+
+def test_near_liftoff_flag_at_five_percent():
+    # Lift-off at H = w (L^2 - z^2) / (2 z): just below it nearly all the line hangs.
+    w = 100.0 * 9.81 / 1000
+    h_lift = w * (500.0**2 - 100.0**2) / (2 * 100.0)
+    near = catenary.catenary_cell(100.0, 5.0e5, 100.0, 0.99 * h_lift, 500.0)
+    far = catenary.catenary_cell(100.0, 5.0e5, 100.0, 0.2 * h_lift, 500.0)
+    assert near["near_liftoff"] and not near["lifted_off"]
+    assert not far["near_liftoff"]
+
+
+def test_small_table_keeps_every_invariant(small):
+    report = check(small, catenary.catenary_invariants())
+    assert report.ok, [v.detail for v in report.violations[:5]]
+    assert any(r["lifted_off"] for r in small) and any(r["status"] == "ok" for r in small)
+    assert report.checked["offset non-decreasing in H"] > 0
+
+
+def test_issue_wording_of_invariant_3_is_contradicted(small):
+    counts = catenary.issue_wording_counts(small)
+    assert counts["pairs_longer"] == 0 and counts["pairs_shorter"] > 0
+
+
+def test_invariants_catch_a_planted_break(small):
+    import copy
+
+    broken = copy.deepcopy(small)
+    row = next(r for r in broken if r["status"] == "ok")
+    row["k_horizontal_kn_m"] = 2 * row["k_geometric_kn_m"]
+    row["fairlead_tension_kn"] = 0.5 * row["h_kn"]
+    report = check(broken, catenary.catenary_invariants())
+    names = {v.invariant for v in report.violations}
+    assert {"elastic not stiffer than inextensible", "fairlead tension at least H"} <= names
+
+
+def test_lookup_interpolates_inside_a_valid_region(small):
+    point = {"weight_kg_m": 100.0, "ea_kn": 1.0e5, "depth_m": 50.0, "h_kn": 1000.0,
+             "length_m": 2000.0}
+    res = lookup(small, point, ["fairlead_tension_kn"])
+    assert res.values["fairlead_tension_kn"] == pytest.approx(1000.0 + 0.981 * 50.0, rel=1e-12)
+
+
+def test_website_tool_cells_match_the_table():
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    assert len(data["cells"]) >= 10
+    pairs = {"fairlead_tension_kn": "fairlead_tension_kn", "arc_length_m": "arc_length_m",
+             "span_m": "horizontal_distance_m", "grounded_length_m": "grounded_length_m",
+             "fairlead_angle_deg": "fairlead_angle_deg"}
+    for rec in data["cells"]:
+        cell = catenary.catenary_cell(rec["weight_kg_m"], 1.0e5, rec["depth_m"], rec["h_kn"],
+                                      rec["length_m"])
+        assert rec["refused"] == cell["lifted_off"], rec
+        if rec["refused"]:
+            assert "suspended arc length" in rec["message"]
+            continue
+        for ours, theirs in pairs.items():
+            assert cell[ours] == pytest.approx(rec[theirs], rel=1e-12), (ours, rec)
+
+
+def test_summary_records_the_full_build():
+    summary = json.loads((Path(__file__).parents[2] / "docs" / "lookup" / "catenary"
+                          / "summary.json").read_text(encoding="utf-8"))
+    refined = summary["refined_table"]
+    assert all(n == 0 for n in refined["violations"].values())
+    assert refined["cells"] == refined["status"]["ok"] + refined["status"]["lift-off"]
+    assert summary["issue_wording_invariant_3"]["pairs_longer"] == 0
+    tool = summary["website_tool"]
+    assert tool["lift_off_accepted"] == 0 and tool["valid_refused"] == 0
+    assert max(tool["worst_rel"].values()) < 1e-12
