@@ -179,7 +179,7 @@ def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
 @pytest.mark.parametrize(
     "name, cls, marker",
     [
-        ("comprehensive_analysis/pretension.py", "gap", "converged=abs(row['tension_diff_percent']) <= self.tolerance * 100"),
+        ("comprehensive_analysis/pretension.py", "shared-operator", "def line_converged("),
         ("comprehensive_analysis/fender_forces.py", "signed-by-design", "within_limit(self.critical_utilization * 100, util)"),
         ("natural_periods.py", "signed-by-design", "validation[dof] = min_val <= period <= max_val"),
     ],
