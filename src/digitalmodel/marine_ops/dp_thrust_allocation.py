@@ -25,7 +25,8 @@ turning rate and on thrust magnitude rate are not modelled.
 Each combination uses the constraints of ``dp_capability`` (rate rows
 added). A thruster with zero change is held at its previous thrust and leaves
 the program. The balance is solved through its null space, a linear program
-finds a feasible start and SLSQP the least cost from it; if either fails, the
+finds a feasible start and SLSQP the least cost from it (cost weights within
+a ratio of 1e6, as checked against an independent QP solver); if either fails, the
 limits are widened by a small fraction of ``_LIMIT_RTOL`` and the solve is
 repeated; if SLSQP fails in the last pass, Frank-Wolfe steps find the least
 cost within a stated duality gap. The result is checked against the balance
@@ -57,6 +58,10 @@ __all__ = ["Allocation", "allocate_thrust"]
 _LIMIT_RTOL = 1e-6
 # Widening of every limit in the retry passes, relative to the largest thrust limit.
 _RELAX = (1e-2 * _LIMIT_RTOL, 0.5 * _LIMIT_RTOL)
+# SLSQP restarts at most, from its own result while that more than halves the cost.
+_RESTARTS = 8
+# Largest to smallest cost weight accepted (#7090 read 4).
+_MAX_WEIGHT_RATIO = 1e6
 
 
 @dataclass(frozen=True)
@@ -126,7 +131,9 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     held thrusters, fixed thruster lines and a fully determined layout leave
     no equality rows for SLSQP. The first pass then solves the limits as
     given: a linear program finds a feasible start and SLSQP the least cost
-    from it. If the linear program finds none, or SLSQP fails, the next pass
+    from it, with the cost divided by its start value so that SLSQP's
+    absolute ``ftol`` acts as a relative stop, restarted from its result
+    while that more than halves the cost. If the linear program finds none, or SLSQP fails, the next pass
     widens every limit by the next ``_RELAX`` margin and starts from the
     first feasible start found. A limit that is just met (a rate limit a
     hair below the change the demand needs, or a demand on the thrust-limit
@@ -170,6 +177,7 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
         return z0 if np.max(-b_y, initial=0.0) <= _LIMIT_RTOL else None
     w_y = basis.T * cost_w  # cost in y: (z0 + N y)' W (z0 + N y)
     hess, grad0 = w_y @ basis, w_y @ z0
+    cost0 = float(z0 @ (cost_w * z0))
     start = None
     message = ""
     for margin in (0.0, *_RELAX):
@@ -186,14 +194,30 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
         if b_y.size:
             constraints.append({"type": "ineq", "fun": lambda y, m=margin: b_y + m - a_y @ y,
                                 "jac": lambda y: -a_y})
-        res = minimize(lambda y: float(y @ hess @ y + 2.0 * grad0 @ y), start,
-                       jac=lambda y: 2.0 * (hess @ y + grad0), method="SLSQP",
-                       constraints=constraints, options={"ftol": 1e-14, "maxiter": 500})
-        if res.success and np.max(a_y @ res.x - b_y, initial=0.0) <= _LIMIT_RTOL:
-            return z0 + basis @ res.x
-        message = res.message
+        # SLSQP's ftol is absolute: the cost is divided by its value at the
+        # start, so ftol acts as a relative stop whatever the weight scale, and
+        # SLSQP restarts from its result while that more than halves the cost
+        # (#7090 read 4: skewed weights stopped it early). A relative 1e-14 is
+        # past SLSQP's precision (it fails its line search), so 1e-12.
+        y, solved, res = start, False, None
+        for _ in range(_RESTARTS):
+            ref = float(y @ hess @ y + 2.0 * grad0 @ y) + cost0
+            if ref <= 0.0:  # zero cost: y is the least cost
+                solved = True
+                break
+            res = minimize(lambda v, r=ref: float(v @ hess @ v + 2.0 * grad0 @ v) / r, y,
+                           jac=lambda v, r=ref: 2.0 * (hess @ v + grad0) / r, method="SLSQP",
+                           constraints=constraints, options={"ftol": 1e-12, "maxiter": 500})
+            if not res.success:
+                break
+            solved, y = True, res.x
+            if float(y @ hess @ y + 2.0 * grad0 @ y) + cost0 > 0.5 * ref:
+                break
+        if solved and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
+            return z0 + basis @ y
+        message = res.message if res is not None else "no SLSQP result"
         if margin == _RELAX[-1]:
-            y = _frank_wolfe(lp.x, res.x, a_y, b_y + margin, hess, grad0, float(z0 @ (cost_w * z0)))
+            y = _frank_wolfe(lp.x, y, a_y, b_y + margin, hess, grad0, cost0)
             if y is not None and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
                 return z0 + basis @ y
             message = f"{message}; Frank-Wolfe gap above tolerance"
@@ -248,10 +272,12 @@ def allocate_thrust(
     ``demand`` is the load the thrusters must give (the negative of the
     environment load): three finite reals. ``weights`` holds one finite
     positive cost weight per thruster, in thruster order (default 1 each),
-    the largest at most about 4.5e307 times the smallest (1 / the smallest
-    normal float). The solve uses the weights divided by the largest, so the
-    thrust does not depend on the weight unit or scale; ``cost`` is reported
-    with the caller's weights (#7090).
+    the largest at most ``_MAX_WEIGHT_RATIO`` (1e6) times the smallest: the
+    least cost is checked against an independent QP solver up to that ratio,
+    and SLSQP stops measurably above it beyond (#7090 read 4). The solve uses
+    the weights divided by the largest, so the thrust does not depend on the
+    weight unit or overall scale; ``cost`` is reported with the caller's
+    weights and is inf if it overflows (weights near the largest float).
     ``n_sides`` is a Python or NumPy integer (not a boolean or a time
     value), a multiple of 4 and at least 8.
     ``previous_kN`` and ``max_change_kN`` are given together or not at all:
@@ -292,10 +318,8 @@ def allocate_thrust(
             raise ValueError(f"weights must hold one value per thruster, got shape {w.shape}")
         if np.any(w == 0.0):
             raise ValueError("weights must be positive")
-        # The solve uses the weights divided by the largest (below); a ratio
-        # past about 4.5e307 would make the smallest underflow to a subnormal or 0.
-        if np.any(w / np.max(w) < np.finfo(float).tiny):
-            raise ValueError("weights must lie within a ratio of about 4.5e307 "
+        if float(np.min(w)) * _MAX_WEIGHT_RATIO < float(np.max(w)):  # Python floats: inf, no warning
+            raise ValueError(f"weights must lie within a ratio of {_MAX_WEIGHT_RATIO:g} "
                              "(largest to smallest)")
     validate.finite("n_sides", n_sides)  # refuses booleans, time values, None, text, complex
     if not isinstance(n_sides, (int, np.integer)):
@@ -351,12 +375,13 @@ def allocate_thrust(
             continue
         x = np.empty(2 * len(thrusters))
         x[held], x[~held] = x_held, z * scale
-        cost = float(np.sum(cost_w * x * x))
-        if best is None or cost < best[0]:
-            best = (cost, x)
+        unit_cost = float(np.sum(unit_w * x * x))  # compared in scaled weights: no overflow
+        if best is None or unit_cost < best[0]:
+            best = (unit_cost, x)
     if best is None:
         return Allocation(False, {}, math.inf)
-    cost, x = best
+    unit_cost, x = best
+    cost = float(np.max(cost_w)) * unit_cost  # Python floats: inf on overflow, no warning
     thrust = {t.name: (float(x[2 * i]), float(x[2 * i + 1])) for i, t in enumerate(thrusters)}
     _check_balance(thrusters, thrust, -tau, zero, 0.0)
     return Allocation(True, thrust, cost)

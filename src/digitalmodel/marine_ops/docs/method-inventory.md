@@ -25,6 +25,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 15 | 2026-12-24 | Update the line numbers of the two `dp_capability_plot.py` definitions and three `operation_envelope.py` helpers after both plot functions began to check the output extension with the shared `common/figure_path.py` (after-merge read of #6919). The definitions and their relations are unchanged. |
 | 16 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_least_cost` and the moved `_rate_rows`, `allocate_thrust` and `dp_capability.py` lines (after-merge read of #7071: held thrusters and limits that are just met); add `floating_hosts.py` (floating host catalogue, #7304), which #7433 merged without inventory rows; correct the stated total to 24 files and 159 definitions. |
 | 17 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_frank_wolfe` (least cost in the last widened pass when SLSQP fails) and the moved `_rate_rows`, `_least_cost` and `allocate_thrust` lines (after-merge read of #7632); correct the stated total to 160 definitions. |
+| 18 | 2026-12-26 | Update the line numbers of the four `dp_thrust_allocation.py` definitions after the weight-ratio bound and the relative SLSQP stop (#7090). The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -163,10 +164,10 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
-| `dp_thrust_allocation.py` | `_rate_rows` | 71 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_least_cost` | 119 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_frank_wolfe` | 205 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 236 | DP thrust allocation | independent | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 76 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_least_cost` | 124 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_frank_wolfe` | 229 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 260 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |

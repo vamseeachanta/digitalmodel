@@ -596,14 +596,11 @@ def test_held_thruster_with_demand_within_rounding(layout, demand, held, axis, d
 
 @pytest.mark.parametrize("weights, thrust", [
     # T2 cheap: T2 at its 50 kN limit, T1 = 120 - 50 = 70.
-    ((1.0, 1e-12), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
-    ((1.0, 1e-24), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
-    ((1.0, 1e-300), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
-    ((1e-40, 1.0), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
-    ((1e12, 1.0), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
+    ((1.0, 1e-6), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
+    ((1e6, 1.0), {"T1": (70.0, 0.0), "T2": (50.0, 0.0)}),
     # T1 cheap: T1 at its 100 kN limit, T2 = 20.
-    ((1e-12, 1.0), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
-    (np.array([1, 10**12], dtype=np.int64), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
+    ((1e-6, 1.0), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
+    (np.array([1, 10**6], dtype=np.int32), {"T1": (100.0, 0.0), "T2": (20.0, 0.0)}),
 ])
 def test_large_weight_ratio_solved(weights, thrust):
     a = allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=weights)
@@ -618,8 +615,78 @@ def test_extreme_uniform_weight_scale(c):
     assert a.thrust_kN["T2"] == pytest.approx((50.0, 0.0), abs=1e-6)
 
 
-@pytest.mark.parametrize("weights", [(1e200, 1e-200), (1.0, 5e-324), (1e308, 1e-1)])
-def test_weight_ratio_past_the_float_range_refused(weights):
-    # The smallest weight over the largest underflows below 2.2e-308 (ratio past 4.5e307).
+# Fourth read of #7090: skewed weights stopped SLSQP early with a feasible, costly
+# result. The objective is now divided by its start value (relative stop) and SLSQP
+# restarts; weight ratios past 1e6 are refused, as SLSQP is measurably above an
+# independent QP solver there (Clarabel sweep in the PR body).
+
+def _skewed():
+    return [Thruster("A", 20.0, 5.0, 1000.0), Thruster("B", 20.0, -10.0, 1000.0),
+            Thruster("C", 50.0, 0.0, 1000.0)]
+
+
+def test_skewed_weights_give_the_least_cost():
+    # Weights (1e6, 1, 1). With A at zero, B and C give Fx = 1300, Fy = -700 and
+    # Mz = 10 fxB + 20 fyB + 50 fyC = -8000, so fxB = 2700 + 3 s for fyB = s; the cost
+    # (2700 + 3s)^2 + s^2 + (1400 + 3s)^2 + (700 + s)^2 is least at 13000 + 20 s = 0,
+    # s = -650: B (750, -650), |B| = 992.5 kN, C (550, -50), cost 562500 + 422500
+    # + 302500 + 2500 = 1290000. A's small share lowers that to 1289999.375 (Clarabel).
+    # Before the fix: 1292039.4 (0.16 % high); main gave 2.58e11.
+    a = allocate_thrust(_skewed(), (1300.0, -700.0, -8000.0), weights=(1e6, 1.0, 1.0))
+    assert a.feasible
+    assert a.cost <= 1290000.0
+    assert a.cost == pytest.approx(1289999.375, rel=1e-9)
+    assert a.thrust_kN["B"] == pytest.approx((750.0, -650.0), abs=1e-2)
+    assert a.thrust_kN["C"] == pytest.approx((550.0, -50.0), abs=1e-2)
+    assert a.thrust_kN["A"] == pytest.approx((0.0, 0.0), abs=1e-2)
+
+
+def _four_skewed():
+    return [Thruster("A", -24.0, 9.0, 600.0), Thruster("B", -2.0, -11.0, 1000.0),
+            Thruster("C", 37.0, 10.0, 600.0), Thruster("D", 44.0, 10.0, 600.0)]
+
+
+@pytest.mark.parametrize("w, cost", [(5.0, 199.864249354), (50.0, 199.916357628)])
+def test_four_azimuths_skewed_weights(w, cost):
+    # Weights (w, 8e-4, 1.4e-2, 5e-5): ratio w / 5e-5 = 1e5 and 1e6. Cost from Clarabel.
+    a = allocate_thrust(_four_skewed(), (890.0, 468.0, 11.0), weights=(w, 8e-4, 1.4e-2, 5e-5))
+    assert a.feasible
+    assert a.cost == pytest.approx(cost, rel=1e-8)
+
+
+@pytest.mark.parametrize("w", [1e3, 1e4, 1e5])
+def test_four_azimuths_ratio_past_1e6_refused(w):
+    # Ratio w / 5e-5 = 2e7, 2e8 and 2e9; before the fix 1e4 and 1e5 gave 249.7 and 1868
+    # (least 199.92) with feasible=True.
+    with pytest.raises(ValueError, match="ratio"):
+        allocate_thrust(_four_skewed(), (890.0, 468.0, 11.0), weights=(w, 8e-4, 1.4e-2, 5e-5))
+
+
+def test_weight_ratio_bound_is_exact():
+    allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=(1e6, 1.0))
+    with pytest.raises(ValueError, match="ratio"):
+        allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=(np.nextafter(1e6, 2e6), 1.0))
+
+
+def test_huge_weights_keep_the_cheapest_sector():
+    # Both thrusters forbid 45 to 135 deg. Unit weights: fy1 + fy2 = -40 and
+    # 10 fy1 - 10 fy2 = -200 give fy = (-30, -10), fx 15 each, cost 1450. At weights
+    # 1e308 the cost overflows to inf; the sector is still chosen by the scaled cost.
+    ts = [Thruster("T1", 10.0, 0.0, 100.0, forbidden_zones_deg=((45.0, 135.0),)),
+          Thruster("T2", -10.0, 0.0, 50.0, forbidden_zones_deg=((45.0, 135.0),))]
+    ref = allocate_thrust(ts, (30.0, -40.0, -200.0))
+    assert ref.cost == pytest.approx(1450.0, rel=1e-9)
+    big = allocate_thrust(ts, (30.0, -40.0, -200.0), weights=(1e308, 1e308))
+    assert big.feasible and big.cost == math.inf
+    assert big.thrust_kN["T1"] == pytest.approx((15.0, -30.0), abs=1e-6)
+    assert big.thrust_kN["T2"] == pytest.approx((15.0, -10.0), abs=1e-6)
+
+
+@pytest.mark.parametrize("weights", [
+    (1.0, 1e-12), (1.0, 1e-24), (1.0, 1e-300), (1e-40, 1.0), (1e12, 1.0),
+    (1e200, 1e-200), (1.0, 5e-324), (1e308, 1e-1),
+    np.array([1, 2147483647], dtype=np.int32),
+])
+def test_weight_ratio_past_1e6_refused(weights):
     with pytest.raises(ValueError, match="ratio"):
         allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=weights)
