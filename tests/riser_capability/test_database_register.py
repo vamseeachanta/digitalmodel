@@ -849,8 +849,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 11
+    # NDBC 44008 (2023, 1982-1995, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 12
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1158,6 +1158,23 @@ def test_f110_friction_bounds_are_registered_and_recounted(builder):
     assert row["count"] == len(records) == 6
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7299: the Hobbs (1984) Table 1 lateral mode constants are a register row of their own.
+def test_lateral_buckling_mode_constants_are_registered_and_recounted(builder):
+    path = "data/lateral_buckling/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/lateral_buckling/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline lateral buckling"
+    # Table 1: lateral modes 1 to 4, constants k1 to k5 for each mode.
+    assert {(r["mode"], r["coefficient"]) for r in records} == {
+        (str(m), f"k{k}") for m in range(1, 5) for k in range(1, 6)}
+    assert row["count"] == len(records) == 20
+    assert row["unit"] == "mode constant rows"
 
 
 # #7297: the F109 peak load coefficients (2010 Tables 3-9 and 3-10) are a register row too.
