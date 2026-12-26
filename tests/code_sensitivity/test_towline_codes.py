@@ -83,3 +83,12 @@ def test_report_renders_with_tested_inputs():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "Lloyd" in html
+
+
+def test_near_equal_class_factors_do_not_imply_an_unexplained_difference():
+    # Immediately below 1000 kN, K approaches the ABS factor of 2.
+    res = run(bollard_pull_t=(1000 - 1e-10) / 9.80665)
+    other = row(res, ABS)
+    assert other["ratio_to_chosen"] == pytest.approx(1.0, rel=1e-12)
+    assert not other["differences"]
+    assert not other["cause_not_separable"]

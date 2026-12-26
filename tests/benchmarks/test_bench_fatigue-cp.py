@@ -69,3 +69,25 @@ def test_runner_prints_score(capsys):
     assert RUNNER.main(["-k", "fat-scf-butt-weld-equal-plates"]) == 0
     out = capsys.readouterr().out
     assert "SCORE fatigue-cp: 1/1 PASS" in out
+
+
+def test_m506_source_distinguishes_comparator_from_official_tables():
+    case = next(c for c in CASES if c["id"] == "corr-norsok-m506-20c-1bar-ph4-6")
+    source = case["source"]
+    assert source["kind"] == "hand"
+    assert "NeqSim" in source["ref"]
+    assert "6fb6544a1c22f6aaee252643efb4638d5654653a" in source["ref"]
+    assert "not established" in source["verification"]
+    assert "high-temperature" in source["verification"]
+    assert "shared pH endpoints" in source["verification"]
+
+
+def test_m506_open_question_records_the_independent_check():
+    case = next(c for c in CASES if c["id"] == "corr-norsok-m506-20c-1bar-ph4-6")
+    pack = BENCH_DIR.parents[1] / "src/digitalmodel/cathodic_protection/docs/agent-pack.md"
+    rows = pack.read_text(encoding="utf-8").splitlines()
+    (gap,) = [row for row in rows if row.startswith("| open-6 |")]
+    assert f"{case['expected']['value']} mm/y" in gap
+    assert "NeqSim" in gap
+    assert "official Rev. 2 tables" in gap
+    assert "not established" in gap
