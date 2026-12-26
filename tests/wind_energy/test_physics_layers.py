@@ -252,12 +252,17 @@ def test_morison_base_shear_is_the_peak_over_the_cycle():
     ("height_m", float("nan")), ("height_m", None), ("height_m", True), ("height_m", "2"),
     ("height_m", 0.0), ("period_s", -8.0), ("depth_m", float("inf")), ("diameter_m", 0.0),
     ("cd", -1.0), ("cm", float("nan")), ("rho", 0.0), ("n_z", 1), ("n_z", 80.0), ("n_phase", True),
-    ("stretching", "Wheeler"), ("stretching", None), ("height_m", 60.0),  # trough below the seabed
+    ("stretching", "Wheeler"), ("stretching", None), ("height_m", 60.0),  # trough at the seabed
+    ("stretching", np.array(["none"])), ("stretching", np.array("wheeler")),
+    ("n_z", np.timedelta64(4, "ns")), ("n_phase", np.timedelta64(4, "s")),
+    ("n_z", 10**100), ("n_phase", 10**100),
+    ("period_s", 1e100), ("period_s", 1e308), ("period_s", 1e-300), ("depth_m", 1e308),
+    ("diameter_m", 1e308), ("cd", 1e308), ("cm", 1e308), ("rho", 1e308),
 ])
 def test_morison_pile_load_refuses_bad_input(name, value):
     kw = dict(height_m=2.0, period_s=8.0, depth_m=30.0, diameter_m=1.0)
     kw[name] = value
-    with pytest.raises((TypeError, ValueError), match=name):  # refused at the boundary, by name
+    with pytest.raises(ValueError, match=name):  # refused at the boundary, by name
         waves.morison_pile_load(**kw)
 
 

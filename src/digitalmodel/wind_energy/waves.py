@@ -134,7 +134,8 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     above 2 d is refused: the wave trough would reach the seabed and the
     Wheeler map divides by d + eta = 0. Waves above the depth-limited breaking
     height 0.78 d are computed but flagged with ``exceeds_breaking_limit``;
-    linear theory does not describe them.
+    linear theory does not describe them. A grid too large to index, an
+    unresolved dispersion relation or numeric overflow raises ``ValueError``.
     """
     height_m = _number("height_m", height_m, _v.positive)
     period_s = _number("period_s", period_s, _v.positive)
@@ -145,13 +146,26 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     rho = _number("rho", rho, _v.positive)
     n_z = _count("n_z", n_z)
     n_phase = _count("n_phase", n_phase)
-    if stretching not in ("wheeler", "none"):
+    if not isinstance(stretching, str) or stretching not in ("wheeler", "none"):
         raise ValueError(f"stretching must be 'wheeler' or 'none', got {stretching!r}")
     if height_m >= 2.0 * depth_m:
         raise ValueError(f"height_m must be below 2 * depth_m = {2.0 * depth_m}, got {height_m}")
     breaking_height = BREAKING_RATIO * depth_m
-    k = wave_number(period_s, depth_m)
-    area = np.pi * diameter_m**2 / 4.0
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            k = wave_number(period_s, depth_m)
+            # The shared Newton solver floors k. Check that it solved this wave.
+            if not np.isclose(G * k * np.tanh(k * depth_m), (2 * np.pi / period_s)**2,
+                              rtol=1e-8, atol=0.0):
+                raise ValueError("period_s and depth_m give unresolved wave dispersion")
+            wavelength = 2 * np.pi / k
+            ursell = height_m * wavelength**2 / depth_m**3
+    except (ArithmeticError, ValueError) as exc:
+        raise ValueError("Cannot resolve a wave for period_s and depth_m") from exc
+    try:
+        area = np.pi * diameter_m**2 / 4.0
+    except OverflowError as exc:
+        raise ValueError("diameter_m is too large for the pile area") from exc
     ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
     # one row per phase; the Wheeler map z = -d + (z' + d) (d + eta) / d is linear,
     # so the integral over z is the integral over z' in [-d, 0] times (d + eta) / d.
@@ -159,14 +173,19 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     jac = (depth_m + eta) / depth_m
     zk, w = _depth_nodes(k, depth_m, n_z)
     z = -depth_m + (zk + depth_m) * jac[:, None]
-    u, a = kinematics(height_m, period_s, depth_m, zk[None, :], -ph[:, None])
-    f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
-    shear = (f * w).sum(axis=1) * jac
-    moment = (f * (z + depth_m) * w).sum(axis=1) * jac
+    # Finite inputs can overflow even before NumPy sees the scalar products.
+    # Check the peaks explicitly, including infinities propagated without a warning.
+    with np.errstate(over="ignore", invalid="ignore"):
+        u, a = kinematics(height_m, period_s, depth_m, zk[None, :], -ph[:, None])
+        f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
+        shear = (f * w).sum(axis=1) * jac
+        moment = (f * (z + depth_m) * w).sum(axis=1) * jac
+        inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
+    if not (np.isfinite(shear).all() and np.isfinite(moment).all()
+            and np.isfinite(inertia_only) and np.isfinite(ursell)):
+        raise ValueError("Nonfinite wave load for height_m, period_s, depth_m, diameter_m, rho, cd or cm")
     i = int(np.argmax(np.abs(moment)))
     j = int(np.argmax(np.abs(shear)))
-    inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
-    wavelength = 2 * np.pi / k
     return {
         "base_shear_kn": float(abs(shear[j]) / 1000.0),
         "shear_phase_deg": float(np.degrees(ph[j])),
@@ -176,7 +195,7 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         "wave_height_m": height_m,
         "period_s": period_s,
         "wavelength_m": float(wavelength),
-        "ursell_number": float(height_m * wavelength**2 / depth_m**3),
+        "ursell_number": float(ursell),
         "stretching": stretching,
         "breaking_height_m": float(breaking_height),
         "exceeds_breaking_limit": bool(height_m > breaking_height),
@@ -215,6 +234,12 @@ def _number(name: str, value, check) -> float:
 
 def _count(name: str, value) -> int:
     """Whole number of at least 2 (a Python or NumPy integer, not a boolean)."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or value < 2:
+    if (isinstance(value, (bool, np.bool_, np.timedelta64))
+            or not isinstance(value, (int, np.integer)) or value < 2):
         raise ValueError(f"{name} must be an integer of at least 2, got {value!r}")
-    return int(value)
+    count = int(value)
+    # leggauss builds a square matrix. Phase samples use at least one float each.
+    size = count**2 if name == "n_z" else count
+    if size > np.iinfo(np.intp).max // np.dtype(float).itemsize:
+        raise ValueError(f"{name} is too large to index")
+    return count

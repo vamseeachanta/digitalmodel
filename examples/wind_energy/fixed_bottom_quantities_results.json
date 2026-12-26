@@ -297,7 +297,7 @@
      "thrust_kn": 3452.2319057129675,
      "moment_wind_knm": 635210.670651186,
      "wave": {
-      "base_shear_kn": 9684.345702130471,
+      "base_shear_kn": 9684.265077068683,
       "shear_phase_deg": 315.0,
       "mudline_moment_knm": 213890.85363871924,
       "phase_deg": 325.0,
@@ -315,7 +315,7 @@
      "thrust_kn": 7663.023354315888,
      "moment_wind_knm": 1409996.2971941235,
      "wave": {
-      "base_shear_kn": 8354.457067106785,
+      "base_shear_kn": 8354.378962294042,
       "shear_phase_deg": 305.0,
       "mudline_moment_knm": 175781.0969749757,
       "phase_deg": 315.0,
