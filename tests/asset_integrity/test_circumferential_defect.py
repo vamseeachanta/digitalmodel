@@ -2,6 +2,7 @@
 # ABOUTME: Part 5 longitudinal RSF + circumferential net-section golden values; DNV combined loading H1.
 import math
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -238,7 +239,7 @@ def test_circumferential_validation():
 
 
 # ===========================================================================
-# 3) DNV-RP-F101 Sec. 3.7.4 combined loading (Part A, H1)
+# 3) DNV-RP-F101 (October 2010) Sec. 4.3 combined loading (Part A, H1)
 # ===========================================================================
 MPA_TO_PSI = 145.0377377  # NIST SP 811 Appendix B.8
 MM = 1.0 / 25.4
@@ -819,3 +820,59 @@ def test_tensile_numpy_integer_stress_is_not_a_pass():
 def test_numpy_time_values_are_refused_for_sigma_L(bad):
     with pytest.raises(TypeError, match="sigma_L_psi"):
         dnv_f101_combined_loading(**{**EX3, "sigma_L_psi": bad})
+
+
+@pytest.mark.parametrize("name", ["sigma_L_psi", "d", "L", "c", "std_rel_depth", "epsilon_d"])
+def test_combined_rejects_underflow_to_zero(name):
+    # A positive stress must never become a zero-stress pass. A negative
+    # depth, length or sizing input must never become a valid zero.
+    tiny = Decimal("1e-1000")
+    value = tiny if name == "sigma_L_psi" else -tiny
+    inputs = dict(EX3, d=0, c=0) if name == "L" else EX3
+    with pytest.raises(ValueError, match=name):
+        dnv_f101_combined_loading(**{**inputs, name: value}, maop_psi=100.0)
+
+
+@pytest.mark.parametrize("geometry", [
+    dict(D=1e306, t=1e305, L=1e305, c=1e304),  # infinite intact pressure
+    dict(D=1e160, t=1e159, d=5e158, L=1e160),  # D*t overflows, Q collapses to 1
+    dict(D=1e-160, t=1e-166, d=0, c=0),  # D*t rounds to zero
+    dict(L=1e308),  # squared length ratio overflows
+    dict(smts_psi=5e-324, xi=0.1),  # zero compression divisor
+    dict(D=10, t=1, d=0.8, L=32, c=10 * math.pi, gamma_d=1, epsilon_d=0, xi=5e-324),
+])
+def test_combined_rejects_unrepresentable_intermediates(geometry):
+    with pytest.raises(ValueError):
+        dnv_f101_combined_loading(**{**EX3, **geometry}, maop_psi=100.0)
+
+
+def test_combined_exact_h1_denominator_limit_cannot_pass():
+    # Sec. 4.3 synthetic boundary. Q = 2, R = 2/3, A_r = 1.
+    # 1 - 0.60 / (2 * 0.20) * (2/3) = 0, rounded to +2.22e-16.
+    r = dnv_f101_combined_loading(
+        31, 3, 1.5, 30, 0, 70000, -1, xi=0.20, std_rel_depth=0,
+        gamma_m=0.60, gamma_d=1, epsilon_d=0, maop_psi=100,
+    )
+    assert r.allowable_pressure_psi == 0
+    assert r.acceptable is False
+    assert DNV_F101_H1_DENOMINATOR_FLAG in r.applicability.flags
+
+
+def test_combined_exact_compression_limit_cannot_pass():
+    # A_r = 1, xi * f_u = 0.81 * 70000 = 56700 psi exactly in decimal.
+    r = dnv_f101_combined_loading(
+        31, 3, 1.5, 30, 0, 70000, -56700, xi=0.81, std_rel_depth=0,
+        gamma_m=0.74, gamma_d=1, epsilon_d=0, maop_psi=1e-14,
+    )
+    assert r.allowable_pressure_psi == 0
+    assert r.acceptable is False
+    assert DNV_F101_COMPRESSION_LIMIT_FLAG in r.applicability.flags
+
+
+def test_tensile_scope_flag_survives_zero_pressure_capacity():
+    r = dnv_f101_combined_loading(
+        **GAMMA_D_ONE, epsilon_d=2.0, c=0.1, sigma_L_psi=1.0, xi=0.85)
+    assert r.governing == "factored_depth_limit"
+    assert r.acceptable is False
+    assert DNV_F101_FACTORED_DEPTH_FLAG in r.applicability.flags
+    assert DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG in r.applicability.flags

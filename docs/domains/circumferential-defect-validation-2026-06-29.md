@@ -134,7 +134,7 @@ p_corr,comp = p_corr * H1
 usage factor for longitudinal stress, is a required input (2010 Table 3-10:
 0.90 / 0.85 / 0.80 for safety class low / normal / high). `dnv_f101_combined_loading(...)` reports the governing
 allowable as `min(p_corr, p_corr,comp)`, because `H1` exceeds 1 at small
-compression. Zero `sigma_L` (0 or -0.0) is the Sec. 4.2 pressure-only case,
+compression. Below the depth limit, zero `sigma_L` (0 or -0.0) is the Sec. 4.2 pressure-only case,
 `H1 = 1`. Tensile `sigma_L` is outside the October 2010 RP: Sec. 1.7 (p.6)
 excludes internal pressure combined with tensile longitudinal or bending
 loads, Sec. 8.3 (p.25) refers to other documents for it, and on the tensile
@@ -160,7 +160,11 @@ raised, and None otherwise (2015 tables not checked against a held copy).
 The code reference keeps the factor basis of `dnv_f101_psf` and adds
 "H1 per DNV-RP-F101 (October 2010) Sec. 4.3".
 
-Each limit is checked before any division and has its own outcome:
+The H1 denominator and compression checks compare the terms before
+subtraction with the shared relative tolerance of 1e-9. An exact limit can
+otherwise round to a positive capacity. A tensile stress still raises its
+scope flag when the depth limit also applies. Nonzero inputs that convert
+to zero and geometry outside the numeric range raise `ValueError`.
 
 | Condition | Outcome | Flag |
 |---|---|---|

@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import math
 import numbers
+import sys
 
 from dataclasses import dataclass, field
 from typing import Optional
@@ -427,6 +428,14 @@ class DNVF101CombinedLoadingResult:
     code_reference: str = DNV_RP_F101.label
 
 
+def _combined_scalar(name: str, value: float, *, signed: bool = False) -> float:
+    """Keep a nonzero input from becoming a valid zero during float conversion."""
+    number = finite(name, value) if signed else non_negative(name, value)
+    if number == 0.0 and value != 0:
+        raise ValueError(f"{name} is too small to represent as a nonzero float.")
+    return number
+
+
 def dnv_f101_combined_loading(
     D: float,
     t: float,
@@ -483,14 +492,16 @@ def dnv_f101_combined_loading(
     checked by ``dnv_f101_psf``).  A boolean, None, text, complex, date,
     timedelta or masked value raises TypeError; NaN or inf raises ValueError.
 
-    Checks are made before any division, each with its own outcome:
+    Nonzero inputs that underflow to zero and unrepresentable geometry
+    raise ValueError. H1 limit comparisons use the shared relative tolerance
+    before subtraction. The tensile flag also applies at zero capacity.
 
     - ``A_r <= 0`` (no remaining section) is invalid geometry: ValueError.
     - ``gamma_d (d/t)* >= 1``: no Part A capacity; allowable 0, governing
       ``factored_depth_limit``, flag ``DNV_F101_FACTORED_DEPTH_GE_1`` (from
       ``dnv_f101_psf``).
-    - Zero ``sigma_L``: ``H1 = 1`` (Sec. 4.2 pressure only).
-    - Tensile ``sigma_L``: ``H1 = 1``, flag
+    - Below the depth limit, zero ``sigma_L``: ``H1 = 1`` (Sec. 4.2 pressure only).
+    - Below the depth limit, tensile ``sigma_L``: ``H1 = 1``, flag
       ``DNV_F101_TENSILE_LONGITUDINAL_OUT_OF_SCOPE``; ``acceptable`` is None at
       or above the MAOP and False below it.
     - H1 denominator ``<= 0``: H1 is not defined; allowable 0, governing
@@ -518,16 +529,24 @@ def dnv_f101_combined_loading(
     Units: inches and psi.  ``smts_psi`` is f_u as used by ``dnv_f101_psf``.
     """
     D, t, smts_psi = positive("D", D), positive("t", t), positive("smts_psi", smts_psi)
-    d, L, c = non_negative("d", d), non_negative("L", L), non_negative("c", c)
-    std_rel_depth = non_negative("std_rel_depth", std_rel_depth)
-    sigma_L_psi = finite("sigma_L_psi", sigma_L_psi)
+    d = _combined_scalar("d", d)
+    L = _combined_scalar("L", L)
+    c = _combined_scalar("c", c)
+    std_rel_depth = _combined_scalar("std_rel_depth", std_rel_depth)
+    sigma_L_psi = _combined_scalar("sigma_L_psi", sigma_L_psi, signed=True)
     xi = in_range("xi", xi, 0.0, 1.0, low_inclusive=False)
     if maop_psi is not None:
         maop_psi = positive("maop_psi", maop_psi)
     gamma_m, gamma_d, epsilon_d = (
-        None if value is None else finite(name, value)
+        None if value is None else _combined_scalar(name, value)
         for name, value in (("gamma_m", gamma_m), ("gamma_d", gamma_d), ("epsilon_d", epsilon_d))
     )
+    # The PSF length correction squares L / sqrt(D*t). Overflow of D*t
+    # silently makes Q = 1, removing the pressure penalty for metal loss.
+    if not sys.float_info.min <= D * t < math.inf or not math.isfinite(math.pi * D):
+        raise ValueError("D and t exceed the numeric range for defect geometry.")
+    if L / math.sqrt(D * t) > math.sqrt(sys.float_info.max):
+        raise ValueError("L exceeds the numeric range for the length correction.")
     if c > math.pi * D:
         raise ValueError(f"c={c!r} exceeds the pipe circumference pi*D.")
 
@@ -558,7 +577,7 @@ def dnv_f101_combined_loading(
             f"A_r = 1 - (d/t) theta = {A_r!r}: no remaining cross-section "
             "(invalid geometry for Sec. 4.3)."
         )
-    p_corr = psf.allowable_pressure_psi
+    p_corr = finite("p_corr_psi", psf.allowable_pressure_psi)
 
     applicability = merge(
         psf.applicability,
@@ -567,6 +586,13 @@ def dnv_f101_combined_loading(
             f"circumferential width c = {c:.6g} in exceeds axial length "
             f"L = {L:.6g} in: outside the longitudinal-defect case",
         ) if c > L else None,
+        flagged(
+            DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG,
+            f"tensile longitudinal stress sigma_L = {sigma_L_psi:.6g} psi: pressure "
+            "combined with tensile longitudinal load is outside DNV-RP-F101 "
+            "(October 2010) Sec. 1.7 (Sec. 8.3 refers to other documents); "
+            "pressure-only allowable reported, no pass",
+        ) if sigma_L_psi > 0.0 else None,
     )
     numerator = denominator = None
     governing = None
@@ -586,16 +612,6 @@ def dnv_f101_combined_loading(
             "tensile longitudinal stress: outside DNV-RP-F101 (October 2010) "
             "Sec. 1.7 scope; pressure-only value reported"
         )
-        applicability = merge(
-            applicability,
-            flagged(
-                DNV_F101_TENSILE_OUT_OF_SCOPE_FLAG,
-                f"tensile longitudinal stress sigma_L = {sigma_L_psi:.6g} psi: pressure "
-                "combined with tensile longitudinal load is outside DNV-RP-F101 "
-                "(October 2010) Sec. 1.7 (Sec. 8.3 refers to other documents); "
-                "pressure-only allowable reported, no pass",
-            ),
-        )
     elif sigma_L_psi == 0.0:
         H1 = 1.0
         h1_basis = "zero longitudinal stress: Sec. 4.2 pressure-only case"
@@ -603,21 +619,27 @@ def dnv_f101_combined_loading(
         # Q >= 1 > factored_depth (below the limit tolerance), so this
         # ratio's denominator is positive.
         ratio = (1.0 - factored_depth) / (1.0 - factored_depth / Q)
-        numerator = 1.0 + sigma_L_psi / (xi * f_u * A_r)
-        denominator = 1.0 - g_m / (2.0 * xi * A_r) * ratio
-        if denominator <= 0.0:
+        compression_limit = positive("xi * smts_psi * A_r", xi * f_u * A_r)
+        numerator = 1.0 + sigma_L_psi / compression_limit
+        divisor = positive("2 * xi * A_r", 2.0 * xi * A_r)
+        reduction = g_m / divisor * ratio
+        denominator = 1.0 - reduction
+        # Compare before subtraction. At either limit roundoff can leave
+        # a tiny positive residual and a spurious pass.
+        if within_limit(1.0, reduction):
             H1 = 0.0
             governing = "h1_denominator"
-            h1_basis = "H1 denominator <= 0: H1 not defined for this xi and defect"
+            h1_basis = "H1 denominator at or below zero within tolerance"
             applicability = merge(
                 applicability,
                 flagged(
                     DNV_F101_H1_DENOMINATOR_FLAG,
-                    f"H1 denominator 1 - gamma_m/(2 xi A_r) R = {denominator:.6g} <= 0 "
+                    f"H1 denominator 1 - gamma_m/(2 xi A_r) R = {denominator:.6g} "
+                    "at or below zero within tolerance "
                     "(DNV-RP-F101 (October 2010) Sec. 4.3); allowable pressure set to zero",
                 ),
             )
-        elif numerator <= 0.0:
+        elif within_limit(compression_limit, -sigma_L_psi):
             H1 = 0.0
             governing = "compression_limit"
             h1_basis = (
