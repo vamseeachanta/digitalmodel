@@ -46,7 +46,7 @@ BAD = [
     "100",
     "abc",
     bytearray(b"100"),
-    memoryview(b"100"),
+    pytest.param(memoryview(b"100"), id="memoryview"),
     [bytearray(b"100")],
     [[np.ma.array([100], mask=[True])]],
     Decimal("-1e-400"),
