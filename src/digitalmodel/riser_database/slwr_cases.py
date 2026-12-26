@@ -23,9 +23,10 @@ Limits:
   The Reynolds dependence above that range is dropped.
 - The flex-joint rotation stiffness table (restoring moment against
   deflection angle, the example's End A connection) is carried in the row and
-  the neutral spec (``geometry.end_a_bending_stiffness``). The modular
-  generator schema takes one linear end stiffness only, so the bridge still
-  writes End A pinned.
+  the neutral spec (``geometry.end_a_bending_stiffness``). The bridge writes
+  it as a riser ``end_stiffness_tables`` entry (kN.m) named at End A, which
+  the modular generator emits as OrcaFlex variable data, as in the example. The example's End B ``Infinity`` x-bending entry is not carried: End B is
+  written pinned.
 - Touchdown soil is linear elastic stiffness only; soil type is not
   established. Waves other than the example's own are parametric inputs,
   not site data.
@@ -42,6 +43,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -412,19 +414,19 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                                       "contents": condition["name"]},
                         "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
                                     "source_dir": row["source_dir"],
-                                    "gaps": [*row["gaps"], _BRIDGE_GAP]},
+                                    "gaps": list(row["gaps"])},
                     })
     return cases
 
 
-_BRIDGE_GAP = ("the modular-generator bridge pins End A: its schema takes one linear "
-               "end stiffness, not the moment-angle table")
+FLEX_JOINT_TABLE_NAME = "Flexjoint Stiffness"  # A05 02_var_data.yml table name
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
     geometry, materials, env = case["geometry"], case["materials"], case["environment"]
     hang_off, soil = geometry["hang_off"], case["soil"]
+    end_a_table = geometry["end_a_bending_stiffness"]
     line_types = []
     for name, props in materials["line_types"].items():
         line_types.append({
@@ -466,12 +468,19 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                        "position": list(hang_off["host_position_m"]),
                        "orientation": [0, 0, hang_off["host_heading_deg"]]},
             "line_types": line_types,
+            "end_stiffness_tables": [{
+                "name": FLEX_JOINT_TABLE_NAME,
+                "angle": [_v.non_negative("end A angle_deg", a) for a in end_a_table["angle_deg"]],
+                "moment": [_v.non_negative("end A moment_n_m", m) / 1000.0
+                           for m in end_a_table["moment_n_m"]],
+            }],
             "lines": [{
                 "name": "SLWR",
                 "configuration": "lazy_wave",
                 "end_a": {"type": "vessel", "name": "Host",
                           "position": list(hang_off["position_on_host_m"]),
-                          "declination": hang_off["declination_deg"], "azimuth": 0},
+                          "declination": hang_off["declination_deg"], "azimuth": 0,
+                          "bending_stiffness_table": FLEX_JOINT_TABLE_NAME},
                 "end_b": {"type": "anchor", "position": list(geometry["touchdown_anchor_m"]),
                           "declination": 90, "azimuth": 0},
                 "sections": sections,

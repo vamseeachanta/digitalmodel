@@ -9,6 +9,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
+from digitalmodel.common import validate as _v
+
 from .riser_tensioner import RiserTensioner, validate_tensioners  # noqa: F401
 
 
@@ -237,12 +239,27 @@ class EndStiffnessTable(BaseModel):
     Attributes:
         name: Variable-data source name.
         angle: Deflection angles (deg), strictly increasing from 0.
-        moment: Restoring moments (kN.m), one per angle, 0 at angle 0.
+        moment: Restoring moments (kN.m), one per angle, 0 at angle 0, none negative.
+
+    Both lists take finite, nonnegative real numbers; booleans, text, None,
+    masked, complex and time values are refused.
     """
 
     name: str = Field(..., min_length=1, description="Variable-data source name")
     angle: list[float] = Field(..., min_length=2, description="Deflection angle (deg)")
     moment: list[float] = Field(..., min_length=2, description="Restoring moment (kN.m)")
+
+    @field_validator("angle", "moment", mode="before")
+    @classmethod
+    def validate_numbers(cls, values, info) -> list[float]:
+        """Every entry is a finite, nonnegative real number."""
+        if not isinstance(values, (list, tuple)):
+            raise ValueError(f"end stiffness table {info.field_name} must be a list")
+        try:
+            return [_v.non_negative(f"end stiffness table {info.field_name}[{i}]", v)
+                    for i, v in enumerate(values)]
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_table(self) -> "EndStiffnessTable":
