@@ -49,7 +49,8 @@ def test_existing_strength_gate_retains_unreduced_capacity():
         'FlawParameter': [0.0, 4.0], 'Mt': {'Cylindrical': [1.0, 3.0]},
     }}}
     data = {'RSFa': 0.85, 'LongitudinalFlawLengthParameter': 2.0,
-            'Rt': 0.8, 'MAWP': 12.0, 'AARatio': 0.2}
+            'Rt': 0.8, 'MAWP': 12.0, 'AARatio': 0.85}
+    # AARatio is a mean-wall ratio, so it cannot be below Rt (#3279 A71).
     result = calculator.LMLMAWPrEvaluation(data, config, Level=2)
     assert result['RSF'] == 1.0
     assert result['MAWPr'] == 12.0

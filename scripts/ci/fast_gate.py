@@ -92,6 +92,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
 from digitalmodel.workflow_registry import REGISTRY as ATLAS_REGISTRY, load_registry  # noqa: E402
+import aggregate_verdict  # noqa: E402
 import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
@@ -299,6 +300,8 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
 
     ``pr`` is the pull request gate: whole-domain fallbacks are deferred to the
     nightly full run, and a new test file selects itself."""
+    if pr:
+        aggregate_verdict.validate_paths(changed)
     shards = {name: set(entry["tests"]) for name, entry in owners["shards"].items()}
     universe = set().union(*shards.values()) if shards else set()
     sources = owners.get("sources", {})
@@ -309,7 +312,7 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
     def domain_fallback(path: str, why: str) -> None:
         names = [domain.name for domain in detector.touched_domains([path], domains)]
         if not names:
-            reasons[path] = "no domain owns this path"
+            reasons[path] = UNROUTED
             return
         if pr:
             reasons[path] = f"{why}: smoke set only; the nightly full run covers it"
@@ -517,8 +520,13 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
 
 # Modules whose tests read blobs or commits older than the two-commit PR checkout.
 # check_reviewed_revision (scripts/reports/module_report_kit.py) reads the commit a
-# module report names as its reviewed revision (#5933).
-HISTORY_READERS = ("legacy_evidence", "historical_provenance", "check_reviewed_revision")
+# module report names as its reviewed revision (#5933). inventory_at_commit
+# (tests/solvers/orcaflex/test_duplicate_sets_doc_7600.py) scans the commit
+# DUPLICATE_SETS.md names (#7637).
+HISTORY_READERS = (
+    "legacy_evidence", "historical_provenance", "check_reviewed_revision",
+    "inventory_at_commit",
+)
 
 
 def code_names(source: str) -> set[str] | None:
@@ -632,6 +640,19 @@ def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
             if any(path.startswith(prefixes) for path in changed + pages)}
 
 
+UNROUTED = "no domain owns this path"
+
+
+def unrouted(reasons: dict[str, str]) -> list[str]:
+    """Test-relevant changed paths that select no test (issue #3346).
+
+    A path keeps the bare reason ``UNROUTED`` only when nothing else (a test
+    that names it, a recorded run, a pinned record) selected tests for it.
+    The required "Domain test aggregate" check fails on any such path."""
+    return sorted(path for path, reason in reasons.items()
+                  if reason == UNROUTED and aggregate_verdict.test_relevant([path]))
+
+
 def command_select(args: argparse.Namespace) -> int:
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
@@ -650,15 +671,19 @@ def command_select(args: argparse.Namespace) -> int:
                 always += ATLAS_TESTS
                 result["reasons"][path] = f"{result['reasons'][path]}; atlas basis: {len(ATLAS_TESTS)} atlas tests"
         named = named_tests(changed)
-        for path, tests in named.items():
-            result["selected"] = sorted(set(result["selected"]) | set(tests))
-            reason = f"named by {len(tests)} test files"
-            result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
-                                       if path in result["reasons"] else reason)
+        result["selected"] = sorted(set(result["selected"]).union(*named.values()))
         runs = recorded_runs(changed)
         publications = publication_tests(changed, runs["pages"])
         always.extend(sorted(publications))
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
+        # A reader deferred to nightly cannot cover a path on this pull request.
+        selected = set(result["selected"])
+        for path, tests in named.items():
+            readers = selected.intersection(tests)
+            if readers:
+                reason = f"named by {len(readers)} test files"
+                result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
+                                           if path in result["reasons"] else reason)
         pinned = pinned_nodes(changed)
         nodes = [node for node in [*runs["nodes"], *pinned["nodes"]]
                  if node.partition("::")[0] not in result["selected"]]
@@ -667,7 +692,7 @@ def command_select(args: argparse.Namespace) -> int:
                                        if path in result["reasons"] else reason)
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
-                  "generated_pages": runs["pages"]}
+                  "generated_pages": runs["pages"], "unrouted": unrouted(result["reasons"])}
         # Supplemental PR timings affect scheduling only. Keep the nightly data
         # as the sole input to the slow-file cutoffs above.
         priority = DURATIONS.with_name("pr_durations.json")
@@ -716,6 +741,9 @@ def command_select(args: argparse.Namespace) -> int:
         print(f"{len(result['deferred_slow'])} slow unchanged test files left to the nightly run")
     if not current:
         print("tests/OWNERS.toml is stale; selected from a fresh generation")
+    for path in result.get("unrouted", []):
+        print(f"::error::{path} is test-relevant but selects no test; the Domain test "
+              f"aggregate fails until tests/DOMAINS.md or DOMAIN_PATHS routes it")
     return 0
 
 

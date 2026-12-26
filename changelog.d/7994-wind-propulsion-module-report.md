@@ -1,0 +1,1 @@
+- Wind-assisted propulsion module report revision A (`docs/reports/modules/wind_propulsion/`, `aero` and `sources`); `sail_forces`, `force_from_coefficient`, `heel_angle_deg` and `Rig` now refuse NaN and infinite inputs (#7994).

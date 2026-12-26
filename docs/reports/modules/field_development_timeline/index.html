@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: schedule-benchmark timeline</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: schedule-benchmark timeline</h1>
+<p>Phase durations between concept, FEED, FID and first oil, with P10, P50 and P90 across projects and by concept type, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For six synthetic project timelines, the FID to first-oil duration has 5 observations with a mean of 3.00 years and P10, P50 and P90 of 2.00, 3.00 and 4.00 years [H, S]. The concept to FEED duration has a P10 of -0.50 years: the module's exclusive percentile rule extrapolates past the smallest of four observations. That value is a convention of the statistic, not a negative duration (F2). Every value agrees with the hand calculation in section 5 to a relative 1e-12 [T].</p>
+<p>The review found no correctness defect in <code>timeline.py</code>, and no code is changed. Four open findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-26</td><td>Initial module report for field_development/timeline.py: public API review, six synthetic project timelines worked by hand for the four phase pairs, overall and by concept type, with the exclusive percentile rule written out. No correctness defect was found, so no code is changed; four open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>src/digitalmodel/field_development/timeline.py</code>, one of the follow-up groups listed by the production-profile report in <a href="../field_development/index.html">docs/reports/modules/field_development</a>. The module reads the four year fields of <code>SubseaProject</code> from <code>benchmarks.py</code>. The rest of <code>benchmarks.py</code> (concept prediction, layout and tieback statistics) is not covered here [S].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All six records are synthetic and chosen for clean hand arithmetic [H]. They describe no real project. P5 has no FEED year. P6 has a FEED year before its concept year and no concept type, so it tests the reversed-pair exclusion and the concept-type filter [H].</p>
+<table><thead><tr><th>Record</th><th>Concept type</th><th>Concept</th><th>FEED</th><th>FID</th><th>First oil</th></tr></thead><tbody><tr><td>P1</td><td>FPSO</td><td>2010</td><td>2012</td><td>2013</td><td>2017</td></tr><tr><td>P2</td><td>FPSO</td><td>2011</td><td>2012</td><td>2014</td><td>2018</td></tr><tr><td>P3</td><td>TLP</td><td>2008</td><td>2010</td><td>2011</td><td>2014</td></tr><tr><td>P4</td><td>Subsea Tieback</td><td>2015</td><td>2015</td><td>2016</td><td>2018</td></tr><tr><td>P5</td><td>Subsea Tieback</td><td>2014</td><td>None</td><td>2015</td><td>2017</td></tr><tr><td>P6</td><td>None</td><td>2012</td><td>2011</td><td>2013</td><td>None</td></tr></tbody></table>
+<p class="caption">Table 2. Synthetic project years (calendar year), with sources [H].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>A phase duration is the difference of two whole calendar years. It is kept when both years are present and the later year is not earlier than the first, so a same-year transition counts as 0 years and a reversed pair is dropped [S]. For each phase the module returns the count, the mean and the P10, P50 and P90 from <code>statistics.quantiles(values, n=10)</code> with the default exclusive method [S, R1]. The value at probability p sits at position (n + 1) p of the sorted sample. The bracketing pair is clamped to the first or last pair, so the straight line through that pair extrapolates beyond the observed ends for small samples [R1]. An empty phase gives count 0 and None; a single value is returned for every percentile [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>SchedulePercentiles</code></td><td>-</td><td>P10, P50 and P90 [y], or None for an empty phase. [S]</td></tr><tr><td><code>DurationStats</code></td><td>-</td><td>SchedulePercentiles plus the integer count and the mean [y]. [S]</td></tr><tr><td><code>timeline_duration_stats</code></td><td>SubseaProject list with optional concept, FEED, FID and first-oil years [calendar year].</td><td>DurationStats for each of the four phase pairs [y]. [S]</td></tr><tr><td><code>duration_stats_by_concept_type</code></td><td>As timeline_duration_stats; projects without a concept type are left out.</td><td>DurationStats per phase pair for each concept type, types sorted. [S]</td></tr><tr><td><code>schedule_distributions</code></td><td>As timeline_duration_stats.</td><td>Percentile columns only, per phase pair [y]. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of timeline.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Concept to FEED: P1 to P4 give 2, 1, 2 and 0 years. P5 has no FEED year and P6 is reversed (2011 before 2012), so n = 4 and the sorted sample is (0, 1, 2, 2). The positions for P10, P50 and P90 are 0.5, 2.5 and 4.5. P10 = 0 + (0.5 − 1) × (1 − 0) = −0.5; P50 = 1 + 0.5 × (2 − 1) = 1.5; P90 = 2 + 1.5 × (2 − 2) = 2.0; mean = 5 / 4 = 1.25 years [H].</p>
+<p>FID to first oil: P1 to P5 give 4, 4, 3, 2 and 2 years; P6 has no first-oil year. The sorted sample (2, 2, 3, 4, 4) has positions 0.6, 3 and 5.4, so P10 = 2.0, P50 = 3.0 and P90 = 4.0; mean = 15 / 5 = 3.0 years [H].</p>
+<p>By concept type, P6 is left out because it has no type. The single TLP record gives 6 years from concept to first oil for every percentile [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_timeline_module_report.py</code> writes the duration filter and the exclusive percentile rule out independently of <code>statistics</code>. It checks every phase overall, by concept type and in the distributions against the API replay and against the committed <a href="results.json">results.json</a>, with the two worked phases also as written-out numbers. A perturbed value must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. The comparator is a hand calculation of the same statistic. No published schedule benchmark is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Phase</th><th>Count</th><th>Mean [y]</th><th>P10 [y]</th><th>P50 [y]</th><th>P90 [y]</th></tr></thead><tbody><tr><td>Concept to FEED</td><td>4</td><td>1.25</td><td>-0.50</td><td>1.50</td><td>2.00</td></tr><tr><td>FEED to FID</td><td>5</td><td>1.40</td><td>1.00</td><td>1.00</td><td>2.00</td></tr><tr><td>FID to first oil</td><td>5</td><td>3.00</td><td>2.00</td><td>3.00</td><td>4.00</td></tr><tr><td>Concept to first oil</td><td>5</td><td>5.20</td><td>3.00</td><td>6.00</td><td>7.00</td></tr></tbody></table>
+<p class="caption">Table 4. All six records, from timeline_duration_stats.</p>
+<p><code>schedule_distributions</code> returns the same P10, P50 and P90 as Table 4 [S, T].</p>
+<h3>FPSO</h3><table><thead><tr><th>Phase</th><th>Count</th><th>Mean [y]</th><th>P10 [y]</th><th>P50 [y]</th><th>P90 [y]</th></tr></thead><tbody><tr><td>Concept to FEED</td><td>2</td><td>1.50</td><td>0.30</td><td>1.50</td><td>2.70</td></tr><tr><td>FEED to FID</td><td>2</td><td>1.50</td><td>0.30</td><td>1.50</td><td>2.70</td></tr><tr><td>FID to first oil</td><td>2</td><td>4.00</td><td>4.00</td><td>4.00</td><td>4.00</td></tr><tr><td>Concept to first oil</td><td>2</td><td>7.00</td><td>7.00</td><td>7.00</td><td>7.00</td></tr></tbody></table><p class="caption">Table 5. FPSO projects only, from the public API.</p><h3>Subsea Tieback</h3><table><thead><tr><th>Phase</th><th>Count</th><th>Mean [y]</th><th>P10 [y]</th><th>P50 [y]</th><th>P90 [y]</th></tr></thead><tbody><tr><td>Concept to FEED</td><td>1</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td></tr><tr><td>FEED to FID</td><td>1</td><td>1.00</td><td>1.00</td><td>1.00</td><td>1.00</td></tr><tr><td>FID to first oil</td><td>2</td><td>2.00</td><td>2.00</td><td>2.00</td><td>2.00</td></tr><tr><td>Concept to first oil</td><td>2</td><td>3.00</td><td>3.00</td><td>3.00</td><td>3.00</td></tr></tbody></table><p class="caption">Table 6. Subsea Tieback projects only, from the public API.</p><h3>TLP</h3><table><thead><tr><th>Phase</th><th>Count</th><th>Mean [y]</th><th>P10 [y]</th><th>P50 [y]</th><th>P90 [y]</th></tr></thead><tbody><tr><td>Concept to FEED</td><td>1</td><td>2.00</td><td>2.00</td><td>2.00</td><td>2.00</td></tr><tr><td>FEED to FID</td><td>1</td><td>1.00</td><td>1.00</td><td>1.00</td><td>1.00</td></tr><tr><td>FID to first oil</td><td>1</td><td>3.00</td><td>3.00</td><td>3.00</td><td>3.00</td></tr><tr><td>Concept to first oil</td><td>1</td><td>6.00</td><td>6.00</td><td>6.00</td><td>6.00</td></tr></tbody></table><p class="caption">Table 7. TLP projects only, from the public API.</p>
+<p>Displayed values are rounded to two decimals; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> A reversed year pair is dropped without a record. The count shows how many pairs were used but not how many were rejected, so a data-entry error is not visible to the caller [S].</li>
+<li><b>F2, open.</b> With 2 to 8 observations, P10 and P90 can fall outside the observed range, as the −0.5 year P10 in section 5 shows. The docstring states this. A caller who needs bounded percentiles should use the inclusive method, which the module does not offer [S, R1].</li>
+<li><b>F3, open.</b> Years are whole calendar years, so every duration has a resolution of one year and a same-year transition reads as 0 years [S].</li>
+<li><b>F4, open.</b> Each phase pair is filtered on its own. Concept to first oil can have a different count from the three phases it spans, and its percentiles are not the sum of theirs [S].</li>
+<li>NOT_EVALUATED: schedule benchmarks from real project data, and the SubseaIQ scrape that fills <code>SubseaProject</code>.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 should be settled by returning the number of rejected pairs next to the count, with a test. The other follow-up groups listed in the production-profile report remain, including the rest of <code>benchmarks.py</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/timeline.py: public API review, six synthetic project timelines worked by hand for the four phase pairs, overall and by concept type, with the exclusive percentile rule written out. No correctness defect was found, so no code is changed; four open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[R1] Python Software Foundation, Python 3.12 standard library documentation, <code>statistics.quantiles</code>, method "exclusive", <code>https://docs.python.org/3.12/library/statistics.html#statistics.quantiles</code>.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test file named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/timeline.py</code>; SHA-256: <code>b235f71d72b5a9a0a1b2ed36d7b852a625681c510b716f03605e928972f709fa</code></li><li><code>src/digitalmodel/field_development/benchmarks.py</code>; SHA-256: <code>a88606bfe1083f7136618e3d378234f619b4a3b882891bc945ae0d5bf595ae15</code></li><li><code>scripts/reports/build_field_development_timeline_module_report.py</code>; SHA-256: <code>6fc0ea0fdb7d20248aa2062b454373696ebe96f495b248de3b7d984f925f6bb3</code></li><li><code>tests/reporting/test_field_development_timeline_module_report.py</code>; SHA-256: <code>b3212f3b5b1839aa1eec3fe0b4ef0e86be74248cb212e039cc21de38c5e89c12</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"all": {"concept_to_feed": {"count": 4, "mean": 1.25, "p10": -0.5, "p50": 1.5, "p90": 2.0}, "concept_to_first_oil": {"count": 5, "mean": 5.2, "p10": 3.0, "p50": 6.0, "p90": 7.0}, "feed_to_fid": {"count": 5, "mean": 1.4, "p10": 1.0, "p50": 1.0, "p90": 2.0}, "fid_to_first_oil": {"count": 5, "mean": 3.0, "p10": 2.0, "p50": 3.0, "p90": 4.0}}, "by_concept_type": {"FPSO": {"concept_to_feed": {"count": 2, "mean": 1.5, "p10": 0.3, "p50": 1.5, "p90": 2.7}, "concept_to_first_oil": {"count": 2, "mean": 7.0, "p10": 7.0, "p50": 7.0, "p90": 7.0}, "feed_to_fid": {"count": 2, "mean": 1.5, "p10": 0.3, "p50": 1.5, "p90": 2.7}, "fid_to_first_oil": {"count": 2, "mean": 4.0, "p10": 4.0, "p50": 4.0, "p90": 4.0}}, "Subsea Tieback": {"concept_to_feed": {"count": 1, "mean": 0.0, "p10": 0.0, "p50": 0.0, "p90": 0.0}, "concept_to_first_oil": {"count": 2, "mean": 3.0, "p10": 3.0, "p50": 3.0, "p90": 3.0}, "feed_to_fid": {"count": 1, "mean": 1.0, "p10": 1.0, "p50": 1.0, "p90": 1.0}, "fid_to_first_oil": {"count": 2, "mean": 2.0, "p10": 2.0, "p50": 2.0, "p90": 2.0}}, "TLP": {"concept_to_feed": {"count": 1, "mean": 2.0, "p10": 2.0, "p50": 2.0, "p90": 2.0}, "concept_to_first_oil": {"count": 1, "mean": 6.0, "p10": 6.0, "p50": 6.0, "p90": 6.0}, "feed_to_fid": {"count": 1, "mean": 1.0, "p10": 1.0, "p50": 1.0, "p90": 1.0}, "fid_to_first_oil": {"count": 1, "mean": 3.0, "p10": 3.0, "p50": 3.0, "p90": 3.0}}}, "distributions": {"concept_to_feed": {"p10": -0.5, "p50": 1.5, "p90": 2.0}, "concept_to_first_oil": {"p10": 3.0, "p50": 6.0, "p90": 7.0}, "feed_to_fid": {"p10": 1.0, "p50": 1.0, "p90": 2.0}, "fid_to_first_oil": {"p10": 2.0, "p50": 3.0, "p90": 4.0}}, "inputs": {"projects": [{"concept_type": "FPSO", "name": "P1", "year_concept": 2010, "year_feed": 2012, "year_fid": 2013, "year_first_oil": 2017}, {"concept_type": "FPSO", "name": "P2", "year_concept": 2011, "year_feed": 2012, "year_fid": 2014, "year_first_oil": 2018}, {"concept_type": "TLP", "name": "P3", "year_concept": 2008, "year_feed": 2010, "year_fid": 2011, "year_first_oil": 2014}, {"concept_type": "Subsea Tieback", "name": "P4", "year_concept": 2015, "year_feed": 2015, "year_fid": 2016, "year_first_oil": 2018}, {"concept_type": "Subsea Tieback", "name": "P5", "year_concept": 2014, "year_feed": null, "year_fid": 2015, "year_first_oil": 2017}, {"concept_type": null, "name": "P6", "year_concept": 2012, "year_feed": 2011, "year_fid": 2013, "year_first_oil": null}]}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/timeline.py: public API review, six synthetic project timelines worked by hand for the four phase pairs, overall and by concept type, with the exclusive percentile rule written out. No correctness defect was found, so no code is changed; four open findings are recorded.", "date": "2026-12-26", "revision": "A"}]</script></body></html>

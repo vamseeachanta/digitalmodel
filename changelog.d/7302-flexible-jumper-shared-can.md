@@ -1,0 +1,1 @@
+- Flexible jumper modular specs can hold all jumpers on one tower can: `to_modular_spec_shared_can` writes the three A03 jumpers (production, gas injection, water injection) with the lumped can and tower lines once, so every jumper's load acts on the can (#7302).
