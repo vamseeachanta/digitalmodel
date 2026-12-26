@@ -1,5 +1,7 @@
-"""ANSYS extraction for verification composition (#5281); fixtures are synthetic
-except the recorded v261 shape log, and nothing here establishes readiness."""
+"""ANSYS extraction for verification composition (#5281). Every fixture is
+synthetic or a format reproduction: the v261 shape fixture is classed
+``format_reproduction`` in fixtures/pressure-coarse-v261-provenance.json (the
+full native log is not published). Nothing here establishes readiness."""
 import copy
 import math
 from pathlib import Path
@@ -17,9 +19,10 @@ ON = 'ELEMENT SHAPE CHECKING IS ON WITH DEFAULT LIMITS\n'
 SUMMARY = 'SHAPE TESTING SUMMARY\n'
 
 
-def test_native_log_binds_summary_to_latest_complete_snapshot():
+def test_v261_format_fixture_binds_summary_to_latest_complete_snapshot():
     result = shape_settings_history(FIXTURE.read_text())
-    # Line 1 sets limits only; line 2 completes the state; line 3 restates it.
+    # In the format reproduction, line 1 sets limits only, line 2 completes the
+    # state and line 3 restates it; the order is reproduced, not native.
     assert [e['event'] for e in result['settings_history']] == [2, 3]
     assert result['result'] == {'event': 4, 'settings_event': 3}
     assert result['settings_history'][-1]['values'] == {
@@ -43,7 +46,41 @@ def test_superseding_unknown_or_incomplete_settings_refuse(text):
         shape_settings_history(text)
 
 
-@pytest.mark.parametrize('bad', [None, b'text', 1, True, ['x']])
+# Generic MAPDL wording of the warning printed while shape checking is off.
+INACTIVE = (' *** WARNING ***\n'
+            ' Element shape checking is currently inactive.  Issue SHPP,ON or\n'
+            ' SHPP,WARN to reactivate, if desired.\n')
+
+
+@pytest.mark.parametrize('middle', [
+    INACTIVE,                                    # after-merge read, point 1
+    'element shape checking is off\n',           # lower-case status
+    'Element Shape Checking Is On With Modified Limits\n',
+    '  ELEMENT  SHAPE CHECKING IS OFF\n',         # doubled inner space
+    'SHPP,OFF\n',                                # command echo, no status
+    ' shape-checking deactivated\n',
+])
+def test_other_shape_checking_wording_before_summary_refuses(middle):
+    with pytest.raises(ValueError, match='shape-checking'):
+        shape_settings_history(ON + middle + SUMMARY)
+
+
+def test_unrelated_lines_and_wording_after_summary_are_ignored():
+    text = ON + ' *** NOTE ***\n Element shape testing is done.\n' + SUMMARY + INACTIVE
+    assert shape_settings_history(text)['result'] == {'event': 4, 'settings_event': 1}
+
+
+def test_file_extraction_refuses_inactive_warning(tmp_path):
+    path = tmp_path / 'log.txt'
+    path.write_text(ON + INACTIVE + SUMMARY)
+    with pytest.raises(ValueError):
+        _artifact_module().shape_settings_from_file(path)
+
+
+@pytest.mark.parametrize('bad', [None, b'text', 1, True, ['x'], float('nan'),
+                                 np.int64(1), np.bool_(True), np.timedelta64(1, 's'),
+                                 np.datetime64('2026-01-01'), 1+2j, np.array('x'),
+                                 np.ma.masked])
 def test_nontext_log_refuses(bad):
     with pytest.raises(ValueError):
         shape_settings_history(bad)
@@ -117,3 +154,50 @@ def test_malformed_mesh_refuses(change):
 def test_nonmapping_or_empty_mesh_refuses(bad):
     with pytest.raises(ValueError):
         pressure_mesh_domain(bad)
+
+
+def _artifact_module():
+    from digitalmodel.ansys import composition_evidence
+    return composition_evidence
+
+
+def test_file_extraction_binds_result_to_original_artifact_bytes():
+    import hashlib
+    result = _artifact_module().shape_settings_from_file(FIXTURE)
+    raw = FIXTURE.read_bytes()
+    assert result['artifact'] == {
+        'path': str(FIXTURE), 'bytes': len(raw),
+        'sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
+    assert result['result'] == {'event': 4, 'settings_event': 3}
+    assert result['readiness'] == 'NOT_EVALUATED'
+
+
+def test_artifact_digest_follows_content_not_line_endings(tmp_path):
+    lf, crlf, edited = (tmp_path / name for name in ('lf.txt', 'crlf.txt', 'edit.txt'))
+    lf.write_bytes((ON + SUMMARY).encode())
+    crlf.write_bytes((ON + SUMMARY).replace('\n', '\r\n').encode())
+    edited.write_bytes((ON + ' ' + SUMMARY).encode())
+    digest = {p: _artifact_module().shape_settings_from_file(p)['artifact']['sha256']
+              for p in (lf, crlf, edited)}
+    assert digest[lf] == digest[crlf] != digest[edited]
+
+
+@pytest.mark.parametrize('bad', [None, True, np.bool_(True), 1, np.int32(1), 1.5,
+                                 float('nan'), b'log.txt', ['log.txt'], 1+2j, ''])
+def test_nonpath_artifact_refuses(bad):
+    with pytest.raises(ValueError):
+        _artifact_module().shape_settings_from_file(bad)
+
+
+@pytest.mark.parametrize('content', [b'\xff\xfe' + SUMMARY.encode(), b'', SUMMARY.encode()])
+def test_undecodable_empty_or_unbound_artifact_refuses(tmp_path, content):
+    path = tmp_path / 'log.txt'
+    path.write_bytes(content)
+    with pytest.raises(ValueError):
+        _artifact_module().shape_settings_from_file(path)
+
+
+def test_missing_or_directory_artifact_refuses(tmp_path):
+    for path in (tmp_path / 'absent.txt', tmp_path):
+        with pytest.raises(ValueError):
+            _artifact_module().shape_settings_from_file(path)

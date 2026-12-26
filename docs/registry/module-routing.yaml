@@ -151,6 +151,18 @@ modules:
       stackup_drawing:
         agent_pack: src/digitalmodel/drilling_riser/stackup_drawing/docs/agent-pack.md
         qa_family: MR
+  - module: economics
+    entry_point: src/digitalmodel/economics/
+    maturity: development
+    owner_wiki: docs/domains/README.md
+    key_tests:
+      - tests/field_development/test_energy_tech_screen_8068.py
+      - tests/field_development/test_ppa_vs_grid_screen_8068.py
+      - tests/field_development/test_interconnection_queue_screen_8068.py
+      - tests/field_development/test_lng_terminal_cost.py
+      - tests/field_development/test_lng_export_economics.py
+      - tests/field_development/test_pipeline_cost_model.py
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#economics
   - module: fatigue
     entry_point: src/digitalmodel/fatigue/
     submodules:

@@ -1,0 +1,1 @@
+- Seabed roughness catalogue (`data/seabed_roughness`, DNV-RP-F109 2010 Table 3-1: eight seabed classes, grain size d50 and roughness z0), its loader, and an optional `seabed` input to the on-bottom stability case generator that puts the cited z0 into each case (#7297, slice 3).

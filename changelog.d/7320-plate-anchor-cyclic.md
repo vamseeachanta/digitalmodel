@@ -1,0 +1,1 @@
+- Plate anchor cyclic loading factor Ucy (DNV-RP-E302, December 2002, Sec. 3.2.5 Eqs. (3.11)-(3.19), with the OCR correction) and design resistance Rd = Rs Ucy / gamma_m with Table 3-1 factors, Eq. (2.2) design tension and the Eq. (3.24) minimum depth, in `geotechnical.plate_anchor_cyclic` (#7320).

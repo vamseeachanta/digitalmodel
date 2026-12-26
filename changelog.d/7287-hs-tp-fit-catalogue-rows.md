@@ -1,0 +1,1 @@
+- Add `fit_wave_scatter_row` to `parametrics/hs_tp_fit.py`: it fits the Hs-Tp joint model to the held hourly series of a `data/wave_scatter` row by id and records the row, citation and period basis. NDBC 44008 and 42002 (2019-2023) fits are tested against their own records, and the Exmouth refusal is kept as a tested outcome (part of #7287).

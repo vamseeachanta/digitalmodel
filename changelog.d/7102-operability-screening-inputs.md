@@ -1,0 +1,1 @@
+- Drilling riser module report revision O: `operability_screening` refuses a boolean or string offset or current and a boolean depth, tension, length or stroke (F32), a negative current in the direct run (F33), and raises ValueError instead of OverflowError or ZeroDivisionError (F34); negative and infinite atlas points still escalate (#7102).

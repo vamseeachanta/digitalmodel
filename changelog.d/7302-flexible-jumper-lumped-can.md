@@ -1,0 +1,1 @@
+- Flexible jumper modular specs can write the A03 tower can as a free lumped buoy (a stated equivalent of the spar-buoy stack: summed volume and drag areas, drag- and volume-weighted coefficients) with the five anchored tower lines below it as homogeneous pipes (#7302).
