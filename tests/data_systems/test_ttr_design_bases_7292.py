@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
@@ -85,6 +86,15 @@ def _copy(tmp_path, mutate):
     (lambda d: d["records"][0].update(riser_length_m=100.0), "riser length"),
     (lambda d: d["records"][0].update(host_type="fpso"), "validation failed"),
     (lambda d: d["records"][0].pop("gaps"), "validation failed"),
+    (lambda d: d["records"][0]["pipe"].update(wall_thickness_m=0.225), "wall thickness"),
+    (lambda d: d["records"][0]["pipe"].update(yield_strength_mpa=535.0), "yield strength"),
+    (lambda d: d["records"][0].update(current_speed_range_m_s=[1.0, 0.27]), "range"),
+    (lambda d: d["records"][0]["environment"].update(peak_wave_period_s=0), "peak_wave_period_s"),
+    (lambda d: d["records"][0]["pipe"].update(material=" "), "material"),
+    (lambda d: d["records"][0].update(field=" "), "field"),
+    (lambda d: d["records"][0].update(gaps=[" "]), "gaps"),
+    (lambda d: d["records"][0].update(id=ROW + "\n"), "id"),
+    (lambda d: d["records"][0].update(top_tension_kn=10**400), "engineering numeric"),
 ])
 def test_refuses_inconsistent_rows(tmp_path, mutate, message):
     with pytest.raises(CatalogueValidationError, match=message):
@@ -95,3 +105,26 @@ def test_original_is_not_changed_by_a_copy(tmp_path):
     before = copy.deepcopy(rows())
     _copy(tmp_path, lambda d: d["records"][0].update(water_depth_m=1.0))
     assert rows() == before
+
+
+def test_synthetic_rows_require_boolean_opt_in(tmp_path):
+    target = _copy(tmp_path, lambda d: d["records"][0].update(status="synthetic"))
+    path = target / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sources["citations"]["wirakusuma-et-al-2026"]["source_class"] = "synthetic_fixture"
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    for flag in (False, "false", 1, -1, float("nan")):
+        with pytest.raises(CatalogueValidationError, match="synthetic"):
+            load_ttr_design_bases(target, allow_synthetic=flag)
+    assert load_ttr_design_bases(target, allow_synthetic=True)[0]["status"] == "synthetic"
+
+
+def test_citation_id_cannot_end_in_a_newline(tmp_path):
+    key = "wirakusuma-et-al-2026"
+    target = _copy(tmp_path, lambda d: d["records"][0].update(citation_id=key + "\n"))
+    path = target / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sources["citations"][key + "\n"] = sources["citations"].pop(key)
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="citation_id"):
+        load_ttr_design_bases(target)

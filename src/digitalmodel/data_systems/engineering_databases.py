@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Any
@@ -87,6 +88,9 @@ _UniqueSafeLoader.add_constructor(
 
 
 def _finite(value: Any) -> None:
+    # JSON integers can exceed the range of the floating-point engineering inputs.
+    if isinstance(value, int) and abs(value) > sys.float_info.max:
+        raise CatalogueValidationError("engineering numeric values exceed supported arithmetic")
     if isinstance(value, float) and not math.isfinite(value):
         raise CatalogueValidationError("numeric values must be finite")
     if isinstance(value, dict):
@@ -680,7 +684,7 @@ def _join_rows(
         synthetic = citation["source_class"] == "synthetic_fixture"
         if synthetic != (row["status"] == "synthetic"):
             raise CatalogueValidationError("synthetic row and citation status disagree")
-        if synthetic and not allow_synthetic:
+        if synthetic and allow_synthetic is not True:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         try:
             _engineering(database, row, citation)

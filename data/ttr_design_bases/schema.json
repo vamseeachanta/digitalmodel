@@ -71,7 +71,7 @@
    "properties": {
     "id": {
      "type": "string",
-     "pattern": "^[a-z][a-z0-9-]*$"
+     "pattern": "^(?!.*\\s)[a-z][a-z0-9-]*$"
     },
     "status": {
      "enum": [
@@ -81,7 +81,7 @@
     },
     "citation_id": {
      "type": "string",
-     "pattern": "^[a-z][a-z0-9_-]*$"
+     "pattern": "^(?!.*\\s)[a-z][a-z0-9_-]*$"
     },
     "configuration": {
      "enum": [
@@ -102,7 +102,8 @@
       "string",
       "null"
      ],
-     "minLength": 1
+     "minLength": 1,
+     "pattern": "\\S"
     },
     "water_depth_m": {
      "$ref": "#/$defs/positive"
@@ -124,7 +125,8 @@
      "properties": {
       "material": {
        "type": "string",
-       "minLength": 1
+       "minLength": 1,
+       "pattern": "\\S"
       },
       "od_m": {
        "$ref": "#/$defs/positive"
@@ -167,8 +169,7 @@
       "peak_wave_period_s": {
        "anyOf": [
         {
-         "type": "number",
-         "minimum": 0
+         "$ref": "#/$defs/positive"
         },
         {
          "type": "null"
@@ -255,7 +256,8 @@
      "type": "array",
      "items": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
      }
     }
    }
@@ -428,7 +430,7 @@
      "type": "object",
      "propertyNames": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$"
+      "pattern": "^(?!.*\\s)[a-z][a-z0-9_-]*$"
      },
      "additionalProperties": {
       "$ref": "#/$defs/citation"
