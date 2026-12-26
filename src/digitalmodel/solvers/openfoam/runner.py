@@ -45,6 +45,15 @@ _DIVERGENCE_MARKERS = (
     "maximum number of iterations exceeded",
     "bounding",
 )
+# The positive completion line (#7149, C4). Every OpenFOAM application the
+# runner starts ends a finished run by printing "End" on its own line; under
+# mpirun only the master prints it, before "Finalising parallel run". The
+# layout was checked against the OpenFOAM v2312 logs kept in
+# docs/reports/issue-1959-solver-start (blockMesh, setFields, interFoam) and
+# docs/reports/issue-1173-kcs-paused-runs (topoSet, refineMesh, checkMesh).
+# A log without the line is not a layout the runner knows, so the stage is
+# not established as complete and fails.
+COMPLETION_LINE = "End"
 
 
 class OpenFOAMRunStatus(str, Enum):
@@ -846,11 +855,21 @@ class OpenFOAMRunner:
         for marker in _ERROR_MARKERS:
             if marker.lower() in lowered:
                 return f"{name} log contains '{marker}'"
-        if not check_divergence:
-            return None
-        for marker in _DIVERGENCE_MARKERS:
-            if marker in lowered:
-                return f"{name} log contains '{marker}'"
+        if check_divergence:
+            for marker in _DIVERGENCE_MARKERS:
+                if marker in lowered:
+                    return f"{name} log contains '{marker}'"
+        # C4 (#7149): exit code 0 and no marker are not proof of completion.
+        # Only a log holding the observed 'End' line on its own counts; the
+        # match is exact and case-sensitive ('end', 'Ending' do not count).
+        if not any(
+            line.strip() == COMPLETION_LINE
+            for line in (output or "").splitlines()
+        ):
+            return (
+                f"{name} log has no '{COMPLETION_LINE}' completion line; "
+                f"completion not established for an unrecognised log layout"
+            )
         return None
 
 
