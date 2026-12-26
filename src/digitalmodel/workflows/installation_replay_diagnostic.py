@@ -85,15 +85,38 @@ def _context(lineage, case, comparison):
     pilot = str(case.get('run_dir', 'Not recorded')).replace('\\', '/').rstrip('/').split('/')
     result = [('Pilot identifier', pilot[-2] if len(pilot) > 1 else pilot[0]),
               ('Reference summary (pinned)', reference['path']), ('Reference SHA-256', reference['sha256']),
-              ('Case index (fresh and reference)', case['index']), ('Hs (m)', case['hs_m']), ('Tp (s)', case['tp_s']),
-              ('Random seed', case.get('seed', 'Not recorded')), ('Heading (deg)', case.get('heading_degrees', 'Not recorded')),
+              ('Case index (fresh and reference)', case['index']), ('Hs (m)', case.get('hs_m')), ('Tp (s)', case.get('tp_s')),
+              ('Random seed', case.get('seed')), ('Heading (deg)', case.get('heading_degrees')),
               ('Solver version', lineage.get('solver', {}).get('resolved_version', manifest.get('runtime', {}).get('solver_version', 'Not recorded'))),
               ('Code revision', manifest.get('code', {}).get('git_revision', 'Not recorded')),
               ('Started UTC', lineage.get('started_utc', 'Not recorded')), ('Finished UTC', lineage.get('finished_utc', 'Not recorded')),
               ('Simulation disposition (saved)', lineage.get('simulation_disposition', 'Not recorded'))]
     labels = {'gamma': 'gamma (dimensionless)', 'components': 'Wave components (count)'}
     result.extend((labels.get(key, key), case['settings'][key]) for key in sorted(case.get('settings', {})) if key not in {'hs_m', 'tp_s', 'seed'})
-    return result
+    return [(label, _shown(value)) for label, value in result]
+
+
+def _shown(value):
+    """A saved context value as text: non-blank text, or a real finite number (validate.finite).
+
+    None, NaN, infinity, booleans (NumPy too), blank text and containers read 'Not recorded'.
+    """
+    if isinstance(value, str):
+        return value if value.strip() else 'Not recorded'
+    try:
+        validate.finite('context value', value)
+    except (TypeError, ValueError):
+        return 'Not recorded'
+    return str(value.item() if hasattr(value, 'item') else value)
+
+
+def _distinct(a, b):
+    """Format two finite numbers to 9 significant digits, adding digits until unequal values differ."""
+    for digits in range(9, 18):
+        shown = f'{a:.{digits}g}', f'{b:.{digits}g}'
+        if a == b or shown[0] != shown[1]:
+            return shown
+    return repr(float(a)), repr(float(b))
 
 
 def _failure_rows(comparison):
@@ -110,7 +133,9 @@ def _message(lineage, comparison):
 
 
 def _row_values(row, case):
-    return [row['channel'], row['metric'], _units(row, case)] + [f'{row[k]:.9g}' for k in ('reference', 'actual', 'absolute_difference', 'tolerance')]
+    # A failed row never shows its difference equal to its tolerance, nor fresh equal to reference.
+    return [row['channel'], row['metric'], _units(row, case), *_distinct(row['reference'], row['actual']),
+            *_distinct(row['absolute_difference'], row['tolerance'])]
 
 
 def _html(lineage, case, comparison, sources, output):

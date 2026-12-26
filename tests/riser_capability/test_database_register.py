@@ -572,9 +572,9 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert all(r["status"] == "cited" for r in records)
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Soil"
-    # Hossain et al. (2019) Sites 2 to 5, with Site 5 also on its weighted-average
-    # clay strength, are the five catalogue rows (#7342, #7321).
-    assert row["count"] == len(records) == 5
+    # Hossain et al. (2019) Sites 1 to 5, with Site 5 also on its weighted-average
+    # clay strength, are the six catalogue rows (#7342, #7321).
+    assert row["count"] == len(records) == 6
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -754,8 +754,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
-    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310).
-    assert row["count"] == len(regions) == 14
+    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309).
+    assert row["count"] == len(regions) == 15
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -1094,8 +1094,8 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert len(rows) == 1
     row = rows[0]
     assert row["category"] == "Pipeline on-bottom stability"
-    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
-    assert row["count"] == len(records) == 8
+    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety classes low, normal and high: 24 gamma_SC rows.
+    assert row["count"] == len(records) == 24
 
 
 # #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.
@@ -1173,6 +1173,20 @@ def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
     assert row["count"] == len(records) == 22
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7297: the F109 Sec. 3.4.6 soil friction coefficients are a register row too.
+def test_f109_soil_friction_is_registered_and_recounted(builder):
+    path = "data/f109_soil_friction/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # Concrete-coated pipe on sand, clay and rock.
+    assert row["count"] == len(records) == 3
+    assert row["status"] == "populated"
 
 
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.

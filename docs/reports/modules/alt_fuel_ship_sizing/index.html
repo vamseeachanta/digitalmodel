@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alternative-fuel ship sizing module report: tonnage and sail forces</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Alternative-fuel ship sizing module report: tonnage and sail forces</h1>
+<p>ITC 1969 gross and net tonnage and the sail forces of a wind-assist rig, two modules of the concept-design sizing toolkit; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>A synthetic ship with 50 000 m<sup>3</sup> of enclosed volume and 30 000 m<sup>3</sup> of cargo space, 10 m draught and 15 m depth, has GT 14698.97 and NT 6863.23 by ITC 1969 Annex I Regs 3 and 4; with 100 cabin and 200 other passengers NT is 7233.71; with 5 000 m<sup>3</sup> of cargo space and 4 m draught both Reg 4 floors govern and NT is 0.30 GT = 4409.69 [H, S]. A synthetic 1 000 m<sup>2</sup> rig on a ship at 6 m/s in a 10 m/s beam true wind sees 11.6619 m/s at 59.0362 deg and gives 100.649 kN of thrust and 89.221 kN of side force [H, S]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T]. These are concept estimates, not an admeasurement and not a performance prediction.</p>
+<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Three further findings are recorded in section 8. The other modules of the package (fuel chain, wind assist over a wind rose, trade study and workflow) are not covered here; they are listed in section 2.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the tonnage and sail_forces modules: code review, hand-calculated worked example (ITC 1969 gross and net tonnage without and with passengers and with the Reg 4 floors; apparent wind and sail forces) and a true wind angle sweep. tonnage took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN); they must now be nonnegative integers. apparent_wind and sail_forces_apparent returned NaN or infinite forces for non-finite inputs and now refuse them.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/alt_fuel_ship_sizing</code> is a concept-design sizing toolkit for LH2, NH3 and methanol ships, routed through the engine basename <code>alt_fuel_ship_sizing</code> [S]. This report covers <code>tonnage.py</code> and <code>sail_forces.py</code>, the two modules whose results can be checked by hand arithmetic alone. Not covered, and left for later revisions: FUEL_PRESETS, BoilOffResult, FuelChainResult, FuelProperties, PortLeg, SeaLeg, TankGeometry, TankParameters, ThrustMatrix, TradeStudyInputs, VoyageFuelChainResult, VoyageLeg, VoyageLegResult, WindAssistInputs, WindAssistResult, WindRoseBin, boil_off, cylindrical_tank_geometry, electrical_power_kw, endurance_hours, fuel_mass_flow_kg_per_h, fuel_preset, interpolate_thrust, lh2_fuel_properties, methanol_fuel_properties, nh3_refrigerated_fuel_properties, run_trade_study, shaft_power_at_speed, size_fuel_chain, size_fuel_chain_voyage, wind_assist_saving. The <code>naval_architecture.tonnage</code> facade delegates to the same tonnage equations and adds its own input checks [S].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic [H]. The rig polar is invented for this report and represents no rig; the module holds no rig coefficients and takes air density as a caller input [S].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Enclosed volume V; cargo volume Vc</td><td>50 000; 30 000 (5 000 in the floors case)</td><td>m3</td><td>[H]</td></tr>
+<tr><td>Moulded draught d; depth D</td><td>10.0 (4.0 in the floors case); 15.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Passengers N1; N2</td><td>0; 0 or 100; 200</td><td>-</td><td>[H]</td></tr>
+<tr><td>Reg 3 and Reg 4 coefficients: 0.2, 0.02, 1.25, 10 000, (4d/3D)<sup>2</sup> &le; 1, 0.25 GT, 0.30 GT, N1 + N2 &lt; 13</td><td>as stated</td><td>-</td><td>[S] ITC 1969 Annex I Regs 3 and 4 (UNTS vol. 1291, I-21264, pp. 15-16, cited in <code>tests/naval_architecture/test_tonnage.py</code>)</td></tr>
+<tr><td>Ship speed; true wind speed; true wind angle</td><td>6.0; 10.0; 90</td><td>m/s; m/s; deg</td><td>[H]</td></tr>
+<tr><td>Sail area; air density; centre of effort height</td><td>1000; 1.225; 30.0</td><td>m2; kg/m3; m</td><td>[H] caller inputs</td></tr>
+<tr><td>Polar AWA; CL; CD</td><td>0, 30, 60, 90, 120, 150, 180; 0.0, 1.2, 1.6, 1.5, 1.0, 0.5, 0.0; 0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 1.1</td><td>deg; -; -</td><td>[H] synthetic</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Reg 3: GT = K1 V, K1 = 0.2 + 0.02 log10 V. Reg 4: NT = K2 Vc (4d/3D)<sup>2</sup> + K3 (N1 + N2/10), K2 = 0.2 + 0.02 log10 Vc, K3 = 1.25 (GT + 10 000)/10 000; (4d/3D)<sup>2</sup> at most 1; the cargo term at least 0.25 GT; N1 and N2 taken as zero when N1 + N2 &lt; 13; NT at least 0.30 GT. Apparent wind: u = V + TWS cos TWA, v = TWS sin TWA, AWS = (u<sup>2</sup> + v<sup>2</sup>)<sup>1/2</sup>, AWA = atan2(v, u). Lift and drag 0.5 &rho; AWS<sup>2</sup> A C<sub>L</sub>, C<sub>D</sub>; thrust X = L sin AWA - D cos AWA; side force Y = |L cos AWA + D sin AWA|; heeling moment Y z<sub>ce</sub> [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>ApparentWind</code></td><td>-</td><td>AWS [m/s] and AWA [deg off the bow]. [S]</td></tr><tr><td><code>SailCoefficients</code></td><td>Rig, AWA [deg], CL, CD, source.</td><td>Polar, interpolated linearly; an angle outside the polar is refused. [S]</td></tr><tr><td><code>SailForces</code></td><td>-</td><td>Lift, drag, thrust, side force [N] and heeling moment [N m]. [S]</td></tr><tr><td><code>TonnageResult</code></td><td>-</td><td>GT, NT, K1, K2, K3, (4d/3D)^2, cargo and passenger terms, floor flags. [S]</td></tr><tr><td><code>apparent_wind</code></td><td>V, TWS [m/s]; TWA [deg].</td><td>Apparent wind from the velocity triangle. [S]</td></tr><tr><td><code>gross_tonnage</code></td><td>Total enclosed volume V [m3].</td><td>GT = (0.2 + 0.02 log10 V) V, ITC 1969 Annex I Reg 3. [S]</td></tr><tr><td><code>sail_forces_apparent</code></td><td>Polar; area [m2]; AWS [m/s]; AWA [deg]; rho [kg/m3]; z_ce [m].</td><td>SailForces on ship axes. [S]</td></tr><tr><td><code>sail_forces_true</code></td><td>Polar; area; V; TWS; TWA; rho; z_ce.</td><td>SailForces via the apparent wind. [S]</td></tr><tr><td><code>thrust_matrix_from_sail</code></td><td>Polar; area; V; TWS list; TWA list; rho.</td><td>ThrustMatrix [kN] for one ship speed. [S]</td></tr><tr><td><code>thrust_per_area_table</code></td><td>Polar; AWS list; AWA list; rho.</td><td>Thrust per m2 of sail [N/m2]. [S]</td></tr><tr><td><code>tonnage</code></td><td>V, Vc [m3]; d, D [m]; N1, N2 (nonnegative integers).</td><td>TonnageResult with the Reg 4 provisos. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>) from the two modules in scope.</p>
+<h2 id="s5">5. Worked example</h2>
+<p><b>Cargo ship.</b> K1 = 0.2 + 0.02 log10 50 000 = 0.293979; GT = K1 x 50 000 = 14698.9700. K2 = 0.2 + 0.02 log10 30 000 = 0.289542; (4 x 10 / (3 x 15))<sup>2</sup> = (8/9)<sup>2</sup> = 0.790123; cargo term K2 x 30 000 x 64/81 = 6863.2279, above 0.25 GT = 3674.7425; NT = 6863.2279, above 0.30 GT [H].</p>
+<p><b>With passengers.</b> K3 = 1.25 (GT + 10 000)/10 000 = 3.087371; passenger term K3 (100 + 200/10) = 370.4846; NT = 7233.7124 [H].</p>
+<p><b>Floors.</b> Vc 5 000 m<sup>3</sup>, d 4 m: K2 = 0.273979, (16/45)<sup>2</sup> = 0.126420, K2 Vc (4d/3D)<sup>2</sup> = 173.1820, below 0.25 GT, so the cargo term is 0.25 GT = 3674.7425; that is below 0.30 GT, so NT = 0.30 GT = 4409.6910 [H].</p>
+<p><b>Sail.</b> u = 6 + 10 cos 90&deg; = 6 m/s, v = 10 m/s; AWS = 136<sup>1/2</sup> = 11.661904 m/s; AWA = atan2(10, 6) = 59.036243 deg. AWA lies between the 30 and 60 deg points of the polar; with f = (AWA - 30)/30, C<sub>L</sub> = 1.2 + 0.4 f = 1.587150, C<sub>D</sub> = 0.2 + 0.1 f = 0.296787. 0.5 x 1.225 x 136 x 1 000 = 83 300 N; L = 132209.5877 N, D = 24722.3969 N; thrust L sin AWA - D cos AWA = 100649.2179 N; side force = 89220.5522 N; heeling moment x 30 m = 2676616.566 N m [H].</p>
+<table><thead><tr><th>Case</th><th>V; Vc [m3]</th><th>d; D [m]</th><th>N1; N2</th><th>GT</th><th>(4d/3D)<sup>2</sup></th><th>Cargo term</th><th>Passenger term</th><th>NT</th><th>Floors applied (cargo; NT)</th></tr></thead><tbody><tr><td>cargo ship</td><td>50000; 30000</td><td>10.0; 15.0</td><td>0; 0</td><td>14698.97</td><td>0.790123</td><td>6863.23</td><td>0.00</td><td>6863.23</td><td>no; no</td></tr><tr><td>with passengers</td><td>50000; 30000</td><td>10.0; 15.0</td><td>100; 200</td><td>14698.97</td><td>0.790123</td><td>6863.23</td><td>370.48</td><td>7233.71</td><td>no; no</td></tr><tr><td>floors</td><td>50000; 5000</td><td>4.0; 15.0</td><td>0; 0</td><td>14698.97</td><td>0.126420</td><td>3674.74</td><td>0.00</td><td>4409.69</td><td>yes; yes</td></tr></tbody></table>
+<p class="caption">Table 4. ITC 1969 tonnage of the three synthetic cases from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/naval_architecture/test_alt_fuel_review_7115.py</code> pins the two fixes; <code>tests/naval_architecture/test_tonnage.py</code> and <code>test_alt_fuel_ship_sizing_sail_forces.py</code> hold the earlier hand checks [T]. The comparator class is hand arithmetic on the regulation formulae and the velocity triangle; no admeasured ship, wind-tunnel polar or sea-trial thrust is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>TWA [deg]</th><th>AWS [m/s]</th><th>AWA [deg]</th><th>C<sub>L</sub></th><th>C<sub>D</sub></th><th>Thrust [kN]</th><th>Side force [kN]</th><th>Heeling moment [kN m]</th></tr></thead><tbody><tr><td>0</td><td>16.000</td><td>0.00</td><td>0.0000</td><td>0.1000</td><td>-15.68</td><td>0.00</td><td>0.0</td></tr><tr><td>30</td><td>15.489</td><td>18.83</td><td>0.7533</td><td>0.1628</td><td>13.09</td><td>112.49</td><td>3374.8</td></tr><tr><td>60</td><td>14.000</td><td>38.21</td><td>1.3095</td><td>0.2274</td><td>75.80</td><td>140.40</td><td>4212.1</td></tr><tr><td>90</td><td>11.662</td><td>59.04</td><td>1.5871</td><td>0.2968</td><td>100.65</td><td>89.22</td><td>2676.6</td></tr><tr><td>120</td><td>8.718</td><td>83.41</td><td>1.5220</td><td>0.4561</td><td>67.94</td><td>29.22</td><td>876.5</td></tr><tr><td>150</td><td>5.664</td><td>118.02</td><td>1.0331</td><td>0.7802</td><td>25.12</td><td>4.00</td><td>119.9</td></tr><tr><td>180</td><td>4.000</td><td>180.00</td><td>0.0000</td><td>1.1000</td><td>10.78</td><td>0.00</td><td>0.0</td></tr></tbody></table>
+<p class="caption">Table 5. Sail forces of the synthetic rig against true wind angle, ship 6 m/s, true wind 10 m/s. A negative thrust is drag added by the rig.</p>
+<p>Head wind (TWA 0) gives AWS 16 m/s at AWA 0 and the rig adds drag; of the angles swept, thrust is largest with the true wind on the beam (TWA 90 deg), where the apparent wind is 59 deg off the bow. Displayed values are rounded; <a href="results.json">results.json</a> keeps 10 significant digits.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>tonnage(50000, 30000, 10, 15, 0, nan)</code> returned NT NaN and <code>inf</code> returned NT infinity; fractional and bool counts were accepted. Counts must now be nonnegative integers, as in the <code>naval_architecture.tonnage</code> facade [S, T].</li>
+<li><b>F2, fixed.</b> <code>apparent_wind</code> and <code>sail_forces_apparent</code> passed NaN or infinite speeds, angles and centre-of-effort heights through to NaN or infinite forces; they now raise ValueError [S, T].</li>
+<li><b>F3, open.</b> <code>alt_fuel_ship_sizing.tonnage</code> accepts a draught above the moulded depth (the factor is then capped at 1), which the facade refuses as outside concept screening [S].</li>
+<li><b>F4, open.</b> The volume and dimension inputs of <code>alt_fuel_ship_sizing.tonnage</code> accept bools (True as 1 m<sup>3</sup>) and very large values that the facade refuses as unrepresentable [S].</li>
+<li><b>F5, open.</b> <code>SailCoefficients</code> allows a negative lift coefficient. Angles are folded to [0, 180] deg and the side force is reported as a magnitude, so the sign of the lift is not visible in the result [S].</li>
+<li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F4 should move the facade's input checks into the shared tonnage equations so both entry points refuse the same inputs. The remaining modules should be covered by later revisions of this report, the fuel chain first because the trade study and the workflow depend on it.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the tonnage and sail_forces modules: code review, hand-calculated worked example (ITC 1969 gross and net tonnage without and with passengers and with the Reg 4 floors; apparent wind and sail forces) and a true wind angle sweep. tonnage took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN); they must now be nonnegative integers. apparent_wind and sail_forces_apparent returned NaN or infinite forces for non-finite inputs and now refuse them.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and the regulation formulae it states; digests below. ITC 1969 Annex I Regs 3 and 4, formulae only; no text is reproduced.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/alt_fuel_ship_sizing/__init__.py</code>; SHA-256: <code>9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912</code></li><li><code>src/digitalmodel/alt_fuel_ship_sizing/tonnage.py</code>; SHA-256: <code>a0ff390aa1be75fd3462d3191ef1b39eef705e47304144b4b312ce6eca41c98e</code></li><li><code>src/digitalmodel/alt_fuel_ship_sizing/sail_forces.py</code>; SHA-256: <code>0f69e0115809153ebd74cb299aded7a5a0929dd5f4ff58069ccbe14d53f63b08</code></li><li><code>src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py</code>; SHA-256: <code>92c3174f188c3661847788f902e8afb99b82d1e9b90f0eb37790ff6f1417b6d4</code></li><li><code>src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md</code>; SHA-256: <code>884299defe51f1db2a11d59508700c4a43b36e40fd6350281da5ec83fb4ef103</code></li><li><code>src/digitalmodel/naval_architecture/tonnage.py</code>; SHA-256: <code>ec1b236a0f786df211fd792988ff0c03b7974a67fe37b6cb39e64e92a5d82820</code></li><li><code>scripts/reports/build_alt_fuel_ship_sizing_module_report.py</code>; SHA-256: <code>0b7417b22483b6f158b9dcd1737ce19804b91158d1270cca9d005275918069d8</code></li><li><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code>; SHA-256: <code>da4f10705b9a1dc33cb02fd28998b80c2720fae5a6d83b7bc6d504d5161203c4</code></li><li><code>tests/naval_architecture/test_alt_fuel_review_7115.py</code>; SHA-256: <code>a4fa068da1e5c30656aba7bf14fd58b6cf91dc7f641c918b0d6b279deec8d32f</code></li><li><code>tests/naval_architecture/test_tonnage.py</code>; SHA-256: <code>564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"apparent_wind": {"awa_deg": 59.03624347, "aws_mps": 11.66190379}, "inputs": {"polar": {"awa_deg": [0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0], "cd": [0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 1.1], "cl": [0.0, 1.2, 1.6, 1.5, 1.0, 0.5, 0.0], "rig": "synthetic rig", "source": "synthetic polar for this report; not a rig"}, "sail": {"air_density_kg_m3": 1.225, "area_m2": 1000.0, "centre_of_effort_m": 30.0, "ship_speed_mps": 6.0, "twa_deg": 90.0, "tws_mps": 10.0}, "sweep_twa_deg": [0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0], "tonnage_cases": {"cargo_ship": [50000.0, 30000.0, 10.0, 15.0, 0, 0], "floors": [50000.0, 5000.0, 4.0, 15.0, 0, 0], "with_passengers": [50000.0, 30000.0, 10.0, 15.0, 100, 200]}}, "sail_forces": {"awa_deg": 59.03624347, "aws_mps": 11.66190379, "cd": 0.2967874782, "cl": 1.587149913, "drag_n": 24722.39694, "heeling_moment_nm": 2676616.566, "lift_n": 132209.5877, "side_force_n": 89220.5522, "thrust_n": 100649.2179}, "tonnage": {"cargo_ship": {"cargo_term": 6863.227854, "cargo_term_floor_applied": false, "draught_depth_factor": 0.7901234568, "gross_tonnage": 14698.97, "k1": 0.2939794001, "k2": 0.2895424251, "k3": 3.087371251, "net_tonnage": 6863.227854, "nt_floor_applied": false, "passenger_term": 0.0}, "floors": {"cargo_term": 3674.742501, "cargo_term_floor_applied": true, "draught_depth_factor": 0.1264197531, "gross_tonnage": 14698.97, "k1": 0.2939794001, "k2": 0.2739794001, "k3": 3.087371251, "net_tonnage": 4409.691001, "nt_floor_applied": true, "passenger_term": 0.0}, "with_passengers": {"cargo_term": 6863.227854, "cargo_term_floor_applied": false, "draught_depth_factor": 0.7901234568, "gross_tonnage": 14698.97, "k1": 0.2939794001, "k2": 0.2895424251, "k3": 3.087371251, "net_tonnage": 7233.712404, "nt_floor_applied": false, "passenger_term": 370.4845501}}, "twa_sweep": [{"awa_deg": 0.0, "aws_mps": 16.0, "cd": 0.1, "cl": 0.0, "drag_n": 15680.0, "heeling_moment_nm": 0.0, "lift_n": 0.0, "side_force_n": 0.0, "thrust_n": -15680.0, "twa_deg": 0.0}, {"awa_deg": 18.83236399, "aws_mps": 15.48944959, "cd": 0.1627745466, "cl": 0.7532945594, "drag_n": 23920.18633, "heeling_moment_nm": 3374826.297, "lift_n": 110698.7953, "side_force_n": 112494.2099, "thrust_n": 13093.9429, "twa_deg": 30.0}, {"awa_deg": 38.2132107, "aws_mps": 14.0, "cd": 0.227377369, "cl": 1.309509476, "drag_n": 27296.65315, "heeling_moment_nm": 4212147.191, "lift_n": 157206.6126, "side_force_n": 140404.9064, "thrust_n": 75799.00121, "twa_deg": 60.0}, {"awa_deg": 59.03624347, "aws_mps": 11.66190379, "cd": 0.2967874782, "cl": 1.587149913, "drag_n": 24722.39694, "heeling_moment_nm": 2676616.566, "lift_n": 132209.5877, "side_force_n": 89220.5522, "thrust_n": 100649.2179, "twa_deg": 90.0}, {"awa_deg": 83.41322445, "aws_mps": 8.717797887, "cd": 0.456088163, "cl": 1.521955919, "drag_n": 21230.90399, "heeling_moment_nm": 876524.3469, "lift_n": 70847.04801, "side_force_n": 29217.47823, "thrust_n": 67944.05391, "twa_deg": 120.0}, {"awa_deg": 118.0152463, "aws_mps": 5.663651785, "cd": 0.7801524628, "cl": 1.033079229, "drag_n": 15327.75906, "heeling_moment_nm": 119941.1654, "lift_n": 20297.04482, "side_force_n": 3998.038846, "thrust_n": 25118.23862, "twa_deg": 150.0}, {"awa_deg": 180.0, "aws_mps": 4.0, "cd": 1.1, "cl": 0.0, "drag_n": 10780.0, "heeling_moment_nm": 3.960507748e-11, "lift_n": 0.0, "side_force_n": 1.320169249e-12, "thrust_n": 10780.0, "twa_deg": 180.0}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the tonnage and sail_forces modules: code review, hand-calculated worked example (ITC 1969 gross and net tonnage without and with passengers and with the Reg 4 floors; apparent wind and sail forces) and a true wind angle sweep. tonnage took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN); they must now be nonnegative integers. apparent_wind and sail_forces_apparent returned NaN or infinite forces for non-finite inputs and now refuse them.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
