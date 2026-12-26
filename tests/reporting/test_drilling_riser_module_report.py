@@ -648,7 +648,8 @@ def assert_operations_envelope_oracle(data):
     close(oe["shedding_foam_hz"], 0.2 * 0.5 / 1.2446)
     for key in ("f35_fractional_failed", "f35_nan_mud", "f36_nan_speed", "f36_boolean_diameter",
                 "f42_nan_length", "f42_boolean_length", "f42_nan_depth", "f42_negative_drill_floor",
-                "f43_budget_overflow"):
+                "f43_budget_overflow", "f44_thick_wall", "f44_nan_diameter", "f44_boolean_mass",
+                "f45_nan_depth", "f45_nan_ratio"):
         assert oe[key].startswith("ValueError:"), oe[key]
 
 
@@ -671,6 +672,13 @@ def test_report_records_revision_q_and_f35_f36_f42_f43():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision Q).</b>", "<b>F36, fixed (revision Q).</b>",
                    "<b>F42, fixed (revision Q).</b>", "<b>F43, fixed (revision Q).</b>",
-                   "<b>F44, open (revision Q).</b>", "<b>F45, open (revision Q).</b>",
                    "Table 18.", "Revision Q: operations envelope", "<td>Q</td>"):
         assert marker in text
+
+
+def test_report_records_revision_r_and_f44_f45_fixed():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F44, fixed (revision R).</b>", "<b>F45, fixed (revision R).</b>",
+                   "<td>R</td>"):
+        assert marker in text
+    assert "F44, open" not in text and "F45, open" not in text

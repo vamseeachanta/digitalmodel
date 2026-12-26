@@ -1,0 +1,21 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Values were read from the free October 2010 PDF at the URL below (retrieved 2026-12-26).
+# The clause states the values for a concrete-coated pipe; other coatings are not established.
+# Numerical values with clause locators only, never the standard's text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f109-2010-sec-3-4-6:
+    title: "On-Bottom Stability Design of Submarine Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F109.pdf"
+    catalogue_number: "DNV-RP-F109"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Page 14, Sec. 3.4.6 (soil resistance, Coulomb friction coefficient)"
+    table: null
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause locators only, no text reproduced. Friction coefficient for a concrete-coated pipe on sand, clay and rock."

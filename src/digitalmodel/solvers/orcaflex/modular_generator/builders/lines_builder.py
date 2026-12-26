@@ -320,14 +320,16 @@ class LinesBuilder(BaseBuilder):
                 ["Anchored", end_b_x, end_b_y, end_b_z, 180,
                  90 + self.spec.environment.seabed.slope, 0, None]]
 
-    def _segment_coating_layers(self, purpose: str, *,
-                                last_only: bool = False) -> list[list[list[float]]]:
+    def _segment_coating_layers(self, purpose: str, *, last_only: bool = False,
+                                skip_leading: int = 0) -> list[list[list[float]]]:
         """Coating layers [thickness, density] of each pipeline segment.
 
         Resolved through the emitted line types and coating data, so a weight
         coating counts only on the segments whose line type uses it (#4954).
-        ``last_only`` resolves the End B segment alone. A General-category
-        segment (a tensioner slider, #7300) has no pipe coating and is refused.
+        ``last_only`` resolves the End B segment alone. ``skip_leading`` leaves
+        out that many End A segments, which the caller accounts for itself. A
+        General-category segment (a tensioner slider, #7300) has no pipe
+        coating and is refused.
         """
         from .context import BuilderContext
         from .linetype_builder import LineTypeBuilder
@@ -342,7 +344,7 @@ class LinesBuilder(BaseBuilder):
         segment_layers = []
         general = self.spec.pipeline.general_line_type_names()
         segments = self.spec.pipeline.segments
-        for segment in (segments[-1:] if last_only else segments):
+        for segment in (segments[-1:] if last_only else segments[skip_leading:]):
             if segment.type in general:
                 raise ValueError(
                     f"{purpose} takes the pipe as uniform, but segment line type "
@@ -355,13 +357,14 @@ class LinesBuilder(BaseBuilder):
             segment_layers.append(coatings[reference])
         return segment_layers
 
-    def _uniform_coating_layers(self, purpose: str) -> list[list[float]]:
+    def _uniform_coating_layers(self, purpose: str,
+                                skip_leading: int = 0) -> list[list[float]]:
         """The one coating of a pipe whose segments all have the same coating.
 
         A seed taken as one uniform pipe has no stated rule for segments with
         different coatings, so they are refused rather than averaged.
         """
-        segment_layers = self._segment_coating_layers(purpose)
+        segment_layers = self._segment_coating_layers(purpose, skip_leading=skip_leading)
         layers = segment_layers[0]
         if any(other != layers for other in segment_layers[1:]):
             raise ValueError(f"{purpose} requires uniform segment coatings")
@@ -488,6 +491,14 @@ class LinesBuilder(BaseBuilder):
         Equations and limitations: slay-campaign/case-table.yml,
         static_equilibrium_screen. The seed uses an empty uniform coated pipe:
         the coating of its segments, which must all be the same.
+
+        General-category sections at End A (a tensioner slider, #7300) must
+        lie on the level firing line and the supported stinger arc. Their own
+        submerged weight (mass per length less the displaced water of their
+        OD) acts over their drop on the arc (none on the level firing line), so the touchdown horizontal tension is
+        T - sum(w_i * dz_i) over the arc and the suspended pipe. The pipe
+        weight sets the suspended catenary. A General-category section
+        anywhere else is refused.
         """
         from digitalmodel.installation.pipelay.integrity import G_STANDARD
         from .linetype_builder import material_properties
@@ -498,19 +509,47 @@ class LinesBuilder(BaseBuilder):
         wall = pipe.dimensions.wall_thickness
         density = material_properties(pipe.material)["MaterialDensity"]
         mass = density * math.pi / 4 * (od**2 - (od - 2 * wall)**2)
+        arc = sum(section.length for section in stinger.sections)
+        radius = stinger.radius
+        general = {t.name: t for t in pipe.general_line_types}
+        leading = 0
+        while leading < len(pipe.segments) and pipe.segments[leading].type in general:
+            leading += 1
+        slider_length = sum(segment.length for segment in pipe.segments[:leading])
+        # End A sits firing_line_length ahead of the curve (_slay_endpoints):
+        # the line runs that far level before it reaches the arc.
+        level = stinger.firing_line_length
+        if slider_length > level + arc:
+            raise ValueError(
+                f"S-lay seed takes the End A General-category sections ({slider_length} m) "
+                f"as supported on the level firing line ({level} m) and the stinger arc "
+                f"({arc} m); they extend beyond it, so the "
+                "seed is not established: give the End B position (slay_end_b_x)")
+        water = self.spec.environment.water.density
+        slider_drop_weight = 0.0
+        start = 0.0
+        for segment in pipe.segments[:leading]:
+            line_type = general[segment.type]
+            w = (line_type.mass_per_length
+                 - water * math.pi / 4 * line_type.outer_diameter**2) * G_STANDARD
+            end = start + segment.length
+            on_arc = (max(0.0, start - level), max(0.0, end - level))
+            slider_drop_weight += w * radius * (math.cos(on_arc[0] / radius)
+                                                - math.cos(on_arc[1] / radius))
+            start = end
+        slider_drop = radius * (1 - math.cos(max(0.0, slider_length - level) / radius))
         # Only the coating of the segments counts, not every listed weight
         # coating (#4954); segments with different coatings are refused.
-        for thickness, coating_density in self._uniform_coating_layers("S-lay seed"):
+        for thickness, coating_density in self._uniform_coating_layers("S-lay seed",
+                                                                       skip_leading=leading):
             outer = od + 2 * thickness
             mass += coating_density * math.pi / 4 * (outer**2 - od**2)
             od = outer
-        weight = (mass - self.spec.environment.water.density * math.pi / 4 * od**2) * G_STANDARD
-        arc = sum(section.length for section in stinger.sections)
-        radius = stinger.radius
+        weight = (mass - water * math.pi / 4 * od**2) * G_STANDARD
         drop = radius * (1 - math.cos(arc / radius))
         hanging_height = height - drop
         tension = self.spec.equipment.tensioner.tension_value
-        horizontal = tension - weight * height
+        horizontal = tension - slider_drop_weight - weight * (height - slider_drop)
         if min(weight, hanging_height, horizontal) <= 0:
             raise ValueError("S-lay seed requires positive weight, hanging height and horizontal tension")
         a = horizontal / weight

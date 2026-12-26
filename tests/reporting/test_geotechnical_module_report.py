@@ -525,11 +525,14 @@ def test_revision_j_cites_the_author_version_it_read():
     assert "public author version" not in page
     assert "from unrounded velocities" not in page
     assert "whether the source intends a smoothed transition is not established" not in page
+    assert "agrees with every printed value" not in page
     assert f'<a href="{LARSEN_2016_AUTHOR_VERSION}">' in page
     for marker in ("read for this report on 2026-12-26",
                    "equation 4, page 7", "equations 13 to 15, page 16", "equation 16, page 17",
                    "Table 1, page 14", "pages 29 to 31", "a 0.55 and b -1.12",
-                   "says nothing about a smoothed transition"):
+                   "says nothing about a smoothed transition",
+                   "its m (0.333) and KC (28.667) come from the rounded velocities"
+                   " and differ from the printed 0.34 and 28.5"):
         assert marker in page, marker
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     entry = next(c for c in changes if c["revision"] == "J")
