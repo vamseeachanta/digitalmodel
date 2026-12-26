@@ -1,4 +1,4 @@
-"""Cummins radiation-memory equation for one DOF (digitalmodel #1358).
+"""Cummins radiation-memory equation, one DOF and coupled (digitalmodel #1358).
 
 The time-domain equation of motion of a floating body in one DOF is::
 
@@ -16,8 +16,9 @@ Symposium on Naval Hydrodynamics)::
 forecast, transferred through an excitation-force RAO the same way
 :mod:`.reconstruct` transfers a motion RAO. :func:`retardation_kernel_matrix`
 and :func:`simulate_cummins_coupled` solve the same equation with coupled
-DOFs (matrix M, A_inf, C and K). A state-space fit of the kernel is not
-part of this module.
+DOFs (matrix M, A_inf, C and K), and :func:`cummins_forecast_coupled`
+drives that solver with the excitation force of each DOF. A state-space
+fit of the kernel is not part of this module.
 """
 
 from __future__ import annotations
@@ -208,6 +209,44 @@ def simulate_cummins_coupled(
     return x
 
 
+def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object,
+                      asset_location: object):
+    """Excitation force of each DOF in ``dofs`` at the asset, on the forecast grid.
+
+    Validates the forecast, ``dt`` and ``asset_location`` as
+    :func:`cummins_forecast` documents. Returns ``(t, force, loc, t0,
+    horizon)`` with ``force`` of shape ``(len(t), len(dofs))``.
+    """
+    dt = validate.positive("dt", dt)
+    loc = validate.finite_values("asset_location", asset_location)
+    if loc.shape != (2,):
+        raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")
+    if not forecast.components:
+        raise ValueError("forecast has no wave components")
+    t0 = validate.finite("origin_time", forecast.origin_time)
+    horizon = validate.positive("horizon", forecast.horizon)
+    ref = validate.finite_values("phase_reference_location",
+                                 forecast.phase_reference_location)
+    n = int(np.floor(horizon / dt + 1e-9)) + 1
+    if n < 2:
+        raise ValueError(f"horizon {horizon} s is shorter than one dt = {dt} s")
+    t = t0 + dt * np.arange(n)
+    force = np.zeros((n, len(dofs)))
+    for c in forecast.components:
+        omega = validate.non_negative("component omega", c.omega)
+        amp, phase, heading = (validate.finite(f"component {f}", getattr(c, f))
+                               for f in ("amplitude", "phase", "heading"))
+        brad = np.deg2rad(heading)
+        proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
+        arg = omega * t + phase - wavenumber(omega, forecast.water_depth) * proj
+        for j, dof in enumerate(dofs):
+            h = complex(force_rao.H(dof, omega, heading))
+            if not np.isfinite(h):
+                raise ValueError(f"force RAO for {dof} must be finite at omega={omega}")
+            force[:, j] += amp * abs(h) * np.cos(arg + np.angle(h))
+    return t, force, loc, t0, horizon
+
+
 def cummins_forecast(
     forecast: WaveForecast, force_rao, dof: str, *, mass: object, a_inf: object,
     stiffness: object, kernel: object, dt: object,
@@ -236,36 +275,59 @@ def cummins_forecast(
     """
     if dof not in DOF_NAMES:
         raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
-    dt = validate.positive("dt", dt)
-    loc = validate.finite_values("asset_location", asset_location)
-    if loc.shape != (2,):
-        raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")
-    if not forecast.components:
-        raise ValueError("forecast has no wave components")
-    t0 = validate.finite("origin_time", forecast.origin_time)
-    horizon = validate.positive("horizon", forecast.horizon)
-    ref = validate.finite_values("phase_reference_location",
-                                 forecast.phase_reference_location)
-    n = int(np.floor(horizon / dt + 1e-9)) + 1
-    if n < 2:
-        raise ValueError(f"horizon {horizon} s is shorter than one dt = {dt} s")
-    t = t0 + dt * np.arange(n)
-    force = np.zeros(n)
-    for c in forecast.components:
-        omega = validate.non_negative("component omega", c.omega)
-        amp, phase, heading = (validate.finite(f"component {f}", getattr(c, f))
-                               for f in ("amplitude", "phase", "heading"))
-        h = complex(force_rao.H(dof, omega, heading))
-        if not np.isfinite(h):
-            raise ValueError(f"force RAO for {dof} must be finite at omega={omega}")
-        brad = np.deg2rad(heading)
-        proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
-        k = wavenumber(omega, forecast.water_depth)
-        force += amp * abs(h) * np.cos(omega * t + phase - k * proj + np.angle(h))
+    t, force, loc, t0, horizon = _excitation_force(forecast, force_rao, (dof,), dt,
+                                                    asset_location)
+    force = force[:, 0]
     x = simulate_cummins(mass, a_inf, stiffness, kernel, dt, force)
     return MotionForecast(
         t=t, dof={dof: x}, origin_time=t0, horizon=horizon,
         metadata={"method": "cummins", "starts_at_rest": True, "force": force,
+                  "asset_location": (float(loc[0]), float(loc[1])),
+                  "n_components": len(forecast.components)},
+    )
+
+
+def cummins_forecast_coupled(
+    forecast: WaveForecast, force_rao, dofs, *, mass: object, a_inf: object,
+    stiffness: object, kernel: object, dt: object,
+    asset_location: object = (0.0, 0.0),
+) -> MotionForecast:
+    """Coupled-DOF motion from the Cummins equation driven by a phased forecast.
+
+    Builds the excitation force of each DOF in ``dofs`` as
+    :func:`cummins_forecast` does, stacks them in the order of ``dofs`` and
+    passes them to :func:`simulate_cummins_coupled`. Row and column ``j`` of
+    ``mass``, ``a_inf``, ``stiffness`` and ``kernel`` belong to ``dofs[j]``.
+    The body starts at rest at ``origin_time`` (``starts_at_rest`` in
+    metadata). Results carry the units of the caller's matrices and force
+    RAO (for example radians for a rotation solved in N m and N m/rad);
+    no conversion to degrees is applied.
+
+    Accepted input: ``dofs`` a non-empty sequence of distinct names from
+    ``DOF_NAMES`` (not a bare string); ``forecast``, ``force_rao``,
+    ``asset_location`` and ``dt`` as in :func:`cummins_forecast`; ``mass``,
+    ``a_inf``, ``stiffness`` and ``kernel`` as in
+    :func:`simulate_cummins_coupled` with ``n = len(dofs)``.
+    """
+    if isinstance(dofs, (str, bytes)):
+        raise TypeError("dofs must be a sequence of DOF names, not a string")
+    names = tuple(dofs)
+    if not names:
+        raise ValueError("dofs must name at least one DOF")
+    for name in names:
+        if not isinstance(name, str) or name not in DOF_NAMES:
+            raise ValueError(f"unknown dof {name!r}; expected one of {DOF_NAMES}")
+    if len(set(names)) != len(names):
+        raise ValueError(f"dofs must be distinct, got {names}")
+    t, force, loc, t0, horizon = _excitation_force(forecast, force_rao, names, dt,
+                                                    asset_location)
+    x = simulate_cummins_coupled(mass, a_inf, stiffness, kernel, dt, force)
+    return MotionForecast(
+        t=t, dof={name: x[:, j] for j, name in enumerate(names)},
+        origin_time=t0, horizon=horizon,
+        metadata={"method": "cummins_coupled", "starts_at_rest": True,
+                  "force": {name: force[:, j] for j, name in enumerate(names)},
+                  "dofs": names,
                   "asset_location": (float(loc[0]), float(loc[1])),
                   "n_components": len(forecast.components)},
     )
