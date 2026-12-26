@@ -165,6 +165,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_control_systems_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_intervention_module_report.py": (
+        "renders the well intervention analysis under "
+        "docs/reports/modules/intervention, not docs/api; "
+        "tests/reporting/test_intervention_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_on_bottom_stability_module_report.py": (
         "renders the on-bottom stability absolute-check analysis under "
         "docs/reports/modules/on_bottom_stability, not docs/api; "

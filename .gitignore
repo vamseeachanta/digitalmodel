@@ -651,6 +651,14 @@ docs/reports/*
 !/docs/reports/modules/control_systems/changes.json
 !/docs/reports/modules/control_systems/results.json
 !/docs/reports/modules/control_systems/manifest.json
+# intervention module report (#7995)
+!/docs/reports/modules/intervention/
+/docs/reports/modules/intervention/*
+!/docs/reports/modules/intervention/README.md
+!/docs/reports/modules/intervention/index.html
+!/docs/reports/modules/intervention/changes.json
+!/docs/reports/modules/intervention/results.json
+!/docs/reports/modules/intervention/manifest.json
 
 # safety_case module report (#7987)
 !/docs/reports/modules/safety_case/
@@ -1155,6 +1163,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_control_systems_module_report.py
+!/scripts/reports/build_intervention_module_report.py
 !/scripts/reports/build_riser_bom_module_report.py
 !/scripts/reports/build_installation_pamphlet_module_report.py
 !/scripts/reports/build_jumper_installation_module_report.py
