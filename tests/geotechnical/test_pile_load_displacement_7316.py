@@ -91,13 +91,15 @@ def test_head_displacement_at_a_working_load():
     answer = head_displacement_at_load(result, working)
     assert answer["status"] == "established"
     assert answer["head_load_kn"] == pytest.approx(working, rel=1e-9)
-    # Worked example (pinned): D 1.5 m, L 20 m, dense sand, EA 1.0e7 kN, load 9241.7 kN.
-    # Tip z = 0.00935 m = 0.00624 D gives Q/Qp = 0.25 + 0.25 * (0.00624 - 0.002) / 0.011
-    # = 0.346 of 14137 kN = 4895 kN; the shaft (4346 kN) is fully mobilised beyond 2.54 mm;
-    # elastic shortening adds 0.0156 m, so the head settles 0.0249 m.
-    assert answer["tip_kn"] == pytest.approx(4895.47, rel=1e-5)
+    # Worked example (pinned): D 1.5 m, L 20 m, dense sand, EA 1.0e7 kN, load 9236.3 kN.
+    # Shaft 0.46 x 10 x pi x 1.5 x 20^2 / 2 = 4335.4 kN (mid-depth slices, #7332 read),
+    # fully mobilised beyond 2.54 mm, so the tip takes 9236.3 - 4335.4 = 4900.9 kN
+    # = 0.3467 of 14137 kN: Q/Qp = 0.25 + 0.25 (z/D - 0.002) / 0.011 gives
+    # z = 0.006253 D = 0.00938 m. Shortening (184725.6 - pi 1.5 x 4.6 x 1335.0) / 1e7
+    # = 0.01558 m, so the head settles 0.02496 m.
+    assert answer["tip_kn"] == pytest.approx(4900.88, rel=1e-5)
     assert answer["shaft_kn"] == pytest.approx(static["skin_friction_kn"], rel=1e-9)
-    assert answer["head_displacement_m"] == pytest.approx(0.024944, rel=1e-4)
+    assert answer["head_displacement_m"] == pytest.approx(0.024959, rel=1e-4)
     over = head_displacement_at_load(result, 2.0 * static["total_capacity_kn"])
     assert over["status"] == "not established"
     assert over["head_displacement_m"] is None
