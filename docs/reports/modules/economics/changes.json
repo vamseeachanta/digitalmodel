@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report on pipeline_cost_model: public API inventory, a synthetic 24 m pipe priced by hand through the steel, coating and weld base and the eight installed-cost categories, and a wall thickness sweep. estimate_pipeline_capex dropped a mobilisation_cost given without the vessel inputs, and a tie_in_ends given without a per-end cost, so the total left out an input the caller supplied (F1, F2); both now raise ValueError.",
+    "date": "2026-12-26",
+    "revision": "A"
+  }
+]

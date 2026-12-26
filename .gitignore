@@ -546,6 +546,15 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# economics module report (#8241)
+!/docs/reports/modules/economics/
+/docs/reports/modules/economics/*
+!/docs/reports/modules/economics/README.md
+!/docs/reports/modules/economics/index.html
+!/docs/reports/modules/economics/changes.json
+!/docs/reports/modules/economics/results.json
+!/docs/reports/modules/economics/manifest.json
+!/scripts/reports/build_economics_module_report.py
 # uncertainty module report (#7114)
 !/docs/reports/modules/uncertainty/
 /docs/reports/modules/uncertainty/*
@@ -1220,6 +1229,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_cathodic_protection_module_report.py
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
+!/scripts/reports/build_economics_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
 !/scripts/reports/build_on_bottom_stability_module_report.py
 !/docs/reports/

@@ -1,0 +1,18 @@
+{
+  "artifacts": {
+    "README.md": "0f2c585db58183b6abeeb5ba4688e50e51f825597f5ca2a228ac8e5575b24efe",
+    "changes.json": "c17ec4fcb548aaab2bea7c7425c493503b3d53c7f09407f7388d15e2149da828",
+    "index.html": "5563a945a625d41b5b59afc680588449676d39de223a2e017c0a266d0615bd25",
+    "results.json": "22b10c8ec16ece96bdb97987e933ccc08b1edaeb3cc8567056115c6f260cda97"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_economics_module_report.py": "5127fa85edd623c0995488e1f881a0b54db48195d32dc6d4adde98eb934adc2f",
+    "src/digitalmodel/economics/pipeline_cost_model.py": "6b9bd95c106826809e60f12f885d4521c365a69efad296313fb53e340cc8ff0a",
+    "tests/field_development/test_pipeline_cost_model.py": "382ddc89980f9691a714f8cc72fa77f69408997f234d9bc6062cdca49e596148",
+    "tests/reporting/test_economics_module_report.py": "1e6a3c4199c37404feba68763a3380d550bf1142a38d4a744b8fac993489b5d2"
+  }
+}

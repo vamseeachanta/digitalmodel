@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Economics module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Economics module report</h1>
+<p>Revision A: the caller-priced pipeline cost model; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic 24 m pipe of 1 m outside diameter and 100.000 mm wall, <code>estimate_pipeline_cost</code> gives a steel mass of 6,785.840 kg (2160 π) and an evaluated steel, coating and weld/NDT subtotal of 13,897.875 USD (4392 π + 100). With all eight categories priced, <code>estimate_pipeline_capex</code> gives 17,854.813 USD (4418.4 π + 3974) over 2.000 lay days. Every value equals its hand closed form in section 5 to a relative 1e-12 [H, S, T]. All rates are synthetic; the module holds no price data, and no figure here is a market estimate.</p>
+<p>The code review found two defects, now fixed: <code>estimate_pipeline_capex</code> dropped a <code>mobilisation_cost</code> given without the vessel inputs, and a <code>tie_in_ends</code> given without a per-end cost, so the total left out an input the caller supplied (F1, F2). Both now raise ValueError. Two findings stay open (section 8).</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-26</td><td>Initial module report on pipeline_cost_model: public API inventory, a synthetic 24 m pipe priced by hand through the steel, coating and weld base and the eight installed-cost categories, and a wall thickness sweep. estimate_pipeline_capex dropped a mobilisation_cost given without the vessel inputs, and a tie_in_ends given without a per-end cost, so the total left out an input the caller supplied (F1, F2); both now raise ValueError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/economics</code> holds five modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. <code>lng_export_economics</code> and <code>lng_terminal_cost</code> are left for later revisions; <code>energy_tech_screen</code> and <code>ppa_vs_grid_screen</code> are under issue #8068 and are not reviewed here.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic [H]. They are not a project, a quotation or a market rate.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Length; joint length</td><td>24; 12</td><td>m</td><td>[H]</td></tr>
+<tr><td>Outside diameter; wall thickness</td><td>1000.000; 100.000</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Steel density</td><td>1000</td><td>kg/m³</td><td>[H]</td></tr>
+<tr><td>Steel; coating; weld/NDT rate</td><td>2; 3; 100</td><td>USD/kg; USD/m²; USD/weld</td><td>[H]</td></tr>
+<tr><td>Concrete thickness; rate</td><td>100.000 mm; 10</td><td>mm; USD/m³</td><td>[H]</td></tr>
+<tr><td>Vessel day rate; lay rate; mobilisation</td><td>1000; 12; 500</td><td>USD/day; m/day; USD</td><td>[H]</td></tr>
+<tr><td>Survey fixed; per km</td><td>50; 1000</td><td>USD; USD/km</td><td>[H]</td></tr>
+<tr><td>Shore approach; tie-in per end (2 ends)</td><td>700; 300</td><td>USD</td><td>[H]</td></tr>
+<tr><td>Wall sweep</td><td>25.000, 50.000, 100.000, 200.000</td><td>mm</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources. The steel density of 1000 kg/m³ is chosen for the arithmetic, not carbon steel.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Steel area is π t (OD − t), equal to π/4 (OD² − ID²) with ID = OD − 2t; mass is area × length × density. Coating area is π OD L, without ends or field joints. Sections are ceil(L / joint length); connecting welds are one fewer, computed on exact ratios of the floats. Concrete volume is π t<sub>c</sub> (OD + t<sub>c</sub>) L over the steel OD. Lay days are L / lay rate; installation is days × day rate + mobilisation. Survey is fixed + per-km × L / 1000. Tie-in is per-end × ends. Total and cost per km sum the evaluated categories only [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>PipelineCostInputs</code></td><td>Snapshot of the base inputs.</td><td>Frozen record of SI geometry, rates, currency label and provenance. [S]</td></tr><tr><td><code>PipelineCostEstimate</code></td><td>-</td><td>Steel mass [kg], coating area [m²], weld count, steel, coating and weld/NDT cost, total and cost per metre [currency], units and category status. [S]</td></tr><tr><td><code>estimate_pipeline_cost</code></td><td>Length, OD, wall, joint length [m]; density [kg/m³]; rates per kg, per m² and per weld; currency; provenance.</td><td>PipelineCostEstimate. [S]</td></tr><tr><td><code>CAPEX_CATEGORIES</code></td><td>-</td><td>The eight installed-cost category names. [S]</td></tr><tr><td><code>PipelineCapexEstimate</code></td><td>-</td><td>Per-category cost or None, total and cost per km over evaluated categories, lay days. [S]</td></tr><tr><td><code>estimate_pipeline_capex</code></td><td>Base inputs; optional concrete, vessel, survey, shore-approach and tie-in groups.</td><td>PipelineCapexEstimate. [S]</td></tr><tr><td><code>capex_sensitivity</code></td><td>Override dicts; common inputs.</td><td>List of (case, PipelineCapexEstimate). [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of <code>pipeline_cost_model</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>[H1] ID = 1 − 2 × 0.1 = 0.8 m; area = π/4 (1 − 0.64) = 0.09 π m². Mass = 24 × 1000 × 0.09 π = 2160 π = 6,785.840 kg; at 2 USD/kg the steel costs 4320 π = 13,571.680 USD.</p>
+<p>[H2] Coating area = π × 1 × 24 = 24 π m²; at 3 USD/m² it costs 72 π = 226.195 USD. Two 12 m sections give one weld, 100 USD. Subtotal = 4392 π + 100 = 13,897.875 USD; per metre 183 π + 100/24 = 579.078 USD/m.</p>
+<p>[H3] Concrete volume = π × 0.1 × 1.1 × 24 = 2.64 π m³; at 10 USD/m³, 26.4 π = 82.938 USD. Lay days = 24/12 = 2; installation = 2 × 1000 + 500 = 2500 USD. Survey = 50 + 1000 × 24/1000 = 74 USD. Tie-in = 2 × 300 = 600 USD. Total = 4392 π + 100 + 26.4 π + 2500 + 74 + 700 + 600 = 4418.4 π + 3974 = 17,854.813 USD; per km, total / 0.024.</p>
+<p>[H4] Wall sweep with the base rates only: mass = π t (1 − t) × 24 × 1000 and total = 2 × mass + 72 π + 100, since coating and welds do not depend on the wall.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1 and F2. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Category</th><th>Cost [USD]</th><th>Hand form [USD]</th><th>Status</th></tr></thead><tbody><tr><td>steel</td><td>13,571.680</td><td>4320 π</td><td>EVALUATED</td></tr><tr><td>coating</td><td>226.195</td><td>72 π</td><td>EVALUATED</td></tr><tr><td>concrete_coating</td><td>82.938</td><td>26.4 π</td><td>EVALUATED</td></tr><tr><td>weld_ndt</td><td>100.000</td><td>1 × 100</td><td>EVALUATED</td></tr><tr><td>installation</td><td>2,500.000</td><td>2 × 1000 + 500</td><td>EVALUATED</td></tr><tr><td>survey</td><td>74.000</td><td>50 + 1000 × 0.024</td><td>EVALUATED</td></tr><tr><td>shore_approach</td><td>700.000</td><td>700</td><td>EVALUATED</td></tr><tr><td>tie_in_commissioning</td><td>600.000</td><td>2 × 300</td><td>EVALUATED</td></tr>
+<tr><td>Total</td><td>17,854.813</td><td>4418.4 π + 3974</td><td>-</td></tr>
+<tr><td>Cost per km</td><td>743,950.541</td><td>total / 0.024</td><td>-</td></tr></tbody></table>
+<p class="caption">Table 4. Installed-cost breakdown of the synthetic pipe [H3, S].</p>
+<table><thead><tr><th>Wall thickness [mm]</th><th>Steel mass [kg]</th><th>Base total [USD]</th></tr></thead><tbody><tr><td>25.000</td><td>1,837.832</td><td>4,001.858</td></tr><tr><td>50.000</td><td>3,581.416</td><td>7,489.026</td></tr><tr><td>100.000</td><td>6,785.840</td><td>13,897.875</td></tr><tr><td>200.000</td><td>12,063.716</td><td>24,453.626</td></tr></tbody></table>
+<p class="caption">Table 5. Wall sweep through <code>capex_sensitivity</code> with no optional category [H4, S].</p>
+<p>Displayed values are rounded to three decimals; <a href="results.json">results.json</a> keeps 13 significant digits.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>estimate_pipeline_capex</code> read <code>mobilisation_cost</code> only inside the vessel group. Given without <code>vessel_day_rate</code> and <code>lay_rate_m_per_day</code>, a mobilisation of 500 USD, or a NaN, was dropped without a note and installation stayed NOT_EVALUATED. A nonzero value is now refused with ValueError [S, T].</li>
+<li><b>F2, fixed.</b> <code>tie_in_ends</code> was read only with <code>tie_in_cost_per_end</code>. A count of 4, or of −1, without the per-end cost was dropped. A count other than the default 2 is now refused without the per-end cost [S, T].</li>
+<li><b>F3, open.</b> <code>capex_sensitivity</code> passes case keys through; a misspelt key such as <code>vesel_day_rate</code> raises TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use [S].</li>
+<li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
+<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other four modules of the package.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 is recommended to raise ValueError naming the unknown key. Later revisions should cover <code>lng_terminal_cost</code> and <code>lng_export_economics</code>; any rate used in a project estimate needs a cited, dated source.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report on pipeline_cost_model: public API inventory, a synthetic 24 m pipe priced by hand through the steel, coating and weld base and the eight installed-cost categories, and a wall thickness sweep. estimate_pipeline_capex dropped a mobilisation_cost given without the vessel inputs, and a tie_in_ends given without a per-end cost, so the total left out an input the caller supplied (F1, F2); both now raise ValueError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source <code>src/digitalmodel/economics/pipeline_cost_model.py</code>; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/economics/pipeline_cost_model.py</code>; SHA-256: <code>6b9bd95c106826809e60f12f885d4521c365a69efad296313fb53e340cc8ff0a</code></li><li><code>scripts/reports/build_economics_module_report.py</code>; SHA-256: <code>5127fa85edd623c0995488e1f881a0b54db48195d32dc6d4adde98eb934adc2f</code></li><li><code>tests/reporting/test_economics_module_report.py</code>; SHA-256: <code>1e6a3c4199c37404feba68763a3380d550bf1142a38d4a744b8fac993489b5d2</code></li><li><code>tests/field_development/test_pipeline_cost_model.py</code>; SHA-256: <code>382ddc89980f9691a714f8cc72fa77f69408997f234d9bc6062cdca49e596148</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"base": {"category_status": {"coating": "EVALUATED", "installation": "NOT_EVALUATED", "remaining_categories": "NOT_EVALUATED", "steel": "EVALUATED", "weld_ndt": "EVALUATED"}, "coating_area_m2": 75.39822368616, "coating_cost": 226.1946710585, "cost_per_m": 579.0781222736, "steel_cost": 13571.68026351, "steel_mass_kg": 6785.840131754, "total_cost": 13897.87493457, "weld_count": 1, "weld_ndt_cost": 100.0}, "capex": {"breakdown": {"coating": 226.1946710585, "concrete_coating": 82.93804605477, "installation": 2500.0, "shore_approach": 700.0, "steel": 13571.68026351, "survey": 74.0, "tie_in_commissioning": 600.0, "weld_ndt": 100.0}, "category_status": {"coating": "EVALUATED", "concrete_coating": "EVALUATED", "installation": "EVALUATED", "shore_approach": "EVALUATED", "steel": "EVALUATED", "survey": "EVALUATED", "tie_in_commissioning": "EVALUATED", "weld_ndt": "EVALUATED"}, "cost_per_km": 743950.5408592, "lay_days": 2.0, "total_cost": 17854.81298062}, "inputs": {"base": {"coating_rate_per_m2": 3.0, "currency": "USD", "input_provenance": "Synthetic inputs for the #8241 module report", "joint_length_m": 12.0, "length_m": 24.0, "outer_diameter_m": 1.0, "steel_density_kg_m3": 1000.0, "steel_rate_per_kg": 2.0, "wall_thickness_m": 0.1, "weld_ndt_rate_per_weld": 100.0}, "categories": {"concrete_rate_per_m3": 10.0, "concrete_thickness_m": 0.1, "lay_rate_m_per_day": 12.0, "mobilisation_cost": 500.0, "shore_approach_cost": 700.0, "survey_fixed_cost": 50.0, "survey_rate_per_km": 1000.0, "tie_in_cost_per_end": 300.0, "vessel_day_rate": 1000.0}, "sweep_wall_m": [0.025, 0.05, 0.1, 0.2]}, "sweep": [{"steel_mass_kg": 1837.83170235, "total_cost": 4001.858075759, "wall_thickness_m": 0.025}, {"steel_mass_kg": 3581.415625092, "total_cost": 7489.025921243, "wall_thickness_m": 0.05}, {"steel_mass_kg": 6785.840131754, "total_cost": 13897.87493457, "wall_thickness_m": 0.1}, {"steel_mass_kg": 12063.71578978, "total_cost": 24453.62625063, "wall_thickness_m": 0.2}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report on pipeline_cost_model: public API inventory, a synthetic 24 m pipe priced by hand through the steel, coating and weld base and the eight installed-cost categories, and a wall thickness sweep. estimate_pipeline_capex dropped a mobilisation_cost given without the vessel inputs, and a tie_in_ends given without a per-end cost, so the total left out an input the caller supplied (F1, F2); both now raise ValueError.", "date": "2026-12-26", "revision": "A"}]</script></body></html>
