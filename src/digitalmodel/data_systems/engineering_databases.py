@@ -29,7 +29,8 @@ DATABASES = frozenset(
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
-        "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
+        "seabed_roughness", "pipe_soil_dynamic_stiffness", "seawater_properties", "marine_growth",
+        "f110_friction_bounds",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -144,6 +145,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
+    elif database == "pipe_soil_dynamic_stiffness":
+        _check_pipe_soil_stiffness_row(row)
     elif database == "seawater_properties":
         _check_seawater_row(row, citation)
     elif database == "marine_growth":
@@ -192,6 +195,33 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_touchdown_soil(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+_SOIL_STRENGTH = {
+    "sand": ("friction_angle_min_deg", "friction_angle_max_deg"),
+    "clay": ("undrained_shear_strength_min_kpa", "undrained_shear_strength_max_kpa"),
+}
+
+
+def _check_pipe_soil_stiffness_row(row: dict[str, Any]) -> None:
+    """DNV-RP-F105 (2006) Tables 7-1/7-2 and 7-5/7-6: one strength measure per soil."""
+    for soil, keys in _SOIL_STRENGTH.items():
+        values = [row[k] for k in keys]
+        if soil == row["soil"]:
+            if all(v is None for v in values):
+                raise CatalogueValidationError("a soil class needs a strength range")
+        elif any(v is not None for v in values):
+            raise CatalogueValidationError(f"a {row['soil']} row carries no {soil} strength")
+    low, high = (row[k] for k in _SOIL_STRENGTH[row["soil"]])
+    if low is not None and high is not None and not low < high:
+        raise CatalogueValidationError("strength range must have min below max")
+    for base in ("submerged_unit_weight", "void_ratio", "static_vertical_stiffness"):
+        unit = {"submerged_unit_weight": "_kn_m3", "void_ratio": "",
+                "static_vertical_stiffness": "_kn_m_m"}[base]
+        if row[f"{base}_min{unit}"] > row[f"{base}_max{unit}"]:
+            raise CatalogueValidationError(f"{base} range must have min at or below max")
+    if not row["cl_kn_m2_5"] < row["cv_kn_m2_5"]:
+        raise CatalogueValidationError("CL must be below CV, as in Tables 7-5 and 7-6")
 
 
 def _half_last_digit(value: float, significant: int) -> float:
@@ -695,6 +725,30 @@ def load_seabed_roughness(
     seabeds = [row["seabed"] for row in rows]
     if len(set(seabeds)) != len(seabeds):
         raise CatalogueValidationError("duplicate seabed class")
+    return rows
+
+
+def load_pipe_soil_dynamic_stiffness(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue (#7315).
+
+    Within each soil the classes run from the weakest to the strongest: the
+    strength ranges must join end to end, and CV, CL and the static stiffness
+    must rise from class to class, as in Tables 7-1, 7-2, 7-5 and 7-6.
+    """
+    rows = load_database("pipe_soil_dynamic_stiffness", directory, allow_synthetic=allow_synthetic)
+    for soil, (low_key, high_key) in _SOIL_STRENGTH.items():
+        group = [row for row in rows if row["soil"] == soil]
+        for weaker, stronger in zip(group, group[1:]):
+            if weaker[high_key] is None or weaker[high_key] != stronger[low_key]:
+                raise CatalogueValidationError(f"{soil} strength ranges must join end to end")
+            for key in ("cv_kn_m2_5", "cl_kn_m2_5", "static_vertical_stiffness_max_kn_m_m"):
+                if not stronger[key] > weaker[key]:
+                    raise CatalogueValidationError(f"{soil} {key} must rise with strength")
+    classes = [row["soil_class"] for row in rows]
+    if len(set(classes)) != len(classes):
+        raise CatalogueValidationError("duplicate soil class")
     return rows
 
 

@@ -1189,6 +1189,17 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
 
 
+# #7315: the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue is a register row.
+def test_pipe_soil_dynamic_stiffness_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipe_soil_dynamic_stiffness/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Tables 7-5 and 7-6: three sand and six clay classes.
+    assert rows[0]["category"] == "Soil"
+    assert rows[0]["count"] == len(records) == 9
+
+
 # #7314: the ITTC 7.5-02-01-03 (2011) Table 3 seawater catalogue is a register row.
 def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
     path = "data/seawater_properties/data.json"

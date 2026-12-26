@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pipe-soil dynamic and static stiffness factors by soil class",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "pipe_soil_dynamic_stiffness"
+    },
+    "units": {
+      "const": {
+        "friction_angle_min_deg": "deg",
+        "friction_angle_max_deg": "deg",
+        "undrained_shear_strength_min_kpa": "kPa",
+        "undrained_shear_strength_max_kpa": "kPa",
+        "submerged_unit_weight_min_kn_m3": "kN/m3",
+        "submerged_unit_weight_max_kn_m3": "kN/m3",
+        "cv_kn_m2_5": "kN/m^2.5",
+        "cl_kn_m2_5": "kN/m^2.5",
+        "static_vertical_stiffness_min_kn_m_m": "kN/m/m",
+        "static_vertical_stiffness_max_kn_m_m": "kN/m/m"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "soil",
+          "soil_class",
+          "friction_angle_min_deg",
+          "friction_angle_max_deg",
+          "undrained_shear_strength_min_kpa",
+          "undrained_shear_strength_max_kpa",
+          "submerged_unit_weight_min_kn_m3",
+          "submerged_unit_weight_max_kn_m3",
+          "poisson_ratio",
+          "void_ratio_min",
+          "void_ratio_max",
+          "cv_kn_m2_5",
+          "cl_kn_m2_5",
+          "static_vertical_stiffness_min_kn_m_m",
+          "static_vertical_stiffness_max_kn_m_m"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "soil": {
+            "enum": [
+              "sand",
+              "clay"
+            ]
+          },
+          "soil_class": {
+            "enum": [
+              "loose",
+              "medium",
+              "dense",
+              "very_soft",
+              "soft",
+              "firm",
+              "stiff",
+              "very_stiff",
+              "hard"
+            ]
+          },
+          "friction_angle_min_deg": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/positive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "friction_angle_max_deg": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/positive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undrained_shear_strength_min_kpa": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/positive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undrained_shear_strength_max_kpa": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/positive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submerged_unit_weight_min_kn_m3": {
+            "$ref": "#/$defs/positive"
+          },
+          "submerged_unit_weight_max_kn_m3": {
+            "$ref": "#/$defs/positive"
+          },
+          "poisson_ratio": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 0.5
+          },
+          "void_ratio_min": {
+            "$ref": "#/$defs/positive"
+          },
+          "void_ratio_max": {
+            "$ref": "#/$defs/positive"
+          },
+          "cv_kn_m2_5": {
+            "$ref": "#/$defs/positive"
+          },
+          "cl_kn_m2_5": {
+            "$ref": "#/$defs/positive"
+          },
+          "static_vertical_stiffness_min_kn_m_m": {
+            "$ref": "#/$defs/positive"
+          },
+          "static_vertical_stiffness_max_kn_m_m": {
+            "$ref": "#/$defs/positive"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "standard_values",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}
