@@ -43,7 +43,7 @@ def read_frd_stress(path) -> tuple[np.ndarray, np.ndarray]:
     Rows are the nodes that carry a stress, in increasing node id.
     """
     nodes, stress, block, closed = {}, None, None, True
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.startswith("    2C"):
             block = "nodes"
         elif line.startswith(" -4"):
