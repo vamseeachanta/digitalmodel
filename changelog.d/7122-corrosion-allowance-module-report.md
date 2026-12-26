@@ -1,0 +1,1 @@
+- `corrosion_allowance`: module report with a worked example and design-life sweep; `spread_summary` returns None for a ratio with a term not held, instead of KeyError at a design life of 17.5 years or less (#7122).
