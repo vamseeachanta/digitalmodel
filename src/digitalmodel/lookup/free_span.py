@@ -306,9 +306,13 @@ def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
 
 def _stable(nf, length, force_kN, EI, key):
     # Dividing by L² can move exact equality one ulp onto the stable side.
-    return nf.is_axially_stable and (
-        force_kN >= 0 or length < math.sqrt(_euler_factor(key) * EI / (-force_kN * 1e3))
-    )
+    if force_kN >= 0:
+        return nf.is_axially_stable
+    euler_length = math.sqrt(_euler_factor(key) * EI / (-force_kN * 1e3))
+    # The solver reports an axial limit just 1e-12 below Euler. A relative
+    # tolerance on length would discard that valid point along with equality.
+    margin_m = euler_length - length
+    return nf.is_axially_stable and margin_m > 0.0
 
 
 def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
@@ -687,7 +691,7 @@ def _bc_order(column: str):
         vals = [v for v in (a, b, c)]
         if any(isinstance(v, float) and math.isnan(v) for v in vals):
             return True
-        return a <= b * (1 + 1e-9) and b <= c * (1 + 1e-9)
+        return within_limit(a, b) and within_limit(b, c)
 
     def describe(r):
         return ", ".join(f"{k} {r[f'{column}_{k}']:.6g}" for k in ("pp", "fp", "ff"))
