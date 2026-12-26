@@ -66,9 +66,9 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 
 ## Module reports
 
-Every module report has its own folder under [reports/modules](reports/modules/); the folder list is the full index, and each folder's `README.md` says what the report covers.
-A new report adds no row here and no line to `.gitignore` or `docs/audits/capability-report-inventory.*`: see [the note for report authors](reports/modules/README.md) (issue [#8157](https://github.com/vamseeachanta/digitalmodel/issues/8157)).
-The table below lists the reports merged before that change, sorted by folder name; it is kept so their pinned tests still find their rows.
+Every module report has its own folder under [reports/modules](reports/modules/); the folder list is the full index, and most folders hold a `README.md` that says what the report covers.
+A new report adds no row here and no line to `.gitignore` or `docs/audits/capability-report-inventory.*`: see [the note for report authors](reports/modules/README.md) (issue [#8157](https://github.com/vamseeachanta/digitalmodel/issues/8157)), which also names the shared files a report still edits.
+The table below lists most of the reports merged before that change, sorted by folder name; it is kept so their pinned tests still find their rows. Four older reports (`fender_design`, `gis`, `riserfatigue` and `vesselseakeeping`) have no row and no `README.md`.
 
 | Report | Contents |
 |---|---|

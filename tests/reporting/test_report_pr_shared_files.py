@@ -1,10 +1,13 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
-"""Issue #8157: two module-report pull requests merge in sequence without a conflict.
+"""Issue #8157: two module-report pull requests do not conflict in three shared files.
 
 The repository's own .gitignore, docs/README.md and inventory files are copied into a
 throwaway repository. Two branches each add a different report the way the note in
-docs/reports/modules/README.md says, then merge one after the other.
+docs/reports/modules/README.md says, then merge one after the other. The fixture holds
+only those files, so it shows nothing about the shared files a report still edits;
+the note names those, and the last tests here hold the note to the tree and to
+scripts/check_generated_html.py.
 """
 
 from __future__ import annotations
@@ -99,8 +102,57 @@ def test_gitignore_has_no_per_report_lines():
 
 
 def test_every_tracked_report_file_stays_tracked_under_the_shared_patterns():
-    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "docs/reports/modules",
-                              "scripts/reports"], capture_output=True, text=True, check=True).stdout
-    ignored = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "--no-index", "--stdin"],
-                             input=tracked, capture_output=True, text=True).stdout
-    assert tracked.strip() and ignored == ""
+    # NUL-separated bytes, so no platform turns a newline into CRLF on the way in.
+    tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "docs/reports/modules",
+                              "scripts/reports"], capture_output=True, check=True).stdout
+    ignored = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "--no-index", "--stdin",
+                              "-z"], input=tracked, capture_output=True).stdout
+    assert tracked.strip(b"\0") and ignored == b""
+
+
+NOTE = ROOT / "docs/reports/modules/README.md"
+
+
+def _older_folders_named_in(text: str) -> set[str]:
+    sentence = re.search(r"Four older reports.*?\.(?:\s|$)", text, re.S)
+    assert sentence, "the note no longer names the older reports"
+    return set(re.findall(r"`([a-z0-9_]+)`", sentence.group(0))) - {"README", "index"}
+
+
+def test_the_note_names_every_folder_without_a_readme():
+    modules = ROOT / "docs/reports/modules"
+    without = {path.name for path in modules.iterdir()
+               if path.is_dir() and not (path / "README.md").is_file()}
+    assert without, "every folder has a README.md: drop the older-report sentence"
+    for text in (NOTE.read_text(encoding="utf-8"),
+                 (ROOT / "docs/README.md").read_text(encoding="utf-8")):
+        assert _older_folders_named_in(text) == without
+
+
+def test_older_folders_without_a_readme_have_no_index_row():
+    index = (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    for name in _older_folders_named_in(NOTE.read_text(encoding="utf-8")):
+        assert f"reports/modules/{name}/" not in index
+
+
+def test_a_new_builder_must_still_be_registered_where_the_note_says(tmp_path, monkeypatch):
+    import importlib.util
+    import sys
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    spec = importlib.util.spec_from_file_location("check_generated_html",
+                                                  ROOT / "scripts/check_generated_html.py")
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "check_generated_html", module)
+    spec.loader.exec_module(module)
+    for folder in ("scripts", "docs/api", "examples/demos/asset_integrity"):
+        (tmp_path / folder).mkdir(parents=True)
+    builder = "scripts/reports/build_gamma_report_module_report.py"
+    (tmp_path / builder).parent.mkdir()
+    # The words a typical builder holds: an API inventory linked to docs, written as HTML.
+    (tmp_path / builder).write_text("# API inventory; docs/reports/modules/gamma_report/index.html\n")
+    assert builder in module.discover_candidate_generators(tmp_path)
+    note = NOTE.read_text(encoding="utf-8")
+    still = note.split("A report pull request still edits these shared files:", 1)
+    assert len(still) == 2, "the note no longer lists the shared files a report still edits"
+    assert "`scripts/generated_html_ownership.py`" in still[1].split("Edit the inventory", 1)[0]
+    assert "`scripts/ci/orphan_exceptions.toml`" in still[1].split("Edit the inventory", 1)[0]
