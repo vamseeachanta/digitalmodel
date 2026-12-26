@@ -1,0 +1,1 @@
+- The Level 2 metal-loss screen now refuses invalid grids, fails at zero net wall and withholds acceptance beyond the assumed Folias limit. Revision C of the assessment report checks both wall bases and projection bounds by hand (#7851).

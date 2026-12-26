@@ -1,26 +1,33 @@
 {
   "artifacts": {
-    "README.md": "e9b5d01ee4e4b1ae6bdf6c07df974c6e9ffbc2fb8caa7e722d3a3ba5bc26fec4",
-    "changes.json": "de8e1c92e4b41ff16baceb2f36bb3381d0da6350cdcd016a2893305d22f23711",
-    "index.html": "af9706ffe0d92ee4eab6e39ec6ee2ec0bad4c2c7a178f453ca33419b3be3915c",
-    "results.json": "2820a7dcaa5646214ff2cf902420107a91b6786cd218950a869159be2e177a23"
+    "README.md": "699f647cd4fb20b102d4be0b65bf203095257b4df041e9277eda814a75652810",
+    "changes.json": "19853feabcb9b61ea6feaa57a0d43e6175d8b9acac85db1d91aa9cf789cb86cd",
+    "index.html": "d976bdf8cc566276372636de920670fb925f8ae388a7bb5fe4fd090b13072dd5",
+    "results.json": "90ed97f180e2f553dc6c1897cadd3335fe4aa594f8f52d0fc447275152ca1a96"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_assessment_module_report.py",
-  "generator_sha256": "cc9c8f5b12d8bb699d17cef4edb4a74c0786065d94113d01e05105e3a6a1cd23",
+  "generator_sha256": "0f5c65d372433068790a3c7e696236a931c879a00366968372df35b36cb94a47",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "4d363c453fe453d9b54d5a34dd592cea0b55d67d",
+  "reviewed_source_revision": "dd3f4dcdc318c19548c3d603178d47eb7b8b072e",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/asset-integrity/uniform-loss-source-audit-2026-10-06.md": "e7ae9eb389247904368ae5b729f93533adc9da3d4d0aa6712bb27a0a7db2b47d",
+    "examples/workflows/ffs-metal-loss/input.yml": "40ad7d543286fae66779a6a4230714f560b245306cacea7e49634a49ce3abd65",
+    "src/digitalmodel/asset_integrity/applicability.py": "9455ec29d26ab267b2899c5e22bed026a0bea53c7e82a0316956f86fba598399",
     "src/digitalmodel/asset_integrity/assessment/__init__.py": "81722859a2fe7b7283c0bbec133883f2a2f1cbf5a4404288206145e6b4caeb9b",
     "src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py": "cb892461a75783b48b07f290b17237bf493b9dcf6c4ab7d8598b60609a470861",
+    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "acc401e848609c26eee6806c5127ae221616cad09c44e4050a2d80352f33fafd",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "7f85a0ee3e8763f5ea16f4695e51e718cdd760c37f3035aadde21d5394e813f3",
+    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "60a937d6792580c9af12d6ae4facf3d31f34f0374b4b22231087d731fceeb7c7",
+    "src/digitalmodel/asset_integrity/assessment/screening_report.py": "a43f685f86ed96e255f2a9892b1c5d1aacd5c1579af1d7f11a61cf87df799930",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "tests/asset_integrity/test_fail_open_assessment_3279.py": "179b64db43ef840138067fa63b6fb7960f35b924163d17aab141bc6f537ee7f9",
     "tests/asset_integrity/test_fe_crack_screen.py": "730de0d199f503679d627f846b8c3e43259a8e62f5a5b21cf036d2a0c1b7592e",
-    "tests/reporting/test_assessment_module_report.py": "bcc944edcc3f2725973064cdb950ca18243e5dfd8036ebcf7aa8fb40c45dee61"
+    "tests/asset_integrity/test_level2_review_7851.py": "5d3d3f41f3942bc58075a2af22ce2e6bb1a53c8de8bbaaf0706e6945481f3f9f",
+    "tests/reporting/test_assessment_module_report.py": "3cf823ce7fbbb89b9449a58f80d229ed4771771c299898bbd6b917a650929293"
   }
 }

@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the asset_integrity/assessment module report (#7851).
 
-Expected values are the hand calculations H1 to H8 of the report, section 5,
+Expected values are the hand calculations H1 to H12 of the report, section 5,
 never builder output.
 """
 import copy
@@ -75,6 +75,54 @@ def assert_hand_values(data):
     assert l1["refused"] == {"asme_viii_without_allowable": True, "se_not_above_0_6p": True,
                              "b31_8_without_smys": True, "factor_above_one": True}
 
+    # H9 and H10: an area average cannot clear a consumed ligament.
+    cases = data["level2"]
+    equal = cases["equal"]
+    assert equal["t_am_in"] == pytest.approx((0.2 + 0.25) / 2, rel=1e-12)
+    assert equal["t_mm_in"] == 0.2
+    assert equal["rsf"] == equal["rsf_a"] == 0.9
+    assert equal["rsf_minus_limit"] == 0
+    assert equal["verdict"] == "ACCEPT"
+    consumed = cases["consumed"]
+    assert consumed["t_am_in"] == pytest.approx(1.52 / 4 - 0.02, rel=1e-12)
+    assert consumed["t_mm_in"] == 0
+    assert consumed["rsf"] == 1
+    assert consumed["verdict"] == "FAIL_LEVEL_2"
+
+    # H11 and H12: independent form M Rt / (M - 1 + Rt) on the remote basis.
+    t = 12750 / 74880
+    for name, length, ratio, mean in [
+        ("local", 2, 3 / 5, (34 * 0.5 + 0.62) / 36),
+        ("long", 25, 47 / 50, 0.485),
+    ]:
+        case = cases[name]
+        lam = 1.285 * length / math.sqrt(t * (12.75 - 2 * t))
+        mt = math.sqrt(193 if name == "long" else 1 + 0.48 * lam**2)
+        expected = mt * ratio / (mt - 1 + ratio)
+        assert case["flaw_length_in"] == length
+        assert case["lambda"] == pytest.approx(lam, rel=1e-12)
+        assert case["folias_factor"] == pytest.approx(mt, rel=1e-12)
+        assert case["t_am_in"] == pytest.approx(mean, rel=1e-12)
+        assert case["t_mm_in"] == 0.5 * ratio
+        assert case["rt"] == ratio
+        assert case["t_c_in"] == 0.5
+        assert case["t_c_basis"] == "t_rd - FCA"
+        assert case["rsf_by_t_c_basis"]["t_min"] == 1
+        assert case["rsf_by_t_c_basis"]["t_rd - FCA"] == case["rsf"]
+        assert case["rsf"] == pytest.approx(expected, rel=1e-12)
+        assert case["rsf_minus_limit"] == pytest.approx(expected - 0.9, rel=1e-12)
+        assert case["rsf_a"] == 0.9
+        assert "circumferential_extent" in case["not_evaluated"]
+
+    # Public synthetic ffs-metal-loss result in PR #5453, section 1 (rounded).
+    assert cases["local"]["rsf"] == pytest.approx(0.803, abs=0.0005)
+    assert cases["local"]["projection_in"] == [0, 0.3]
+    assert cases["local"]["flags"] == []
+    assert cases["local"]["verdict"] == "FAIL_LEVEL_2"
+    assert cases["long"]["projection_in"] is None
+    assert cases["long"]["flags"] == ["API579_FOLIAS_LAMBDA_GT_20"]
+    assert cases["long"]["verdict"] == "NOT_EVALUATED"
+
 
 def test_public_functions_match_hand_values(tmp_path):
     assert_hand_values(builder().calculate(tmp_path / "calc"))
@@ -84,13 +132,17 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fault", ["growth", "local", "long", "consumed"])
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, fault):
     module = builder()
     original = module.calculate
 
     def wrong(scratch):
         data = copy.deepcopy(original(scratch))
-        data["base_cycles"] = 200000.0
+        if fault == "growth":
+            data["base_cycles"] = 200000.0
+        else:
+            data["level2"][fault]["verdict"] = "ACCEPT"
         return data
 
     monkeypatch.setattr(module, "calculate", wrong)
@@ -122,6 +174,11 @@ def test_rendered_hand_steps_match_independent_values():
         "t = 1800 × 10/(2 × 50 000 × 0.72) = 0.250 in",
         "t = 150 × 24/(20 000 × 0.85 − 0.6 × 150) = 3600/16 910 = 0.213 in",
         "3600/17 060 = 0.211 in",
+        "RSF = 0.225/0.250 = 0.900 at the 0.900 limit",
+        "The consumed ligament governs. FAIL_LEVEL_2.",
+        "= 0.803171, below 0.900 by 0.096829. FAIL_LEVEL_2.",
+        "22.100119 &gt; 20",
+        "no projection interval exists. NOT_EVALUATED.",
     ):
         assert text in section, text
 
