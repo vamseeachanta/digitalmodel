@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_installation_pamphlet_module_report.py"
 REPORT = ROOT / "docs/reports/modules/installation_pamphlet"
 ARTIFACTS = ("index.html", "results.json", "changes.json", "README.md", "manifest.json")
-RHO, V_LOW, DAF = 1025.0, 0.5, 1.30
 
 
 def builder():
@@ -25,40 +24,32 @@ def builder():
     return module
 
 
-def hand_hs(tp, w_kn, area=10.0):
-    """Positive root of the slack-sling balance for the synthetic structure:
-    Cs 5.0, Cd 2.5, Ca 1.0, V 2 m^3, written out independently of the module."""
-    k_q = 0.5 * RHO * (5.0 + 2.5) * area
-    k_i = RHO * 2.0 * 2.0
-    allowed = w_kn * 1000.0 / DAF
-    vw, aw = math.pi / tp, 2.0 * math.pi**2 / tp**2
-    if k_q == 0.0:
-        return allowed / (k_i * aw)
-    a, b, c = k_q * vw**2, 2 * k_q * vw * V_LOW + k_i * aw, k_q * V_LOW**2 - allowed
-    return (-b + math.sqrt(b * b - 4 * a * c)) / (2 * a)
+def hand_hs(tp, area=10.0, w_kn=500.0):
+    """Root of k_q (pi Hs/Tp + 0.5)^2 + k_i 2 pi^2 Hs/Tp^2 = W/1.3 (rho 1025)."""
+    k_q, k_i, target = 0.5 * 1025 * 5.0 * area, 1025 * 2.0 * 2.0, w_kn * 1000 / 1.3
+    c1, c2 = math.pi / tp, 2 * math.pi**2 / tp**2
+    if k_q == 0:
+        return max(target / (k_i * c2), 0.0)
+    a, b, c = k_q * c1**2, 2 * k_q * c1 * 0.5 + k_i * c2, k_q * 0.25 - target
+    return max((-b + math.sqrt(b * b - 4 * a * c)) / (2 * a), 0.0)
 
 
 def assert_oracle(data):
-    i = data["inputs"]
-    assert data["module_constants"] == {
-        "seawater_density_kg_m3": RHO, "lowering_speed_ms": V_LOW, "snap_daf": DAF}
-    assert i["structure"]["mass_properties"] == {
-        "displaced_volume_m3": 2.0, "submerged_weight_kn": 500.0}
-    assert data["worked"]["hs_by_tp"]["8.0"] == round(hand_hs(8.0, 500.0), 2) == 6.69
-    for tp in i["tp_grid_s"]:
-        assert data["period_sweep"]["hs_by_tp"][f"{tp:.1f}"] == round(hand_hs(tp, 500.0), 2)
+    i, k = data["inputs"], data["constants"]
+    assert (i["Cs"], i["Cd"], i["Ca"], i["bottom_m2"], i["volume_m3"]) == (3.0, 2.0, 1.0, 10.0, 2.0)
+    assert i["submerged_weight_kn"] == 500.0
+    assert (k["seawater_density_kg_m3"], k["v_lowering_ms"], k["snap_daf"]) == (1025.0, 0.5, 1.3)
+    for key, hs in data["envelope"]["hs_by_tp"].items():
+        assert hs == pytest.approx(hand_hs(float(key)), abs=0.005 + 1e-9), key
+    assert data["envelope"]["hs_by_tp"]["8.0"] == 8.45
+    assert data["linear_case"]["hs_by_tp"]["8.0"] == pytest.approx(304.154, abs=0.005)
     for w, env in zip(i["sweep_weight_kn"], data["weight_sweep"], strict=True):
-        assert env["hs_by_tp"]["8.0"] == round(hand_hs(8.0, w), 2)
-    assert data["no_bottom_area"]["hs_by_tp"]["8.0"] == round(hand_hs(8.0, 500.0, 0.0), 2)
-    assert data["no_bottom_area"]["gov_by_tp"]["8.0"] == "inertia"
-    f = data["worked_forces_at_limit"]
-    total = f["f_slam_n"] + f["f_drag_n"] + f["f_inertia_n"]
-    # The rounded Hs sits within 0.005 m of the root, so the balance holds to about 0.2 %.
-    assert total == pytest.approx(500_000.0 / DAF, rel=2e-3)
-    assert f["f_slam_n"] > max(f["f_drag_n"], f["f_inertia_n"])
-    combined = data["combined_set"][0]
-    for key, hs in combined["hs_by_tp"].items():
-        assert combined["combined_hs_by_tp"][key] == min(hs, i["vessel_heavy_lift_hs_by_tp"][key])
+        assert env["hs_by_tp"]["8.0"] == pytest.approx(hand_hs(8.0, w_kn=w), abs=0.005 + 1e-9)
+    combined = data["combined_set"]
+    assert len(combined) == 1
+    for key, hs in combined[0]["combined_hs_by_tp"].items():
+        assert hs == round(min(data["envelope"]["hs_by_tp"][key],
+                               i["vessel_heavy_lift_hs_m"][key]), 2)
 
 
 def test_committed_results_match_hand_calculation():
@@ -71,9 +62,14 @@ def test_api_replay_matches_hand_calculation():
 
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
-    data["period_sweep"]["hs_by_tp"]["12.0"] += 0.01
+    data["envelope"]["hs_by_tp"]["8.0"] *= 1.001
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+def test_refusals_raise():
+    refusals = builder().calculate()["refusals"]
+    assert refusals and all(r["raised"] in ("ValueError", "TypeError") for r in refusals)
 
 
 def test_rebuild_is_byte_identical(tmp_path):
@@ -95,3 +91,8 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_index_points_to_report():
+    assert "reports/modules/installation_pamphlet/index.html" in (
+        ROOT / "docs/README.md").read_text(encoding="utf-8")

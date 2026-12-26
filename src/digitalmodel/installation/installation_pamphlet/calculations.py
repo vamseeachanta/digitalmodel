@@ -546,8 +546,14 @@ def compute_splashzone_envelope(
     w_sub_n = _v.positive("submerged_weight_kn", mp["submerged_weight_kn"]) * 1000.0
 
     v_low = _v.non_negative("v_lowering_ms", v_lowering_ms)
-    snap_daf = _v.positive("snap_daf", snap_daf)
-    target = w_sub_n / snap_daf  # max allowable upward hydrodynamic force (N)
+    # max allowable upward hydrodynamic force (N)
+    target = w_sub_n / _v.positive("snap_daf", snap_daf)
+
+    k_qs = 0.5 * rho * (cs + cd) * a_bottom  # slam+drag coefficient (x v_rel^2)
+    k_in = rho * (1.0 + ca) * volume  # inertia coefficient (x acceleration)
+    if k_qs == 0.0 and k_in == 0.0:
+        raise ValueError("structure has no slam, drag or inertia term; Hs limit undefined")
+
     periods = [_v.positive(f"tp_grid_s[{i}]", t) for i, t in enumerate(tp_grid_s)]
     keys = [f"{round(tp, 1):.1f}" for tp in periods]
     for key in set(keys):
@@ -555,10 +561,6 @@ def compute_splashzone_envelope(
             raise ValueError(
                 f"tp_grid_s has {keys.count(key)} periods that all report as {key} s"
             )
-
-    k_qs = 0.5 * rho * (cs + cd) * a_bottom  # slam+drag coefficient (x v_rel^2)
-    k_in = rho * (1.0 + ca) * volume  # inertia coefficient (x acceleration)
-
     hs_by_tp: dict[str, float] = {}
     gov_by_tp: dict[str, str] = {}
     for tp in periods:
@@ -568,14 +570,13 @@ def compute_splashzone_envelope(
         a = k_qs * c1**2
         b = 2.0 * k_qs * c1 * v_low + k_in * c2
         c = k_qs * v_low**2 - target
-        disc = b * b - 4.0 * a * c
         if a == 0.0:
-            # No slam or drag area: the inertia term alone is linear in Hs.
-            hs = max(-c / b, 0.0) if b > 0.0 else 0.0
-        elif disc < 0.0:
-            hs = 0.0
+            # No slam or drag area: the condition is linear, b*Hs + c = 0.
+            hs = max(-c / b, 0.0)
         else:
-            hs = max((-b + math.sqrt(disc)) / (2.0 * a), 0.0)
+            # a > 0 and c <= 0 whenever a root is >= 0, so disc >= 0 there.
+            disc = b * b - 4.0 * a * c
+            hs = max((-b + math.sqrt(disc)) / (2.0 * a), 0.0) if disc >= 0.0 else 0.0
         v_rel = c1 * hs + v_low
         a_w = c2 * hs
         f_slam = 0.5 * rho * cs * a_bottom * v_rel**2

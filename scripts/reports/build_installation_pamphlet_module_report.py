@@ -1,14 +1,13 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the installation pamphlet module report: splash-zone core (#7992)."""
+"""Build the installation pamphlet splash-zone module report (#7992)."""
 
 import argparse
 import ast
 import hashlib
 import html
 import json
-import math
 from pathlib import Path
 import re
 
@@ -17,75 +16,59 @@ PACKAGE = "src/digitalmodel/installation/installation_pamphlet"
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
-        "Initial module report on the splash-zone core of installation_pamphlet: "
-        "code review, a synthetic structure worked by hand at Tp = 8 s, a period "
-        "sweep, a submerged-weight sweep and the combined lowering limit. "
-        "compute_splashzone_envelope now refuses non-finite, negative or boolean "
-        "structure values, a zero or negative period, a negative lowering speed "
-        "and a non-positive snap factor; it had returned NaN, 0 or a plausible "
-        "but meaningless Hs. Two periods that print as the same 0.1 s key are "
-        "refused; the second had overwritten the first. With no bottom area the "
-        "inertia-only limit is now solved; it had returned Hs = 0. The module "
-        "docstring now names the local splash-zone calculation."
+        "Initial module report on the closed-form splash-zone core "
+        "(compute_splashzone_envelope, compute_splashzone_set): public "
+        "inventory of the package, one synthetic structure worked by hand, a "
+        "Tp sweep, a submerged-weight sweep and the combined vessel limit. "
+        "Fix F1: with no slam or drag area the snap condition is linear and "
+        "the function returned Hs 0.00 m; it now returns the linear root. "
+        "Fix F2: a zero or negative Tp, a non-positive snap DAF and negative "
+        "coefficients, areas or volumes now raise instead of dividing by zero "
+        "or returning a limit for a non-physical input."
     ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "calculations.py", "workflow.py", "render.py", "risk_reference.py",
-        "docs/agent-pack.md",
     )
 ] + [
-    "src/digitalmodel/common/validate.py",
     "scripts/reports/build_installation_pamphlet_module_report.py",
     "tests/reporting/test_installation_pamphlet_module_report.py",
-    "tests/installation/test_splashzone_envelope_inputs.py",
+    "tests/installation/test_splashzone_closed_form.py",
     "tests/installation/test_installation_pamphlet.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
-COVERED = {
-    "compute_splashzone_envelope": (
-        "Structure record: Cs, Cd, Ca [-]; bottom area [m²]; displaced volume [m³]; submerged weight [kN]. Tp grid [s]; lowering speed [m/s]; snap factor [-].",
-        "Limiting Hs [m, 2 d.p.] and governing term (slam, drag or inertia) per 0.1 s Tp key.",
-    ),
-    "compute_splashzone_set": (
-        "Lift items carrying a catalog_record; Tp grid [s]; optional vessel heavy-lift envelope.",
-        "One envelope per item with hydrodynamic data; combined_hs_by_tp = min(vessel, structure) per Tp.",
-    ),
+COVERED = {"compute_splashzone_envelope", "compute_splashzone_set"}
+PURPOSE = {
+    "load_mudmats": "Read the mudmat catalogue JSON, keyed by id.",
+    "load_jumpers": "Read the rigid-jumper catalogue JSON, keyed by id.",
+    "load_structures": "Read the subsea structure catalogue JSON, keyed by id.",
+    "load_rao_set_from_artifact": "Read a vessel RAO artifact into an RAO set.",
+    "resolve_rao_artifact": "Find the RAO artifact of a completed vessel run.",
+    "assess_lifts": "Hook load and crane utilisation per item through vessel_suitability.",
+    "compute_envelopes": "Limiting Hs against Tp per operation through operation_envelope.",
+    "compute_envelope_band": "Envelopes at two roll-damping levels as a band.",
+    "compute_splashzone_envelope": "Closed-form splash-zone Hs limit against Tp for one structure.",
+    "compute_splashzone_set": "Splash-zone limits for every lift with hydrodynamic data; minimum with the vessel limit.",
+    "compute_operability": "Weather-window operability table for Hs limits.",
+    "select_rao_basis": "Pick the RAO basis from completed runs.",
+    "select_basis_run_id": "Pick the run id behind the RAO basis.",
+    "build_provenance": "Assemble the provenance record of the pamphlet.",
+    "assemble_result": "Assemble the pamphlet result dictionary.",
+    "router": "Engine entry point (basename installation_pamphlet).",
+    "scan_completed_runs": "List completed diffraction runs in a results folder.",
+    "render_pamphlet_html": "Render the pamphlet HTML from the result.",
+    "format_crane_use": "Format a crane utilisation cell.",
+    "forecast_cell": "Format a forecast cell with its status.",
 }
-FOLLOW_UP = {
-    "load_mudmats": "Catalog loader.", "load_jumpers": "Catalog loader.",
-    "load_structures": "Catalog loader.",
-    "load_rao_set_from_artifact": "RAO artifact reader.",
-    "resolve_rao_artifact": "RAO artifact lookup in completed runs.",
-    "assess_lifts": "Crane suitability through marine_ops vessel_suitability.",
-    "compute_envelopes": "Vessel-motion envelopes through marine_ops operation_envelope.",
-    "compute_envelope_band": "Roll-damping band of those envelopes.",
-    "compute_operability": "Operability table through orcaflex weather_window.",
-    "select_rao_basis": "RAO basis vocabulary.", "select_basis_run_id": "RAO basis vocabulary.",
-    "build_provenance": "Pamphlet provenance table.",
-    "assemble_result": "Pamphlet result assembly.",
-    "router": "Engine entry point (workflow.py).",
-    "scan_completed_runs": "Completed-run scan (workflow.py).",
-    "format_crane_use": "HTML formatting (render.py).", "forecast_cell": "HTML formatting (render.py).",
-    "render_pamphlet_html": "Pamphlet HTML (render.py).",
-}
-# [H] synthetic inputs, chosen for clean hand arithmetic; not a catalogue structure.
+# [H] synthetic structure, chosen for clean hand arithmetic; not a catalogue item.
 INPUTS = {
-    "structure": {
-        "id": "SYN-1", "name": "Synthetic flat-bottom frame",
-        "hydrodynamic_coefficients": {
-            "slamming_coefficient_Cs": 5.0, "drag_coefficient_Cd": 2.5,
-            "added_mass_coefficient_Ca": 1.0,
-        },
-        "projected_areas": {"bottom_m2": 10.0},
-        "mass_properties": {"displaced_volume_m3": 2.0, "submerged_weight_kn": 500.0},
-    },
-    "worked_tp_s": 8.0,
-    "tp_grid_s": [6.0, 8.0, 10.0, 12.0, 14.0, 16.0],
-    "sweep_weight_kn": [100.0, 250.0, 500.0, 1000.0, 2000.0],
-    "vessel_heavy_lift_hs_by_tp": {"6.0": 6.0, "8.0": 6.0, "10.0": 5.5,
-                                   "12.0": 5.0, "14.0": 4.5, "16.0": 4.0},
+    "Cs": 3.0, "Cd": 2.0, "Ca": 1.0, "bottom_m2": 10.0, "volume_m3": 2.0,
+    "submerged_weight_kn": 500.0, "worked_tp_s": 8.0,
+    "sweep_weight_kn": [200.0, 500.0, 1000.0, 2000.0],
+    "vessel_heavy_lift_hs_m": {"6.0": 2.0, "8.0": 2.5, "10.0": 12.0, "12.0": 3.0,
+                               "14.0": 2.0, "16.0": 1.5},
 }
 
 
@@ -101,25 +84,28 @@ def embedded_json(value):
     ).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
-def with_value(section, key, value):
-    record = json.loads(json.dumps(INPUTS["structure"]))
-    record[section][key] = value
-    return record
-
-
-def forces(structure, tp, hs, v_low, rho):
-    """Unrounded force terms at a given Hs, written out from the method in section 4."""
-    hc = structure["hydrodynamic_coefficients"]
-    area = structure["projected_areas"]["bottom_m2"]
-    volume = structure["mass_properties"]["displaced_volume_m3"]
-    v_rel = math.pi * hs / tp + v_low
-    a_w = 2 * math.pi ** 2 * hs / tp ** 2
+def structure(i, **override):
+    v = {"Cs": i["Cs"], "Cd": i["Cd"], "Ca": i["Ca"], "bottom_m2": i["bottom_m2"],
+         "volume_m3": i["volume_m3"], "submerged_weight_kn": i["submerged_weight_kn"], **override}
     return {
-        "v_rel_ms": v_rel, "a_w_ms2": a_w,
-        "f_slam_n": 0.5 * rho * hc["slamming_coefficient_Cs"] * area * v_rel ** 2,
-        "f_drag_n": 0.5 * rho * hc["drag_coefficient_Cd"] * area * v_rel ** 2,
-        "f_inertia_n": rho * (1 + hc["added_mass_coefficient_Ca"]) * volume * a_w,
+        "id": "SYN-1", "name": "synthetic box",
+        "hydrodynamic_coefficients": {
+            "slamming_coefficient_Cs": v["Cs"], "drag_coefficient_Cd": v["Cd"],
+            "added_mass_coefficient_Ca": v["Ca"],
+        },
+        "projected_areas": {"bottom_m2": v["bottom_m2"]},
+        "mass_properties": {"displaced_volume_m3": v["volume_m3"],
+                            "submerged_weight_kn": v["submerged_weight_kn"]},
     }
+
+
+def refusal(label, call):
+    """Record which exception a refused input raises, without its message."""
+    try:
+        call()
+    except Exception as exc:  # noqa: BLE001 - the class is the recorded result
+        return {"case": label, "raised": type(exc).__name__}
+    return {"case": label, "raised": None}
 
 
 def calculate():
@@ -127,57 +113,54 @@ def calculate():
     from digitalmodel.installation.installation_pamphlet import calculations as calc
 
     i = INPUTS
-    s = i["structure"]
-    worked = calc.compute_splashzone_envelope(s, [i["worked_tp_s"]])
-    key = f"{i['worked_tp_s']:.1f}"
-    lifts = [{"item": "Synthetic frame", "kind": "structure", "catalog_record": s}]
-    return {
-        "inputs": i,
-        "module_constants": {
-            "seawater_density_kg_m3": calc.SEAWATER_DENSITY,
-            "lowering_speed_ms": calc.SPLASH_V_LOWERING_MS,
-            "snap_daf": calc.SPLASH_SNAP_DAF,
-        },
-        "worked": worked,
-        "worked_forces_at_limit": forces(
-            s, i["worked_tp_s"], worked["hs_by_tp"][key],
-            calc.SPLASH_V_LOWERING_MS, calc.SEAWATER_DENSITY),
-        "period_sweep": calc.compute_splashzone_envelope(s, i["tp_grid_s"]),
-        "weight_sweep": [
-            calc.compute_splashzone_envelope(
-                with_value("mass_properties", "submerged_weight_kn", w), [i["worked_tp_s"]])
-            for w in i["sweep_weight_kn"]],
-        "no_bottom_area": calc.compute_splashzone_envelope(
-            with_value("projected_areas", "bottom_m2", 0.0), [i["worked_tp_s"]]),
-        "combined_set": calc.compute_splashzone_set(
-            lifts, i["tp_grid_s"], {"hs_by_tp": i["vessel_heavy_lift_hs_by_tp"]}),
-    }
+    grid = list(calc.DEFAULT_TP_GRID_S)
+    base = structure(i)
+    envelope = calc.compute_splashzone_envelope(base, grid)
+    linear = calc.compute_splashzone_envelope(structure(i, bottom_m2=0.0), [i["worked_tp_s"]])
+    weights = [calc.compute_splashzone_envelope(structure(i, submerged_weight_kn=w),
+                                                [i["worked_tp_s"]]) for w in i["sweep_weight_kn"]]
+    combined = calc.compute_splashzone_set(
+        [{"item": "SYN-1", "kind": "structure", "catalog_record": base},
+         {"item": "no-hydro", "kind": "structure", "catalog_record": {"id": "X"}}],
+        grid, heavy_lift_env={"hs_by_tp": i["vessel_heavy_lift_hs_m"]})
+    refusals = [
+        refusal("Tp of 0 s", lambda: calc.compute_splashzone_envelope(base, [0.0])),
+        refusal("negative Tp", lambda: calc.compute_splashzone_envelope(base, [-8.0])),
+        refusal("snap DAF of 0", lambda: calc.compute_splashzone_envelope(base, grid, snap_daf=0.0)),
+        refusal("negative slamming coefficient",
+                lambda: calc.compute_splashzone_envelope(structure(i, Cs=-1.0), grid)),
+        refusal("negative displaced volume",
+                lambda: calc.compute_splashzone_envelope(structure(i, volume_m3=-1.0), grid)),
+        refusal("no bottom area and no volume",
+                lambda: calc.compute_splashzone_envelope(
+                    structure(i, bottom_m2=0.0, volume_m3=0.0), grid)),
+        refusal("boolean Tp", lambda: calc.compute_splashzone_envelope(base, [True])),
+    ]
+    return {"inputs": i, "constants": {
+        "seawater_density_kg_m3": calc.SEAWATER_DENSITY, "v_lowering_ms": calc.SPLASH_V_LOWERING_MS,
+        "snap_daf": calc.SPLASH_SNAP_DAF, "tp_grid_s": grid},
+        "envelope": envelope, "linear_case": linear, "weight_sweep": weights,
+        "combined_set": combined, "refusals": refusals}
 
 
-def public_functions():
+def public_names():
+    """Public functions of the package modules, bound to the source by AST."""
     names = []
-    for rel in ("calculations.py", "workflow.py", "render.py"):
-        tree = ast.parse((ROOT / PACKAGE / rel).read_text(encoding="utf-8"))
-        names += [n.name for n in tree.body
+    for module in ("calculations.py", "workflow.py", "render.py"):
+        tree = ast.parse((ROOT / PACKAGE / module).read_text(encoding="utf-8"))
+        names += [(module, n.name) for n in tree.body
                   if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")]
+    if {n for _, n in names} != set(PURPOSE):
+        raise ValueError("Public function inventory has drifted from the package")
     return names
 
 
 def inventory_rows():
-    """Bind the inventory to the package's public functions."""
-    names = public_functions()
-    if set(names) != set(COVERED) | set(FOLLOW_UP) or set(COVERED) & set(FOLLOW_UP):
-        raise ValueError("Public function inventory has drifted from the package")
-    esc = html.escape
-    rows = []
-    for n in names:
-        if n in COVERED:
-            rows.append(f"<tr><td><code>{esc(n)}</code></td><td>{esc(COVERED[n][0])}</td>"
-                        f"<td>{esc(COVERED[n][1])} [S]</td><td>This report</td></tr>")
-        else:
-            rows.append(f"<tr><td><code>{esc(n)}</code></td><td>-</td>"
-                        f"<td>{esc(FOLLOW_UP[n])} [S]</td><td>Follow-up</td></tr>")
-    return "".join(rows)
+    return "".join(
+        f"<tr><td><code>{html.escape(m)}</code></td><td><code>{html.escape(n)}</code></td>"
+        f"<td>{html.escape(PURPOSE[n])} [S]</td>"
+        f"<td>{'covered here' if n in COVERED else 'not covered; follow-up'}</td></tr>"
+        for m, n in public_names())
 
 
 def render(data):
@@ -186,123 +169,106 @@ def render(data):
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
-    i, s, k = data["inputs"], data["inputs"]["structure"], data["module_constants"]
-    hc, mp = s["hydrodynamic_coefficients"], s["mass_properties"]
-    key = f"{i['worked_tp_s']:.1f}"
-    w, f = data["worked"], data["worked_forces_at_limit"]
-    hs_w = w["hs_by_tp"][key]
+    i, env, k = data["inputs"], data["envelope"], data["constants"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
     provenance = "".join(
         f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
         for p in SOURCES)
-    ps = data["period_sweep"]
-    period_rows = "".join(
-        f"<tr><td>{t:.1f}</td><td>{ps['hs_by_tp'][f'{t:.1f}']:.2f}</td><td>{esc(ps['gov_by_tp'][f'{t:.1f}'])}</td></tr>"
-        for t in i["tp_grid_s"])
-    weight_rows = "".join(
-        f"<tr><td>{wt:.0f}</td><td>{e['hs_by_tp'][key]:.2f}</td><td>{esc(e['gov_by_tp'][key])}</td></tr>"
-        for wt, e in zip(i["sweep_weight_kn"], data["weight_sweep"]))
-    cs = data["combined_set"][0]
-    combined_rows = "".join(
-        f"<tr><td>{t:.1f}</td><td>{cs['hs_by_tp'][f'{t:.1f}']:.2f}</td>"
-        f"<td>{i['vessel_heavy_lift_hs_by_tp'][f'{t:.1f}']:.2f}</td><td>{cs['combined_hs_by_tp'][f'{t:.1f}']:.2f}</td></tr>"
-        for t in i["tp_grid_s"])
-    nb = data["no_bottom_area"]
-    pts = [(t, ps["hs_by_tp"][f"{t:.1f}"]) for t in i["tp_grid_s"]]
-    vh = [(t, i["vessel_heavy_lift_hs_by_tp"][f"{t:.1f}"]) for t in i["tp_grid_s"]]
-    top = max(v for _, v in pts + vh)
+    comb = data["combined_set"][0]
+    tp_rows = "".join(
+        f"<tr><td>{key}</td><td>{env['hs_by_tp'][key]:.2f}</td><td>{esc(env['gov_by_tp'][key])}</td>"
+        f"<td>{i['vessel_heavy_lift_hs_m'][key]:.2f}</td><td>{comb['combined_hs_by_tp'][key]:.2f}</td></tr>"
+        for key in env["hs_by_tp"])
+    w_rows = "".join(
+        f"<tr><td>{w:.0f}</td><td>{e['hs_by_tp']['8.0']:.2f}</td><td>{esc(e['gov_by_tp']['8.0'])}</td></tr>"
+        for w, e in zip(i["sweep_weight_kn"], data["weight_sweep"]))
+    refusal_rows = "".join(
+        f"<tr><td>{esc(r['case'])}</td><td><code>{esc(str(r['raised']))}</code></td></tr>"
+        for r in data["refusals"])
+    pts = [(float(key), hs) for key, hs in env["hs_by_tp"].items()]
+    top = max(hs for _, hs in pts)
 
-    def xy(t, h):
-        return 70 + 560 * (t - 6) / 10, 170 - 140 * h / top
-
-    def line(series, style):
-        poly = " ".join(f"{xy(t, h)[0]:.1f},{xy(t, h)[1]:.1f}" for t, h in series)
-        return f'<polyline points="{poly}" fill="none" stroke-width="2" {style}/>'
-    dots = "".join(f'<circle cx="{xy(t, h)[0]:.1f}" cy="{xy(t, h)[1]:.1f}" r="4" fill="var(--brand)"/>' for t, h in pts)
-    solid = line(pts, 'stroke="var(--brand)"')
-    dashed = line(vh, 'stroke="currentColor" stroke-dasharray="4 3"')
-    figure = (f'<svg viewBox="0 0 720 215" role="img" aria-label="Splash-zone Hs limit against Tp">'
-              f'{solid}{dots}{dashed}'
+    def xy(tp, hs):
+        return 70 + 560 * (tp - 6.0) / 10.0, 170 - 140 * hs / top
+    poly = " ".join(f"{xy(t, h)[0]:.1f},{xy(t, h)[1]:.1f}" for t, h in pts)
+    dots = "".join(f'<circle cx="{xy(t, h)[0]:.1f}" cy="{xy(t, h)[1]:.1f}" r="4" fill="var(--brand)"/>'
+                   for t, h in pts)
+    figure = (f'<svg viewBox="0 0 720 210" role="img" aria-label="Splash-zone Hs limit against Tp">'
+              f'<polyline points="{poly}" fill="none" stroke="var(--brand)" stroke-width="2"/>{dots}'
               f'<line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/>'
               f'<line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/>'
-              f'<text x="60" y="190">6 s</text><text x="615" y="190">16 s</text>'
-              f'<text x="300" y="205">peak period Tp</text>'
+              f'<text x="60" y="195">Tp = 6 s</text><text x="590" y="195">Tp = 16 s</text>'
               f'<text x="5" y="34">{top:.2f} m</text><text x="30" y="174">0</text></svg>')
+    lin = data["linear_case"]["hs_by_tp"]["8.0"]
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installation pamphlet module report: splash-zone limit</title><style>{brand}\n{layout}
+<title>Installation pamphlet splash-zone module report</title><style>{brand}\n{layout}
 pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </style></head><body class="hs-doc"><main class="wrap">
-<header><h1>Installation pamphlet module report: splash-zone limit</h1>
-<p>Closed-form slack-sling Hs limit for lowering a structure through the wave zone; draft for technical review.</p></header>
+<header><h1>Installation pamphlet splash-zone module report</h1>
+<p>Closed-form Hs limit for lowering a structure through the wave zone without a slack hoist wire; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic structure (submerged weight {mp['submerged_weight_kn']:.0f} kN, bottom area {s['projected_areas']['bottom_m2']:.0f} m², displaced volume {mp['displaced_volume_m3']:.0f} m³, Cs = {hc['slamming_coefficient_Cs']:.1f}, Cd = {hc['drag_coefficient_Cd']:.1f}, Ca = {hc['added_mass_coefficient_Ca']:.1f}) lowered at {k['lowering_speed_ms']:.1f} m/s with the module snap factor {k['snap_daf']:.2f}, <code>compute_splashzone_envelope</code> gives a limiting Hs of {hs_w:.2f} m at Tp = {i['worked_tp_s']:.0f} s, governed by slamming [H, S]. The hand solution of the same quadratic in section 5 agrees to the module's 0.01 m display rounding, and at that Hs the three force terms sum to the allowed upward force W<sub>sub</sub> / DAF within the rounding [H, T].</p>
-<p>The code review found three calculation defects and one wrong docstring, all now fixed. Non-finite, negative or boolean structure values, a zero or negative period, a negative lowering speed and a non-positive snap factor returned NaN, Hs = 0, a ZeroDivisionError or a plausible but meaningless Hs; each is now refused. Two periods that print as the same 0.1 s key silently overwrote one another; they are now refused. With no bottom area (slam and drag absent) the inertia-only limit is linear in Hs but the code returned Hs = 0; it is now solved. Three further findings are recorded in section 8 without a change in method. This report covers the splash-zone core of the package only; the other public functions are listed as follow-up in Table 3.</p>
+<p>For a synthetic structure with Cs 3.0, Cd 2.0, Ca 1.0, a 10 m² bottom, 2 m³ displaced volume and 500 kN submerged weight, the splash-zone screen gives a limiting Hs of {env['hs_by_tp']['8.0']:.2f} m at Tp 8 s. At that Hs, slam, drag and inertia sum to the submerged weight divided by the snap DAF 1.30, 384.615 kN, and slam governs [H, S]. Across Tp 6 to 16 s the limit runs from {env['hs_by_tp']['6.0']:.2f} m to {env['hs_by_tp']['16.0']:.2f} m. The public API matches the hand root to the reported 0.01 m, and the force balance closes to rel 1e-12 [T].</p>
+<p>The review found and fixed two defects in <code>compute_splashzone_envelope</code>. F1: with no slam or drag area the condition is linear in Hs, but the function returned 0.00 m; it now returns {lin:.2f} m for the inertia-only case. F2: Tp of 0 s divided by zero, and a negative Tp, a zero DAF or negative coefficients returned a limit for a non-physical input; these now raise. The screen's basis against DNV-RP-H103 is not established in this report (F3), and the returned Hs has no wave-steepness bound (F4). The rest of the package (lift utilisation, vessel envelopes, RAO basis selection, provenance and rendering) is not covered here and is listed as follow-up work (F5).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> builds an installation-vessel pamphlet: crane lift suitability, vessel-motion operation envelopes, operability and a per-structure splash-zone limit, rendered to HTML [S]. All but the splash-zone limit are delegated to other digitalmodel engines (<code>marine_ops</code> vessel suitability and operation envelope, <code>orcaflex</code> weather window); the splash-zone force balance is the one calculation the package makes itself, as the <a href="../../../../src/digitalmodel/installation/installation_pamphlet/docs/agent-pack.md">knowledge pack</a> also records [S, K]. This report therefore covers <code>compute_splashzone_envelope</code> and <code>compute_splashzone_set</code>; the delegated engines belong in their own module reports.</p>
+<p>The package <code>{PACKAGE}</code> assembles an installation-vessel pamphlet: crane lift utilisation, vessel operation envelopes, operability, provenance and a per-structure splash-zone limit [S]. The package docstring names <code>workflow.router</code> as its public entry point and the package has no <code>__all__</code>. This report covers the closed-form splash-zone core, the only part that is a calculation of its own; the other steps orchestrate other digitalmodel engines and need their own reports.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>All structure inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a catalogue structure or a design case. The vessel heavy-lift envelope in Table 7 is also synthetic; it stands in for <code>compute_envelopes</code> output only to show the combination rule.</p>
+<p>The structure is synthetic and chosen for clean hand arithmetic [H]. It is not a catalogue mudmat, PLET or manifold, and its coefficients are not taken from a standard. The vessel heavy-lift limits in Table 5 are synthetic too, chosen so that the minimum switches between the two limits [H]. The module constants are listed as the module states them [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
-<tr><td>Slamming coefficient Cs</td><td>{hc['slamming_coefficient_Cs']:.1f}</td><td>-</td><td>[H]</td></tr>
-<tr><td>Drag coefficient Cd</td><td>{hc['drag_coefficient_Cd']:.1f}</td><td>-</td><td>[H]</td></tr>
-<tr><td>Added-mass coefficient Ca</td><td>{hc['added_mass_coefficient_Ca']:.1f}</td><td>-</td><td>[H]</td></tr>
-<tr><td>Bottom area A</td><td>{s['projected_areas']['bottom_m2']:.1f}</td><td>m²</td><td>[H]</td></tr>
-<tr><td>Displaced volume V</td><td>{mp['displaced_volume_m3']:.1f}</td><td>m³</td><td>[H]</td></tr>
-<tr><td>Submerged weight W<sub>sub</sub></td><td>{mp['submerged_weight_kn']:.0f}</td><td>kN</td><td>[H]</td></tr>
+<tr><td>Slamming, drag and added-mass coefficients Cs, Cd, Ca</td><td>{i['Cs']:.1f}; {i['Cd']:.1f}; {i['Ca']:.1f}</td><td>-</td><td>[H]</td></tr>
+<tr><td>Bottom area A</td><td>{i['bottom_m2']:.1f}</td><td>m²</td><td>[H]</td></tr>
+<tr><td>Displaced volume V</td><td>{i['volume_m3']:.1f}</td><td>m³</td><td>[H]</td></tr>
+<tr><td>Submerged weight W</td><td>{i['submerged_weight_kn']:.0f}</td><td>kN</td><td>[H]</td></tr>
 <tr><td>Seawater density ρ</td><td>{k['seawater_density_kg_m3']:.0f}</td><td>kg/m³</td><td>[S] module constant</td></tr>
-<tr><td>Lowering speed v<sub>low</sub></td><td>{k['lowering_speed_ms']:.1f}</td><td>m/s</td><td>[S] module screening value; finding F6</td></tr>
-<tr><td>Snap factor DAF</td><td>{k['snap_daf']:.2f}</td><td>-</td><td>[S] module value, no clause cited; finding F6</td></tr>
-<tr><td>Peak periods Tp</td><td>{", ".join(f"{t:.0f}" for t in i['tp_grid_s'])}</td><td>s</td><td>[S] module default grid</td></tr>
+<tr><td>Lowering speed v</td><td>{k['v_lowering_ms']:.1f}</td><td>m/s</td><td>[S] module "screening value"; no source given (F3)</td></tr>
+<tr><td>Snap DAF</td><td>{k['snap_daf']:.2f}</td><td>-</td><td>[S] module "screening value"; no clause given (F3)</td></tr>
+<tr><td>Tp grid</td><td>{', '.join(f'{t:.0f}' for t in k['tp_grid_s'])}</td><td>s</td><td>[S] <code>DEFAULT_TP_GRID_S</code></td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
-<h2 id="s4">4. Method and public API inventory</h2>
-<p>With ω = 2π / Tp and wave amplitude ζ<sub>a</sub> = Hs / 2, the surface vertical particle velocity and acceleration amplitudes are v<sub>w</sub> = ω ζ<sub>a</sub> = π Hs / Tp and a<sub>w</sub> = ω² ζ<sub>a</sub> = 2π² Hs / Tp² (deep-water linear waves) [S]. The relative velocity is v<sub>rel</sub> = v<sub>w</sub> + v<sub>low</sub>. Slamming F<sub>s</sub> = ½ ρ Cs A v<sub>rel</sub>², drag F<sub>d</sub> = ½ ρ Cd A v<sub>rel</sub>² and inertia F<sub>i</sub> = ρ (1 + Ca) V a<sub>w</sub> [S].</p>
-<p>The slack-sling criterion is F<sub>s</sub> + F<sub>d</sub> + F<sub>i</sub> ≤ W<sub>sub</sub> / DAF. Writing k<sub>q</sub> = ½ ρ (Cs + Cd) A, k<sub>i</sub> = ρ (1 + Ca) V, c<sub>1</sub> = π / Tp and c<sub>2</sub> = 2π² / Tp² gives a Hs² + b Hs + c = 0 with a = k<sub>q</sub> c<sub>1</sub>², b = 2 k<sub>q</sub> c<sub>1</sub> v<sub>low</sub> + k<sub>i</sub> c<sub>2</sub> and c = k<sub>q</sub> v<sub>low</sub>² − W<sub>sub</sub> / DAF; the limit is the positive root, or 0 when the lowering speed alone exceeds the allowance. With A = 0, a = 0 and Hs = −c / b. The governing term is the largest of the three forces at the limit [S, H].</p>
-<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th><th>Coverage</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Public functions of <code>calculations.py</code>, <code>workflow.py</code> and <code>render.py</code> (the package declares no <code>__all__</code>).</p>
+<h2 id="s4">4. Method and public inventory</h2>
+<p>The module takes wave amplitude ζ = Hs / 2 and ω = 2π / Tp, so the vertical particle velocity is v<sub>w</sub> = π Hs / Tp and the acceleration a<sub>w</sub> = 2π² Hs / Tp² [S]. The relative velocity is v<sub>r</sub> = v<sub>w</sub> + v. Slam ½ ρ Cs A v<sub>r</sub>², drag ½ ρ Cd A v<sub>r</sub>² and inertia ρ (1 + Ca) V a<sub>w</sub> must not exceed W / DAF [S]. With k<sub>q</sub> = ½ ρ (Cs + Cd) A, k<sub>i</sub> = ρ (1 + Ca) V, c₁ = π / Tp and c₂ = 2π² / Tp², the limit solves a Hs² + b Hs + c = 0 with a = k<sub>q</sub> c₁², b = 2 k<sub>q</sub> c₁ v + k<sub>i</sub> c₂ and c = k<sub>q</sub> v² − W / DAF. The positive root is the limit, or 0 when even calm water exceeds W / DAF. When a = 0 the equation is linear: Hs = −c / b [H].</p>
+<table><thead><tr><th>Module</th><th>Public function</th><th>Purpose</th><th>This report</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
+<p class="caption">Table 3. Public functions of the package modules (no <code>__all__</code>; names without a leading underscore).</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Tp = 8 s. W<sub>sub</sub> / DAF = 500 000 / 1.30 = 384 615.38 N. k<sub>q</sub> = 0.5 × 1025 × 7.5 × 10 = 38 437.5 N·s²/m². k<sub>i</sub> = 1025 × 2 × 2 = 4100 kg. c<sub>1</sub> = π / 8 = 0.392699 s⁻¹; c<sub>2</sub> = 2π² / 64 = 0.308425 s⁻². a = 38 437.5 × 0.154213 = 5927.5; b = 2 × 38 437.5 × 0.392699 × 0.5 + 4100 × 0.308425 = 15 094.4 + 1264.5 = 16 358.9; c = 38 437.5 × 0.25 − 384 615.38 = −375 006.0. Hs = (−b + √(b² − 4ac)) / (2a) = (−16 358.9 + 95 703.1) / 11 855.1 = 6.693 m, displayed as 6.69 m [H].</p>
-<p>At Hs = {hs_w:.2f} m the API values give v<sub>rel</sub> = {f['v_rel_ms']:.4f} m/s and a<sub>w</sub> = {f['a_w_ms2']:.4f} m/s²; F<sub>s</sub> = {f['f_slam_n'] / 1000:.2f} kN, F<sub>d</sub> = {f['f_drag_n'] / 1000:.2f} kN and F<sub>i</sub> = {f['f_inertia_n'] / 1000:.2f} kN, total {(f['f_slam_n'] + f['f_drag_n'] + f['f_inertia_n']) / 1000:.2f} kN against the allowance 384.62 kN. Slamming governs [H, S].</p>
+<p>k<sub>q</sub> = 0.5 × 1025 × (3 + 2) × 10 = 25 625 kg/m; k<sub>i</sub> = 1025 × 2 × 2 = 4 100 kg; W / DAF = 500 000 / 1.3 = 384 615.385 N [H].</p>
+<p>At Tp = 8 s: c₁ = π / 8 = 0.392699 s⁻¹; c₂ = 2π² / 64 = 0.308425 s⁻². a = 25 625 × 0.392699² = 3 951.697; b = 2 × 25 625 × 0.392699 × 0.5 + 4 100 × 0.308425 = 10 062.91 + 1 264.54 = 11 327.457; c = 25 625 × 0.25 − 384 615.385 = −378 209.135. Hs = (−b + √(b² − 4ac)) / 2a = 8.454 m [H].</p>
+<p>Check by substitution: v<sub>r</sub> = 0.392699 × 8.454 + 0.5 = 3.820 m/s. Slam 0.5 × 1025 × 3 × 10 × 3.820² = 224.355 kN; drag 149.570 kN; inertia 4 100 × 0.308425 × 8.454 = 10.691 kN. The sum is 384.615 kN = W / DAF, and slam governs [H].</p>
+<p>Inertia only (A = 0): Hs = 384 615.385 / (4 100 × 0.308425) = 304.154 m. The value comes straight from the formula and is far outside any sea state, which shows the missing steepness bound (F4) [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/installation/test_splashzone_envelope_inputs.py</code> checks that each impossible input is refused, that periods sharing a display key are refused and that the A = 0 case equals the inertia-only closed form. <code>tests/reporting/test_installation_pamphlet_module_report.py</code> solves the quadratic independently for every row of the committed <a href="results.json">results.json</a>, checks the force balance at the limit, checks the combined limit as the minimum of the two envelopes, rebuilds the report byte for byte and checks the manifest digests [T]. The existing golden tests in <code>tests/installation/test_installation_pamphlet.py</code> pass unchanged [T]. The comparator class is closed-form hand calculation of the module's own equation; no measured, model-test or cross-solver comparison exists for this limit.</p>
+<p><code>tests/installation/test_splashzone_closed_form.py</code> asserts the hand root, the force balance at the root (rel 1e-12), the linear root and the refusals. <code>tests/reporting/test_installation_pamphlet_module_report.py</code> recomputes the committed <a href="results.json">results.json</a> and a fresh API call from the closed form, shows that a 0.1 % error fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. The existing <code>tests/installation/test_installation_pamphlet.py</code> splash-zone goldens on the catalogue structures are unchanged [T]. The comparison is with closed-form hand calculation only. No dynamic lowering analysis or measurement is compared.</p>
 <h2 id="s7">7. Results</h2>
-<table><thead><tr><th>Tp [s]</th><th>Hs limit [m]</th><th>Governing</th></tr></thead><tbody>{period_rows}</tbody></table>
-<p class="caption">Table 4. Period sweep for the synthetic structure.</p>
-<figure>{figure}<figcaption>Figure 1. Splash-zone Hs limit against Tp from the public API (solid, dots) and the synthetic vessel heavy-lift envelope of Table 7 (dashed) [H, S].</figcaption></figure>
-<table><thead><tr><th>W<sub>sub</sub> [kN]</th><th>Hs limit at 8 s [m]</th><th>Governing</th></tr></thead><tbody>{weight_rows}</tbody></table>
-<p class="caption">Table 5. Submerged-weight sweep at Tp = 8 s, other inputs as the worked example.</p>
-<table><thead><tr><th>Case</th><th>Hs limit at 8 s [m]</th><th>Governing</th></tr></thead><tbody><tr><td>Bottom area 0 m² (inertia only)</td><td>{nb['hs_by_tp'][key]:.2f}</td><td>{esc(nb['gov_by_tp'][key])}</td></tr></tbody></table>
-<p class="caption">Table 6. No-bottom-area case: Hs = (W<sub>sub</sub> / DAF) / (k<sub>i</sub> c<sub>2</sub>) = 384 615.38 / (4100 × 0.308425) = 304.15 m. The value lies far outside any wave state and shows only the algebra; a real structure always has projected area.</p>
-<table><thead><tr><th>Tp [s]</th><th>Structure [m]</th><th>Vessel heavy lift [m]</th><th>Combined [m]</th></tr></thead><tbody>{combined_rows}</tbody></table>
-<p class="caption">Table 7. Combined lowering limit from <code>compute_splashzone_set</code>, the lower of the structure and synthetic vessel limits at each Tp. The structure governs at 6 s and the vessel from 8 s.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs, which the module itself rounds to 0.01 m.</p>
+<table><thead><tr><th>Tp [s]</th><th>Splash-zone Hs [m]</th><th>Governs</th><th>Vessel heavy-lift Hs [m] (synthetic)</th><th>Combined Hs [m]</th></tr></thead><tbody>{tp_rows}</tbody></table>
+<p class="caption">Table 4. Splash-zone limit against Tp from the public API and the combined lowering limit from <code>compute_splashzone_set</code>, the minimum of the two. A lift with no hydrodynamic data is skipped ({len(data['combined_set'])} of 2 items returned).</p>
+<figure>{figure}<figcaption>Figure 1. Splash-zone Hs limit against Tp for the synthetic structure [H, S].</figcaption></figure>
+<table><thead><tr><th>Submerged weight [kN]</th><th>Hs at Tp 8 s [m]</th><th>Governs</th></tr></thead><tbody>{w_rows}</tbody></table>
+<p class="caption">Table 5. Submerged-weight sweep at Tp 8 s, other inputs as the worked example.</p>
+<table><thead><tr><th>Refused input</th><th>Raised</th></tr></thead><tbody>{refusal_rows}</tbody></table>
+<p class="caption">Table 6. Inputs the splash-zone function refuses after fix F2, with the exception class raised.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs (the API rounds Hs to 0.01 m).</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> Impossible inputs were accepted. A NaN submerged weight or period returned NaN; a negative area or weight and a negative snap factor returned Hs = 0; a negative volume, a negative period, a negative lowering speed or a boolean coefficient returned a plausible Hs (for the worked structure, Tp = −8 s gave 9.21 m); a zero period or snap factor raised ZeroDivisionError. Each is now refused with the input named [S, T].</li>
-<li><b>F2, fixed.</b> Hs is keyed by Tp rounded to 0.1 s. Tp = 8.0 and 8.04 s both map to "8.0", and the second value silently replaced the first (6.73 m reported under 8.0 s instead of 6.69 m). Such grids are now refused [S, T].</li>
-<li><b>F3, fixed.</b> With A = 0 the quadratic coefficient is zero and the code returned Hs = 0, the most restrictive answer, instead of the inertia-only linear root [S, T].</li>
-<li><b>F4, open.</b> Hs is rounded to the nearest 0.01 m, so a displayed limit can exceed the solved limit by up to 0.005 m. A floor would change every pinned golden value; left for a decision.</li>
-<li><b>F5, open.</b> The three force amplitudes are added as if in phase, and the wave amplitude is taken as Hs / 2 with the surface kinematics of the peak period. Whether this matches the simplified method of DNV-RP-H103 is NOT_EVALUATED; the standard's text was not available to this review, so no clause is quoted.</li>
-<li><b>F6, open.</b> The snap factor 1.30 is labelled "DNV-RP-H103 splash-zone DAF" in a code comment without a clause, and the 0.5 m/s lowering speed is a module screening value without a source [S]. Callers should state project values.</li>
-<li><b>F7, fixed.</b> The module docstring said it only shapes engine outputs, but the splash-zone force balance is computed locally (also noted in the knowledge pack) [S, K]. The docstring now names that calculation.</li>
-<li>NOT_EVALUATED: dynamic lowering (OrcaFlex or other time-domain analysis), crane-tip motion, resonance in the lowering line, varying water entry depth, partial submergence, wave-zone added-mass growth, current, and any code acceptance check.</li>
+<li><b>F1, fixed.</b> When Cs + Cd = 0 or A = 0 the quadratic coefficient is zero and the function returned Hs = 0.00 m. The condition is then linear and the limit is −c / b; the synthetic case gives {lin:.2f} m [S, T].</li>
+<li><b>F2, fixed.</b> Tp = 0 s raised ZeroDivisionError. A negative Tp, a zero or negative DAF, negative Cs, Cd, Ca, area or volume and non-finite values returned a limit for a non-physical input. These now raise ValueError (TypeError for a boolean), and a structure with neither area nor volume is refused [S, T].</li>
+<li><b>F3, open.</b> The module cites DNV-RP-H103 (2011) Sec 4 for the kinematics, the force terms and the snap criterion. This review did not consult that document, so these choices are not established against its clauses: the characteristic amplitude Hs / 2, Tp as the period, the lowering speed of 0.5 m/s and the snap margin of 1.30 [S].</li>
+<li><b>F4, open.</b> The returned Hs has no wave-steepness or breaking bound. The worked limit of {env['hs_by_tp']['6.0']:.2f} m at Tp 6 s and the inertia-only 304.154 m are formula outputs, not sea states. A steepness limit with a cited source is recommended [H].</li>
+<li><b>F5, open.</b> Not covered: <code>assess_lifts</code>, <code>compute_envelopes</code>, <code>compute_envelope_band</code>, <code>compute_operability</code>, RAO basis and artifact selection, provenance, result assembly, the workflow router and the renderer (Table 3).</li>
+<li>NOT_EVALUATED: dynamic lowering, resonance on a long wire, heave compensation, crane-tip motion, varying submergence, water entry of open frames, and any code acceptance check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F4 and F5 need a decision before results change: floor rounding of a limit, and a review of the kinematics and force combination against the governing standard by someone holding it. The remaining public functions of the package delegate to other engines and are recommended as follow-up reports: crane suitability (<code>assess_lifts</code>), vessel-motion envelopes and band (<code>compute_envelopes</code>, <code>compute_envelope_band</code>), operability, provenance and rendering.</p>
+<p>F3 should be closed by checking each choice against the free DNV-RP-H103 text, with clause numbers and values only. A steepness bound for F4 should come from a cited source. F5 should be split into reports on the lift-utilisation and vessel-envelope steps; those steps call <code>vessel_suitability</code> and <code>operation_envelope</code>, which may need reports of their own first.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
 <li>[S] Module source; digests below.</li>
-<li>[K] <a href="../../../../src/digitalmodel/installation/installation_pamphlet/docs/agent-pack.md">Installation pamphlet knowledge pack</a>, section 1.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -312,16 +278,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
 
 
-README = """# Installation pamphlet module report: splash-zone limit
+README = """# Installation pamphlet splash-zone module report
 
-The [module report](index.html) reviews the splash-zone core of
-`src/digitalmodel/installation/installation_pamphlet`: the closed-form
-slack-sling Hs limit for lowering a structure through the wave zone and its
-combination with the vessel heavy-lift envelope. It works one synthetic
-structure by hand, sweeps period and submerged weight, records three fixed
-defects (impossible inputs accepted, duplicate period keys, zero-area limit),
-a docstring fix and three open findings. The package's other public functions are listed for
-follow-up reports.
+The [module report](index.html) reviews the closed-form splash-zone core of
+`src/digitalmodel/installation/installation_pamphlet`. It works one synthetic
+structure by hand, sweeps Tp and submerged weight, and shows the combined
+vessel and splash-zone limit. It records two fixed defects (linear case
+returned 0 m; non-physical inputs accepted) and three open findings, one of
+them the rest of the package, which is not covered here.
 
 Rebuild from the repository root:
 
