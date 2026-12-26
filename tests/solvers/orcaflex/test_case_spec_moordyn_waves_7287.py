@@ -25,6 +25,8 @@ Line data are invented example inputs (generic 0.1 m line), not a product.
 from __future__ import annotations
 
 import math
+import re
+from pathlib import Path
 
 import pytest
 
@@ -39,7 +41,7 @@ from digitalmodel.parametrics.case_spec_moordyn import (
 G = 9.80665  # m/s^2
 RHO = 1025.0  # kg/m^3, example input
 DEPTH = 100.0  # m, example input
-H, T, HEADING = 4.0, 20.0, 30.0  # m, s, deg; example inputs (k h is about 1.1)
+H, T, HEADING = 4.0, 20.0, 30.0  # m, s, deg; example inputs (k h is about 1.2)
 
 
 def wave_case(wave):
@@ -162,3 +164,24 @@ def test_unsupported_or_incomplete_waves_are_refused(wave, message):
 def test_static_solve_refuses_a_wave_case():
     with pytest.raises(CaseSpecError, match="static"):
         static_fairlead_loads(wave_case(WAVE))
+
+
+def test_stated_kh_matches_the_dispersion_relation():
+    # omega = 2 pi / 20 = 0.314159 rad/s, omega^2 / g = 0.010064 1/m, and
+    # k tanh(100 k) = 0.010064 gives k = 0.0120503 1/m, so k h = 1.205
+    # (L = 521.4 m against L0 = 624.3 m in deep water). Follow-up to #7710.
+    kh = wavenumber(2.0 * math.pi / T, DEPTH) * DEPTH
+    assert kh == pytest.approx(1.2050297, abs=1e-6)
+    root = Path(__file__).resolve().parents[3]
+    stated = {
+        "docs": re.search(
+            r"\(k h about ([0-9.]+)\)",
+            (root / "docs/domains/analysis-inputs/case-spec.md").read_text(encoding="utf-8"),
+        ),
+        "test": re.search(
+            r"\(k h is about ([0-9.]+)\)", Path(__file__).read_text(encoding="utf-8")
+        ),
+    }
+    for where, match in stated.items():
+        assert match is not None, where
+        assert float(match.group(1)) == round(kh, 1), where

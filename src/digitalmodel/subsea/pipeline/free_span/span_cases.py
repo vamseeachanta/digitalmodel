@@ -27,8 +27,12 @@ shoulders (the F105 soil tables were not read here), so every case is
 region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
 classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
 for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
-the screening factors; eta and gamma_f are read on request and not yet applied
-to a fatigue damage sum here.
+the screening factors and the allowable fatigue damage eta under ``criteria``.
+``evaluate_case`` computes no fatigue damage; :func:`fatigue_screen_case`
+does, for a caller span type and exposure: gamma_f on the natural frequency
+in the response (Table 2-3), the Sec. 2.6.2 damage and the Sec. 2.4.1
+criterion eta T_life >= T_exposure. ``gamma_f_from_catalogue`` reads the
+frequency factor separately when the span type is known.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -87,6 +91,7 @@ WAVE_METHOD = (
     "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+CRITERIA = FACTORS + ("eta",)  # Table 2-2 damage limit, excluded from PipeSpanInput
 # DNV-RP-F105 (2006) Table 2-3 rows, the free-span types of its guidance note.
 SPAN_TYPES = ("very_well_defined", "well_defined", "not_well_defined")
 _SOIL_GAP = (
@@ -96,25 +101,42 @@ _SOIL_GAP = (
 
 
 def factors_from_catalogue(
-    safety_class: str = "normal", directory: str | Path = DEFAULT_CATALOGUE
+    safety_class: str = "normal", directory: str | Path = DEFAULT_CATALOGUE,
+    *, include_eta: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Return each factor's value and source for one safety class.
+    """Read the six screening factors, optionally including the Table 2-2 damage limit."""
+    if not isinstance(include_eta, bool):
+        raise ValueError("include_eta must be a boolean")
+    return _catalogue_values(CRITERIA if include_eta else FACTORS, safety_class, directory)
 
-    A row of class ``all`` applies to every class. Raises ValueError naming the
-    gap when the catalogue holds no value of a factor for the class.
-    """
-    rows = load_free_span(directory)
+
+def _catalogue_values(
+    names: tuple[str, ...], safety_class: str, directory: str | Path,
+    span_type: str | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Require one unambiguous value and source for each requested criterion."""
+    if not isinstance(safety_class, str) or safety_class not in ("low", "normal", "high"):
+        raise ValueError(f"safety_class {safety_class!r}: {NOT_ESTABLISHED} in data/free_span")
+    if "gamma_f" in names and (not isinstance(span_type, str) or span_type not in SPAN_TYPES):
+        raise ValueError(f"span_type {span_type!r}: {NOT_ESTABLISHED} in data/free_span")
+    if not isinstance(directory, (str, Path)) or not directory:
+        raise ValueError("directory must be a non-empty catalogue path")
     result: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        if row["factor"] not in FACTORS or row["safety_class"] not in ("all", safety_class):
+    for row in load_free_span(directory):
+        name = row["factor"]
+        if name not in names or row["safety_class"] not in ("all", safety_class):
             continue
-        result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
-    missing = [name for name in FACTORS if name not in result]
+        if name == "gamma_f" and row["span_type"] != span_type:
+            continue
+        if name in result:
+            raise ValueError(f"duplicate {name} for safety class {safety_class} in data/free_span")
+        result[name] = {"value": row["value"], "source": _row_source(row)}
+    missing = [name for name in names if name not in result]
     if missing:
-        raise ValueError(
-            f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
-            "in data/free_span (the catalogue holds safety classes low, normal and high)"
-        )
+        where = f"safety class {safety_class!r}"
+        if span_type is not None:
+            where += f" and span type {span_type!r}"
+        raise ValueError(f"{', '.join(missing)} for {where}: {NOT_ESTABLISHED} in data/free_span")
     return result
 
 
@@ -139,23 +161,14 @@ def fatigue_criteria_from_catalogue(
     ``SPAN_TYPES``. Raises ValueError naming the gap when the catalogue holds
     no value for the class or span type.
     """
-    rows = load_free_span(directory)
-    result: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        if row["safety_class"] != safety_class:
-            continue
-        if row["factor"] == "eta" or (
-            row["factor"] == "gamma_f" and row.get("span_type") == span_type
-        ):
-            result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
-    missing = [name for name in ("eta", "gamma_f") if name not in result]
-    if missing:
-        raise ValueError(
-            f"{', '.join(missing)} for safety class {safety_class!r} and span type "
-            f"{span_type!r}: {NOT_ESTABLISHED} in data/free_span (the catalogue holds "
-            f"safety classes low, normal and high and span types {', '.join(SPAN_TYPES)})"
-        )
-    return result
+    return _catalogue_values(("eta", "gamma_f"), safety_class, directory, span_type)
+
+
+def gamma_f_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, Any]:
+    """Read the DNV-RP-F105 (2006) Table 2-3 divisor for natural frequency and its source."""
+    return _catalogue_values(("gamma_f",), safety_class, directory, span_type)["gamma_f"]
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
@@ -258,7 +271,7 @@ def expand_cases(
         water_depth_m = validate.positive("water_depth_m", water_depth_m)
     effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
-    factors = factors_from_catalogue(safety_class, catalogue)
+    factors = factors_from_catalogue(safety_class, catalogue, include_eta=True)
     states = _sea_states(sea_states, water_depth_m)
 
     cases = []
@@ -295,7 +308,7 @@ def expand_cases(
                           "content_density_kgm3": float(content_density_kgm3),
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
-                         **{name: dict(factors[name]) for name in FACTORS}},
+                         **{name: dict(factors[name]) for name in CRITERIA}},
             "method": f"{STANDARD} Sec. 2.3 screening, "
                       "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
@@ -532,7 +545,6 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
-    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -547,11 +559,115 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
-        "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([csf_gap] if case["geometry"].get("coatings")
-           or inp.concrete_stiffness_factor > 0 else []),
+        "gaps": _case_gaps(case, inp),
         "method": case["method"],
+    }
+
+
+def _case_gaps(case: dict[str, Any], inp: PipeSpanInput) -> list[str]:
+    """Gaps shared by every screen of a case: soil, ULS and coating stiffness."""
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
+    return ([case["soil"]["dynamic_stiffness"],
+             f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+            + ([csf_gap] if case["geometry"].get("coatings")
+               or inp.concrete_stiffness_factor > 0 else []))
+
+
+_FATIGUE_GAPS = (
+    "single state: the case's current (and sea state, when given) is taken to act for the "
+    f"whole exposure; the long-term integration over current and scatter of {STANDARD} "
+    "Sec. 2.4.8 is not made here",
+    "cross-flow cycle rate is the still-water fn,CF, not the response frequency "
+    f"fn,CF-RES of {STANDARD} Sec. 4.2.4; cross-flow induced in-line motion "
+    "(fv = 2 fn,CF-RES, Sec. 4.2.3) is not included",
+    "structural and hydrodynamic damping ratios are the PipeSpanInput defaults, "
+    "not case inputs",
+)
+
+
+def fatigue_screen_case(
+    case: dict[str, Any],
+    *,
+    span_type: str,
+    exposure_years: float,
+    sn_curve_class: str,
+    sn_environment: str,
+) -> dict[str, Any]:
+    """VIV fatigue screen of one case against the DNV-RP-F105 (2006) criterion.
+
+    Reads eta (Table 2-2) and gamma_f (Table 2-3) for the case's safety class
+    and ``span_type`` (one of ``SPAN_TYPES``) through
+    :func:`fatigue_criteria_from_catalogue`. gamma_f divides the natural
+    frequency where the response is read (Table 2-3 comments), so the IL and
+    CF amplitudes come at the design reduced velocity ``V_Rd = V_R gamma_f``
+    (Sec. 4.3.4 and 4.4 guidance notes); the cycle rate stays the unfactored
+    ``fn`` (Sec. 2.6.2, ``f_v`` of Sec. 4.2.3). gamma_s and gamma_k are the
+    case's own criteria. The damage over the exposure is
+    ``T_exposure * (D_IL + D_CF)`` per year, checked against the Sec. 2.4.1
+    criterion ``eta * T_life >= T_exposure``.
+
+    ``exposure_years``, ``sn_curve_class`` (DNV-RP-C203 class) and
+    ``sn_environment`` (``"in_air"`` or ``"seawater_cp"``) are caller
+    inputs; none is defaulted. The status stays ``incomplete`` (see ``gaps``).
+    """
+    from dataclasses import replace
+
+    from . import FreespanVIVFatigue
+    from .models import EnvironmentType
+    from .span_fatigue_damage import SpanFatigueDamage
+
+    if isinstance(exposure_years, bool):
+        raise ValueError("exposure_years must be a number of years")
+    exposure_years = validate.positive("exposure_years", exposure_years)
+    if not isinstance(sn_curve_class, str) or not sn_curve_class.strip():
+        raise ValueError("sn_curve_class must be a DNV-RP-C203 class name")
+    try:
+        environment = EnvironmentType(sn_environment)
+    except ValueError as exc:
+        raise ValueError(f"sn_environment {sn_environment!r}: use 'in_air' or "
+                         "'seawater_cp'") from exc
+    criteria = fatigue_criteria_from_catalogue(case["criteria"]["safety_class"], span_type)
+    gamma_f, eta = criteria["gamma_f"]["value"], criteria["eta"]["value"]
+
+    inp = replace(_span_input(case), sn_curve_class=sn_curve_class, environment=environment)
+    freq = SpanNaturalFrequency(inp).compute()
+    env = case["environment"]
+    uc, uw = env["current_velocity_ms"], env["wave_velocity_ms"]
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    alpha = uc / (uc + uw) if uc + uw > 0.0 else 1.0
+    kc = uw * env.get("wave_period_tu_s", 0.0) / diameter
+    design = FreespanVIVFatigue(
+        inp, max(submerged_weight_n_per_m(case), 0.0), alpha=alpha, KC=kc,
+        natural_frequencies=(freq.fn_IL_hz / gamma_f, freq.fn_CF_hz / gamma_f),
+    ).assess()
+    d_il = SpanFatigueDamage(inp, freq.fn_IL_hz, design.il_stress_mpa).damage_per_year()
+    d_cf = SpanFatigueDamage(inp, freq.fn_CF_hz, design.cf_stress_mpa).damage_per_year()
+    per_year = d_il + d_cf
+    life = 1.0 / per_year if per_year > 0.0 else math.inf
+    return {
+        "case_id": case["case_id"],
+        "status": "incomplete",
+        "criteria": {name: dict(value) for name, value in criteria.items()},
+        "span_type": span_type,
+        "exposure_years": exposure_years,
+        "sn_curve_class": sn_curve_class,
+        "sn_environment": environment.value,
+        "fn_IL_hz": freq.fn_IL_hz,
+        "fn_CF_hz": freq.fn_CF_hz,
+        "design_reduced_velocity_IL": design.Ur_IL,
+        "design_reduced_velocity_CF": design.Ur_CF,
+        "il_A_over_D": design.il_A_over_D,
+        "cf_A_over_D": design.cf_A_over_D,
+        "il_stress_range_mpa": design.il_stress_mpa,
+        "cf_stress_range_mpa": design.cf_stress_mpa,
+        "damage_per_year": per_year,
+        "fatigue_life_years": life,
+        "exposure_damage": per_year * exposure_years,
+        "utilisation": per_year * exposure_years / eta,
+        "meets_fatigue_criterion": bool(eta * life >= exposure_years),
+        "gaps": [*_case_gaps(case, inp), *_FATIGUE_GAPS],
+        "method": f"{STANDARD} Sec. 2.4.1 criterion, Sec. 2.6.2 damage with gamma_f on "
+                  "the natural frequency (Table 2-3), Sec. 4 response models",
     }
 
 

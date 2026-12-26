@@ -56,3 +56,10 @@ def test_empty_and_repeated_sizes_are_refused():
     with pytest.raises(ValueError, match="repeated"):
         catalogue_pipe_sections([{"nps": 12, "schedule": "STD"},
                                  {"nps": 12.0, "schedule": "std"}])
+
+
+@pytest.mark.parametrize("nps", [True, False, "12"])
+def test_boolean_or_text_nps_is_refused(nps):
+    # True would hash as 1.0 and find NPS 1; od_for_nps refuses it, so must this.
+    with pytest.raises(TypeError, match="nps must be a real number"):
+        catalogue_pipe_sections([{"nps": nps, "schedule": "STD"}])
