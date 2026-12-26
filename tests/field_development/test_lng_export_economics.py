@@ -149,6 +149,42 @@ def test_published_end_of_period_payment():
     assert fee == pytest.approx(1854.0247200054619, rel=1e-12)
 
 
+def test_decimal_payback_at_expiry():
+    # Synthetic contract, in millions of USD: 5 × 2.76 × 3 = 41.4.
+    p = ee.payback(
+        capex_usd=s(41.4e6), contracted_mmbtu_per_year=5e6, fixed_fee_usd_per_mmbtu=s(2.76),
+        fixed_opex_usd_per_year=0, discount_rate=s(0.08), years=3,
+    )
+    assert p.simple_years == 3
+    assert p.discounted_years == math.inf
+    assert ee.discounted_payback_years(
+        capex_usd=p.capex_usd, annual_cash_usd=p.annual_cash_usd, rate=0, horizon=3,
+    ) == 3
+
+
+@pytest.mark.parametrize("rate", [0.08, 0.10, 0.25])
+def test_breakeven_fee_recovers_at_contract_expiry(rate):
+    # End-of-period annuity: the 20 discounted net receipts sum to capital.
+    fee = ee.breakeven_fee_usd_per_mmbtu(
+        capex_usd=12e9, contracted_mmbtu_per_year=500e6, fixed_opex_usd_per_year=250e6,
+        rate=rate, years=20,
+    )
+    contract = dict(capex_usd=s(12e9), contracted_mmbtu_per_year=500e6,
+                    fixed_opex_usd_per_year=250e6, discount_rate=s(rate), years=20)
+    assert ee.payback(fixed_fee_usd_per_mmbtu=s(fee), **contract).discounted_years == 20
+    # A shortfall beyond the 1e-9 relative tolerance still misses the term.
+    short = ee.payback(fixed_fee_usd_per_mmbtu=s(fee * (1 - 2e-9)), **contract)
+    assert short.discounted_years == math.inf
+
+
+def test_discounted_payback_still_interpolates_after_a_near_miss_before_expiry():
+    # At 25%, year one pays 80 and year two pays 64. The balance needs part of year two.
+    years = ee.discounted_payback_years(
+        capex_usd=80 + 4e-8, annual_cash_usd=100, rate=0.25, horizon=2,
+    )
+    assert years == pytest.approx(1 + 4e-8 / 64, rel=1e-14)
+
+
 def test_payback_at_and_beyond_term():
     # 100 + 100 undiscounted, or 80 + 64 at 25%.
     for rate, limit in [(0, 200), (0.25, 144)]:

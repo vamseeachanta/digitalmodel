@@ -57,6 +57,7 @@ SOURCES = [
     MODULE,
     MODULE_B,
     MODULE_C,
+    "src/digitalmodel/common/limits.py",
     "src/digitalmodel/field_development/lng_train_energy.py",
     "tests/field_development/test_lng_export_economics.py",
     "scripts/reports/build_economics_module_report.py",
@@ -520,7 +521,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
 <li><b>F5, fixed.</b> <code>load_reference_class</code> refused a capacity only when it was blank or <code>&lt;= 0</code>; NaN passes that test, and costs, escalation factors and growth were read with no check. A NaN capacity or cost gave NaN coefficients with no error, and a zero or negative cost a log domain error that named no row. Capacity, FID and latest cost and escalation must now be positive and finite, and growth finite; the error names the project and the column [S, T].</li>
 <li><b>F6, fixed.</b> Numeric text, booleans, fractional terms and excess contracted shares could enter the calculation. Missing source text and partial grid inputs are now refused too [S, T].</li>
-<li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Both payback times now respect the contract. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
+<li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
 <li><b>F8, fixed.</b> An omitted port charge left a potentially positive margin. The margin is now NOT_EVALUATED and the cost excludes that charge [S, T].</li>
 <li>Revision C is an assumed screen. Market validity, construction finance, tax and regulatory compliance are NOT_EVALUATED. A project decision is not established without dated route and contract evidence [H].</li>
 <li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here, and the prediction interval is not checked by hand (the synthetic fit is exact).</li>
@@ -532,7 +533,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module sources <code>{MODULE}</code>, <code>{MODULE_B}</code> and <code>{MODULE_C}</code> with digests below.</li>
+<li>[S] Module sources <code>{MODULE}</code>, <code>{MODULE_B}</code> and <code>{MODULE_C}</code>. The rounding tolerance comes from <code>src/digitalmodel/common/limits.py</code>. Digests appear below.</li>
 <li>[P] <a href="{PAYMENT_SOURCE}">NumPy Financial v1.0.0, <code>pmt</code>, Examples</a>, end-of-period payment. No design standard applies to this arithmetic.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>

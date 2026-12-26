@@ -44,6 +44,7 @@ import math
 from dataclasses import asdict, dataclass
 from numbers import Integral, Real
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.field_development.lng_train_energy import Cited
 
 __all__ = [
@@ -256,6 +257,13 @@ def simple_payback_years(*, capex_usd: float, annual_cash_usd: float) -> float:
     return capex_usd / annual_cash_usd
 
 
+def _simple_in_term(years: float, horizon: int) -> float:
+    """Report equality at expiry as the term, even if the ratio rounded up."""
+    if not within_limit(years, horizon):
+        return math.inf
+    return float(horizon) if within_limit(horizon, years) else years
+
+
 def discounted_payback_years(*, capex_usd: float, annual_cash_usd: float, rate: float, horizon: int = 60) -> float:
     """Interpolate recovery within the horizon (1 to 10000 periods), else return infinity."""
     capex_usd = _number("capex_usd", capex_usd, minimum=0)
@@ -267,17 +275,24 @@ def discounted_payback_years(*, capex_usd: float, annual_cash_usd: float, rate: 
     if capex_usd == 0:
         return 0.0
     if rate == 0:
-        years = capex_usd / annual_cash_usd
-        return years if years <= horizon else math.inf
+        return _simple_in_term(capex_usd / annual_cash_usd, horizon)
     pv = 0.0
     step = annual_cash_usd
     for year in range(1, horizon + 1):
         step /= 1 + rate
         if step == 0:
             break
-        if pv + step >= capex_usd:
+        total = pv + step
+        # Apply the rounding allowance only at expiry. Earlier years still
+        # need the full capital before we interpolate a recovery time.
+        if year == horizon:
+            if not within_limit(capex_usd, total):
+                return math.inf
+            if within_limit(total, capex_usd):
+                return float(horizon)
+        if total >= capex_usd:
             return year - 1 + (capex_usd - pv) / step
-        pv += step
+        pv = total
     return math.inf
 
 
@@ -334,7 +349,7 @@ def payback(
         fee_revenue_usd_per_year=revenue,
         fixed_opex_usd_per_year=fixed,
         annual_cash_usd=cash,
-        simple_years=simple if simple <= years else math.inf,
+        simple_years=_simple_in_term(simple, years),
         discounted_years=discounted_payback_years(
             capex_usd=capital, annual_cash_usd=cash, rate=r, horizon=years),
         discount_rate=r,
