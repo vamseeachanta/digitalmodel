@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "bc63d7cd9c780cd24edb539d38427ea86e70592512a59196cc2ba68595160ca2",
     "changes.json": "21c69d5042c0d6f26c216d570d867cd45e9321bae6ca1f9ec789fcad94daf01c",
-    "index.html": "c77b4a59b810ff743ca68c84d5090dac45a2778f63ac4fab263385055b3072e8",
+    "index.html": "65f578d47dc67e94e6228a680c9c42f5da0b185702bd4d186583ba137025baaf",
     "results.json": "6ac8c2d9412276ef602e7c07661811a6c569ad655349d3c895cf52e82444ba8d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_production_engineering_module_report.py": "78617ff0cf252a41a251b730eb4da274d0cd4ecf2198f331fc86ad9d382edfe5",
+    "scripts/reports/build_production_engineering_module_report.py": "92f18fa526571f34683136001492bb337672c2831f25984fd3f624e6aaeffe93",
     "src/digitalmodel/production_engineering/__init__.py": "852d06e7683c5d9b4582492e12fd0230e542aa7e34e825ac4c8add5156bbff64",
     "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "284713edccc25230128d4e623b281d46645019eea98185cd4ee2129a4405d96b",
     "src/digitalmodel/production_engineering/gigo_detector.py": "5cac0d103500c2488e4d02e5de4753a46630d25aebeabee4be07e607dedf3df3",
@@ -43,6 +43,6 @@
     "tests/production_engineering/test_reconciliation_workflow.py": "d844e00c34c76c5db641895bc20b7e3748af4bab8e52fbd43c1a5188754c3453",
     "tests/production_engineering/test_review_findings_7109.py": "bc673370cd0a54b3f9648cc4877cda2113b0b922b64624bf97ae851700402620",
     "tests/production_engineering/test_vlp_zero_rate_7109.py": "dd4120bc8e1b7dac2a86c438a524c5b09654c9c5e20112f3d9b72a69b781d396",
-    "tests/reporting/test_production_engineering_module_report.py": "e1a13aebf9303571cb0aeb83b13771979910c43bd254f3fb6d765477ec271be9"
+    "tests/reporting/test_production_engineering_module_report.py": "9aa13f5704b94ea2718341f06e62877ac0303ff4a8f9df98cc278ad589a865dc"
   }
 }
