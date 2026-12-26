@@ -61,6 +61,9 @@ def _probe_summary(rows):
         "rows": len(rows),
         "rows_with_in_line_window": len(found),
         "module_limit_longer_than_check": len(missed),
+        "finite_module_limit_at_tangency": sum(
+            r["U_over_tangency"] == 1.0 and math.isfinite(r["L_IL"]) for r in rows
+        ),
         "of_which_allowable_span_changed": len(changed),
         "U_over_tangency_range_missed": [min(ratios), max(ratios)] if ratios else None,
         "example": example,
@@ -137,6 +140,7 @@ def _time_lookups(table, output, *, with_L, n=2000, seed=105):
         "rel_error_max": errs[-1] if errs else None,
     }
 
+
 def _nearest(vals, x):
     return min(vals, key=lambda v: abs(v - x))
 
@@ -177,7 +181,7 @@ def _chart(table, path):
     ax.set_yscale("log")
     ax.set_title(
         f"Free-span screening on main: OD {od:g} m, wall OD/20, e/D {e:g}\n"
-        "line = lookup; band = min-max over neighbouring Uc cells (S = 0)",
+        "line = estimate, band = min-max over neighbouring Uc cells (S = 0)",
         fontsize=9,
     )
     ax.legend(fontsize=7, loc="upper right", framealpha=0.95)

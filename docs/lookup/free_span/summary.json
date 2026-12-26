@@ -32,11 +32,11 @@
   "function_calls": 149040,
   "refine_passes": 1,
   "refine_capped": true,
-  "build_seconds": 37.932378995232284,
+  "build_seconds": 67.53582625000001,
   "file_bytes": {
-   "csv": 97288737,
-   "meta": 2210,
-   "parquet": 3171532
+   "csv": 97283378,
+   "meta": 2209,
+   "parquet": 3174540
   },
   "invariants_checked": 64,
   "violations": {},
@@ -122,16 +122,16 @@
   "timing": {
    "output": "fn_pp",
    "points": 2000,
-   "lookup_us": 569.1533107310534,
-   "module_call_us": 13.766161166131496,
+   "lookup_us": 3938.867883,
+   "module_call_us": 14.218086000028052,
    "module_call": "SpanNaturalFrequency.compute, pinned-pinned",
-   "trusted_points": 799,
+   "trusted_points": 272,
    "refused_by_length_check": 0,
-   "error_points": 799,
+   "error_points": 272,
    "error_points_rule": "trusted, every support stable at every corner, finite values",
-   "rel_error_median": 0.03579124565077041,
+   "rel_error_median": 0.03070376699364103,
    "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
-   "rel_error_p99": 0.27349630945919867,
+   "rel_error_p99": 0.11432426801307499,
    "rel_error_max": 0.5211537164623415
   }
  },
@@ -155,11 +155,11 @@
   "function_calls": 149940,
   "refine_passes": 1,
   "refine_capped": true,
-  "build_seconds": 397.42562869377434,
+  "build_seconds": 254.01095379699996,
   "file_bytes": {
-   "csv": 79340267,
+   "csv": 79338537,
    "meta": 1908,
-   "parquet": 15065721
+   "parquet": 15147556
   },
   "invariants_checked": 20,
   "violations": {},
@@ -243,14 +243,14 @@
   "timing": {
    "output": "L_allow_pp",
    "points": 2000,
-   "lookup_us": 485.2513652294874,
-   "module_call_us": 999.3700091727078,
+   "lookup_us": 362.8114529999493,
+   "module_call_us": 737.1951195000293,
    "module_call": "SpanAllowableLength.limits, pinned-pinned",
-   "trusted_points": 47,
-   "refused_by_length_check": 1553,
-   "error_points": 47,
+   "trusted_points": 36,
+   "refused_by_length_check": 1335,
+   "error_points": 36,
    "error_points_rule": "trusted, finite values",
-   "rel_error_median": 0.00046813212510739326,
+   "rel_error_median": 0.0004803328420757819,
    "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
    "rel_error_p99": 0.00913534288667941,
    "rel_error_max": 0.012846659306322722
@@ -259,27 +259,11 @@
  "tangency_probes": {
   "rows": 10827,
   "rows_with_in_line_window": 5400,
-  "module_limit_longer_than_check": 2241,
+  "module_limit_longer_than_check": 0,
+  "finite_module_limit_at_tangency": 15,
   "of_which_allowable_span_changed": 0,
-  "U_over_tangency_range_missed": [
-   1.000002,
-   1.000166
-  ],
-  "example": {
-   "bc": "pp",
-   "od_m": 0.1,
-   "e_D": 0.0,
-   "Uc": 0.10884766530222287,
-   "U_over_tangency": 1.000002,
-   "L_IL": "inf",
-   "L_CF": 14.272466370502023,
-   "L_ax": "inf",
-   "L_allow": 14.272466370502023,
-   "gov": "CF",
-   "error": "",
-   "L_IL_check": 16.653054697707564,
-   "L_CF_check": 14.272466370502023
-  }
+  "U_over_tangency_range_missed": null,
+  "example": null
  },
  "chart": {
   "path": "free_span_allowable_vs_current.png",
@@ -289,6 +273,6 @@
    0.0,
    -500.0
   ],
-  "bytes": 98452
+  "bytes": 98701
  }
 }

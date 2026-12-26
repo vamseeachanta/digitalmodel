@@ -3,15 +3,16 @@
 Small grids that run in a few seconds. The full tables are built by
 ``scripts/lookup/build_free_span_table.py``; see docs/lookup/free_span/README.md.
 
-Invariant tests assert that every break has a known cause, not that a break
-exists, so they stay green after the module is fixed. The hand calculations
+The in-line window regression covers the fix in #6433. The hand calculations
 below use the formulas written out in the README, not the module.
 """
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -63,17 +64,16 @@ def allow():
 
 
 # -- invariants --------------------------------------------------------------
-def test_onset_table_breaks_only_with_known_cause(onset):
+def test_onset_table_satisfies_invariants(onset):
     report = check(onset, fs.free_span_invariants())
-    unknown = [v for v in report.violations if fs.classify(v, onset) == "unexplained"]
-    assert not unknown, unknown[:5]
+    assert report.ok, report.violations[:5]
     assert len(report.checked) == 64
 
 
-def test_allowable_table_breaks_only_with_known_cause(allow):
+def test_allowable_table_satisfies_invariants(allow):
     report = check(allow, fs.allowable_invariants())
-    unknown = [v for v in report.violations if fs.classify(v, allow) == "unexplained"]
-    assert not unknown, unknown[:5]
+    assert report.ok, report.violations[:5]
+    assert len(report.checked) == 20
 
 
 def test_refinement_adds_cells_at_flag_flips():
@@ -82,14 +82,12 @@ def test_refinement_adds_cells_at_flag_flips():
     assert t.meta["refine_passes"] >= 1
 
 
-def test_tangency_probes_disagree_only_as_known_cause():
+def test_tangency_probes_find_every_window():
     rows = fs.tangency_probes((0.3,), (1.5,), n=41, rel=2e-5)
     windows = [r for r in rows if math.isfinite(r["L_IL_check"])]
-    assert windows
+    assert len(windows) == 3 * 20
     for r in windows:
-        if not fs._close(r["L_IL"], r["L_IL_check"]):
-            # Known cause: the module's 2 % search stepped over the window.
-            assert r["L_IL"] > r["L_IL_check"]
+        assert fs._close(r["L_IL"], r["L_IL_check"])
 
 
 def test_tangency_speed_by_hand():
@@ -178,16 +176,14 @@ def test_spot_6_lookup_matches_direct_call_at_a_node(allow):
                                                     rel=1e-12)
 
 
-# -- the in-line window the module steps over (#6261) -------------------------
-def test_module_steps_over_narrow_in_line_window():
+# -- the narrow in-line window (#6261) -------------------------
+def test_module_finds_narrow_in_line_window():
     u0 = fs.il_tangency_speed(0.3, 1.5, "pp")
     inp = replace(fs.span_input(10.0, 0.3, 0.0, 1.5, u0 * 1.00005, 0.0), gamma_CF=1.0)
     fn50 = SpanNaturalFrequency(replace(inp, span_length_m=50.0)).fn_IL()
     il_margin_50 = fn50 / 1.4 - inp.current_velocity_ms * 1.1 / 0.3 * (1 - 50.0 / 75.0)
     assert il_margin_50 < 0.0  # the in-line screen fails at 50 m
     allowable = SpanAllowableLength(inp, 0.0).max_span_m()
-    if allowable > 50.0:
-        pytest.xfail("#6261: allowable span above a span that fails the in-line screen")
     assert allowable <= 50.0
 
 
@@ -260,8 +256,8 @@ def test_r2_p1_check_accepts_numpy_integers_and_tension(euler_table):
     assert lookup(euler_table, p, ["L_allow_pp"]).checks_failed
     # Under tension and with no flow there is no limit, so the check is silent.
     assert fs.lookup_check({**EULER_POINT, "S_kN": 100.0, "Uc": 0.0}, {"L_allow_pp": 1e6}) == []
-    # A NaN or infinite value is not a length to test.
-    assert fs.lookup_check(EULER_POINT, {"L_allow_pp": math.nan}) == []
+    # A missing length is untrusted.
+    assert fs.lookup_check(EULER_POINT, {"L_allow_pp": math.nan})
     # No flow: an infinite in-line or cross-flow limit is "no screen", but an
     # infinite allowable length under compression is past the Euler length.
     no_flow = {**EULER_POINT, "Uc": 0.0}
@@ -398,12 +394,12 @@ def test_r3_p2_interpolated_limit_failing_in_line_at_zero_force_is_not_trusted(t
     assert fs.lookup_check({**R3_IL_POINT, "S_kN": 300.0}, {"L_allow_pp": 1e3})
 
 
-def test_r3_check_ignores_values_that_are_not_lengths():
+def test_r3_check_refuses_invalid_lengths():
     p = R3_IL_POINT
     assert fs.lookup_check(p, {}) == []  # a column not requested is not judged
     assert fs.lookup_check(p, {"L_allow_pp": None, "L_IL_pp": True, "gov_pp": "IL",
                                "L_CF_pp": math.nan, "L_allow_over_D_pp": 0.0,
-                               "log10_L_allow_pp": -math.inf}) == []
+                               "log10_L_allow_pp": -math.inf})
     assert fs.lookup_check(p, {"L_allow_pp": np.float32(5.0)})  # NumPy float: judged
     assert fs.lookup_check(p, {"L_CF_pp": math.inf})  # infinite at positive flow: refused
 
@@ -435,3 +431,134 @@ def test_r3_p3_screen_booleans_are_not_interpolated(tmp_path):
         assert lr.values["beyond_L_D_140"] is False
         node = lookup(tab, {**R3_CF_POINT, "Uc": 1.5}, ["cf_screen_pp"])
         assert node.values["cf_screen_pp"] is False and node.trusted
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), "1", "", None, math.nan, math.inf,
+                                 -1.0, 1e300])
+def test_invalid_flow_cannot_become_a_span_or_a_no_flow_row(bad):
+    p = dict(R3_IL_POINT, Uc=bad)
+    for call in (lambda: fs.allowable_cell(**p), lambda: fs.free_span_cell(20, **p),
+                 lambda: fs.span_input(20, **p), lambda: fs.independent_limits(**p, key="pp"),
+                 lambda: fs.lookup_check(p, {"L_allow_pp": 1.0})):
+        with pytest.raises(ValueError, match="Uc"):
+            call()
+
+
+def test_bools_cannot_alias_cached_coordinates_or_be_coerced_by_sweep(allow):
+    fs.independent_limits(.3, 0, 1.5, 1, 0, "pp")
+    with pytest.raises(ValueError, match="Uc"):
+        fs.independent_limits(.3, 0, 1.5, True, 0, "pp")
+    with pytest.raises(ValueError, match="Uw"):
+        fs.build_allowable_table(dict(ALLOW_GRID, Uw=[False]), refine=False)
+    with pytest.raises(ValueError, match="od_m"):
+        lookup(allow, dict(R3_IL_POINT, od_m=True), ["L_allow_pp"])
+
+
+@pytest.mark.parametrize("builder", [fs.build_table, fs.build_allowable_table])
+def test_invalid_grid_or_refinement_is_refused(builder):
+    for args in ({"grid": {}}, {"max_passes": -1}, {"max_cells": math.nan},
+                 {"refine": "False"}):
+        with pytest.raises(ValueError):
+            builder(**{"grid": ONSET_GRID if builder is fs.build_table else ALLOW_GRID,
+                       "max_cells": 2000, **args})
+
+
+def test_tension_and_small_flow_keep_a_finite_cross_flow_limit():
+    # As U approaches zero, fn ~ a sqrt(s)/L. The quadratic must retain its small root.
+    EI, m, _ = _section(.3, 1.5)
+    a = 9.87 / (2 * math.pi) * math.sqrt(EI / m)
+    expected = a * math.sqrt(1e6 / (math.pi**2 * EI)) * 2.5 * .3 / (1.4 * 1e-10)
+    check = fs.independent_limits(.3, 1000, 1.5, 1e-10, 0, "pp")
+    assert check["L_CF_check"] == pytest.approx(expected, rel=1e-10)
+
+
+def test_first_window_below_scan_resolution():
+    # At L=50 m the ratio of demand to capacity is 1 + 1e-11.
+    u = fs.il_tangency_speed(.3, 1.5, "pp") * (1 + 1e-11)
+    check = fs.independent_limits(.3, 0, 1.5, u, 0, "pp")
+    assert 49.999 < check["L_IL_check"] < 50
+    assert fs.lookup_check(dict(R3_IL_POINT, od_m=.3, e_D=1.5, Uc=u), {"L_IL_pp": math.inf})
+
+
+def test_uniform_corner_screens_can_hide_failure_at_the_point(tmp_path):
+    p = dict(R3_IL_POINT, od_m=.3, e_D=1.5, Uc=fs.il_tangency_speed(.3, 1.5, "pp") * 1.00005)
+    t = fs.build_table(dict({k: [v] for k, v in p.items()}, L_m=[49, 51]), refine=False)
+    assert all(r["il_screen_pp"] for r in t)
+    assert not fs.free_span_cell(50, **p)["il_screen_pp"]
+    save(t, tmp_path / "window")
+    for table in (t, read_csv(tmp_path / "window.csv")):
+        for output in ("il_screen_pp", "fn_pp"):
+            result = lookup(table, dict(p, L_m=50), [output])
+            assert not result.trusted and "il_screen_pp" in str(result.checks_failed)
+
+
+def test_bad_lengths_do_not_pass_the_check():
+    for bad in (-1, "1", True, None, math.nan, -math.inf):
+        assert fs.lookup_check(R3_IL_POINT, {"L_allow_pp": bad})
+    assert fs.lookup_check(R3_IL_POINT, {"log10_L_allow_pp": 1e300})
+
+
+def test_probe_grid_requires_values_and_a_positive_step():
+    for args in [([], [0], 3, .1), ([.3], [], 3, .1), ([.3], [0], 0, .1),
+                 ([.3], [0], True, .1), ([.3], [0], 3, 0)]:
+        with pytest.raises(ValueError):
+            fs.tangency_probes(*args)
+
+
+def test_equal_wave_and_frequency_thresholds_are_flagged():
+    # Uc/U = 2/3 exactly. Dividing .6 by the rounded sum .9 loses equality.
+    assert fs.allowable_cell(.3, 0, .8, .6, .3)["wave_check_required"]
+    assert fs.free_span_cell(140 * .121, .121, 0, .8, .6, .3)["beyond_L_D_140"]
+    assert fs.free_span_cell(20, .3, 0, .8, .6, .3)["wave_check_required"]
+
+
+def test_euler_equality_is_excluded():
+    EI, _, _ = _section(.3, 1.5)
+    euler = math.sqrt(math.pi**2 * EI / 2e5)
+    p = dict(od_m=.3, S_kN=-200, e_D=1.5, Uc=0, Uw=0)
+    assert not fs.free_span_cell(euler, **p)["stable_pp"]
+    assert fs.lookup_check(p, {"L_ax_pp": euler})
+
+
+def test_screen_equality_roundoff_is_consistent_with_allowable():
+    p = dict(od_m=.1, S_kN=-2000, e_D=.2, Uc=.1, Uw=0)
+    length = fs.allowable_cell(**p)["L_allow_pp"]
+    assert length == pytest.approx(1.313028946)
+    row = fs.free_span_cell(length, **p)
+    assert row["fn_pp"] / 1.4 == pytest.approx(1.1 * (1 - length / 25))
+    assert row["pass_pp"] and row["il_screen_pp"]
+
+
+def test_module_search_cap_cannot_approve_an_unbounded_span_at_positive_flow():
+    # With a direct CF limit of 1.7685e11 m the module's 1e6 D search stops early.
+    with pytest.raises(ValueError, match="cross-flow"):
+        fs.free_span_cell(2e11, .3, 1000, 1.5, 1e-10, 0)
+    with pytest.raises(ValueError, match="cross-flow"):
+        fs.allowable_cell(.3, 1000, 1.5, 1e-10, 0)
+
+
+def test_probe_summary_includes_finite_limits_at_exact_tangency():
+    from scripts.lookup.build_free_span_table import _probe_summary
+
+    rows = [{"U_over_tangency": 1.0, "L_IL": 50., "L_IL_check": math.inf,
+             "L_allow": 47.87, "gov": "CF"}]
+    summary = _probe_summary(rows)
+    assert summary["module_limit_longer_than_check"] == 0
+    assert summary["finite_module_limit_at_tangency"] == 1
+
+
+
+def test_published_summary_matches_the_independent_grid_and_sample_counts():
+    path = Path(__file__).resolve().parents[2] / "docs/lookup/free_span/summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    assert summary["cells_total"] == 23 * 6 * 9 * 5 * 6 * 4 + 15 * 17 * 7 * 12 * 7
+    # Seed 105. Recomputed by enumerating positive-weight corners and checking
+    # the direct roots. 414 uniform onset cells, 142 with no pinned frequency.
+    assert summary["onset_table"]["timing"]["trusted_points"] == 414 - 142
+    timing = summary["allowable_table"]["timing"]
+    assert timing["refused_by_length_check"] == 10 + 1325
+    assert timing["trusted_points"] == 1371 - 10 - 1325
+    probes = summary["tangency_probes"]
+    assert probes["rows_with_in_line_window"] == 3 * 3 * 3 * 200
+    assert probes["module_limit_longer_than_check"] == 0
+    assert 0 <= probes["finite_module_limit_at_tangency"] <= 27

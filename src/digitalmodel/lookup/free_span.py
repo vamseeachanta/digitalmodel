@@ -5,7 +5,7 @@ The table sweeps the free-span package
 re-implemented) over
 
 * span length ``L_m`` from 2 to 400 m (log spaced),
-* outside diameter ``od_m`` from 0.1 to 1.0 m (log spaced), wall ``od_m / 20``,
+* outside diameter ``od_m`` from 0.1 to 1.0 m, wall ``od_m / 20``,
 * effective axial force ``S_kN`` from -2000 kN (compression) to +2000 kN,
 * gap ratio ``e_D`` (gap to seabed over diameter) from 0 to 1.5,
 * current ``Uc`` from 0 to 1.5 m/s and wave induced velocity ``Uw`` from 0 to 1 m/s,
@@ -29,7 +29,7 @@ Per boundary condition a cell holds
 * ``pass``: ``L_m <= L_allow`` (span utilisation not above 1);
 * ``il_screen`` / ``cf_screen``: the two screens evaluated directly at ``L_m``;
 * ``L_IL_check`` / ``L_CF_check``: the same limits found independently here (a
-  0.2 % scan for the in-line screen, the closed form for the cross-flow one).
+  peak search for the in-line screen, the closed form for the cross-flow one).
 
 The invariants are physical expectations of a free span:
 
@@ -48,18 +48,17 @@ The span limits do not depend on ``L_m``, so :func:`build_allowable_table`
 sweeps them on a denser five-axis grid (no ``L_m``; ``Uc`` from 0.05 m/s) and
 refines where ``log10 L_allow`` moves by more than 0.02 between neighbours.
 :func:`tangency_probes` adds rows at flow speeds where the in-line screen
-fails only in a narrow window, which the module's 2 % search can step over
-(#6261).
+fails only in a narrow window (regression case for #6261, fixed by #6433).
 """
 
 from __future__ import annotations
 
 import functools
 import math
+from numbers import Integral, Real
 from typing import Optional, Sequence
 
-import numpy as np
-
+from digitalmodel.common.limits import within_limit
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import Table, sweep
 from digitalmodel.subsea.pipeline.free_span.models import (
@@ -102,7 +101,6 @@ BCS = {
 D_OVER_T = 20.0
 LD_DIVISOR = 250.0  # the L/D divisor of the in-line screen, as the module states it
 LD_FREQUENCY_LIMIT = 140.0  # reported, not applied: valid for L/D < 140 (README)
-CHECK_STEP = 1.002  # step of the independent in-line scan (0.2 %)
 LIMIT_REL_TOL = 1e-6
 
 _GOV = {
@@ -115,29 +113,56 @@ _GOV = {
 FLAGS = tuple(f"{name}_{k}" for k in BCS for name in ("pass", "il_onset", "cf_onset", "stable"))
 
 
+def _scalar(name, value):
+    """Validate before float coercion, including on custom grid axes."""
+    if (isinstance(value, bool) or not isinstance(value, Real)
+            or getattr(getattr(value, "dtype", None), "kind", None) == "m"):
+        raise ValueError(f"{name} must be a real number")
+    try:
+        x = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} is out of range") from exc
+    if not math.isfinite(x) or not math.isfinite(x * x):
+        raise ValueError(f"{name} must be finite and squareable")
+    if name in ("L_m", "od_m") and (x <= 0 or x * x == 0):
+        raise ValueError(f"{name} must be positive")
+    if name == "od_m" and not 0 < x * x * x * x * 207e9 < math.inf:
+        raise ValueError("od_m is outside the stiffness calculation range")
+    if name in ("Uc", "Uw", "e_D") and x < 0:
+        raise ValueError(f"{name} must be non-negative")
+    return x
+
+
+def _inputs(od, force, gap, current, wave):
+    return (_scalar("od_m", od), _scalar("S_kN", force), _scalar("e_D", gap),
+            _scalar("Uc", current), _scalar("Uw", wave))
+
+
 def span_input(L_m, od_m, S_kN, e_D, Uc, Uw, bc=BoundaryConditionF105.PINNED_PINNED):
     """The :class:`PipeSpanInput` of one cell (wall = OD / 20, other inputs default)."""
-    od = float(od_m)
+    od, S_kN, e_D, Uc, Uw = _inputs(od_m, S_kN, e_D, Uc, Uw)
+    if not isinstance(bc, BoundaryConditionF105):
+        raise ValueError("bc must be a BoundaryConditionF105")
     return PipeSpanInput(
         od_m=od,
         wt_m=od / D_OVER_T,
-        span_length_m=float(L_m),
-        current_velocity_ms=float(Uc),
-        wave_velocity_ms=float(Uw),
-        seabed_gap_m=float(e_D) * od,
-        effective_axial_force_N=float(S_kN) * 1e3,
+        span_length_m=_scalar("L_m", L_m),
+        current_velocity_ms=Uc,
+        wave_velocity_ms=Uw,
+        seabed_gap_m=e_D * od,
+        effective_axial_force_N=S_kN * 1e3,
         bc=bc,
     )
 
 
-@functools.lru_cache(maxsize=65536)  # bounded: lookup_check calls it at any point
+@functools.lru_cache(maxsize=65536, typed=True)  # bounded: lookup_check calls it at any point
 def _section(od_m: float, e_D: float) -> tuple[float, float]:
     """(EI, m_e) from the module, at zero axial force (neither depends on it)."""
     res = SpanNaturalFrequency(span_input(10.0, od_m, 0.0, e_D, 0.0, 0.0)).compute()
     return res.EI_Nm2, res.m_effective_kgm
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=524288, typed=True)
 def _onset_constants(od_m: float, e_D: float) -> tuple[float, float, float]:
     """(Ks, Vr_onset_IL, Vr_onset_CF) from the module's onset screening.
 
@@ -153,15 +178,19 @@ def _onset_constants(od_m: float, e_D: float) -> tuple[float, float, float]:
     return Ks, scr.il_onset_velocity(Ks), scr.cf_onset_velocity()
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=524288, typed=True)
 def _module_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     """The module's span limits for one boundary condition (independent of L)."""
-    inp = span_input(10.0 * od_m, od_m, S_kN, e_D, Uc, Uw, BCS[key])
+    if key not in BCS:
+        raise ValueError("key must be pp, fp or ff")
+    inp = span_input(10.0, od_m, S_kN, e_D, Uc, Uw, BCS[key])
     try:
         lim = SpanAllowableLength(inp, 0.0).limits()
     except ValueError as exc:  # the screen fails at a span of 0.1 D
         return {"L_IL": 0.0, "L_CF": 0.0, "L_ax": math.nan, "L_allow": 0.0,
                 "gov": "no_span", "error": str(exc)}
+    if Uc + Uw > 0 and S_kN >= 0 and math.isinf(lim.cross_flow_m):
+        raise ValueError("positive flow has a cross-flow limit beyond the module search range")
     return {"L_IL": lim.in_line_m, "L_CF": lim.cross_flow_m, "L_ax": lim.axial_m,
             "L_allow": lim.allowable_m, "gov": _GOV.get(lim.criterion, lim.criterion),
             "error": ""}
@@ -169,6 +198,8 @@ def _module_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
 
 def _euler_factor(key: str) -> float:
     """k in P_E = k EI / L^2, from the Euler end conditions (not from the module)."""
+    if key not in BCS:
+        raise ValueError("key must be pp, fp or ff")
     if key == "pp":
         return math.pi**2
     if key == "ff":
@@ -188,7 +219,7 @@ def _euler_factor(key: str) -> float:
 _C1 = {"pp": 9.87, "fp": 15.42, "ff": 22.4}
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=524288, typed=True)
 def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     """In-line and cross-flow span limits found here, not by the module's search.
 
@@ -196,10 +227,12 @@ def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     ``x = 1/L^2``: ``a^2 (x^2 + s x) = T^2`` with ``a = C1/(2 pi) sqrt(EI/m_e)``,
     ``s = S/(k EI)`` and ``T = gamma_CF U / (V_CF D)``.
     In-line: ``fn(L) / gamma_IL < U gamma_on_IL / D (1 - L/(250 D))`` first
-    met on a 0.2 % log scan from 0.1 D, then bisection. Both are capped by the
+    located from the peak demand/capacity ratio and bisection. Both are capped by the
     Euler length when there is compression.
     """
-    inp = span_input(10.0 * od_m, od_m, S_kN, e_D, Uc, Uw, BCS[key])
+    if key not in BCS:
+        raise ValueError("key must be pp, fp or ff")
+    inp = span_input(10.0, od_m, S_kN, e_D, Uc, Uw, BCS[key])
     EI, m_e = _section(float(od_m), float(e_D))
     D, U, S = inp.od_m, inp.current_velocity_ms + inp.wave_velocity_ms, inp.effective_axial_force_N
     k = _euler_factor(key)
@@ -216,8 +249,12 @@ def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     psi = 1.0 if e_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_D)
     v_cf = 3.0 * psi / inp.gamma_on_CF
     T = inp.gamma_CF * U / (v_cf * D)
-    x = 0.5 * (-s + math.sqrt(s * s + 4.0 * T * T / (a * a)))
-    L_cf = min(1.0 / math.sqrt(x), L_ax)
+    # Rationalise the small positive root under tension, where subtraction
+    # of nearly equal terms would otherwise give x = 0 at small flows.
+    root = math.hypot(s, 2 * T / a)
+    L_cf = (math.sqrt(0.5 * (root + s)) * a / T if s > 0
+            else 1 / math.sqrt(0.5 * (root - s)))
+    L_cf = min(L_cf, L_ax)
 
     demand = U * inp.gamma_on_IL / D
     cap = min(LD_DIVISOR * D, L_ax)
@@ -229,43 +266,66 @@ def independent_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     lo = 0.1 * D
     if margin(lo) < 0.0:
         return {"L_IL_check": 0.0, "L_CF_check": L_cf}
-    if cap > lo:
-        n = int(math.ceil(math.log(cap / lo) / math.log(CHECK_STEP))) + 1
-        Ls = np.minimum(lo * CHECK_STEP ** np.arange(1, n + 1), cap)
-        axial = 1.0 + s * Ls * Ls
-        f = np.where(axial > 0.0, a / (Ls * Ls) * np.sqrt(np.maximum(axial, 0.0)), 0.0)
-        m = f / inp.gamma_IL - demand * (1.0 - Ls / (LD_DIVISOR * D))
-        neg = np.flatnonzero(m < 0.0)
-        if neg.size:
-            i = int(neg[0])
-            hi = float(Ls[i])
-            lo = float(Ls[i - 1]) if i else lo
-            for _ in range(200):
-                mid = 0.5 * (lo + hi)
-                if margin(mid) < 0.0:
-                    hi = mid
-                else:
-                    lo = mid
-                if hi - lo <= 1e-13 * hi:
-                    break
-            L_il = lo
+    # Demand/capacity is proportional to u²(1-u)/sqrt(1+b u²),
+    # u = L/(250 D). Its first maximum can hide between any two
+    # scan points. Bracket it using the sign of its derivative.
+    c = LD_DIVISOR * D
+    b = s * c * c
+
+    def slope(u):
+        return 2 - 3 * u + b * u * u * (1 - 2 * u)
+
+    # The slope numerator is positive up to 1/2. For b < -1 it
+    # can turn back up before buckling, so stop at its minimum.
+    left = 0.5
+    right = 1.0 if b >= -1 else min(cap / c, (1 + math.sqrt(1 - 18 / b)) / 6)
+    hi = cap
+    if right > left and slope(right) <= 0:
+        for _ in range(52):
+            mid = (left + right) / 2
+            if slope(mid) > 0:
+                left = mid
+            else:
+                right = mid
+        peak = c * right
+        # Equality at tangency alone is not a failing window.
+        if margin(peak) < -1e-15 * demand:
+            hi = peak
+        else:
+            lo = peak
+    if hi > lo and margin(hi) < 0:
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if margin(mid) < 0:
+                hi = mid
+            else:
+                lo = mid
+        L_il = lo
     return {"L_IL_check": L_il, "L_CF_check": L_cf}
+
+
+def _stable(nf, length, force_kN, EI, key):
+    # Dividing by L² can move exact equality one ulp onto the stable side.
+    return nf.is_axially_stable and (
+        force_kN >= 0 or length < math.sqrt(_euler_factor(key) * EI / (-force_kN * 1e3))
+    )
 
 
 def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
     """One table cell: frequency, onset and span limits for the three supports."""
-    L_m, od_m, S_kN, e_D, Uc, Uw = (float(v) for v in (L_m, od_m, S_kN, e_D, Uc, Uw))
+    L_m = _scalar("L_m", L_m)
+    od_m, S_kN, e_D, Uc, Uw = _inputs(od_m, S_kN, e_D, Uc, Uw)
     EI, m_e = _section(od_m, e_D)
     U = Uc + Uw
     Ks, v_il, v_cf = _onset_constants(od_m, e_D)
-    row = {"L_over_D": L_m / od_m, "beyond_L_D_140": L_m / od_m >= LD_FREQUENCY_LIMIT,
+    row = {"L_over_D": L_m / od_m, "beyond_L_D_140": L_m >= LD_FREQUENCY_LIMIT * od_m,
            "EI_Nm2": EI, "m_e_kgm": m_e, "U": U,
-           "wave_check_required": U > 0.0 and Uc / U <= 2.0 / 3.0,
+           "wave_check_required": U > 0.0 and Uc <= 2 * Uw,
            "Ks": Ks, "Vr_onset_IL": v_il, "Vr_onset_CF": v_cf}
     for key, bc in BCS.items():
         inp = span_input(L_m, od_m, S_kN, e_D, Uc, Uw, bc)
         nf = SpanNaturalFrequency(inp)
-        stable = nf.is_axially_stable
+        stable = _stable(nf, L_m, S_kN, EI, key)
         if stable:
             fn = nf.compute().fn_IL_hz
             scr = SpanOnsetScreening(inp, fn, fn, m_e).screening_flags()
@@ -278,10 +338,10 @@ def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
             il_screen = cf_screen = False  # a buckled span passes no screen, at any flow
         else:
             psi = 1.0 if e_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_D)
-            il_screen = U <= 0.0 or fn / inp.gamma_IL >= U * inp.gamma_on_IL / od_m * (
-                1.0 - L_m / (LD_DIVISOR * od_m))
-            cf_screen = U <= 0.0 or fn / inp.gamma_CF >= U / (
-                3.0 * psi / inp.gamma_on_CF * od_m)
+            il_demand = U * inp.gamma_on_IL / od_m * (1 - L_m / (LD_DIVISOR * od_m))
+            cf_demand = U / (3.0 * psi / inp.gamma_on_CF * od_m)
+            il_screen = within_limit(il_demand, fn / inp.gamma_IL)
+            cf_screen = within_limit(cf_demand, fn / inp.gamma_CF)
         row.update({
             f"stable_{key}": stable,
             f"fn_{key}": fn,
@@ -319,6 +379,19 @@ def base_grid() -> dict:
     }
 
 
+def _grid(grid, default, refine, max_cells, max_passes):
+    if not isinstance(refine, bool):
+        raise ValueError("refine must be boolean")
+    for name, n, minimum in (("max_cells", max_cells, 1), ("max_passes", max_passes, 0)):
+        if isinstance(n, bool) or not isinstance(n, Integral) or n < minimum:
+            raise ValueError(f"{name} must be an integer >= {minimum}")
+    if grid is None:
+        return default
+    if not isinstance(grid, dict) or grid.keys() != default.keys():
+        raise ValueError(f"grid must have axes {list(default)}")
+    return {k: [_scalar(k, x) for x in values] for k, values in grid.items()}
+
+
 def build_table(
     grid: Optional[dict] = None,
     *,
@@ -330,7 +403,7 @@ def build_table(
     """Sweep the cell function (default: the full grid, refined at flag flips)."""
     table = sweep(
         free_span_cell,
-        grid or base_grid(),
+        _grid(grid, base_grid(), refine, max_cells, max_passes),
         flags=flags,
         refine=refine,
         axis_scale={"L_m": "log", "od_m": "log"},
@@ -372,16 +445,19 @@ _LIMIT_COLUMNS = _limit_columns()
 
 def _as_length(value, unit: str, od_m: float) -> float:
     """The span length in metres of a column value, NaN if it is not a number."""
-    if isinstance(value, (bool, np.bool_)) or value is None:
+    if isinstance(value, bool) or not isinstance(value, Real):
         return math.nan
     try:
         v = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return math.nan
     if unit == "D":
         return v * od_m
     if unit == "log10":
-        return 10.0 ** v if math.isfinite(v) else (math.inf if v > 0 else math.nan)
+        try:
+            return 10.0 ** v
+        except OverflowError:
+            return math.nan
     return v
 
 
@@ -398,7 +474,7 @@ def lookup_check(point: dict, values: dict) -> list:
     * with the module's stability test (``SpanNaturalFrequency.is_axially_stable``),
       when there is compression;
     * against the in-line and/or cross-flow limits found directly at the point
-      by :func:`independent_limits` (first failing span of a 0.2 % scan, then
+      by :func:`independent_limits` (peak demand/capacity ratio and
       bisection; the cross-flow limit in closed form), to ``LIMIT_REL_TOL``.
       An allowable length must pass both screens, an in-line limit the in-line
       one and a cross-flow limit the cross-flow one. A length that equals a
@@ -406,19 +482,28 @@ def lookup_check(point: dict, values: dict) -> list:
 
     A failure names the column; call the module there.
     """
-    od, S, e, Uc, Uw = (float(point[a]) for a in ("od_m", "S_kN", "e_D", "Uc", "Uw"))
+    od, S, e, Uc, Uw = _inputs(*(point[a] for a in ("od_m", "S_kN", "e_D", "Uc", "Uw")))
     direct: dict = {}
     out = []
+    if "L_m" in point:
+        # Agreement of all corners cannot exclude a failure inside the cell.
+        row = free_span_cell(**point)
+        for col, value in values.items():
+            if isinstance(row.get(col), bool) and value is not None and value != row[col]:
+                out.append(f"{col} differs from the direct decision at this point")
     for col, (key, screens, unit) in _LIMIT_COLUMNS.items():
         if col not in values:
             continue
         L = _as_length(values[col], unit, od)
-        if math.isnan(L) or L <= 0.0:
-            continue  # not a length, or no span allowed: nothing to overshoot
+        if math.isnan(L) or L < 0 or (L == 0 and unit == "log10"):
+            out.append(f"{col} is not a valid length")
+            continue
+        if L == 0:
+            continue  # no span allowed
         if S < 0.0:
             if math.isfinite(L):
-                stable = SpanNaturalFrequency(
-                    span_input(L, od, S, e, Uc, Uw, BCS[key])).is_axially_stable
+                nf = SpanNaturalFrequency(span_input(L, od, S, e, Uc, Uw, BCS[key]))
+                stable = _stable(nf, L, S, _section(od, e)[0], key)
             else:
                 # An infinite in-line or cross-flow limit means "no such screen" (no
                 # flow) and is judged by the screens below; an infinite allowable or
@@ -449,11 +534,11 @@ LOG_FLOOR_M = 1e-3
 
 def allowable_cell(od_m, S_kN, e_D, Uc, Uw) -> dict:
     """Span limits of the three supports (module and independent check)."""
-    od_m, S_kN, e_D, Uc, Uw = (float(v) for v in (od_m, S_kN, e_D, Uc, Uw))
+    od_m, S_kN, e_D, Uc, Uw = _inputs(od_m, S_kN, e_D, Uc, Uw)
     EI, m_e = _section(od_m, e_D)
     U = Uc + Uw
     row = {"EI_Nm2": EI, "m_e_kgm": m_e, "U": U,
-           "wave_check_required": U > 0.0 and Uc / U <= 2.0 / 3.0}
+           "wave_check_required": U > 0.0 and Uc <= 2 * Uw}
     for key in BCS:
         lim = _module_limits(od_m, S_kN, e_D, Uc, Uw, key)
         chk = independent_limits(od_m, S_kN, e_D, Uc, Uw, key)
@@ -495,9 +580,12 @@ def build_allowable_table(
 ) -> Table:
     """Sweep :func:`allowable_cell`; refine where log10 L_allow moves by more than ``log_tol``
     between neighbours or the governing screen changes to or from in-line."""
+    log_tol = _scalar("log_tol", log_tol)
+    if log_tol < 0:
+        raise ValueError("log_tol must be non-negative")
     table = sweep(
         allowable_cell,
-        grid or allowable_grid(),
+        _grid(grid, allowable_grid(), refine, max_cells, max_passes),
         flags=ALLOWABLE_FLAGS,
         refine_tol={f"log10_L_allow_{k}": log_tol for k in BCS},
         refine=refine,
@@ -659,6 +747,14 @@ def tangency_probes(od_values, e_values, n: int = 401, rel: float = 2e-6) -> lis
     ``n`` speeds per case from ``(1 - rel (n-1)/2)`` to ``(1 + rel (n-1)/2)``
     times the tangency speed.
     """
+    od_values, e_values = tuple(od_values), tuple(e_values)
+    if not od_values or not e_values:
+        raise ValueError("probe axes cannot be empty")
+    if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
+        raise ValueError("n must be a positive integer")
+    rel = _scalar("rel", rel)
+    if rel <= 0 or rel * (n - 1) >= 2:
+        raise ValueError("rel must be positive and keep all speeds positive")
     rows = []
     for key in BCS:
         for od in od_values:
@@ -677,8 +773,8 @@ def classify(violation, table: Table) -> str:
     """Known cause of a violation, or ``"unexplained"``.
 
     ``il_window_missed``: the module's in-line limit is longer than the
-    independent one (often ``inf``): its 2 % search stepped over a narrow
-    window in which the in-line screen fails (#6261).
+    independent one (possibly ``inf``). This was the symptom in #6261.
+    The cause of any new disagreement requires investigation.
     """
     if violation.invariant.startswith("in-line limit agrees"):
         key = violation.invariant.rsplit(" ", 1)[-1]

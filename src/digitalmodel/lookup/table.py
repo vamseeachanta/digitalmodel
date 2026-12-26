@@ -18,6 +18,7 @@ import json
 import math
 import time
 from dataclasses import dataclass, field
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
@@ -306,10 +307,10 @@ class LookupResult:
     flag_boundary: list = field(default_factory=list)  # flags that differ over the cell
     flags: dict = field(default_factory=dict)  # flag value where uniform over the cell
     cell: list = field(default_factory=list)  # inputs of the cell corners
+    nan_outputs: list = field(default_factory=list)  # outputs with a NaN weighted corner
     nonfinite_mix: list = field(default_factory=list)  # finite and inf/NaN corners mixed, or NaN
     checks_failed: list = field(default_factory=list)  # reasons from the table's lookup check
     bool_mix: list = field(default_factory=list)  # boolean outputs that differ over the cell
-    nan_outputs: list = field(default_factory=list)  # outputs with a NaN weighted corner
 
     @property
     def trusted(self) -> bool:
@@ -319,12 +320,19 @@ class LookupResult:
 
 def _is_bool(x: Any) -> bool:
     """True for a Python or NumPy boolean (not for 0/1 numbers)."""
-    return isinstance(x, bool) or type(x).__name__ == "bool_"
+    return isinstance(x, bool) or getattr(getattr(x, "dtype", None), "kind", None) == "b"
 
 
 def _coord(point: Mapping[str, Any], axis: str) -> float:
     """``point[axis]`` as a float; a NaN or infinite value is refused."""
-    x = float(point[axis])
+    value = point[axis]
+    if (_is_bool(value) or not isinstance(value, Real)
+            or getattr(getattr(value, "dtype", None), "kind", None) == "m"):
+        raise ValueError(f"axis {axis!r} requires a real number")
+    try:
+        x = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"axis {axis!r} is out of range") from exc
     if not math.isfinite(x):
         raise ValueError(f"axis {axis!r} has a non-finite value {x!r}")
     return x
@@ -359,12 +367,10 @@ def lookup(
     Outputs whose corners mix finite and infinite or NaN values, or whose
     value is NaN, are listed in ``nonfinite_mix`` (the interpolated value is
     then infinite or NaN, not a blend). An output the table does not hold
-    raises ``KeyError``. When ``table.meta["lookup_check"]`` names a function
-    ``"digitalmodel.lookup.<module>:<name>"``, it is called with the point and
-    the interpolated values and returns reasons not to trust them, listed in
-    ``checks_failed``.
-    A boolean output (a screen result or a warning held as an output, not a
-    flag) is not interpolated: where every touching corner holds the same
+    raises ``KeyError``. A registered ``table.meta["lookup_check"]`` checks
+    in-grid points, uniform flags and requested values. It returns reasons
+    to distrust the result in ``checks_failed``.
+    A requested boolean flag is not interpolated: where every touching corner holds the same
     value it is returned as that ``bool``; where they differ the value is
     ``None`` and the column is listed in ``bool_mix``, so a decision cannot
     come back as a truthy fraction.
@@ -446,23 +452,23 @@ def lookup(
                           nan_outputs=nan_outputs)
     result.bool_mix = bool_mix
     hook = _lookup_check(table)
-    if hook is not None:
+    if hook is not None and not outside:
         pt = {a: _coord(point, a) for a in table.inputs}
-        result.checks_failed = list(hook(pt, dict(acc)))
+        result.checks_failed = list(hook(pt, {**uniform, **acc}))
     return result
 
 
 def _lookup_check(table: Table) -> Optional[Callable]:
     """The table's own post-lookup check, if its meta names one in this package."""
     ref = table.meta.get("lookup_check")
-    if not ref:
+    if ref is None:
         return None
-    mod, _, name = str(ref).partition(":")
-    if not mod.startswith("digitalmodel.lookup.") or not name.isidentifier():
-        raise ValueError(f"lookup_check {ref!r} is not a digitalmodel.lookup function")
-    import importlib
+    # The sidecar is data. It may select only a known validation function.
+    if ref == "digitalmodel.lookup.free_span:lookup_check":
+        from .free_span import lookup_check
 
-    return getattr(importlib.import_module(mod), name)
+        return lookup_check
+    raise ValueError(f"unknown lookup_check {ref!r}")
 
 
 def spread(
@@ -482,6 +488,8 @@ def spread(
     the point when it lies on one, else the two bracketing nodes. NaN cells
     are counted, not hidden.
     """
+    if isinstance(ring, bool) or not isinstance(ring, Integral) or ring < 0:
+        raise ValueError("ring must be a non-negative integer")
     ranges = []
     for a in table.inputs:
         vals = table.axes[a]
@@ -503,9 +511,9 @@ def spread(
         if math.isnan(v):
             n_nan += 1
             continue
-        if v < lo_v:
+        if lo_at is None or v < lo_v:
             lo_v, lo_at = v, table.inputs_of(row)
-        if v > hi_v:
+        if hi_at is None or v > hi_v:
             hi_v, hi_at = v, table.inputs_of(row)
     centre = lookup(table, point, [output])
     return {

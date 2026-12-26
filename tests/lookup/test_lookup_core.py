@@ -226,6 +226,7 @@ def test_boolean_outputs_are_not_interpolated(tmp_path):
         rv = lookup(tab, {"x": 1.5}, ["v"])
         assert not rv.bool_mix and rv.flag_boundary == ["ok", "np_ok"] and not rv.trusted
 
+
 # After-merge read of #6204: the release note must state only what shipped.
 # Before #6204, ``lookup`` returned NaN marked trusted for a NaN coordinate but
 # clamped an infinite one (untrusted, listed in ``outside_grid``), and ``spread``
@@ -283,3 +284,28 @@ def test_release_note_6170_check_rejects_a_changed_claim(tmp_path, wording, matc
     else:
         (tmp_path / "changelog.d" / "6170-lookup-non-finite.md").write_text(entry, encoding="utf-8")
     assert (_release_note_6170(tmp_path) == RELEASE_NOTE_6170) is matches
+
+
+def test_lookup_coordinates_and_ring_are_numeric():
+    t = sweep(plane, {"x": [0, 1], "y": [0, 1]}, refine=False)
+    for bad in (True, np.bool_(False), "1", None, ""):
+        with pytest.raises(ValueError, match="x"):
+            lookup(t, {"x": bad, "y": 0})
+        with pytest.raises(ValueError, match="x"):
+            spread(t, {"x": bad, "y": 0}, "z")
+    for ring in (-1, True, 1.5):
+        with pytest.raises(ValueError, match="ring"):
+            spread(t, {"x": 0, "y": 0}, "z", ring=ring)
+
+
+def test_spread_keeps_unbounded_endpoints():
+    t = sweep(_recip, {"x": [0.]}, refine=False)
+    band = spread(t, {"x": 0}, "z")
+    assert band["min"] == band["max"] == math.inf
+
+
+def test_meta_only_selects_a_registered_check():
+    t = sweep(_recip, {"x": [0.]}, refine=False)
+    t.meta["lookup_check"] = "digitalmodel.lookup.table:spread"
+    with pytest.raises(ValueError, match="lookup_check"):
+        lookup(t, {"x": 0}, ["z"])

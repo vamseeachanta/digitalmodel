@@ -1,50 +1,47 @@
 # Free-span VIV onset and allowable span as lookup tables (P14)
 
-**Answer.** Two tables, 298,980 cells in all, built from `digitalmodel.subsea.pipeline.free_span`
-on main (DNV-RP-F105, February 2006, screening as the module states it):
+**Use the tables to screen spans and identify the governing limit.** A failed trust check
+requires a direct calculation. Use the direct frequency calculation even for trusted estimates
+because interpolation can understate the frequency by more than 50 %. Screening result. Verify
+with a qualified engineer before use.
 
-* **onset table**, 149,040 cells: frequency, onset flags and pass/fail at a given span length;
-* **allowable-span table**, 149,940 cells: the in-line, cross-flow and axial span limits.
-
-Across both grids no cell breaks an invariant: 64 invariants are checked on the onset table and
-20 on the allowable-span table, on the base and the refined grids. Probes at the flow speeds where
-the in-line screen fails only in a narrow window break one invariant, "the module's in-line limit
-equals an independent search". Of the 5,400 probe rows that have such a window, 2,241 break it,
-at 1.000002 to 1.000166 times the tangency speed. The module's 2 % search steps over the window
-and reports no in-line limit. With the default factors the cross-flow limit is shorter, so no
-allowable span changes. With `gamma_CF = 1.0` the allowable span is 56.64 m where the in-line
-screen fails at 50 m, which is unconservative. This is issue #6261; the module is not changed here.
-
-No Deckhand MCP tool calls this module. On 23 Dec 2026 `tools/list` at the live endpoint gave 42
-tools and none for free spans or VIV, so there is no MCP check against the table.
+The tables use `digitalmodel.subsea.pipeline.free_span` (DNV-RP-F105, February 2006,
+Sections 2.3.3 and 2.3.4 as implemented). The onset table has 149,040 cells and the
+allowable-span table has 149,940, for 298,980 in all. The base and refined grids have
+zero violations of the 64 onset and 20 allowable-span invariants. After #6433, the solver
+finds all 5,400 narrow in-line failure windows in the probe set.
 
 ## How to read the tables
 
 `scripts/lookup/build_free_span_table.py` writes both tables to `reports/lookup/free_span/`, which
-git ignores. Each table is a CSV with a `.meta.json` sidecar, plus Parquet. This folder keeps
+git ignores. Each table is a CSV with a `.meta.json` sidecar, plus Parquet when PyArrow is available. This folder keeps
 `summary.json` and the chart. Load a table with `digitalmodel.lookup.read_csv`, then:
 
 * `lookup(table, point)` interpolates multilinearly. `result.trusted` is False when any of these
   holds, and the value shall then not be used without a direct module call:
   * the point is outside the grid (`outside_grid`);
-  * the cell straddles a flag flip: pass/fail, onset, buckling (`flag_boundary`);
+  * any flag changes across corners with positive weight, including boolean and text outputs
+    such as the governing screen (`flag_boundary`);
   * a requested output mixes finite and infinite or NaN corners, or is NaN (`nonfinite_mix`).
     Example: no limit at Uc = 0 and 54.37 m at Uc = 0.1 m/s interpolate to infinity at 0.05 m/s,
     where the direct cross-flow limit is 76.89 m;
-  * a boolean output that is not one of the flags (`il_screen_k`, `cf_screen_k`,
+  * a requested boolean output (`il_screen_k`, `cf_screen_k`,
     `wave_check_required`, `beyond_L_D_140`) differs over the cell (`bool_mix`). Such outputs are
     never interpolated: where the touching corners agree the value is that `bool`, otherwise it
     is `None`. Example: at L 2.5446 m, D 0.1 m, S -500 kN, e/D 0.5, the cross-flow screen passes
     at Uc 1.0 m/s and fails at 1.5 m/s; at 1.25 m/s fn/1.4 = 4.916647 Hz is below
     1.25/(2.3125 x 0.1) = 5.405405 Hz, so the screen fails, and the lookup returns `None`;
+  * the onset table's uniform boolean flags disagree with a direct calculation at the point
+    (`checks_failed`). At D 0.3 m, e/D 1.5, zero force and Uc 0.128991917 m/s with no waves,
+    both 49 m and 51 m pass the in-line screen but 50 m fails;
   * an interpolated span length fails at the requested inputs (`checks_failed`). Every length
     column is tested, in metres, whatever its form: `L_IL`, `L_CF`, `L_allow`, `L_ax`, the
     checks, `L_allow_over_D` (times D) and `log10_L_allow` (10 to that power). Under
     compression the length must be stable by the module's own test
-    (`SpanNaturalFrequency.is_axially_stable`). At any force, an allowable length must not
+    (`SpanNaturalFrequency.is_axially_stable`) and strictly below the Euler length. At any force, an allowable length must not
     exceed the in-line or the cross-flow limit found directly at the point by
     `independent_limits` (to 1e-6), an in-line limit the in-line one and a cross-flow limit the
-    cross-flow one. A node value equals the direct limit, so a node stays trusted.
+    cross-flow one. A finite node value still has to pass the same checks.
     Example 1: D 0.1 m, e/D 0.8, Uc 0.05 m/s, S -200 kN interpolates 4.6126 m (`L_allow`, and
     46.1256 as L/D), 4.4470 m (`log10_L_allow`) and 4.6316 m (`L_ax`) between the IL-governed
     nodes at -300 and -100 kN; all four are past the Euler length 4.1526 m (direct limit
@@ -53,11 +50,10 @@ git ignores. Each table is a CSV with a `.meta.json` sidecar, plus Parquet. This
     the in-line margin is 183.923722/(1.4 x 4.59^2) - 0.7 x 1.1/0.1 x (1 - 4.59/25) =
     -0.050593 Hz.
   Both tables carry this check in their metadata (`lookup_check`), so it also applies after
-  `read_csv`. Because the span limits are convex in flow, force and diameter, most interpolated
-  limits lie a little above the direct one, and the check refuses them (see Timing): the
-  allowable-span table is an estimate, and only a direct call decides a pass.
-* An output the table does not hold raises `KeyError`. A text output (`gov_k`) interpolates to
-  NaN and is not judged; read it from the corner rows in `cell` instead.
+  `read_csv`. The chord between two nodes can lie above the direct limit.
+* An output the table does not hold raises `KeyError`. Read uniform text flags such as
+  `gov_pp` from `result.flags`. Requesting a governing name as a numeric output gives
+  NaN, lists the name in `nan_outputs` and makes the result untrusted.
 * `spread(table, point, output)` gives the min and max over the neighbouring cells. This is the
   band to quote next to a value.
 * The boundary condition is a column suffix, not an axis: `_pp` pinned-pinned, `_fp`
@@ -89,7 +85,7 @@ apply the L/D < 140 range either: 2,857 pinned-pinned passes have `beyond_L_D_14
 `L_IL_k`, `L_CF_k`, `L_ax_k`, `L_allow_k` (m), `L_allow_over_D_k`, `gov_k`, and the independent
 `L_IL_check_k` and `L_CF_check_k`. `L_allow` does not depend on the span length, so this table
 drops that axis and is denser in the others. `Uc` starts at 0.05 m/s, so U > 0 in every cell. At
-U = 0 there is no screen and `L_allow` is infinite (or the Euler length under compression), as in
+U = 0 there is no flow screen and `L_allow` is infinite (or the Euler length under compression), as in
 the onset table.
 
 ## Grid and fixed inputs
@@ -124,8 +120,11 @@ Per cell:
 
 4. No span that fails either screen at L lies at or below `L_allow`.
 5. The module's in-line and cross-flow limits equal the independent ones to 1e-6. The
-   cross-flow one is in closed form for x = 1/L^2: a^2 (x^2 + s x) = T^2. The in-line one uses
-   a 0.2 % scan and then bisection.
+   cross-flow one is in closed form for x = 1/L^2: a^2 (x^2 + s x) = T^2. For the in-line check, set
+   u = L/(250 D) and b = s (250 D)^2. The demand to capacity ratio is proportional to
+   u² (1 − u) / sqrt(1 + b u²). Its derivative has the sign of 2 − 3u + b u² (1 − 2u).
+   The first peak, when present, and the end of the stable interval locate any failing interval.
+   Bisection gives the first crossing, including windows narrower than a grid step.
 6. A cross-flow screen pass means no cross-flow onset.
 7. Fixed-fixed >= fixed-pinned >= pinned-pinned for the frequency and the allowable span.
 8. No NaN limit; an infinite limit only where no screen applies.
@@ -147,14 +146,19 @@ because S L^2 / EI shrinks.
 
 In the onset table, 116,760 cells are stable and 60,989 pass, both for pinned-pinned.
 
-**Tangency probes (#6261).** For S = 0, write the in-line margin with u = L/(250 D) as
-B (alpha/u^2 - (1 - u)). Its minimum, 1.5 (2 alpha)^(1/3) - 1, touches zero at alpha = 4/27,
-at L = 2/3 x 250 D. Above the tangency speed (alpha below 4/27) the screen fails in a window
-around that length, narrow just above it; below the tangency speed there is no window. There are 10,827 probe rows: D 0.1, 0.3 and 1.0 m, e/D 0, 0.5 and 1.5, the
-three supports, and 401 speeds within 4e-4 of the tangency speed. Of the 5,400 rows with a
-failing window, the module reports a longer in-line limit (`inf`) in 2,241, at 1.000002 to
-1.000166 times the tangency speed. The allowable span is changed in none of them, because
-the cross-flow limit is shorter with the default factors.
+**Tangency probes (#6261, fixed by #6433).** At zero force, the in-line margin divided
+by B = U gamma_on,IL / D is alpha/u² − (1 − u), where alpha = a / (gamma_IL B (250 D)²).
+At the minimum, u = (2 alpha)^(1/3). Zero margin therefore gives u = 2/3 and alpha = 4/27.
+For D 0.3 m, e/D 1.5 and pinned ends the tangency speed is 0.128985467 m/s. At 1.00005
+times that speed the roots are 49.7956 and 50.2038 m. With gamma_CF = 1.0 the first
+root governs over the 56.64 m cross-flow limit.
+
+The 10,827 probes combine three diameters (0.1, 0.3 and 1.0 m), three gap ratios
+(0, 0.5 and 1.5), three supports and 401 speeds within 0.04 % of tangency.
+All 5,400 speeds above tangency give a failing window. At the 27 exact tangencies
+the analytical margin touches zero without crossing it. Floating-point rounding gives
+a finite module in-line limit in 15 of these cases. The shorter cross-flow limit still
+governs in each case with the default factors.
 
 ## Spot checks by hand
 
@@ -184,50 +188,48 @@ states:
 5. **In-line limit, pinned-pinned, D 0.3 m, e/D 1.5, U 0.5 m/s.** Solve
    a/(1.4 L^2) = 0.5 x 1.1/0.3 x (1 - L/75) with a = 551.771 for its first root:
    L_IL = 16.6183 m. It governs, so L_allow = 16.6183 m.
-6. **Lookup at a node** returns the direct call to 1e-12 (fixed-fixed, D 0.3 m, Uc 0.3 m/s,
-   Uw 0.5 m/s).
+6. **Lookup at a node** gives 20.4813 m and matches the direct call to 1e-12 relative
+   (fixed-fixed, D 0.3 m, e/D 1.5, zero force, Uc 0.3 m/s, Uw 0.5 m/s).
 
 ## Timing and interpolation error
 
-The figures are from 2,000 random points (seed 105), with errors taken at trusted points only.
+The figures for each table are from 2,000 random points (seed 105), with errors taken at trusted points only.
 The median is the ordinary sample median; p99 is the sorted error at index int(0.99 (n - 1)).
 Times are from one local run and vary between machines.
 
 | | Onset table (`fn_pp`) | Allowable-span table (`L_allow_pp`) |
 |---|---|---|
-| Trusted points (errors taken) | 799 | 47 |
-| Refused only by the length check | 0 | 1,553 |
-| One lookup | 569 µs | 485 µs (with the length check) |
-| One module call | 13.8 µs (`SpanNaturalFrequency.compute`) | 999 µs (`SpanAllowableLength.limits`) |
-| Relative error, median / p99 / max | 3.58 % / 27.3 % / 52.1 % | 0.0468 % / 0.914 % / 1.28 % |
+| Trusted points | 272 | 36 |
+| Refused only by the length check | 0 | 1,335 |
+| Relative error, median / p99 / maximum | 3.07 % / 11.43 % / 52.12 % | 0.0480 % / 0.914 % / 1.285 % |
 
-The errors are taken over the trusted points of the requested output only. For `fn_pp` that also
-needs every support stable at every corner, because a buckled corner has a NaN frequency; other
-outputs, such as the flags or `L_allow_k`, can be trusted at a buckled node. Before the round-2
-trust rules, 1,056 points passed the flag test and 257 of them had a buckled corner.
+For the allowable-span sample, 1,371 points passed the grid, flag and finite-value checks.
+Of these, 10 exceeded the Euler length and 1,325 more exceeded the direct in-line or
+cross-flow limit. All 36 trusted estimates were below the direct limit. The largest
+frequency error was a 52.12 % underestimate. The largest overestimate was 11.43 %.
 
-In the allowable-span table 1,583 points pass the grid, flag and finite-value tests. The length
-check refuses 1,553 of them: 17 interpolate a limit past the Euler length, and 1,536 interpolate a
-limit above the direct in-line or cross-flow limit at the point (the limits are convex, so the
-chord lies above them). The 47 trusted points all lie at or below the direct limit; their error is
-an underestimate. Before round 3 the errors over all 1,583 were 0.381 % / 4.36 % / 20.9 %, and
-those values remain a fair measure of how far an estimate is from the direct limit.
+For the onset table, a trusted `fn_pp` needs every support stable at every contributing corner.
+Other outputs, such as flags, can still be trusted at a buckled node. Both tables check
+boolean and text flags even when the requested output is numeric. The onset timing includes
+a direct check of the boolean decisions for all three supports. The direct timing covers
+only the pinned-pinned frequency. The allowable-span lookup includes the independent limit
+check. See `summary.json` for the measured times and file sizes.
 
-The times are from one local run on a loaded machine (the module call took 13.8 µs here against
-8.0 µs in round 2) and vary between machines. Use the onset table as a map of flags and
-boundaries, not for frequency values, because fn varies as 1/L^2 between nodes: a frequency
-lookup is about 41 times slower than the module call (569/13.8) and less accurate. Call the module
-for a frequency. A lookup on the allowable-span table, with its length check, is about two times
-faster than the module (999/485 = 2.06). It gives an estimate and a reason it is refused; a pass
-shall be decided by a direct call unless the lookup is trusted. Its largest errors are next to
-kinks, where the governing screen or the axial limit changes; quote `spread` there.
+The chart shows estimates across the full range, including untrusted interpolations. Shading
+shows the spread across neighbouring currents at zero force. It is not an error bound.
 
 ![allowable span against current](free_span_allowable_vs_current.png)
 
 ## Sources and assumed values
 
-No official text of DNV-RP-F105 was reachable for this check. DNV's catalogue lists Edition
-2025-12 behind a subscription. Two public sources were read:
+The numerical checks reproduce the module equations. The repository's
+[`data/free_span/sources.yml`](../../../data/free_span/sources.yml) records DNV-RP-F105
+(February 2006), p. 18, Tables 2-1 to 2-3. Its normal-class values include gamma_k = 1.15,
+gamma_on,IL = 1.1 and gamma_on,CF = 1.2. The frequency factor depends on span definition
+and safety class. The table uses the module defaults without an additional frequency factor.
+The independent review could not retrieve the official clauses, PET manual or paper.
+Direct source confirmation is **not established**. The following comparisons come from the
+original source review.
 
 * **DNV, Sesam User Manual, PET v4.1, section 4.6 "Free Span"** (printed pp. 28-33, read from the
   PDF text layer). It applies the screening of DNV-RP-F105 February 2006 and states that the
@@ -242,7 +244,7 @@ No official text of DNV-RP-F105 was reachable for this check. DNV's catalogue li
 | Euler factor 4 pi^2, fixed-fixed | Eqs. 4.18-4.19: S/P_E times C2 = 0.25 with P_E = pi^2 EI/L^2 (CSF = 0), i.e. S/(4 pi^2 EI/L^2) | Eq. 20 prints C2 = 0.25 in the critical load | PET supports the module's factor; the paper's printed form differs |
 | Euler factor (pi/K)^2 = 20.190729, fixed-pinned (K = 0.69915566) | not given | not given | beam theory (first root of tan q = q); no F105 source |
 | Ca = 0.68 + 1.6/(1 + 5 e/D) for e/D < 0.8, else 1 | same | - | two sources (module, PET) |
-| In-line screen fn/gamma_IL >= (Uc + Uw) gamma_on,IL/D (1 - L/(250 D)), i.e. V_R,onset,IL = 1.0/gamma_on,IL fixed; cross-flow fn/gamma_CF >= (Uc + Uw)/(V_R,onset,CF D); gamma_IL = gamma_CF = 1.4 (2006) | Eq. 4.15 (in-line): f0/gamma_f >= Uc/(V_R,onset,IL D) (1 - L/(250 D)) gamma_IL/alpha, alpha = Uc/(Uc + Uw) (Eq. 4.17), with the current Uc alone in the numerator. Eq. 4.16 (cross-flow): f0/gamma_f >= (Uc + Uw)/(V_R,onset,CF D) gamma_CF. Eq. 4.22 likewise defines V_R,IL with Uc and V_R,CF with Uc + Uw | - | velocity the same: Uc/alpha = Uc + Uw (Uc = Uw = 0.5 m/s, alpha = 0.5: 0.5/0.5 = 1.0 m/s = Uc + Uw). 250 D term and 1.4 corroborated. **Differs**: PET also divides f0 by gamma_f = 1.20 (1.20 x 1.4 = 1.68 in all, against 1.4), and takes V_R,onset,IL from Eq. 4.20 (Ks dependent), not the fixed 1.0/1.1. The placement of alpha is read from the pdftotext layout of the PDF, whose typography is not fully reliable |
+| In-line screen fn/gamma_IL >= (Uc + Uw) gamma_on,IL/D (1 - L/(250 D)), i.e. V_R,onset,IL = 1.0/gamma_on,IL fixed; cross-flow fn/gamma_CF >= (Uc + Uw)/(V_R,onset,CF D); gamma_IL = gamma_CF = 1.4 (2006) | Eq. 4.15 (in-line): f0/gamma_f >= Uc/(V_R,onset,IL D) (1 - L/(250 D)) gamma_IL/alpha, alpha = Uc/(Uc + Uw) (Eq. 4.17), with the current Uc alone in the numerator. Eq. 4.16 (cross-flow): f0/gamma_f >= (Uc + Uw)/(V_R,onset,CF D) gamma_CF. Eq. 4.22 likewise defines V_R,IL with Uc and V_R,CF with Uc + Uw | - | for Uc > 0 and uncapped alpha, Uc/alpha = Uc + Uw (Uc = Uw = 0.5 m/s, alpha = 0.5: 0.5/0.5 = 1.0 m/s = Uc + Uw). 250 D term and 1.4 corroborated. **Differs**: PET also divides f0 by gamma_f = 1.20 (1.20 x 1.4 = 1.68 in all, against 1.4), and takes V_R,onset,IL from Eq. 4.20 (Ks dependent), not the fixed 1.0/1.1. The placement of alpha is read from the pdftotext layout of the PDF, whose typography is not fully reliable |
 | In-line onset 1.0 / 0.6 + Ks / 2.2, breaks at Ks 0.4 and 1.6, gamma_on,IL 1.1 | same branches, gamma_on 1.10 (Eq. 4.20) | - | corroborated by PET |
 | Frequency used without a separate factor | gamma_f = 1.20 divides f0 (Eqs. 4.15-4.16) | - | **differs**: PET applies 1.20 |
 | Damping zeta_T = 0.005 + 0.010 = 1.5 %; gamma_k 1.15 | zeta_T = 1 %; gamma_k = 1.30 | - | **differs** |
@@ -250,10 +252,7 @@ No official text of DNV-RP-F105 was reachable for this check. DNV's catalogue li
 | Frequency formula valid for L/D < 140 | not found in the text layer read here | stated | one source: assumed; flagged as `beyond_L_D_140` (59,400 onset cells) |
 | Wave check for Uc/U <= 2/3 | not found | - | the module's; threshold not established |
 
-The module cites the 2006 edition; the current edition is 2025-12. DNV's FatFree 13.3 release
-notes record proximity and trench changes in 2025-12 (per the second reader's source check; not
-re-read here). The licensed RP clauses, the module's full
-factor set, the equivalence of its equations to the RP, the wave threshold and compliance with the
-current edition are **not established**: the RP text was not read. The table checks the module
-against physics, against itself and against the values above; the differences from PET are
-reported, not changed here.
+The fixed-pinned coefficients follow beam theory. Their applicability under F105,
+the wave threshold, the complete factor set and compliance with the current edition
+are **not established**. The separate wave, strength and fatigue checks remain necessary
+where applicable.
