@@ -60,6 +60,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |
 | 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |
 | 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |
+| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -98,13 +99,15 @@ Table 1. Register revision history.
 | Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
 | Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 8 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/seabed_roughness/data.json` | json | 8 | seabed roughness records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/f109_peak_load_coefficients/data.json` | json | 22 | peak load coefficient rows | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
+| Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
 | Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/regional_metocean/data.json` | json | 12 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 13 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
 | Metocean | `data/wave_scatter/data.json` | json | 8 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/seawater_properties/data.json` | json | 30 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |
