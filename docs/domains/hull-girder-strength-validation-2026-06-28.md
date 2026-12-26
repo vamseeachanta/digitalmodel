@@ -17,9 +17,10 @@ midship section against yield and a simplified hull-girder ultimate capacity.
 | `ultimate_strength_check(M_sw, M_wv, M_U)` | S11A: γ_S·M_sw + γ_W·M_wv ≤ M_U/γ_R | utilisation |
 
 Material factor k: 1.00 (235) / 0.78 (315) / 0.72 (355) / 0.68 (390) / 0.62
-(460). S11A partial factors: γ_S = 1.0, γ_W = 1.2, γ_R = γ_M·γ_DB with
-γ_M = 1.05 and γ_DB = 1.15 hogging, 1.0 sagging (S11A.5.4; was 1.1 until
-#6254; overridable).
+(460). IACS UR S11A (June 2015) S11A.5.2 uses γ_S = 1.0 and γ_W = 1.2.
+Under S11A.5.4, γ_R = γ_M·γ_DB replaces the former 1.1 (#6254).
+Hogging defaults to 1.05 × 1.15 = 1.2075. Pass `condition="sagging"`
+for 1.05 × 1.0 = 1.05. Moment signs do not select the condition.
 Units: moments kN·m (matching `loading_computer.max_bending_kn_m`), Z in m³,
 stress MPa.
 
@@ -77,7 +78,7 @@ section element list, not yet modelled).
 
 ## Tests
 
-`tests/naval_architecture/test_hull_girder_strength.py` — 14 tests: the S11 wave
+`tests/naval_architecture/test_hull_girder_strength.py` covers the S11 wave
 coefficient breakpoints, the wave-BM golden, the combined envelope, material
 factor / permissible stress, yield check (pass + overstress), the simplified
 ultimate moment + S11A partial-factor check (incl. sagging magnitudes), the

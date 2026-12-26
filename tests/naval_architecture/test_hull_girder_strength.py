@@ -2,6 +2,7 @@
 # ABOUTME: wave bending, combined envelope, yield, and simplified ultimate (S11A).
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.hull_girder_strength import (
@@ -235,8 +236,9 @@ def test_ultimate_moment_and_check():
 
 def test_ultimate_check_uses_magnitudes_for_sagging():
     # Negative (sagging) moments enter as magnitudes.
-    chk = ultimate_strength_check(-1.0e6, -2.0e6, -1.0e7)
+    chk = ultimate_strength_check(-1.0e6, -2.0e6, -1.0e7, condition="sagging")
     assert chk.design_moment_kn_m == pytest.approx(3.4e6)
+    assert chk.utilization == pytest.approx(0.357)  # 3.4e6 * 1.05 / 1e7
 
 
 # Issue 6254: IACS UR S11A (June 2015) S11A.5.4 divides M_U by gamma_M x gamma_DB,
@@ -270,7 +272,6 @@ def test_s11a_agreed_double_bottom_factor_6254():
 
 
 def test_s11a_numpy_integer_moments_6254():
-    np = pytest.importorskip("numpy")
     chk = ultimate_strength_check(
         np.int32(250_000), np.int32(500_000), np.int64(1_000_000))
     assert chk.factored_capacity_kn_m == pytest.approx(
@@ -288,6 +289,65 @@ def test_s11a_numpy_integer_moments_6254():
 def test_s11a_refuses_bad_factors_6254(kwargs):
     with pytest.raises(ValueError):
         ultimate_strength_check(250_000.0, 500_000.0, 1_000_000.0, **kwargs)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("msw_kn_m", np.bool_(True)),
+    ("mwv_kn_m", np.complex128(1j)),
+    ("ultimate_moment_kn_m", 10**500),
+    ("gamma_s", None),
+    ("gamma_w", ""),
+    ("gamma_m", None),
+    ("gamma_db", np.array([1.])),
+    ("gamma_r", np.bool_(True)),
+])
+def test_s11a_refuses_invalid_scalars(name, value):
+    inputs = dict(msw_kn_m=250_000, mwv_kn_m=500_000, ultimate_moment_kn_m=1_000_000)
+    inputs[name] = value
+    with pytest.raises(ValueError, match=name):
+        ultimate_strength_check(**inputs)
+
+
+def test_s11a_total_cannot_silently_override_material_factor():
+    with pytest.raises(ValueError, match="gamma_m"):
+        ultimate_strength_check(850_000, 0, 1_000_000, gamma_r=1.1, gamma_m=2.0)
+
+
+def test_s11a_refuses_capacity_too_small_to_resolve_resistance_factor():
+    # The least positive float divided by 1.2075 rounds back to itself.
+    tiny = math.ulp(0.0)
+    with pytest.raises(ValueError, match="ultimate_moment_kn_m"):
+        ultimate_strength_check(tiny, 0, tiny)
+
+
+def test_s11a_numpy_magnitudes_do_not_wrap():
+    # abs(INT_MIN) overflows in its original signed integer type.
+    chk = ultimate_strength_check(np.int32(-2**31), 0, 1)
+    assert chk.design_moment_kn_m == 2**31
+    assert not chk.passes
+
+
+def test_s11a_numpy_factor_product_does_not_wrap():
+    # Synthetic factors: the product is 5 * 2**62, not 2**62.
+    chk = ultimate_strength_check(1, 0, 2**63, gamma_m=np.int64(2**62), gamma_db=np.int64(5))
+    assert chk.utilization == pytest.approx(2.5)
+    assert not chk.passes
+
+
+@pytest.mark.parametrize("capacity, factors", [
+    (0, {}),
+    (5e-324, {"gamma_r": 3}),
+    (1, {"gamma_m": 1e308, "gamma_db": 2}),
+])
+def test_s11a_refuses_zero_factored_capacity_even_at_zero_demand(capacity, factors):
+    with pytest.raises(ValueError):
+        ultimate_strength_check(0, 0, capacity, **factors)
+
+
+@pytest.mark.parametrize("still, wave, capacity", [(1e308, 1e308, 1), (1e308, 0, 0.1)])
+def test_s11a_refuses_overflowing_demand_or_utilization(still, wave, capacity):
+    with pytest.raises(ValueError):
+        ultimate_strength_check(still, wave, capacity)
 
 
 # --- integration: compression-flange ultimate stress via panel solver --------
@@ -319,8 +379,9 @@ def test_worked_example_chain():
     yld = section_modulus_check(env.sagging_kn_m, 18.0, 355.0)
     assert yld.stress_mpa > 0
     m_u = hull_girder_ultimate_moment(18.0, 0.85 * 355.0)  # 85% knockdown
-    ult = ultimate_strength_check(0.6e6, abs(w.sagging_kn_m), m_u)
+    ult = ultimate_strength_check(0.6e6, abs(w.sagging_kn_m), m_u, condition="sagging")
     assert ult.ultimate_capacity_kn_m == pytest.approx(0.85 * 355.0 * 18.0 * 1e3)
+    assert ult.factored_capacity_kn_m == pytest.approx(5_431_500 / 1.05)
     assert isinstance(ult.passes, bool)
 
 
