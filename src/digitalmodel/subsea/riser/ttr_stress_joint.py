@@ -283,8 +283,9 @@ def screen_ttr_tapered_stress_joint(
     With inner strings the tension sharing between strings is not
     established, so the pressures are refused.
 
-    ``allowable_stress_pa`` (caller value, for example a basic allowable times a
-    design case factor under API STD 2RD; this module holds none) adds the von
+    ``allowable_stress_pa`` (caller value, assumed; this module holds none and
+    does not check it against a standard. API STD 2RD Method 1 is a tension and
+    moment interaction with the pressures, not this von Mises check) adds the von
     Mises utilisation of each joint section and the
     ``joint_von_mises_within_allowable`` verdict; it needs the pressures.
     ``joint_end_stress_concentration_factors`` (wellhead end, joint top; each at
