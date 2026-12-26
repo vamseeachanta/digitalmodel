@@ -33,8 +33,8 @@ The worst-case and RSS expressions are the closed forms of the linear sum
 (derived here). ASME Y14.5 concepts (datums, bonus tolerance from material
 condition) are not modelled: give each link as its effective size tolerance.
 
-Not established by this module: design-for-manufacture rule checks (issue
-#8063 item 2). No public DFM rule set with locators is held yet.
+Design-for-manufacture feature checks (issue #8063 item 2) are in
+``dfm_check.cad_feature_feasibility_check``, not here.
 """
 
 from __future__ import annotations
@@ -292,7 +292,7 @@ def tolerance_stackup_1d(
             "specification": {"lower": lo, "upper": hi},
             "warnings": warnings,
             "not_established": [
-                "design-for-manufacture feature checks (issue #8063 item 2): no public rule set held",
+                "design-for-manufacture feature checks: see dfm_check.cad_feature_feasibility_check",
             ],
             "screening_notice": SCREENING_NOTICE,
             "references": list(REFERENCES),
