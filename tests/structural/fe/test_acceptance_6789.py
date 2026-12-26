@@ -5,6 +5,7 @@ not values from any standard. The weld row is the one sourced example.
 """
 
 import math
+from decimal import localcontext
 
 import numpy as np
 import pytest
@@ -177,3 +178,126 @@ def test_governing_change_over_two_percent_flags_refine():
 def test_convergence_needs_two_mesh_levels():
     with pytest.raises(ValueError, match="two mesh"):
         mesh_convergence(assess_stresses([_row(150.0)], TABLE), "von_mises")
+
+
+def test_empty_criteria_refused():
+    with pytest.raises(ValueError, match="empty"):
+        assess_stresses([_row(100)], [])
+
+
+def test_overlaps_refused_even_outside_sampled_range():
+    with pytest.raises(ValueError, match="ambiguous"):
+        assess_stresses([_row(100, h=10)], [*TABLE, _crit(lo=50)])
+
+
+def test_one_exclusion_cannot_hide_multiple_results():
+    record = Exclusion("P1", 400, "corner")
+    rows = [_row(100), _row(400)]
+    with pytest.raises(ValueError, match="ambiguous"):
+        assess_stresses([*rows, _row(400, h=10)], TABLE, [record])
+
+
+def test_conflicting_exclusion_reasons_refused():
+    records = [Exclusion("P1", 400, reason) for reason in ("corner", "other")]
+    with pytest.raises(ValueError, match="ambiguous"):
+        assess_stresses([_row(100), _row(400)], TABLE, records)
+
+
+def test_empty_text_is_not_an_exclusion_table():
+    with pytest.raises(ValueError, match="exclusions"):
+        assess_stresses([_row(100)], TABLE, "")
+
+
+@pytest.mark.parametrize("field", ["unit", "comparator"])
+def test_array_is_not_a_text_field(field):
+    with pytest.raises(ValueError, match=field):
+        _crit(**{field: np.array(["MPa" if field == "unit" else "<="])})
+
+
+def test_conversion_cannot_round_an_overload_into_a_pass():
+    # The two consecutive integers have the same binary64 representation.
+    bound = 2**53
+    with pytest.raises(ValueError, match="value"):
+        assess_stresses([_row(bound + 1)], [_crit(bound)])
+
+
+def test_conversion_cannot_round_a_mesh_into_range():
+    bound = 2**53
+    with pytest.raises(ValueError, match="mesh_min_mm"):
+        assess_stresses([_row(1, h=bound)], [_crit(lo=bound + 1, hi=2 * bound)])
+
+
+@pytest.mark.parametrize("stress,limit", [(1e308, 0.001), (1e-300, 1e300)])
+def test_unrepresentable_utilisation_refused(stress, limit):
+    with pytest.raises(ValueError, match="utilisation"):
+        assess_stresses([_row(stress)], [_crit(limit)])
+
+
+def test_unrepresentable_change_refused():
+    out = assess_stresses([_row(1e308), _row(1e-300, h=25)], TABLE)
+    with pytest.raises(ValueError, match="change"):
+        mesh_convergence(out, "von_mises")
+
+
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("value", math.nan),
+        ("value", math.inf),
+        ("value", True),
+        ("mesh_size_mm", False),
+        ("mesh_size_mm", math.nan),
+        ("unit", "ksi"),
+        ("status", None),
+        ("status", "EXCLUDED"),
+    ],
+)
+def test_convergence_rechecks_assessment_rows(field, bad):
+    out = _ladder(190)
+    out["rows"][1][field] = bad
+    with pytest.raises((ValueError, TypeError), match=field):
+        mesh_convergence(out, "von_mises")
+
+
+def test_excluding_entire_finest_level_cannot_certify_coarser_pair():
+    out = assess_stresses(
+        [_row(190), _row(190, h=25), _row(400, h=10)],
+        TABLE,
+        [Exclusion("P1", 400, "corner")],
+    )
+    with pytest.raises(ValueError, match="mesh"):
+        mesh_convergence(out, "von_mises")
+
+
+def test_exact_two_percent_change_and_just_above():
+    # (0.100 - 0.098) / 0.100 = 2% exactly on the decimal inputs.
+    for coarse, verdict in [(0.098, "converged"), (math.nextafter(0.098, 0), "refine")]:
+        out = assess_stresses([_row(coarse), _row(0.1, h=25)], TABLE)
+        assert mesh_convergence(out, "von_mises")["verdict"] == verdict
+
+
+def test_change_just_above_limit_is_independent_of_decimal_context():
+    out = assess_stresses([_row(0.09799), _row(0.1, h=25)], TABLE)
+    with localcontext() as ctx:
+        ctx.prec = 2
+        result = mesh_convergence(out, "von_mises")
+    assert result["change_pct"] == pytest.approx(2.01)
+    assert result["verdict"] == "refine"
+
+
+def test_gci_cannot_skip_a_fully_excluded_third_level():
+    rows = [_row(180), _row(400, h=30), _row(190, h=25), _row(195, h=12.5)]
+    out = assess_stresses(rows, TABLE, [Exclusion("P1", 400, "corner")])
+    result = mesh_convergence(out, "von_mises")
+    assert result["verdict"] == "refine"
+    assert result["gci_fine_pct"] is None
+    assert "not established" in result["gci_note"]
+
+
+def test_gci_overflow_keeps_the_two_mesh_verdict():
+    # The oscillatory GCI iteration overflows, but |1 - 2| / 1 = 100%.
+    out = assess_stresses([_row(0, h=99), _row(2, h=1.2), _row(1, h=1)], TABLE)
+    result = mesh_convergence(out, "von_mises")
+    assert result["verdict"] == "refine" and result["change_pct"] == 100
+    assert result["gci_fine_pct"] is None
+    assert "not established" in result["gci_note"]
