@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="033f3bfd7fd4088145b7ae2afb5b8446d3c543dc",
+    reviewed_revision="20560854e4feaa46bee641df94339909dd4429ea",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -32,7 +32,12 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7117: public API inventory, a synthetic worked "
               "example of every screen checked against hand calculations, fender root "
               "fixes F1 (precision on a near-flat segment) and F2 (domain error at full "
-              "capacity of a falling segment), NOT_EVALUATED limits."}],
+              "capacity of a falling segment), NOT_EVALUATED limits."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 20560854 (the merge "
+              "of #7180), which holds the bound bytes. Revision A named branch commit "
+              "033f3bfd, which the squash merge dropped, so the reviewed-revision test "
+              "failed on main (#8540). No reported value changes."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"
