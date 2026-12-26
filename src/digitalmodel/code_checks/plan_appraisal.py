@@ -22,7 +22,20 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
                      optional "resistance_factors": {check_name: gamma_m *
                      gamma_SC for that check, >= 1},
                      optional "submitted": {check_name: ratio >= 0}}],
-     optional "tolerance": relative discrepancy limit, default 0.01}
+     optional "tolerance": relative discrepancy limit, default 0.01,
+     optional "additional_checks": list of extra check names, from
+     ``ADDITIONAL_CHECKS`` (``["propagation_buckling"]``)}
+
+``propagation_buckling`` (opt in, #5945) checks pe - p_min against
+Ppr / (gamma_m * gamma_SC), with Ppr = 35 fy alpha_fab (t/D)^2.5 from
+:func:`dnv_os_f101.propagation_pressure` (DNV-OS-F101 2013 Sec.5 D500,
+Eq. 5.15 and 5.16, clauses not verified). Its tabulated factors are those of
+collapse (gamma_SC for "other checks"). Once opted in, every case needs its
+factor for a factored check. Outside 15 < D/t < 45 (a ratio within 1e-9 of
+an edge counts as on it, so out) Ppr is extrapolated and the row is a
+screen. Its unity check counts a ratio within 1e-9 of 1 as passing, as
+:func:`dnv_os_f101.propagation_check` does. ``t`` is used as given; the
+code uses t2 (nominal minus corrosion allowance).
 
 Input check names are ``pressure_containment`` and ``collapse``. A matched
 low-class pair also produces a ``system_pressure_test`` row for the assumed
@@ -56,20 +69,26 @@ from __future__ import annotations
 
 import math
 import struct
+import warnings
 from fractions import Fraction
 from numbers import Integral, Rational, Real
 from typing import Any
 
 from digitalmodel.code_checks.dnv_os_f101 import (
     MINIMUM_OVALITY,
+    PROPAGATION_D_OVER_T_RANGE,
+    PropagationValidityWarning,
     collapse_pressure,
     elastic_collapse_pressure,
     plastic_collapse_pressure,
     pressure_containment_resistance,
+    propagation_pressure,
 )
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
 SUPPORTED_CODES = ("DNV-ST-F101", "DNV-OS-F101")
 CHECKS = ("pressure_containment", "collapse")
+ADDITIONAL_CHECKS = ("propagation_buckling",)
 _REFERENCES = {
     "pressure_containment": "DNV-OS-F101 (2013) Sec.5 D, pressure containment "
     "(clause not verified)",
@@ -77,8 +96,10 @@ _REFERENCES = {
     "and Table 5-9 (assumed 1.03 on net pressure, clauses not verified)",
     "collapse": "DNV-OS-F101 (2013) Sec.5 D401, external-pressure collapse "
     "(clause not verified)",
+    "propagation_buckling": "DNV-OS-F101 (2013) Sec.5 D500, Eq. 5.15 and 5.16, "
+    "propagation buckling (clauses not verified)",
 }
-_PACKET_KEYS = {"code", "pipe", "load_cases", "tolerance"}
+_PACKET_KEYS = {"code", "pipe", "load_cases", "tolerance", "additional_checks"}
 _PIPE_KEYS = {"diameter", "t", "SMYS", "Fu", "E", "ovality", "poisson_ratio",
               "alpha_fab"}  # fmt: skip
 _CASE_KEYS = {"name", "internal_pressure", "external_pressure",
@@ -93,11 +114,13 @@ GAMMA_SC = {
     "pressure_containment": {"low": 1.046, "medium": 1.138, "high": 1.308},
     "collapse": {"low": 1.04, "medium": 1.14, "high": 1.26},
 }
+GAMMA_SC["propagation_buckling"] = GAMMA_SC["collapse"]  # "other checks"
 # gamma_m * gamma_SC, written out: 1.2029/1.3087/1.5042 and 1.196/1.311/1.449.
 CODE_FACTORS = {
     "pressure_containment": {"low": 1.2029, "medium": 1.3087, "high": 1.5042},
     "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
 }
+CODE_FACTORS["propagation_buckling"] = CODE_FACTORS["collapse"]
 CODE_MINIMUM_FACTORS = {k: min(v.values()) for k, v in CODE_FACTORS.items()}
 # Match pipeline_pressure.dnv_containment_resistance_factor for class low.
 # Keep the published multiplier exact through the unity comparison.
@@ -216,7 +239,7 @@ def _known(block: dict, allowed: set, where: str) -> None:
         )
 
 
-def _per_check(case: dict, key: str, name: str,
+def _per_check(case: dict, key: str, name: str, checks: tuple[str, ...] = CHECKS,
                **kwargs: Any) -> dict[str, Fraction]:  # fmt: skip
     """Validate an optional {check_name: number} mapping exactly; omitted
     means absent."""
@@ -227,8 +250,35 @@ def _per_check(case: dict, key: str, name: str,
         return {}
     if not isinstance(block, dict):
         raise ValueError(f"{name}.{key} must be a mapping, got {block!r}")
-    _known(block, set(CHECKS), f"{name}.{key}")
+    unknown = sorted(str(k) for k in block if k not in checks)
+    if any(k in ADDITIONAL_CHECKS for k in unknown):
+        raise ValueError(f"{name}.{key} names {unknown}; list the check in "
+                         "packet.additional_checks to run it")  # fmt: skip
+    _known(block, set(checks), f"{name}.{key}")
     return {k: _exact(v, f"{name}.{key}.{k}", **kwargs) for k, v in block.items()}
+
+
+def _additional(packet: dict) -> tuple[str, ...]:
+    """Validate ``packet.additional_checks``: a list of distinct exact names."""
+    names = packet.get("additional_checks", [])
+    if not isinstance(names, list):
+        raise ValueError(f"additional_checks must be a list, got {names!r}")
+    for name in names:
+        if type(name) is not str or name not in ADDITIONAL_CHECKS:
+            raise ValueError(f"additional_checks must name only {ADDITIONAL_CHECKS}, "
+                             f"got {name!r}")  # fmt: skip
+    if len(set(names)) != len(names):
+        raise ValueError(f"additional_checks must not repeat a check, got {names!r}")
+    return tuple(names)
+
+
+def _propagation_range(d: float, t: float) -> tuple[float, bool]:
+    """D/t and whether it is strictly inside 15 < D/t < 45 (Eq. 5.16); a ratio
+    within 1e-9 of an edge counts as on the edge, so outside."""
+    ratio = d / t
+    low, high = PROPAGATION_D_OVER_T_RANGE
+    on_edge = any(math.isclose(ratio, edge, rel_tol=LIMIT_REL_TOL) for edge in (low, high))
+    return ratio, (low < ratio < high) and not on_edge
 
 
 def _row(case, check, demand, capacity, factor, safety_class, declared,
@@ -243,6 +293,8 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
         gamma = Fraction(1) if factor is None else factor  # exact input
     utilization, exact = _utilization(gamma, demand, capacity, f"{case}.{check}")
     passes = exact <= 1
+    if check == "propagation_buckling":  # as dnv_os_f101.propagation_check
+        passes = within_limit(float(exact), 1.0)
     delta = discrepancy = None
     if declared is not None:
         # Compare against the exact ratio; only the reported delta is rounded.
@@ -302,6 +354,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     )
     # Kept exact for the comparison; rounded for output only.
     tolerance = _exact(packet.get("tolerance", 0.01), "tolerance", positive=True)
+    extra = _additional(packet)
+    checks = CHECKS + extra
 
     cases = packet.get("load_cases")
     if not isinstance(cases, list) or not cases:
@@ -326,8 +380,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 "lower internal pressure"
             )
         # Factors stay exact so class matching sees the supplied value.
-        factors = _per_check(case, "resistance_factors", name, minimum=1.0)
-        submitted = _per_check(case, "submitted", name, minimum=0.0)
+        factors = _per_check(case, "resistance_factors", name, checks, minimum=1.0)
+        submitted = _per_check(case, "submitted", name, checks, minimum=0.0)
         parsed.append((name, p_i, p_e, p_min, factors, submitted))
 
     p_b = pressure_containment_resistance(d, t, f_y, f_u)
@@ -351,13 +405,21 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     residual = (1 - x) * (1 - y * y) - y * ovality * (d / t)
     if not math.isclose(residual, 0.0, abs_tol=1e-9):
         raise ValueError("collapse capacity does not satisfy the collapse cubic")
+    d_over_t, in_range = _propagation_range(d, t)
+    if extra:
+        with warnings.catch_warnings():  # reported in the row instead
+            warnings.simplefilter("ignore", PropagationValidityWarning)
+            p_pr = propagation_pressure(d, t, f_y, alpha_fab)
+        if not (math.isfinite(p_pr) and p_pr > 0.0):
+            raise ValueError(f"propagation capacity must be finite and positive, "
+                             f"got {p_pr!r}")  # fmt: skip
 
     rows, exact_ratios = [], []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
         # Tool assumption, not a code rule: one safety class per load case.
         # Table 5-3 footnote 4 (high containment taken as medium in location
         # class 1) is not assessed and falls to a screen.
-        classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
+        classes = {_safety_class(c, factors.get(c)) for c in checks}
         safety_class = classes.pop() if len(classes) == 1 else None
         net = max(p_i - p_e, Fraction(0))
         demands = [
@@ -366,9 +428,15 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         ]
         if safety_class == "low":
             demands.append(("system_pressure_test", net, p_b))
+        if extra:
+            demands.append(("propagation_buckling", max(p_e - p_min, Fraction(0)), p_pr))
         for check, demand, capacity in demands:
             row, exact = _row(name, check, demand, capacity, factors.get(check),
                               safety_class, submitted.get(check), tolerance)  # fmt: skip
+            if check == "propagation_buckling":
+                row.update(d_over_t=d_over_t, d_over_t_in_range=in_range)
+                if not in_range:  # Ppr extrapolated outside Eq. 5.16's range
+                    row["basis"] = SCREEN
             rows.append(row)
             exact_ratios.append(exact)
 
@@ -415,6 +483,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 "ovality_input": ovality_input,
                 "alpha_fab": alpha_fab,
                 "poisson_ratio": nu,
+                "propagation_buckling": "t used as t2 (no corrosion allowance "
+                "removed); Ppr = 35 fy alpha_fab (t/D)^2.5" if extra else None,
             },
         },
     }
