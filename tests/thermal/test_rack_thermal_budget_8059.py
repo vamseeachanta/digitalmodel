@@ -156,3 +156,33 @@ def test_other_coolant_needs_both_properties():
 def test_trip_temperature_at_or_below_start_is_rejected():
     with pytest.raises(ValueError):
         rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=35.0)
+
+
+# Codex review of PR #8072 (both findings confirmed against the merged code).
+
+def test_bypass_separates_the_server_exhaust_from_the_mixed_room_return():
+    """Supplying twice the server demand cannot cool the servers below their own rise."""
+    demand = rack_thermal_budget(**BASE, server_air_dt_k=12.0,
+                                 air_cfm_per_rack=1000.0)["required_cfm_per_rack"]
+    r = rack_thermal_budget(**BASE, server_air_dt_k=12.0, air_cfm_per_rack=2.0 * demand)
+    assert r["server_exhaust_temp_c"] == pytest.approx(24.0 + 12.0, abs=1e-9)
+    assert r["mixed_air_dt_k"] == pytest.approx(6.0, rel=1e-9)
+    assert r["mixed_return_temp_c"] == pytest.approx(30.0, rel=1e-9)
+    assert r["bypass_risk"] is True
+    assert "bypass" in r["air_balance_basis"]
+
+
+def test_server_exhaust_is_not_established_without_the_server_rise():
+    r = rack_thermal_budget(**BASE, air_cfm_per_rack=1000.0)
+    assert r["server_exhaust_temp_c"] is None
+    assert r["mixed_return_temp_c"] is not None
+
+
+def test_a_near_adiabatic_heat_loss_converges_to_the_adiabatic_time():
+    adiabatic = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6,
+                                    trip_temp_c=60.0)["time_to_trip_s"]
+    for ua in (1.0e-13, 1.0e-12, 1.0e-9):
+        t = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=60.0,
+                                heat_loss_ua_w_per_k=ua)["time_to_trip_s"]
+        assert t == pytest.approx(adiabatic, rel=1e-6), ua
+        assert t > 0.0
