@@ -1,0 +1,1 @@
+- Structural fatigue now applies damage rates across block boundaries, keeps mean stress corrections per row, refuses invalid inputs, and reports missing damage as unevaluated unless a supplied curve and histogram establish it. Reliability calculations retain small probabilities and use a strict life shortfall.

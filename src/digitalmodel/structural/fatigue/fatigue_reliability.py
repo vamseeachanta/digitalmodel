@@ -43,6 +43,8 @@ import numpy as np
 from scipy.stats import norm
 from typing import Dict, Optional, Union
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
 from .sn_curves import PowerLawSNCurve, SNCurveBase
 
 __all__ = [
@@ -53,10 +55,23 @@ __all__ = [
 ]
 
 
-def _require_single_slope(sn_curve: SNCurveBase) -> None:
-    """Reject multi-segment curves in the single-slope reliability model."""
+def _log_parameters(sn_curve, stress_range, design_life, cov_stress, cov_sn):
+    """Mean and standard deviation of log stress and log intercept."""
     if not isinstance(sn_curve, PowerLawSNCurve) or sn_curve.m2 is not None:
         raise ValueError("Reliability methods require a single-slope PowerLawSNCurve")
+    A = positive("A", sn_curve.A)
+    m = positive("m", sn_curve.m)
+    stress = positive("stress_range", stress_range)
+    life = positive("design_life", design_life)
+    var_s = np.log1p(non_negative("cov_stress", cov_stress) ** 2)
+    var_a = np.log1p(non_negative("cov_sn", cov_sn) ** 2)
+    return (np.log(stress) - var_s / 2, np.sqrt(var_s),
+            np.log(A) - var_a / 2, np.sqrt(var_a), m, life)
+
+
+def _check_samples(n_samples):
+    if not isinstance(n_samples, (int, np.integer)) or n_samples < 2:
+        raise ValueError("n_samples must be an integer of at least two")
 
 
 def reliability_index(pf: float) -> float:
@@ -78,15 +93,11 @@ def reliability_index(pf: float) -> float:
     ValueError
         If pf is not in [0, 1].
     """
+    pf = finite("pf", pf)
     if pf < 0.0 or pf > 1.0:
         raise ValueError(f"Failure probability must be between 0 and 1, got {pf}")
 
-    if pf == 0.0:
-        return float("inf")
-    if pf == 1.0:
-        return float("-inf")
-
-    return float(norm.ppf(1.0 - pf))
+    return float(norm.isf(pf))
 
 
 def failure_probability(
@@ -123,28 +134,8 @@ def failure_probability(
     dict
         Keys: pf, beta, safety_margin_mean, safety_margin_std.
     """
-    _require_single_slope(sn_curve)
-    A = sn_curve.A
-    m = sn_curve.m
-
-    # Log-space parameters for lognormal variables
-    # For lognormal X with mean mu_X and CoV delta:
-    #   sigma_lnX = sqrt(ln(1 + delta^2))
-    #   mu_lnX = ln(mu_X) - 0.5 * sigma_lnX^2
-
-    # S-N intercept uncertainty
-    if cov_sn > 0:
-        sigma_ln_A = np.sqrt(np.log(1.0 + cov_sn**2))
-    else:
-        sigma_ln_A = 0.0
-    mu_ln_A = np.log(A) - 0.5 * sigma_ln_A**2
-
-    # Stress range uncertainty
-    if cov_stress > 0:
-        sigma_ln_S = np.sqrt(np.log(1.0 + cov_stress**2))
-    else:
-        sigma_ln_S = 0.0
-    mu_ln_S = np.log(stress_range) - 0.5 * sigma_ln_S**2
+    mu_ln_S, sigma_ln_S, mu_ln_A, sigma_ln_A, m, design_life = _log_parameters(
+        sn_curve, stress_range, design_life, cov_stress, cov_sn)
 
     # Limit state: g = ln(A) - m * ln(S) - ln(N_design)
     # In terms of the standard normal variables:
@@ -154,16 +145,10 @@ def failure_probability(
     sigma_g_sq = sigma_ln_A**2 + m**2 * sigma_ln_S**2
 
     if sigma_g_sq == 0.0:
-        # Deterministic case
-        if mu_g > 0:
-            pf = 0.0
-            beta = float("inf")
-        elif mu_g < 0:
-            pf = 1.0
-            beta = float("-inf")
-        else:
-            pf = 0.5
-            beta = 0.0
+        # As in Monte Carlo, only a strict life shortfall is failure.
+        life = float(sn_curve.A) / float(stress_range) ** m
+        pf = float(life < design_life)
+        beta = reliability_index(pf)
     else:
         sigma_g = np.sqrt(sigma_g_sq)
         beta = float(mu_g / sigma_g)
@@ -218,24 +203,11 @@ def sensitivity_analysis(
         ``first_order``: dict with keys ``stress`` and ``sn``.
         ``n_evaluations``: total number of model evaluations.
     """
-    _require_single_slope(sn_curve)
+    mu_ln_S, sigma_ln_S, mu_ln_A, sigma_ln_A, m, design_life = _log_parameters(
+        sn_curve, stress_range, design_life, cov_stress, cov_sn)
+    _check_samples(n_samples)
     rng = np.random.default_rng(seed)
-    k = 2  # number of input variables
-
-    # Lognormal parameters
-    if cov_sn > 0:
-        sigma_ln_A = np.sqrt(np.log(1.0 + cov_sn**2))
-    else:
-        sigma_ln_A = 1e-12  # near-zero to avoid division issues
-    mu_ln_A = np.log(sn_curve.A) - 0.5 * sigma_ln_A**2
-
-    if cov_stress > 0:
-        sigma_ln_S = np.sqrt(np.log(1.0 + cov_stress**2))
-    else:
-        sigma_ln_S = 1e-12
-    mu_ln_S = np.log(stress_range) - 0.5 * sigma_ln_S**2
-
-    m = sn_curve.m
+    k = 2
     ln_Nd = np.log(design_life)
 
     # Generate two independent sample matrices in unit-normal space
@@ -257,15 +229,10 @@ def sensitivity_analysis(
     sobol_first = {}
     var_names = ["stress", "sn"]
 
-    f0_sq = np.mean(f_A) * np.mean(f_B)
     var_total = np.var(np.concatenate([f_A, f_B]), ddof=0)
 
-    if var_total < 1e-30:
-        # No variance => indices undefined, return equal
-        return {
-            "first_order": {"stress": 0.5, "sn": 0.5},
-            "n_evaluations": n_samples * (2 + k),
-        }
+    if (sigma_ln_S == sigma_ln_A == 0) or var_total == 0:
+        raise ValueError("Sobol indices require nonzero limit-state variance")
 
     for i, name in enumerate(var_names):
         # Create AB_i: take column i from B, rest from A
@@ -325,24 +292,10 @@ def monte_carlo_fatigue(
         samples : np.ndarray — array of fatigue life values (length n_samples)
         percentiles : dict — p5, p25, p50, p75, p95 of fatigue life
     """
-    _require_single_slope(sn_curve)
+    mu_ln_S, sigma_ln_S, mu_ln_A, sigma_ln_A, m, design_life = _log_parameters(
+        sn_curve, stress_range, design_life, cov_stress, cov_sn)
+    _check_samples(n_samples)
     rng = np.random.default_rng(seed)
-    A = sn_curve.A
-    m = sn_curve.m
-
-    # Lognormal parameters for stress
-    if cov_stress > 0:
-        sigma_ln_S = np.sqrt(np.log(1.0 + cov_stress**2))
-    else:
-        sigma_ln_S = 0.0
-    mu_ln_S = np.log(stress_range) - 0.5 * sigma_ln_S**2
-
-    # Lognormal parameters for SN intercept
-    if cov_sn > 0:
-        sigma_ln_A = np.sqrt(np.log(1.0 + cov_sn**2))
-    else:
-        sigma_ln_A = 0.0
-    mu_ln_A = np.log(A) - 0.5 * sigma_ln_A**2
 
     # Generate lognormal samples
     ln_S = mu_ln_S + sigma_ln_S * rng.standard_normal(n_samples)
@@ -351,7 +304,11 @@ def monte_carlo_fatigue(
     # Fatigue life: N = A_sample * S_sample^(-m)
     # In log-space: ln(N) = ln(A) - m * ln(S)
     ln_N = ln_A - m * ln_S
-    N_samples = np.exp(ln_N)
+    if sigma_ln_S == sigma_ln_A == 0:
+        # Avoid moving an exact equality below design life via exp(log(N)).
+        N_samples = np.full(n_samples, float(sn_curve.A) / float(stress_range) ** m)
+    else:
+        N_samples = np.exp(ln_N)
 
     # Failure probability
     n_failures = np.sum(N_samples < design_life)

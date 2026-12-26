@@ -12,8 +12,10 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, non_negative_values, positive, real
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value
 
+from .damage_accumulation import _allowable
 from .sn_curves import PowerLawSNCurve
 from .worked_examples import ExampleResult
 
@@ -95,15 +97,15 @@ def _rows_to_histogram(rows: Union[pd.DataFrame, List[Dict[str, Any]], None]) ->
         df = pd.DataFrame(columns=["range", "count"])
     else:
         df = pd.DataFrame(rows)
-    if "range" not in df.columns:
-        df["range"] = 0.0
-    if "count" not in df.columns:
-        df["count"] = 0.0
-    df = df[["range", "count"]].astype(float)
+    if "range" not in df.columns or "count" not in df.columns:
+        return pd.DataFrame(columns=["range", "count"], dtype=float)
+    df = df[["range", "count"]].copy()
     # A NaN row was dropped without a word, so the report understated damage (#6321).
     missing = df.index[df.isna().any(axis=1)].tolist()
     if missing:
         raise ValueError(f"histogram rows {missing} have a NaN range or count")
+    for column in ("range", "count"):
+        df[column] = non_negative_values(f"histogram {column}", df[column])
     return df[df["range"] > 0].copy()
 
 
@@ -112,9 +114,9 @@ def _build_curve(payload: Dict[str, Any], standard: str) -> PowerLawSNCurve:
         return payload["sn_curve"]
     default_curve = _SUPPORTED_STANDARDS[standard]["default_curve"]
     curve_class = payload.get("curve_class", default_curve)
-    A = float(payload.get("A", 5.73e11))
-    m = float(payload.get("m", 3.0))
-    fatigue_limit = float(payload.get("fatigue_limit", 0.0))
+    A = payload.get("A", 5.73e11)
+    m = payload.get("m", 3.0)
+    fatigue_limit = payload.get("fatigue_limit", 0.0)
     return PowerLawSNCurve(
         name=f"{standard}-{curve_class}",
         A=A,
@@ -135,8 +137,8 @@ def _compute_contributions(
         cycles = float(row["count"])
         if stress <= 0 or cycles <= 0:
             continue
-        allowable = float(curve.get_allowable_cycles(stress))
-        if not np.isfinite(allowable) or allowable <= 0:
+        allowable = _allowable(curve, stress)
+        if math.isinf(allowable):
             continue
         increment = cycles / allowable
         total += increment
@@ -210,38 +212,37 @@ class DesignCodeReport:
         self.payload = self._normalize_result(result)
 
     def _normalize_result(self, result: Union[ExampleResult, Dict[str, Any]]) -> Dict[str, Any]:
-        if isinstance(result, ExampleResult):
-            payload: Dict[str, Any] = {
-                "name": result.name,
-                "description": result.description,
-                "histogram": _rows_to_histogram(result.histogram),
-                "sn_curve": result.sn_curve,
-                "scf": float(result.scf),
-                "dff": float(result.dff),
-                "design_life_years": float(result.design_life_years),
-                "damage": float(result.damage),
-                "life_years": float(result.life_years),
-                "damage_contributions": list(result.damage_contributions),
-                "references": list(result.references),
-            }
+        payload = vars(result).copy() if isinstance(result, ExampleResult) else dict(result)
+        histogram = _rows_to_histogram(payload.get("histogram"))
+        payload["histogram"] = histogram
+        for key, default in (("scf", 1.0), ("dff", 1.0), ("design_life_years", 20.0)):
+            payload[key] = positive(key, payload.get(key, default))
+        has_curve = isinstance(payload.get("sn_curve"), PowerLawSNCurve) or "A" in payload
+        curve = _build_curve(payload, self.standard)
+        positive("A", curve.A)
+        positive("m", curve.m)
+        non_negative("fatigue_limit", curve.fatigue_limit)
+        payload["sn_curve"] = curve
+        payload["references"] = list(payload.get("references", []))
+        contributions = list(payload.get("damage_contributions", []))
+        damage = payload.get("damage", payload.get("total_damage"))
+        if not contributions and not histogram.empty:
+            contributions = _compute_contributions(histogram, curve, payload["scf"])
+            # Only infer a missing total from the bins computed here.
+            if has_curve and "damage" not in payload and "total_damage" not in payload:
+                damage = contributions[-1]["cumulative_damage"] if contributions else 0.0
+        payload["damage_contributions"] = contributions
+        damage = math.nan if damage is None else real("damage", damage)
+        if damage < 0:
+            raise ValueError("damage must be non-negative")
+        payload["damage"] = damage
+        if "life_years" in payload:
+            life = real("life_years", payload["life_years"])
+            if life < 0:
+                raise ValueError("life_years must be non-negative")
+            payload["life_years"] = life
         else:
-            payload = dict(result)
-            payload["histogram"] = _rows_to_histogram(payload.get("histogram"))
-            payload["scf"] = float(payload.get("scf", 1.0))
-            payload["dff"] = float(payload.get("dff", 1.0))
-            payload["design_life_years"] = float(payload.get("design_life_years", 20.0))
-            payload["sn_curve"] = _build_curve(payload, self.standard)
-            payload["damage"] = float(payload.get("damage", payload.get("total_damage", 0.0)))
-            if "life_years" not in payload:
-                d = payload["damage"]
-                payload["life_years"] = math.inf if d <= 0 else payload["design_life_years"] / d
-            payload["damage_contributions"] = list(payload.get("damage_contributions", []))
-            payload["references"] = list(payload.get("references", []))
-
-        if not payload["damage_contributions"] and not payload["histogram"].empty:
-            payload["damage_contributions"] = _compute_contributions(
-                payload["histogram"], payload["sn_curve"], payload["scf"]
-            )
+            payload["life_years"] = math.inf if damage == 0 else payload["design_life_years"] / damage
         return payload
 
     def _sn_curve_table_html(self) -> str:
