@@ -1,0 +1,16 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      alphat;
+}
+
+dimensions      [1 -1 -1 0 0 0 0];
+internalField   uniform 0;
+boundaryField
+{
+    farfield { type calculated; value uniform 0; }
+    wing     { type compressible::alphatWallFunction; Prt 0.9; value uniform 0; }
+    symmetry { type symmetry; }
+}
