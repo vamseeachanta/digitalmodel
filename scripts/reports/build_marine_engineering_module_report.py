@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Marine engineering module analysis",
     subtitle="Spread-mooring screen: quasi-static offset and line tensions, intact and one line lost",
     package=PACKAGE,
-    reviewed_revision="a21ee9dc6e55086c1d523461bc4e0aa1c1a49df2",
+    reviewed_revision="3dc49777a993006d3483b1f0ce1841bc8d2a2d2f",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -35,7 +35,11 @@ SPEC = kit.ReportSpec(
              {"revision": "B", "date": "2026-12-25", "change":
               "F1 fixed: the screen reports the zero-offset pretension resultant (pattern_check) and, per "
               "case, the lines whose fairlead has passed its anchor, each with a warning. No reported value "
-              "for the balanced spread changes. F2 stays open."}],
+              "for the balanced spread changes. F2 stays open."},
+             {"revision": "C", "date": "2026-12-25", "change":
+              "Rebinds the reviewed source revision to main commit 3dc49777 (the merge of #7952), which "
+              "holds the bound bytes. Revision B named a21ee9dc, where the spread-mooring screen still had "
+              "its revision A bytes. No reported value changes. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
