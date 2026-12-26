@@ -53,6 +53,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |
 | 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |
 | 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |
+| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |
 
 Table 1. Register revision history.
 
@@ -73,6 +74,7 @@ Table 1. Register revision history.
 | Steel catenary risers | `data/scr_configurations/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_design_bases/data.json` | json | 4 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
+| Steel lazy-wave risers | `data/steel_lazy_wave_risers/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
