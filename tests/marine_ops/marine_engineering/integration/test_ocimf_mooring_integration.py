@@ -96,7 +96,8 @@ class TestOCIMFMooringIntegration:
         )
 
         # Current forces should be significant
-        assert abs(Fx) < 3e6, f"Current Fx {Fx/1e6:.2f} MN seems too large"
+        # Surge current acts on L x T (#5973): about 7.4 MN for this VLCC.
+        assert abs(Fx) < 10e6, f"Current Fx {Fx/1e6:.2f} MN seems too large"
         assert abs(Fy) < 5e6, f"Current Fy {Fy/1e6:.2f} MN seems too large"
 
         # Should be non-zero

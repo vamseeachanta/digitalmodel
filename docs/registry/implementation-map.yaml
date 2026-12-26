@@ -22416,45 +22416,45 @@ families:
     body_sha256: 337c80a52ac170e8a1129e6042082242c035e0fd17b468c5311efb33cfbfa13d
   - path: &a339539e833 src/digitalmodel/cathodic_protection/corrosion_rate.py
     symbol: _o2_reduction_density
-    line: 441
+    line: 508
     kind: function
     what: *a0dda86fbaf
     signals: *aac6a17f29b
     relation: independent
     module: &a1ee70e6de2 cathodic_protection/corrosion_rate.py
-    file_sha256: 27164ecde371b03ef1e67c516b2d79f818b9345e435bd9d9ef7c13e8643257df
+    file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
     body_sha256: 69ece2f02b84bdeb8e982a6a8000bad405c4c047c498b29666e01ac210165e78
   - path: *a339539e833
     symbol: _anode_potential
-    line: 454
+    line: 521
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: *a1ee70e6de2
-    file_sha256: 27164ecde371b03ef1e67c516b2d79f818b9345e435bd9d9ef7c13e8643257df
+    file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
     body_sha256: 7464c4afa03e3e80fe37a89f84a822bc2c965851fdb8ead8267033d8be079017
   - path: *a339539e833
     symbol: _cathode_potential
-    line: 461
+    line: 528
     kind: function
     what: *a0dda86fbaf
     signals: *aac6a17f29b
     relation: independent
     module: *a1ee70e6de2
-    file_sha256: 27164ecde371b03ef1e67c516b2d79f818b9345e435bd9d9ef7c13e8643257df
+    file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
     delegates_to:
     - &a71de94861f {path: *a339539e833, symbol: _o2_reduction_density}
     body_sha256: 978d85e048c55ec87c867d38a1f8efd53a8810fedd29c78c6f6e0e43e175fe0a
   - path: *a339539e833
     symbol: galvanic_corrosion
-    line: 482
+    line: 549
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: *a1ee70e6de2
-    file_sha256: 27164ecde371b03ef1e67c516b2d79f818b9345e435bd9d9ef7c13e8643257df
+    file_sha256: 436873f15007753fdaa62e22a3bd937f4e05f60ddee36ed6988a58c115e3c818
     delegates_to:
     - {path: *a339539e833, symbol: _anode_potential}
     - {path: *a339539e833, symbol: _cathode_potential}
@@ -27311,23 +27311,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity
-    line: 42
+    line: 57
     kind: function
     what: Routes a single-layer clay pile calculation to shared pile kernels.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 9ca2d1b8c176136d884c69df070ad5ba89e61fcbbe1713d0a931baeae30325d4
-    body_sha256: 146f316e73bd61d600d41d7e8f31e22eda0f8f59d711578c86c29a8dae610864
+    file_sha256: 0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3
+    body_sha256: 2fe16a1dfa6eccb59feb483d9a4e6b4d1f536b1dd0092b817910e3e1529e4e39
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity_multilayer
-    line: 113
+    line: 130
     kind: function
     what: Accumulates layer shaft contributions and tip bearing.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 9ca2d1b8c176136d884c69df070ad5ba89e61fcbbe1713d0a931baeae30325d4
-    body_sha256: 3c049ad0addce478928377b083341769e2b6960ffe39080e998c423b4bc591db
+    file_sha256: 0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3
+    body_sha256: 07005a0ae1bd7c98db435294243f6ad2861b0bd6dc5d631942f95cbc55fbf0cc
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
@@ -37600,8 +37600,14 @@ rejected_candidates:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/pile_capacity.py
-  symbol: PileCapacityResult
+  symbol: LayerFriction
   line: 29
+  families:
+  - geotechnics
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+- path: src/digitalmodel/geotechnical/pile_capacity.py
+  symbol: PileCapacityResult
+  line: 41
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -52032,7 +52038,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a339539e833
   symbol: oxygen_limiting_current_density
-  line: 412
+  line: 479
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -57751,7 +57757,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/flange_analysis/factors.py
   symbol: _solve3
-  line: 52
+  line: 61
   families:
   - *ada1ca9f368
   disposition: needs_review

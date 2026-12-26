@@ -3,5 +3,10 @@
     "change": "Initial module report for the signal_analysis core: code review, ASTM E1049-85 rainflow worked example, a three-tone FFT worked by hand and an off-bin leakage sweep. An explicit sampling rate of 0 is now refused; it had been read as 'not given' and replaced by the constructor rate, which put the spectrum on a wrong frequency axis. An unknown detrend string is now refused; it had meant no detrend.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "The sampling rate of every method is now checked with digitalmodel.common.validate.positive. A zero, negative or non-finite rate still raises ValueError; a bool, NumPy bool, masked, complex, text, datetime or timedelta rate (np.timedelta64 included) now raises TypeError. True had been read as 1 Hz, main's fft path had taken '4' as 4 Hz, and an np.timedelta64 rate had raised ValueError. A rate of 10**400 had raised OverflowError and now raises ValueError; a Decimal rate had raised TypeError on welch, periodogram and window_averaged_fft and now works (#6002 follow-up).",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]
