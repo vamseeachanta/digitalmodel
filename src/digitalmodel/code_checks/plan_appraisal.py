@@ -24,7 +24,17 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
                      optional "submitted": {check_name: ratio >= 0}}],
      optional "tolerance": relative discrepancy limit, default 0.01,
      optional "additional_checks": list of extra check names, from
-     ``ADDITIONAL_CHECKS`` (``["propagation_buckling"]``)}
+     ``ADDITIONAL_CHECKS`` (``"propagation_buckling"``, ``"local_buckling"``)}
+
+``local_buckling`` (opt in, #5945) needs per case ``design_moment`` (Md) and
+``design_effective_tension`` (Sd), real and finite of either sign, in the
+units of fy x length^3 and fy x length^2 (N.mm and N for mm / MPa). It runs
+:func:`dnv_os_f101.local_buckling_lcc` (Sec.5 D600) with Mp = fy (D-t)^2 t,
+Sp = fy pi (D-t) t and gamma_m * gamma_SC of "other checks". With
+p_i > p_e it uses Eq. 5.20 ((p_i - p_e) / Pb, unfactored); otherwise Eq. 5.28
+(gamma (p_e - p_min) / Pc). alpha_c and alpha_p (Eq. 5.22 to 5.24) and the
+validity limits of the equations are not applied, so the row is always a
+screen (``code_pass`` None). A UF within 1e-9 of 1 passes.
 
 ``propagation_buckling`` (opt in, #5945) checks pe - p_min against
 Ppr / (gamma_m * gamma_SC), with Ppr = 35 fy alpha_fab (t/D)^2.5 from
@@ -80,6 +90,9 @@ from digitalmodel.code_checks.dnv_os_f101 import (
     PropagationValidityWarning,
     collapse_pressure,
     elastic_collapse_pressure,
+    local_buckling_lcc,
+    plastic_axial_capacity,
+    plastic_moment_capacity,
     plastic_collapse_pressure,
     pressure_containment_resistance,
     propagation_pressure,
@@ -88,7 +101,8 @@ from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 
 SUPPORTED_CODES = ("DNV-ST-F101", "DNV-OS-F101")
 CHECKS = ("pressure_containment", "collapse")
-ADDITIONAL_CHECKS = ("propagation_buckling",)
+ADDITIONAL_CHECKS = ("propagation_buckling", "local_buckling")
+LCC_LOADS = ("design_moment", "design_effective_tension")
 _REFERENCES = {
     "pressure_containment": "DNV-OS-F101 (2013) Sec.5 D, pressure containment "
     "(clause not verified)",
@@ -98,12 +112,16 @@ _REFERENCES = {
     "(clause not verified)",
     "propagation_buckling": "DNV-OS-F101 (2013) Sec.5 D500, Eq. 5.15 and 5.16, "
     "propagation buckling (clauses not verified)",
+    "local_buckling": "DNV-OS-F101 (2013) Sec.5 D600, Eq. 5.20 (internal) and "
+    "Eq. 5.28 (external overpressure), load-controlled combined loading; "
+    "alpha_c and alpha_p not applied (clauses not verified)",
 }
 _PACKET_KEYS = {"code", "pipe", "load_cases", "tolerance", "additional_checks"}
 _PIPE_KEYS = {"diameter", "t", "SMYS", "Fu", "E", "ovality", "poisson_ratio",
               "alpha_fab"}  # fmt: skip
 _CASE_KEYS = {"name", "internal_pressure", "external_pressure",
-              "min_internal_pressure", "resistance_factors", "submitted"}  # fmt: skip
+              "min_internal_pressure", "resistance_factors", "submitted",
+              *LCC_LOADS}  # fmt: skip
 FACTORED, SCREEN = "factored code check", "unfactored screen"
 # DNV-ST-F101 factors per Karamanos (2023), sec. 8.3.1, Table 8.2.
 # DNV-OS-F101 (Oct 2013): gamma_m = 1.15 for SLS/ULS/ALS (Table 5-2, p.68);
@@ -115,12 +133,14 @@ GAMMA_SC = {
     "collapse": {"low": 1.04, "medium": 1.14, "high": 1.26},
 }
 GAMMA_SC["propagation_buckling"] = GAMMA_SC["collapse"]  # "other checks"
+GAMMA_SC["local_buckling"] = GAMMA_SC["collapse"]
 # gamma_m * gamma_SC, written out: 1.2029/1.3087/1.5042 and 1.196/1.311/1.449.
 CODE_FACTORS = {
     "pressure_containment": {"low": 1.2029, "medium": 1.3087, "high": 1.5042},
     "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
 }
 CODE_FACTORS["propagation_buckling"] = CODE_FACTORS["collapse"]
+CODE_FACTORS["local_buckling"] = CODE_FACTORS["collapse"]
 CODE_MINIMUM_FACTORS = {k: min(v.values()) for k, v in CODE_FACTORS.items()}
 # Match pipeline_pressure.dnv_containment_resistance_factor for class low.
 # Keep the published multiplier exact through the unity comparison.
@@ -282,7 +302,7 @@ def _propagation_range(d: float, t: float) -> tuple[float, bool]:
 
 
 def _row(case, check, demand, capacity, factor, safety_class, declared,
-         tol) -> tuple[dict[str, Any], Fraction]:  # fmt: skip
+         tol, lcc=None) -> tuple[dict[str, Any], Fraction]:  # fmt: skip
     # A matched factor is replaced by its tabulated value, so a computed
     # product (1.15 * 1.046) gives the same result as the literal (1.2029).
     if check == "system_pressure_test":
@@ -291,9 +311,22 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
         gamma = CODE_FACTORS[check][safety_class]
     else:
         gamma = Fraction(1) if factor is None else factor  # exact input
-    utilization, exact = _utilization(gamma, demand, capacity, f"{case}.{check}")
+    if lcc is not None:  # (Md, Sd, p_i, p_e, p_min, Mp, Sp, Pb, Pc)
+        m, s, p_i, p_e, p_min, m_p, s_p, p_b, p_c = lcc
+        internal = p_i > p_e
+        p_cap = p_b if internal else p_c
+        try:
+            uf = local_buckling_lcc(m, s, float(p_i if internal else p_min),
+                                    float(p_e), m_p, s_p, p_cap,
+                                    gamma_m=float(gamma), gamma_sc=1.0)  # fmt: skip
+        except ValueError as exc:
+            raise ValueError(f"{case}.{check}: {exc}") from None
+        utilization, exact = uf.utilisation, Fraction(uf.utilisation)
+        demand = capacity = None
+    else:
+        utilization, exact = _utilization(gamma, demand, capacity, f"{case}.{check}")
     passes = exact <= 1
-    if check == "propagation_buckling":  # as dnv_os_f101.propagation_check
+    if check in ADDITIONAL_CHECKS:  # as the dnv_os_f101 checks
         passes = within_limit(float(exact), 1.0)
     delta = discrepancy = None
     if declared is not None:
@@ -302,7 +335,8 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
         delta = float(difference)
         discrepancy = abs(difference) > tol * max(exact, Fraction(1e-12))
         declared = float(declared)
-    row = dict(case=case, check=check, demand=float(demand), capacity=capacity,
+    row = dict(case=case, check=check,
+               demand=None if demand is None else float(demand), capacity=capacity,
                resistance_factor=float(gamma),
                resistance_factor_input=None if factor is None else float(factor),
                safety_class=safety_class,
@@ -311,6 +345,10 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
                utilization=utilization, passes=passes,
                submitted=declared, delta=delta, discrepancy=discrepancy,
                reference=_REFERENCES[check])  # fmt: skip
+    if lcc is not None:
+        row.update(design_moment=m, design_effective_tension=s, moment_capacity=m_p,
+                   axial_capacity=s_p, pressure_capacity=p_cap, basis=SCREEN,
+                   pressure_regime="internal" if internal else "external")  # fmt: skip
     return row, exact
 
 
@@ -382,7 +420,13 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         # Factors stay exact so class matching sees the supplied value.
         factors = _per_check(case, "resistance_factors", name, checks, minimum=1.0)
         submitted = _per_check(case, "submitted", name, checks, minimum=0.0)
-        parsed.append((name, p_i, p_e, p_min, factors, submitted))
+        loads = [k for k in LCC_LOADS if k in case]
+        if loads and "local_buckling" not in extra:
+            raise ValueError(f"{name} gives {loads}; list local_buckling in "
+                             "packet.additional_checks to run it")  # fmt: skip
+        if "local_buckling" in extra:
+            loads = tuple(_field(case, k, name) for k in LCC_LOADS)
+        parsed.append((name, p_i, p_e, p_min, factors, submitted, loads))
 
     p_b = pressure_containment_resistance(d, t, f_y, f_u)
     try:
@@ -406,7 +450,7 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     if not math.isclose(residual, 0.0, abs_tol=1e-9):
         raise ValueError("collapse capacity does not satisfy the collapse cubic")
     d_over_t, in_range = _propagation_range(d, t)
-    if extra:
+    if "propagation_buckling" in extra:
         with warnings.catch_warnings():  # reported in the row instead
             warnings.simplefilter("ignore", PropagationValidityWarning)
             p_pr = propagation_pressure(d, t, f_y, alpha_fab)
@@ -415,7 +459,9 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                              f"got {p_pr!r}")  # fmt: skip
 
     rows, exact_ratios = [], []
-    for name, p_i, p_e, p_min, factors, submitted in parsed:
+    m_p = plastic_moment_capacity(d, t, f_y)
+    s_p = plastic_axial_capacity(d, t, f_y)
+    for name, p_i, p_e, p_min, factors, submitted, loads in parsed:
         # Tool assumption, not a code rule: one safety class per load case.
         # Table 5-3 footnote 4 (high containment taken as medium in location
         # class 1) is not assessed and falls to a screen.
@@ -428,11 +474,15 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         ]
         if safety_class == "low":
             demands.append(("system_pressure_test", net, p_b))
-        if extra:
+        if "propagation_buckling" in extra:
             demands.append(("propagation_buckling", max(p_e - p_min, Fraction(0)), p_pr))
+        if "local_buckling" in extra:
+            demands.append(("local_buckling", None, None))
         for check, demand, capacity in demands:
+            lcc = (*loads, p_i, p_e, p_min, m_p, s_p, p_b, p_c) \
+                if check == "local_buckling" else None
             row, exact = _row(name, check, demand, capacity, factors.get(check),
-                              safety_class, submitted.get(check), tolerance)  # fmt: skip
+                              safety_class, submitted.get(check), tolerance, lcc)
             if check == "propagation_buckling":
                 row.update(d_over_t=d_over_t, d_over_t_in_range=in_range)
                 if not in_range:  # Ppr extrapolated outside Eq. 5.16's range
@@ -484,7 +534,11 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 "alpha_fab": alpha_fab,
                 "poisson_ratio": nu,
                 "propagation_buckling": "t used as t2 (no corrosion allowance "
-                "removed); Ppr = 35 fy alpha_fab (t/D)^2.5" if extra else None,
+                "removed); Ppr = 35 fy alpha_fab (t/D)^2.5"
+                if "propagation_buckling" in extra else None,
+                "local_buckling": "Mp, Sp and Pb used without alpha_c or "
+                "alpha_p; validity limits of Eq. 5.20 and 5.28 not checked"
+                if "local_buckling" in extra else None,
             },
         },
     }
