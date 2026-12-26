@@ -3,12 +3,20 @@
 End-to-end, offline: parametrics FOWT sweep -> atlas_from_summary -> Atlas.save
 -> parametric_query router. Without held-out validation the in-range verdict
 escalates (#2118); out-of-range points escalate on coverage.
+
+``atlas_from_summary`` writes no ``content_fingerprint``, so since #2746 item 13
+the router refuses to serve a bridge atlas at all (stale: True). The coverage and
+evidence tests stub ``_staleness`` to keep testing what they were written for;
+``test_unfingerprinted_bridge_atlas_escalates_as_stale`` pins the real gate.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from digitalmodel.parametric import query as query_mod
 from digitalmodel.parametric.query import router as parametric_query
 from digitalmodel.parametrics import ParameterSweep, ParametricStudy
 from digitalmodel.parametrics.atlas_bridge import atlas_from_summary
@@ -53,7 +61,29 @@ def _query(atlas_root: Path, point: dict, out_dir: Path) -> dict:
     return parametric_query(cfg)["parametric_query"]["result"]
 
 
-def test_in_range_query_without_holdout_validation_escalates(tmp_path: Path):
+@pytest.fixture
+def no_staleness_gate(monkeypatch):
+    monkeypatch.setattr(query_mod, "_staleness", lambda atlas: None)
+
+
+def test_unfingerprinted_bridge_atlas_escalates_as_stale(tmp_path: Path):
+    """#2746 item 13: a bridge atlas has no content fingerprint, so its build
+    basis cannot be checked and the router escalates before any handler runs."""
+    _save_fowt_atlas(tmp_path / "atlases")
+    result = _query(
+        tmp_path / "atlases",
+        {"watch_circle_radius": 12.5, "mbr_limit_m": 4.5},
+        tmp_path / "out",
+    )
+    assert result["stale"] is True
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "no content fingerprint" in result["reason"]
+
+
+def test_in_range_query_without_holdout_validation_escalates(
+    tmp_path: Path, no_staleness_gate
+):
     """#2118: a sweep grid has no held-out validation, so its interpolation
     error is unknown and the pass/fail verdict escalates rather than reading a
     zero-width band as certainty. The interior point stays inside coverage
@@ -71,7 +101,7 @@ def test_in_range_query_without_holdout_validation_escalates(tmp_path: Path):
     assert "validation unavailable" in result["reason"]
 
 
-def test_out_of_range_query_escalates(tmp_path: Path):
+def test_out_of_range_query_escalates(tmp_path: Path, no_staleness_gate):
     _save_fowt_atlas(tmp_path / "atlases")
     result = _query(
         tmp_path / "atlases",

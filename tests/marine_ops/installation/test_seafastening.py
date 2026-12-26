@@ -462,3 +462,76 @@ def test_capacity_check_numpy_integer_types():
 def test_capacity_check_refuses_bad_inputs(demand, capacity, criterion, message):
     with pytest.raises((ValueError, TypeError), match=message):
         capacity_check(demand, capacity, criterion)
+
+
+# Step 5: stoppers and lashings together. One plan move d of the rigid cargo
+# compresses stoppers by -g.d and stretches lashings by -g.d; each element
+# takes k times its own shortening, so the stiffness ratio sets the share.
+from digitalmodel.marine_ops.installation.seafastening import restraint_loads  # noqa: E402
+
+
+def test_stopper_and_lashing_share_by_stiffness_hand_values():
+    # F_x = 2e5 at the origin; stopper g = (-1, 0, 0), k = 2e8; 45 degree
+    # lashing e = (-1, 0, -1)/sqrt(2), k = 1e8. Move dx: stopper 2e8 dx,
+    # lashing T = 1e8 dx/sqrt(2) with plan part 0.5e8 dx; 2.5e8 dx = 2e5.
+    # Stopper 1.6e5, lashing plan 0.4e5, T = 0.4e5 * sqrt(2), press 0.4e5.
+    r = restraint_loads(2e5, 0.0, (0.0, 0.0), [(5, 0, -1, 0)], [(5, 0, 3, 2, 0, 0)], [2e8], [1e8])
+    np.testing.assert_allclose(r.stopper_loads_n, [1.6e5], rtol=1e-9)
+    np.testing.assert_allclose(r.lashing_tensions_n, [0.4e5 * np.sqrt(2.0)], rtol=1e-9)
+    np.testing.assert_allclose(r.lashing_vertical_down_n, [0.4e5], rtol=1e-9)
+    np.testing.assert_allclose(r.lashing_forces_on_cargo_n[0], [-0.4e5, 0.0, -0.4e5], rtol=1e-9, atol=1e-6)
+    assert "compression only" in r.assumption and "tension only" in r.assumption
+
+
+def test_lashing_holds_the_load_stoppers_alone_cannot():
+    # The stoppers leave -y free (test_stoppers_that_cannot_hold_the_load_refused);
+    # a lashing pulling +y at (0, -3) takes the whole F_y = -1e5 (lever rule:
+    # it acts on the line x = 0 through the CoG, so the stoppers carry nothing).
+    stops = [(5, 2, -1, 0), (5, -2, -1, 0), (0, 3, 0, -1)]
+    lash = [(0, -3, 4, 0, 0, 0)]  # e = (0, 0.6, -0.8)
+    r = restraint_loads(0.0, -1e5, (0.0, 1.0), stops, lash, [1e8] * 3, [1e7])
+    np.testing.assert_allclose(r.stopper_loads_n, [0.0, 0.0, 0.0], atol=1e-6)
+    np.testing.assert_allclose(r.lashing_tensions_n, [1e5 / 0.6], rtol=1e-9)
+    assert r.total_lashing_vertical_down_n == pytest.approx(0.8e5 / 0.6, rel=1e-9)
+
+
+def test_restraint_equilibrium_redundant_mix():
+    s, lash = np.array(STOPS, dtype=float), np.array(LASH, dtype=float)
+    fx, fy, g = -1.1e5, 1.6e5, np.array([0.3, -0.7])
+    r = restraint_loads(fx, fy, g, s, lash, np.full(8, 2e8), [1e7, 2e7, 1e7, 3e7, 1e7, 2e7])
+    assert (r.stopper_loads_n >= 0).all() and (r.lashing_tensions_n >= 0).all()
+    assert r.lashing_tensions_n.max() > 0 and r.stopper_loads_n.max() > 0
+    f = np.vstack([r.stopper_loads_n[:, None] * s[:, 2:], r.lashing_forces_on_cargo_n[:, :2]])
+    pts = np.vstack([s[:, :2], lash[:, :2]])
+    np.testing.assert_allclose(f.sum(axis=0), [-fx, -fy], atol=1e-3)
+    assert np.cross(pts, f).sum() == pytest.approx(-(g[0] * fy - g[1] * fx), abs=1e-3)
+
+
+def test_restraint_numpy_integer_inputs():
+    r = restraint_loads(np.int32(300), np.int64(0), np.array([0, 0], dtype=np.int32),
+                        np.array([(5, 0, -1, 0)], dtype=np.int32), np.array([(5, 0, 3, 2, 0, 0)], dtype=np.int32),
+                        np.array([2], dtype=np.int32), np.array([2], dtype=np.int64))
+    np.testing.assert_allclose(r.stopper_loads_n, [200.0])
+
+
+def test_restraint_that_cannot_hold_the_load_refused():
+    with pytest.raises(ValueError, match="stoppers and lashings cannot hold"):
+        restraint_loads(0.0, 1e5, (0.0, 0.0), [(5, 0, -1, 0)], [(5, 0, 3, 2, 0, 0)], [1.0], [1.0])
+
+
+@pytest.mark.parametrize("bad", [
+    {"horizontal_x_n": np.nan}, {"horizontal_y_n": np.bool_(True)}, {"horizontal_x_n": None},
+    {"horizontal_y_n": 1j}, {"horizontal_x_n": "1"}, {"horizontal_x_n": np.timedelta64(1, "s")},
+    {"horizontal_x_n": np.datetime64("2026-01-01")},
+    {"cog_xy_m": (0.0, np.nan)}, {"cog_xy_m": (0.0,)}, {"cog_xy_m": np.ma.masked_array([0, 0], mask=[0, 1])},
+    {"stoppers_m": []}, {"stoppers_m": [(5, 0, 0, 0)]}, {"stoppers_m": [(5, 0, True, 0)]},
+    {"lashings_m": []}, {"lashings_m": [(1, 1, 1, 1, 1, 1)]}, {"lashings_m": [(5, 0, 3, 2, 0, None)]},
+    {"stopper_stiffness_n_m": None}, {"lashing_stiffness_n_m": None},
+    {"stopper_stiffness_n_m": [1.0, 1.0]}, {"lashing_stiffness_n_m": [0.0]},
+    {"lashing_stiffness_n_m": [np.nan]}, {"stopper_stiffness_n_m": [True]},
+])
+def test_bad_restraint_inputs_refused(bad):
+    kw = {"horizontal_x_n": 1.0, "horizontal_y_n": 0.0, "cog_xy_m": (0, 0), "stoppers_m": [(5, 0, -1, 0)],
+          "lashings_m": [(5, 0, 3, 2, 0, 0)], "stopper_stiffness_n_m": [1.0], "lashing_stiffness_n_m": [1.0]}
+    with pytest.raises((TypeError, ValueError)):
+        restraint_loads(**{**kw, **bad})

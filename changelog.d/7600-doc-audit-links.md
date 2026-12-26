@@ -1,0 +1,1 @@
+- Docs: fixed the broken relative links and stale code paths that the #7600 doc audit listed in current docs (image paths, removed inventory rows, moved modules, rules and skills held in workspace-hub).

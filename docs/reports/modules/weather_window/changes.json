@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated worked example (persistence screen, forecast window and O&M vessel trade-off) and an Hs-limit sweep. assess_forecast_window converted each forecast sample with float(), so True and the text \"1.0\" became calm hours and None raised TypeError; samples now pass the window_spans reading check (#6414) and a non-number raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
