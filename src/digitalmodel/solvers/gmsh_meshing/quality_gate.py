@@ -12,16 +12,32 @@ analyzer takes the absolute volume, so the gate checks orientation itself:
 an element whose signed volume ``(p1-p0) . ((p2-p0) x (p3-p0)) / 6`` is not
 positive is counted as inverted. Empty meshes, inverted elements and
 non-finite metrics give FAIL with a reason, never PASS.
+
+Accepted input domain of :func:`evaluate_mesh` (checked with
+:mod:`digitalmodel.common.validate`; anything else raises ValueError):
+
+- ``nodes``: an N x 3 array of finite real coordinates
+  (``validate.finite_values``). Every node is checked, whether an element
+  uses it or not, because a solver reads the whole node table.
+- ``elements``: an M x 4 array of integer node indices, each in [0, N)
+  (``validate.non_negative_values``, an integer dtype and an upper bound).
+  A negative index is refused, not read from the end of the node table.
+- ``thresholds``: exactly the three keys, each ``{value, source}`` with a
+  finite real value (``validate.finite``) and non-empty text as source.
+
+Booleans, NumPy booleans, masked entries, NaN, None, time values, complex
+values and text are refused in every input. An empty node or element table
+gives FAIL "empty mesh", not an error.
 """
 
 from __future__ import annotations
 
-import math
-from numbers import Real
 from pathlib import Path
 
 import numpy as np
 import yaml
+
+from digitalmodel.common import validate
 
 from .quality_analyzer import MeshQualityAnalyzer
 
@@ -33,13 +49,12 @@ _METRICS = {
 }
 
 
-def load_thresholds(path: str | Path) -> dict[str, dict]:
-    """Read and validate a thresholds YAML file."""
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+def _checked_thresholds(data) -> dict[str, dict]:
+    """Return the thresholds mapping with each value a finite float."""
     if not isinstance(data, dict):
-        raise ValueError("thresholds file must be a mapping")
+        raise ValueError("thresholds must be a mapping")
     missing = sorted(set(_METRICS) - set(data))
-    unknown = sorted(set(data) - set(_METRICS))
+    unknown = sorted(set(data) - set(_METRICS), key=str)
     if missing or unknown:
         raise ValueError(f"thresholds keys: missing {missing}, unknown {unknown}")
     out = {}
@@ -47,13 +62,23 @@ def load_thresholds(path: str | Path) -> dict[str, dict]:
         entry = data[key]
         if not isinstance(entry, dict) or set(entry) != {"value", "source"}:
             raise ValueError(f"{key} must have exactly 'value' and 'source'")
-        value, source = entry["value"], entry["source"]
-        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
-            raise ValueError(f"{key}.value must be a finite number")
+        source = entry["source"]
+        try:
+            value = validate.finite(f"{key}.value", entry["value"])
+        except TypeError as exc:
+            raise ValueError(f"{key}.value must be a finite number") from exc
         if not isinstance(source, str) or not source.strip():
             raise ValueError(f"{key}.source must be non-empty text")
-        out[key] = {"value": float(value), "source": source.strip()}
+        out[key] = {"value": value, "source": source.strip()}
     return out
+
+
+def load_thresholds(path: str | Path) -> dict[str, dict]:
+    """Read and validate a thresholds YAML file."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("thresholds file must be a mapping")
+    return _checked_thresholds(data)
 
 
 def _signed_volume(pts: np.ndarray) -> float:
@@ -62,21 +87,36 @@ def _signed_volume(pts: np.ndarray) -> float:
 
 
 def evaluate_mesh(nodes, elements, thresholds: dict[str, dict]) -> dict:
-    """Evaluate a linear tetrahedral mesh (0-based M x 4 connectivity)."""
-    nodes = np.asarray(nodes, dtype=float)
-    elements = np.asarray(elements)
+    """Evaluate a linear tetrahedral mesh (0-based M x 4 connectivity).
+
+    See the module docstring for the accepted input domain.
+    """
+    thresholds = _checked_thresholds(thresholds)
+    nodes = validate.finite_values("nodes", nodes)
+    index_values = validate.non_negative_values("elements", elements)
+    if index_values.ndim == 0:
+        raise ValueError("elements must be an M x 4 array of linear tetrahedra")
     reasons: list[str] = []
     metrics = {
         key: {"threshold": thresholds[key]["value"], "source": thresholds[key]["source"],
               "worst": None, "n_failing": 0}
         for key in _METRICS
     }
-    n_elements = int(len(elements))
+    n_elements = int(len(index_values))
     if n_elements == 0 or nodes.size == 0:
         reasons.append("empty mesh: no nodes or no elements")
-    elif elements.ndim != 2 or elements.shape[1] != 4:
-        raise ValueError("elements must be an M x 4 array of linear tetrahedra")
     else:
+        if index_values.ndim != 2 or index_values.shape[1] != 4:
+            raise ValueError("elements must be an M x 4 array of linear tetrahedra")
+        if nodes.ndim != 2 or nodes.shape[1] != 3:
+            raise ValueError("nodes must be an N x 3 array of coordinates")
+        elements = np.asarray(elements)
+        if elements.dtype.kind not in "iu":
+            raise ValueError(f"elements must be integer node indices, got {elements.dtype}")
+        if elements.max() >= len(nodes):
+            raise ValueError(
+                f"elements: node index {elements.max()} is out of range for {len(nodes)} nodes"
+            )
         analyzer = MeshQualityAnalyzer()
         n_inverted = n_nonfinite = 0
         for key, (helper, sense) in _METRICS.items():

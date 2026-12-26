@@ -34,6 +34,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.process_piping.hydraulics import LAMINAR_LIMIT_RE, TURBULENT_LIMIT_RE
 
 G_M_S2 = 9.80665
 """Standard gravity [m/s2]."""
@@ -461,6 +462,38 @@ def darcy_weisbach_headloss_m(
     return friction * (length_m / d_m) * velocity**2 / (2.0 * G_M_S2)
 
 
+def darcy_weisbach_regime(
+    flow_lpm: float,
+    diameter_mm: float,
+    kinematic_viscosity_m2_s: float = 1.0e-6,
+) -> str:
+    """Flow regime of a run: ``laminar`` (Re < 2300), ``transitional``
+    (2300 <= Re < 4000), ``turbulent`` (Re >= 4000) or ``no flow``.
+
+    The limits are ``LAMINAR_LIMIT_RE`` and ``TURBULENT_LIMIT_RE`` of
+    ``process_piping.hydraulics``. ``darcy_weisbach_headloss_m`` uses the
+    turbulent Swamee-Jain factor across the transition range (fix F6 of the
+    module report, #7993, flags it; no transition correlation is held).
+    """
+    _require_finite(
+        "darcy_weisbach_regime", flow_lpm=flow_lpm, diameter_mm=diameter_mm,
+        kinematic_viscosity_m2_s=kinematic_viscosity_m2_s,
+    )
+    if flow_lpm < 0.0:
+        raise ValueError("flow_lpm must be >= 0")
+    if diameter_mm <= 0.0 or kinematic_viscosity_m2_s <= 0.0:
+        raise ValueError("diameter_mm and kinematic_viscosity_m2_s must be > 0")
+    if flow_lpm == 0.0:
+        return "no flow"
+    reynolds = (pipe_velocity_m_s(flow_lpm, diameter_mm) * (diameter_mm / 1000.0)
+                / kinematic_viscosity_m2_s)
+    if reynolds < LAMINAR_LIMIT_RE:
+        return "laminar"
+    if reynolds < TURBULENT_LIMIT_RE:
+        return "transitional"
+    return "turbulent"
+
+
 # -- tree-network screening --------------------------------------------------
 
 
@@ -531,6 +564,7 @@ class RunResult:
     flow_lpm: float
     velocity_m_s: float
     headloss_m: float
+    regime: str = ""
 
 
 @dataclass(frozen=True)
@@ -558,6 +592,7 @@ class HydraulicsResult:
     pump_head_ok: bool
     pump_flow_ok: bool
     max_velocity_m_s: float
+    warnings: tuple[str, ...] = ()
 
 
 def solve_tree_network(
@@ -644,7 +679,15 @@ def solve_tree_network(
             flow_lpm=flow,
             velocity_m_s=pipe_velocity_m_s(flow, run.diameter_mm),
             headloss_m=headloss(run, flow),
+            regime=darcy_weisbach_regime(flow, run.diameter_mm, kinematic_viscosity_m2_s),
         )
+    warnings = tuple(
+        f"run {r.from_node}->{r.to_node}: Re in the transition range "
+        f"{LAMINAR_LIMIT_RE:.0f} to {TURBULENT_LIMIT_RE:.0f}; the turbulent Swamee-Jain "
+        "factor is used, no transition correlation is held"
+        for r in (run_results[run.to_node] for run in runs)
+        if method == "darcy_weisbach" and r.regime == "transitional"
+    )
 
     bar_to_m = BAR_TO_PA / (density_kg_m3 * G_M_S2)
     terminal_results: list[TerminalResult] = []
@@ -689,4 +732,5 @@ def solve_tree_network(
         pump_head_ok=within_limit(governing.required_pump_head_m, pump.rated_head_m),
         pump_flow_ok=within_limit(total_flow, pump.rated_flow_lpm),
         max_velocity_m_s=max(r.velocity_m_s for r in run_results.values()),
+        warnings=warnings,
     )

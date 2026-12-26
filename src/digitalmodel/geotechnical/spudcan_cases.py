@@ -3,7 +3,9 @@
 """Cited spudcan case catalogue, solver-neutral case specs and their screen.
 
 The catalogue in ``data/spudcan_penetration/`` holds published sand-over-clay
-field profiles (Hossain et al. 2019, Sites 2 and 3) with a citation per row.
+field profiles (Hossain et al. 2019, Sites 2 to 5; Site 5 also on its
+weighted-average clay strength) and the four-layer Site 1 profile
+(``profile_type`` ``layered``), with a citation per row.
 ``expand_cases`` turns rows and parameter ranges into solver-neutral case
 specs (geometry, materials, environment, soil, load case, method, sources).
 ``evaluate_case`` runs the existing Hu et al. (2015) equations 4-14 screen in
@@ -12,10 +14,19 @@ specs (geometry, materials, environment, soil, load case, method, sources).
 Limits: water depth is recorded but does not enter the screen, which uses
 effective stresses only (buoyancy, dynamics, cyclic loading and scour are
 excluded). The post-peak and mobilisation branches are the illustrative
-connections documented in the spudcan module. Site 2 is a documented false
-negative of this formulation and stays one; at its published preload the
-Site 3 screen agrees with the field record (no punch-through). No solver writer exists for
-spudcans yet; the neutral spec is the interface for one.
+connections documented in the spudcan module. With the illustrative
+critical-state friction and crushing-strength assumptions in ``METHOD``, this
+screen does not flag Site 2, whereas the source's own Hu et al. (2015)
+evaluation does estimate its punch-through (Hossain et al. 2019, section
+4.1(c), manuscript p. 13, lines 292-294). Site 4 (stiff clay beyond the Hu
+calibration, one leg of three punched through) and Site 5 on its
+statistical-average clay strength are not flagged either, as the source
+reports for its own Hu evaluation (section 4.1(c)); Site 5 on the
+weighted-average strength flags the observed punch-through. At its published
+preload the Site 3 screen agrees with the field record (no punch-through). The Hu two-layer
+screen does not cover a layered row: its case specs carry every layer, and
+``evaluate_case`` refuses them. No solver writer exists for spudcans yet; the
+neutral spec is the interface for one.
 """
 
 from __future__ import annotations
@@ -36,6 +47,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
+from digitalmodel.common.validate import non_negative_values, positive
 from digitalmodel.geotechnical.spudcan import SandOverClay, punch_through_screen
 
 DATABASE = "spudcan_penetration"
@@ -112,7 +124,10 @@ def load_spudcan_cases(directory: str | Path, *,
                 observed[0], observed[1], rel_tol=1e-9):
             raise CatalogueValidationError(f"{row['id']}: observed penetration range is reversed")
         try:
-            profile_from_row(row).validate()
+            if row["profile_type"] == "layered":
+                _check_layers(row["soil"]["layers"])
+            else:
+                profile_from_row(row).validate()
         except ValueError as exc:
             raise CatalogueValidationError(f"{row['id']}: {exc}") from None
         result.append({**row, "citation": citation})
@@ -121,8 +136,21 @@ def load_spudcan_cases(directory: str | Path, *,
     return result
 
 
+def _check_layers(layers: list[dict[str, Any]]) -> None:
+    """Require contiguous layers of positive thickness from the mudline."""
+    top = 0.0
+    for index, layer in enumerate(layers):
+        if not math.isclose(layer["top_m"], top, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(f"layer {index} does not start where the layer above ends")
+        if layer["bottom_m"] <= layer["top_m"]:
+            raise ValueError(f"layer {index} has no thickness")
+        top = layer["bottom_m"]
+
+
 def profile_from_row(row: dict[str, Any]) -> SandOverClay:
-    """Build the screen profile of a row with the method's stated assumptions."""
+    """Build the screen profile of a sand-over-clay row with the method's assumptions."""
+    if row["profile_type"] != "sand_over_clay":
+        raise ValueError(f"{row['id']}: the Hu et al. (2015) two-layer screen needs sand_over_clay")
     soil, spudcan = row["soil"], row["spudcan"]
     assumed = METHOD["assumptions"]
     return SandOverClay(
@@ -140,58 +168,112 @@ def profile_from_row(row: dict[str, Any]) -> SandOverClay:
 
 
 def _range(name: str, values: Iterable[float], *, strict: bool) -> list[float]:
-    values = list(values)
-    if not values:
-        raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or value < 0 or (strict and value == 0)):
-            raise ValueError(f"{name} values must be finite and in range")
-    if len(set(values)) != len(values):
+    """Return a non-empty one-dimensional range of distinct finite floats.
+
+    Every entry must be finite and at least zero (greater than zero when
+    ``strict``), as ``digitalmodel.common.validate.non_negative_values`` and
+    ``positive`` accept: Python or NumPy integers and floats. Booleans, masked
+    entries, NaN, infinity, None, time values, complex values and text or
+    bytes (as a whole or as an entry) are refused. -0.0 is read as 0.0.
+    """
+    if isinstance(values, (str, bytes, bytearray, memoryview)):
+        # list(b"60") would read the bytes as the integers 54 and 48.
+        raise ValueError(f"{name} must be a sequence of numbers, not text or bytes")
+    if not hasattr(values, "dtype"):
+        values = list(values)
+    numbers = non_negative_values(name, values)
+    if numbers.ndim != 1 or numbers.size == 0:
+        raise ValueError(f"{name} must be a non-empty one-dimensional sequence")
+    result = [float(value) + 0.0 for value in numbers]
+    if strict:
+        result = [positive(name, value) for value in result]
+    if len(set(result)) != len(result):
         raise ValueError(f"{name} values must be unique")
-    return [float(value) for value in values]
+    return result
 
 
 def _tag(value: float) -> str:
-    return f"{value:g}".replace(".", "p")
+    """Return a case-id tag that differs for every pair of distinct floats.
+
+    ``repr`` gives the shortest decimal that reads back as the same float, so
+    two different values never share a tag (``f"{value:g}"`` kept 6
+    significant figures). A trailing ".0" is dropped, and "." is written "p":
+    60.0 -> "60", 1.2 -> "1p2", 1.050001 -> "1p050001".
+    """
+    text = repr(float(value) + 0.0)
+    if text.endswith(".0"):
+        text = text[:-2]
+    return text.replace(".", "p")
 
 
 def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                  preload_factors: Iterable[float]) -> list[dict[str, Any]]:
     """Expand rows x water depths x preload factors into neutral case specs.
 
-    The preload of a case is the factor times the row's published preload;
-    a row without a published preload is rejected.
+    The preload of a case is the factor times the row's published preload.
+
+    Accepted domain:
+        rows: rows from ``load_spudcan_cases`` (that loader checks their soil
+            and geometry). Each row id is non-empty text and the ids are
+            distinct; the published preload is a finite real number above
+            zero (``validate.positive``). A row without a published preload
+            is rejected.
+        water_depths_m: a non-empty one-dimensional sequence of distinct
+            finite real numbers >= 0 (``validate.non_negative_values``).
+        preload_factors: the same, each > 0 (``validate.positive``).
+    Booleans, NumPy booleans, masked entries, NaN, None, time values, complex
+    values and text are refused for every numeric input.
+
+    Every ``case_id`` is unique: tags keep every digit of the value, and a
+    collision raises ``ValueError`` rather than overwrite a case.
+
+    Raises:
+        ValueError: an input is outside the domain above.
+        TypeError: a row's published preload is not a real number.
     """
     depths = _range("water_depths_m", water_depths_m, strict=False)
     factors = _range("preload_factors", preload_factors, strict=True)
     cases = []
+    row_ids: set[str] = set()
     for row in rows:
+        row_id = row["id"]
+        if not isinstance(row_id, str) or not row_id:
+            raise ValueError(f"row id must be non-empty text, got {row_id!r}")
+        if row_id in row_ids:
+            raise ValueError(f"duplicate row id {row_id!r}")
+        row_ids.add(row_id)
         preload = row["published"]["preload_kn"]
         if preload is None:
-            raise ValueError(f"{row['id']} has no published preload")
+            raise ValueError(f"{row_id} has no published preload")
+        preload = positive(f"{row_id} published preload_kn", preload)
         soil, spudcan = row["soil"], row["spudcan"]
+        if row["profile_type"] == "layered":
+            materials: dict[str, Any] = {"basis": "per layer, see soil.layers"}
+            layers = [dict(layer) for layer in soil["layers"]]
+        else:
+            materials = {
+                "sand": {"submerged_weight_kn_m3": soil["sand_submerged_weight_kn_m3"],
+                         "relative_density": soil["relative_density"]},
+                "clay": {"submerged_weight_kn_m3": soil["clay_submerged_weight_kn_m3"]},
+            }
+            layers = [
+                {"type": "sand", "top_m": 0.0, "bottom_m": soil["sand_thickness_m"]},
+                {"type": "clay", "top_m": soil["sand_thickness_m"], "bottom_m": None,
+                 "su_top_kpa": soil["interface_su_kpa"],
+                 "su_gradient_kpa_m": soil["clay_gradient_kpa_m"]},
+            ]
         for depth in depths:
             for factor in factors:
                 cases.append({
                     "case_id": f"{row['id']}_wd{_tag(depth)}_pf{_tag(factor)}",
                     "geometry": {"type": "spudcan", **spudcan,
                                  "base_cone_angle_deg": METHOD["assumptions"]["base_cone_angle_deg"]},
-                    "materials": {
-                        "sand": {"submerged_weight_kn_m3": soil["sand_submerged_weight_kn_m3"],
-                                 "relative_density": soil["relative_density"]},
-                        "clay": {"submerged_weight_kn_m3": soil["clay_submerged_weight_kn_m3"]},
-                    },
+                    "materials": json.loads(json.dumps(materials)),
                     "environment": {"water_depth_m": depth},
                     "soil": {
                         "profile_type": row["profile_type"],
                         "su_datum": soil["su_datum"],
-                        "layers": [
-                            {"type": "sand", "top_m": 0.0, "bottom_m": soil["sand_thickness_m"]},
-                            {"type": "clay", "top_m": soil["sand_thickness_m"], "bottom_m": None,
-                             "su_top_kpa": soil["interface_su_kpa"],
-                             "su_gradient_kpa_m": soil["clay_gradient_kpa_m"]},
-                        ],
+                        "layers": json.loads(json.dumps(layers)),
                     },
                     "load_case": {"type": "vertical_preload",
                                   "preload_kn": factor * preload, "preload_factor": factor},
@@ -201,6 +283,8 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                                 "locator": row["citation"]["page"],
                                 "published": dict(row["published"])},
                 })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("two cases share a case_id")
     return cases
 
 
@@ -228,6 +312,9 @@ def evaluate_case(spec: dict[str, Any]) -> dict[str, Any]:
     """
     if spec["method"]["name"] != METHOD["name"]:
         raise ValueError("unsupported method")
+    if spec["soil"]["profile_type"] != "sand_over_clay":
+        raise ValueError("the Hu et al. (2015) two-layer screen does not cover a "
+                         f"{spec['soil']['profile_type']} profile; not evaluated")
     profile = _profile_from_spec(spec)
     profile.validate()
     screen = punch_through_screen(profile, spec["load_case"]["preload_kn"])

@@ -27,6 +27,7 @@ INPUTS = (
     ("Stack-ups and rig interface", "data/riser_database/rig_riser_interface.csv", "", "rows"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "rigs", "rigs"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "contracts", "contracts"),
+    ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_riser_systems.yml", "rigs", "rig riser systems"),
     ("Flexible pipe", "data/flexible_pipe/data.json", "records", "records"),
     ("Structural sections", "data/riser_database/structure_properties/data.json", "records", "records"),
     ("Buoyancy modules", "data/riser_buoyancy/data.json", "records", "records"),
@@ -37,6 +38,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
+    ("Steel lazy-wave risers", "data/slwr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -45,19 +47,24 @@ INPUTS = (
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),
     ("Rigid jumpers and spools", "data/rigid_jumpers/data.json", "records", "records"),
+    ("Flexible jumpers", "data/flexible_jumpers/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
     ("Soil", "data/scr_touchdown_soil/data.json", "records", "touchdown soil records"),
     ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
+    ("Soil", "data/anchors/data.json", "methods", "anchor method rows"),
     ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
     ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
     ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
     ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
+    ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
+    ("Pipeline on-bottom stability", "data/f109_soil_friction/data.json", "records", "soil friction rows"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
+    ("Hybrid riser towers", "data/hybrid_riser_towers/data.json", "records", "riser tower records"),
     ("Soil", "data/pipe_soil_dynamic_stiffness/data.json", "records", "soil classes"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
@@ -287,11 +294,21 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        provenance = "source_ids per row resolved in sources.yml"
         for row in records:
-            unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+            if "source_ids" in row:
+                ids = set(row["source_ids"])
+            else:
+                # data/anchors (#7320): one source_id per row; null only on a not-established method.
+                provenance = "source_id per established row resolved in sources.yml"
+                if row.get("source_id") is None:
+                    if row.get("status") != "not established":
+                        raise ValueError(f"{relative}: {row['id']} has no source but is {row.get('status')!r}")
+                    continue
+                ids = {row["source_id"]}
+            unresolved = sorted(ids - set(sources["sources"]))
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
-        provenance = "source_ids per row resolved in sources.yml"
     elif selector == "examples":
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
@@ -360,6 +377,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             provenance = ", ".join(k for k in ("source_id", "locator", "source_keys") if any(k in r for r in selected)) or "none"
             if selector == "rigs" and data.get("sources"):
                 provenance = "file-level sources list"
+                if any("source_key" in row for row in selected):
+                    # Per-rig keys (#7293): each must name an entry of the file's own sources list.
+                    keys = {source.get("key") for source in array(data["sources"], "sources")}
+                    for row in selected:
+                        if row.get("source_key") not in keys:
+                            raise ValueError(f"{relative}: rig {row.get('rig')!r} source_key "
+                                             f"{row.get('source_key')!r} is not in the sources list")
+                    provenance = "source_key per rig resolved in the file's sources list"
     status = inventory.population(count).split(" ", 1)[0]
     if records and all(row.get("status") == "synthetic" for row in records):
         status = "seeded"
@@ -600,7 +625,12 @@ def render(register: dict) -> dict[str, bytes]:
              "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
              "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
-             "| 36 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |", "",
+             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
+             "| 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |",
+             "| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |",
+             "| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |",
+             "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |",
+             "| 41 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

@@ -93,24 +93,31 @@ def parallel(mass: float, centre: np.ndarray, inertia: np.ndarray, about: np.nda
     return inertia + mass * (np.dot(r, r) * np.eye(3) - np.outer(r, r))
 
 
-def components(raw: Path) -> list[dict]:
+def components(raw: Path, files: dict[str, str] | None = None) -> list[dict]:
     """Platform, tower, nacelle and rotor as rigid parts in platform axes (SWL origin).
 
     Tower, nacelle and rotor follow the method of extract_oc4_generator_data.py.
+    ``files`` maps ``elastodyn``, ``tower`` and ``blade`` to r-test paths; the
+    default is the OC3 case.
     """
-    ed = raw / Path(FILES["elastodyn"]).name
+    files = files or FILES
+
+    def src(key: str, where: str) -> str:
+        return f"{R}; {files[key]}; {where}; commit {COMMIT}"
+
+    ed = raw / Path(files["elastodyn"]).name
     top = value(ed, "TowerHt")
     base = value(ed, "TowerBsHt")
-    tw = table(raw / Path(FILES["tower"]).name, "HtFract", 2)
-    adjust_tower = value(raw / Path(FILES["tower"]).name, "AdjTwMa")
+    tw = table(raw / Path(files["tower"]).name, "HtFract", 2)
+    adjust_tower = value(raw / Path(files["tower"]).name, "AdjTwMa")
     z = base + tw[:, 0] * (top - base)
     density_tower = tw[:, 1] * adjust_tower
     tower_mass = float(_trapezoid(density_tower, z))
     tower_zc = float(_trapezoid(density_tower * z, z) / tower_mass)
     tower_iyy = float(_trapezoid(density_tower * (z - tower_zc) ** 2, z))
-    bl = table(raw / Path(FILES["blade"]).name, "BlFract", 3)
+    bl = table(raw / Path(files["blade"]).name, "BlFract", 3)
     tip, hub_r = value(ed, "TipRad"), value(ed, "HubRad")
-    adjust = value(raw / Path(FILES["blade"]).name, "AdjBlMs")
+    adjust = value(raw / Path(files["blade"]).name, "AdjBlMs")
     span = bl[:, 0] * (tip - hub_r)
     radius = hub_r + span
     density = bl[:, 2] * adjust
