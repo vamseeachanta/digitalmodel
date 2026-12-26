@@ -718,6 +718,30 @@
     "yaw_coupling_gap_pct": 0.0847,
     "yaw_coupling_note": "yaw is the uncoupled period from K66 and M66 + A66; M26 and M46 couple yaw with sway and roll, so the coupled mode differs; the sway-roll-yaw solve is in coupled_periods"
   },
+  "oc3_spec": {
+    "cd": 0.6,
+    "f45_nan_density": "ValueError: water_density_te_m3 must be a finite number > 0; got nan",
+    "f45_negative_cd": "ValueError: SimplCd must be a finite number >= 0; got -0.6",
+    "f45_zero_diameter": "ValueError: member property set 1 diameter must be a finite number > 0; got 0.0",
+    "f46_negative_damping": "ValueError: AddBLin[1,1] must be a finite number >= 0; got -100000.0",
+    "linear_damping": [
+      100.0,
+      100.0,
+      130.0,
+      0.0,
+      0.0,
+      13000.0
+    ],
+    "quadratic_damping": [
+      339.72599999999994,
+      339.72599999999994,
+      0.0,
+      149842138.85759997,
+      149842138.85759997,
+      0.0
+    ],
+    "water_density_te_m3": 1.025
+  },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
     "reliability_25": 172.60170673953087,
