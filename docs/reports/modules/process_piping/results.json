@@ -209,11 +209,11 @@
     }
   },
   "flexibility": {
-    "open_findings": {
-      "f15_subnormal_leg": "ZeroDivisionError: float division by zero",
-      "f16_huge_leg": "OverflowError: (34, 'Numerical result out of range')",
-      "f17_bool_leg": "accepted",
-      "f17_string_legs": "accepted"
+    "refusals": {
+      "f15_subnormal_leg": "ValueError: leg_length_m 1e-200 m: L^2 or L^3 is outside the normal float range, so the guided-cantilever stress and force are not established",
+      "f16_huge_leg": "ValueError: leg_length_m 1e+300 m: L^2 or L^3 is outside the normal float range, so the guided-cantilever stress and force are not established",
+      "f17_bool_leg": "ValueError: leg_lengths_m items must be real numbers in m, got True",
+      "f17_string_legs": "ValueError: leg_lengths_m must be a sequence of lengths in m, not a string"
     },
     "screen": {
       "allowable_stress_range_mpa": 205.0,

@@ -90,19 +90,20 @@ def test_fresh_run_matches_h18():
     check(pipe_flexibility_screen(**inputs))
 
 
-def test_open_findings_are_recorded_as_observed():
-    """F15 to F17 are open: the report records what the code does today."""
+def test_f15_to_f17_refusals_are_recorded():
+    """Revision S fixes F15 to F17: the report records each refusal."""
     flex = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["flexibility"]
-    findings = flex["open_findings"]
-    assert findings["f15_subnormal_leg"].startswith("ZeroDivisionError")
-    assert findings["f16_huge_leg"].startswith("OverflowError")
-    assert findings["f17_string_legs"] == "accepted"
-    assert findings["f17_bool_leg"] == "accepted"
+    refusals = flex["refusals"]
+    assert set(refusals) == {"f15_subnormal_leg", "f16_huge_leg", "f17_string_legs",
+                             "f17_bool_leg"}
+    for observed in refusals.values():
+        assert observed.startswith("ValueError: leg_length")
 
 
-def test_report_names_revision_r_and_h18():
+def test_report_names_revisions_r_and_s_and_h18():
     html = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "pipe_flexibility.py" in html
     assert "[H18]" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "R"
+    assert [c["revision"] for c in changes[-2:]] == ["R", "S"]
+    assert "F15 (fixed)" in html and "F17 (fixed)" in html and "(open)" not in html

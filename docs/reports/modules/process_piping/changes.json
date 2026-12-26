@@ -88,5 +88,10 @@
     "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run between anchors 30 m apart, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "R"
+  },
+  {
+    "change": "Fix F15 to F17: guided_cantilever_leg raised ZeroDivisionError for a subnormal leg and OverflowError for a 1e300 m leg, and screen_flexibility read the string '6' as one 6 m leg and [True] as a 1 m leg. A leg whose L^3 is not a finite normal float, a non-finite result, a string leg list and a non-number leg are now refused with ValueError. Binds branch commit c329c953; a rebind to the main commit that holds these bytes follows the merge. H18 is unchanged.",
+    "date": "2026-12-26",
+    "revision": "S"
   }
 ]
