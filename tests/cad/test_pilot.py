@@ -5,6 +5,7 @@
 import builtins
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -516,3 +517,52 @@ def test_non_path_entries_are_refused_before_output(tmp_path, bad):
     with pytest.raises(TypeError):
         run_dxf_pilot([drawing(tmp_path / "inputs"), bad], tmp_path / "exports")
     assert not (tmp_path / "exports").exists()
+
+
+@pytest.mark.parametrize("output", ["../up", "../sub/back", "abs_dotdot", "nest/../flat"])
+def test_output_with_dotdot_dwg_passes_through_api_and_cli(tmp_path, monkeypatch, output):
+    """#7609 follow-up: mkdtemp returns os.path.abspath, which drops ``..``.
+
+    Path.absolute() kept ``..``, so relative_to() raised after dwg_to_dxf passed.
+    """
+    from digitalmodel.cad.pilot import main
+
+    source, converter = fake_dwg(tmp_path / "inputs")
+    work = tmp_path / "work" / "sub"
+    work.mkdir(parents=True)
+    monkeypatch.chdir(work)
+    if output == "abs_dotdot":
+        output = str(tmp_path / "work" / "x" / ".." / "absdots")
+    report = run_dxf_pilot([source], output, dwg_converter=converter)
+    row = report["files"][0]
+    assert row["status"] == "pass", row
+    assert (report["succeeded"], report["success_percent"], report["accepted"]) == (
+        1, 100.0, True)
+    assert row["outputs"]["dxf"].startswith("0001/cad-converter-")
+    assert row["outputs"]["dxf"].endswith("/converted.dxf")
+    landed = Path(os.path.abspath(output))
+    assert (landed / row["outputs"]["dxf"]).is_file()
+    assert (landed / "report.json").is_file()
+    assert str(tmp_path) not in json.dumps(report)
+    command = " ".join(f"'{arg}'" for arg in converter.command)
+    cli_output = output + "_cli"
+    assert main(["--dwg-command", command, "--dwg-timeout", "10",
+                 "--output", cli_output, str(source)]) == 0
+    saved = json.loads((Path(os.path.abspath(cli_output)) / "report.json").read_text())
+    assert saved["files"][0]["status"] == "pass" and saved["accepted"] is True
+
+
+@pytest.mark.parametrize("output", [None, b"exports", np.nan, 1, True, np.int64(1)])
+def test_non_path_output_is_refused_before_any_folder(tmp_path, monkeypatch, output):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(TypeError):
+        run_dxf_pilot([drawing(tmp_path / "inputs")], output)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["inputs"]
+
+
+def test_numpy_str_output_with_dotdot_is_accepted(tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    report = run_dxf_pilot([drawing(tmp_path / "inputs")], np.str_("../npout"))
+    assert report["accepted"] is True and (tmp_path / "npout" / "report.json").is_file()
