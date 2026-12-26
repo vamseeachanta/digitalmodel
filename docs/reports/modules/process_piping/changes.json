@@ -108,5 +108,10 @@
     "change": "Re-exports the pipe flexibility screen from the package __init__: every name in pipe_flexibility.__all__ is now importable from digitalmodel.process_piping and is the same object. The package-level pipe_flexibility_screen is the pipe_flexibility function, not the one of the same name in flexibility_screen.py (#8064), which this report does not cover. The inverse pressure check now applies the forward factor limits. The screen rejects Boolean inputs before unit conversion and refuses unrepresentable results. Binds branch commit e9a498b3. No reported value changes.",
     "date": "2026-12-26",
     "revision": "V"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 4cb685af (the merge of #8280), which holds the bound bytes. Revision V named branch commit e9a498b3, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "W"
   }
 ]
