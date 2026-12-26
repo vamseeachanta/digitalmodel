@@ -9,6 +9,7 @@ range in MPa, scalar or array.
 import datetime
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue.sn_curves import (
@@ -51,6 +52,14 @@ BAD = [
     np.ma.masked_array([50.0, 60.0], mask=[False, True]),
     [50.0, None],
     [50.0, True],
+    # Text held in an object array: np.asarray(dtype=float) would parse it.
+    pd.Series(["100", "50"]),
+    pd.Series(["100"], dtype="string"),
+    pd.Series(["100"], dtype="category"),
+    np.array(["100"], dtype=object),
+    np.array([b"100"], dtype=object),
+    np.array("100", dtype=object),
+    np.array([50.0, "100"], dtype=object),
 ]
 
 

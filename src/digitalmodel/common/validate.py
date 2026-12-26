@@ -297,7 +297,10 @@ def finite_values(name: str, values: object) -> np.ndarray:
     refused, as are bytes and text dtypes. An object array is checked for
     ``np.timedelta64`` and ``np.datetime64`` cells as well, because
     ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes
-    ``numbers.Real``.
+    ``numbers.Real``. It is also checked for ``str``, ``bytes`` and
+    ``bytearray`` cells, which the float cast would parse as numbers; a
+    pandas text column (object, ``string`` or ``category`` dtype) arrives
+    as such an object array (#8038 second read).
     """
     try:
         if np.iscomplexobj(values):
@@ -316,11 +319,15 @@ def finite_values(name: str, values: object) -> np.ndarray:
             raise TypeError("boolean array")
         # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
         if array.dtype == object and any(
-            isinstance(item, (np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64))
+            isinstance(
+                item,
+                (np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64,
+                 str, bytes, bytearray),
+            )
             or np.iscomplexobj(item)
             for item in array.flat
         ):
-            raise TypeError("array, record, boolean, time or complex element")
+            raise TypeError("array, record, boolean, time, text or complex element")
         # A list or tuple that mixes booleans or time values with numbers casts
         # to a numeric dtype, so read its elements as objects to find them.
         # Anything with its own dtype (an ndarray, a Series) already shows a
