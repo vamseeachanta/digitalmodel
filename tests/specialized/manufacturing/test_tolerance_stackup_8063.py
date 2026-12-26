@@ -16,7 +16,7 @@ import math
 
 import pytest
 
-from digitalmodel.cad.tolerance_stackup import (
+from digitalmodel.specialized.manufacturing.tolerance_stackup import (
     SCREENING_NOTICE,
     process_capability,
     tolerance_stackup_1d,
