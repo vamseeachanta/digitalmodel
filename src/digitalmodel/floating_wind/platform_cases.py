@@ -36,6 +36,7 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -125,20 +126,62 @@ def load_platforms(directory: str | Path, *,
 
 
 def _headings(values: Iterable[float]) -> list[float]:
-    values = list(values)
-    if not values:
-        raise ValueError("headings_deg must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or not 0.0 <= value < 360.0):
-            raise ValueError("headings must be finite and in [0, 360) degrees")
-    if len(set(values)) != len(values):
+    """Return headings as floats: a non-empty 1-D sequence of unique reals in [0, 360).
+
+    ``validate.finite_values`` refuses booleans, NumPy booleans, masked
+    entries, NaN, None, time values, complex values and text, and accepts
+    NumPy integer and float types. ``-0.0`` is returned as ``0.0``.
+    """
+    numbers = finite_values("headings_deg", list(values))
+    if numbers.ndim != 1 or numbers.size == 0:
+        raise ValueError("headings_deg must be a non-empty 1-D sequence")
+    if ((numbers < 0.0) | (numbers >= 360.0)).any():
+        raise ValueError("headings_deg must be in [0, 360) degrees")
+    if len(set(numbers.tolist())) != numbers.size:
         raise ValueError("headings must be unique")
-    return [float(value) for value in values]
+    return [float(value) + 0.0 for value in numbers]  # + 0.0 turns -0.0 into 0.0
+
+
+ROTOR_STATES = frozenset({"operating", "parked"})
+_STATE_KEYS = ("name", "hs_m", "tp_s", "gamma", "wind_speed_m_s", "rotor", "source")
+
+
+def _sea_state_values(state: Any, label: str) -> dict[str, Any]:
+    """Return a checked copy of one sea state, numbers as Python floats.
+
+    Accepted domain: ``name`` and ``source`` non-empty text; ``hs_m``,
+    ``tp_s`` and ``wind_speed_m_s`` finite reals above 0; ``gamma`` a finite
+    real of at least 1 (JONSWAP; 1 is Pierson-Moskowitz); ``rotor`` exactly
+    "operating" or "parked". Numbers are checked with ``validate``, which
+    refuses booleans, NumPy booleans, masked values, NaN, None, time values,
+    complex values and text.
+    """
+    if not isinstance(state, dict):
+        raise TypeError(f"{label} must be a mapping, got {type(state).__name__}")
+    missing = [key for key in _STATE_KEYS if key not in state]
+    if missing:
+        raise ValueError(f"{label} is missing {', '.join(missing)}")
+    for key in ("name", "source"):
+        if not isinstance(state[key], str) or not state[key].strip():
+            raise ValueError(f"{label}.{key} must be non-empty text, got {state[key]!r}")
+    if not isinstance(state["rotor"], str) or state["rotor"] not in ROTOR_STATES:
+        raise ValueError(f"{label}.rotor must be one of {sorted(ROTOR_STATES)}, "
+                         f"got {state['rotor']!r}")
+    gamma = finite(f"{label}.gamma", state["gamma"])
+    if gamma < 1.0:
+        raise ValueError(f"{label}.gamma must be at least 1, got {state['gamma']!r}")
+    return {**state,
+            "hs_m": positive(f"{label}.hs_m", state["hs_m"]),
+            "tp_s": positive(f"{label}.tp_s", state["tp_s"]),
+            "gamma": gamma,
+            "wind_speed_m_s": positive(f"{label}.wind_speed_m_s", state["wind_speed_m_s"])}
 
 
 def _tag(value: float) -> str:
-    return f"{value:g}".replace(".", "p")
+    """Heading tag that keeps every digit: ``repr`` round-trips a float exactly."""
+    value = float(value) + 0.0
+    text = str(int(value)) if value.is_integer() else repr(value)
+    return text.replace(".", "p")
 
 
 def _basis(row: dict[str, Any]) -> tuple[dict, dict]:
@@ -156,10 +199,26 @@ def _basis(row: dict[str, Any]) -> tuple[dict, dict]:
 
 def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]],
                  headings_deg: Iterable[float]) -> list[dict[str, Any]]:
-    """Expand rows x sea states x collinear headings into neutral case specs."""
+    """Expand rows x sea states x collinear headings into neutral case specs.
+
+    Accepted domain: ``rows`` as returned by ``load_platforms``;
+    ``sea_states`` a non-empty list of states with unique ``name`` values,
+    each in the domain of ``_sea_state_values``; ``headings_deg`` as in
+    ``_headings``. Every ``case_id`` is unique, or ``ValueError`` is raised.
+
+    Raises:
+        TypeError, ValueError: an input is outside its domain, or two cases
+            share an ID.
+    """
     headings = _headings(headings_deg)
-    if not sea_states:
-        raise ValueError("sea_states must not be empty")
+    if not isinstance(sea_states, (list, tuple)) or not sea_states:
+        raise ValueError("sea_states must be a non-empty list")
+    sea_states = [_sea_state_values(state, f"sea_states[{index}]")
+                  for index, state in enumerate(sea_states)]
+    names = [state["name"] for state in sea_states]
+    if len(set(names)) != len(names):
+        raise ValueError("sea_states names must be unique: they form the case IDs")
+    seen_ids: set[str] = set()
     cases = []
     for row in rows:
         _, data = _basis(row)
@@ -181,8 +240,12 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                     folder = Path(row["basis_file"]).parent.name
                     thrust = (f"not established: no rotor performance table in "
                               f"{folder}/generator_data.yml")
+                case_id = f"{row['id']}_{state['name']}_h{_tag(heading)}"
+                if case_id in seen_ids:
+                    raise ValueError(f"two cases share the ID {case_id!r}")
+                seen_ids.add(case_id)
                 cases.append({
-                    "case_id": f"{row['id']}_{state['name']}_h{_tag(heading)}",
+                    "case_id": case_id,
                     "geometry": {"type": "floating_wind_platform",
                                  "platform_type": row["platform_type"],
                                  "turbine": row["turbine"],
@@ -212,7 +275,14 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
 
 
 def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
-    """Write a neutral case as a ``ProjectInputSpec`` dictionary (OrcaFlex units)."""
+    """Write a neutral case as a ``ProjectInputSpec`` dictionary (OrcaFlex units).
+
+    Accepted domain: a case from ``expand_cases``. Its sea state, wind and
+    rotor state are checked again as in ``expand_cases`` (a hand-edited case
+    with gamma None or rotor "idling" is refused), and its heading must be a
+    finite real in [0, 360). Only the sea state, wind, heading, rotor state,
+    ID and builder are read; depth and mooring come from the builder's basis.
+    """
     from digitalmodel.floating_wind.iea15_orcaflex_spec import _sea_state, build_spec, thrust_at
     from digitalmodel.floating_wind.oc4_orcaflex_spec import build_oc4_spec
 
@@ -221,13 +291,23 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"{case['sources']['row_id']}: no OrcaFlex builder for this platform yet")
     basis, data = _basis({"builder": builder, "basis_file": case["sources"]["basis_file"]})
     waves, wind = case["environment"]["waves"], case["environment"]["wind"]
+    state = _sea_state_values({
+        "name": case["case_id"], "hs_m": waves["hs_m"], "tp_s": waves["tp_s"],
+        "gamma": waves["gamma"], "wind_speed_m_s": wind["speed_m_s"],
+        "rotor": case["load_case"]["type"],
+        "source": case["environment"]["sea_state_source"]}, "case")
+    heading = in_range("case heading_deg", waves["heading_deg"], 0.0, 360.0,
+                       high_inclusive=False)
+    if in_range("case wind heading_deg", wind["heading_deg"], 0.0, 360.0,
+                high_inclusive=False) != heading:
+        raise ValueError("case wind and wave headings must be collinear")
     kwargs: dict[str, Any] = {"name": case["case_id"], "stages": [100, 3600]}
-    if case["load_case"]["type"] == "operating" and "rotor_performance" in data:
-        kwargs["thrust_kN"] = thrust_at(data, wind["speed_m_s"]) / 1000.0
-        kwargs["wind_speed"] = wind["speed_m_s"]
+    if state["rotor"] == "operating" and "rotor_performance" in data:
+        kwargs["thrust_kN"] = thrust_at(data, state["wind_speed_m_s"]) / 1000.0
+        kwargs["wind_speed"] = state["wind_speed_m_s"]
     build = build_spec if builder == "iea15" else build_oc4_spec
     spec = build(basis, data, **kwargs)
-    spec["environment"].update(_sea_state(waves["hs_m"], waves["tp_s"], waves["gamma"],
-                                          waves["heading_deg"]))
-    spec["environment"]["wind"] = {"speed": wind["speed_m_s"], "direction": wind["heading_deg"]}
+    spec["environment"].update(_sea_state(state["hs_m"], state["tp_s"], state["gamma"],
+                                          heading))
+    spec["environment"]["wind"] = {"speed": state["wind_speed_m_s"], "direction": heading}
     return spec
