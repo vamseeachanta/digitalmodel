@@ -320,6 +320,14 @@ functions:
     expected: 65.06172035169753
     source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
 
+  - path: digitalmodel.thermal.chilled_water_plant.chilled_water_plant_screen
+    tool: chilled_water_plant_screen
+    tool_file: mcp-server/tools/chilled-water-plant-screen.js
+    parameters: [it_load_kw, supply_c, return_c, chiller_capacity_kw, redundancy, pump_capacity_m3_s, velocity_limit_m_s, candidate_bores_m, main, fixed_head_m, pump_efficiency, non_it_load_kw, branch, delta_t_range_k, pump_redundancy]
+    output: pump_head_m
+    expected: 17.44754202313318
+    source: website parity, chilled_water_plant_screen "Synthetic 1 MW hall, 7 to 13 degC, 350 kW chillers N+1, fixed f = 0.02 on a 200 m main (the tool example; digitalmodel test BASE)" (aceengineer-website#652, digitalmodel 71aa4269); by hand, water at the 10 degC mean from the engine's property table (999.702 kg/m3, 4195.16 J/kg K), m = 1000 kW / (4.19516 x 6 K) = 39.7283 kg/s, Q = 0.0397402 m3/s, 0.2 m bore at 1.26497 m/s, friction 0.02 x 200 / 0.2 x v^2 / 2g = 1.63169 m, minor 10 x v^2 / 2g = 0.81585 m, head 15 + 2.44754 = 17.44754 m; the call also checks 3 of 4 chillers and the shaft power rho g Q H / 0.75 = 9063.46 W. Hand arithmetic, not a published hydronic worked example (not established, digitalmodel#8043)
+
   - path: digitalmodel.subsea.pipeline.cover_screen.buried_pipe_cover_screen
     tool: buried_pipe_cover_screen
     tool_file: mcp-server/tools/buried-pipe-cover-screen.js

@@ -1,0 +1,1 @@
+- Wind-assisted propulsion module report revision D: the Circ.896 Appendix 2 matrix CSV is re-read against the IMO-hosted circular (1872 cells, 0 differences, record bound by SHA-256), and `REFERENCES` records the operational-domain basis (para 2.4.4.2) and the open top bin centre (#7994).
