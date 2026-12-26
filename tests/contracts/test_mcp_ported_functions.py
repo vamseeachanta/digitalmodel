@@ -460,6 +460,19 @@ def _initial_penetration_curve(fn):
     return resistance
 
 
+def _line_pressure_drop(fn):
+    # Issue #7720 tool example: made-up 200 mm seawater line, 360 m3/h, 12 m rise.
+    result = fn(
+        flow_m3_h=360.0, inner_diameter_m=0.2, length_m=150.0, roughness_m=0.000045,
+        density_kg_m3=1025.0, kinematic_viscosity_m2_s=1.05e-6, minor_loss_k=4.5,
+        elevation_change_m=12.0, velocity_limit_m_s=3.5,
+    )
+    assert math.isclose(result["velocity_m_s"], 0.1 / (math.pi * 0.01), rel_tol=REL_TOL)
+    assert math.isclose(result["total_head_m"], result["head_loss_m"] + 12.0, rel_tol=REL_TOL)
+    assert result["velocity_check"]["status"] == "within"
+    return result
+
+
 def _plane_stress_state(fn):
     # Issue aceengineer-website#649 check case 2: 80, 20 and 40 MPa give sigma_1 = 50 + sqrt(30^2 + 40^2) = 100 MPa.
     return fn(80.0, 20.0, 40.0)
@@ -539,18 +552,6 @@ def _ufc_beam_coefficients(fn):
 
 def _ultimate_penetration_resistance_kn_per_m(fn):
     return fn(penetration_m=0.05, **_SEABED)
-
-def _line_pressure_drop(fn):
-    # Issue #7720 tool example: made-up 200 mm seawater line, 360 m3/h, 12 m rise.
-    result = fn(
-        flow_m3_h=360.0, inner_diameter_m=0.2, length_m=150.0, roughness_m=0.000045,
-        density_kg_m3=1025.0, kinematic_viscosity_m2_s=1.05e-6, minor_loss_k=4.5,
-        elevation_change_m=12.0, velocity_limit_m_s=3.5,
-    )
-    assert math.isclose(result["velocity_m_s"], 0.1 / (math.pi * 0.01), rel_tol=REL_TOL)
-    assert math.isclose(result["total_head_m"], result["head_loss_m"] + 12.0, rel_tol=REL_TOL)
-    assert result["velocity_check"]["status"] == "within"
-    return result
 
 
 CALLS = {
