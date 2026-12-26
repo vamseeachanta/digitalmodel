@@ -279,3 +279,11 @@ functions:
     output: base_of_riser_pressure_psi
     expected: 25.864775072922022
     source: website parity, fire_water_demand_screen "Ordinary Hazard Group 1 with a K 5.6 remote sprinkler and a 4 in feed path, 20 ft rise" (aceengineer-website#609); by hand, q = 0.15 x 130 = 19.5 gpm, p_end = (19.5/5.6)^2 = 12.1253 psi, Q = 0.15 x 1500 = 225 gpm, f = 4.52 x 225^1.85/(120^1.85 x 4.026^4.87) = 0.0163853 psi/ft over 250 + 60 ft = 5.0795 psi, elevation 0.433 x 20 = 8.66 psi, total 25.8648 psi
+
+  - path: digitalmodel.power.datacenter.critical_power_capacity.critical_power_capacity_screen
+    tool: critical_power_capacity_screen
+    tool_file: mcp-server/tools/critical-power-capacity-screen.js
+    parameters: [design_it_load_kw, topology, path_ratings_kw, derating_factors, maintenance_mode]
+    output: usable_kw
+    expected: 1900.0
+    source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)

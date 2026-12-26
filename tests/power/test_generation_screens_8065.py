@@ -268,3 +268,19 @@ def test_rocof_shed_survives_a_reserve_shortfall():
     # 10 MW * (1 - 0.1 / 0.6): the RoCoF needs the step cut to 1/6 of its size.
     assert out["load_shed_required_mw"] == pytest.approx(10.0 * (1.0 - 0.1 / 0.6))
     assert out["load_shed_required_mw"] > 9.0 - 9.0  # above the 1 MW reserve shortfall
+
+
+# --- N+k at zero margin with decimal ratings (review of aceengineer-website#611) ---
+
+
+def test_n_plus_k_passes_at_zero_margin_with_decimal_ratings():
+    # 10.1 + 20.2 + 60.7 - 60.7 = 30.299999999999997 in binary floating point;
+    # the two remaining units carry exactly the 30.3 MW load.
+    r = generation_capacity_reliability([10.1, 20.2, 60.7], [0.02, 0.02, 0.02], 30.3, 1)
+    assert r["n_plus_k"]["capacity_after_outage_mw"] == pytest.approx(30.3, abs=1e-12)
+    assert r["n_plus_k"]["passes"] is True
+
+
+def test_n_plus_k_still_fails_beyond_the_tolerance():
+    r = generation_capacity_reliability([10.1, 20.2, 60.7], [0.02, 0.02, 0.02], 30.300001, 1)
+    assert r["n_plus_k"]["passes"] is False
