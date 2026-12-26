@@ -20,8 +20,8 @@ from pathlib import Path
 from digitalmodel.power.protection import relay_coordination as relay
 
 
-SOURCE_REVISION = "2aa19e88306d9b4294e49a2b7849b07ae036b205"
-SOURCE_SHA256 = "062343ce8fda1d8d3da9aabc57a2b8d6768742cba2a99ad09f5b52f8675c4ed5"
+SOURCE_REVISION = "8c1e33b48861a603d2805bb2018e1ac5b7876370"
+SOURCE_SHA256 = "2910ed28ce8d451ca0c903bff79891d85d77c02903a1ba55626d0c34dc0509e7"
 
 
 def require(condition: object, message: str) -> None:
@@ -60,19 +60,26 @@ def run_probes():
     require(math.isclose(hand["margin_s"], expected_margin_s, rel_tol=0, abs_tol=1e-12), 'check failed: math.isclose(hand["margin_s"], expected_margin_s, rel_tol=0, abs_tol=1e-12)')
     require(hand["pass"] is True, 'check failed: hand["pass"] is True')
 
-    nan_pickup = replace(upstream, pickup_current_A=math.nan)
+    def refused(fn, *args, **kwargs):
+        try:
+            fn(*args, **kwargs)
+        except ValueError:
+            return True
+        return False
+
+    nan_pickup = refused(replace, upstream, pickup_current_A=math.nan)
     nan_minimum = relay.DifferentialRelay("nan-minimum", 20.0, math.nan, 100.0)
-    negative_time = relay.inverse_time_curve(
+    negative_time = refused(relay.inverse_time_curve,
         500.0, 100.0, -0.5, relay.CurveType.DEFINITE_TIME
     )
     negative_restraint = relay.DifferentialRelay("negative-restraint", 20.0, 10.0, -1.0)
-    negative_margin = relay.coordination_check(downstream, upstream, 500.0, -2.0)
+    negative_margin = refused(relay.coordination_check, downstream, upstream, 500.0, -2.0)
     observed = {
-        "nan_overcurrent_pickup_accepted": math.isnan(nan_pickup.pickup_current_A),
+        "nan_overcurrent_pickup_rejected": nan_pickup,
         "nan_differential_minimum_accepted": math.isnan(nan_minimum.minimum_operate_current_A),
-        "negative_direct_definite_time_returned": negative_time == -0.5,
+        "negative_direct_definite_time_rejected": negative_time,
         "negative_restraint_accepted": negative_restraint.restraint_current_A == -1.0,
-        "negative_requested_margin_passes": negative_margin["pass"] is True,
+        "negative_requested_margin_rejected": negative_margin,
     }
     require(all(observed.values()), 'check failed: all(observed.values())')
 
@@ -86,7 +93,7 @@ def run_probes():
     ignored_reads = [
         node.attr for function in calculations for node in ast.walk(function)
         if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load)
-        and node.attr in {"relay_type", "instantaneous_pickup_A"}
+        and node.attr == "relay_type"
     ]
     differential = next(
         node for node in tree.body
@@ -102,7 +109,8 @@ def run_probes():
         replace(upstream, instantaneous_pickup_A=200.0),
         replace(downstream, instantaneous_pickup_A=200.0), 500.0,
     )
-    require(changed == hand, 'check failed: changed == hand')
+    require(changed == {"upstream_time_s": 0.0, "downstream_time_s": 0.0,
+                        "margin_s": 0.0, "pass": False}, "both instantaneous elements must trip")
 
     very = overcurrent("very")
     moderately = overcurrent("moderately", relay.CurveType.MODERATELY_INVERSE)
@@ -128,12 +136,8 @@ def run_probes():
             require(result == relay.time_current_intersection(first, second, (101.0, 5000.0)), 'check failed: result == relay.time_current_intersection(first, second, (101.0, 5000.0))')
         elif name in {"empty_effective_interval", "no_sign_change", "zero_iterations"}:
             require(result is None, 'check failed: result is None')
-        elif name == "coincident_curves":
-            require(result is not None and result[0] == 2575.0, 'check failed: result is not None and result[0] == 2575.0')
         else:
-            require(relay.inverse_time_curve(150.0, 100.0, 1.0, first.curve_type) == second.time_dial_setting, 'check failed: relay.inverse_time_curve(150.0, 100.0, 1.0, first.curve_type) == second.time_dial_setting')
-            require(result is not None and result[0] > 4999.9, 'check failed: result is not None and result[0] > 4999.9')
-            require(abs(result[1] - endpoint_time_s) > 1e-6, 'check failed: abs(result[1] - endpoint_time_s) > 1e-6')
+            require(result == (150.0, endpoint_time_s), "expected the exact lower endpoint")
         second_settings = settings(second)
         if name == "exact_lower_endpoint_root":
             # Preserve the exact construction, rather than a rounded time dial.
@@ -174,12 +178,12 @@ def run_probes():
                               "curve_type": "DEFINITE_TIME"},
             "negative_restraint": settings(negative_restraint),
             "negative_margin": {"upstream": "base_downstream", "downstream": "base_upstream",
-                                "min_margin_s": -2.0, "result": negative_margin},
+                                "min_margin_s": -2.0, "rejected": negative_margin},
             "observations": observed,
         },
         "D2": {"audited_functions": [node.name for node in calculations],
                "ignored_setting_reads": ignored_reads, "differential_operating_methods": operating_methods,
-               "changed_instantaneous_pickup_A": 200.0, "coordination_unchanged": changed == hand},
+               "changed_instantaneous_pickup_A": 200.0, "coordination_result": changed},
         "D3": results,
     }
 

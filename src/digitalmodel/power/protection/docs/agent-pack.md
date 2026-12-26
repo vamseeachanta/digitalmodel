@@ -11,6 +11,22 @@
 | Quality role | Engineering calculations family quality manager |
 | Status | DRAFT; independent review pending |
 
+### Relay corrections after revision 1
+
+The tables below describe the historical code revision in the header. The
+[regenerated diagnostics](evidence/protection-relay-probes.json) supersede
+its D1–D3 observations for the calculation source at `8c1e33b48`.
+
+- D1 now verifies rejection of nonfinite pickup, negative time dial and
+  negative grading margin. The two differential input limitations remain.
+- D2 checks ideal instantaneous operation at or above the specified pickup.
+  With both elements active at 500 A the grading margin is 0 s and fails the
+  0.3 s requirement. Breaker opening time is outside this calculation.
+- D3 returns the exact 150 A lower endpoint for both the coincident and
+  endpoint cases. The timed curves are sampled over 256 log-current
+  intervals before bisection. Closely spaced crossings and tangencies
+  can escape the scan. The pickup clipping and iteration limit still apply.
+
 ## 1. Purpose and scope
 
 The package provides overcurrent settings, differential settings, an inverse-time operating-time calculation, a two-relay grading-margin check and a time-current intersection search. [src/digitalmodel/power/protection/relay_coordination.py:L76-L194] [src/digitalmodel/power/protection/relay_coordination.py:L200-L327]
@@ -118,13 +134,13 @@ Required gate allocation: AQG r0, *Analysis QA gates*, revision 0, section 10, P
 
 ### Retained diagnostic evidence
 
-The offline [probe script](../../../../../scripts/validation/protection_relay_probe.py) retains H1 and D1–D3 assertions. The [evidence record](evidence/protection-relay-probes.json) pins the source revision and SHA-256 digests of both the calculation file and the script. The script rejects calculation bytes that differ from the pin and compares its deterministic output byte for byte with the retained record. Displayed results use one decimal place; comparisons use unrounded values. These diagnostics reproduce the documented limitations and do not add independently validated examples.
+At revision 1 the offline [probe script](../../../../../scripts/validation/protection_relay_probe.py) retains H1 and D1–D3 assertions. The [evidence record](evidence/protection-relay-probes.json) pins the source revision and SHA-256 digests of both the calculation file and the script. The script rejects calculation bytes that differ from the pin and compares its deterministic output byte for byte with the retained record. Displayed results use one decimal place; comparisons use unrounded values. These diagnostics reproduce the documented limitations and do not add independently validated examples.
 
 ```sh
 PYTHONPATH=src python scripts/validation/protection_relay_probe.py --check src/digitalmodel/power/protection/docs/evidence/protection-relay-probes.json
 ```
 
-H1 retains the literal hand-calculated expectation **1.5 s**, independent of the subtraction inside `coordination_check`. D3 records every relay field, current range and search control. Its exact lower-endpoint case uses a very-inverse relay with 100.0 A pickup and time dial 1.0, and a definite-time relay with 100.0 A pickup whose time dial is exactly `inverse_time_curve(150.0, 100.0, 1.0, CurveType.VERY_INVERSE)`. Both use `OVERCURRENT_51` with no instantaneous setting. The range is 150.0–5000.0 A, tolerance is `1e-3` A and the iteration limit is 100. The probe explicitly identifies the returned current above 4999.9 A as endpoint loss, not successful root convergence.
+H1 retains the literal hand-calculated expectation **1.5 s**, independent of the subtraction inside `coordination_check`. D3 records every relay field, current range and search control. Its exact lower-endpoint case uses a very-inverse relay with 100.0 A pickup and time dial 1.0, and a definite-time relay with 100.0 A pickup whose time dial is exactly `inverse_time_curve(150.0, 100.0, 1.0, CurveType.VERY_INVERSE)`. Both use `OVERCURRENT_51` with no instantaneous setting. The range is 150.0–5000.0 A, tolerance is `1e-3` A and the iteration limit is 100. Revision 1 recorded a current above 4999.9 A. The updated probe requires 150 A.
 
 ## 6. Known failure modes and pitfalls
 
