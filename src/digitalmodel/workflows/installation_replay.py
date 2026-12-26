@@ -186,7 +186,8 @@ def compare_metrics(fresh, reference, settings):
             delta = abs(actual - expected)
             differences.append(dict(channel=key, metric=metric, actual=actual,
                                     reference=expected, absolute_difference=delta,
-                                    tolerance=allowed, passed=delta <= allowed))
+                                    tolerance=allowed,
+                                    passed=delta <= allowed or math.isclose(delta, allowed, rel_tol=1e-9)))
     return dict(passed=bool(differences) and all(row['passed'] for row in differences), settings=settings, metrics=differences)
 
 

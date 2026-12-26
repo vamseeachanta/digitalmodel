@@ -93,6 +93,10 @@ def check_bolt_up(joint: BoltUp) -> BoltUpResult:
         raise ValueError("facing must be rf_spiral_wound or rtj")
     if type(joint.bolt_count) is not int or joint.bolt_count < 4:
         raise ValueError("bolt_count must be an integer >=4")
+    try:
+        bolt_count = float(joint.bolt_count)
+    except OverflowError:  # #7112, F12: 10**400 raised OverflowError
+        raise ValueError("bolt_count is too large for a float") from None
     positive(
         **{
             name: value
@@ -116,7 +120,7 @@ def check_bolt_up(joint: BoltUp) -> BoltUpResult:
         raise ValueError(
             "gasket pressure diameter must be smaller than reaction diameter"
         )
-    load = joint.bolt_count * joint.bolt_area_m2 * joint.target_bolt_stress_pa
+    load = bolt_count * joint.bolt_area_m2 * joint.target_bolt_stress_pa
     retained = load * joint.retained_load_fraction
     end_force = joint.pressure_pa * math.pi * joint.gasket_inside_diameter_m**2 / 4
     seating = (
@@ -136,6 +140,20 @@ def check_bolt_up(joint: BoltUp) -> BoltUpResult:
     )
     seating_stress = load / joint.gasket_contact_area_m2
     operating_stress = (retained - end_force) / joint.gasket_contact_area_m2
+    torque = joint.nut_factor * load / bolt_count * joint.bolt_diameter_m
+    # #7112, F12: finite inputs whose loads or stresses overflow are refused,
+    # so no infinite stress is returned or judged against a limit.
+    for name, value in (
+        ("assembly load", load),
+        ("end force", end_force),
+        ("Wm2", seating),
+        ("Wm1", operating),
+        ("assembly gasket stress", seating_stress),
+        ("residual gasket stress", operating_stress),
+        ("torque per bolt", torque),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} overflowed a float; check the input magnitudes")
     checks = {
         "bolt_minimum": within_limit(joint.minimum_bolt_stress_pa, joint.target_bolt_stress_pa),
         "bolt_maximum": within_limit(joint.target_bolt_stress_pa, joint.maximum_bolt_stress_pa),
@@ -148,7 +166,7 @@ def check_bolt_up(joint: BoltUp) -> BoltUpResult:
     }
     return BoltUpResult(
         load,
-        joint.nut_factor * load / joint.bolt_count * joint.bolt_diameter_m,
+        torque,
         seating_stress,
         operating_stress,
         seating,

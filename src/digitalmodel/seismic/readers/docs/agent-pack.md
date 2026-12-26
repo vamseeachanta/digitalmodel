@@ -133,7 +133,7 @@ rg -n 'int\(|float\(|units|G0_M_S2|allclose|metadata|cache|write' src/digitalmod
 | S11 | Gravity constant and g/centimetre scale factors have no physical-source citation in this path | C02 covers regression conversion only; no detection check exists for citation provenance | issue pending (3); [src/digitalmodel/seismic/readers/ascii.py:L13-L13] [src/digitalmodel/seismic/readers/ascii.py:L199-L205] |
 | S12 | Unit aliases normalize slash and hyphen spelling; unsupported units raise rather than infer | C02 covers `g` and `cm_s2`; no detection check exists for every alias or unsupported-unit token | issue pending (2); [src/digitalmodel/seismic/readers/ascii.py:L183-L196] |
 | S13 | Private `_to_si` returns unchanged values for any token other than g or centimetres; the public reader validates tokens first | No detection check exists for direct helper misuse | issue pending (2); [src/digitalmodel/seismic/readers/ascii.py:L115-L120] [src/digitalmodel/seismic/readers/ascii.py:L199-L205] |
-| S14 | Direct record construction snapshots arrays without checking matching lengths, dimensions, finite numeric values or time uniformity; supplied digest need not authenticate samples | C05 checks valid snapshots; no detection check exists for invalid direct-constructor values | issue pending (1); [src/digitalmodel/seismic/readers/ascii.py:L20-L38] [docs/domains/provenance-array-audit.md:L91-L94] |
+| S14 | Direct record construction snapshots arrays without checking matching lengths, dimensions, finite numeric values or time uniformity; supplied digest need not authenticate samples | C05 checks valid snapshots; no detection check exists for invalid direct-constructor values | issue pending (1); [src/digitalmodel/seismic/readers/ascii.py:L20-L38] [docs/domains/provenance-array-audit.md:L92-L95] |
 | S15 | `npts`, `dt_s` and PGA cast array results to `int`/`float`; first interval and maximum absolute acceleration assume a valid record; g properties assume the implementation constant | C05 checks exact finite SI results; no detection check exists for inconsistent manually constructed records | issue pending (1); [src/digitalmodel/seismic/readers/ascii.py:L81-L101] |
 
 No `except`, error-path `return None`, cache write, epoch default or percentage fallback appears in the complete reader implementation; empty metadata for unmatched comments is S06, and positive-time zero comparison is S10. [src/digitalmodel/seismic/readers/ascii.py:L1-L205]
@@ -144,7 +144,7 @@ The issue search identified #1182 as a capability/format-expansion lead and #333
 
 | Date | Entry | Lesson | Evidence | Pack change | Shared-log reference |
 | --- | --- | --- | --- | --- | --- |
-| 2026-11-04 | Initial reader pack | Immutable snapshots protect retained values, but direct constructor provenance is not authentication | [docs/domains/provenance-array-audit.md:L91-L94] [tests/seismic/test_record_integrity.py:L30-L47] | Separate C05 snapshot evidence from S14 input validity | Not recorded; coverage follow-up #3338 |
+| 2026-11-04 | Initial reader pack | Immutable snapshots protect retained values, but direct constructor provenance is not authentication | [docs/domains/provenance-array-audit.md:L92-L95] [tests/seismic/test_record_integrity.py:L30-L47] | Separate C05 snapshot evidence from S14 input validity | Not recorded; coverage follow-up #3338 |
 
 ## 8. Ownership
 
@@ -189,7 +189,7 @@ rg -n 'read_ascii_accelerogram|ASCII accelerogram|class AccelerogramRecord' . --
 | Material | Scope and evidence |
 | --- | --- |
 | Package source, all files and subfolders | `__init__.py` and `ascii.py`; complete exports and implementation; [src/digitalmodel/seismic/readers/__init__.py:L1-L5] [src/digitalmodel/seismic/readers/ascii.py:L1-L205] |
-| Module docs discovery | `docs/maps/digitalmodel-operator-map.md` and `docs/domains/provenance-array-audit.md`; [docs/maps/digitalmodel-operator-map.md:L65-L65] [docs/domains/provenance-array-audit.md:L51-L51] [docs/domains/provenance-array-audit.md:L61-L94] |
+| Module docs discovery | `docs/maps/digitalmodel-operator-map.md` and `docs/domains/provenance-array-audit.md`; [docs/maps/digitalmodel-operator-map.md:L65-L65] [docs/domains/provenance-array-audit.md:L52-L52] [docs/domains/provenance-array-audit.md:L62-L95] |
 | Broad docs search false positive | `docs/domains/storage-tanks/api650-annex-e.md` describes a separate tank calculation, outside this reader package | [docs/domains/storage-tanks/api650-annex-e.md:L1-L12] |
 | Routing | Existing seismic domain entry; registry addition in this change belongs under its `submodules.readers` mapping | [docs/registry/module-routing.yaml:L423-L428] |
 | Reader tests | All 4 reader cases and 50 parametrized integrity cases | [tests/seismic/test_readers.py:L13-L51] [tests/seismic/test_record_integrity.py:L40-L246] |

@@ -99,6 +99,36 @@ class TestPersistence:
         result = analyse_persistence(hs, hs_limit=2.0, time_step_hours=3.0)
         assert result.total_hours_below == pytest.approx(9.0)  # 3 points * 3 hours
 
+    @pytest.mark.parametrize("step", [0.0, -3.0, float("nan"), float("inf")])
+    def test_refuses_non_positive_or_non_finite_step(self, step):
+        """#6210: a 0 h step gave 1 window of 0 h, -3 h a max of -6 h."""
+        with pytest.raises(ValueError, match="time_step_hours"):
+            analyse_persistence(np.array([1.0, 1.0, 2.0]), hs_limit=1.5, time_step_hours=step)
+
+    @pytest.mark.parametrize("limit", [float("nan"), float("inf"), float("-inf")])
+    def test_refuses_non_finite_limit(self, limit):
+        """#6210: a NaN limit reported 0 windows and no error."""
+        with pytest.raises(ValueError, match="hs_limit"):
+            analyse_persistence(np.array([1.0, 1.0, 2.0]), hs_limit=limit, time_step_hours=3.0)
+
+    def test_nan_hs_value_stays_a_gap(self):
+        """A NaN Hs value still splits windows; it is not an input error."""
+        hs = np.array([1.0, np.nan, 1.0, 1.0])
+        result = analyse_persistence(hs, hs_limit=1.5, time_step_hours=3.0)
+        assert result.num_windows == 2
+        assert result.max_window_hours == pytest.approx(6.0)
+
+    def test_three_windows_hand_case(self):
+        """Benchmark control: Hs [1,2,1,1,1,3,1,1] m, limit 1.5 m, 6 h steps.
+
+        Windows of 1, 3 and 2 steps: 6, 18 and 12 h; max 18 h, mean 12 h.
+        """
+        hs = np.array([1.0, 2.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0])
+        result = analyse_persistence(hs, hs_limit=1.5, time_step_hours=6.0)
+        assert result.num_windows == 3
+        assert result.max_window_hours == pytest.approx(18.0)
+        assert result.mean_window_hours == pytest.approx(12.0)
+
 
 class TestSeasonalOperability:
     """Tests for seasonal operability."""
@@ -153,6 +183,17 @@ class TestWoW:
         assert result["total_operation_hours"] == pytest.approx(
             wow.operation_duration_hours + result["design_wow_hours"]
         )
+
+    @pytest.mark.parametrize("pct", [1e-310, 5e-324])
+    def test_wow_subnormal_operability_refused(self, pct):
+        """#8420: 1e-310 % overflowed to inf; 5e-324 % raised ZeroDivisionError."""
+        with pytest.raises(ValueError, match="operability_pct"):
+            WoWEstimate(operability_pct=pct).estimate_wow_hours()
+
+    def test_wow_small_operability_stays_finite(self):
+        """(1 / 1e-5 - 1) * 72 h = 7,199,928 h at 0.001 % operability."""
+        wow = WoWEstimate(operation_duration_hours=72.0, operability_pct=1e-3, contingency_factor=1.0)
+        assert wow.estimate_wow_hours()["base_wow_hours"] == pytest.approx(7_199_928.0)
 
     def test_replay_clustered_storm(self):
         """metocean-stats WeatherWindow 1.3, waiting_time to next feasible start."""

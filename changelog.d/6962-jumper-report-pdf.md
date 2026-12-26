@@ -1,0 +1,1 @@
+- Add optional PDF output to the jumper installation report: `write_installation_report_pdf` writes the HTML first, then a PDF with WeasyPrint (new `pdf` extra), or returns a warning naming the missing backend. Default HTML output is unchanged; Plotly charts appear only in the HTML (#6962).

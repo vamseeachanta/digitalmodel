@@ -1,0 +1,1 @@
+- Tug: `current_transverse_factor` gives ROM 3.1-99 Table 4.2 C_CT from water depth and draft, read from the p. 134 graph for depth/draft 1.2 to 7.0, with the reading uncertainty (#7718).

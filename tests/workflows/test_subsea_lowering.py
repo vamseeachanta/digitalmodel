@@ -5,6 +5,7 @@ import hashlib
 import json
 import sys
 
+import numpy as np
 import pytest
 
 from digitalmodel.workflows.subsea_lowering import (
@@ -638,3 +639,73 @@ def test_linked_period_input_cannot_override_peak_period(basis, tmp_path, linked
     basis["model_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
     with pytest.raises(ValueError, match="linked"):
         prepare_models(basis, source, tmp_path / "models")
+
+
+def _summary_text(html):
+    import re
+
+    summary = html.split('id="summary"', 1)[1].split("</section>", 1)[0]
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", summary))
+
+
+@pytest.mark.parametrize(
+    "hs_values, expected",
+    [
+        # 80, 120, 70 kN at Hs 1, 2, 3 m: 1 m passes, 2 m fails, so the limit is 1 m.
+        ([1, 2, 3], "Screening status: PASS . Screened grid Hs limit: 1 m."),
+        # 120 kN at the lowest sampled Hs (2 m) fails: no level passes.
+        ([2, 3], "Screening status: FAIL . Screened grid Hs limit: none; "
+                 "the lowest sampled Hs level fails."),
+    ],
+)
+def test_report_summary_states_the_screening_verdict(basis, hs_values, expected):
+    """The summary shows the sweep verdict (#5438): a failed sweep does not read
+    like an incomplete one."""
+    basis["hs"] = [
+        {"value": v, "unit": "m", "source": "Independent arithmetic exercise"}
+        for v in hs_values
+    ]
+    result = assess_sweep(basis, records(basis))
+    assert _summary_text(build_report(basis, result, date="2026-12-26")).count(expected) == 1
+
+
+def test_report_summary_incomplete_sweep_reads_not_evaluated(basis):
+    result = assess_sweep(basis, records(basis)[:-1])
+    assert result["screening_status"] == "NOT_EVALUATED"
+    text = _summary_text(build_report(basis, result, date="2026-12-26"))
+    assert "Screening status: NOT_EVALUATED . Screened grid Hs limit: not evaluated;" in text
+
+
+@pytest.mark.parametrize(
+    "status, limit",
+    [
+        ("PASS", None),  # a pass without a limit
+        ("FAIL", 1.0),  # a limit beside a failed sweep
+        ("NOT_EVALUATED", 1.0),
+        ("PASSED", 1.0),  # unknown verdict word
+        (None, None),
+        (True, 1.0),
+        ("PASS", float("nan")),
+        ("PASS", float("inf")),
+        ("PASS", 0.0),
+        ("PASS", -1.0),
+        ("PASS", True),
+        ("PASS", np.bool_(True)),
+        ("PASS", 1 + 0j),
+        ("PASS", "1"),
+        ("PASS", np.ma.masked),
+    ],
+)
+def test_report_refuses_inconsistent_or_invalid_verdict(basis, status, limit):
+    result = assess_sweep(basis, records(basis))
+    result.update(screening_status=status, screened_hs_limit_m=limit)
+    with pytest.raises((TypeError, ValueError)):
+        build_report(basis, result, date="2026-12-26")
+
+
+@pytest.mark.parametrize("limit", [np.int32(1), np.float32(1.0), np.float64(1.0), 1.0])
+def test_report_accepts_numpy_limit(basis, limit):
+    result = assess_sweep(basis, records(basis))
+    result["screened_hs_limit_m"] = limit
+    text = _summary_text(build_report(basis, result, date="2026-12-26"))
+    assert "Screened grid Hs limit: 1 m." in text

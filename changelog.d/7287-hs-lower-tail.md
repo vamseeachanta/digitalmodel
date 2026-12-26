@@ -1,0 +1,1 @@
+- Hs-Tp fit lower tail: an optional log-normal Hs tail joined to the Weibull at a stated probability brings the 1 % quantile of the NDBC 44008 and 42002 fits within 10 % of the record (slice of #7287).

@@ -61,6 +61,8 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
+from digitalmodel.common import validate as _v
+
 __all__ = [
     "PlateLayer",
     "effective_cheek_thickness",
@@ -76,6 +78,7 @@ __all__ = [
     "Rectangle",
     "BuiltUpSection",
     "built_up_section",
+    "PadeyeBaseMoments",
     "padeye_base_moments",
     "combined_stress",
     "api17d_padeye_design_load",
@@ -245,17 +248,47 @@ def built_up_section(rects: Sequence[Rectangle]) -> BuiltUpSection:
     return BuiltUpSection(area, ybar, own + transfer, iyy, own, transfer)
 
 
+class PadeyeBaseMoments(tuple):
+    """``(M_out, M_in)``, with the levers used in ``out_of_plane_lever`` and ``in_plane_lever``."""
+
+    def __new__(cls, m_out: float, m_in: float, out_of_plane_lever: float, in_plane_lever: float):
+        moments = super().__new__(cls, (m_out, m_in))
+        moments.out_of_plane_lever = out_of_plane_lever
+        moments.in_plane_lever = in_plane_lever
+        return moments
+
+    def __getnewargs__(self):
+        return (*self, self.out_of_plane_lever, self.in_plane_lever)
+
+
 def padeye_base_moments(in_plane: float, vertical: float, out_of_plane: float,
-                        hole_height: float, vertical_offset: float) -> tuple[float, float]:
+                        hole_height: float, vertical_offset: float, *,
+                        out_of_plane_lever: float | None = None) -> PadeyeBaseMoments:
     """Moments at the padeye base from the pin forces.
 
-    ``in_plane`` acts horizontally in the plate plane at the hole height,
-    ``vertical`` acts along the plate at a lever ``vertical_offset`` from the
-    base section's neutral axis, ``out_of_plane`` acts normal to the plate at
-    the hole height. Returns ``(M_out, M_in)``:
-    ``M_out = F_out * h`` and ``M_in = -F_in * h + F_v * e``.
+    ``in_plane`` acts horizontally in the plate plane at the hole height
+    ``h``; ``vertical`` acts along the plate at a lever ``vertical_offset``
+    from the base section's neutral axis; ``out_of_plane`` acts normal to the
+    plate at ``out_of_plane_lever`` above the base section: the height of its
+    load point (shackle contact, or the hole centre plus any depth from the
+    plate root down to the checked section). The default is ``h``, the
+    centre of the pin hole, where the 5 % side force of API RP 2A-WSD
+    5.4.2.1 is taken to act (assumed: the clause text was not read). Returns
+    ``(M_out, M_in)`` with the levers used as attributes:
+    ``M_out = F_out * h_out`` and ``M_in = -F_in * h + F_v * e``.
+
+    Forces and ``vertical_offset`` must be real and finite (any sign); the
+    two levers real, finite and positive. Booleans, None (other than the
+    lever default), text, complex, masked values, NaN, inf, timedelta and
+    datetime are refused for every input.
     """
-    return out_of_plane * hole_height, -in_plane * hole_height + vertical * vertical_offset
+    f_in, f_v = _v.finite("in_plane", in_plane), _v.finite("vertical", vertical)
+    f_out = _v.finite("out_of_plane", out_of_plane)
+    h = _v.positive("hole_height", hole_height)
+    e = _v.finite("vertical_offset", vertical_offset)
+    h_out = h if out_of_plane_lever is None else _v.positive("out_of_plane_lever",
+                                                             out_of_plane_lever)
+    return PadeyeBaseMoments(f_out * h_out, -f_in * h + f_v * e, h_out, h)
 
 
 def combined_stress(fx: float, fy: float, fs: float) -> float:
@@ -294,14 +327,14 @@ def api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg:
 
     One lift point: ``Fp = 5 * W * LAF * g``. Two to four lift points:
     ``Fp = 3 * W * LAF * g / ((n - 1) cos(alpha))``, with ``alpha`` the sling
-    angle from vertical, the most-loaded-point convention that one point may
-    go slack (the DNV 2.7-1 sec. 4.2.3 form). ``alpha`` must lie in 0 to 45
-    degrees. More than four points is outside the rule. The 5 and 3 factors
-    combined with a separate LAF are workbook values, not checked against an
-    edition.
+    angle from vertical (one point may go slack; the DNV 2.7-1 form); ``alpha``
+    in 0 to 45 degrees, at most four points. 3Rg and 5Rg are the whole design
+    force, so ``laf`` must be finite and at least 1: 1 gives the rule, above 1
+    is a workbook margin not checked against an edition.
     """
     _pos(mass_kg, "mass_kg")
-    _pos(laf, "laf")
+    if not (math.isfinite(laf) and laf >= 1.0):
+        raise ValueError("laf must be finite and at least 1")
     a = _sling_angle(sling_angle_deg)
     if lift_points == 1:
         return single_point_factor * mass_kg * laf * g

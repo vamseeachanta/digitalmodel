@@ -1,0 +1,1 @@
+- Add `geotechnical.slope_profile` to the geotechnical module report as revision Y, and make `validate_profile` refuse an integer too large for a float and layers or circles that are not mappings in a sequence with `ValueError`, read NumPy integers as numbers and return the model bottom and water unit weight as checked floats (F49 to F51, part of #7103).
