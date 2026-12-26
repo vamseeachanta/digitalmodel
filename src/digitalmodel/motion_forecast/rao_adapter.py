@@ -21,7 +21,7 @@ from typing import Callable, Dict, Optional
 import numpy as np
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, finite_values
+from digitalmodel.common.validate import finite, finite_values, non_negative_values
 
 from .conventions import RAOSource, normalize_phase_deg
 from .models import DOF_NAMES
@@ -72,7 +72,7 @@ class GridRAO:
         ``np.interp``/``searchsorted`` assumptions always hold.
         """
         rao = displacement_rao
-        freqs = finite_values("RAO frequencies", rao.frequencies)
+        freqs = non_negative_values("RAO frequencies", rao.frequencies)
         headings = finite_values("RAO headings", rao.headings)
         for name, axis in (("frequencies", freqs), ("headings", headings)):
             if axis.ndim != 1 or not axis.size:

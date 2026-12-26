@@ -114,9 +114,12 @@ def test_each_grid_end_has_its_own_relative_tolerance():
         g.H("heave", W10, -1e-10)
 
 
-@pytest.mark.parametrize("axis", [[], [0, float("inf")]])
-def test_unbounded_grid_cannot_supply_an_edge_value(axis):
+@pytest.mark.parametrize("axis", [[], [0, float("inf")], [-1]])
+def test_invalid_frequency_grid_is_refused(axis):
     from types import SimpleNamespace
 
+    values = np.ones((len(axis), 1))
+    grid = SimpleNamespace(frequencies=axis, headings=[0],
+                           get_dof_data=lambda _: SimpleNamespace(amplitude=values, phase=values))
     with pytest.raises(ValueError, match="frequenc"):
-        GridRAO(SimpleNamespace(frequencies=axis, headings=[0]), RAOSource.CANONICAL)
+        GridRAO(grid, RAOSource.CANONICAL)
