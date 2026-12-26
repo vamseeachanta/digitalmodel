@@ -36,6 +36,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
+    ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -48,6 +49,11 @@ INPUTS = (
     ("Soil", "data/scr_touchdown_soil/data.json", "records", "touchdown soil records"),
     ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
     ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
+    ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
+    ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
+    ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
+    ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
+    ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -84,6 +90,7 @@ INPUTS = (
 # Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
 LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules",
                    "associated_return_period_rules", "alignment_rules", "dominant_effect_candidate_rules")
+GEOTECH_DATABASE = "data/geotechnical/geotech_database.yaml"
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -208,18 +215,27 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if cited:
             provenance = f"{key} on {cited} of {count} entries"
     elif selector == "records":
-        records = array(read_json(root, relative)["records"], selector)
+        data = read_json(root, relative)
+        if not isinstance(data, dict) or "records" not in data:
+            raise ValueError(f"{relative}: has no records array")
+        records = array(data["records"], selector)
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             citations = sources["citations"]
+            if not isinstance(citations, (dict, list)):
+                raise ValueError(f"{relative}: sources.yml citations must be a mapping or a list")
             keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            # Accepted domain: every row is a mapping whose citation_id is a str key of sources.yml (exact match).
+            # A null, missing, NaN, boolean, numeric, list or other non-str citation_id, or a non-mapping row, is refused.
             for index, row in enumerate(records):
-                if isinstance(row, dict) and row.get("citation_id") is not None and row["citation_id"] not in keys:
-                    raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
-                                     f"{row['citation_id']!r} is not in sources.yml")
+                name = row.get("id", f"record {index}") if isinstance(row, dict) else f"record {index}"
+                if not isinstance(row, dict) or not isinstance(row.get("citation_id"), str):
+                    raise ValueError(f"{relative}: {name} has no citation_id")
+                if row["citation_id"] not in keys:
+                    raise ValueError(f"{relative}: {name} citation_id {row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
         elif "citation_ids" in fields and "citations" in sources:
             citations = sources["citations"]
@@ -281,6 +297,28 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
         provenance = "source_id per cited value resolved in sources.yml"
+    elif selector in ("seabeds", "profiles"):
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        located = {pid for source in sources["sources"].values() for pid in source["locators"]}
+        for row in records:
+            unresolved = sorted(set(row["parameters"].values()) - located)
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} parameter ids {unresolved} have no locator in sources.yml")
+        provenance = "parameter ids per row resolved to locators in sources.yml"
+    elif selector == "soils":
+        # Each profile parameter names a row of the geotechnical database, which carries the source.
+        soils = array(read_json(root, relative)[selector], selector)
+        count = len(soils)
+        database = _parse_yaml(input_file(root, GEOTECH_DATABASE).read_text(encoding="utf-8"))
+        row_ids = {row["row_id"] for row in array(database["parameters"], "parameters")}
+        for soil in soils:
+            missing = sorted(set(soil["parameters"].values()) - row_ids)
+            if missing:
+                raise ValueError(f"{relative}: {soil['id']} names rows absent from {GEOTECH_DATABASE}: {missing}")
+        if count and all(soil["parameters"] for soil in soils):
+            provenance = f"row_id per parameter resolved in {GEOTECH_DATABASE}"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -543,7 +581,12 @@ def render(register: dict) -> dict[str, bytes]:
              "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |",
              "| 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |",
              "| 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |",
-             "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |", "",
+             "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |",
+             "| 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
+             "| 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |",
+             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |",
+             "| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |",
+             "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
