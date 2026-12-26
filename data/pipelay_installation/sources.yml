@@ -2,7 +2,8 @@
 # Values are numbers read from the public Orcina E-series example models as held in
 # this repository (docs/domains/orcaflex/examples/modular/E01, E02, E03, E04). The models
 # use the OrcaFlex SI unit system (m, te, kN); this catalogue converts te/m^3 and
-# kN/m^2 by 1000 to kg/m^3 and Pa, and kN by 1000 to N.
+# kN/m^2 by 1000 to kg/m^3 and Pa, and kN by 1000 to N. The vessel records convert the
+# Draught1 mass (te) and inertia (te.m^2) by 1000 to kg and kg.m^2.
 # tests/data_systems/test_pipelay_installation_7300.py re-reads each model file and
 # checks every value; test_pipelay_support_types_7300.py re-reads SupportTypes;
 # test_pipelay_vessel_block_7300.py re-reads the vessel type draught and placement.
