@@ -69,6 +69,33 @@ def assert_hand_values(data):
     assert data["f2_message"] == "depth_m must be positive"
 
 
+def test_f3_pitch_ratio_overflow_returns_exactly_90_degrees():
+    """Characterize the open finding before the report rounds any numbers."""
+    from digitalmodel.subsea.survey_qa import estimate_pitch
+
+    shift, depth = 1e308, 1e-308
+    assert math.isfinite(shift) and math.isfinite(depth) and depth > 0
+    assert shift / depth == math.inf
+    pitch = estimate_pitch(shift, depth_m=depth)
+    assert pitch == 90.0
+
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["f3"] == {"along_track_shift_m": shift, "depth_m": depth, "pitch_deg": pitch}
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    findings = page.split('<h2 id="s8">', 1)[1].split('<h2 id="s9">', 1)[0]
+    assert "F3 (open)" in findings and "90.0°" in findings
+
+
+def test_refusals_are_individual_list_items():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    checks = page.split('<h2 id="s6">', 1)[1].split('<h2 id="s7">', 1)[0]
+    refused = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["refused"]
+    assert "<ul>" in checks and "</ul>" in checks
+    assert checks.count("<li>") == len(refused)
+    for label in refused:
+        assert f"<li>{label}</li>" in checks
+
+
 def test_public_functions_match_hand_values(tmp_path):
     assert_hand_values(builder().calculate(tmp_path / "calc"))
 

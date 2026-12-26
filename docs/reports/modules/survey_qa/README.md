@@ -3,7 +3,7 @@
 [index.html](index.html) inventories the public functions of `src/digitalmodel/subsea/survey_qa`,
 checks the reciprocal-line roll fit and correction and the pitch, yaw and latency
 inverses of `patch_test` against hand calculations on one synthetic example, and
-records open findings F1 and F2. Real-survey calibration and IHO S-44 acceptance are `NOT_EVALUATED`.
+records open findings F1 to F3. Real-survey calibration and IHO S-44 acceptance are `NOT_EVALUATED`.
 
 ## Rebuild
 

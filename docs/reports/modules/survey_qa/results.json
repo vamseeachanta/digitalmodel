@@ -29,6 +29,11 @@
     ]
   },
   "f2_message": "depth_m must be positive",
+  "f3": {
+    "along_track_shift_m": 1e+308,
+    "depth_m": 1e-308,
+    "pitch_deg": 90.0
+  },
   "inputs": {
     "latency": {
       "along_track_shift_m": 0.32,
