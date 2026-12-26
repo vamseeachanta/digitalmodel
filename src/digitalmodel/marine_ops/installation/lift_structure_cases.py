@@ -42,7 +42,9 @@ Hand checks (closed form, no solver):
   parts excluded.
 - ``airy_surface_elevation`` and ``assembly_wave_kinematics``: a linear
   regular wave's surface at one instant, and its particle velocity and
-  acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1).
+  acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1);
+  ``assembly_wave_drag`` the lumped-buoy drag of each part from that velocity
+  plus a uniform current.
 - ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
   assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
   parent axes.
@@ -859,6 +861,84 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
         moment[2] += r[0] * f[1] - r[1] * f[0] + m[2]
     return {"force_n": force, "moment_nm": moment, "part_moment_nm": part_moment,
             "about_m": about}
+
+
+def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
+                       current_m_s: Iterable[float] = (0.0, 0.0, 0.0),
+                       structure_velocity_m_s: Iterable[float] = (0.0, 0.0, 0.0),
+                       about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+    """Drag of the lumped parts from the wave velocity at each part, N and N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
+    hydro (checked: each part's point and surface elevation). In the parent
+    axes, ``current_m_s`` is a uniform current added to the wave particle
+    velocity, ``structure_velocity_m_s`` the translation velocity of the
+    assembly (no turning; see :func:`assembly_rotating_drag`) and
+    ``about_m`` the moment point. Per wet part p (Orcina, "6D buoy theory:
+    Lumped buoy added mass, damping and drag", section "Drag", retrieved
+    25 Dec 2026):
+
+        u_p = v_wave(p) + v_current - V
+        F_p = 1/2 rho |u_p| T_p u_p
+
+    with ``T_p`` the proportion-wet-scaled ``cd_area_tensor_m2`` and F_p
+    applied at the part's ``load_point_m``; the moment is
+    sum (r_p - about) x F_p. Dry parts carry no load and are named in
+    ``dry_parts``. With a vanishing wave this equals
+    :func:`assembly_drag_force_n` and :func:`assembly_drag_moment_nm` for the
+    current alone.
+    """
+    current = _three_finite(current_m_s, "current_m_s")
+    structure = _three_finite(structure_velocity_m_s, "structure_velocity_m_s")
+    about = _three_finite(about_m, "about_m")
+    parent_depth = hydro.get("parent_depth_m")
+    eta_by_part = hydro.get("surface_elevation_by_part") or {}
+    by_part = kinematics.get("by_part", {})
+    if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
+            by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
+        raise ValueError("kinematics do not belong to this hydro result")
+    rho = float(hydro["water_density_kg_m3"])
+    force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    forces: dict[str, list[float]] = {}
+    relative: dict[str, list[float]] = {}
+    dry: list[str] = []
+    for part in hydro["lumped_drag_parts"]:
+        name, kin = part["name"], by_part[part["name"]]
+        if kin is None:
+            if part["proportion_wet"] != 0.0:
+                raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+            dry.append(name)
+            continue
+        expected = [*part["load_point_m"][:2], part["load_point_m"][2] - float(parent_depth)]
+        if (any(abs(a - b) > 1e-9 for a, b in zip(kin["point_m"], expected))
+                or not abs(kin["surface_elevation_m"] - eta_by_part.get(name, math.nan)) <= 1e-9):
+            raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+        u = [kin["velocity_m_s"][i] + current[i] - structure[i] for i in range(3)]
+        speed = math.sqrt(sum(c * c for c in u))
+        tensor = part["cd_area_tensor_m2"]
+        f = [0.5 * rho * speed * sum(tensor[i][k] * u[k] for k in range(3)) for i in range(3)]
+        r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        for i in range(3):
+            force[i] += f[i]
+        moment[0] += r[1] * f[2] - r[2] * f[1]
+        moment[1] += r[2] * f[0] - r[0] * f[2]
+        moment[2] += r[0] * f[1] - r[1] * f[0]
+        forces[name], relative[name] = f, u
+    return {
+        "force_n": force,
+        "moment_nm": moment,
+        "about_m": about,
+        "force_by_part_n": forces,
+        "relative_velocity_by_part_m_s": relative,
+        "dry_parts": dry,
+        "not_established": [
+            "fluid inertia (Froude-Krylov and added-mass) load from the wave acceleration",
+            "current profile with depth and wave-current interaction: a uniform current is "
+            "added to the wave velocity as given",
+            "slam at the surface crossing, shielding between parts and the spar parts",
+        ],
+    }
 
 
 _IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
