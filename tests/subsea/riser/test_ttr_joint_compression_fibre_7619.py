@@ -2,13 +2,13 @@
 
 At an extreme fibre the axial-plus-bending stress is ``s_a + |s_b|`` on the
 tension side and ``s_a - |s_b|`` on the compression side. When the true wall
-tension is negative the compression side is larger in magnitude by
-``2 |s_a|``, so the peak is taken by magnitude over both fibres and reported
+tension is negative the compression side is larger in magnitude, by
+``2 min(|s_a|, |s_b|)`` (``2 |s_a|`` here, where ``|s_b| >= |s_a|``), so the peak is taken by magnitude over both fibres and reported
 with its sign.
 
 Hand check, tension factor 1.05 with zero top pressure, at the joint top
 (z = 15 m): the cut free body gives ``T_tw = T_top - rho_s g A_s (L - L_j)``
-= -276,337 N, so ``s_a`` = -276,337 / 0.0160786 = -17.187 MPa; the bending
+= -276,337 N, so ``s_a`` = -276,337 / 0.0160781 = -17.187 MPa; the bending
 stress there is 294.183 MPa, so the compression fibre is
 -17.187 - 294.183 = -311.371 MPa and the tension fibre
 294.183 - 17.187 = 276.996 MPa.

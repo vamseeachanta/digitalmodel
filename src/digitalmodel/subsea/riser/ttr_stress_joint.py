@@ -319,6 +319,7 @@ def screen_ttr_tapered_stress_joint(
         seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
         top_offset_m = validate.finite("top_offset_m", top_offset_m)
         current_load_n_per_m = validate.finite("current_load_n_per_m", current_load_n_per_m)
+        X, w = top_offset_m, current_load_n_per_m
         minimum_tension_factor = validate.positive("minimum_tension_factor", minimum_tension_factor)
         stroke_capacity_m = validate.positive("stroke_capacity_m", stroke_capacity_m)
         lj = validate.positive("stress_joint_length_m", stress_joint_length_m)
@@ -417,7 +418,6 @@ def screen_ttr_tapered_stress_joint(
     def tension_of(z):
         return t_base + cumulative_weight(z)
 
-    X, w = float(top_offset_m), float(current_load_n_per_m)
     lam = math.sqrt(float(ei_of(lj)) / t_top)
     h_target = min(lam / 40.0, lj / 50.0)
     n = int(min(max(math.ceil(L / h_target), _MIN_INTERVALS), _MAX_INTERVALS // 2))
