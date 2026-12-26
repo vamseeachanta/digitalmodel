@@ -2,6 +2,60 @@
   "anchor_radius_m": 976.512943,
   "balanced_warnings": [],
   "balanced_zero_load_residual_N": 0.0,
+  "calm_buoy_fatigue": {
+    "curve_basis": "DNVGL-OS-E301 (2018-07) Ch.2 Sec.2 [6.2.1], Table 4",
+    "curve_intercept": 60000000000.0,
+    "curve_m": 3.0,
+    "history_duration_s": 100.0,
+    "inputs": {
+      "curve": "DNVGL-OS-E301:studless_chain",
+      "design_life_years": 20.0,
+      "inspection_interval_safety_factor": 3.0,
+      "mean_tension_kN": 1000.0,
+      "nominal_diameter_mm": 84.0,
+      "points": 21,
+      "tension_ranges_kN": {
+        "L1": 200.0,
+        "L2": 100.0
+      },
+      "time_step_s": 5.0
+    },
+    "lines": {
+      "L1": {
+        "damage": 6.180695554923,
+        "design_life_exceeded": true,
+        "fatigue_life_years": 3.235881758335,
+        "inspection_interval_years": 1.078627252778,
+        "stress_range_MPa": 18.04477812833
+      },
+      "L2": {
+        "damage": 0.7725869443654,
+        "design_life_exceeded": false,
+        "fatigue_life_years": 25.88705406668,
+        "inspection_interval_years": 8.629018022228,
+        "stress_range_MPa": 9.022389064166
+      }
+    },
+    "nominal_area_clause": "DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102",
+    "nominal_area_mm2": 11083.53888186,
+    "rainflow_L1": {
+      "counts": [
+        10.0
+      ],
+      "ranges_kN": [
+        200.0
+      ]
+    },
+    "refusals": {
+      "history_damage_nan_area": "ValueError",
+      "history_damage_negative_area": "ValueError",
+      "history_damage_unpaired_counts": "ValueError",
+      "legacy_unsourced_curve": "ValueError",
+      "miner_nan_cycles": "ValueError",
+      "miner_negative_cycles": "ValueError",
+      "sn_curve_nan_range": "ValueError"
+    }
+  },
   "f1_one_sided_anchor_radius_m": 976.512943,
   "f1_one_sided_balanced": false,
   "f1_one_sided_intact_lines_past_anchor": [
