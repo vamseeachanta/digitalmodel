@@ -15,7 +15,7 @@ extraction of those rates from BSEE history is the **worldenergydata-side input*
 
 from __future__ import annotations
 
-from typing import Optional
+from dataclasses import replace
 
 from .intervention_rates import (
     build_intervention_types,
@@ -33,14 +33,18 @@ from .uptime_rollup import rollup_uptime
 
 
 def _build_pools(resources_cfg: list[dict]) -> list[ResourcePool]:
+    if not isinstance(resources_cfg, list):
+        raise ValueError("resources_cfg must be a list of pools")
     pools: list[ResourcePool] = []
-    for r in resources_cfg or []:
+    for r in resources_cfg:
+        if not isinstance(r, dict) or not {"resource_class", "available_days_per_year"} <= r.keys():
+            raise ValueError("resources_cfg pools require resource_class and available_days_per_year")
         pools.append(
             ResourcePool(
                 resource_class=str(r["resource_class"]),
-                available_days_per_year=float(r["available_days_per_year"]),
-                mobilisation_lead_days=float(r.get("mobilisation_lead_days", 0.0)),
-                batch_campaign=bool(r.get("batch_campaign", False)),
+                available_days_per_year=r["available_days_per_year"],
+                mobilisation_lead_days=r.get("mobilisation_lead_days", 0.0),
+                batch_campaign=r.get("batch_campaign", False),
             )
         )
     return pools
@@ -69,6 +73,8 @@ def run_lifecycle(
     )
 
     notes: list[str] = [basis]
+    if not resources:
+        notes.append("Resource capacity NOT_EVALUATED. No pools were supplied.")
     if any(e.low_confidence for e in events):
         notes.append(
             "Some intervention types are LOW-CONFIDENCE (sparse / pooled-analog "
@@ -94,24 +100,40 @@ def compare_architectures(
     subsea_class: AccessClass,
     calibration: dict,
     access_multiplier_table: dict[str, dict[str, float]],
-    resources_cfg: list[dict],
+    resources_cfg: list[dict] | dict[str, list[dict]],
     deferred_loss_per_event_days: float,
 ) -> dict:
-    """Run two architectures (dry-tree vs subsea) and return the comparison block."""
-    from dataclasses import replace
+    """Compare pool lists keyed by dry_tree and subsea, or one shared list.
+
+    The legacy list represents a sensitivity with identical resource terms.
+    Supply both lists to compare architecture-specific mobilisation leads.
+    """
+    if isinstance(resources_cfg, dict):
+        if set(resources_cfg) != {"dry_tree", "subsea"}:
+            raise ValueError("resources_cfg requires exactly dry_tree and subsea")
+        dry_pools, sub_pools = resources_cfg["dry_tree"], resources_cfg["subsea"]
+        basis = "Each architecture uses its own resource pools."
+    else:
+        dry_pools = sub_pools = resources_cfg
+        basis = (
+            "The pools and leads are shared. The mobilisation delta measures "
+            "the effect of event counts alone. Architecture-specific leads are not evaluated."
+        )
+    if not all(isinstance(p, list) and p for p in (dry_pools, sub_pools)):
+        raise ValueError("resources_cfg requires nonempty pool lists for both architectures")
 
     dry = run_lifecycle(
         replace(base_program, access_class=dry_tree_class),
         calibration,
         access_multiplier_table,
-        resources_cfg,
+        dry_pools,
         deferred_loss_per_event_days,
     )
     sub = run_lifecycle(
         replace(base_program, access_class=subsea_class),
         calibration,
         access_multiplier_table,
-        resources_cfg,
+        sub_pools,
         deferred_loss_per_event_days,
     )
 
@@ -131,12 +153,8 @@ def compare_architectures(
             "mobilisation_delta_days": round(_mob(sub) - _mob(dry), 2),
         },
         "interpretation": (
-            "Uptime delta (dry-tree minus subsea): positive favours dry-tree continuous "
-            "access. The deferred-backlog delta (subsea minus dry-tree) is the recovery-cap "
-            "signal: subsea defers more interventions because access is mobilisation-gated. "
-            "Mobilisation delta (subsea minus dry-tree total mob-days) is sign-aware: subsea "
-            "carries a long per-campaign lead, but dry-tree realises every demanded event so "
-            "it can log more total mob-days at much lower per-event overhead — read it with "
-            "the deferred-backlog delta, not alone."
+            f"{basis} Positive uptime delta favours dry tree. Positive backlog "
+            "and mobilisation deltas mean more deferred events and more "
+            "mobilisation days respectively for subsea."
         ),
     }

@@ -1,27 +1,29 @@
 {
   "artifacts": {
-    "README.md": "37d26de68150d80a7533b812601dc1afbd1e018fa0fe1e6b41831c6c3494565d",
-    "changes.json": "59292726c2621ac978b6b192c1c77a22a0671a1c174d5223a489954e8687e977",
-    "index.html": "ef74d63e697ff3af42ad5cc348c3e2168b7066db568635981b6ae75afe538a91",
-    "results.json": "12423824808bd21f214cf40dbc3f11a16c8bef74d1729b91ba83a9dc05ce41d7"
+    "README.md": "e2adc9d3e319c79700dc8d713dd47a0f4e2bb7dac2af720d888fbb7a75346449",
+    "changes.json": "662d5386bd6779ec579fd3aaec91feffeeedfcc85202925310d28467c97a94c7",
+    "index.html": "c90e05b5b48a55199be6548c0735fe6d03a5e7d3ccc459e90627937ee5c61839",
+    "results.json": "7c1f2050530577cda6909892ac65c37f3728eb3e02a8b7eb3fec91cf36542d96"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_well_access_module_report.py",
-  "generator_sha256": "f787c1ac697cdd3586f7953d5694b21fdf06c297d68f697f3e4f6daf8e9fe61b",
+  "generator_sha256": "d387bfbb254f5809cdfd5335bda3ac4c251f9fea8aeb0c375a1a36499b8ce0f8",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
+  "reviewed_source_revision": "afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "examples/workflows/well-access/input.yml": "b0b8df02dbc9f19f4db708c7b6fae7721c7f129c05c0e0a84d8dd80f6c808313",
     "src/digitalmodel/well_access/__init__.py": "c1d6a5f54a8a3308e07b0c9e73f92fe1e232845cac3e9c2a1f9e75725400ae28",
-    "src/digitalmodel/well_access/intervention_rates.py": "225a41e5af1ea7659e8de17e18e5750f8867db26d557957dfb52e83598105552",
-    "src/digitalmodel/well_access/lifecycle_summary.py": "c2e73360f215fd2f3e371f75223380196475e4215832f9de55b6196c8bdb4625",
+    "src/digitalmodel/well_access/intervention_rates.py": "117f331f88d15fadbe44ac31fcf9bfa6bf5c011c8346b201fd09a89499269408",
+    "src/digitalmodel/well_access/lifecycle_summary.py": "5cd8f3ad3c8e111d8907f67f583f5aa47e480d564518f55065103de9ebe53cf3",
     "src/digitalmodel/well_access/models.py": "5d06470ce20310d1b197f56f052eb232e5012e81cd84f93ea9c677fc099564af",
-    "src/digitalmodel/well_access/resource_queue.py": "d238c765303afc593f3787a495afcafb7db7e9173ec55fdc74f332e122ab621a",
+    "src/digitalmodel/well_access/resource_queue.py": "ee797889c92bb3bfb90a0380c0f50f9167650cbc8d7bb7d9bfb2dc9cfa541612",
+    "src/digitalmodel/well_access/router.py": "04dde5e9368adb20c4da4841e8f573c6074102af86d045ab50f7084f2f4c6f89",
     "src/digitalmodel/well_access/uptime_rollup.py": "50294d6c1231cc399ef8c13908395c36c87f917bdb09542fbc108f1f08e36114",
-    "tests/reporting/test_well_access_module_report.py": "2c50a654b54008273fde5f7993e968559b9b4641d12d053c513b32ef8f30f16e",
-    "tests/well_access/test_well_access.py": "117f7df5289b51f93d01a80248280e20b158023c295ddbc4a58fd60342116998"
+    "tests/reporting/test_well_access_module_report.py": "fe1aa63c7c0d2f9df8bef05da31be843ad83125b7d9e8d16fa9cc049a43ea49f",
+    "tests/well_access/test_well_access.py": "55573c3bb93674f469651afb7ab8f7fdd5122fbb9aee7b4f99a24434d12adbe2"
   }
 }

@@ -28,6 +28,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.validate import positive
+
 from .lifecycle_summary import compare_architectures, run_lifecycle
 from .models import AccessClass, WellProgram
 from .wed_calibration import load_wed_calibration
@@ -107,9 +109,10 @@ def _render_note(summary_payload: dict[str, Any]) -> str:
     lines.append("| Pool | Demand-days | Available-days | rho | Wait-days | Mob-days |")
     lines.append("|---|---|---|---|---|---|")
     for r in pr["resources"]:
+        status = "over capacity" if r["wait_days"] > 0 else "within capacity"
         lines.append(
             f"| {r['resource_class']} | {r['demand_days']:.0f} | "
-            f"{r['available_days']:.0f} | {r['rho']:.2f} | {r['wait_days']:.0f} | "
+            f"{r['available_days']:.0f} | {r['rho']:.4g} ({status}) | {r['wait_days']:.4g} | "
             f"{r['mobilisation_days']:.0f} |"
         )
     lines.append("")
@@ -165,9 +168,12 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     """Engine entry for basename == 'well_access'."""
     params = cfg["well_access"]
     wp_cfg = params["well_program"]
+    life = positive("field_life_years", wp_cfg["field_life_years"])
+    if not life.is_integer():
+        raise ValueError("field_life_years must be a whole number of years")
     well_program = WellProgram(
         n_wells=int(wp_cfg["n_wells"]),
-        field_life_years=int(wp_cfg["field_life_years"]),
+        field_life_years=int(life),
         access_class=AccessClass(str(wp_cfg["access_class"])),
         first_production_year=int(wp_cfg.get("first_production_year", 0)),
         facility_availability=float(wp_cfg.get("facility_availability", 0.95)),
@@ -223,7 +229,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
             AccessClass(str(cmp_cfg["subsea_class"])),
             calibration,
             access_table,
-            resources_cfg,
+            cmp_cfg.get("resources", resources_cfg),
             deferred_loss,
         )
         payload["comparison"] = {

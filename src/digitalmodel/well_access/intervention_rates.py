@@ -26,7 +26,8 @@ from __future__ import annotations
 
 import math
 from numbers import Real
-from typing import Optional
+
+from digitalmodel.common.validate import positive
 
 from .models import (
     AccessClass,
@@ -188,7 +189,7 @@ def build_intervention_types(calibration: dict) -> list[InterventionType]:
             InterventionType(
                 name=str(name),
                 age_curve=curve,
-                duration_days=float(spec.get("duration_days", 0.0)),
+                duration_days=positive(f"duration_days of {name}", spec.get("duration_days")),
                 resource_class=str(spec.get("resource_class", "modu")),
                 low_confidence=bool(spec.get("low_confidence", False)),
             )

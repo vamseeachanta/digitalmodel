@@ -8,13 +8,16 @@ import datetime as dt
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.well_access import (
     AccessClass,
     AgeBandRate,
+    EventExpectation,
     FieldRecord,
     InterventionType,
     ResourcePool,
@@ -24,6 +27,7 @@ from digitalmodel.well_access import (
     expected_events,
     resolve_access_multiplier,
     rollup_uptime,
+    router,
     run_lifecycle,
     compare_architectures,
     compare_recovery,
@@ -816,3 +820,201 @@ class TestAccessMultiplierGuard:
     def test_missing_type_still_defaults_to_full_access(self):
         (event,) = expected_events(self._program(), [self._lwi()], {})
         assert (event.realized, event.deferred) == (20.0, 0.0)
+
+
+# Resource checks for #7860 F2 and F3. All case inputs are assumed.
+DRY = AccessClass.DRY_TREE_TLP
+PROGRAM = WellProgram(10, 20, DRY)
+LWI = InterventionType("lwi", [], 8, "vessel")
+EVENT = EventExpectation("lwi", 40, 24, 16)
+POOL = ResourcePool("vessel", 60, 20, True)
+CALIBRATION = {
+    "base_rates": {
+        "lwi": {
+            "duration_days": 8,
+            "resource_class": "vessel",
+            "age_curve": [
+                {"age_min_yr": 0, "age_max_yr": 20, "rate_per_well_year": 0.2}
+            ],
+        }
+    }
+}
+ACCESS = {SUB.value: {"lwi": 0.6}}
+DRY_POOLS = [{"resource_class": "vessel", "available_days_per_year": 40}]
+SUB_POOLS = [
+    {
+        "resource_class": "vessel",
+        "available_days_per_year": 25,
+        "mobilisation_lead_days": 20,
+        "batch_campaign": True,
+    }
+]
+BAD = [
+    float("nan"),
+    float("inf"),
+    -float("inf"),
+    None,
+    True,
+    False,
+    np.bool_(True),
+    "8",
+    -1,
+]
+
+
+@pytest.mark.parametrize("bad", BAD)
+@pytest.mark.parametrize(
+    "field",
+    [
+        "duration_days",
+        "available_days_per_year",
+        "mobilisation_lead_days",
+        "realized",
+        "field_life_years",
+    ],
+)
+def test_queue_refuses_invalid_numbers(field, bad):
+    event, intervention, pool, life = EVENT, LWI, POOL, 20
+    if field == "duration_days":
+        intervention = replace(LWI, duration_days=bad)
+    elif field == "realized":
+        event = replace(EVENT, realized=bad)
+    elif field == "field_life_years":
+        life = bad
+    else:
+        pool = replace(POOL, **{field: bad})
+    with pytest.raises((TypeError, ValueError), match=field):
+        compute_resource_demand([event], [intervention], [pool], life)
+
+
+@pytest.mark.parametrize(
+    "field", ["duration_days", "available_days_per_year", "mobilisation_lead_days"]
+)
+@pytest.mark.parametrize("bad", [None, True, "10"])
+def test_lifecycle_does_not_coerce_numbers(field, bad):
+    spec = CALIBRATION["base_rates"]["lwi"].copy()
+    pool = SUB_POOLS[0].copy()
+    if field == "duration_days":
+        spec[field] = bad
+    else:
+        pool[field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        run_lifecycle(PROGRAM, {"base_rates": {"lwi": spec}}, ACCESS, [pool], 90)
+
+
+@pytest.mark.parametrize(
+    "intervention,pool,life,field",
+    [
+        (replace(LWI, duration_days=0), POOL, 20, "duration_days"),
+        (LWI, replace(POOL, available_days_per_year=0), 20, "available_days_per_year"),
+        (LWI, POOL, 0, "field_life_years"),
+        (LWI, replace(POOL, batch_campaign="false"), 20, "batch_campaign"),
+        (replace(LWI, duration_days=1e308), POOL, 20, "demand"),
+        (LWI, replace(POOL, available_days_per_year=1e308), 20, "available"),
+        (LWI, replace(POOL, resource_class="wrong"), 20, "vessel"),
+        (replace(LWI, name="other"), POOL, 20, "lwi"),
+    ],
+)
+def test_invalid_or_unmapped_demand_is_never_zero_load(intervention, pool, life, field):
+    with pytest.raises(ValueError, match=field):
+        compute_resource_demand([EVENT], [intervention], [pool], life)
+
+
+def test_small_excess_is_not_rounded_to_zero():
+    # 24 x 8 = 192 days against 191.999 available.
+    (result,) = compute_resource_demand(
+        [EVENT], [LWI], [ResourcePool("vessel", 191.999)], 1
+    )
+    assert result.rho > 1
+    assert result.wait_days == pytest.approx(0.001)
+
+
+def _compare_pools(pools):
+    return compare_architectures(PROGRAM, DRY, SUB, CALIBRATION, ACCESS, pools, 90)
+
+
+def test_comparison_uses_each_capacity_lead_and_batch_policy():
+    result = _compare_pools({"dry_tree": DRY_POOLS, "subsea": SUB_POOLS})
+    (dry,) = result["dry_tree"]["summary"].resources
+    (sub,) = result["subsea"]["summary"].resources
+    # 10 x 20 x 0.2 = 40 events. Dry tree has 40 x 8 days, no lead.
+    assert (dry.demand_days, dry.available_days, dry.rho, dry.wait_days) == (
+        320,
+        800,
+        0.4,
+        0,
+    )
+    # Subsea realizes 24 events. 24 x 8 + min(24, 20) x 20 = 592 days.
+    assert (sub.demand_days, sub.available_days, sub.rho, sub.wait_days) == (
+        592,
+        500,
+        1.184,
+        92,
+    )
+    assert result["deltas"]["mobilisation_delta_days"] == 400
+    assert result["deltas"]["deferred_backlog_delta_events"] == 16
+
+
+@pytest.mark.parametrize(
+    "pools",
+    [
+        None,
+        [],
+        {"dry_tree": DRY_POOLS},
+        {"dry_tree": DRY_POOLS, "subsea": []},
+        {"dry_tree": None, "subsea": SUB_POOLS},
+        {"dry_tree": DRY_POOLS, "subseas": SUB_POOLS},
+    ],
+)
+def test_incomplete_comparison_refused(pools):
+    with pytest.raises(ValueError, match="resources_cfg"):
+        _compare_pools(pools)
+
+
+def test_legacy_shared_pools_are_explicit():
+    result = _compare_pools(SUB_POOLS)
+    assert "shared" in result["interpretation"]
+    # Both have at least 20 events, so each has 20 mobilisations.
+    assert result["deltas"]["mobilisation_delta_days"] == 0
+
+
+@pytest.mark.parametrize("life", [*BAD, 0, 2.5])
+def test_router_does_not_coerce_life(life, tmp_path):
+    cfg = {
+        "_config_dir_path": tmp_path,
+        "well_access": {
+            "well_program": {
+                "n_wells": 10,
+                "field_life_years": life,
+                "access_class": DRY.value,
+            },
+            "calibration": CALIBRATION,
+            "resources": DRY_POOLS,
+        },
+    }
+    with pytest.raises((TypeError, ValueError), match="field_life_years"):
+        router(cfg)
+
+
+def test_unassessed_capacity_is_labelled():
+    result = run_lifecycle(PROGRAM, CALIBRATION, ACCESS, [], 90)
+    assert result.resources == []
+    assert "NOT_EVALUATED" in " ".join(result.notes)
+
+
+def test_example_routes_distinct_pools(tmp_path):
+    example = (
+        Path(__file__).resolve().parents[2] / "examples/workflows/well-access/input.yml"
+    )
+    cfg = yaml.safe_load(example.read_text(encoding="utf-8"))
+    cfg["_config_dir_path"] = example.parent
+    cfg["well_access"]["outputs"]["directory"] = str(tmp_path)
+    result = router(cfg)["well_access"]
+    comparison = result["comparison"]
+    assert (
+        result["primary"]["resources"] == comparison["dry_tree"]["summary"]["resources"]
+    )
+    assert all(r["mobilisation_days"] == 0 for r in result["primary"]["resources"])
+    # Example calibration. 8 wells x (3 x .12 + 7 x .18 + 15 x .26) x .8 = 35.328 LWI.
+    sub = {r["resource_class"]: r for r in comparison["subsea"]["summary"]["resources"]}
+    assert sub["lwi_vessel"]["mobilisation_days"] == pytest.approx(35.328 * 10)
