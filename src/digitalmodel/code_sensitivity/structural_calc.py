@@ -11,7 +11,9 @@ import math
 import numbers
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Iterable, Sequence
+
+import numpy as np
 
 from digitalmodel.reporting import ReportRenderer
 from .report import _CSS, _esc, _table, fmt_number
@@ -24,9 +26,16 @@ PAGE1_ROWS = 12  # rows on page 1 so that it prints on one A4 page; the rest go 
 def _util(name, value):
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value) or value < 0:
-        raise ValueError(f"{name} utilisation must be a finite number >= 0 or None, got {value!r}")
-    return float(value)
+    error = f"{name} must be a finite non-negative number"
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, numbers.Real):
+        raise ValueError(error)
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise ValueError(error) from exc
+    if not math.isfinite(result) or value < 0 or (result == 0 and value != 0):
+        raise ValueError(error)
+    return result
 
 
 def _text(value):
@@ -37,7 +46,7 @@ def _shown(value):
     """Text for a free field: None, NaN, pandas NA/NaT and blank text read "missing"; 0 reads "0"."""
     if value is None or type(value).__name__ in ("NAType", "NaTType"):
         return MISSING
-    if isinstance(value, numbers.Real) and not isinstance(value, bool) and math.isnan(value):
+    if isinstance(value, numbers.Number) and value != value:
         return MISSING
     text = str(value)
     return text if text.strip() else MISSING
@@ -56,16 +65,19 @@ class Check:
     status: str = "NOT_EVALUATED"
 
     def __post_init__(self):
+        supplied = (self.code, self.fe)
         object.__setattr__(self, "code", _util("code", self.code))
         object.__setattr__(self, "fe", _util("FE", self.fe))
-        if self.status not in STATUSES:
+        if not isinstance(self.status, str) or self.status not in STATUSES:
             raise ValueError(f"status must be one of {STATUSES}, got {self.status!r}")
         if not (_text(self.load_case) and _text(self.check)):
             raise ValueError("a check needs a load case and a name")
         if self.status == "PASS":
-            if self.governing is None or self.governing > 1.0:
+            # An exact fraction above unity can round to 1.0 on conversion.
+            if self.governing is None or any(v is not None and v > 1 for v in supplied):
                 raise ValueError("PASS needs a utilisation of at most 1")
-            if not all(_text(v) for v in (self.standard, self.edition, self.clause)):
+            if any(not _text(v) or v.strip().casefold() in (MISSING, "not established")
+                   for v in (self.standard, self.edition, self.clause)):
                 raise ValueError("PASS needs the standard, edition and clause")
 
     @property
@@ -84,7 +96,9 @@ class Exclusion:
     def __post_init__(self):
         if not (_text(self.location) and _text(self.reason)):
             raise ValueError("an excluded peak needs a location and a written reason")
-        _util("excluded peak", self.value_mpa)
+        if self.value_mpa is None:
+            raise ValueError("an excluded peak needs a value in MPa")
+        object.__setattr__(self, "value_mpa", _util("excluded peak", self.value_mpa))
 
 
 @dataclass(frozen=True)
@@ -101,17 +115,24 @@ class Receipt:
         object.__setattr__(self, "wall_time_s", _util("wall time", self.wall_time_s))
 
 
-def overall_status(checks: Sequence[Check]) -> str:
+def overall_status(checks: Iterable[Check]) -> str:
     """FAIL if any check fails, else NOT_EVALUATED if any is not evaluated, else PASS.
 
     No checks at all (for example an empty load-case group) is NOT_EVALUATED, never PASS.
     """
-    statuses = {c.status for c in checks}
+    statuses = set()
+    for check in checks:
+        if not isinstance(check, Check):
+            raise TypeError("checks must be Check instances")
+        statuses.add(check.status)
     return next((s for s in ("FAIL", "NOT_EVALUATED", "PASS") if s in statuses), "NOT_EVALUATED")
 
 
 def _u(value):
-    return MISSING if value is None else fmt_number(value)
+    if value is None:
+        return MISSING
+    text = fmt_number(value)
+    return str(value) if text == "1" and value != 1 else text
 
 
 def _ref(c):
@@ -124,10 +145,19 @@ def _rows(checks):
 
 
 def _section(title, table, caption):
+    if isinstance(table, (str, bytes)):
+        raise ValueError(f"{title} needs a header and rows of cells")
     table = tuple(table) if table is not None else ()
     if len(table) < 2:  # no table, or headers with no rows: the evidence is missing
         return [f"<h2>{_esc(title)}</h2>", f"<p>{_esc(title)}: missing.</p>"]
-    return [f"<h2>{_esc(title)}</h2>", _table(table[0], table[1:]), f'<p class="caption">{_esc(caption)}</p>']
+    if any(isinstance(row, (str, bytes)) for row in table):
+        raise ValueError(f"{title} needs rows of cells")
+    headers, *rows = [list(map(_shown, row)) for row in table]
+    if not headers or any(len(row) > len(headers) for row in rows):
+        raise ValueError(f"{title} needs a header for each column")
+    for row in rows:
+        row.extend([MISSING] * (len(headers) - len(row)))
+    return [f"<h2>{_esc(title)}</h2>", _table(headers, rows), f'<p class="caption">{_esc(caption)}</p>']
 
 
 def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revision=None, load_source=None,
@@ -140,8 +170,6 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
     """
     if not isinstance(checks, (list, tuple)) or not checks:
         raise ValueError("at least one check is required")
-    if any(not isinstance(c, Check) for c in checks):
-        raise TypeError("checks must be Check instances")
     exclusions = tuple(exclusions) if exclusions is not None else ()  # a generator is read once only
     receipts = tuple(receipts) if receipts is not None else ()
     if any(not isinstance(e, Exclusion) for e in exclusions) or any(not isinstance(r, Receipt) for r in receipts):
@@ -150,7 +178,7 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
     valued = [c for c in checks if c.governing is not None]
     gov = max(valued, key=lambda c: c.governing) if valued else None
     answer = f"Answer: {status}. "
-    answer += (f"Governing: {gov.load_case}, {gov.check}, utilisation {fmt_number(gov.governing)} "
+    answer += (f"Governing: {gov.load_case}, {gov.check}, utilisation {_u(gov.governing)} "
                f"({_ref(gov)}). " if gov else "No utilisation is established. ")
     for s in ("FAIL", "NOT_EVALUATED"):
         named = [f"{c.load_case}, {c.check}" for c in checks if c.status == s]
@@ -175,7 +203,7 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
     app += ["<h2>Model</h2>", f"<p>Model: {_esc(_shown(model))}.</p>"]
     app += _section("Mesh and convergence", convergence, "Mesh ladder as supplied.")
     app += _section("Equilibrium and other checks", equilibrium, "Gate results as supplied.")
-    app += _section("Twin comparison", twin, "Tolerances fixed before the run.")
+    app += _section("Twin comparison", twin, "Twin comparison as supplied.")
     if len(checks) > PAGE1_ROWS:
         app += ["<h2>All checks</h2>", _table(head, _rows(ordered))]
     app += ["<h2>Excluded peaks</h2>",
@@ -186,13 +214,22 @@ def render_structural_calc(title: str, checks: Sequence[Check], *, drawing_revis
                       [(r.load_case, _shown(r.deck_sha256), _shown(r.solver_version), _u(r.wall_time_s))
                        for r in receipts]) if receipts else "<p>Run receipts: missing.</p>")
     app.append("</section>")
-    return ReportRenderer().render_html(front + app, title=_esc(title), css=_CSS)
+    # Give case names, checks and references more room than the numeric columns.
+    css = _CSS + """
+.summary > table th:nth-child(3), .summary > table th:nth-child(4) { width: 9%; }
+.summary > table th:last-child { width: 15%; }
+"""
+    return ReportRenderer().render_html(front + app, title=_esc(title), css=css)
 
 
 def write_structural_calc(path, *args, pdf="auto", **kwargs):
     """Write the HTML and, when a renderer is available, the PDF beside it; return the PDF status."""
-    from digitalmodel.reporting.pdf import render_pdf
+    from digitalmodel.reporting.pdf import PDF_MODES, render_pdf
     path = Path(path)
+    if not isinstance(pdf, str) or pdf not in PDF_MODES:
+        raise ValueError(f"pdf mode must be one of {PDF_MODES}")
+    if path.suffix.lower() == ".pdf":
+        raise ValueError("the HTML path must differ from the PDF path")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_structural_calc(*args, **kwargs), encoding="utf-8", newline="\n")
     return render_pdf(path, path.with_suffix(".pdf"), mode=pdf)

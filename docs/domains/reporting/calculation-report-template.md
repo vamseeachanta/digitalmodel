@@ -129,15 +129,21 @@ pin-contact model.
 
 `digitalmodel.code_sensitivity.structural_calc.render_structural_calc(title, checks, ...)` uses the
 same CSS, table and number style for the report stage of the structural workflow. Page 1 holds the
-answer, the governing case, up to 12 `Check` rows (code and FE utilisation side by side, with
-standard, edition and clause; failed and not-evaluated rows first) and a blank sign-off.
+answer, the governing case, up to 12 `Check` rows and a blank sign-off. Each row shows code and FE
+utilisation side by side with the standard, edition and clause. Failed and unevaluated rows come
+first. The largest supplied utilisation governs. Check the print layout for unusually long labels.
+
+Any failed check gives FAIL. Otherwise an unevaluated check gives NOT_EVALUATED. An empty group
+also gives `overall_status([]) == "NOT_EVALUATED"`. PASS requires a utilisation for each check,
+all supplied utilisations at most 1 before conversion to float, and a standard, edition and clause
+for each check. The placeholders `missing` and `not established` cannot support PASS.
+
 The appendix holds the inputs with drawing revision and load source, model, mesh convergence,
-equilibrium checks, twin comparison, excluded peaks and run receipts; missing evidence reads
-`missing`: a table that is None, empty or headers only, and a text field that is None, NaN,
-pandas NA/NaT or blank (Rev 0 reads `0`). Exclusions and receipts may be any iterable,
-generators included. The answer is FAIL if any check fails, otherwise NOT_EVALUATED if any
-check is not evaluated, otherwise PASS; `overall_status([])` is NOT_EVALUATED. A PASS row needs a utilisation of at most 1 and its standard, edition
-and clause. `write_structural_calc` writes the HTML and a PDF where `reporting.pdf` finds a renderer.
+equilibrium checks, twin comparison, excluded peaks and run receipts. Absent or headers-only tables,
+absent cells, None, NaN, pandas NA/NaT and blank text read `missing`. Revision 0 reads `0`.
+Exclusions and receipts may be iterables, including generators. Each excluded peak needs a value
+in MPa and a reason. `write_structural_calc` takes an HTML path and adds a PDF where
+`reporting.pdf` finds a renderer.
 
 ## Tests
 

@@ -4,4 +4,6 @@
   appendix (inputs, model, convergence, equilibrium, twin comparison, excluded peaks, run
   receipts). A FAIL or NOT_EVALUATED check shows in the answer line; missing evidence
   (no table, a headers-only table, None, NaN or blank text) reads "missing", while Rev 0
-  reads "0"; `overall_status([])` is NOT_EVALUATED; `write_structural_calc` adds the PDF where a renderer exists.
+  reads "0". An empty check group gives NOT_EVALUATED. PASS requires an established
+  reference and a utilisation at or below 1 before rounding. `write_structural_calc`
+  adds the PDF where a renderer exists.

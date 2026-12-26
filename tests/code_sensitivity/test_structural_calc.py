@@ -1,12 +1,16 @@
 """One-page structural calculation (#6791): synthetic inputs only, no solver runs."""
 import math
 import re
+import shutil
+from dataclasses import replace
+from fractions import Fraction
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from digitalmodel.code_sensitivity.structural_calc import (
-    Check, Exclusion, Receipt, overall_status, render_structural_calc)
+    Check, Exclusion, Receipt, overall_status, render_structural_calc, write_structural_calc)
 
 STD = dict(standard="AISC 360-16 (fixture)", edition="2016", clause="J2.4")
 
@@ -108,23 +112,29 @@ def test_empty_or_wrong_checks_refused(rows):
         render_structural_calc("t", rows)
 
 
-def test_page1_fits_one_a4_page():
+@pytest.mark.parametrize("long_names", [False, True])
+def test_page1_fits_one_a4_page(long_names):
     pw = pytest.importorskip("playwright.sync_api")
-    html = render_structural_calc("Pedestal on deck patch (synthetic)", _checks(),
+    rows = _checks()
+    if long_names:
+        rows = [replace(c, load_case=c.load_case + " with extreme transverse loading at the upper operating limit",
+                        check=c.check + " for combined axial compression and lateral pressure",
+                        status="FAIL") for c in rows]
+    html = render_structural_calc("Pedestal on deck patch (synthetic)", rows,
                                   receipts=[Receipt("LC1", "ab" * 32, "MAPDL 2024 R2", 412.0)])
-    try:
-        with pw.sync_playwright() as p:
+    with pw.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch()
+        except pw.Error:
             try:
-                browser = p.chromium.launch()
-            except Exception:  # Python package newer than the host's browser build
-                browser = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
-            page = browser.new_page(viewport={"width": 703, "height": 1000})  # 186 mm printable width
-            page.emulate_media(media="print")
-            page.set_content(html)
-            height = page.eval_on_selector(".summary", "e => e.getBoundingClientRect().height")
-            browser.close()
-    except Exception as exc:  # no browser on this host
-        pytest.skip(f"chromium not available: {exc}")
+                browser = p.chromium.launch(executable_path=shutil.which("chromium") or "/opt/pw-browsers/chromium")
+            except pw.Error as exc:
+                pytest.skip(f"chromium not available: {exc}")
+        page = browser.new_page(viewport={"width": 703, "height": 1000})  # 186 mm printable width
+        page.emulate_media(media="print")
+        page.set_content(html)
+        height = page.eval_on_selector(".summary", "e => e.getBoundingClientRect().height")
+        browser.close()
     assert height <= 273 / 25.4 * 96  # A4 297 mm less 2 x 12 mm margins, at 96 px/in
 
 
@@ -189,3 +199,86 @@ def test_receipt_and_reference_fields_use_the_same_missing_rule():
     html = render_structural_calc("t", rows, receipts=[Receipt("LC1", "  ", float("nan"), None)])
     assert "DNV-RP-C201 (fixture), 2016, not established" in html
     assert "<td>LC1</td><td>missing</td><td>missing</td><td>missing</td>" in html
+
+
+@pytest.mark.parametrize("field", ["code", "fe"])
+def test_pass_compares_exact_input_before_float_conversion(field):
+    over = Fraction(2**60 + 1, 2**60)
+    assert float(over) == 1 and over > 1
+    assert Check("LC", "x", status="PASS", **{field: 1}, **STD).governing == 1
+    with pytest.raises(ValueError):
+        Check("LC", "x", status="PASS", **{field: over}, **STD)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "ns"), 10**400, Fraction(1, 10**400)],
+                         ids=["duration", "overflow", "underflow"])
+def test_non_numeric_or_unrepresentable_measurement_refused(bad):
+    with pytest.raises(ValueError, match="code"):
+        Check("LC", "x", code=bad, **STD)
+    with pytest.raises(ValueError, match="wall time"):
+        Receipt("LC", None, None, bad)
+
+
+@pytest.mark.parametrize("clause", ["missing", " Not established "])
+def test_pass_requires_established_reference(clause):
+    with pytest.raises(ValueError, match="clause"):
+        Check("LC", "x", "s", "2016", clause, code=0, status="PASS")
+
+
+def test_status_must_be_scalar_text():
+    with pytest.raises(ValueError, match="status"):
+        Check("LC", "x", code=0, status=np.array(["PASS"]), **STD)
+
+
+def test_unvalidated_row_cannot_be_ignored_in_overall_pass():
+    with pytest.raises(TypeError, match="Check"):
+        overall_status([_checks()[0], SimpleNamespace(status="UNKNOWN")])
+
+
+def test_exclusion_needs_a_peak():
+    with pytest.raises(ValueError, match="peak"):
+        Exclusion("toe", None, "singularity")
+
+
+def test_fractional_peak_uses_report_number_style():
+    peak = Exclusion("toe", Fraction(3, 2), "singularity")
+    assert "<td>1.5</td>" in render_structural_calc("t", _checks(), exclusions=[peak])
+
+
+def test_appendix_marks_missing_cells_and_preserves_zero():
+    table = (("FE", "Twin", "Margin"), (0, None, math.nan), (" ", 0))
+    html = render_structural_calc("t", _checks(), twin=table)
+    assert "<td>0</td><td>missing</td><td>missing</td>" in html
+    assert "<td>missing</td><td>0</td><td>missing</td>" in html
+
+
+def test_twin_table_does_not_certify_when_tolerances_were_set():
+    html = render_structural_calc("t", _checks(), twin=(("FE", "Twin"), (0, 0)))
+    assert "Tolerances fixed before the run" not in html
+
+
+def test_large_revision_is_text_without_float_conversion():
+    html = render_structural_calc("t", _checks(), drawing_revision=10**400)
+    assert f"Drawing revision: {10**400}." in html
+
+
+@pytest.mark.parametrize("table", ["text", ("Header", "data"), (("FE",), (1, 2))])
+def test_malformed_table_does_not_invent_columns(table):
+    with pytest.raises(ValueError, match="Twin comparison"):
+        render_structural_calc("t", _checks(), twin=table)
+
+
+@pytest.mark.parametrize("value", [math.nextafter(1, 0), math.nextafter(1, 2)])
+def test_display_stays_on_supplied_side_of_unity(value):
+    row = Check("LC", "x", code=value, status="FAIL" if value > 1 else "PASS", **STD)
+    front = _page1(render_structural_calc("t", [row]))
+    assert f"utilisation {value} " in front and f"<td>{value}</td>" in front
+
+
+@pytest.mark.parametrize("filename, mode", [("calc.html", "invalid"), ("calc.pdf", "off")])
+def test_invalid_output_request_preserves_existing_report(tmp_path, filename, mode):
+    path = tmp_path / filename
+    path.write_text("original")
+    with pytest.raises(ValueError):
+        write_structural_calc(path, "t", _checks(), pdf=mode)
+    assert path.read_text() == "original"
