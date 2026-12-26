@@ -310,4 +310,4 @@ functions:
     parameters: [sigma_x_mpa, sigma_y_mpa, tau_xy_mpa, angle_deg, allowable_mpa]
     output: sigma_1_mpa
     expected: 100.0
-    source: hand, aceengineer-website#649 check case 2; sigma_x 80, sigma_y 20 and tau_xy 40 MPa give c = 50 and R = sqrt(30^2 + 40^2) = 50, so sigma_1 = 100 MPa (Lord et al., Strength of Materials, Sec. 12.3; aceengineer-website#657 tests/parity/mcp-parity/plane_stress_state.json, digitalmodel 93ef1b3b)
+    source: hand, aceengineer-website#649 check case 2; sigma_x 80, sigma_y 20 and tau_xy 40 MPa give c = 50 and R = sqrt(30^2 + 40^2) = 50, so sigma_1 = 100 MPa (Lord et al., Strength of Materials, Sec. 12.3; aceengineer-website#657 tests/parity/mcp-parity/plane_stress_state.json, digitalmodel d9d15b76)
