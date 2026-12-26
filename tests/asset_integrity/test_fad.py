@@ -218,3 +218,28 @@ class TestBS7910Option1:
         lr_max_low = df_low["L_r"].iloc[-1]
         lr_max_high = df_high["L_r"].iloc[-1]
         assert lr_max_high < lr_max_low
+
+
+@pytest.mark.parametrize("key", ["SMYS", "SMUS"])
+@pytest.mark.parametrize("value", [True, None, "450", "", float("nan"), float("inf"), 0, -1])
+def test_collapse_strength_domain(key, value):
+    fad = _make_fad(450, 550)
+    fad.material_grade_properties[key] = value
+    with pytest.raises((TypeError, ValueError), match=key):
+        fad.get_plastic_collapse_load_ratio_limit()
+
+
+def test_collapse_grid_cannot_run_backwards():
+    with pytest.raises(ValueError, match="SMUS"):
+        _make_fad(450, 400).get_BS7910_2013_FAD()
+
+
+def test_collapse_in_pascal_int32():
+    import numpy as np
+
+    # BS 7910:2013 cl. 7.3.2, (1000 + 1200) / (2 * 1000) = 1.1.
+    fad = _make_fad(np.int32(1_000_000_000), np.int32(1_200_000_000), 200e9)
+    assert fad.get_plastic_collapse_load_ratio_limit() == pytest.approx(1.1)
+    table = fad.get_BS7910_2013_FAD()["option_1"]
+    assert table.L_r.iloc[-1] == pytest.approx(1.1)
+    assert table.K_r.iloc[0] == 1.0
