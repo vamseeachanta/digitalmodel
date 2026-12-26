@@ -184,11 +184,24 @@ class LineSection:
 def _finite(name: str, value: float) -> float:
     # numbers.Real admits NumPy scalars such as int32 and float32. Callers use
     # the returned float, never the original, so fixed-width types cannot wrap.
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    # np.timedelta64 subclasses np.signedinteger, so it passes the Real check;
+    # a NumPy dtype kind outside integer/float (m = timedelta, M = datetime)
+    # is refused, or a duration would be read as kN or m.
+    dtype = getattr(value, "dtype", None)
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or (dtype is not None and getattr(dtype, "kind", None) not in ("i", "u", "f"))
+    ):
         raise ValueError(f"{name} must be a real number")
-    if not math.isfinite(value):
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        # e.g. an int too large for a float (10**400).
+        raise ValueError(f"{name} must be finite") from None
+    if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")
-    return float(value)
+    return result
 
 
 def _declared(name: str, item: Declared, *, positive: bool) -> float:

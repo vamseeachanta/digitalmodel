@@ -1,0 +1,1 @@
+- Mooring wire and fibre rope rows from the cited MoorPy seed now expand into solver-neutral spread-mooring case specs and OrcaFlex modular specs (`data_systems.mooring_rope_cases`, #7303); each segment reports the router mass the model will use against the catalogue mass (wire 32 mm: 17.4 % lower), and nylon is refused because its hydrodynamic inputs are not established.
