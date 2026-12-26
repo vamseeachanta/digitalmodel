@@ -637,6 +637,47 @@ def _icp05_axial_capacity(fn):
     return result
 
 
+def _package_thermal_resistance_stack(fn):
+    # Issue #8060 tool example: 100 W die (0.5 mm, k 100) under a 0.05 mm TIM (k 5), 100 mm2, 0.5 K/W sink.
+    result = fn(
+        100.0,
+        [
+            {"name": "die", "thickness_mm": 0.5, "conductivity_w_mk": 100.0, "area_mm2": 100.0},
+            {"name": "TIM", "thickness_mm": 0.05, "conductivity_w_mk": 5.0, "area_mm2": 100.0},
+        ],
+        {"rth_k_w": 0.5},
+        25.0,
+        105.0,
+    )
+    # R = t / (k A): 0.05 + 0.10 K/W junction to case.
+    assert math.isclose(result["theta_jc_k_w"], 0.5e-3 / (100.0 * 100e-6) + 0.05e-3 / (5.0 * 100e-6),
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["junction_temp_c"], 25.0 + 100.0 * 0.65, rel_tol=REL_TOL)
+    assert math.isclose(result["margin_k"], 15.0, rel_tol=REL_TOL)
+    return result
+
+
+def _package_warpage_screen(fn):
+    # Issue #8060 tool example: two equal 0.5 mm layers, 100 GPa, CTE 3 and 17 ppm/K, heated 200 K.
+    result = fn([10.0, 10.0], [40.0, 30.0], [3.0, 17.0], [100.0, 100.0], [0.5, 0.5], 200.0)
+    assert math.isclose(result["cte_mismatch_strain"], 14e-6 * 200.0, rel_tol=REL_TOL)
+    radius = 1.0 / 4.2
+    sagitta_um = (radius - math.sqrt(radius**2 - 0.025**2)) * 1e6
+    assert math.isclose(result["warpage"]["substrate"]["warpage_um"], sagitta_um, rel_tol=REL_TOL)
+    return result
+
+
+def _fault_current_point_to_point(fn):
+    # Issue #8056 tool example (IAEI Magazine, July/August 2018): 1500 kVA, 5.75 %Z, 480 V on 13200 V at 6740 A.
+    result = fn(transformer_kva=1500.0, transformer_percent_z=5.75, secondary_volts_ll=480.0,
+                primary_volts_ll=13200.0, primary_short_circuit_a=6740.0)
+    fla = 1500e3 / (math.sqrt(3.0) * 480.0)
+    assert math.isclose(result.full_load_current_a, fla, rel_tol=REL_TOL)
+    assert math.isclose(result.fault_current_infinite_source_a, fla * 100.0 / 5.75, rel_tol=REL_TOL)
+    assert result.x_over_r is None
+    return result
+
+
 def _stiff_over_soft_clay_screen(fn):
     # Issue #7713 tool example: 12 m spudcan, 3 m crust of 80 kPa over 15 kPa, 30000 kN preload.
     result = fn(diameter_m=12.0, crust_thickness_m=3.0, su_crust_kpa=80.0, su_soft_kpa=15.0,
@@ -670,6 +711,62 @@ def _alpha_method_capacity(fn):
     assert math.isclose(result.alpha, 0.5 * 0.4 ** -0.5, rel_tol=REL_TOL)
     assert math.isclose(result.end_bearing_kn, 9.0 * 60.0 * math.pi / 4.0, rel_tol=REL_TOL)
     assert result.tip_condition == "plugged"
+    return result
+
+
+def _mudmat_bearing_capacity(fn):
+    # Issue #7319 tool example of mudmat_bearing_capacity: 4 m x 8 m mudmat 0.5 m deep in
+    # undrained clay, su 10 kPa, gamma' 6 kN/m3, V 800 kN, H 100 kN, M 200 kN m about B.
+    result = fn(4.0, 8.0, 0.5, "undrained", 6.0, 800.0, moment_knm=200.0,
+                undrained_shear_strength_kpa=10.0, horizontal_load_kn=100.0)
+    b_eff = 4.0 - 2.0 * 200.0 / 800.0
+    area = b_eff * 8.0
+    assert math.isclose(result.effective_width_m, b_eff, rel_tol=REL_TOL)
+    assert math.isclose(result.effective_area_m2, area, rel_tol=REL_TOL)
+    # Undrained sliding resistance su A'.
+    assert math.isclose(result.sliding_capacity_kn, 10.0 * area, rel_tol=REL_TOL)
+    sc, dc = 1.0 + 0.2 * b_eff / 8.0, 1.0 + 0.4 * 0.5 / b_eff
+    ic = 0.5 + 0.5 * math.sqrt(1.0 - 100.0 / (area * 10.0))
+    assert math.isclose(result.Nc, math.pi + 2.0, rel_tol=REL_TOL)
+    assert math.isclose(result.shape_factors["sc"], sc, rel_tol=REL_TOL)
+    assert math.isclose(result.depth_factors["dc"], dc, rel_tol=REL_TOL)
+    assert math.isclose(result.inclination_factors["ic"], ic, rel_tol=REL_TOL)
+    q_ult = 10.0 * (math.pi + 2.0) * sc * dc * ic + 6.0 * 0.5
+    assert math.isclose(result.q_ult_kpa, q_ult, rel_tol=REL_TOL)
+    return result
+
+
+def _evaluate_case(fn):
+    # Issue #7319 tool example of mudmat_vhm_capacity: 6 m x 10 m mudmat at the mudline on clay
+    # with su 5 kPa rising 1.5 kPa/m; V 800 kN, H 120 kN, M 300 kN m about B and 200 kN m about L.
+    from digitalmodel.geotechnical.mudmat_vhm import expand_cases
+
+    case = expand_cases(
+        widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+        soil_profiles=[{"name": "gradient", "condition": "undrained", "su_mudline_kpa": 5.0,
+                        "su_gradient_kpa_per_m": 1.5}],
+        load_cases=[{"name": "example", "vertical_kn": 800.0, "horizontal_kn": 120.0,
+                     "moment_knm": 300.0, "moment_other_axis_knm": 200.0}],
+    )[0]
+    result = fn(case)
+    assert math.isclose(result["eccentricity_ratio"], 300.0 / 800.0 / 6.0, rel_tol=REL_TOL)
+    assert math.isclose(result["eccentricity_ratio_l"], 200.0 / 800.0 / 10.0, rel_tol=REL_TOL)
+    # Sliding on the mudline su over B' L' = (6 - 0.75) x (10 - 0.5).
+    area = (6.0 - 2.0 * 300.0 / 800.0) * (10.0 - 2.0 * 200.0 / 800.0)
+    assert math.isclose(result["sliding_utilisation"], 120.0 / (5.0 * area), rel_tol=REL_TOL)
+    assert result["governing"] == "bearing" and result["status"] == "pass"
+    return result
+
+
+def _mudmat_vhm_capacity(fn):
+    # Issue #7319 hand case of mudmat_vhm_capacity: 5 m x 5 m mudmat at the mudline on uniform
+    # clay, su 20 kPa, central V 1000 kN; q = su Nc sc with sc = 1 + 0.2 B/L.
+    result = fn({"width_b_m": 5.0, "length_l_m": 5.0, "embedment_depth_m": 0.0},
+                {"condition": "undrained", "submerged_unit_weight_kn_m3": 6.0,
+                 "undrained_shear_strength_kpa": 20.0}, 1000.0, 0.0, 0.0)
+    assert math.isclose(result.vertical_capacity_kn, 20.0 * (math.pi + 2.0) * 1.2 * 25.0,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result.sliding_capacity_kn, 20.0 * 25.0, rel_tol=REL_TOL)
     return result
 
 
