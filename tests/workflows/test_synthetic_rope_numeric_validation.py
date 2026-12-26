@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import re
 
+import numpy as np
 import pytest
 
 from digitalmodel.synthetic_rope_mooring_fatigue.workflow import router
@@ -372,3 +373,53 @@ def test_misspelled_block_key_is_refused(cfg):
     cfg[MODULE]["creep_safety_factr"] = 10.0
     with pytest.raises(ValueError, match=r"unknown key\(s\) \['creep_safety_factr'\]"):
         router(cfg)
+
+
+@pytest.mark.parametrize("path", NUMERIC_FIELDS, ids=lambda p: ".".join(map(str, p)))
+@pytest.mark.parametrize(
+    "invalid",
+    [np.True_, np.False_, b"2", np.array([2.0]), np.ma.masked, complex(2, 0)],
+    ids=["numpy-true", "numpy-false", "bytes", "one-element-array", "masked", "complex"],
+)
+def test_rejects_numpy_booleans_and_non_scalars(cfg, path, invalid):
+    """#2744 item 1: NumPy booleans, bytes, arrays and masked entries are not magnitudes.
+
+    On main, np.True_ was read as 1.0, np.False_ as 0.0, b"2" as 2.0 and
+    np.array([2.0]) as 2.0, because float() accepts them.
+    """
+    _field_parent(cfg, path)[path[-1]] = invalid
+    with pytest.raises(ValueError, match=re.escape(path[-1])):
+        router(cfg)
+
+
+@pytest.mark.parametrize(
+    "path", [("tn_curve",), ("creep",), ("min_tension",), ("lines", 0),
+             ("lines", 0, "tension_range_bins", 0), ("lines", 0, "tn_curve")],
+    ids=lambda p: ".".join(map(str, p)),
+)
+def test_block_given_as_text_is_refused_with_value_error(cfg, path):
+    """A block written as text used to raise AttributeError (#6731 review note)."""
+    _field_parent(cfg, path)[path[-1]] = "8.0"
+    with pytest.raises(ValueError, match="must be a mapping"):
+        router(cfg)
+
+
+@pytest.mark.parametrize(
+    "convert", [np.int32, np.int64, np.float32, np.float64, np.array],
+    ids=["int32", "int64", "float32", "float64", "zero-dim-array"],
+)
+def test_numpy_real_scalars_give_the_hand_results(cfg, convert):
+    """Every input here is a whole number or a binary fraction, so each type is exact."""
+    settings = cfg[MODULE]
+    line = settings["lines"][0]
+    settings["design_life_years"] = convert(2)
+    line["MBL_kN"] = convert(10)
+    line["mean_tension_kN"] = convert(5)
+    line["min_tension_kN"] = convert(2)
+    for item in line["tension_range_bins"]:
+        item["tension_range_kN"] = convert(item["tension_range_kN"])
+        item["n_cycles"] = convert(item["n_cycles"])
+    summary = router(cfg)[MODULE]["lines"][0]
+    assert summary["total_damage"] == pytest.approx(1 / 25, rel=1e-12, abs=0.0)
+    assert summary["fatigue_margin"] == pytest.approx(12.5, rel=1e-12, abs=0.0)
+    assert summary["compression_margin"] == pytest.approx(2.0, rel=1e-12, abs=0.0)
