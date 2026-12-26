@@ -524,3 +524,19 @@ functions:
     output: total_kn
     expected: 5959.040659421058
     source: website parity, pile_axial_capacity_sand_icp05 "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m, delta_f 29 deg (the tool example)" (aceengineer-website#672, merged b143cbe5, tests/parity/mcp-parity/pile_axial_capacity_sand_icp05.json first case, digitalmodel 3a8af295); by hand, Gandina (2018) Table 2.2 closed-ended qb0.1 / qc,avg = max(1 - 0.5 log10(1 / 0.036), 0.3) = max(0.278, 0.3) = 0.3 with qc,avg = 10000 kPa, base 0.3 x 10000 x pi x 1^2 / 4 = 2356.194 kN; the call also checks that base, qc,avg and R* = 0.5 m; the shaft 3602.846 kN is the engine's integral of Table 2.1 on the 1 m grid, not a hand value (synthetic profile, no site data; log read as log10 is an assumption of the module; digitalmodel#7316)
+
+  - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
+    tool: spudcan_clay_crust_punch_through
+    tool_file: mcp-server/tools/spudcan-clay-crust-punch-through.js
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m, soft_gradient_kpa_m]
+    output: peak_load_kn
+    expected: 17049.42333103181
+    source: website parity, spudcan_clay_crust_punch_through "assumed 12 m spudcan, 3 m crust of 80 kPa over 15 kPa soft clay, 30,000 kN preload (the tool example)" (aceengineer-website#592, tests/parity/mcp-parity/spudcan_clay_crust_punch_through.json first case, digitalmodel 302017e4); by hand, the module's cylindrical punching form with 4 alpha = 3 at the seabed, 6.05 x 15 + 3 x 80 x 3 / 12 = 90.75 + 60 = 150.75 kPa, x pi x 12^2 / 4 = 17049.42 kN; the call also checks that 6.05 governs over 6.34 (155.1 kPa) and the punch-through flag at 30000 kN (assumed synthetic profile, no site data; digitalmodel#7713)
+
+  - path: digitalmodel.geotechnical.spudcan_zheng_2016.zheng_2016_peak_screen
+    tool: spudcan_stiff_over_soft_zheng_2016
+    tool_file: mcp-server/tools/spudcan-stiff-over-soft-zheng-2016.js
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_gradient_kpa_m, q_u0_kpa]
+    output: q_peak_kpa
+    expected: 233.75462899347792
+    source: website parity, spudcan_stiff_over_soft_zheng_2016 "the tool example, Lee et al. (2022) Table 2, test T1 geometry, D = 12 m, t/D = 1, 36 kPa over 14 kPa, k = 0" (aceengineer-website#595, tests/parity/mcp-parity/spudcan_stiff_over_soft_zheng_2016.json first case, digitalmodel 448fe47b); q_peak is the engine's evaluation of the Zheng et al. (2016) fit as restated in Lee et al. (2022) Eqs. 2, 3, 6 and 7, not a hand value; by hand, the call checks peak_load_kn = q_peak x pi x 12^2 / 4 and the normalised inputs su_b / su_t = 14 / 36, t / D = 1 (digitalmodel#7713)
