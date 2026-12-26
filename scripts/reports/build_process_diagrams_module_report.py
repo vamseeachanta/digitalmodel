@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="028650366740a96a6d34abe960d5ff7f9d7fa11f",
+    reviewed_revision="3a154d8e33bc3d8c6fc053802670c78c0e01be1b",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -38,7 +38,15 @@ SPEC = kit.ReportSpec(
               "and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5."},
              {"revision": "D", "date": "2026-12-26", "change":
               "Binds revision C to main commit 02865036 (the merge of #8203), which holds "
-              "the same reviewed sources as branch commit e656e188. No reported value changes."}],
+              "the same reviewed sources as branch commit e656e188. No reported value changes."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "parse_tag and parse_line_number refuse a value that is not text (NaN, a number, a "
+              "boolean, bytes, None) with TagError; before, None, NaN, numbers and booleans raised "
+              "AttributeError and bytes raised TypeError. check_sheet reports such an item tag as "
+              "invalid-tag (None stays missing-tag; 0, False and b'' were missing-tag before), and a "
+              "non-text index entry or line number as invalid-tag or invalid-line instead of "
+              "crashing (#8459). No reported value changes. The reviewed revision is the merge "
+              "commit of the pull request branch; it is to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
