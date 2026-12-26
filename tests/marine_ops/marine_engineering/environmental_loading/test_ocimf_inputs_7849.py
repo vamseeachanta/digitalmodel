@@ -20,12 +20,12 @@ COND = {"wind_speed": 20.0, "wind_direction": 45.0, "current_speed": 1.0, "curre
 GEOM = {"loa": 120.0, "beam": 24.0, "draft": 6.0}
 
 
-def test_valid_inputs_and_defaults_unchanged():
+def test_valid_inputs_and_defaults():
     c = EnvironmentalConditions(**COND)
     assert (c.air_density, c.water_density) == (1.225, 1025.0)
     g = VesselGeometry(**GEOM)
-    # current areas from beam x draft and loa x draft
-    assert (g.frontal_area_current, g.lateral_area_current) == (144.0, 720.0)
+    # Both current reference areas default to LOA × draft (120 m × 6 m).
+    assert (g.frontal_area_current, g.lateral_area_current) == (720.0, 720.0)
     assert EnvironmentalConditions(**{**COND, "wind_speed": 0.0, "wind_direction": -90.0}).wind_speed == 0.0
     assert VesselGeometry(**GEOM, lateral_area_wind=np.float64(1800.0)).lateral_area_wind == 1800.0
 

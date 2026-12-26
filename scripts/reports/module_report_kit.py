@@ -8,8 +8,9 @@ section bodies) and a ``calculate(scratch)`` function that runs public package
 functions.  This kit renders the page in the house style, encodes results at 13
 significant digits, writes the five deliverables and binds them in a SHA-256
 manifest.  ``check_delivery`` holds the integrity checks every report test runs:
-byte rebuild, manifest digests, ten section anchors, offline links, revision
-table and the docs index entry.
+byte rebuild, manifest digests, ten section anchors, offline links and the
+revision table. A report needs no row in ``docs/README.md`` (#8157): the
+``docs/reports/modules`` folder is the index.
 """
 from dataclasses import dataclass, field
 import ast
@@ -316,4 +317,3 @@ def check_delivery(spec, build_function, tmp_path):
         assert (report / unquote(parts.path)).resolve().exists(), href
     for row in json.loads((report / "changes.json").read_text(encoding="utf-8")):
         assert f"<td>{row['revision']}</td><td>{row['date']}</td>" in page
-    assert f"reports/modules/{spec.slug}/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")

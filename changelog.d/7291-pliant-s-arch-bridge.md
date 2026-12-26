@@ -1,0 +1,1 @@
+- The OrcaFlex bridge of `riser_database.flexible_riser_cases` writes the A02 pliant-S rows (East and West): the steep-S arch model plus the lower-line seabed tether as a riser link at its held arclength from End B (#7291).

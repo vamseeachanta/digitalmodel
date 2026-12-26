@@ -187,6 +187,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_installation_pamphlet_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_database_module_report.py": (
+        "renders the riser_database core review under "
+        "docs/reports/modules/riser_database, not docs/api; "
+        "tests/reporting/test_riser_database_module_report.py verifies "
+        "byte reproduction, digest bindings and hand counts"
+    ),
     "scripts/reports/build_riser_results_module_report.py": (
         "renders the riser results exchange analysis under "
         "docs/reports/modules/riser_results, not docs/api; "
@@ -247,6 +253,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_cathodic_protection_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_jumper_tools_module_report.py": (
+        "renders the subsea jumper tools analysis under "
+        "docs/reports/modules/jumper_tools, not docs/api; "
+        "tests/reporting/test_jumper_tools_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
         "renders the mooring catenary analysis under "
         "docs/reports/modules/mooring_analysis, not docs/api; "
@@ -279,6 +291,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_economics_module_report.py": (
+        "renders the economics analysis under docs/reports/modules/economics, "
+        "not docs/api; tests/reporting/test_economics_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_uncertainty_module_report.py": (
         "renders the uncertainty analysis under docs/reports/modules/uncertainty, "
         "not docs/api; tests/reporting/test_uncertainty_module_report.py verifies "
@@ -309,6 +326,18 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_reservoir_module_report.py": (
         "renders the reservoir analysis under docs/reports/modules/reservoir, "
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_module_report.py": (
+        "renders the field_development analysis under "
+        "docs/reports/modules/field_development, not docs/api; "
+        "tests/reporting/test_field_development_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_timeline_module_report.py": (
+        "renders the field_development timeline analysis under "
+        "docs/reports/modules/field_development_timeline, not docs/api; "
+        "tests/reporting/test_field_development_timeline_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_floating_wind_module_report.py": (
@@ -345,6 +374,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_thermal_module_report.py": (
         "renders the thermal analysis under docs/reports/modules/thermal, "
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_wave_loads_module_report.py": (
+        "renders the wave_loads analysis under docs/reports/modules/wave_loads, "
+        "not docs/api; tests/reporting/test_wave_loads_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": (
