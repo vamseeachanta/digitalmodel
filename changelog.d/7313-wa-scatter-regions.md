@@ -1,0 +1,1 @@
+- `data/regional_metocean` holds two Western Australia regions, `sw_australia_rottnest_island_02` and `nw_australia_exmouth`, that reference the WA DoT buoy scatters of `data/wave_scatter`; `operational_cases` covers their 50,202 and 21,555 valid hours (#7313).

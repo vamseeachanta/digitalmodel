@@ -1,0 +1,1 @@
+- `current_loads.drag_per_metre` refuses a NaN or infinite speed with a `ValueError`, as `reynolds_number` does, and refuses finite inputs whose product overflows to inf; a float32 speed is squared in Python float (#6366).

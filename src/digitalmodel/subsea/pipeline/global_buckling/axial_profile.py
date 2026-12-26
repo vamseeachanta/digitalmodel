@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate as _v
+
 __all__ = [
     "anchor_length",
     "feed_in_per_buckle",
@@ -39,21 +41,27 @@ __all__ = [
 ]
 
 
-def _check_finite(name: str, value: float) -> None:
+def _check_positive(name: str, value: float) -> float:
+    return _v.positive(name, value)
+
+
+def _check_non_negative(name: str, value: float) -> float:
+    return _v.non_negative(name, value)
+
+
+def _check_result(name: str, value: float, *, nonzero: bool) -> float:
+    """Refuse a result that overflowed, or underflowed to zero from nonzero inputs.
+
+    Every input has passed its own finite and sign check, but a quotient or
+    product of finite floats can still leave the float range (issue #6354).
+    """
     if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-
-
-def _check_positive(name: str, value: float) -> None:
-    _check_finite(name, value)
-    if value <= 0.0:
-        raise ValueError(f"{name} must be positive, got {value!r}")
-
-
-def _check_non_negative(name: str, value: float) -> None:
-    _check_finite(name, value)
-    if value < 0.0:
-        raise ValueError(f"{name} must be zero or positive, got {value!r}")
+        raise ValueError(f"{name} must be finite; the inputs give {value!r}")
+    if nonzero and value == 0.0:
+        raise ValueError(
+            f"{name} underflowed to zero from nonzero inputs; it is not representable"
+        )
+    return value
 
 
 def friction_force_per_length(
@@ -68,9 +76,9 @@ def friction_force_per_length(
     ``mu_a`` (derived here).  Zero or negative weight or friction is refused,
     because the profile functions divide by ``f_a``.
     """
-    _check_positive("submerged_weight_N_m", submerged_weight_N_m)
-    _check_positive("axial_friction", axial_friction)
-    return axial_friction * submerged_weight_N_m
+    weight = _check_positive("submerged_weight_N_m", submerged_weight_N_m)
+    friction = _check_positive("axial_friction", axial_friction)
+    return _check_result("friction_force_per_length", friction * weight, nonzero=True)
 
 
 def anchor_length(
@@ -91,10 +99,11 @@ def anchor_length(
     an unlimited line; on a short line (:func:`is_short_line`) the two
     profiles meet before it is reached.
     """
-    _check_non_negative("restrained_force_N", restrained_force_N)
-    _check_positive("friction_N_m", friction_N_m)
-    _check_non_negative("end_tension_N", end_tension_N)
-    return (restrained_force_N + end_tension_N) / friction_N_m
+    force = _check_non_negative("restrained_force_N", restrained_force_N)
+    friction = _check_positive("friction_N_m", friction_N_m)
+    tension = _check_non_negative("end_tension_N", end_tension_N)
+    total = force + tension
+    return _check_result("anchor_length", total / friction, nonzero=total > 0.0)
 
 
 def is_short_line(
@@ -116,19 +125,20 @@ def is_short_line(
     line is reported as long (``False``).  A short line has no fully
     restrained section and is a candidate for walking.
     """
-    _check_positive("length_m", length_m)
+    length_m = _check_positive("length_m", length_m)
     if len(end_tensions_N) != 2:
         raise ValueError("end_tensions_N must hold two values, one for each end")
     t1, t2 = end_tensions_N
     total_anchor = anchor_length(restrained_force_N, friction_N_m, t1) + anchor_length(
         restrained_force_N, friction_N_m, t2
     )
+    _check_result("total anchor length", total_anchor, nonzero=False)
     return length_m < total_anchor
 
 
 def _force_drop(restrained_force_N: float, post_buckle_force_N: float) -> float:
-    _check_non_negative("restrained_force_N", restrained_force_N)
-    _check_non_negative("post_buckle_force_N", post_buckle_force_N)
+    restrained_force_N = _check_non_negative("restrained_force_N", restrained_force_N)
+    post_buckle_force_N = _check_non_negative("post_buckle_force_N", post_buckle_force_N)
     if post_buckle_force_N > restrained_force_N:
         raise ValueError(
             "post_buckle_force_N must not exceed restrained_force_N: "
@@ -153,9 +163,11 @@ def virtual_anchor_spacing(
     VAS goes to zero as ``P_b`` approaches ``S_fr``.  ``|P_b| > |S_fr|`` and
     zero or negative friction are refused.
     """
-    _check_positive("friction_N_m", friction_N_m)
+    friction = _check_positive("friction_N_m", friction_N_m)
     drop = _force_drop(restrained_force_N, post_buckle_force_N)
-    return 2.0 * drop / friction_N_m
+    return _check_result(
+        "virtual_anchor_spacing", 2.0 * drop / friction, nonzero=drop > 0.0
+    )
 
 
 def feed_in_per_buckle(
@@ -177,8 +189,9 @@ def feed_in_per_buckle(
     ``E`` and ``A`` are the steel modulus and wall cross-section area, as in
     :attr:`PipeSection.EA <digitalmodel.subsea.pipeline.global_buckling.PipeSection.EA>`.
     """
-    _check_positive("friction_N_m", friction_N_m)
-    _check_positive("e_modulus_pa", e_modulus_pa)
-    _check_positive("area_m2", area_m2)
+    friction = _check_positive("friction_N_m", friction_N_m)
+    modulus = _check_positive("e_modulus_pa", e_modulus_pa)
+    area = _check_positive("area_m2", area_m2)
     drop = _force_drop(restrained_force_N, post_buckle_force_N)
-    return drop * drop / (friction_N_m * e_modulus_pa * area_m2)
+    feed_in = drop * drop / (friction * modulus * area)
+    return _check_result("feed_in_per_buckle", feed_in, nonzero=drop > 0.0)

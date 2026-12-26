@@ -309,7 +309,7 @@ Implementation runs in a dedicated worktree off `origin/main`, never in the
 shared checkout, which sits on an unrelated feature branch. Worktrees live on
 the large data volume rather than the root filesystem, which is near capacity.
 
-No OpenFOAM installation exists on `ace-linux-1` (`which interFoam checkMesh`
+No OpenFOAM installation exists on the Linux development workstation (`which interFoam checkMesh`
 returns nothing, 2026-08-05). Every test above is a pure-filesystem fixture with
 `prepare_prebuilt_execution` patched at the boundary. The shipped attested path
 is exercised by CI (`.github/workflows/gmsh-meshing-tests.yml`), not by this

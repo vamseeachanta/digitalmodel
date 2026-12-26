@@ -83,6 +83,7 @@ not a design qualification.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, field, replace
 from typing import Literal, Sequence
 
@@ -693,12 +694,12 @@ class RCBuckleResult:
 
 
 def _check_positive(name: str, value: float) -> None:
-    if not (isinstance(value, (int, float)) and math.isfinite(value) and value > 0.0):
+    if not (isinstance(value, numbers.Real) and math.isfinite(value) and value > 0.0):
         raise ValueError(f"{name} must be positive and finite, got {value!r}")
 
 
 def _check_non_negative(name: str, value: float) -> None:
-    if not (isinstance(value, (int, float)) and math.isfinite(value) and value >= 0.0):
+    if not (isinstance(value, numbers.Real) and math.isfinite(value) and value >= 0.0):
         raise ValueError(f"{name} must be zero or positive and finite, got {value!r}")
 
 
