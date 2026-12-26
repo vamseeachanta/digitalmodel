@@ -251,15 +251,16 @@ def test_a72_save_result_tables_writes_not_assessed_rows(tmp_path):
     components.bs7910_2013_flaw_growth = growth
     components.save_result_tables()
 
-    for suffix, length_column in (
-            ("unstable_fracture_limits", "flaw_length"),
-            ("approximate_min_initial_flaw", "initial_flaw_length"),
-            ("flaw_growth", "c"),
-            ("time_marching_min_initial_flaw", "c")):
+    # The detailed growth of c = 0.5 has no approximate seed depth (A78).
+    for suffix, length_column, reason in (
+            ("unstable_fracture_limits", "flaw_length", "a/c"),
+            ("approximate_min_initial_flaw", "initial_flaw_length", "a/c"),
+            ("flaw_growth", "c", "initial flaw depth"),
+            ("time_marching_min_initial_flaw", "c", "initial flaw depth")):
         saved = pd.read_csv(tmp_path / f"run_{suffix}.csv")
         skipped = saved[saved.assessed == False]  # noqa: E712
         assert skipped[length_column].tolist() == [0.5], suffix
-        assert "a/c" in skipped.not_assessed_reason.iloc[0], suffix
+        assert reason in skipped.not_assessed_reason.iloc[0], suffix
         assert set(saved[saved.assessed == True][length_column]) == {10.0}  # noqa: E712
     approx = pd.read_csv(tmp_path / "run_approximate_min_initial_flaw.csv")
     assessed = approx[approx.assessed == True]  # noqa: E712
