@@ -42,8 +42,10 @@ looped or ring header passes on the stated assumption that isolation valves let
 any one segment be taken out. Valve arrangement is not checked here.
 
 Not established by this module: failure-rate data. IEEE 493 (Gold Book) tables
-and other databases are not held; the user supplies MTBF and MTTR with their own
-source. Without them availability is reported ``None`` ("not established") and
+are not held; the user supplies MTBF and MTTR with their own source.
+``digitalmodel.thermal.cooling_reliability_data`` holds chiller, cooling-tower
+and pump rows from US Army TM 5-698-5 (2006) appendix B with page locators,
+which a caller may pass as that source. Without them availability is reported ``None`` ("not established") and
 only unit counts and capacity are given. Common-cause failures, controls and
 power supply, standby start failures and shared repair crews are not modelled;
 each makes the true availability lower than this figure.

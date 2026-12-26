@@ -133,6 +133,26 @@ sources:
       The region holds no values of its own: its scatter is the data/wave_scatter
       row dotwa-cape-naturaliste-02-2011-2020, whose citation (same source, with file hashes) is in
       data/wave_scatter/sources.yml.
+  isd_014033_ekofisk:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 014033-99999 "EKOFISK OIL PLTFRM" (Norway, ICAO ENEK), hourly wind
+    edition_or_date: yearly files 2013 to 2025, read 26 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/014033-99999-{YEAR}.gz
+    locators:
+      north_sea_ekofisk_014033: "file data/regional_metocean/isd_014033_ekofisk_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_014033_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 56.550 N 3.250 E and elevation 48.8 m (isd-history.csv; the records give
+      56.500 to 56.540 N, 3.200 to 3.220 E and 10 m). The station reported FM-15 (METAR)
+      to 2016 and FM-13 (SYNOP from a sea station) from 2018; only FM-13 reports are
+      read. FM-13 hours with a valid wind record by calendar year (valid / hours, calm):
+      2013 to 2016 0 (FM-15 only); 2017 572 / 8,760, 0; 2018 8,101 / 8,760, 2;
+      2019 8,514 / 8,760, 0; 2020 8,167 / 8,784, 0; 2021 8,424 / 8,760, 0;
+      2022 4,138 / 8,760, 0; 2023 7,080 / 8,760, 0; 2024 6,974 / 8,784, 1;
+      2025 4,618 / 8,760, 0 (file ends in August). Years 2018 to 2021, 2023 and 2024
+      hold at least 70 % of their hours and are used: 47,260 hours. Speeds are held to
+      0.1 m/s.
   isd_868905_albacora_p25:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind
