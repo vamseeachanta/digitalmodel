@@ -18,5 +18,10 @@
     "change": "Source re-read in the IMO-hosted copy of MEPC.1/Circ.896 (SHA-256 recorded): the Appendix 2 Table 1 CSV matches the circular in all 1872 cells (independent parse, record bound to the CSV by SHA-256); F2 is settled: para 2.4.4.2 leaves the operational domain to the validated operations manual and does not state apparent or true wind, so the apparent-wind stowage limit is the module's own basis; the open top bin centre is recorded as to verify, with no effect on the matrix result. F3 stays open for the ITTC clauses. No computed value changes.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Hand check of the Appendix 2 matrix run [H10]: an independent closed-form recomputation from the CSV reproduces f_eff P_eff 554.537 kW, q 1049 and sum W 0.5014 at relative 1e-12, with the resistance cap R(6.1728 m/s) = 384.192 kN and the boundary cell worked by hand. Open finding F6: the 135 and 225 deg mirror cells at TWS10 5.5 m/s tie at the q boundary (equal forces; the stable sort keeps the CSV column order); the other order gives 554.696 kW. No computed value changes.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]
