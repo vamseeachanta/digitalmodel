@@ -1,0 +1,1266 @@
+{
+ "note": "Outputs of the Deckhand MCP tool semisub_heave (aceengineer-website mcp-server/tools/semisub-heave.js) for table nodes. The first cell was called on the live service; all cells were run through mcp-server/local.js at the live service commit, and the first cell agreed exactly. Arguments: the table's members, mass_t = displacement, added_mass_t = the module's pontoon added mass, damping_kn_s_m = B of the cell; deep water except the one cell marked finite_depth_known_cause.",
+ "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "retrieved_utc": "2026-12-23T23:02Z",
+ "cells": [
+  {
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 12.0,
+    "T": 20.0,
+    "b_p": 12.0,
+    "h_p": 8.0,
+    "Ca": 1.5,
+    "zeta": 0.05
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": -12.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": -12.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     }
+    ],
+    "mass_t": 29180.38890803824,
+    "added_mass_t": 41732.91681028681,
+    "damping_kn_s_m": 1795.7352936002133
+   },
+   "waterplane_area_m2": 452.3893421169302,
+   "stiffness_kn_m": 4547.334540417768,
+   "added_mass_t": 41732.91681028681,
+   "natural_period_s": 24.81220044852056,
+   "cancellation_period_s": 23.473943584520832,
+   "rao_m_m": {
+    "8": 0.0424187853723816,
+    "12": 0.3102163660300194,
+    "16": 0.5251449481579332,
+    "20": 0.5236559809731273,
+    "25": 1.0916724163548752
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 6.0,
+    "T": 13.0,
+    "b_p": 6.0,
+    "h_p": 4.0,
+    "Ca": 0.5,
+    "zeta": 0.005
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -13.0,
+      "z_top_m": -9.0,
+      "length_m": 120.0,
+      "width_m": 6.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -13.0,
+      "z_top_m": -9.0,
+      "length_m": 120.0,
+      "width_m": 6.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     }
+    ],
+    "mass_t": 6947.322920257169,
+    "added_mass_t": 3477.7430675239007,
+    "damping_kn_s_m": 34.42610297883401
+   },
+   "waterplane_area_m2": 113.09733552923255,
+   "stiffness_kn_m": 1136.833635104442,
+   "added_mass_t": 3477.7430675239007,
+   "natural_period_s": 19.027021873802052,
+   "cancellation_period_s": 17.823135309967732,
+   "rao_m_m": {
+    "8": 0.04811442160834462,
+    "12": 0.30852466986086124,
+    "16": 0.3515862303758746,
+    "20": 1.9530540012483109,
+    "25": 1.07513432359373
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 24.0,
+    "T": 40.0,
+    "b_p": 30.0,
+    "h_p": 12.0,
+    "Ca": 2.5,
+    "zeta": 0.2
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -40.0,
+      "z_top_m": -28.0,
+      "length_m": 120.0,
+      "width_m": 30.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -40.0,
+      "z_top_m": -28.0,
+      "length_m": 120.0,
+      "width_m": 30.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -28.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -28.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -28.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -28.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     }
+    ],
+    "mass_t": 140494.29647502358,
+    "added_mass_t": 434717.8834404876,
+    "damping_kn_s_m": 40914.99256789905
+   },
+   "waterplane_area_m2": 1809.5573684677208,
+   "stiffness_kn_m": 18189.338161671072,
+   "added_mass_t": 434717.8834404876,
+   "natural_period_s": 35.33340216409053,
+   "cancellation_period_s": 33.336571235917674,
+   "rao_m_m": {
+    "8": 0.015011399839249935,
+    "12": 0.1942573161679153,
+    "16": 0.4174762558247169,
+    "20": 0.5266317223253302,
+    "25": 0.527605836300742
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 18.0,
+    "T": 30.0,
+    "b_p": 18.0,
+    "h_p": 10.0,
+    "Ca": 1.0,
+    "zeta": 0.1
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -30.0,
+      "z_top_m": -20.0,
+      "length_m": 120.0,
+      "width_m": 18.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -30.0,
+      "z_top_m": -20.0,
+      "length_m": 120.0,
+      "width_m": 18.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     }
+    ],
+    "mass_t": 65146.4584051434,
+    "added_mass_t": 62599.375215430206,
+    "damping_kn_s_m": 7230.579074013133
+   },
+   "waterplane_area_m2": 1017.8760197630929,
+   "stiffness_kn_m": 10231.502715939976,
+   "added_mass_t": 62599.3752154302,
+   "natural_period_s": 22.20156191204495,
+   "cancellation_period_s": 19.79435700282579,
+   "rao_m_m": {
+    "8": 0.018735687751975424,
+    "12": 0.1901057479371108,
+    "16": 0.2945879442395006,
+    "20": 0.0807649784620486,
+    "25": 1.139396568655
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 9.0,
+    "T": 25.0,
+    "b_p": 24.0,
+    "h_p": 6.0,
+    "Ca": 2.0,
+    "zeta": 0.02
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -25.0,
+      "z_top_m": -19.0,
+      "length_m": 120.0,
+      "width_m": 24.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -25.0,
+      "z_top_m": -19.0,
+      "length_m": 120.0,
+      "width_m": 24.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     }
+    ],
+    "mass_t": 40379.78387122155,
+    "added_mass_t": 222575.55632152964,
+    "damping_kn_s_m": 1037.3867701784236
+   },
+   "waterplane_area_m2": 254.46900494077323,
+   "stiffness_kn_m": 2557.875678984994,
+   "added_mass_t": 222575.55632152964,
+   "natural_period_s": 63.70611916168304,
+   "cancellation_period_s": null,
+   "rao_m_m": {
+    "8": 0.03767084093017632,
+    "12": 0.3116178849693897,
+    "16": 0.5913462557431579,
+    "20": 0.7339476027900157,
+    "25": 0.8234743004322912
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  {
+   "table": "columns_6",
+   "inputs": {
+    "D_c": 15.0,
+    "T": 20.0,
+    "b_p": 18.0,
+    "h_p": 8.0,
+    "Ca": 1.5,
+    "zeta": 0.05
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": -12.0,
+      "length_m": 120.0,
+      "width_m": 18.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": -12.0,
+      "length_m": 120.0,
+      "width_m": 18.0
+     },
+     {
+      "x_m": -40.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 15.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 15.0
+     },
+     {
+      "x_m": 40.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 15.0
+     },
+     {
+      "x_m": -40.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 15.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 15.0
+     },
+     {
+      "x_m": 40.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 15.0
+     }
+    ],
+    "mass_t": 48465.53650321463,
+    "added_mass_t": 93899.06282314533,
+    "damping_kn_s_m": 3895.247885593738
+   },
+   "waterplane_area_m2": 1060.287520586555,
+   "stiffness_kn_m": 10657.815329104142,
+   "added_mass_t": 93899.06282314533,
+   "natural_period_s": 22.963959804923892,
+   "cancellation_period_s": 21.50989528562271,
+   "rao_m_m": {
+    "8": 0.0462511417031911,
+    "12": 0.30618965017486804,
+    "16": 0.4932752712657249,
+    "20": 0.3554519404609487,
+    "25": 1.2725351827674336
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_6",
+   "inputs": {
+    "D_c": 21.0,
+    "T": 35.0,
+    "b_p": 12.0,
+    "h_p": 12.0,
+    "Ca": 1.0,
+    "zeta": 0.2
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -35.0,
+      "z_top_m": -23.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -35.0,
+      "z_top_m": -23.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": -40.0,
+      "y_m": -30.0,
+      "z_bottom_m": -23.0,
+      "z_top_m": 20.0,
+      "diameter_m": 21.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -23.0,
+      "z_top_m": 20.0,
+      "diameter_m": 21.0
+     },
+     {
+      "x_m": 40.0,
+      "y_m": -30.0,
+      "z_bottom_m": -23.0,
+      "z_top_m": 20.0,
+      "diameter_m": 21.0
+     },
+     {
+      "x_m": -40.0,
+      "y_m": 30.0,
+      "z_bottom_m": -23.0,
+      "z_top_m": 20.0,
+      "diameter_m": 21.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -23.0,
+      "z_top_m": 20.0,
+      "diameter_m": 21.0
+     },
+     {
+      "x_m": 40.0,
+      "y_m": 30.0,
+      "z_bottom_m": -23.0,
+      "z_top_m": 20.0,
+      "diameter_m": 21.0
+     }
+    ],
+    "mass_t": 84416.70546374295,
+    "added_mass_t": 27821.944540191205,
+    "damping_kn_s_m": 19368.38189164422
+   },
+   "waterplane_area_m2": 2078.163540349648,
+   "stiffness_kn_m": 20889.318045044118,
+   "added_mass_t": 27821.944540191205,
+   "natural_period_s": 14.564277812110488,
+   "cancellation_period_s": 9.62780356751109,
+   "rao_m_m": {
+    "8": 0.0007031438433815756,
+    "12": 0.15587570674972467,
+    "16": 0.8732441176535191,
+    "20": 0.9772126704103324,
+    "25": 0.9822731272298982
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_6",
+   "inputs": {
+    "D_c": 6.0,
+    "T": 16.0,
+    "b_p": 30.0,
+    "h_p": 10.0,
+    "Ca": 2.5,
+    "zeta": 0.02
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -16.0,
+      "z_top_m": -6.0,
+      "length_m": 120.0,
+      "width_m": 30.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -16.0,
+      "z_top_m": -6.0,
+      "length_m": 120.0,
+      "width_m": 30.0
+     },
+     {
+      "x_m": -40.0,
+      "y_m": -30.0,
+      "z_bottom_m": -6.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -6.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": 40.0,
+      "y_m": -30.0,
+      "z_bottom_m": -6.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": -40.0,
+      "y_m": 30.0,
+      "z_bottom_m": -6.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -6.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     },
+     {
+      "x_m": 40.0,
+      "y_m": 30.0,
+      "z_bottom_m": -6.0,
+      "z_top_m": 20.0,
+      "diameter_m": 6.0
+     }
+    ],
+    "mass_t": 74843.32292025717,
+    "added_mass_t": 434717.8834404876,
+    "damping_kn_s_m": 1179.1043908342874
+   },
+   "waterplane_area_m2": 169.64600329384882,
+   "stiffness_kn_m": 1705.2504526566627,
+   "added_mass_t": 434717.8834404876,
+   "natural_period_s": 108.6135378615345,
+   "cancellation_period_s": null,
+   "rao_m_m": {
+    "8": 0.07809761768507988,
+    "12": 0.43402466846000237,
+    "16": 0.7187842200386221,
+    "20": 0.8382940526205026,
+    "25": 0.9047927107437178
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  {
+   "table": "columns_8",
+   "inputs": {
+    "D_c": 12.0,
+    "T": 25.0,
+    "b_p": 12.0,
+    "h_p": 6.0,
+    "Ca": 1.5,
+    "zeta": 0.1
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -25.0,
+      "z_top_m": -19.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -25.0,
+      "z_top_m": -19.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -19.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     }
+    ],
+    "mass_t": 35332.56487545443,
+    "added_mass_t": 41732.91681028681,
+    "damping_kn_s_m": 5294.846753162959
+   },
+   "waterplane_area_m2": 904.7786842338603,
+   "stiffness_kn_m": 9094.669080835534,
+   "added_mass_t": 41732.91681028681,
+   "natural_period_s": 18.29011205770262,
+   "cancellation_period_s": 15.674581190091263,
+   "rao_m_m": {
+    "8": 0.024527498940785538,
+    "12": 0.15967059998311556,
+    "16": 0.07749583215879098,
+    "20": 1.1942287766631863,
+    "25": 1.05627391555353
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_8",
+   "inputs": {
+    "D_c": 24.0,
+    "T": 13.0,
+    "b_p": 6.0,
+    "h_p": 4.0,
+    "Ca": 0.5,
+    "zeta": 0.05
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -13.0,
+      "z_top_m": -9.0,
+      "length_m": 120.0,
+      "width_m": 6.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -13.0,
+      "z_top_m": -9.0,
+      "length_m": 120.0,
+      "width_m": 6.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -9.0,
+      "z_top_m": 20.0,
+      "diameter_m": 24.0
+     }
+    ],
+    "mass_t": 39290.333448229445,
+    "added_mass_t": 3477.7430675239007,
+    "damping_kn_s_m": 3944.4213929783436
+   },
+   "waterplane_area_m2": 3619.114736935441,
+   "stiffness_kn_m": 36378.67632334214,
+   "added_mass_t": 3477.7430675239007,
+   "natural_period_s": 6.812653193152102,
+   "cancellation_period_s": null,
+   "rao_m_m": {
+    "8": 0.2917243365535013,
+    "12": 0.6429416312736062,
+    "16": 0.8779550171761166,
+    "20": 0.9486161467890025,
+    "25": 0.9785838829815214
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  {
+   "table": "columns_8",
+   "inputs": {
+    "D_c": 18.0,
+    "T": 40.0,
+    "b_p": 24.0,
+    "h_p": 8.0,
+    "Ca": 2.0,
+    "zeta": 0.005
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -40.0,
+      "z_top_m": -32.0,
+      "length_m": 120.0,
+      "width_m": 24.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -40.0,
+      "z_top_m": -32.0,
+      "length_m": 120.0,
+      "width_m": 24.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -32.0,
+      "z_top_m": 20.0,
+      "diameter_m": 18.0
+     }
+    ],
+    "mass_t": 114004.66689645889,
+    "added_mass_t": 222575.55632152964,
+    "damping_kn_s_m": 829.9061956614776
+   },
+   "waterplane_area_m2": 2035.7520395261856,
+   "stiffness_kn_m": 20463.005431879952,
+   "added_mass_t": 222575.55632152964,
+   "natural_period_s": 25.482348779489364,
+   "cancellation_period_s": 22.45398112335846,
+   "rao_m_m": {
+    "8": 0.011935933028795387,
+    "12": 0.1527136120786461,
+    "16": 0.3047945630924169,
+    "20": 0.27021867134706967,
+    "25": 3.7336976422339174
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_8",
+   "inputs": {
+    "D_c": 9.0,
+    "T": 30.0,
+    "b_p": 18.0,
+    "h_p": 12.0,
+    "Ca": 1.0,
+    "zeta": 0.2
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -30.0,
+      "z_top_m": -18.0,
+      "length_m": 120.0,
+      "width_m": 18.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -30.0,
+      "z_top_m": -18.0,
+      "length_m": 120.0,
+      "width_m": 18.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": -30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": -30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": -45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": -15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": 15.0,
+      "y_m": 30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     },
+     {
+      "x_m": 45.0,
+      "y_m": 30.0,
+      "z_bottom_m": -18.0,
+      "z_top_m": 20.0,
+      "diameter_m": 9.0
+     }
+    ],
+    "mass_t": 62525.90628231452,
+    "added_mass_t": 62599.375215430206,
+    "damping_kn_s_m": 10120.156747706744
+   },
+   "waterplane_area_m2": 508.9380098815464,
+   "stiffness_kn_m": 5115.751357969988,
+   "added_mass_t": 62599.3752154302,
+   "natural_period_s": 31.0740376799595,
+   "cancellation_period_s": 29.47360584911219,
+   "rao_m_m": {
+    "8": 0.030347596849098577,
+    "12": 0.26130848065327744,
+    "16": 0.486970583776522,
+    "20": 0.5582305136566987,
+    "25": 0.4398057552910264
+   },
+   "warnings": []
+  },
+  {
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 12.0,
+    "T": 20.0,
+    "b_p": 12.0,
+    "h_p": 8.0,
+    "Ca": 1.5,
+    "zeta": 0.05
+   },
+   "tool_args": {
+    "members": [
+     {
+      "x_m": 0.0,
+      "y_m": -30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": -12.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": 0.0,
+      "y_m": 30.0,
+      "z_bottom_m": -20.0,
+      "z_top_m": -12.0,
+      "length_m": 120.0,
+      "width_m": 12.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": -30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": -30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     },
+     {
+      "x_m": 30.0,
+      "y_m": 30.0,
+      "z_bottom_m": -12.0,
+      "z_top_m": 20.0,
+      "diameter_m": 12.0
+     }
+    ],
+    "mass_t": 29180.38890803824,
+    "added_mass_t": 41732.91681028681,
+    "damping_kn_s_m": 1795.7352936002133,
+    "water_depth_m": 100.0
+   },
+   "waterplane_area_m2": 452.3893421169302,
+   "stiffness_kn_m": 4547.334540417768,
+   "added_mass_t": 41732.91681028681,
+   "natural_period_s": 24.81220044852056,
+   "cancellation_period_s": 23.064897000480222,
+   "rao_m_m": {
+    "8": 0.04241965239788392,
+    "12": 0.3063816804466265,
+    "16": 0.49654427481480135,
+    "20": 0.4479047327471819,
+    "25": 1.4068830954493887
+   },
+   "warnings": [],
+   "finite_depth_known_cause": "aceengineer-website #514"
+  }
+ ],
+ "live_call": {
+  "note": "Live service call on the first cell (same arguments), server commit as above.",
+  "table": "columns_4",
+  "inputs": {
+   "D_c": 12.0,
+   "T": 20.0,
+   "b_p": 12.0,
+   "h_p": 8.0,
+   "Ca": 1.5,
+   "zeta": 0.05
+  },
+  "natural_period_s": 24.81220044852056,
+  "cancellation_period_s": 23.473943584520832,
+  "waterplane_area_m2": 452.3893421169302,
+  "added_mass_t": 41732.91681028681,
+  "rao_table": [
+   {
+    "period_s": 5,
+    "rao_m_m": 0.002461546856649283
+   },
+   {
+    "period_s": 6,
+    "rao_m_m": 0.025181599794920517
+   },
+   {
+    "period_s": 7,
+    "rao_m_m": 0.02921775732696546
+   },
+   {
+    "period_s": 8,
+    "rao_m_m": 0.0424187853723816
+   },
+   {
+    "period_s": 9,
+    "rao_m_m": 0.019000476623992346
+   },
+   {
+    "period_s": 10,
+    "rao_m_m": 0.11676917859686722
+   },
+   {
+    "period_s": 11,
+    "rao_m_m": 0.21885002670815412
+   },
+   {
+    "period_s": 12,
+    "rao_m_m": 0.3102163660300194
+   },
+   {
+    "period_s": 13,
+    "rao_m_m": 0.3861405162121275
+   },
+   {
+    "period_s": 14,
+    "rao_m_m": 0.44641236254552136
+   },
+   {
+    "period_s": 15,
+    "rao_m_m": 0.492296117482424
+   },
+   {
+    "period_s": 16,
+    "rao_m_m": 0.5251449481579332
+   },
+   {
+    "period_s": 17,
+    "rao_m_m": 0.5457621616034765
+   },
+   {
+    "period_s": 18,
+    "rao_m_m": 0.5539799445094498
+   },
+   {
+    "period_s": 19,
+    "rao_m_m": 0.5480910119829944
+   },
+   {
+    "period_s": 20,
+    "rao_m_m": 0.5236559809731273
+   },
+   {
+    "period_s": 21,
+    "rao_m_m": 0.47055669819936263
+   },
+   {
+    "period_s": 22,
+    "rao_m_m": 0.3648021121626496
+   },
+   {
+    "period_s": 23,
+    "rao_m_m": 0.14334154739261543
+   },
+   {
+    "period_s": 24,
+    "rao_m_m": 0.3543472322746304
+   },
+   {
+    "period_s": 25,
+    "rao_m_m": 1.0916724163548752
+   },
+   {
+    "period_s": 26,
+    "rao_m_m": 1.2946571263945392
+   },
+   {
+    "period_s": 27,
+    "rao_m_m": 1.2371658710592723
+   },
+   {
+    "period_s": 28,
+    "rao_m_m": 1.174788973717131
+   },
+   {
+    "period_s": 29,
+    "rao_m_m": 1.130665249154887
+   },
+   {
+    "period_s": 30,
+    "rao_m_m": 1.1001562550067348
+   }
+  ]
+ }
+}

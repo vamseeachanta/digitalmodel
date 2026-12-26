@@ -1,0 +1,856 @@
+{
+ "rho_t_m3": 1.025,
+ "g_m_s2": 9.80665,
+ "rao_periods_s": [
+  8.0,
+  12.0,
+  16.0,
+  20.0,
+  25.0
+ ],
+ "cells_refined_total": 161676,
+ "cells_base_total": 110406,
+ "violations_total": 0,
+ "build_seconds_wall": 398.93823390000034,
+ "tables": {
+  "columns_4": {
+   "function": "digitalmodel.naval_architecture.semisub_heave.heave_screen",
+   "n_columns": 4,
+   "pontoon_length_m": 120.0,
+   "build_seconds": {
+    "base": 137.2925433999626,
+    "refined": 113.11189860000741
+   },
+   "base": {
+    "axes": {
+     "D_c": 7,
+     "T": 7,
+     "b_p": 5,
+     "h_p": 5,
+     "Ca": 5,
+     "zeta": 6
+    },
+    "cells": 36750,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "D_c": 9,
+     "T": 7,
+     "b_p": 5,
+     "h_p": 5,
+     "Ca": 5,
+     "zeta": 6
+    },
+    "axis_ranges": {
+     "D_c": [
+      6.0,
+      24.0
+     ],
+     "T": [
+      13.0,
+      40.0
+     ],
+     "b_p": [
+      6.0,
+      30.0
+     ],
+     "h_p": [
+      4.0,
+      12.0
+     ],
+     "Ca": [
+      0.5,
+      2.5
+     ],
+     "zeta": [
+      0.005,
+      0.5
+     ]
+    },
+    "cells": 47250,
+    "function_calls": 47250,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "no NaN or infinite output": 47250,
+     "A_wp = n pi D_c^2 / 4": 47250,
+     "a33 = 2 Ca rho pi/4 b_p^2 L_p": 47250,
+     "T_n = 2 pi sqrt((m + a) / (rho g A_wp))": 47250,
+     "more waterplane (same mass) does not lengthen T_n": 47250,
+     "more mass does not shorten T_n": 47250,
+     "more added mass does not shorten T_n": 47250,
+     "damping does not change T_n": 47250,
+     "Tn_s non-increasing in D_c (mass = displacement)": 42000,
+     "Tn_s non-decreasing in T": 40500,
+     "Tn_s non-decreasing in Ca": 37800,
+     "Tn_s non-decreasing in b_p": 37800,
+     "Tn_s non_increasing in zeta": 39375,
+     "Tn_s non_decreasing in zeta": 39375,
+     "rao_T08_m_m non-increasing in zeta": 39375,
+     "rao_T12_m_m non-increasing in zeta": 39375,
+     "rao_T16_m_m non-increasing in zeta": 39375,
+     "rao_T20_m_m non-increasing in zeta": 39375,
+     "rao_T25_m_m non-increasing in zeta": 39375,
+     "rao_res_m_m non-increasing in zeta": 39375
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "cells_without_cancellation": 6972,
+    "cells_column_overhangs_pontoon": 14700,
+    "ranges": {
+     "Tn_s": [
+      7.072214683410274,
+      135.2198360858602
+     ],
+     "displacement_t": [
+      6947.322920257169,
+      140494.29647502358
+     ],
+     "added_mass_t": [
+      3477.7430675239007,
+      434717.8834404876
+     ],
+     "B_kn_s_m": [
+      34.42610297883401,
+      102287.48141974761
+     ],
+     "rao_res_m_m": [
+      0.0015560932156043303,
+      50.08933005016472
+     ]
+    },
+    "file_bytes": {
+     "csv": 26478204,
+     "meta": 1871,
+     "parquet": 6778733
+    }
+   },
+   "accuracy": {
+    "points": 300,
+    "lookup_us": 215.6903334738066,
+    "direct_call_ms": 7.369943333324045,
+    "Tn_s": {
+     "cells": 300,
+     "rel_error_median": 0.003739754929973372,
+     "rel_error_p90": 0.00909419686555134,
+     "rel_error_max": 0.014943361186733315
+    },
+    "Tc_s": {
+     "cells": 245,
+     "rel_error_median": 0.0028727801721667875,
+     "rel_error_p90": 0.007492815469028337,
+     "rel_error_max": 0.031716918204508095
+    },
+    "rao_T12_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.015941562927392114,
+     "rel_error_p90": 0.40178378542325716,
+     "rel_error_max": 60.055796867194935
+    },
+    "rao_T20_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.036799853733371635,
+     "rel_error_p90": 1.3360709285616457,
+     "rel_error_max": 30.686054838620517
+    },
+    "rao_res_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.17973250951066203,
+     "rel_error_p90": 0.49453047892595914,
+     "rel_error_max": 0.7823366245362406
+    },
+    "rao_T12_m_m via rao_T12_log10": {
+     "cells": 300,
+     "rel_error_median": 0.021123601925710552,
+     "rel_error_p90": 0.34007953875271196,
+     "rel_error_max": 38.14536157574685
+    },
+    "rao_T20_m_m via rao_T20_log10": {
+     "cells": 300,
+     "rel_error_median": 0.04804667014776706,
+     "rel_error_p90": 0.6437920203433458,
+     "rel_error_max": 18.317312679331028
+    },
+    "rao_res_m_m via rao_res_log10": {
+     "cells": 300,
+     "rel_error_median": 0.07131914945569445,
+     "rel_error_p90": 0.22520665734365,
+     "rel_error_max": 0.37949318319470404
+    }
+   }
+  },
+  "columns_6": {
+   "function": "digitalmodel.naval_architecture.semisub_heave.heave_screen",
+   "n_columns": 6,
+   "pontoon_length_m": 120.0,
+   "build_seconds": {
+    "base": 160.2274424000061,
+    "refined": 124.74490639998112
+   },
+   "base": {
+    "axes": {
+     "D_c": 7,
+     "T": 7,
+     "b_p": 5,
+     "h_p": 5,
+     "Ca": 5,
+     "zeta": 6
+    },
+    "cells": 36750,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "D_c": 9,
+     "T": 7,
+     "b_p": 5,
+     "h_p": 5,
+     "Ca": 5,
+     "zeta": 6
+    },
+    "axis_ranges": {
+     "D_c": [
+      6.0,
+      24.0
+     ],
+     "T": [
+      13.0,
+      40.0
+     ],
+     "b_p": [
+      6.0,
+      30.0
+     ],
+     "h_p": [
+      4.0,
+      12.0
+     ],
+     "Ca": [
+      0.5,
+      2.5
+     ],
+     "zeta": [
+      0.005,
+      0.5
+     ]
+    },
+    "cells": 47250,
+    "function_calls": 47250,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "no NaN or infinite output": 47250,
+     "A_wp = n pi D_c^2 / 4": 47250,
+     "a33 = 2 Ca rho pi/4 b_p^2 L_p": 47250,
+     "T_n = 2 pi sqrt((m + a) / (rho g A_wp))": 47250,
+     "more waterplane (same mass) does not lengthen T_n": 47250,
+     "more mass does not shorten T_n": 47250,
+     "more added mass does not shorten T_n": 47250,
+     "damping does not change T_n": 47250,
+     "Tn_s non-increasing in D_c (mass = displacement)": 42000,
+     "Tn_s non-decreasing in T": 40500,
+     "Tn_s non-decreasing in Ca": 37800,
+     "Tn_s non-decreasing in b_p": 37800,
+     "Tn_s non_increasing in zeta": 39375,
+     "Tn_s non_decreasing in zeta": 39375,
+     "rao_T08_m_m non-increasing in zeta": 39375,
+     "rao_T12_m_m non-increasing in zeta": 39375,
+     "rao_T16_m_m non-increasing in zeta": 39375,
+     "rao_T20_m_m non-increasing in zeta": 39375,
+     "rao_T25_m_m non-increasing in zeta": 39375,
+     "rao_res_m_m non-increasing in zeta": 39375
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "cells_without_cancellation": 4956,
+    "cells_column_overhangs_pontoon": 14700,
+    "ranges": {
+     "Tn_s": [
+      5.889485526650451,
+      110.57656040523338
+     ],
+     "displacement_t": [
+      7468.984380385756,
+      166461.44471253536
+     ],
+     "added_mass_t": [
+      3477.7430675239007,
+      434717.8834404876
+     ],
+     "B_kn_s_m": [
+      43.20522183215479,
+      128072.56202392584
+     ],
+     "rao_res_m_m": [
+      1.2223805272463618e-05,
+      29.145807326053006
+     ]
+    },
+    "file_bytes": {
+     "csv": 26473021,
+     "meta": 1870,
+     "parquet": 6767157
+    }
+   },
+   "accuracy": {
+    "points": 300,
+    "lookup_us": 219.63433323738477,
+    "direct_call_ms": 8.904005333315581,
+    "Tn_s": {
+     "cells": 300,
+     "rel_error_median": 0.003828083046355997,
+     "rel_error_p90": 0.009489573578543022,
+     "rel_error_max": 0.015766837804979558
+    },
+    "Tc_s": {
+     "cells": 247,
+     "rel_error_median": 0.002889809726622573,
+     "rel_error_p90": 0.008645047480634176,
+     "rel_error_max": 0.03080749358893028
+    },
+    "rao_T12_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.02590618871593069,
+     "rel_error_p90": 0.7564026366266391,
+     "rel_error_max": 269.88254456575777
+    },
+    "rao_T20_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.04469307174410055,
+     "rel_error_p90": 1.4445319508172123,
+     "rel_error_max": 137.8131244964018
+    },
+    "rao_res_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.16489839331290407,
+     "rel_error_p90": 0.49943395425831616,
+     "rel_error_max": 14.948543413089075
+    },
+    "rao_T12_m_m via rao_T12_log10": {
+     "cells": 300,
+     "rel_error_median": 0.039365973215469044,
+     "rel_error_p90": 0.4825922785847145,
+     "rel_error_max": 166.25242775350355
+    },
+    "rao_T20_m_m via rao_T20_log10": {
+     "cells": 300,
+     "rel_error_median": 0.06380054733124255,
+     "rel_error_p90": 0.7243072927635624,
+     "rel_error_max": 35.746190058074745
+    },
+    "rao_res_m_m via rao_res_log10": {
+     "cells": 300,
+     "rel_error_median": 0.06638227556347694,
+     "rel_error_p90": 0.22698246867038627,
+     "rel_error_max": 7.844653301516925
+    }
+   }
+  },
+  "columns_8": {
+   "function": "digitalmodel.naval_architecture.semisub_heave.heave_screen",
+   "n_columns": 8,
+   "pontoon_length_m": 120.0,
+   "build_seconds": {
+    "base": 206.8221634000074,
+    "refined": 177.94690380000975
+   },
+   "base": {
+    "axes": {
+     "D_c": 7,
+     "T": 7,
+     "b_p": 5,
+     "h_p": 5,
+     "Ca": 5,
+     "zeta": 6
+    },
+    "cells": 36750,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "D_c": 9,
+     "T": 7,
+     "b_p": 5,
+     "h_p": 5,
+     "Ca": 5,
+     "zeta": 6
+    },
+    "axis_ranges": {
+     "D_c": [
+      6.0,
+      24.0
+     ],
+     "T": [
+      13.0,
+      40.0
+     ],
+     "b_p": [
+      6.0,
+      30.0
+     ],
+     "h_p": [
+      4.0,
+      12.0
+     ],
+     "Ca": [
+      0.5,
+      2.5
+     ],
+     "zeta": [
+      0.005,
+      0.5
+     ]
+    },
+    "cells": 47250,
+    "function_calls": 47250,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "no NaN or infinite output": 47250,
+     "A_wp = n pi D_c^2 / 4": 47250,
+     "a33 = 2 Ca rho pi/4 b_p^2 L_p": 47250,
+     "T_n = 2 pi sqrt((m + a) / (rho g A_wp))": 47250,
+     "more waterplane (same mass) does not lengthen T_n": 47250,
+     "more mass does not shorten T_n": 47250,
+     "more added mass does not shorten T_n": 47250,
+     "damping does not change T_n": 47250,
+     "Tn_s non-increasing in D_c (mass = displacement)": 42000,
+     "Tn_s non-decreasing in T": 40500,
+     "Tn_s non-decreasing in Ca": 37800,
+     "Tn_s non-decreasing in b_p": 37800,
+     "Tn_s non_increasing in zeta": 39375,
+     "Tn_s non_decreasing in zeta": 39375,
+     "rao_T08_m_m non-increasing in zeta": 39375,
+     "rao_T12_m_m non-increasing in zeta": 39375,
+     "rao_T16_m_m non-increasing in zeta": 39375,
+     "rao_T20_m_m non-increasing in zeta": 39375,
+     "rao_T25_m_m non-increasing in zeta": 39375,
+     "rao_res_m_m non-increasing in zeta": 39375
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "cells_without_cancellation": 4368,
+    "cells_column_overhangs_pontoon": 14700,
+    "ranges": {
+     "Tn_s": [
+      5.198167887709646,
+      95.90913163528737
+     ],
+     "displacement_t": [
+      7990.645840514339,
+      192428.59295004717
+     ],
+     "added_mass_t": [
+      3477.7430675239007,
+      434717.8834404876
+     ],
+     "B_kn_s_m": [
+      51.063979968499474,
+      151045.55164564034
+     ],
+     "rao_res_m_m": [
+      0.0003567320649343862,
+      28.75960630708725
+     ]
+    },
+    "file_bytes": {
+     "csv": 26504862,
+     "meta": 1871,
+     "parquet": 6769305
+    }
+   },
+   "accuracy": {
+    "points": 300,
+    "lookup_us": 387.0696665641541,
+    "direct_call_ms": 15.636004333306724,
+    "Tn_s": {
+     "cells": 300,
+     "rel_error_median": 0.003950598073959033,
+     "rel_error_p90": 0.00910066309757407,
+     "rel_error_max": 0.015873942128517553
+    },
+    "Tc_s": {
+     "cells": 245,
+     "rel_error_median": 0.0028235036958138343,
+     "rel_error_p90": 0.007569467532305371,
+     "rel_error_max": 0.04522630824076681
+    },
+    "rao_T12_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.038884357485461575,
+     "rel_error_p90": 0.8423803672214516,
+     "rel_error_max": 7.783056779837549
+    },
+    "rao_T20_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.061610775783938095,
+     "rel_error_p90": 1.4448276062446759,
+     "rel_error_max": 34.82520172935705
+    },
+    "rao_res_m_m": {
+     "cells": 300,
+     "rel_error_median": 0.15443321555677214,
+     "rel_error_p90": 0.4839362481425868,
+     "rel_error_max": 2.7166185371675207
+    },
+    "rao_T12_m_m via rao_T12_log10": {
+     "cells": 300,
+     "rel_error_median": 0.047859918801246945,
+     "rel_error_p90": 0.3975510230207225,
+     "rel_error_max": 5.1692677140418795
+    },
+    "rao_T20_m_m via rao_T20_log10": {
+     "cells": 300,
+     "rel_error_median": 0.07503763054152235,
+     "rel_error_p90": 0.7984513040732364,
+     "rel_error_max": 15.267856425036115
+    },
+    "rao_res_m_m via rao_res_log10": {
+     "cells": 300,
+     "rel_error_median": 0.06147672808034219,
+     "rel_error_p90": 0.22199885700512825,
+     "rel_error_max": 1.7035985224965167
+    }
+   }
+  }
+ },
+ "rao_curve": {
+  "hull": {
+   "n_columns": 4,
+   "D_c": 12.0,
+   "T": 20.0,
+   "b_p": 12.0,
+   "h_p": 8.0,
+   "Ca": 1.5
+  },
+  "build_seconds": 40.218563099973835,
+  "base": {
+   "axes": {
+    "period_s": 26,
+    "zeta": 6
+   },
+   "cells": 156,
+   "violations": {}
+  },
+  "refined": {
+   "axes": {
+    "period_s": 246,
+    "zeta": 81
+   },
+   "axis_ranges": {
+    "period_s": [
+     5.0,
+     30.0
+    ],
+    "zeta": [
+     0.005,
+     0.5
+    ]
+   },
+   "cells": 19926,
+   "refine_passes": 5,
+   "refine_capped": true,
+   "checked": {
+    "no NaN or infinite output": 19926,
+    "rao_m_m non-increasing in zeta": 19680
+   },
+   "violations": {},
+   "file_bytes": {
+    "csv": 2894377,
+    "meta": 5584,
+    "parquet": 404595
+   }
+  },
+  "Tn_s": 24.81220044852056,
+  "Tc_s": 23.47394358452084,
+  "period_nodes_within_1s_of_Tc": 32,
+  "period_nodes_within_1s_of_Tn": 32,
+  "period_nodes_5_to_10s": 71,
+  "accuracy": {
+   "points": 1000,
+   "rao_m_m": {
+    "rel_error_median": 0.00018817632529094646,
+    "rel_error_p90": 0.0015954439153093522,
+    "rel_error_max": 22.13319686183895
+   },
+   "rao_m_m via rao_log10": {
+    "rel_error_median": 0.0002285519268206796,
+    "rel_error_p90": 0.004191953129187169,
+    "rel_error_max": 22.133163000538808
+   }
+  },
+  "live_tool_rao_table_max_rel_diff": 9.086134949454396e-15
+ },
+ "deckhand": {
+  "source": "Outputs of the Deckhand MCP tool semisub_heave (aceengineer-website mcp-server/tools/semisub-heave.js) for table nodes. The first cell was called on the live service; all cells were run through mcp-server/local.js at the live service commit, and the first cell agreed exactly. Arguments: the table's members, mass_t = displacement, added_mass_t = the module's pontoon added mass, damping_kn_s_m = B of the cell; deep water except the one cell marked finite_depth_known_cause.",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T23:02Z",
+  "cells": [
+   {
+    "table": "columns_4",
+    "inputs": {
+     "D_c": 12.0,
+     "T": 20.0,
+     "b_p": 12.0,
+     "h_p": 8.0,
+     "Ca": 1.5,
+     "zeta": 0.05
+    },
+    "tool_Tn_s": 24.81220044852056,
+    "table_Tn_s": 24.81220044852056,
+    "max_rel_diff": 6.342380490488499e-16
+   },
+   {
+    "table": "columns_4",
+    "inputs": {
+     "D_c": 6.0,
+     "T": 13.0,
+     "b_p": 6.0,
+     "h_p": 4.0,
+     "Ca": 0.5,
+     "zeta": 0.005
+    },
+    "tool_Tn_s": 19.027021873802052,
+    "table_Tn_s": 19.027021873802052,
+    "max_rel_diff": 5.570857556612553e-15
+   },
+   {
+    "table": "columns_4",
+    "inputs": {
+     "D_c": 24.0,
+     "T": 40.0,
+     "b_p": 30.0,
+     "h_p": 12.0,
+     "Ca": 2.5,
+     "zeta": 0.2
+    },
+    "tool_Tn_s": 35.33340216409053,
+    "table_Tn_s": 35.33340216409053,
+    "max_rel_diff": 6.324474832562264e-16
+   },
+   {
+    "table": "columns_4",
+    "inputs": {
+     "D_c": 18.0,
+     "T": 30.0,
+     "b_p": 18.0,
+     "h_p": 10.0,
+     "Ca": 1.0,
+     "zeta": 0.1
+    },
+    "tool_Tn_s": 22.20156191204495,
+    "table_Tn_s": 22.20156191204495,
+    "max_rel_diff": 5.15487829208137e-15
+   },
+   {
+    "table": "columns_4",
+    "inputs": {
+     "D_c": 9.0,
+     "T": 25.0,
+     "b_p": 24.0,
+     "h_p": 6.0,
+     "Ca": 2.0,
+     "zeta": 0.02
+    },
+    "tool_Tn_s": 63.70611916168304,
+    "table_Tn_s": 63.70611916168304,
+    "max_rel_diff": 4.0446545473574597e-16
+   },
+   {
+    "table": "columns_6",
+    "inputs": {
+     "D_c": 15.0,
+     "T": 20.0,
+     "b_p": 18.0,
+     "h_p": 8.0,
+     "Ca": 1.5,
+     "zeta": 0.05
+    },
+    "tool_Tn_s": 22.963959804923892,
+    "table_Tn_s": 22.963959804923892,
+    "max_rel_diff": 4.685118710501722e-16
+   },
+   {
+    "table": "columns_6",
+    "inputs": {
+     "D_c": 21.0,
+     "T": 35.0,
+     "b_p": 12.0,
+     "h_p": 12.0,
+     "Ca": 1.0,
+     "zeta": 0.2
+    },
+    "tool_Tn_s": 14.564277812110488,
+    "table_Tn_s": 14.564277812110488,
+    "max_rel_diff": 3.083870200075519e-15
+   },
+   {
+    "table": "columns_6",
+    "inputs": {
+     "D_c": 6.0,
+     "T": 16.0,
+     "b_p": 30.0,
+     "h_p": 10.0,
+     "Ca": 2.5,
+     "zeta": 0.02
+    },
+    "tool_Tn_s": 108.6135378615345,
+    "table_Tn_s": 108.6135378615345,
+    "max_rel_diff": 1.3243837543098458e-16
+   },
+   {
+    "table": "columns_8",
+    "inputs": {
+     "D_c": 12.0,
+     "T": 25.0,
+     "b_p": 12.0,
+     "h_p": 6.0,
+     "Ca": 1.5,
+     "zeta": 0.1
+    },
+    "tool_Tn_s": 18.29011205770262,
+    "table_Tn_s": 18.29011205770262,
+    "max_rel_diff": 7.163114413367938e-15
+   },
+   {
+    "table": "columns_8",
+    "inputs": {
+     "D_c": 24.0,
+     "T": 13.0,
+     "b_p": 6.0,
+     "h_p": 4.0,
+     "Ca": 0.5,
+     "zeta": 0.05
+    },
+    "tool_Tn_s": 6.812653193152102,
+    "table_Tn_s": 6.812653193152102,
+    "max_rel_diff": 7.611452906134524e-16
+   },
+   {
+    "table": "columns_8",
+    "inputs": {
+     "D_c": 18.0,
+     "T": 40.0,
+     "b_p": 24.0,
+     "h_p": 8.0,
+     "Ca": 2.0,
+     "zeta": 0.005
+    },
+    "tool_Tn_s": 25.482348779489364,
+    "table_Tn_s": 25.482348779489364,
+    "max_rel_diff": 4.314040070011084e-15
+   },
+   {
+    "table": "columns_8",
+    "inputs": {
+     "D_c": 9.0,
+     "T": 30.0,
+     "b_p": 18.0,
+     "h_p": 12.0,
+     "Ca": 1.0,
+     "zeta": 0.2
+    },
+    "tool_Tn_s": 31.0740376799595,
+    "table_Tn_s": 31.0740376799595,
+    "max_rel_diff": 2.5243485590371696e-15
+   }
+  ],
+  "max_rel_diff": {
+   "Aw_m2": 2.144453000045196e-16,
+   "added_mass_t": 1.1623051490759872e-16,
+   "Tn_s": 0.0,
+   "Tc_s": 3.589622717518255e-16,
+   "rao_T08_m_m": 3.083870200075519e-15,
+   "rao_T12_m_m": 1.43939611069137e-15,
+   "rao_T16_m_m": 7.163114413367938e-15,
+   "rao_T20_m_m": 5.570857556612553e-15,
+   "rao_T25_m_m": 3.0924623690721037e-15
+  }
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 4 columns, mid",
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 12.0,
+    "T": 20.0,
+    "b_p": 12.0,
+    "h_p": 8.0,
+    "Ca": 1.5,
+    "zeta": 0.05
+   },
+   "output": "Tn_s",
+   "hand": 24.8122,
+   "table_value": 24.81220044852056,
+   "rel_diff": 1.8076613897986554e-08
+  },
+  {
+   "cell": "H2 4 columns, smallest",
+   "table": "columns_4",
+   "inputs": {
+    "D_c": 6.0,
+    "T": 13.0,
+    "b_p": 6.0,
+    "h_p": 4.0,
+    "Ca": 0.5,
+    "zeta": 0.05
+   },
+   "output": "Tn_s",
+   "hand": 19.02702,
+   "table_value": 19.027021873802052,
+   "rel_diff": 9.848111013642765e-08
+  },
+  {
+   "cell": "H3 6 columns",
+   "table": "columns_6",
+   "inputs": {
+    "D_c": 15.0,
+    "T": 25.0,
+    "b_p": 18.0,
+    "h_p": 10.0,
+    "Ca": 1.0,
+    "zeta": 0.05
+   },
+   "output": "Tn_s",
+   "hand": 21.36083,
+   "table_value": 21.360831646580667,
+   "rel_diff": 7.708411458587213e-08
+  },
+  {
+   "cell": "H4 8 columns, largest",
+   "table": "columns_8",
+   "inputs": {
+    "D_c": 24.0,
+    "T": 40.0,
+    "b_p": 30.0,
+    "h_p": 12.0,
+    "Ca": 2.5,
+    "zeta": 0.05
+   },
+   "output": "Tn_s",
+   "hand": 26.08801,
+   "table_value": 26.08800777629649,
+   "rel_diff": 8.523852570993813e-08
+  },
+  {
+   "cell": "H5 8 columns, small pontoons",
+   "table": "columns_8",
+   "inputs": {
+    "D_c": 24.0,
+    "T": 13.0,
+    "b_p": 6.0,
+    "h_p": 4.0,
+    "Ca": 0.5,
+    "zeta": 0.05
+   },
+   "output": "Tn_s",
+   "hand": 6.812653,
+   "table_value": 6.812653193152102,
+   "rel_diff": 2.8351965425570704e-08
+  }
+ ]
+}
