@@ -403,6 +403,43 @@ def _generator_sizing_screen(fn):
     return result
 
 
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
+def _initial_penetration_curve(fn):
+    curve = fn(penetrations_m=[0.05], k_max=200.0, **_SEABED)
+    resistance = float(curve["resistance_kn_per_m"][0])
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), resistance / 0.05, rel_tol=REL_TOL)
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), 34.54382426169287, rel_tol=REL_TOL)
+    return resistance
+
+
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
+
+
+def _ppa_vs_grid_cost_screen(fn):
+    # Issue #8068 tool example: 3-year contract, 50 USD/MWh at 2 %, four hours.
+    result = fn(
+        50.0, 3, 2.0, [10, 10, 10, 10], "synthetic region",
+        carbon_free_shape_mwh=[0, 5, 10, 20], discount_rate=0.07,
+        grid_price_per_mwh=55.0, emission_factor_t_per_mwh=0.4,
+    )
+    assert math.isclose(result["match_pct"], 62.5, rel_tol=REL_TOL)
+    assert math.isclose(result["avoided_tco2e"], 10.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
