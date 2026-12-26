@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import runpy
+import subprocess
 import tempfile
 import unittest
 from collections import defaultdict
@@ -130,6 +131,45 @@ class TestCompactInventory(unittest.TestCase):
                 ("reference_table_bytes", "duplicate_references.csv"),
             ):
                 self.assertEqual(summary[key], len((output / name).read_bytes()))
+
+    def test_ref_scans_the_commit_not_later_files(self):
+        """Hand count (#7637): the commit holds two equal model files and a symlink.
+
+        A third copy committed later and an edit on disk are not in the commit:
+        two scanned, one set, one redundant copy; CRLF ends line 1 of usage.md."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "source"
+            names = [PREFIX + "examples/raw/a.yml", PREFIX + "examples/yml/a.yml"]
+            for name in names + ["docs/usage.md"]:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+            for name in names:
+                (root / name).write_text("General: {}\n")
+            (root / "docs/usage.md").write_text("see a.yml\r\nand a.yml\n")
+            (root / PREFIX / "examples/raw/link.yml").symlink_to("a.yml")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run([*git, "add", "."], cwd=root, check=True)
+            subprocess.run([*git, "commit", "-qm", "a"], cwd=root, check=True)
+            (root / PREFIX / "examples/raw/b.yml").write_text("General: {}\n")
+            subprocess.run([*git, "add", "."], cwd=root, check=True)
+            subprocess.run([*git, "commit", "-qm", "b"], cwd=root, check=True)
+            (root / names[0]).write_text("General: {UnitsSystem: SI}\n")
+            output = Path(directory) / "output"
+            args = ["inventory", "--root", str(root), "--output-dir", str(output)]
+            with patch("sys.argv", args + ["--ref", "HEAD~1"]):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.tool["main"]()
+            summary = json.loads((output / "duplicate_counts.json").read_text())
+            self.assertEqual(
+                [summary[key] for key in ("scanned", "sets", "redundant")], [2, 1, 1]
+            )
+            references = (output / "duplicate_references.csv").read_text().splitlines()
+            self.assertEqual(references[1:], ["a.yml,docs/usage.md:1", "a.yml,docs/usage.md:2"])
+            for bad in ("", "-p", "--output=x", "HEAD bad"):
+                with patch("sys.argv", args + ["--ref", bad]):
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        with self.assertRaises(SystemExit):
+                            self.tool["main"]()
 
     def test_reference_rows_are_sorted_and_empty_table_has_header(self):
         """Lexical ordering is explicit; no findings still emits a usable schema."""

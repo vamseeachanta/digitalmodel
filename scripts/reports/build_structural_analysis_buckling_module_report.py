@@ -19,7 +19,7 @@ ISSUES = "https://github.com/vamseeachanta/digitalmodel/issues/"
 
 def kit_issue(number):
     """Link a repository issue or pull request by its positive integer number."""
-    if isinstance(number, bool) or type(number).__name__ == "bool_" or not isinstance(number, Integral) or number <= 0:
+    if isinstance(number, bool) or not isinstance(number, Integral) or number <= 0:
         raise ValueError(f"issue number must be a positive integer, got {number!r}")
     number = int(number)
     return f'<a href="{ISSUES}{number}">#{number}</a>'
@@ -30,29 +30,49 @@ SPEC = kit.ReportSpec(
     title="Structural analysis buckling and capacity module analysis",
     subtitle="Von Mises stress, plate and column buckling, tension and combined member checks",
     package=PACKAGE,
-    reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
+    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
     builder="scripts/reports/build_structural_analysis_buckling_module_report.py",
     report_test="tests/reporting/test_structural_analysis_buckling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
-             ("__init__", "models", "buckling", "capacity", "girder_web_frame", "stress_calculator")]
-            + [f"{PACKAGE}/README.md",
+             ("__init__", "models", "buckling", "capacity", "girder_web_frame", "stress_calculator",
+              "cli", "panel_buckling", "grillage_buckling", "plate_metal_loss_ffs", "corrugated_bulkhead")]
+            + ["src/digitalmodel/codes.py", f"{PACKAGE}/README.md",
                "tests/structural/structural_analysis/test_review_fixes_3311.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3311: API inventory, a synthetic S355 stress point, plate, "
               "column, tension member and combined check worked by hand, fixes F1 (unknown EC3 "
               "curve refused) and F2 (hogging moment no longer reduces utilization), open F3 and F4."},
              {"revision": "B", "date": "2026-12-24", "change":
-              "Open findings F3 and F4 filed as issues #6739 and #6740. F3 records that a nonzero σ_y is "
-              "reported as not evaluated (#6815, carried into metal-loss, panel and grillage by #6885, "
-              "#6923 and #6943) while the utilization still ignores it. Section 10 states which clause "
-              "numbers and coefficients were checked and against what; the DNV-RP-C201 (October 2010) edition and "
-              "γ_M = 1.15 are checked against the DNV PDF; the EN 1993-1-1 clause numbers remain "
-              "assumed. No computed value changed."}],
+              "#6564: the combined check result is labelled a simplified screen, not EN 1993-1-1 "
+              "6.3.1.2 and 6.3.3, and it refuses NaN, infinite and non-positive section and "
+              "buckling inputs. Behaviour change since revision A (#6927, closes #6926): tension "
+              "(N < 0) is refused with ValueError, where it used to drop the axial term and could "
+              "pass; N = 0 is pure bending. No computed value changes for N ≥ 0."},
+             {"revision": "C", "date": "2026-12-25", "change":
+              "#6740: the combined check takes optional buckling_curve_y and buckling_curve_z. "
+              "With both, χ = min(χ_y, χ_z) from the EN 1993-1-1 6.3.1.2 curves and the result "
+              "carries COMBINED_CURVE_REFERENCE (chi per clause 6.3.1.2, linear sum, not the "
+              "clause 6.3.3 interaction). Without them the Euler-ratio screen and its values are unchanged. "
+              "F4 is partly closed: the linear sum and the 6.3.3 factors stay open."},
+             {"revision": "D", "date": "2026-12-25", "change":
+              "#6740: with both curves and interaction=\"annex_b\", the combined check applies "
+              "EN 1993-1-1 6.3.3 Eqs. 6.61 and 6.62 with Annex B Table B.1 factors (class 1 and 2, "
+              "chi_LT = 1), retains the axial buckling check even if an interaction term is negative, "
+              "checks the 6.2.1(7) cross-section sum with gamma_m0 (default 1.0), "
+              "and reports the highest utilization with COMBINED_INTERACTION_REFERENCE. The default and curve-only routes and "
+              "their values are unchanged, and the annex_b options are refused on them. F4 is "
+              "closed on the annex_b route for members not susceptible to torsional deformation; "
+              "chi_LT stays open."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "F3 (#6739) identifies which modes use transverse stress and which leave it unchecked "
+              "(#6815, #6885, #6923, #6943). F4 (#6740) compares the default and curve-based axial "
+              "results after revision D. Section 10 records the source checks and their limits. "
+              "The worked results are unchanged."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
                   "plate, column and member against hand calculations and records fixes F1 and F2\n"
-                  "and open findings F3 (#6739) and F4 (#6740). Clause conformance is `NOT_EVALUATED`."),
+                  "and the limits of F3 (#6739) and F4 (#6740), including the optional Annex B interaction. Clause conformance is `NOT_EVALUATED`."),
 )
 INPUTS = {
     "material": "S355 (fy 355 MPa, fu 510 MPa, E 210 000 MPa, nu 0.3)",
@@ -114,6 +134,15 @@ def calculate(scratch):
 
 def sections(data):
     """The ten section bodies."""
+    # All ten magnitudes are strictly positive in this fixed, loaded case.
+    for key in ("von_mises_MPa", "max_shear_MPa", "plate_elastic_MPa", "plate_critical_MPa",
+                "plate_utilization", "column_design_stress_MPa", "column_utilization",
+                "tension_capacity_N", "tension_utilization", "combined_utilization"):
+        value = data.get(key) if isinstance(data, dict) else None
+        if type(value) not in (float, int) or not 0 < value <= sys.float_info.max:
+            raise ValueError(f"{key} must be a positive finite number for this worked case")
+    if data.get("tension_governing") != "net_section":
+        raise ValueError("tension_governing must match the worked net section check")
     numbers = kit.number_rows([
         ("Von Mises stress", data["von_mises_MPa"], "MPa", "[M, H1]"),
         ("Maximum shear stress", data["max_shear_MPa"], "MPa", "[M, H1]"),
@@ -133,13 +162,16 @@ def sections(data):
         ("capacity", "forces N, moments N·mm, areas mm², moduli mm³ → capacity N and utilization"),
     ])
     return [
-        f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Open findings F3 (σ_y ignored by the plate check, issue {kit_issue(6739)}) and F4 (combined check is a linear screening sum labelled EN 1993-1-1, issue {kit_issue(6740)}) are in section 8. Clause conformance is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the corrections of this report. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}",
+        f"<p>The stress, buckling and capacity functions of <code>structural/structural_analysis</code> reproduce independent hand values for a synthetic S355 case: von Mises {data['von_mises_MPa']:.3f} MPa [H1], plate utilization {data['plate_utilization']:.4f} [H2], column utilization {data['column_utilization']:.4f} on EC3 curve b [H3], tension utilization {data['tension_utilization']:.4f} governed by the net section [H4] and combined utilization {data['combined_utilization']:.4f} under a hogging moment [H5]. Fix F1: an unknown EC3 buckling curve used curve b; it is now refused. Fix F2: a negative moment reduced the combined utilization, so a member at 1.36 reported −0.89 and passed. Section 8 covers F3 (transverse plate stress, {kit_issue(6739)}) and F4 (combined loading, {kit_issue(6740)}). Revision D adds the optional Annex B interaction for members with χ_LT = 1. The worked example uses the default screen. Clause conformance is NOT_EVALUATED.</p>",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package supplies point stress, plate buckling to a DNV-RP-C201 style Johnson-Ostenfeld form, EN 1993-1-1 column buckling and member checks, and the panel, grillage, girder and bulkhead routes built on them. This report checks the three base modules below; the other routes have their own tests. The <code>structural/analysis</code> wall-thickness report is a different package (<a href=\"../structural_analysis/index.html\">wall-thickness report</a>).</p>{inventory}"
+        "<p>Keyword-only arguments for <code>check_combined_loading</code> are "
+        "<code>buckling_curve_y</code>, <code>buckling_curve_z</code>, <code>interaction</code>, "
+        "<code>section</code>, <code>C_my</code>, <code>C_mz</code> and <code>gamma_m0</code>.</p>",
         "<p>All inputs are synthetic; S355 is the package material constant.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Material", "S355: f_y 355 MPa, f_u 510 MPa, E 210 000 MPa, ν 0.3", "[M] package constant"),
             ("Stress point", "σ_x 100, σ_y −50, τ_xy 30 MPa", "Synthetic"),
-            ("Plate", "a 2400 mm, b 800 mm, t 12 mm; σ_x 100 MPa, τ 30 MPa, γ_M 1.15", "Synthetic"),
+            ("Plate", "a 2400 mm, b 800 mm, t 12.000 mm; σ_x 100 MPa, τ 30 MPa, γ_M 1.15", "Synthetic"),
             ("Column", "N 1000 kN, A 6000 mm², I_min 2 × 10⁷ mm⁴, L_eff 5000 mm, curve b", "Synthetic"),
             ("Tension member", "N 1500 kN, A_gross 6000 mm², A_net 5000 mm², γ_M0 1.0, γ_M2 1.25", "Synthetic"),
             ("Combined member", "N 500 kN, M_y −100 kN·m, W_pl,y 5 × 10⁵ mm³, W_pl,z 2 × 10⁵ mm³, N_cr 5000 and 4000 kN", "Synthetic"),
@@ -150,24 +182,64 @@ def sections(data):
         "<p>[H3] i = √(2 × 10⁷/6000) = 57.735 mm; λ̄ = 86.603/76.409 = 1.13341; Φ = ½[1 + 0.34(λ̄ − 0.2) + λ̄²] = 1.30098; χ = 0.51555; χ f_y = 183.019 MPa; utilization 10⁶/(6000 × 355 × χ) = 0.91065.</p>"
         "<p>[H4] N_pl = 2130 kN, N_u = 0.9 × 5000 × 510/1.25 = 1836 kN, so the net section governs; 1500/1836 = 0.81699.</p>"
         "<p>[H5] χ = 1 (both N_cr above N_Rk = 2130 kN); 500/2130 + 100/177.5 = 0.23474 + 0.56338 = 0.79812. Before F2 the moment term entered as −0.56338.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative tolerance 1e-12 (1e-9 for the eigenvalue-based maximum shear). A negative control regenerates a consistent report with a wrong utilization and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fixes F1 and F2 have their own tests [F], which fail on the reviewed revision.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative tolerance 1e-12 (1e-9 for the eigenvalue-based maximum shear). A negative control regenerates a consistent report with a wrong utilization and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fixes F1 and F2 have their own tests [F], which reproduce the original faults if the fixes are reverted.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>ColumnBucklingAnalyzer.reduction_factor</code> looked up the imperfection factor with a default of 0.34, so any unknown curve name, including a typo or the upper-case <code>\"B\"</code>, ran as curve b. It now raises <code>ValueError</code>; every caller in the repository passes a valid curve.</p>"
-        "<p>F2 (corrected). <code>MemberCapacityChecker.check_combined_loading</code> added M/M_Rk with its sign, so a hogging moment subtracted from the axial ratio. With M_y = −200 kN·m the member above reported −0.89 and passed against the 1.0 limit; the magnitude gives 1.36 and a fail. No repository caller passes a negative moment, so no published value changes.</p>"
-        f"<p>F3 (open). <code>PlateBucklingAnalyzer.check_plate_buckling</code> accepts <code>sigma_y</code> but has no biaxial interaction, so transverse stress does not enter the utilization: with σ_y = 0 and σ_y = 150 MPa the plate above gives the same utilization, 0.718328. Since {kit_issue(6815)} a nonzero σ_y is listed in <code>BucklingResult.not_evaluated</code> as <code>(\"sigma_y\",)</code>; the method documentation reads “Transverse stress (MPa); real and finite; not evaluated”, the CLI option <code>--sigma-y</code> reads “a nonzero value gives status NOT ESTABLISHED”, and the module README example marks <code>sigma_y=50</code> as “Transverse: not evaluated, see result.not_evaluated”. {kit_issue(6885)}, {kit_issue(6923)} and {kit_issue(6943)} carry the flag into the metal-loss, panel and grillage routes; the corrugated bulkhead route does not pass σ_y. Only the CLI reports such a plate as NOT ESTABLISHED. What each Python route does with a nonzero σ_y: (a) the plate result and the metal-loss plate results (<code>assess_plate_uniform_loss</code>, <code>assess_plate_local_loss</code>) set <code>passes</code> from σ_x and τ alone and list σ_y in <code>not_evaluated</code>; (b) in the panel result with <code>sigma_y_carried_by_girder=True</code> and in the grillage result, σ_y enters the stiffener-tripping mode and, for the grillage, the transverse-frame mode, but not the plate-field mode, so <code>passes</code> can be True while the plate field under σ_y is unchecked, and σ_y is listed in <code>not_evaluated</code>; (c) <code>check_panel</code> without the girder flag, and so <code>assess_panel_uniform_loss</code>, refuses a nonzero σ_y with <code>ValueError</code>. A caller that reads only <code>passes</code> must also read <code>not_evaluated</code>. The biaxial check itself is still missing; DNV-RP-C201 (October 2010) Sec. 6.5 Eq. (6.18) gives the interaction for σ_x, σ_y and τ. Tracked in issue {kit_issue(6739)}.</p>"
-        f"<p>F4 (open). The combined check takes χ = min(N_cr/N_Rk, 1), not the EN 1993-1-1 curve, and sums ratios linearly without the k_yy and k_zz interaction factors of 6.3.3. It is a screening sum, not the code check. The result is labelled <code>EN 1993-1-1 (2005)</code>, and the module README lists “EC3 interaction checks”. For a pure axial 1500 kN on the same 6000 mm² S355 section with N_cr = 3000 kN, the check gives χ = 1 and utilization 0.704 (pass). The package's own 6.3.1.2 curve-b route gives λ̄ = 0.843, χ = 0.698 and utilization 1.009 (fail); curve b is assumed, because the curve depends on the section. Tracked in issue {kit_issue(6740)}.</p>"
-        "<p>NOT_EVALUATED: DNV-RP-C201 clause conformance of the plate route (the coded form is a Johnson-Ostenfeld knockdown, not the RP's effective-width method), EN 1993-1-1 6.3.3 interaction, the legacy package and physical validation.</p>",
-        "<p>F3 should be resolved first: the not-evaluated status for σ_y ≠ 0 that the code now reports should be replaced by the biaxial interaction of DNV-RP-C201 Sec. 6.5 Eq. (6.18), and the panel, grillage and metal-loss callers then use it. The combined check should then gain the 6.3.3 interaction factors (F4).</p>",
+        "<p>F2 (corrected). <code>MemberCapacityChecker.check_combined_loading</code> added M/M_Rk with its sign, so a hogging moment subtracted from the axial ratio. With M_y = −200 kN·m the member above reported −0.89 and passed against the 1.0 limit; the magnitude gives 1.36 and a fail.</p>"
+        f"<p>F3 (open). <code>PlateBucklingAnalyzer.check_plate_buckling</code> accepts "
+        "<code>sigma_y</code> but omits the biaxial interaction. At σ_y = 0 and 150 MPa, "
+        f"the plate above gives the same utilization, {data['plate_utilization']:.6f}. "
+        f"Since {kit_issue(6815)} the result lists a nonzero σ_y in "
+        '<code>BucklingResult.not_evaluated</code> as <code>("sigma_y",)</code>. '
+        "The method documents it as “Transverse stress (MPa); real and finite; not evaluated”. "
+        "The CLI option <code>--sigma-y</code> says “a nonzero value gives status NOT ESTABLISHED”. "
+        "The README marks <code>sigma_y=50</code> as “Transverse: not evaluated, see result.not_evaluated”. "
+        "Only the CLI reports such a plate as NOT ESTABLISHED. Callers should check both "
+        "<code>passes</code> and <code>not_evaluated</code>.</p>"
+        f"<p>The plate and metal-loss plate checks ({kit_issue(6885)}, <code>assess_plate_uniform_loss</code>, "
+        "<code>assess_plate_local_loss</code>) set <code>passes</code> from σ_x and τ alone. "
+        "They flag a nonzero σ_y. The corrugated bulkhead route supplies no σ_y.</p>"
+        f"<p>In the panel with <code>sigma_y_carried_by_girder=True</code> ({kit_issue(6923)}) "
+        f"and in the grillage ({kit_issue(6943)}), σ_y enters the stiffener-tripping mode. "
+        "It also loads the grillage transverse-frame mode. The plate-field mode omits σ_y in both routes. "
+        "A result can therefore have <code>passes=True</code> with σ_y in <code>not_evaluated</code>. "
+        "Without the flag, <code>check_panel</code> and consequently <code>assess_panel_uniform_loss</code> "
+        "raise <code>ValueError</code> for nonzero σ_y. DNV-RP-C201 (October 2010) Sec. 6.5 Eq. (6.18) "
+        f"covers the missing interaction of σ_x, σ_y and τ ({kit_issue(6739)}).</p>"
+        "<p>F4 (closed on the annex_b route; χ_LT open). By default the combined check takes χ = min(N_cr/N_Rk, 1), not the EN 1993-1-1 curve. With the linear screen, a caller who gives both <code>buckling_curve_y</code> and <code>buckling_curve_z</code> gets χ = min(χ_y, χ_z) from the 6.3.1.2 curves, with λ̄ = √(N_Rk/N_cr) per axis and the label \"Screen after EN 1993-1-1 (2005): chi per clause 6.3.1.2, linear sum, not the clause 6.3.3 interaction\"; giving only one curve, or an unknown one, is refused. The default route and the worked example above are unchanged. Without <code>interaction=\"annex_b\"</code> the check sums ratios linearly without the k_yy and k_zz interaction factors of 6.3.3. With it and both curves, the check evaluates 6.3.3 Eqs. 6.61 and 6.62 with the Annex B Table B.1 factors for class 1 and 2 members not susceptible to torsional deformation (χ_LT = 1), C_my and C_mz given by the caller in [0.4, 1.0], and the label \"EN 1993-1-1 (2005): chi per clause 6.3.1.2, clause 6.3.3 Eqs. 6.61 and 6.62 with Annex B Table B.1 factors (chi_LT = 1, class 1 and 2), and the clause 6.2.1(7) linear cross-section sum\". The cross-section sum N/N_pl,Rd + |M_y|/M_pl,y,Rd + |M_z|/M_pl,z,Rd, with resistances divided by γ_M0 (default 1.0), is in <code>details[\"cross_section_6_2\"]</code>. The highest utilization governs across the two equations, the cross-section sum and axial buckling. The <code>axial_buckling</code> mode prevents a negative interaction term from masking axial overload. With C_my = 0.4 and N = 0, Eq. 6.61 alone gives 0.96 for a moment of 2.4 M_pl,y, and the cross-section sum gives 2.4 and a fail. Shear is not an input. Outside annex_b, a section, C_my, C_mz or γ_M0 other than its default is refused. The published Metku implementation (revision 7a36ba04, en1993_1_1.py) agrees on the buckling curves and Table B.1 factors at γ_M1 = 1. Clause conformance is not established because the standard was unavailable for comparison. The default route is a screening sum, not the code check; since #6564 its result carries the label \"Simplified screen after EN 1993-1-1 (2005); not clauses 6.3.1.2 and 6.3.3\" in place of the bare EC3 label. It refuses a NaN or infinite N, M_y or M_z and a zero, negative, NaN or infinite area, W_pl, N_cr or γ_M1 with <code>ValueError</code>; before, a NaN axial force or section modulus dropped its term and passed. Since #6927 (closing #6926) it also refuses tension: N < 0 raises <code>ValueError</code>, where before N ≤ 0 set the axial term to zero and a tension load of any size could pass. N = 0 is pure bending. Tension members go to <code>check_tension_member</code>, which takes tension as a positive force.</p>"
+        f"<p>F4 axial comparison ({kit_issue(6740)}). Apply 1500 kN in compression with zero moments "
+        "to the same 6000 mm² S355 section. Take N_cr = 3000 kN on each axis and γ_M1 = 1. "
+        "Against the limit of 1.0 the default screen gives χ = 1 and utilization 0.704 (pass). "
+        "Assuming curve b on both axes gives λ̄ = 0.843, χ = 0.698 and utilization 1.009 (fail) "
+        "for both the curve-only and Annex B routes. The section determines the actual curves.</p>"
+        "<p>NOT_EVALUATED: DNV-RP-C201 clause conformance of the plate route (the coded form is a Johnson-Ostenfeld knockdown, not the RP's effective-width method), EN 1993-1-1 6.3.3 interaction on the default and curve-only routes, χ_LT (lateral-torsional buckling), the legacy package and physical validation.</p>",
+        "<p>For F3, the plate, panel, grillage and metal-loss routes should retain the warning until "
+        "the biaxial interaction of DNV-RP-C201 Sec. 6.5 Eq. (6.18) is implemented and verified. "
+        "For F4, the optional Annex B route assumes χ_LT = 1. Lateral-torsional buckling remains open.</p>",
         f"<ul><li>[M] {kit.source_link(PACKAGE + '/models.py')}: stress state and materials.</li>"
         f"<li>[B] {kit.source_link(PACKAGE + '/buckling.py')}: plate and column buckling; EN 1993-1-1:2005, 6.3.1.2 and Table 6.1 (imperfection factors).</li>"
         f"<li>[W] {kit.source_link(PACKAGE + '/girder_web_frame.py')}: shear-buckling coefficient k_τ.</li>"
-        f"<li>[C] {kit.source_link(PACKAGE + '/capacity.py')}: tension and combined member checks; EN 1993-1-1:2005, 6.2.3.</li>"
+        f"<li>[C] {kit.source_link(PACKAGE + '/capacity.py')}: tension check, EN 1993-1-1:2005, 6.2.3; combined check, a simplified screen: by default not 6.3.1.2 or 6.3.3; with buckling curves given (#6740), χ per 6.3.1.2 and still a linear sum, not 6.3.3; with interaction=\"annex_b\" as well, 6.3.3 Eqs. 6.61 and 6.62 with Annex B factors (χ_LT = 1) and the 6.2.1(7) cross-section sum.</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/README.md')}: module overview.</li>"
         f"<li>[F] {kit.source_link('tests/structural/structural_analysis/test_review_fixes_3311.py')}: tests of fixes F1 and F2.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>"
-        "<p>Clause and value check (revision B). EN 1993-1-1:2005: Table 6.1 imperfection factors 0.13, 0.21, 0.34, 0.49 and 0.76 for curves a0, a, b, c and d; 6.3.1.2 Eq. (6.49) for Φ and χ, with χ ≤ 1; 6.2.3 Eqs. (6.6) and (6.7) for N_pl,Rd = A f_y/γ_M0 and N_u,Rd = 0.9 A_net f_u/γ_M2; recommended γ_M0 = 1.00 and γ_M2 = 1.25 (6.1, Note 2B); interaction factors in 6.3.3, Eqs. (6.61) and (6.62). These agree with the code and with published secondary sources, but the official CEN text was not inspected, so each clause number and value is <em>assumed</em>. DNV-RP-C201 was checked against the official PDF (<a href=\"https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C201.pdf\">DNV-RP-C201, October 2010</a>): the edition is dated October 2010, as labelled in <code>codes.py</code>, and Sec. 2 Safety format says “use a material factor γM = 1.15” when the RP is used with a working stress format. The 2022 edition of EN 1993-1-1 was not reviewed.</p>",
+        '<p>EN 1993-1-1:2005. The published <a href="https://github.com/kuisidu/metku/blob/7a36ba04b669e540aaf6b34ed7a60066db7ba38c/metku/eurocodes/en1993/en1993_1_1.py">Metku implementation</a> '
+        "agrees on Table 6.1 factors 0.13, 0.21, 0.34, 0.49 and 0.76 for a0, a, b, c and d, "
+        "the 6.3.1.2 reduction (6.49) with χ ≤ 1, the 6.2.3 resistances (6.6) and (6.7) in H4 "
+        "and the Annex B factors for 6.3.3 (6.61) and (6.62). Its "
+        '<a href="https://github.com/kuisidu/metku/blob/7a36ba04b669e540aaf6b34ed7a60066db7ba38c/metku/eurocodes/en1993/constants.py">constants</a> '
+        "give γ_M0 = γ_M1 = 1.00 and γ_M2 = 1.25. Clause numbers and values including 6.1 Note 2B "
+        "remain assumed. Conformance is not established because the CEN text was unavailable. "
+        "The 2022 edition was outside this review.</p>"
+        '<p>The original review of <a href="https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C201.pdf">DNV-RP-C201, October 2010</a> '
+        "identified γ_M = 1.15 in Sec. 2 for the working stress format. The published "
+        '<a href="https://github.com/audunarn/ANYbuckling/blob/ee6982f5572b277759e9837d7aebe63fe77fda94/docs/review/checks/verify_c201_plates.py">ANYbuckling verification</a> '
+        "uses this edition and factor. Its "
+        '<a href="https://github.com/audunarn/ANYbuckling/blob/ee6982f5572b277759e9837d7aebe63fe77fda94/src/anybuckling/prescriptive/plates.py">plate implementation</a> '
+        "includes both normal stresses and shear in Sec. 6.5 (6.18). Independent confirmation of "
+        "the Sec. 2 conditions is not established because the PDF was unavailable for the second review.</p>",
     ]
 
 

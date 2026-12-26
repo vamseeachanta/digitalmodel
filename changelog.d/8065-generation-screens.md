@@ -1,0 +1,1 @@
+- Power generation screens: microgrid load-step frequency response (RoCoF, nadir, settling, load shed) and generation capacity outage table with LOLP and an N+k check (part of #8065).

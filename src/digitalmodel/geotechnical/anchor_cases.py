@@ -4,12 +4,20 @@
 source and locator. Drag embedment anchors use the existing
 ``drag_anchor_capacity`` (NAVFAC SP-2209-OCN, Section 7.5.2, Equation 7-2,
 Table 7.5-1); its coefficients stay in ``anchors.DRAG_ANCHOR_POWER_LAW`` and the
-register must list the same anchor models. Vertically loaded plate anchors and
+register must list the same anchor models. Vertically loaded plate anchors use
+``plate_anchors.plate_anchor_static_resistance`` (DNV-RP-E302 Sec. 3.2), or
+``plate_anchors.plate_anchor_static_resistance_layered`` in two-layer clay
+(Sec. 3.2.4, su,mean of Eqs. (3.7)-(3.8));
 dynamically installed (torpedo) anchors are ``not established``.
 
 The matrix expands anchor model x weight x soil into case specs, each carrying
 its capacity (or the reason it has none), the handbook conditions and the
 source locator.
+
+``mooring_anchor_endpoint`` turns a case into a modular-generator mooring
+``anchor`` endpoint (a fixed end in OrcaFlex; the capacity is not a model
+input), and ``anchor_tension_check`` compares the anchor tension from a run
+with the case's capacity.
 """
 
 from __future__ import annotations
@@ -23,6 +31,8 @@ from typing import Any, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+
+from digitalmodel.common import validate
 
 from .anchors import (
     DRAG_ANCHOR_POWER_LAW,
@@ -82,24 +92,58 @@ def anchor_case_matrix(
 
     Order: anchor model, then weight, then soil. A pair the handbook gives no
     curve for is kept with ``holding_capacity_kn: not established``.
+
+    Accepted inputs (anything else raises ``AnchorCaseError``):
+
+    - ``anchor_types``: a non-empty list or tuple of strings, each a key of
+      ``DRAG_ANCHOR_POWER_LAW``; a bare string is refused.
+    - ``weights_kn``: a non-empty flat sequence or 1-d array of real numbers
+      (Python or NumPy int or float), each finite and at least
+      ``MIN_DRAG_ANCHOR_WEIGHT_KN`` (200 lb); checked by
+      ``validate.finite_values``, so NaN, infinities, None, booleans, text,
+      complex, time values, masked entries and ints too large for a float
+      are refused.
+    - ``soil_types``: a non-empty list or tuple of strings, each a key of
+      ``DRAG_ANCHOR_SOIL_GROUP``.
+    - ``methods``: None (load the register) or a mapping with a
+      ``drag_embedment`` mapping.
+
+    Every ``case_id`` must be unique. The id holds the weight to 0.1 kN, so
+    a repeated entry, or two weights with the same one-decimal label (44.51
+    and 44.54 kN are both ``w44.5kn``), is refused rather than giving two
+    cases one id, which ``write_case_specs`` would write to one file.
     """
-    methods = methods or load_anchor_methods()
+    if methods is None:
+        methods = load_anchor_methods()
+    if not isinstance(methods, Mapping) or not isinstance(methods.get("drag_embedment"), Mapping):
+        raise AnchorCaseError("methods must be a mapping with a drag_embedment method")
     method = methods["drag_embedment"]
-    if not anchor_types or not weights_kn or not soil_types:
+    for name, names, valid in (("anchor_types", anchor_types, DRAG_ANCHOR_POWER_LAW),
+                               ("soil_types", soil_types, DRAG_ANCHOR_SOIL_GROUP)):
+        if not isinstance(names, (list, tuple)) or not all(isinstance(n, str) for n in names):
+            raise AnchorCaseError(f"{name} must be a list of names, got {names!r}")
+        if not names:
+            raise AnchorCaseError("anchor_types, weights_kn and soil_types must not be empty")
+        for n in names:
+            if n not in valid:
+                what = "drag anchor model" if name == "anchor_types" else "soil type"
+                raise AnchorCaseError(f"unknown {what} {n!r}; valid: {sorted(valid)}")
+    if weights_kn is None or isinstance(weights_kn, (str, bytes)):
+        raise AnchorCaseError("weights_kn must be a list of weights in kN")
+    try:
+        weights = validate.finite_values("weights_kn", weights_kn)
+    except ValueError as exc:
+        raise AnchorCaseError(f"weights_kn must be finite numbers in kN ({exc})") from None
+    if weights.ndim != 1:
+        raise AnchorCaseError("weights_kn must be a flat list of weights in kN")
+    if weights.size == 0:
         raise AnchorCaseError("anchor_types, weights_kn and soil_types must not be empty")
-    for anchor in anchor_types:
-        if anchor not in DRAG_ANCHOR_POWER_LAW:
-            raise AnchorCaseError(f"unknown drag anchor model {anchor!r}")
-    for soil in soil_types:
-        if soil not in DRAG_ANCHOR_SOIL_GROUP:
-            raise AnchorCaseError(f"unknown soil type {soil!r}; valid: {sorted(DRAG_ANCHOR_SOIL_GROUP)}")
-    for weight in weights_kn:
-        if (isinstance(weight, bool) or not isinstance(weight, (int, float))
-                or not math.isfinite(weight) or weight < MIN_DRAG_ANCHOR_WEIGHT_KN):
-            raise AnchorCaseError(
-                "each weight must be finite and at least 200 lb (0.89 kN), "
-                "the lower limit of Equation 7-2"
-            )
+    if (weights < MIN_DRAG_ANCHOR_WEIGHT_KN).any():
+        raise AnchorCaseError(
+            "each weight must be finite and at least 200 lb (0.89 kN), "
+            "the lower limit of Equation 7-2"
+        )
+    weights_kn = [float(w) for w in weights]
     cases = []
     for anchor, weight, soil in product(anchor_types, weights_kn, soil_types):
         group = DRAG_ANCHOR_SOIL_GROUP[soil]
@@ -129,16 +173,120 @@ def anchor_case_matrix(
             "result": result,
             "gaps": [method["gap"]] if method["gap"] else [],
         })
+    seen: set[str] = set()
+    for case in cases:
+        if case["case_id"] in seen:
+            raise AnchorCaseError(
+                f"duplicate case_id {case['case_id']}: a repeated entry, or weights "
+                "that are equal to 0.1 kN; give each case a distinct model, weight or soil")
+        seen.add(case["case_id"])
     return cases
 
 
 def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
-    """Write one ``<case_id>.yml`` per case and return the paths in order."""
+    """Write one ``<case_id>.yml`` per case and return the paths in order.
+
+    Accepted input: a list or tuple of mappings, each with a non-empty string
+    ``case_id`` that is a plain file name (no path separator, not ``.`` or
+    ``..``), all ids distinct (compared case-insensitively, as some file
+    systems do). Every case is checked before any file is written, so a
+    refused call writes nothing; a repeated id is refused rather than written
+    over the earlier case.
+    """
+    if not isinstance(cases, (list, tuple)):
+        raise AnchorCaseError("cases must be a list of case specs")
+    names: list[str] = []
+    seen: set[str] = set()
+    for case in cases:
+        case_id = case.get("case_id") if isinstance(case, Mapping) else None
+        if (not isinstance(case_id, str) or case_id in ("", ".", "..")
+                or Path(case_id).name != case_id or "\\" in case_id):
+            raise AnchorCaseError(f"each case needs a case_id that is a file name, got {case_id!r}")
+        if case_id.casefold() in seen:
+            raise AnchorCaseError(f"duplicate case_id {case_id}: one spec would overwrite another")
+        seen.add(case_id.casefold())
+        names.append(case_id)
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     paths = []
-    for case in cases:
-        path = directory / f"{case['case_id']}.yml"
+    for case, case_id in zip(cases, names):
+        path = directory / f"{case_id}.yml"
         path.write_text(yaml.safe_dump(dict(case), sort_keys=False), encoding="utf-8")
         paths.append(path)
     return paths
+
+
+def _drag_case(case: Mapping[str, Any]) -> Mapping[str, Any]:
+    geometry = case.get("geometry") if isinstance(case, Mapping) else None
+    if (not isinstance(geometry, Mapping)
+            or geometry.get("anchor_model") not in DRAG_ANCHOR_POWER_LAW
+            or not isinstance(case.get("result"), Mapping)
+            or not isinstance(case.get("method"), Mapping)):
+        raise AnchorCaseError("case is not a drag anchor case from anchor_case_matrix")
+    return case
+
+
+def _finite_number(name: str, value: Any, low: float, high: float) -> float:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not low <= value <= high):
+        raise AnchorCaseError(f"{name} must be a finite number in [{low}, {high}]")
+    return float(value)
+
+
+def mooring_anchor_endpoint(case: Mapping[str, Any], *,
+                            position_m: Sequence[float]) -> dict[str, Any]:
+    """Modular-generator mooring ``anchor`` endpoint for a drag anchor case.
+
+    OrcaFlex holds a mooring anchor as a fixed end (``Fixed``), so only the
+    global position [x, y, z] in metres enters the model; the holding capacity
+    stays in the case and is checked by ``anchor_tension_check`` on the anchor
+    tension from the run. The endpoint is validated by the generator schema
+    (``MooringEndpoint``); its level against the water surface and seabed is
+    checked by ``ProjectInputSpec``, which knows both.
+    """
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.mooring import MooringEndpoint
+
+    _drag_case(case)
+    if (isinstance(position_m, (str, bytes)) or not isinstance(position_m, Sequence)
+            or len(position_m) != 3):
+        raise AnchorCaseError("position_m must be [x, y, z] in metres")
+    position = [_finite_number("position_m", v, -math.inf, math.inf) for v in position_m]
+    return MooringEndpoint(type="anchor", position=position).model_dump()
+
+
+def anchor_tension_check(case: Mapping[str, Any], *, anchor_tension_kn: float,
+                         uplift_angle_deg: float = 0.0) -> dict[str, Any]:
+    """Anchor tension from a run against the case's handbook holding capacity.
+
+    Utilisation is tension / capacity with no factor of safety. The capacity
+    of Equation 7-2 holds for a line parallel to the seafloor; a non-zero
+    ``uplift_angle_deg`` at the anchor, or a capacity the handbook does not
+    give, leaves the utilisation ``not established``.
+    """
+    _drag_case(case)
+    tension = _finite_number("anchor_tension_kn", anchor_tension_kn, 0.0, math.inf)
+    uplift = _finite_number("uplift_angle_deg", uplift_angle_deg, 0.0, 90.0)
+    result, method = case["result"], case["method"]
+    capacity = result["holding_capacity_kn"]
+    check = {
+        "case_id": case.get("case_id"),
+        "anchor_tension_kn": tension,
+        "holding_capacity_kn": capacity,
+        "utilisation": NOT_ESTABLISHED,
+        "status": result["status"],
+        "condition": case["load_case"]["line_angle_at_seabed"],
+        "source_id": method["source_id"],
+        "locator": method["locator"],
+        "factor_of_safety": method["factor_of_safety"],
+        "notes": list(result.get("notes", [])),
+    }
+    if capacity == NOT_ESTABLISHED:
+        return check
+    if uplift > 0:
+        check["status"] = "outside handbook condition"
+        check["notes"].append(
+            f"uplift angle {uplift:g} deg at the anchor: Equation 7-2 holds for a line "
+            "parallel to the seafloor; capacity under uplift is not established")
+        return check
+    check["utilisation"] = tension / capacity
+    return check
