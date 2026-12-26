@@ -44,6 +44,7 @@ paths = [
     "tests/riser_database/test_schema.py",
     "tests/riser_database/test_slwr_cases_7290.py",
     "tests/riser_database/test_stackup_rig.py",
+    "tests/riser_database/test_standards_basis_6724.py",
 ]
 
 [[unselected]]

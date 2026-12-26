@@ -80,7 +80,8 @@ unit_conversions:
   m_to_mm: 1000.0
 
 # Identifiers + wiki_path ONLY — no clause text, no table values (plan D2/[R2-B4]).
-# registry_revision mirrors wiki data/standards-registry.json verbatim.
+# registry_revision is one of the revisions listed in wiki
+# data/standards-registry.json (api-rp-16q lists two; 1993 is the getter edition).
 crosswalk_rows:
   - code_id: amjig-2000
     family_key: amjig-2000
@@ -104,8 +105,8 @@ crosswalk_rows:
     section: "Sec.3.3"
     topic: marine drilling riser design and operation
     wiki_path: wikis/engineering-standards/wiki/standards/api-rp-16q.md
-    registry_revision: public-metadata-required-before-citation-use
-    note: wiki revision metadata pending; citation getters deferred to issue 1246
+    registry_revision: "1993"
+    note: first edition is the getter basis; the second edition is not
   - code_id: dnv-os-f201
     family_key: dnv-os-f201
     publisher: DNV

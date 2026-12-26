@@ -260,3 +260,25 @@ def test_depth_outputs(builder, depth_outputs, depth, feet):
     assert all(f"_{feet}ft_" in name for name in data["section_files"])
     svg = outputs[builder.OUTPUT / "figures" / f"drilling-{depth}m.svg"]
     assert f"{depth} m" in "".join(ElementTree.fromstring(svg).itertext())
+
+
+def test_flexjoint_sources_match_api_rp_16q_crosswalk_revision():
+    """#6724: report and input sources state the crosswalk revision, not a placeholder."""
+    import csv
+
+    rows = csv.DictReader((ROOT / "data/riser_database/standards_crosswalk.csv").open(encoding="utf-8"))
+    revision = next(r["registry_revision"] for r in rows if r["code_id"] == "api-rp-16q")
+    folder = ROOT / "examples/workflows/riser-worked-configurations"
+    reports = ROOT / "docs/domains/risers/worked-configurations"
+    texts = [SCRIPT.read_text(encoding="utf-8")]
+    for depth in ("762m", "1524m", "3048m"):
+        doc = yaml.safe_load((folder / f"drilling-{depth}.yml").read_text(encoding="utf-8"))
+        for key in ("flexjoint_mean_limit_deg", "flexjoint_max_limit_deg"):
+            source = doc["inputs"][key]["source"]
+            assert f"crosswalk revision is {revision}" in source, (depth, key)
+        stem = "drilling-riser" if depth == "762m" else f"drilling-riser-{depth}"
+        texts += [(reports / f"{stem}-worked-configurations.md").read_text(encoding="utf-8"),
+                  (reports / f"{stem}-results.json").read_text(encoding="utf-8")]
+    for text in texts:
+        assert "public-metadata-required-before-citation-use" not in text
+        assert "not established from a held edition" not in text

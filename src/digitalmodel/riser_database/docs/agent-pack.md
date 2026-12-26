@@ -96,6 +96,8 @@ The table generator, outside the package, extracts geometry from the unified exa
 
 The API RP 16Q crosswalk still carries `public-metadata-required-before-citation-use`, whereas the getter and documentation select 1993; this is a metadata defect, not an inferred edition correction, tracked as #6724. [data/riser_database/standards_crosswalk.csv:L3-L3] [src/digitalmodel/riser_database/getters.py:L61-L69] [docs/riser_database.md:L70-L79]
 
+Resolution note, 2026-12-24 (#6724; no line numbers, which would postdate the code pin): the statement above and the standards rows for the tension factors, the von Mises design factor and the flex-joint angle are true at the pin only. After #6724 the crosswalk row carries revision `1993`; the f_wt and f_bt getters cite §3.3.2 and the flex-joint getter cites §3.3.2, Table 3.1, with values and clauses checked against the 1993 edition; the API STD 2RD 0.67 clause and value are marked assumed. Override domains are those of #6860.
+
 `validate_citation` checks page existence and `code_id`, `publisher`, `revision` metadata, but explicitly does not validate clause locators; a successful fixture-based getter test therefore establishes metadata behavior rather than independent standards correctness. [src/digitalmodel/citations/schema.py:L141-L180] [tests/riser_database/test_citations.py:L27-L30]
 
 UNVERIFIED: standards correctness and complete edition/title/locator provenance beyond the code's own labels remain unestablished without the licensed sources; #6724.
@@ -217,6 +219,8 @@ No package `continue`, `int()` conversion, zero/epoch/percentage fallback or per
 
 Additional confirmed pitfalls: API RP 16Q metadata differs between the crosswalk and getter (#6724); the brief historical three-table documentation omits later tables; and citation fixtures cannot verify clause text. [data/riser_database/standards_crosswalk.csv:L3-L3] [src/digitalmodel/riser_database/getters.py:L61-L69] [docs/riser_database.md:L3-L6] [src/digitalmodel/citations/schema.py:L141-L154]
 
+Resolution note, 2026-12-24 (#6724; no line numbers): the first two pitfalls above are true at the pin only. After #6724 the crosswalk and getter both give revision `1993`, and the module documentation lists the five tables and eight getters. The S07–S11 rows below keep their pinned wording.
+
 ## 7. Lessons log
 
 Append-only record; no earlier entries are asserted.
@@ -290,7 +294,7 @@ The 61 baseline skips comprise one unimplemented migration module, one unavailab
 |---|---|---|
 | S01 configured-wiki fail-open | Maintainer correction; current code confirms the existing incident (at the pin; fixed in code on main, see S01 above) | #2166 |
 | Numeric completeness, finite/physical domains, mixed units, unverified elevation datum/sign, YAML criteria/category shape and flattening loss, S03–S04/S12–S27/S29–S37 | Maintainer validation work; no module code changed here | #6723 |
-| API RP 16Q placeholder crosswalk, historical docs and standards-basis uncertainty | Maintainer metadata/documentation reconciliation; licensed clause text remains unchecked | #6724 |
+| API RP 16Q crosswalk, module docs and S07–S11 standards basis | Corrected on main: revision `1993`, §3.3.2/Table 3.1 locators checked; API STD 2RD 0.67 clause and value assumed | #6724 |
 | No independent response-analysis benchmark, target model/version or consuming-model G1–G3/G5 signed evidence | Riser/mooring consumer review; section-9 consumer checks remain NOT_RUN; package G1/G2 evidence is separate | #6726 |
 | Deputy assignment and prior clearance (section 8) | Maintainer assignment and second-provider clearance | #6726 |
 | Private-reference reproducibility | Each in-context run now records the SHA-256 and checkout revision of every private file it reads; no in-context run with such a record has yet been made, so the withdrawn 83/0-skip totals are not replaced. [tests/riser_database/conftest.py:L53-L168] (main 13d91af31) [tests/riser_database/test_private_read_record.py:L1-L5] (main 13d91af31) | #6726 |

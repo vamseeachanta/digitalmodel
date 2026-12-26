@@ -26,8 +26,8 @@ Section files (each read; all three hold `Nominal_OD: 21` and `Design_WT : 0.875
 | current_speed_m_s | 0.5 | m/s | assumed | generic uniform current, collinear with offset |
 | drag_coefficient | 1.2 | 1 | assumed | generic bare-pipe normal drag coefficient |
 | added_mass_coefficient | 1.0 | 1 | assumed | generic circular-section normal added mass coefficient |
-| flexjoint_mean_limit_deg | 2.0 | deg | assumed | API RP 16Q method basis; riser_database/getters.py holds 2.0 deg citing the 1993 edition, but the crosswalk row is public-metadata-required-before-citation-use |
-| flexjoint_max_limit_deg | 4.0 | deg | assumed | API RP 16Q method basis; riser_database/getters.py holds 4.0 deg citing the 1993 edition, but the crosswalk row is public-metadata-required-before-citation-use |
+| flexjoint_mean_limit_deg | 2.0 | deg | assumed | API RP 16Q (1993) §3.3.2, Table 3.1, drilling; riser_database/getters.py holds 2.0 deg and the crosswalk revision is 1993; use for this generic configuration is assumed |
+| flexjoint_max_limit_deg | 4.0 | deg | assumed | API RP 16Q (1993) §3.3.2, Table 3.1, drilling; riser_database/getters.py holds 4.0 deg and the crosswalk revision is 1993; use for this generic configuration is assumed |
 | period_relative_tolerance | 0.05 | 1 | assumed | agreement tolerance for string-dominated modes |
 | string_dominated_limit | 0.1 | 1 | assumed | bending parameter EI*(n*pi/L)^2/T_bottom below which a mode is string-dominated |
 
@@ -130,7 +130,7 @@ Table 6. Lower flex-joint angle sensitivity; only the current term depends on te
 ## What is not established
 
 - Dynamic response, riser recoil, hang-off and VIV are not established by this static tier; wave and vessel motion histories, a qualified dynamic model, disconnect sequences and current profiles with modal response are absent. The solver tier is the generic drilling riser campaign under `docs/domains/orcaflex/library/campaigns/generic-drilling-riser/`; that campaign concerns a separate 1020 m template and is not evidence for this case.
-- API RP 16Q flex-joint limit values are not established from a held edition; the repository crosswalk revision field for API RP 16Q reads `public-metadata-required-before-citation-use`.
+- The flex-joint limits are the API RP 16Q (1993) §3.3.2, Table 3.1 drilling values, and the repository crosswalk revision for API RP 16Q is `1993`. Their use for this generic configuration is not established; no equipment or operating basis for the case is held, so both limits are labelled assumed.
 - Stress, stack and conductor loads, buoyancy modules and variable sections are not established in this slice.
 
 ## Reproduce appendix

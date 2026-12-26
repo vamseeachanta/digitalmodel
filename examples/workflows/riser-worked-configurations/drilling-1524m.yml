@@ -22,7 +22,7 @@ inputs:
   current_speed_m_s: {value: 0.5, unit: m/s, status: assumed, source: "generic uniform current, collinear with offset"}
   drag_coefficient: {value: 1.2, unit: "1", status: assumed, source: "generic bare-pipe normal drag coefficient"}
   added_mass_coefficient: {value: 1.0, unit: "1", status: assumed, source: "generic circular-section normal added mass coefficient"}
-  flexjoint_mean_limit_deg: {value: 2.0, unit: deg, status: assumed, source: "API RP 16Q method basis; riser_database/getters.py holds 2.0 deg citing the 1993 edition, but the crosswalk row is public-metadata-required-before-citation-use"}
-  flexjoint_max_limit_deg: {value: 4.0, unit: deg, status: assumed, source: "API RP 16Q method basis; riser_database/getters.py holds 4.0 deg citing the 1993 edition, but the crosswalk row is public-metadata-required-before-citation-use"}
+  flexjoint_mean_limit_deg: {value: 2.0, unit: deg, status: assumed, source: "API RP 16Q (1993) §3.3.2, Table 3.1, drilling; riser_database/getters.py holds 2.0 deg and the crosswalk revision is 1993; use for this generic configuration is assumed"}
+  flexjoint_max_limit_deg: {value: 4.0, unit: deg, status: assumed, source: "API RP 16Q (1993) §3.3.2, Table 3.1, drilling; riser_database/getters.py holds 4.0 deg and the crosswalk revision is 1993; use for this generic configuration is assumed"}
   period_relative_tolerance: {value: 0.05, unit: "1", status: assumed, source: "agreement tolerance for string-dominated modes"}
   string_dominated_limit: {value: 0.1, unit: "1", status: assumed, source: "bending parameter EI*(n*pi/L)^2/T_bottom below which a mode is string-dominated"}

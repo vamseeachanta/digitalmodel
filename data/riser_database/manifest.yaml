@@ -22,4 +22,4 @@ tables:
   standards_crosswalk:
     file: standards_crosswalk.csv
     rows: 5
-    sha256: 250b4e0de3b5241b75139937d18cdf00192bdd777e9102836c606bdc3dce71ec
+    sha256: 1e3356db9f9c94ef58ce529c5316a1c6966d7df1e73c57cd1d37c5ecd77fa886
