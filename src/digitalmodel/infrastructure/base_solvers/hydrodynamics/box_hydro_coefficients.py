@@ -55,11 +55,23 @@ in Table A-2 and their published source is not established.
 
 Lookups interpolate linearly and refuse a ratio outside the table (the
 workbook returns #N/A there); they never clip.
+
+Input domain (checked with ``digitalmodel.common.validate``): weights, L, W, H
+and ``rotation_branch_ratio`` finite and positive; ``perforation_pct`` in
+[0, 50]; xg, yg, zg finite. Python and NumPy real scalars (int32 too) and 0-d
+numeric arrays are accepted. A bool, None, text, complex, datetime, timedelta or
+masked value raises TypeError; NaN, an infinity or a value outside its domain
+raises ValueError. A value within ``math.isclose(rel_tol=1e-9)`` of a table end,
+of the perforation limits 5, 34 and 50 or of the rotation threshold counts as on
+it, so ratios built from decimals (L/sqrt(W H) = 0.6/sqrt(0.4 * 0.9)) are not
+refused or moved to the other branch by a rounding step.
 """
 
 from __future__ import annotations
 
 import math
+
+from digitalmodel.common import validate
 
 #: Sea-water density fixed in the workbook, te/m^3.
 RHO_TE_PER_M3 = 1.025
@@ -93,29 +105,27 @@ _P_LO = (-0.2602, 1.3492, -2.5645, 2.6105, -1.4314, 0.086, 0.2094)
 _AXES = "xyz"
 
 
-def _positive(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive, got {value}")
-    return float(value)
+_positive = validate.positive
+_finite = validate.finite
 
 
-def _finite(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+def _on(value: float, edge: float) -> bool:
+    return math.isclose(value, edge, rel_tol=1e-9)
+
+
+def _snap(value: float, *edges: float) -> float:
+    """Return the edge ``value`` is within rel_tol=1e-9 of, else ``value``."""
+    return next((e for e in edges if _on(value, e)), value)
 
 
 def _perforation(p: float) -> float:
-    p = _finite("perforation_pct", p)
-    if not 0.0 <= p <= 50.0:
-        raise ValueError(f"perforation_pct must be within 0 to 50 %, got {p}")
-    return p
+    p = _snap(validate.finite("perforation_pct", p), 0.0, 5.0, 34.0, 50.0)
+    return validate.in_range("perforation_pct", p, 0.0, 50.0)
 
 
 def _lookup(table: tuple, name: str, ratio: float) -> float:
     """Linear interpolation in ``table``; a ratio outside it is refused."""
+    ratio = _snap(ratio, table[0][0], table[-1][0])
     if not table[0][0] <= ratio <= table[-1][0]:
         raise ValueError(
             f"table {name}: ratio {ratio:.4f} is outside {table[0][0]} to {table[-1][0]}; "
@@ -192,7 +202,7 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
         a_half = d[axis] / 2.0
         b_eq = math.sqrt(d[j] * d[k] / math.pi)
         r = b_eq / a_half
-        if r < threshold:
+        if r < threshold and not _on(r, threshold):
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))
