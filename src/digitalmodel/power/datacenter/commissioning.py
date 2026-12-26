@@ -32,6 +32,8 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+from digitalmodel.common import validate
+
 ASHRAE_0 = "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction checklists)"
 ASHRAE_11 = "ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning Process"
 NETA_ATS = "NETA Acceptance Testing Specifications (ATS), visual and mechanical inspection and electrical test categories"
@@ -532,6 +534,7 @@ def energization_readiness_check(
     grounding_resistance_ohm: float | None,
     protection_settings_set: bool,
     as_builts: bool,
+    ground_resistance_limit_ohm: float | None = None,
 ) -> dict:
     """Screen one piece of equipment for energization readiness.
 
@@ -550,13 +553,21 @@ def energization_readiness_check(
         Measured ground-electrode resistance [ohm], or ``None`` when no
         measurement exists. Where the equipment type requires a ground
         resistance record, ``None`` leaves the screen unevaluated and the
-        verdict is not ready. Non-finite values are refused.
+        verdict is not ready. Accepted: a finite real scalar >= 0 (Python or
+        NumPy); booleans, text, complex, masked and non-finite values are
+        refused.
     protection_settings_set:
         Protective-device settings applied from the approved coordination
         study (electrical equipment) or safety and interlock set points
         applied (mechanical equipment).
     as_builts:
         As-built drawings and the one-line diagram issued for the scope.
+    ground_resistance_limit_ohm:
+        Project ground-resistance limit [ohm] from the specification or the
+        authority having jurisdiction. Accepted: a finite real scalar > 0.
+        ``None`` screens against ``GROUND_RESISTANCE_THRESHOLD_OHM`` and the
+        result names that default as its basis. A reading equal to the limit
+        (within a relative 1e-9) passes.
     """
     if equipment_type not in _REQUIRED_RECORDS:
         raise ValueError(
@@ -575,18 +586,17 @@ def energization_readiness_check(
                        ("as_builts", as_builts)):
         if not isinstance(flag, bool):
             raise ValueError(f"{name} must be true or false")
-    r_ground = None
-    if grounding_resistance_ohm is not None:
-        if isinstance(grounding_resistance_ohm, bool):
-            raise ValueError("grounding_resistance_ohm must be a number or None")
-        try:
-            r_ground = float(grounding_resistance_ohm)
-        except (TypeError, ValueError):
-            raise ValueError("grounding_resistance_ohm must be a number or None") from None
-        if not math.isfinite(r_ground):
-            raise ValueError("grounding_resistance_ohm must be finite")
-        if r_ground < 0.0:
-            raise ValueError("grounding_resistance_ohm must be >= 0")
+    try:
+        r_ground = (None if grounding_resistance_ohm is None else
+                    validate.non_negative("grounding_resistance_ohm", grounding_resistance_ohm))
+        if ground_resistance_limit_ohm is None:
+            limit = GROUND_RESISTANCE_THRESHOLD_OHM
+            limit_basis = "screening default: IEEE 142 commonly used value"
+        else:
+            limit = validate.positive("ground_resistance_limit_ohm", ground_resistance_limit_ohm)
+            limit_basis = "caller: project specification"
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
 
     required = _REQUIRED_RECORDS[equipment_type]
     electrical = _EQUIPMENT[equipment_type]["discipline"] == "electrical"
@@ -617,16 +627,17 @@ def energization_readiness_check(
         gaps.append({
             "gap": (
                 "ground_resistance: no measured ground resistance value given, so the "
-                f"{GROUND_RESISTANCE_THRESHOLD_OHM:g} ohm screen cannot be evaluated"
+                f"{limit:g} ohm screen cannot be evaluated"
             ),
             "source": _GROUND_SOURCE,
         })
         sources.add(_GROUND_SOURCE)
-    elif r_ground is not None and r_ground > GROUND_RESISTANCE_THRESHOLD_OHM:
+    elif (r_ground is not None and r_ground > limit
+          and not math.isclose(r_ground, limit, rel_tol=1e-9)):
         gaps.append({
             "gap": (
                 f"measured ground resistance {r_ground:g} ohm exceeds the screening "
-                f"threshold of {GROUND_RESISTANCE_THRESHOLD_OHM:g} ohm"
+                f"limit of {limit:g} ohm ({limit_basis})"
             ),
             "source": _GROUND_SOURCE,
         })
@@ -656,10 +667,14 @@ def energization_readiness_check(
             "measured ground resistance value: not given, so the resistance screen "
             "is not evaluated"
         )
+    if ground_resistance_limit_ohm is None:
+        not_established.append(
+            "project ground-resistance limit: not established here; screened against "
+            f"{GROUND_RESISTANCE_THRESHOLD_OHM:g} ohm, a commonly used industrial and "
+            "commercial value, and the specification and the authority having "
+            "jurisdiction govern"
+        )
     not_established += [
-        "project ground-resistance limit: not established here; 5 ohm is a commonly "
-        "used industrial and commercial value, and the specification and the "
-        "authority having jurisdiction govern",
         "section, clause and table numbers of the cited standards: not checked in "
         "this run; add them from the governing edition",
     ]
@@ -671,11 +686,13 @@ def energization_readiness_check(
             "grounding_resistance_ohm": r_ground,
             "protection_settings_set": protection_settings_set,
             "as_builts": as_builts,
+            "ground_resistance_limit_ohm": None if ground_resistance_limit_ohm is None else limit,
         },
         "discipline": _EQUIPMENT[equipment_type]["discipline"],
         "required_records": list(required),
         "missing_records": [r for r in required if r not in present],
-        "ground_resistance_threshold_ohm": GROUND_RESISTANCE_THRESHOLD_OHM,
+        "ground_resistance_threshold_ohm": limit,
+        "ground_resistance_limit_basis": limit_basis,
         "ready": not gaps,
         "gaps": gaps,
         "energized_work_gate": (

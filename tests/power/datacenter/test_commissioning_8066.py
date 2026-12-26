@@ -15,6 +15,7 @@ calculation.
 
 import json
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.datacenter.commissioning import (
@@ -225,3 +226,64 @@ def test_non_finite_resistance_refused(bad):
     (Codex P2 on #8082)."""
     with pytest.raises(ValueError, match="grounding_resistance_ohm"):
         _ready(grounding_resistance_ohm=bad)
+
+
+# --- caller-supplied ground-resistance limit (follow-up to #8082) ----------
+
+
+def test_a_project_limit_replaces_the_screening_default():
+    """A 3 ohm reading passes the 5 ohm default but fails a 1 ohm project limit."""
+    r = _ready(grounding_resistance_ohm=3.0, ground_resistance_limit_ohm=1.0)
+    assert r["ready"] is False
+    assert any("3 ohm exceeds" in g["gap"] and "1 ohm" in g["gap"] for g in r["gaps"])
+    assert r["ground_resistance_threshold_ohm"] == 1.0
+    assert r["ground_resistance_limit_basis"] == "caller: project specification"
+    assert not any("project ground-resistance limit" in n for n in r["not_established"])
+
+
+def test_without_a_project_limit_the_default_is_named_as_the_basis():
+    r = _ready()
+    assert r["ready"] is True
+    assert r["ground_resistance_threshold_ohm"] == 5.0
+    assert r["ground_resistance_limit_basis"].startswith("screening default")
+    assert any("project ground-resistance limit" in n for n in r["not_established"])
+
+
+def test_a_reading_on_the_limit_counts_as_on_it():
+    # 0.1 + 0.2 is 0.30000000000000004: on a 0.3 ohm limit, not above it.
+    r = _ready(grounding_resistance_ohm=0.1 + 0.2, ground_resistance_limit_ohm=0.3)
+    assert r["ready"] is True
+    r = _ready(grounding_resistance_ohm=5.0)
+    assert r["ready"] is True
+    r = _ready(grounding_resistance_ohm=5.000001)
+    assert r["ready"] is False
+
+
+def test_numpy_scalars_are_accepted_for_reading_and_limit():
+    r = _ready(grounding_resistance_ohm=np.int32(2), ground_resistance_limit_ohm=np.float32(2.5))
+    assert r["ready"] is True
+    assert type(r["ground_resistance_threshold_ohm"]) is float
+    assert type(r["inputs"]["grounding_resistance_ohm"]) is float
+    json.dumps(r, allow_nan=False)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [0.0, -1.0, float("nan"), float("inf"), True, np.bool_(True), "5", "abc",
+     complex(5, 0), np.ma.masked],
+)
+def test_bad_ground_resistance_limits_refused(bad):
+    with pytest.raises(ValueError, match="ground_resistance_limit_ohm"):
+        _ready(ground_resistance_limit_ohm=bad)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), "3.0", complex(3, 0), np.ma.masked])
+def test_bad_ground_resistance_readings_refused(bad):
+    with pytest.raises(ValueError, match="grounding_resistance_ohm"):
+        _ready(grounding_resistance_ohm=bad)
+
+
+@pytest.mark.parametrize("bad", [np.bool_(True), None, 1])
+def test_non_bool_flags_refused(bad):
+    with pytest.raises(ValueError, match="as_builts"):
+        _ready(as_builts=bad)
