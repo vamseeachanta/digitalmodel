@@ -266,3 +266,27 @@ def test_residual_axial_hand_off_keeps_the_status():
         sharp_midspan_dent=True, bow_at_plastic_neutral_axis=True,
         has_applied_bending=False, has_hydrostatic_pressure=False)
     assert result.dent.diameter_status == "assumed"
+
+
+def test_fender_root_on_near_flat_segment_keeps_precision():
+    # #7117 F1. Second segment: f0 = 1e6 N, slope s = 1e-3 / 0.999 N/m.
+    # Hand: u = 2 e / (f0 + sqrt(f0^2 + 2 s e)) = 1.000e-6 m for e = 1 J
+    # (s e / f0^2 is 1e-15, so u = e / f0 to 15 digits).
+    x = [0.0, 0.001, 1.0]
+    f = [0.0, 1.0e6, 1.0e6 + 1.0e-3]
+    result = fender_response(x, f, 500.0 + 1.0)
+    assert result.deflection_m - 0.001 == pytest.approx(1.0e-6, rel=1e-9)
+    result = fender_response(x, f, 500.0 + 1.0e-3)
+    assert result.deflection_m - 0.001 == pytest.approx(1.0e-9, rel=1e-6)
+
+
+def test_fender_full_capacity_on_falling_segment():
+    # #7117 F2. Triangle curve dropping to zero force: E at the last point is
+    # the whole area 0.5 x 763774.855 x 0.99198 J; the root lies at the end.
+    x = [0.0, 0.14302060167127723, 0.9919800012391375]
+    f = [0.0, 763774.855201995, 0.0]
+    energy = 0.5 * f[1] * x[1] + 0.5 * f[1] * (x[2] - x[1])
+    result = fender_response(x, f, energy)
+    assert result.deflection_m == pytest.approx(x[2], rel=1e-6)
+    assert result.reaction_n == pytest.approx(0.0, abs=1.0)
+    assert result.capacity_j == pytest.approx(energy, rel=1e-12)

@@ -462,10 +462,16 @@ class OrcaWaveRunner:
                        mesh paths). Optional.
 
         Returns a RunResult with status PREPARING (ready for execute).
+
+        ``output_dir`` is resolved to an absolute path here, once, so the
+        launch packet, the solver argv and the subprocess cwd name the same
+        files (#7262 follow-up): a relative deck path in argv would otherwise
+        be opened again relative to ``cwd=output_dir``.
         """
         output_dir = self._config.output_dir or Path("output")
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
+        output_dir = output_dir.resolve()
 
         spec_name = self._derive_spec_name(spec)
         spec_dir = Path(spec_path).parent if spec_path else None
@@ -499,7 +505,7 @@ class OrcaWaveRunner:
         input_file, modular_files = self._generate_input_files(
             spec_to_generate, output_dir
         )
-        self._result.input_file = input_file
+        self._result.input_file = input_file.resolve()
         self._result.preflight_reports = [
             dict(report) for report in self._backend.preflight_reports
         ]
@@ -613,7 +619,8 @@ class OrcaWaveRunner:
 
         Call after prepare(). Digests the staged input file and mesh files,
         the detected executable and the exact subprocess argv. Raises
-        RuntimeError before prepare() or when no executable is found.
+        RuntimeError before prepare() or when no executable is found, and
+        ValueError when the detected executable cannot be resolved.
         """
         if self._result is None or self._result.input_file is None:
             raise RuntimeError("prepare() must be called before launch_packet()")
@@ -1040,8 +1047,10 @@ class OrcaWaveRunner:
         4. shutil.which("orcawave")
         """
         if self._config.executable_path is not None:
+            # Resolve the file exists() checked (against the process cwd), so
+            # the packet and the launch from cwd=output_dir name the same file.
             if self._config.executable_path.exists():
-                return self._config.executable_path
+                return self._config.executable_path.resolve()
             return None
 
         env_path = os.environ.get("ORCAWAVE_PATH")

@@ -1,16 +1,21 @@
 """Gross-section tension benchmark for the FEMChain quarter plate."""
 
 from dataclasses import dataclass
-from math import isfinite
+from math import isclose, isfinite
 from pathlib import Path
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.verification import GridConvergenceError, observed_order
 from digitalmodel.solvers.calculix import FEMChain
 
 from ..schema import EvidenceStatus
 
 # Kirsch at the transverse hole rim: sigma_theta / sigma_inf = 1 - 2 cos(pi).
 INFINITE_PLATE_KT = 3.0
+
+# Screening limit chosen for this ladder (#1675), the same 2 % as the deck
+# patch criterion of #6788: the change of Kt over the last two meshes.
+MESH_CHANGE_LIMIT_PCT = 2
 
 
 @dataclass(frozen=True)
@@ -61,3 +66,92 @@ def run_hole_study(directory: Path) -> HoleStudy:
             raise RuntimeError("Full-load plate result not established")
         factors.append(result["kt"])
     return HoleStudy(sides, tuple(factors))
+
+
+@dataclass(frozen=True)
+class MeshStudy:
+    """Kt on one domain while the rim mesh size falls by a constant ratio.
+
+    ``observed_order`` and ``extrapolated_kt`` follow the constant-ratio
+    Richardson form of Celik et al. (2008), J. Fluids Eng. 130(7) 078001,
+    Eqs. 3 and 4 with r21 = r32: p = ln(e32 / e21) / ln r (via
+    ``digitalmodel.verification.observed_order``) and
+    Kt_ext = (r^p Kt1 - Kt2) / (r^p - 1), with mesh 1 the finest. They are
+    None for fewer than three meshes, for differences that change sign, and
+    for differences that grow under refinement (p <= 0).
+    """
+
+    rim_sizes_mm: tuple[float, ...]
+    kt: tuple[float, ...]
+
+    def __post_init__(self):
+        sizes, kt = self.rim_sizes_mm, self.kt
+        if (
+            len(sizes) < 2
+            or len(kt) != len(sizes)
+            or any(not isfinite(k) or k <= 0 for k in kt)
+            or any(not isfinite(h) or h <= 0 for h in sizes)
+            or any(a <= b for a, b in zip(sizes, sizes[1:]))
+        ):
+            raise ValueError("Require one positive Kt for each falling rim size")
+        ratios = [a / b for a, b in zip(sizes, sizes[1:])]
+        if any(not isclose(r, ratios[0], rel_tol=1e-9) for r in ratios):
+            raise ValueError("Require a constant refinement ratio")
+
+    @property
+    def refinement_ratio(self) -> float:
+        return self.rim_sizes_mm[0] / self.rim_sizes_mm[1]
+
+    @property
+    def changes_pct(self):
+        return tuple(100 * abs(b - a) / b for a, b in zip(self.kt, self.kt[1:]))
+
+    @property
+    def observed_order(self) -> float | None:
+        if len(self.kt) < 3:
+            return None
+        kt3, kt2, kt1 = self.kt[-3:]
+        e21, e32 = kt2 - kt1, kt3 - kt2
+        if e21 == 0:
+            return None
+        r = self.refinement_ratio
+        try:
+            return observed_order(e32 / e21, r, r)
+        except GridConvergenceError:
+            return None  # oscillating, divergent or zero-order triplet
+
+    @property
+    def extrapolated_kt(self) -> float | None:
+        p = self.observed_order
+        if p is None or p == 0:
+            return None
+        kt2, kt1 = self.kt[-2:]
+        rp = self.refinement_ratio**p
+        return (rp * kt1 - kt2) / (rp - 1)
+
+    @property
+    def status(self) -> EvidenceStatus:
+        if within_limit(self.changes_pct[-1], MESH_CHANGE_LIMIT_PCT):
+            return EvidenceStatus.NUMERICALLY_CONVERGED
+        return EvidenceStatus.NOT_ESTABLISHED
+
+
+def run_mesh_study(
+    directory: Path, side_mm: float = 200.0, rim_sizes_mm=(2.5, 1.25, 0.625),
+) -> MeshStudy:
+    """Halve the rim mesh size twice at fixed gross tension of 100 MPa.
+
+    The middle size is the r/8 = 1.25 mm of ``run_plate_validation``.
+    """
+    factors = []
+    for size in rim_sizes_mm:
+        chain = FEMChain(directory / f"rim-{size:g}")
+        result = chain.run_plate_validation(
+            sigma_applied=100.0, side_mm=side_mm, rim_size_mm=size,
+        )
+        status = result["status"]
+        last = status and status.get("last_converged")
+        if not last or last["step_time"] != 1:
+            raise RuntimeError("Full-load plate result not established")
+        factors.append(result["kt"])
+    return MeshStudy(tuple(float(h) for h in rim_sizes_mm), tuple(factors))
