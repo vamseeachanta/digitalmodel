@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="d967a4c5da20a163a94898486d9d4d32fed41d19",
+    reviewed_revision="8accf242158e7b18eb9f02a4e3ddd4446dd4b72a",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -46,7 +46,12 @@ SPEC = kit.ReportSpec(
               "Reviewed source revision moved to d967a4c (#6855), the merge commit on "
               "main; revision C named 616f15e, a branch commit the squash merge left "
               "out of main (#7529). Both commits hold the same bound source bytes. "
-              "No result changed."}],
+              "No result changed."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 8accf24 (#5433 D6): "
+              "SNDataFitting.fit_power_law no longer sets a fatigue limit from the "
+              "10th-percentile test stress and refuses bad entries; the inventory "
+              "line numbers after it move by 11. No result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

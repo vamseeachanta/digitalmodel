@@ -18,5 +18,10 @@
     "change": "Reviewed source revision moved to d967a4c (#6855), the merge commit on main; revision C named 616f15e, a branch commit the squash merge left out of main (#7529). Both commits hold the same bound source bytes. No result changed.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Reviewed source revision moved to 8accf24 (#5433 D6): SNDataFitting.fit_power_law no longer sets a fatigue limit from the 10th-percentile test stress and refuses bad entries; the inventory line numbers after it move by 11. No result changed.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]
