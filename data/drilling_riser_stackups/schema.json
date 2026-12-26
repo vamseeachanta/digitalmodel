@@ -312,6 +312,10 @@
             "wave_direction_deg": {
               "type": "number"
             },
+            "wave_stream_function_order": {
+              "type": "integer",
+              "minimum": 1
+            },
             "current_reference_speed_m_s": {
               "$ref": "#/$defs/nonneg"
             },
