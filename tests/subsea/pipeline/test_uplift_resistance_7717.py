@@ -251,19 +251,20 @@ def test_cover_screen_reports_ploughed_clay():
     assert sand["uplift_shear_resistance"]["status"] == "not established"
 
 
-@pytest.mark.parametrize("kw, name", [
+@pytest.mark.parametrize("kw, pattern", [
     (dict(uplift_remoulded_shear_strength_n_per_m2=float("nan"), uplift_clay_roughness=0.0),
-     "uplift_remoulded_shear_strength_n_per_m2"),
+     r"^uplift_remoulded_shear_strength_n_per_m2 must"),
     (dict(uplift_remoulded_shear_strength_n_per_m2=True, uplift_clay_roughness=0.0),
-     "uplift_remoulded_shear_strength_n_per_m2"),
+     r"^uplift_remoulded_shear_strength_n_per_m2 must"),
     (dict(uplift_remoulded_shear_strength_n_per_m2=5000.0, uplift_clay_roughness=None),
-     "uplift_clay_roughness"),
+     r"^uplift_clay_roughness must"),
     (dict(uplift_remoulded_shear_strength_n_per_m2=5000.0, uplift_clay_roughness=-0.5),
-     "uplift_clay_roughness"),
+     r"^uplift_clay_roughness must"),
     (dict(uplift_remoulded_shear_strength_n_per_m2=5000.0, uplift_clay_roughness=0.0,
-          uplift_friction_angle_deg=35.0), "uplift_friction_angle_deg"),
+          uplift_friction_angle_deg=35.0), r"\(clay\), not both"),
 ])
-def test_cover_screen_refuses_bad_clay_inputs(kw, name):
+def test_cover_screen_refuses_bad_clay_inputs(kw, pattern):
     # Refused even when the layer is sand, so a bad input never passes silently.
-    with pytest.raises((TypeError, ValueError), match=name):
+    # The patterns do not match the unfixed code's "unexpected keyword" TypeError.
+    with pytest.raises((TypeError, ValueError), match=pattern):
         _screen(**kw)
