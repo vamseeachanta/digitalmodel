@@ -1,0 +1,1 @@
+- nde: module report with worked example (#7997).
