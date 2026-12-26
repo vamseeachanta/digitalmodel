@@ -1633,6 +1633,7 @@ tests = [
   "tests/power/protocols/test_iec61850_goose.py",
   "tests/signal_processing/signal_analysis/core/test_inverse_fft_values.py",
   "tests/signal_processing/signal_analysis/core/test_spectral.py",
+  "tests/signal_processing/signal_analysis/core/test_window_fft_psd.py",
   "tests/signal_processing/signal_analysis/fixtures/test_signals.py",
   "tests/signal_processing/signal_analysis/test_adapter_error_values.py",
   "tests/signal_processing/signal_analysis/test_cli_values.py",
