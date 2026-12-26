@@ -70,14 +70,14 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
-  ndbc-44008-stdmet-2003-2007:
-    title: "Station 44008 (Nantucket) historical standard meteorological data, 2003 to 2007"
+  ndbc-44008-stdmet-1999-2007:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1999 to 2007"
     publisher: "NOAA National Data Buoy Center"
     url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
-    catalogue_number: "44008h2003, 44008h2004, 44008h2005, 44008h2006, 44008h2007 (no minute column before 2005)"
+    catalogue_number: "44008h1999, 44008h2000, 44008h2001, 44008h2002, 44008h2003, 44008h2004, 44008h2005, 44008h2006, 44008h2007 (no minute column before 2005)"
     revision: "Annual historical files, as fetched 26 Dec 2026"
     date: "2026-12-26"
-    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_2003_2007_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; MWD is 999 in every line of 2003 to 2006; file sha256: 438c41ddd481653de41effe380901dc8cd12d520940dd10ac4f3f8bb26015cea 2003; fb891033113155a5fa84ef02a29a01883e912455e85f90ceb24e2090bc11ddac 2004; 977f09d59390f94b08d3b6b1652d31f25e787e78cf807ef6a138bd4412c5d856 2005; 439b7e3dbb0aff063f9f5ad10af2864e0d1b251494b40ac20a6a34aab351e729 2006; 22179199ff2ad19a7473928aa3bb39b1f28ee2370369ad737b48ea6a49a53039 2007"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1999_2007_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; MWD is 999 in every line of 1999 to 2006; file sha256: a5d3c70748ffcbd90b80b30c52806b57fae7c1fbf1e28fe259e493e85313b321 1999; 212ed90d385f68a10cb394f3891a4496485ba661c5d7d45d7a7e88f0a6b27c9b 2000; beb15291d344bddeb20dc7c816659fcd286b5a0ad864881ea55d7ce4f64e6b60 2001; 787bf721e131a3a3a0e369d9bbe1ed6096657203423f3442482b41ee8f580d9e 2002; 438c41ddd481653de41effe380901dc8cd12d520940dd10ac4f3f8bb26015cea 2003; fb891033113155a5fa84ef02a29a01883e912455e85f90ceb24e2090bc11ddac 2004; 977f09d59390f94b08d3b6b1652d31f25e787e78cf807ef6a138bd4412c5d856 2005; 439b7e3dbb0aff063f9f5ad10af2864e0d1b251494b40ac20a6a34aab351e729 2006; 22179199ff2ad19a7473928aa3bb39b1f28ee2370369ad737b48ea6a49a53039 2007"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."

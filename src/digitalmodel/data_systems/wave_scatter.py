@@ -80,15 +80,15 @@ stdmet files 44008h2008 to 44008h2013, built by the same script and rule. The
 the 52,608 hours hold both Hs and Tp; the largest hourly Hs is 10.97 m on
 2012-10-29T21 UTC. ``build_ndbc_44008_2008_2013_record`` rebuilds it.
 
-The earliest 44008 row, ``ndbc-44008-2003-2007``, comes from the historical
-stdmet files 44008h2003 to 44008h2007, built by the same script and rule; the
+The earliest 44008 row, ``ndbc-44008-1999-2007``, comes from the historical
+stdmet files 44008h1999 to 44008h2007, built by the same script and rule; the
 script reads the column positions from each file's header, since the files
-before 2005 have no minute column. 42,354 of the 43,824 hours hold both Hs and
-Tp; the largest hourly Hs is 10.27 m on 2007-11-03T23 UTC. MWD is missing in
-every line of 2003 to 2006, so the row has no direction table.
-``build_ndbc_44008_2003_2007_record`` rebuilds it.
+before 2005 have no minute column. 74,650 of the 78,888 hours hold both Hs and
+Tp; the largest hourly Hs is 11.46 m on 1999-09-17T05 UTC. MWD is missing in
+every line of 1999 to 2006, so the row has no direction table.
+``build_ndbc_44008_1999_2007_record`` rebuilds it.
 
-Not established here (#7313): NDBC 44008 years before 2003, NDBC 42002 years
+Not established here (#7313): NDBC 44008 years before 1999 (two-digit-year files), NDBC 42002 years
 outside 2019-2023, Gulf of Mexico hurricane extremes,
 wave direction distributions other than 44008 2008-2013, 2015-2018 and 2019-2023 and
 42002 2019-2023 (their Hs-by-sector MWD tables are counted from the
@@ -148,7 +148,7 @@ NDBC_44008_2008_2013 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2008_2
 NDBC_44008_2008_2013_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2008_2013_hourly_mwd.csv"
 )
-NDBC_44008_2003_2007 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2003_2007_hourly.csv"
+NDBC_44008_1999_2007 = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_1999_2007_hourly.csv"
 NDBC_42002_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42002_2019_2023_hourly.csv"
 NDBC_42002_2019_2023_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_42002_2019_2023_hourly_mwd.csv"
@@ -488,9 +488,9 @@ def build_ndbc_44008_multiyear_record(
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
         "not_established": [
-            "long-term statistics beyond 2019-2023: 2015-2018, 2008-2013 and 2003-2007"
+            "long-term statistics beyond 2019-2023: 2015-2018, 2008-2013 and 1999-2007"
             " are counted in their own rows, ndbc-44008-2015-2018, ndbc-44008-2008-2013"
-            " and ndbc-44008-2003-2007 (no 2014 file); years before 2003 are not counted",
+            " and ndbc-44008-1999-2007 (no 2014 file); years before 1999 are not counted",
             "2019 is a partial year: 5,564 of 8,760 hours hold both Hs and Tp",
             "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
             " only; no spectral directional data are counted",
@@ -571,8 +571,8 @@ def build_ndbc_44008_2008_2013_record(
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
         "not_established": [
-            "long-term statistics before 2008: 2003-2007 are counted in their own row,"
-            " ndbc-44008-2003-2007; the 44008 files before 2003 are not counted",
+            "long-term statistics before 2008: 1999-2007 are counted in their own row,"
+            " ndbc-44008-1999-2007; the 44008 files before 1999 are not counted",
             "partial years: 2010 holds 6,041 of 8,760 hours with both Hs and Tp and 2013"
             " holds 1,603 (the 44008h2013 file ends on 2013-03-26); 2008, 2009, 2011"
             " and 2012 hold 8,413, 8,105, 8,201 and 8,089 of 8,784, 8,760, 8,760 and"
@@ -587,23 +587,24 @@ def build_ndbc_44008_2008_2013_record(
     }
 
 
-def build_ndbc_44008_2003_2007_record(path: str | Path = NDBC_44008_2003_2007) -> dict[str, Any]:
-    """Catalogue row of NDBC station 44008, 2003-2007, from the held hourly extract.
+def build_ndbc_44008_1999_2007_record(path: str | Path = NDBC_44008_1999_2007) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44008, 1999-2007, from the held hourly extract.
 
     The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
-    the yearly historical stdmet files 44008h2003 to 44008h2007 with the rule
+    the yearly historical stdmet files 44008h1999 to 44008h2007 with the rule
     of the 2019-2023 row; the script reads the column positions from each
-    file's header (no minute column before 2005). The one 44008h2005 line with
-    DPD 0.00 holds no wave period and is held as a gap. DPD reaches 17.39 s;
-    the Tp edges run to 23 s as in the 2008-2013 row it joins. MWD is 999 in
-    every line of 2003 to 2006, so no direction table is counted.
+    file's header (no minute column before 2005). Seven lines with DPD 0.00
+    (in 1999, 2000, 2001 and 2005) hold no wave period and are held as gaps.
+    DPD reaches 17.39 s; the Tp edges run to 23 s as in the 2008-2013 row it
+    joins. MWD is 999 in every line of 1999 to 2006, so no direction table is
+    counted.
     """
     rows = read_hourly(path)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
-        "id": "ndbc-44008-2003-2007",
+        "id": "ndbc-44008-1999-2007",
         "status": "cited",
-        "citation_id": "ndbc-44008-stdmet-2003-2007",
+        "citation_id": "ndbc-44008-stdmet-1999-2007",
         "station": {"publisher_id": "44008", "latitude_deg": 40.5, "longitude_deg": -69.25,
                     "water_depth_m": 73.0},
         "period_basis": "dominant_wave_period_dpd",
@@ -614,17 +615,18 @@ def build_ndbc_44008_2003_2007_record(path: str | Path = NDBC_44008_2003_2007) -
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": None,
         "not_established": [
-            "long-term statistics before 2003: the 44008 files from 1982 to 2002 are not"
-            " counted",
-            "wave direction distribution: MWD is missing (999) in every line of 44008h2003"
-            " to 44008h2006, and 2007 alone does not give a five-year table",
-            "partial years: 2003 holds 7,739 of 8,760 hours with both Hs and Tp; 2004,"
-            " 2005, 2006 and 2007 hold 8,526, 8,707, 8,687 and 8,695 of 8,784, 8,760,"
-            " 8,760 and 8,760",
-            "deployment positions and hull type during 2003-2007: the stdmet files hold"
+            "long-term statistics before 1999: the 44008 files from 1982 to 1998 use"
+            " two-digit years and are not counted",
+            "wave direction distribution: MWD is missing (999) in every line of 44008h1999"
+            " to 44008h2006, and 2007 alone does not give a nine-year table",
+            "partial years: 2001 holds 6,458 of 8,760 hours with both Hs and Tp and 2003"
+            " holds 7,739 of 8,760; 1999, 2000, 2002, 2004, 2005, 2006 and 2007 hold"
+            " 8,504, 8,615, 8,719, 8,526, 8,707, 8,687 and 8,695 of 8,760, 8,784, 8,760,"
+            " 8,784, 8,760, 8,760 and 8,760",
+            "deployment positions and hull type during 1999-2007: the stdmet files hold"
             " neither; the station-page position used by the 2019-2023 row is kept",
-            "storm extremes and return-period values: the largest hourly Hs, 10.27 m on"
-            " 2007-11-03, is a measured value, not a design extreme",
+            "storm extremes and return-period values: the largest hourly Hs, 11.46 m on"
+            " 1999-09-17, is a measured value, not a design extreme",
         ],
     }
 
@@ -674,7 +676,7 @@ def build_ndbc_42002_multiyear_record(
 RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
                    build_dotwa_cape_naturaliste_record, build_ndbc_44008_multiyear_record,
                    build_ndbc_42002_multiyear_record, build_ndbc_44008_2015_2018_record,
-                   build_ndbc_44008_2008_2013_record, build_ndbc_44008_2003_2007_record)
+                   build_ndbc_44008_2008_2013_record, build_ndbc_44008_1999_2007_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
