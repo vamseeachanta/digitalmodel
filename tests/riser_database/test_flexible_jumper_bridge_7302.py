@@ -9,6 +9,7 @@ exponent 7). The bridge holds the tower can fixed at its initial position.
 
 from __future__ import annotations
 
+import copy
 import math
 
 import pytest
@@ -41,7 +42,7 @@ def _spec(case):
 
 
 def test_every_case_validates_as_a_modular_spec(cases):
-    assert len(cases) == 12
+    assert len(cases) == 20
     for case in cases:
         spec = _spec(case)
         (line,) = spec.riser.lines
@@ -107,3 +108,11 @@ def test_generated_model_holds_the_fixed_end_and_power_law_current(cases, tmp_pa
     assert environment["CurrentSpeedAtSurface"] == 1.5
     assert environment["CurrentSpeedAtSeabed"] == 0.45
     assert environment["CurrentExponent"] == 7.0
+
+
+@pytest.mark.parametrize("bad", [None, True, "3", math.nan, math.inf, 0, -1])
+def test_bad_section_refused_after_neutral_case_edit(cases, bad):
+    case = copy.deepcopy(cases[-1])
+    case["geometry"]["sections"][0]["length_m"] = bad
+    with pytest.raises((TypeError, ValueError), match="length_m"):
+        to_modular_spec(case)

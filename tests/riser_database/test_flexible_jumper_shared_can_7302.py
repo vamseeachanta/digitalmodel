@@ -1,11 +1,8 @@
-"""All three A03 jumpers on the one tower can in one spec (#7302).
+"""Five uniform-content A03 jumpers on the one tower can in one spec (#7302).
 
 Source: the public OrcaFlex example A03 "Jumper to high tower", converted copy
 in docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower/
-includes/07_lines.yml. Each jumper's End A is on 'FPSO' at x = 21.5 m
-('Product N Out'), 6.5 m ('Gas') and 3.5 m ('Water'), y = -10.5 m,
-z = -6 m; each End B is on 'Top Can' at x = -5 m, z = 20.4997919678959 m and
-y = 2.80031261898868 m, 0.400312618988682 m and -0.399687381011318 m.
+includes/07_lines.yml, OrcaFlex 11.6b. Each connection is in its parent's axes.
 """
 
 from __future__ import annotations
@@ -45,17 +42,18 @@ def _spec(cases, tower=None):
     return ProjectInputSpec.model_validate(to_modular_spec_shared_can(cases, tower=tower))
 
 
-def test_three_jumpers_end_on_the_can_at_their_source_connections(cases, tower):
+def test_five_jumpers_end_on_the_can_at_their_source_connections(cases, tower):
     spec = _spec(cases, tower)
     (buoy,) = spec.riser.buoys
     assert buoy.name == "Top Can"
     names = [line.name for line in spec.riser.lines]
-    assert names == ["Product N Out", "Gas", "Water", "Tower", "Product Riser1",
-                     "Product Riser2", "Product Riser3", "Product Riser4"]
-    ends = {line.name: line for line in spec.riser.lines[:3]}
-    a_x = {"Product N Out": 21.5, "Gas": 6.5, "Water": 3.5}
+    assert names == ["Product N Out", "Gas", "Water", "Product N In", "Product S In",
+                     "Tower", "Product Riser1", "Product Riser2", "Product Riser3", "Product Riser4"]
+    ends = {line.name: line for line in spec.riser.lines[:5]}
+    a_x = {"Product N Out": 21.5, "Gas": 6.5, "Water": 3.5, "Product N In": 9.5, "Product S In": 0.5}
     b_y = {"Product N Out": 2.80031261898868, "Gas": 0.400312618988682,
-           "Water": -0.399687381011318}
+           "Water": -0.399687381011318, "Product N In": 1.20031261898868,
+           "Product S In": -1.19968738101132}
     for name, line in ends.items():
         assert line.end_a.type.value == "vessel" and line.end_a.name == "FPSO"
         assert line.end_a.position == pytest.approx([a_x[name], -10.5, -6.0])
@@ -70,21 +68,24 @@ def test_each_jumper_keeps_its_own_line_type(cases, tower):
     for wanted in ("Production Jumper", "Gas Inject", "Water Inj", "Support"):
         assert descriptions.count(wanted) == 1
     sections = {line.name: by_name[line.sections[0].line_type]
-                for line in spec.riser.lines[:3]}
+                for line in spec.riser.lines[:5]}
     assert sections == {"Product N Out": "Production Jumper", "Gas": "Gas Inject",
-                        "Water": "Water Inj"}
+                        "Water": "Water Inj", "Product N In": "Production Jumper",
+                        "Product S In": "Production Jumper"}
     assert len(by_name) == len(spec.riser.line_types)
 
 
 def test_without_tower_each_end_b_is_fixed_at_its_global_position(cases):
     spec = _spec(cases)
     assert spec.riser.buoys == []
-    assert [line.end_b.type.value for line in spec.riser.lines] == ["fixed"] * 3
+    assert [line.end_b.type.value for line in spec.riser.lines] == ["fixed"] * 5
     # Can initial position (288.819479118465, 0.0159878659499251, -61.262885511286)
     # plus each connection, level start.
     ys = sorted(line.end_b.position[1] for line in spec.riser.lines)
-    assert ys == pytest.approx([0.0159878659499251 - 0.399687381011318,
+    assert ys == pytest.approx([0.0159878659499251 - 1.19968738101132,
+                                0.0159878659499251 - 0.399687381011318,
                                 0.0159878659499251 + 0.400312618988682,
+                                0.0159878659499251 + 1.20031261898868,
                                 0.0159878659499251 + 2.80031261898868])
 
 
@@ -118,7 +119,7 @@ def test_refuses_a_line_type_name_with_two_property_sets(cases, tower):
         to_modular_spec_shared_can(other, tower=tower)
 
 
-def test_generated_model_has_three_jumpers_on_the_can(cases, tower, tmp_path):
+def test_generated_model_has_five_jumpers_on_the_can(cases, tower, tmp_path):
     from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 
     out = tmp_path / "shared_can"
@@ -127,7 +128,8 @@ def test_generated_model_has_three_jumpers_on_the_can(cases, tower, tmp_path):
     lines = next(d["Lines"] for d in docs if isinstance(d, dict) and "Lines" in d)
     conn = {line["Name"]: next(v for k, v in line.items() if k.startswith("Connection, "))
             for line in lines}
-    for name in ("Product N Out", "Gas", "Water"):
+    assert len(lines) == len(conn) == 10
+    for name in ("Product N Out", "Gas", "Water", "Product N In", "Product S In"):
         assert conn[name][0][0] == "FPSO"
         assert conn[name][1][0] == "Top Can"
     assert sum(1 for c in conn.values() if c[0][0] == "Top Can") == 5

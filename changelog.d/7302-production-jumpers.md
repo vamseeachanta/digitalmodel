@@ -1,0 +1,1 @@
+- Add the A03 Product N In and Product S In flexible jumpers to the catalogue and shared tower model, bringing the worked matrix to 30 cases (#7302).

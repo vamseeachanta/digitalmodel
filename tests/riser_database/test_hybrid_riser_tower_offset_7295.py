@@ -88,7 +88,12 @@ def test_solved_can_balances_the_jumpers_and_the_bundle(row, jumpers):
     assert top[2] == pytest.approx(base[2] + rise, abs=1e-3)
 
 
-def test_can_moves_toward_the_host(row, jumpers):
+@pytest.mark.parametrize("count,shift_x,force_n,angle", [
+    (3, -72.044, 67170.238, 0.145),
+    (5, -73.749, 101784.240, 0.222),
+])
+def test_can_moves_toward_the_host(row, jumpers, count, shift_x, force_n, angle):
+    jumpers = jumpers[:count]
     result = can_static_offset(row, jumpers)
     initial = row["buoyancy_can"]["initial_position_m"]
     position = result["can_position_m"]
@@ -98,9 +103,9 @@ def test_can_moves_toward_the_host(row, jumpers):
     # the jumpers pull the bundle top past the base towards the host
     assert result["bundle_top_position_m"][0] < result["bundle_base_position_m"][0]
     # engine output pinned for the A03 rows (not a published value)
-    assert result["can_shift_m"][0] == pytest.approx(-72.044, abs=1e-3)
-    assert result["horizontal_force_n"] == pytest.approx(67170.238, rel=1e-6)
-    assert result["bundle_chord_angle_deg"] == pytest.approx(0.145, abs=1e-3)
+    assert result["can_shift_m"][0] == pytest.approx(shift_x, abs=1e-3)
+    assert result["horizontal_force_n"] == pytest.approx(force_n, rel=1e-6)
+    assert result["bundle_chord_angle_deg"] == pytest.approx(angle, abs=1e-3)
     assert 0.0 < result["horizontal_force_n"] < sum(
         jumper_can_load(j)["horizontal_tension_n"] for j in jumpers)
 
@@ -116,6 +121,7 @@ def test_heavy_can_converges_without_a_taut_trial_step(row, jumpers):
     # PR #8322 review: with this can mass the undamped fixed-point step moved the can
     # far enough that a trial position turned the production jumper taut, and the
     # function raised "not longer than its chord" though a taut-bundle equilibrium exists.
+    jumpers = jumpers[:3]  # Original three-line load case for this regression.
     heavy = copy.deepcopy(row)
     heavy["buoyancy_can"]["mass_kg"] = 2915512.63468932
     result = can_static_offset(heavy, jumpers)

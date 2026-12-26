@@ -48,7 +48,8 @@ def test_spec_with_jumpers_builds_and_writes_every_line(case, jumpers, tmp_path)
     ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
     lines = yaml.safe_load((tmp_path / "includes" / "07_riser_lines.yml")
                            .read_text(encoding="utf-8"))["Lines"]
-    assert [line["Name"] for line in lines] == ["Product N Out", "Gas", "Water", *TOWER_LINES]
+    assert [line["Name"] for line in lines] == [
+        "Product N Out", "Gas", "Water", "Product N In", "Product S In", *TOWER_LINES]
 
 
 def test_jumpers_run_from_their_cited_host_to_the_can(case, jumpers):

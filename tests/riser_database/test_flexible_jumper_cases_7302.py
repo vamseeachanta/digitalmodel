@@ -6,6 +6,7 @@ tower" held in docs/domains/orcaflex/examples/modular/A03/.
 
 from __future__ import annotations
 
+import copy
 import datetime
 import json
 import math
@@ -28,6 +29,7 @@ from digitalmodel.riser_database.flexible_jumper_cases import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
+# The two additional sea states and the 20 m offset are assumed for the matrix.
 SEA_STATES = [
     {"name": "source"},
     {"name": "h4", "trains": [{"height_m": 4.0, "period_s": 10.0, "direction_deg": 270.0}]},
@@ -40,8 +42,11 @@ def rows():
     return load_jumper_rows(DATABASE_DIR)
 
 
-def test_three_cited_jumpers(rows):
-    assert [row["service"] for row in rows] == ["production", "gas_injection", "water_injection"]
+def test_five_cited_jumpers(rows):
+    assert [(row["line_name"], row["service"]) for row in rows] == [
+        ("Product N Out", "production"), ("Gas", "gas_injection"), ("Water", "water_injection"),
+        ("Product N In", "production"), ("Product S In", "production"),
+    ]
     assert {row["citation"]["catalogue_number"] for row in rows} == {"A03"}
 
 
@@ -55,7 +60,7 @@ def _same(a, b):
     return a == b
 
 
-@pytest.mark.parametrize("index", [0, 1, 2])
+@pytest.mark.parametrize("index", range(5))
 def test_row_equals_its_example_extraction(rows, index):
     row = rows[index]
     expected = extract_row(ROOT / row["source_dir"], row["line_name"])
@@ -107,10 +112,36 @@ def test_end_positions_and_slack_ratio(rows):
     assert 280.0 / chord == pytest.approx(1.5235, abs=1e-4)
 
 
-def test_worked_matrix_has_18_cases(rows):
+@pytest.mark.parametrize("line,host_x,can_y,chord,ratio", [
+    ("Product N In", 9.5, 1.20031261898868, 183.301166, 1.52754075),
+    ("Product S In", 0.5, -1.19968738101132, 183.301753, 1.52753585),
+])
+def test_uniform_production_layout(rows, line, host_x, can_y, chord, ratio):
+    # Orcina A03, OrcaFlex 11.6b, 07_lines.yml, named line connections and sections.
+    row = next(r for r in rows if r["line_name"] == line)
+    assert row["end_a"]["position_on_host_m"] == [host_x, -10.5, -6.0]
+    assert row["end_b"]["position_on_buoy_m"] == [-5.0, can_y, 20.4997919678959]
+    assert [s["length_m"] for s in row["sections"]] == [3, 7, 260, 10]
+    assert row["contents"] == {"density_kg_m3": 860, "pressure_pa": 0}
+    # 06_vessels and 08_buoys. A 90 degree rotation gives A = (103.5, host_x - 5, -8).
+    # B = (283.819479, can_y + 0.015988, -40.763094). Hand check by Pythagoras.
+    dy = can_y + 0.0159878659499251 - (host_x - 5)
+    assert math.sqrt(180.319479118465**2 + dy**2 + 32.76309354339**2) == pytest.approx(
+        chord, abs=1e-6)
+    (case,) = expand_cases([row], sea_states=[{"name": "source"}], vessel_offsets_m=[0])
+    assert case["geometry"]["total_length_m"] == 280
+    assert case["geometry"]["chord_length_m"] == pytest.approx(chord, abs=1e-6)
+    assert case["geometry"]["slack_ratio"] == pytest.approx(ratio, abs=1e-8)
+    assert case["hand_checks"]["submerged_weight_n_m"] == pytest.approx(894.655, abs=0.001)
+    criteria = case["criteria"]["Production Jumper"]
+    assert criteria["minimum_bend_radius_m"].startswith("not established")
+    assert criteria["allowable_tension_n"].startswith("not established")
+
+
+def test_worked_matrix_has_30_cases(rows):
     cases = expand_cases(rows, sea_states=SEA_STATES, vessel_offsets_m=[0.0, 20.0])
-    assert len(cases) == 3 * 3 * 2
-    assert len({case["case_id"] for case in cases}) == 18
+    assert len(cases) == 5 * 3 * 2
+    assert len({case["case_id"] for case in cases}) == 30
     source = cases[0]
     assert source["environment"]["wave_source"] == "cited: row source environment"
     assert [t["height_m"] for t in source["environment"]["wave_trains"]] == [7.5, 3.0]
@@ -175,7 +206,7 @@ A03_DRAG = [[10e3, 1.2], [50e3, 1.2], [240e3, 1.2], [255e3, 1.19], [300e3, 1.16]
 NU = 1.35e-6  # A03 includes/03_environment.yml KinematicViscosity, m2/s
 
 
-@pytest.mark.parametrize("index", [0, 1, 2])
+@pytest.mark.parametrize("index", range(5))
 def test_drag_table_carried_and_flagged(rows, index):
     row = rows[index]
     (props,) = row["line_types"].values()
@@ -352,3 +383,49 @@ def test_bad_drag_table_fails_closed(tmp_path, mutate):
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_jumper_rows(target)
+
+
+def test_repeated_source_line_with_another_id_is_refused(tmp_path):
+    target = _copy(tmp_path)
+    path = target / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][-1]["line_name"] = "Product N In"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="duplicate source line"):
+        load_jumper_rows(target)
+
+
+@pytest.mark.parametrize("bad", [None, True, "9.5", math.nan, math.inf, -math.inf])
+def test_host_coordinate_refused_before_offset(rows, bad):
+    row = copy.deepcopy(rows[-1])
+    row["end_a"]["host_position_m"][0] = bad
+    with pytest.raises((TypeError, ValueError), match="host_position_m"):
+        expand_cases([row], sea_states=[{"name": "source"}], vessel_offsets_m=[0.0])
+
+
+@pytest.mark.parametrize("end,field,value", [
+    ("end_a", "azimuth_deg", 361), ("end_b", "declination_deg", 180.01),
+    ("end_a", "declination_deg", -1), ("end_b", "azimuth_deg", True),
+])
+def test_connection_angle_domain(rows, end, field, value):
+    row = copy.deepcopy(rows[-2])
+    row[end][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        expand_cases([row], sea_states=[{"name": "source"}], vessel_offsets_m=[0.0])
+
+
+@pytest.mark.parametrize("source,replacement", [
+    ("- 9.5", "- true"), ("- 9.5", '- "9.5"'), ("- 9.5", "- .nan"), ("- 9.5", "- ~"),
+    ("- 150", "- 181"), ("ContentsDensity: 0.86", "ContentsDensity: false"),
+    ("- - Infinity", "- - -Infinity"),
+])
+def test_malformed_production_source_is_refused(rows, tmp_path, source, replacement):
+    includes = tmp_path / "includes"
+    shutil.copytree(ROOT / rows[0]["source_dir"] / "includes", includes)
+    lines = includes / "07_lines.yml"
+    before, line = lines.read_text(encoding="utf-8").split("- Name: Product N In")
+    assert source in line.split("- Name: Gas")[0]
+    lines.write_text(before + "- Name: Product N In" + line.replace(source, replacement, 1),
+                     encoding="utf-8")
+    with pytest.raises((TypeError, ValueError)):
+        extract_row(tmp_path, "Product N In")

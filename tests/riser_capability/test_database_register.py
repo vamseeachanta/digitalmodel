@@ -1124,8 +1124,8 @@ def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
     assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Flexible jumpers"
-    # A03 production, gas-injection and water-injection jumpers.
-    assert row["count"] == len(records) == 3
+    # Three production lines and one each for gas and water injection.
+    assert row["count"] == len(records) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 

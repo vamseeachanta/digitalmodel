@@ -13,7 +13,8 @@ citations:
     catalogue_number: "A03"
     revision: "OrcaFlex 11.6b model file, converted to modular YAML on 2026-01-18"
     date: "2026-01-14"
+    retrieved: "2026-12-26"  # Public converted copy in this repository, not the later reissue.
     page: "includes/01_general.yml, 02_var_data.yml, 03_environment.yml, 05_line_types.yml, 06_vessels.yml, 07_lines.yml, 08_buoys.yml"
-    table: "Lines 'Product N Out', 'Gas', 'Water'; LineTypes 'Production Jumper', 'Gas Inject', 'Water Inj'; 6DBuoys 'Top Can'; Vessels 'FPSO'; Environment"
+    table: "Lines 'Product N Out', 'Gas', 'Water', 'Product N In', 'Product S In' (07_lines.yml, connections, sections and uniform contents); LineTypes 'Production Jumper', 'Gas Inject', 'Water Inj'; 6DBuoys 'Top Can'; Vessels 'FPSO'; Environment"
     source_class: "public_example_model"
     reuse_terms: "Numerical values only, read from the converted copy already held at docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower; Orcina publishes no licence for its example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence); no Orcina file is added"
