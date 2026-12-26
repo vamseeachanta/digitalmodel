@@ -232,3 +232,15 @@ def test_jumper_from_another_can_or_a_taut_jumper_is_refused(rows, jumpers):
         section["length_m"] = 1.0
     with pytest.raises(ValueError, match="not longer than its chord"):
         jumper_can_load(taut)
+
+
+def test_register_lists_the_hybrid_riser_tower_dataset_with_its_row_count():
+    register = ROOT / "docs" / "domains" / "risers" / "riser-input-database-register.json"
+    register_rows = json.loads(register.read_text(encoding="utf-8"))["rows"]
+    entry = next((row for row in register_rows
+                  if row["path"] == "data/hybrid_riser_towers/data.json"), None)
+    assert entry is not None, "data/hybrid_riser_towers/data.json is not in the register"
+    records = json.loads((ROOT / "data" / "hybrid_riser_towers" / "data.json")
+                         .read_text(encoding="utf-8"))["records"]
+    assert (entry["count"], entry["status"]) == (len(records), "populated") == (1, "populated")
+    assert entry["provenance"] == "citation_id per row resolved in sources.yml"

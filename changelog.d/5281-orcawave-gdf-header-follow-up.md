@@ -1,0 +1,1 @@
+- The OrcaWave body extractor now refuses a GDF whose second line lacks ULEN or GRAV, and refuses a YAML list or map as a mesh setting with ValueError (follow-up to #7256).

@@ -78,6 +78,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/riser_buoyancy/", ("infrastructure-core", "subsea")),
     ("data/riser_coatings/", ("infrastructure-core", "subsea")),
     ("data/flexible_riser_configurations/", ("subsea",)),
+    ("data/hybrid_riser_towers/", ("subsea",)),
     ("data/steel_lazy_wave_risers/", ("subsea",)),
     ("data/slwr_design_bases/", ("infrastructure-core", "subsea")),
     ("data/drilling_riser_stackups/", ("subsea",)),
@@ -103,6 +104,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/jacket_frames/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
     ("data/spudcan_penetration/", ("subsea",)),
+    # Read by geotechnical/spudcan_clay_crust_cases.py (specialized), #7713.
+    ("data/spudcan_clay_crust/", ("specialized",)),
     # Read by subsea/pipeline/free_span/span_cases.py and counted by the register (both subsea), #7298.
     ("data/free_span/", ("subsea",)),
     ("data/f110_friction_bounds/", ("subsea",)),
