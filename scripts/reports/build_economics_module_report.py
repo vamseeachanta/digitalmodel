@@ -337,7 +337,10 @@ def render(data):
             ("Scale exponent m", g["scale_exponent"], "1 − 0.25 = 0.75"),
             ("Typical 10 mtpa total [USD bn]", g["typical"]["total_usd_bn"], "1000 × 10 / 1000 = 10"),
             ("20 mtpa total [USD bn]", g["four_trains"]["total_usd_bn"], "20 × 2^−0.25"),
-            ("Growth P10; P50; P80; P90 [%]", q["P10"], "4 (P50 20, P80 32, P90 36)"),
+            ("Growth P10 [%]", q["P10"], "0.4 of the way from 0 to 10 = 4"),
+            ("Growth P50 [%]", q["P50"], "20"),
+            ("Growth P80 [%]", q["P80"], "30 + 0.2 × 10 = 32"),
+            ("Growth P90 [%]", q["P90"], "30 + 0.6 × 10 = 36"),
             ("At completion P50 [USD bn]", ac["P50"], "10 × 1.20 = 12"),
             ("At completion P90 [USD bn]", ac["P90"], "10 × 1.36 = 13.6"),
         ))
