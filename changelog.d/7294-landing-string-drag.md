@@ -1,0 +1,1 @@
+- `landing_string_joints.tension_screen` takes an optional `wall_contact["axial"]` (`rotating`, `pick_up`, `slack_off`): the soft-string tension balance of Johancsik, Friesen and Dawson (1984) with the `W cos(theta)` weight component and drag, hydrostatics at true vertical depth (part of #7294).
