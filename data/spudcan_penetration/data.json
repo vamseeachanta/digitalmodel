@@ -12,7 +12,13 @@
     "relative_density": "1",
     "preload_kn": "kN",
     "predicted_peak_kn": "kN",
-    "observed_final_penetration_m": "m"
+    "observed_final_penetration_m": "m",
+    "layer_depth_m": "m",
+    "submerged_weight_kn_m3": "kN/m3",
+    "su_top_kpa": "kPa",
+    "su_gradient_kpa_m": "kPa/m",
+    "friction_angle_deg": "deg",
+    "dilation_angle_deg": "deg"
   },
   "records": [
     {
@@ -21,7 +27,10 @@
       "citation_id": "hossain-2019-site-3",
       "region": "Gulf of Mexico (published anonymized site)",
       "profile_type": "sand_over_clay",
-      "spudcan": {"diameter_m": 12.1, "area_m2": 114.7},
+      "spudcan": {
+        "diameter_m": 12.1,
+        "area_m2": 114.7
+      },
       "soil": {
         "sand_thickness_m": 4.9,
         "interface_su_kpa": 22.13,
@@ -35,7 +44,10 @@
         "preload_kn": 35600,
         "predicted_peak_kn": 46600,
         "prediction_method": "Hu et al. (2015) formulation as evaluated in the source",
-        "observed_final_penetration_m": [1.0, 1.6],
+        "observed_final_penetration_m": [
+          1.0,
+          1.6
+        ],
         "observed_punch_through": false,
         "gaps": null
       }
@@ -46,7 +58,10 @@
       "citation_id": "hossain-2019-site-2",
       "region": "Gulf of Mexico (published anonymized site)",
       "profile_type": "sand_over_clay",
-      "spudcan": {"diameter_m": 13.5, "area_m2": 143.6},
+      "spudcan": {
+        "diameter_m": 13.5,
+        "area_m2": 143.6
+      },
       "soil": {
         "sand_thickness_m": 7.0,
         "interface_su_kpa": 17.87,
@@ -60,7 +75,10 @@
         "preload_kn": 53400,
         "predicted_peak_kn": null,
         "prediction_method": null,
-        "observed_final_penetration_m": [15.8, 18.5],
+        "observed_final_penetration_m": [
+          15.8,
+          18.5
+        ],
         "observed_punch_through": true,
         "gaps": "The source gives its Hu et al. (2015) peak for Site 2 only as a 12% difference from the measured peak (section 4.1(b)); a peak in kN is not established."
       }
@@ -71,7 +89,10 @@
       "citation_id": "hossain-2019-site-4",
       "region": "Gulf of Mexico (published anonymized site)",
       "profile_type": "sand_over_clay",
-      "spudcan": {"diameter_m": 13.5, "area_m2": 143.6},
+      "spudcan": {
+        "diameter_m": 13.5,
+        "area_m2": 143.6
+      },
       "soil": {
         "sand_thickness_m": 4.3,
         "interface_su_kpa": 37.42,
@@ -85,7 +106,10 @@
         "preload_kn": 56000,
         "predicted_peak_kn": null,
         "prediction_method": null,
-        "observed_final_penetration_m": [3.9, 6.92],
+        "observed_final_penetration_m": [
+          3.9,
+          6.92
+        ],
         "observed_punch_through": true,
         "gaps": "Only the Bow leg punched through (3.5 to 6.92 m); the other two legs stopped at 3.9-6.9 m, so observed_punch_through records one leg of three. The source gives no Hu et al. (2015) peak in kN; it states that the Hu approach estimates no punch-through at 56.0 MN and that the stiff clay (5.71 kPa/m) lies beyond the soft-clay database of its calibration (section 4.1(d))."
       }
@@ -96,7 +120,10 @@
       "citation_id": "hossain-2019-site-5",
       "region": "Gulf of Mexico (published anonymized site)",
       "profile_type": "sand_over_clay",
-      "spudcan": {"diameter_m": 12.1, "area_m2": 114.7},
+      "spudcan": {
+        "diameter_m": 12.1,
+        "area_m2": 114.7
+      },
       "soil": {
         "sand_thickness_m": 3.05,
         "interface_su_kpa": 27.45,
@@ -110,7 +137,10 @@
         "preload_kn": 35600,
         "predicted_peak_kn": null,
         "prediction_method": null,
-        "observed_final_penetration_m": [7.4, 8.6],
+        "observed_final_penetration_m": [
+          7.4,
+          8.6
+        ],
         "observed_punch_through": true,
         "gaps": "Clay strength from the statistical-average method used for the source's predictions; the source finds that the Hu approach on this profile overestimates the capacity (section 4.1(e)). A Hu peak in kN is not established. Row hossain-2019-site-5-weighted holds the weighted-average strength of the same site."
       }
@@ -121,7 +151,10 @@
       "citation_id": "hossain-2019-site-5-weighted",
       "region": "Gulf of Mexico (published anonymized site)",
       "profile_type": "sand_over_clay",
-      "spudcan": {"diameter_m": 12.1, "area_m2": 114.7},
+      "spudcan": {
+        "diameter_m": 12.1,
+        "area_m2": 114.7
+      },
       "soil": {
         "sand_thickness_m": 3.05,
         "interface_su_kpa": 18.77,
@@ -135,9 +168,73 @@
         "preload_kn": 35600,
         "predicted_peak_kn": null,
         "prediction_method": null,
-        "observed_final_penetration_m": [7.4, 8.6],
+        "observed_final_penetration_m": [
+          7.4,
+          8.6
+        ],
         "observed_punch_through": true,
         "gaps": "Same site, spudcan, sand and preload as hossain-2019-site-5; the clay strength is the weighted-average profile of the Table 1 footnote, which gives the sparse data of the top 7 m more weight. A Hu peak in kN is not established."
+      }
+    },
+    {
+      "id": "hossain-2019-site-1",
+      "status": "cited",
+      "citation_id": "hossain-2019-site-1",
+      "region": "Gulf of Mexico (published anonymized site)",
+      "profile_type": "layered",
+      "spudcan": {
+        "diameter_m": 12.1,
+        "area_m2": 114.7
+      },
+      "soil": {
+        "su_datum": "layer_top",
+        "layers": [
+          {
+            "type": "sand",
+            "top_m": 0.0,
+            "bottom_m": 2.7,
+            "submerged_weight_kn_m3": 9.1,
+            "relative_density": 0.227,
+            "friction_angle_deg": 33.1,
+            "dilation_angle_deg": 4.4
+          },
+          {
+            "type": "clay",
+            "top_m": 2.7,
+            "bottom_m": 6.1,
+            "submerged_weight_kn_m3": 4.7,
+            "su_top_kpa": 10.3,
+            "su_gradient_kpa_m": -0.23
+          },
+          {
+            "type": "sand",
+            "top_m": 6.1,
+            "bottom_m": 10.7,
+            "submerged_weight_kn_m3": 7.9,
+            "relative_density": 0.244,
+            "friction_angle_deg": 32.3,
+            "dilation_angle_deg": 2.8
+          },
+          {
+            "type": "clay",
+            "top_m": 10.7,
+            "bottom_m": 27.1,
+            "submerged_weight_kn_m3": 6.3,
+            "su_top_kpa": 14.49,
+            "su_gradient_kpa_m": 1.19
+          }
+        ]
+      },
+      "published": {
+        "preload_kn": 35500,
+        "predicted_peak_kn": null,
+        "prediction_method": null,
+        "observed_final_penetration_m": [
+          15.0,
+          21.0
+        ],
+        "observed_punch_through": null,
+        "gaps": "The source reports a 10.5-13 m leg run on the port leg and an 18.5-21 m settlement of the bow leg under the final preload (section 4.1(a), p. 15) but does not classify either as a punch-through, so the flag is not established. A Hu peak in kN is not established. The Hu et al. (2015) two-layer screen in this package does not cover a four-layer profile."
       }
     }
   ]

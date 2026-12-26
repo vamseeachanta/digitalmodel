@@ -44,7 +44,8 @@ Hand checks (closed form, no solver):
   regular wave's surface at one instant, and its particle velocity and
   acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1);
   ``assembly_wave_drag`` the lumped-buoy drag of each part from that velocity
-  plus a uniform current, and ``assembly_wave_inertia`` its fluid
+  plus a uniform current or a current profile with depth (linear between
+  the given points), and ``assembly_wave_inertia`` its fluid
   acceleration load Cm M_ref a, less Ca M_ref times the assembly acceleration.
 - ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
   assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
@@ -334,9 +335,13 @@ def _checked_buoy(b: dict[str, Any], is_parent: bool) -> dict[str, Any]:
     if b["BuoyType"] == "Lumped buoy":
         validate.non_negative(f"{name} Volume", b["Volume"])
     elif b["BuoyType"] == "Spar buoy":
+        if not isinstance(b["Cylinders"], list) or not b["Cylinders"]:
+            raise ValueError(f"{name} Cylinders must be a non-empty list")
         for c in b["Cylinders"]:
-            for key in ("CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"):
-                validate.non_negative(f"{name} {key}", c[key])
+            od, inner, _ = (validate.non_negative(f"{name} {key}", c[key]) for key in (
+                "CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"))
+            if inner > od:
+                raise ValueError(f"{name} cylinder inner diameter {inner!r} exceeds outer diameter {od!r}")
     return {k: (v if k == "mass_te" else [float(x) for x in v]) for k, v in checked.items()}
 
 
@@ -740,6 +745,69 @@ def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
     return eta
 
 
+def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
+                      current_m_s: Iterable[float], heading_deg: float = 0.0,
+                      stretching: str = "wheeler") -> dict[str, Any]:
+    """Linear wave of absolute period ``period_s`` on a uniform current (#7305).
+
+    ``period_s`` is the period seen at a fixed point; ``current_m_s`` the
+    uniform current [x, y, z] in the parent axes (z must be 0) and
+    ``heading_deg`` the wave direction as in :func:`airy_surface_elevation`.
+    The in-line current V = c_x cos(beta) + c_y sin(beta) Doppler-shifts the
+    wave: k solves (omega - k V)^2 = g k tanh(k d), omega = 2 pi / T, and the
+    intrinsic period is T_app = 2 pi / (omega - k V), the period in the frame
+    moving with the current, by
+    :func:`digitalmodel.wave_loads.theory.apparent_period` (register row
+    ``api2a.current.doppler`` in ``wave_loads/data/wave_basis_register.yml``,
+    API RP 2A-WSD Sec. 2.3.1b(1), clause status: to verify; DNV-RP-C205,
+    October 2010, Sec. 6.1.2.3 prefers a wave/current interaction theory
+    where one is available). The current component across the heading does
+    not shift the wave.
+
+    ``wave`` is the :class:`~digitalmodel.wave_loads.theory.AiryWave` of
+    period T_app, so its k is the Doppler k and its particle velocities use
+    sigma = 2 pi / T_app. Its phase runs at sigma; the fixed-point phase
+    k x - omega t at absolute time t is reached by passing
+    ``time_s = time_factor * t`` (time_factor = T_app / T) to
+    :func:`airy_surface_elevation` and :func:`assembly_wave_kinematics`.
+    ``current_m_s`` is returned for :func:`assembly_wave_drag`, which adds it
+    to the wave velocity. The kinematics' acceleration is the intrinsic-frame
+    sigma^2 term, not the fixed-point local derivative omega sigma; that and
+    a sheared current profile are listed in ``not_established``.
+    """
+    from digitalmodel.wave_loads.theory import AiryWave, apparent_period
+
+    current = _three_finite(current_m_s, "current_m_s")
+    if current[2] != 0.0:
+        raise ValueError("current_m_s must be horizontal: a vertical current component "
+                         f"{current[2]} m/s is not a Doppler shift")
+    heading = _finite_number(heading_deg, "heading_deg")
+    beta = math.radians(heading)
+    inline = current[0] * math.cos(beta) + current[1] * math.sin(beta)
+    if abs(inline) < 1e-15:
+        inline = 0.0
+    intrinsic, k, _ = apparent_period(period_s, depth_m, inline)
+    wave = AiryWave(height=height_m, period=intrinsic, depth=depth_m, stretching=stretching)
+    return {
+        "wave": wave,
+        "absolute_period_s": float(period_s),
+        "intrinsic_period_s": intrinsic,
+        "wave_number_rad_m": k,
+        "inline_current_m_s": inline,
+        "current_m_s": current,
+        "heading_deg": heading,
+        "time_factor": intrinsic / float(period_s),
+        "method": "Doppler shift (omega - k V)^2 = g k tanh(k d) on a uniform in-line "
+                  "current; wave_loads.theory.apparent_period",
+        "not_established": [
+            "fixed-point local acceleration (omega sigma): the kinematics give the "
+            "intrinsic-frame sigma^2 term",
+            "sheared current profile in the shift: only a uniform current is taken",
+            "API RP 2A-WSD Sec. 2.3.1b(1) sub-clause and figure: to verify",
+        ],
+    }
+
+
 def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: float = 0.0,
                              time_s: float = 0.0) -> dict[str, Any]:
     """Linear wave particle velocity and acceleration at the lumped parts (#7305).
@@ -962,7 +1030,8 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
 def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
                        current_m_s: Iterable[float] = (0.0, 0.0, 0.0),
                        structure_velocity_m_s: Iterable[float] = (0.0, 0.0, 0.0),
-                       about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+                       about_m: Iterable[float] = (0.0, 0.0, 0.0),
+                       current_profile: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Drag of the lumped parts from the wave velocity at each part, N and N m (#7305).
 
     ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
@@ -984,8 +1053,24 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     ``dry_parts``. With a vanishing wave this equals
     :func:`assembly_drag_force_n` and :func:`assembly_drag_moment_nm` for the
     current alone.
+
+    ``current_profile`` instead gives the current as it varies with depth:
+    two or more points ``{"z_m", "velocity_m_s"}`` (z up from the still-water
+    level, velocity [x, y, z] in the parent axes), in any order and at
+    distinct depths. The current at a part is the linear interpolation, at
+    the still-water z of its load point (not stretched), between the two
+    points that bracket it; a part outside the profile is refused, not
+    extrapolated. The current used at each part is returned in
+    ``current_by_part_m_s``. Wave-current interaction is not modelled here:
+    the profile is added to the wave velocity as given. For a uniform current,
+    build the wave with :func:`doppler_airy_wave` to Doppler-shift it.
     """
     current = _three_finite(current_m_s, "current_m_s")
+    profile = None
+    if current_profile is not None:
+        if any(current):
+            raise ValueError("give current_m_s or current_profile, not both")
+        profile = _current_profile(current_profile)
     structure = _three_finite(structure_velocity_m_s, "structure_velocity_m_s")
     about = _three_finite(about_m, "about_m")
     by_part = _kinematics_by_part(hydro, kinematics)
@@ -993,13 +1078,15 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
     forces: dict[str, list[float]] = {}
     relative: dict[str, list[float]] = {}
+    currents: dict[str, list[float]] = {}
     dry: list[str] = []
     for part in hydro["lumped_drag_parts"]:
         name, kin = part["name"], by_part[part["name"]]
         if kin is None:
             dry.append(name)
             continue
-        u = [kin["velocity_m_s"][i] + current[i] - structure[i] for i in range(3)]
+        here = current if profile is None else _profile_current(profile, kin["point_m"][2], name)
+        u = [kin["velocity_m_s"][i] + here[i] - structure[i] for i in range(3)]
         speed = math.sqrt(sum(c * c for c in u))
         tensor = part["cd_area_tensor_m2"]
         f = [0.5 * rho * speed * sum(tensor[i][k] * u[k] for k in range(3)) for i in range(3)]
@@ -1009,21 +1096,54 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         moment[0] += r[1] * f[2] - r[2] * f[1]
         moment[1] += r[2] * f[0] - r[0] * f[2]
         moment[2] += r[0] * f[1] - r[1] * f[0]
-        forces[name], relative[name] = f, u
+        forces[name], relative[name], currents[name] = f, u, here
     return {
         "force_n": force,
         "moment_nm": moment,
         "about_m": about,
         "force_by_part_n": forces,
         "relative_velocity_by_part_m_s": relative,
+        "current_by_part_m_s": currents,
         "dry_parts": dry,
         "not_established": [
             "fluid inertia load from the wave acceleration: see assembly_wave_inertia",
-            "current profile with depth and wave-current interaction: a uniform current is "
-            "added to the wave velocity as given",
+            "wave-current interaction: the current (uniform or profile) is added to the wave "
+            "velocity as given; a uniform current's Doppler shift is in doppler_airy_wave",
             "slam at the surface crossing, shielding between parts and the spar parts",
         ],
     }
+
+
+_PROFILE_KEYS = {"z_m", "velocity_m_s"}
+
+
+def _current_profile(points: Any) -> list[tuple[float, list[float]]]:
+    """Check a current profile and return its points sorted from the top down."""
+    if not isinstance(points, list) or len(points) < 2:
+        raise ValueError("current_profile needs at least two points")
+    out = []
+    for i, point in enumerate(points):
+        if not isinstance(point, dict) or set(point) != _PROFILE_KEYS:
+            raise ValueError(f"current_profile[{i}] must have exactly the keys "
+                             f"{sorted(_PROFILE_KEYS)}")
+        out.append((_finite_number(point["z_m"], f"current_profile[{i}].z_m"),
+                    _three_finite(point["velocity_m_s"], f"current_profile[{i}].velocity_m_s")))
+    out.sort(key=lambda p: -p[0])
+    for (z1, _), (z2, _) in zip(out, out[1:]):
+        if z1 == z2:
+            raise ValueError(f"current_profile has two points at the same depth z {z1} m")
+    return out
+
+
+def _profile_current(profile: list[tuple[float, list[float]]], z: float,
+                     name: str) -> list[float]:
+    """Linear interpolation of the current at still-water z between bracketing points."""
+    for (z1, v1), (z2, v2) in zip(profile, profile[1:]):
+        if z2 <= z <= z1:
+            t = (z - z1) / (z2 - z1)
+            return [a + t * (b - a) for a, b in zip(v1, v2)]
+    raise ValueError(f"load point of {name!r} at z {z} m is outside the current profile "
+                     f"({profile[-1][0]} to {profile[0][0]} m)")
 
 
 def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> dict[str, Any]:

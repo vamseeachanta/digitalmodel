@@ -24,7 +24,7 @@ _WHOLE = re.compile(r'[0-9]+')
 
 def _setting(body, key, allowed):
     value = body.get(key)
-    if isinstance(value, bool) or value not in allowed:
+    if not isinstance(value, str) or value not in allowed:
         raise ValueError(f'{key} must be one of {sorted(map(str, allowed))}, got {value!r}')
     return value
 
@@ -65,10 +65,12 @@ def orcawave_body_domain(yml_text, gdf_text, gdf_name):
     panels, a zero ``BodyMeshAttitude``, a finite three-number
     ``BodyMeshPosition`` and a ``BodyMeshSymmetry`` of ``None``, ``xz plane``,
     ``yz plane`` or ``xz and yz planes``. ``gdf_text`` a ``str`` GDF: title;
-    ULEN and GRAV, each finite and positive; ISX and ISY, each 0 or 1 and
+    ULEN and GRAV, both present on line 2, each finite and positive; ISX and ISY, each 0 or 1 and
     equal to the setting's planes; NEQN a positive whole number; then exactly
-    4 * NEQN vertex lines of three finite numbers. Booleans, NaN, infinity,
-    bytes and malformed text are refused with ValueError.
+    4 * NEQN vertex lines of three finite numbers. Every text setting is a
+    ``str``. Booleans, None, NaN, infinity, complex values, bytes, YAML lists
+    or maps where text is expected, and malformed text are refused with
+    ValueError.
 
     Output nodes are the GDF vertices in file order, then each mirror copy
     (yz plane negates x, then xz plane negates y), all moved by the position.
@@ -106,7 +108,10 @@ def orcawave_body_domain(yml_text, gdf_text, gdf_name):
         lines.pop()
     if len(lines) < 4:
         raise ValueError('GDF needs a title, ULEN/GRAV, ISX/ISY and NEQN line')
-    for name, value in zip(('ULEN', 'GRAV'), _numbers('ULEN, GRAV', lines[1].split()[:2])):
+    head = lines[1].split()[:2]
+    if len(head) != 2:   # WAMIT v7.6 manual, section 6.1: line 2 is ULEN GRAV
+        raise ValueError(f'GDF line 2 must hold ULEN and GRAV, got {lines[1]!r}')
+    for name, value in zip(('ULEN', 'GRAV'), _numbers('ULEN, GRAV', head)):
         validate.positive(name, value)
     flags = lines[2].split()[:2]
     if len(flags) != 2 or any(f not in ('0', '1') for f in flags):

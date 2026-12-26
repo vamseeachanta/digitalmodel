@@ -151,3 +151,51 @@ def test_validator_rejects_content_defects(defect):
         data["sources"][0]["doi"] = "broken"
     with pytest.raises((ValueError, jsonschema.ValidationError)):
         validate_catalogue(data)
+
+
+# Janocha et al. (2024), Sustainability 16, 2899 (CC BY 4.0): 66 kV reference
+# dynamic cable, read from the publisher PDF on 26 Dec 2026 (#7296).
+JANOCHA_66KV = {
+    "outer_diameter": (184.0, "mm"),
+    "weight_in_air": (547.0, "N/m"),
+    "torsional_stiffness": (152.0, "kN.m2"),
+    "conductor_plastic_limit_curvature": (0.5, "1/m"),
+    "minimum_bend_radius": (2.0, "m"),
+    "conductor_plastic_limit_tension": (600.0, "kN"),
+}
+
+
+def test_janocha_66kv_reference_cable_values():
+    ref = load_catalogue()["reference_cable_66kv"]
+    assert ref["source_id"] == 7
+    assert ref["conductor_mm2"] == 630
+    assert ref["armour_wire_diameter_mm"] == 3.15
+    for name, (value, unit) in JANOCHA_66KV.items():
+        entry = ref["properties"][name]
+        assert (entry["value"], entry["unit"]) == (value, unit), name
+        assert entry["source_id"] == 7 and entry["locator"].strip()
+    modules = ref["with_buoyancy_modules"]
+    assert (modules["outer_diameter"]["value"], modules["outer_diameter"]["unit"]) == (390.0, "mm")
+    assert (modules["weight_in_air"]["value"], modules["weight_in_air"]["unit"]) == (948.0, "N/m")
+
+
+def test_janocha_66kv_mbr_is_reciprocal_of_curvature_limit():
+    props = load_catalogue()["reference_cable_66kv"]["properties"]
+    curvature = props["conductor_plastic_limit_curvature"]["value"]
+    assert props["minimum_bend_radius"]["value"] == pytest.approx(1.0 / curvature, rel=1e-12)
+    assert "reciprocal" in props["minimum_bend_radius"]["basis"]
+    assert "approximately" in props["conductor_plastic_limit_tension"]["basis"]
+
+
+def test_janocha_66kv_bending_stiffness_is_not_a_number():
+    ref = load_catalogue()["reference_cable_66kv"]
+    assert "bending_stiffness" not in ref["properties"]
+    note = ref["bending_stiffness"]
+    assert "Figure 12" in note["locator"]
+    assert "not established" in note["statement"]
+
+
+def test_janocha_source_is_read():
+    source = {s["id"]: s for s in load_catalogue()["sources"]}[7]
+    assert "refused" not in source["access"]
+    assert source["url"] == "https://www.mdpi.com/2071-1050/16/7/2899"

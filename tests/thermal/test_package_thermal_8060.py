@@ -6,7 +6,9 @@ is Timoshenko's bi-metal curvature (J. Opt. Soc. Am. 11(3), 1925, 233-255).
 """
 
 import math
+from datetime import datetime
 
+import numpy as np
 import pytest
 
 from digitalmodel.thermal.package_thermal import (
@@ -125,3 +127,90 @@ def test_bad_sink_and_warpage_inputs_are_refused():
     with pytest.raises(ValueError):
         package_warpage_screen([10.0], [40.0, 30.0], [3.0, 17.0], [100.0, 100.0],
                                [0.5, 0.5], -200.0)
+
+
+EQUAL = ([3.0, 17.0], [100.0, 100.0], [0.5, 0.5], -200.0)  # curvature 1.5 x 14e-6 x 200 / 1e-3 = 4.2 1/m
+
+
+def test_single_layer_substrate_runs_straight_beyond_the_die():
+    """By hand: half die diagonal 7.0711 mm, sin = 4.2 x 7.0711e-3 = 0.029698, cos = 0.999559.
+
+    Arc 7.0711e-3 x 0.029698 / 1.999559 = 105.02 um; tangent 0.029712 x 17.9289 mm = 532.70 um.
+    """
+    r = package_warpage_screen([10.0, 10.0], [40.0, 30.0], *EQUAL, die_layers=1)
+    assert r["warpage"]["substrate"]["warpage_um"] == pytest.approx(637.72, abs=0.01)
+    assert r["warpage"]["die"]["warpage_um"] == pytest.approx(105.02, abs=0.01)
+    assert r["die_footprint"] == {"die_layers": 1, "curvature_outside_die_1_m": 0.0}
+    assert not any("die smaller" in x for x in r["not_established"])
+    full = package_warpage_screen([10.0, 10.0], [40.0, 30.0], *EQUAL)
+    assert full["warpage"]["substrate"]["warpage_um"] > 2 * 637.72  # every layer full width
+    assert full["die_footprint"] is None
+
+
+def test_die_as_wide_as_the_substrate_gives_the_full_arc():
+    a = package_warpage_screen([40.0, 30.0], [40.0, 30.0], *EQUAL, die_layers=1)
+    b = package_warpage_screen([40.0, 30.0], [40.0, 30.0], *EQUAL)
+    assert a["warpage"]["substrate"]["warpage_um"] == pytest.approx(
+        b["warpage"]["substrate"]["warpage_um"], rel=1e-9)
+
+
+@pytest.mark.parametrize("cte", [[17.0, 12.0, 3.0], [12.0, 17.0, 3.0], [3.0, 17.0, 16.0]])
+def test_two_layer_substrate_matches_a_numerical_integration(cte):
+    e, t, dt = [25.0, 20.0, 130.0], [0.4, 0.4, 0.7], -200.0
+    r = package_warpage_screen([20.0, 20.0], [60.0, 60.0], cte, e, t, dt, die_layers=1)
+    k_in = stack_curvature(cte, e, t, dt)["curvature_1_m"]
+    k_out = stack_curvature(cte[:2], e[:2], t[:2], dt)["curvature_1_m"]
+    assert r["die_footprint"]["curvature_outside_die_1_m"] == k_out
+    n, half, edge = 40000, 0.03 * math.sqrt(2.0), 0.01 * math.sqrt(2.0)
+    y = lo = hi = 0.0
+    for i in range(n):  # midpoint rule on dy/dx = tan(phi)
+        x = (i + 0.5) * half / n
+        s = k_in * min(x, edge) + k_out * max(x - edge, 0.0)
+        y += s / math.sqrt(1.0 - s * s) * half / n
+        lo, hi = min(lo, y), max(hi, y)
+    assert r["warpage"]["substrate"]["warpage_um"] == pytest.approx((hi - lo) * 1e6, rel=1e-6)
+
+
+BAD = [True, np.True_, None, float("nan"), "0.5", 1 + 0j, np.ma.masked,
+       datetime(2026, 1, 1), np.datetime64("2026-01-01"), np.timedelta64(1, "s")]
+
+
+@pytest.mark.parametrize("bad", BAD, ids=repr)
+@pytest.mark.parametrize("where", ["die", "substrate", "cte", "modulus", "thickness", "delta_t",
+                                   "limit", "die_layers"])
+def test_warpage_refuses_non_numbers_in_every_input(where, bad):
+    if bad is None and where in ("limit", "die_layers"):
+        pytest.skip("None is the documented default")
+    a = {"die": [10.0, 10.0], "substrate": [40.0, 30.0], "cte": [3.0, 17.0],
+         "modulus": [100.0, 100.0], "thickness": [0.5, 0.5], "delta_t": -200.0,
+         "limit": 100.0, "die_layers": 1}
+    if isinstance(a[where], list):
+        a[where][1] = bad
+    else:
+        a[where] = bad
+    name = {"die": "die_dims_mm", "substrate": "substrate_dims_mm", "cte": "layer_cte_ppm_per_k",
+            "modulus": "layer_moduli_gpa", "thickness": "layer_thicknesses_mm",
+            "delta_t": "delta_t_c", "limit": "warpage_limit_um"}.get(where, where)
+    with pytest.raises((TypeError, ValueError), match=name):
+        package_warpage_screen(*list(a.values())[:6], warpage_limit_um=a["limit"],
+                               die_layers=a["die_layers"])
+
+
+@pytest.mark.parametrize("die,layers", [([10.0, 10.0], 0), ([10.0, 10.0], 2), ([10.0, 10.0], 1.5),
+                                        ([35.0, 35.0], 1)])
+def test_die_layers_and_die_fit_are_checked(die, layers):
+    with pytest.raises(ValueError, match="die_layers"):
+        package_warpage_screen(die, [40.0, 30.0], *EQUAL, die_layers=layers)
+
+
+def test_magnitudes_beyond_the_float_range_are_refused():
+    with pytest.raises(ValueError, match="float range"):
+        stack_curvature([3.0, 17.0], [100.0, 100.0], [1e-200, 1e-200], -200.0)
+
+
+def test_a_wide_substrate_is_not_refused_for_the_arc_it_does_not_follow():
+    # 4.2 1/m has a 476 mm arc diameter; the 495 mm substrate diagonal only bends under the die.
+    dims = [10.0, 10.0], [350.0, 350.0]
+    with pytest.raises(ValueError, match="arc diameter"):
+        package_warpage_screen(*dims, *EQUAL)
+    assert package_warpage_screen(*dims, *EQUAL, die_layers=1)["warpage"]["substrate"]["warpage_um"] > 0
