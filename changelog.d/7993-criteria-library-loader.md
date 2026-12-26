@@ -1,0 +1,1 @@
+- foam_system criteria library: a key written twice, a boolean or quoted rate are refused and a null note is empty; module report revision F works the library (part of #7993).
