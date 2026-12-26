@@ -126,7 +126,7 @@ The Option to look for External User-Defined Force Server is **SUFC**
 
 ## Geometry
 
-<img src="v222\101_s01_geometry_schematic.PNG" alt="geometry_schematic" width="400"/>
+<img src="v222/101_s01_geometry_schematic.PNG" alt="geometry_schematic" width="400"/>
 
 <br>
 
@@ -180,7 +180,7 @@ Utilize suitable configuration (AQWA .DAT, .INI, .YML or .PY etc.) to get maximu
 
 ## Environmental Loading
 
-<img src="v222\101_s01_hr_load_summary.PNG" alt="geometry_schematic" width="400"/>
+<img src="v222/101_s01_hr_load_summary.PNG" alt="geometry_schematic" width="400"/>
 
 <br>
 
@@ -201,7 +201,7 @@ Environmental loads defined.
 
 ## Nodal Force in .DAT File
 
-<img src="v222\101_s01_hr_load_summary.PNG" alt="geometry_schematic" width="400"/>
+<img src="v222/101_s01_hr_load_summary.PNG" alt="geometry_schematic" width="400"/>
 
 <br>
 
@@ -341,7 +341,7 @@ Running in VS Code no-debug (or in-debug) mode, the AQWA_SocketUserForceServerDe
 
 Manually update AQWA_SocketUserForceServerDetails.cfg file with correct port number before running AQWAClient i.e. AQWA run.
 
-<img src="v222\101_s01_hr_vscode_socket_running.PNG" alt="geometry_schematic" width="300"/>
+<img src="v222/101_s01_hr_vscode_socket_running.PNG" alt="geometry_schematic" width="300"/>
 
 <br>
 
@@ -381,7 +381,7 @@ Summary of AQWA Utils
 
 ## Output Options
 
-<img src="v222\101_s01_hr_load_summary.PNG" alt="geometry_schematic" width="400"/>
+<img src="v222/101_s01_hr_load_summary.PNG" alt="geometry_schematic" width="400"/>
 
 <br>
 

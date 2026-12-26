@@ -1,0 +1,1 @@
+- Add the FPSO SCR study case of Ogbeifun et al. (2021), Table 2, to `data/scr_design_bases` as an SI paper row (12 deg hang-off, 16.700 mm wall, 1500 m); `cited_design_basis_ranges` adds the hang-off angle range and takes OD ranges over rows that hold an OD (#7289).
