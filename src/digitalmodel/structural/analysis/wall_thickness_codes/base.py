@@ -35,7 +35,8 @@ def validate_section(geometry: PipeGeometry, material: PipeMaterial) -> None:
 def validate_dnv_selectors(material: PipeMaterial, factors: DesignFactors) -> None:
     if not isinstance(factors.safety_class, SafetyClass):
         raise ValueError("safety_class must be a SafetyClass")
-    if not isinstance(material.fabrication_type, FabricationType):
+    # The F101 lookup supplies alpha_fab directly, without a route selector.
+    if isinstance(material, PipeMaterial) and not isinstance(material.fabrication_type, FabricationType):
         raise ValueError("fabrication_type must be a FabricationType")
 
 
