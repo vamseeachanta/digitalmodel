@@ -296,6 +296,39 @@
       "passenger_term": 370.4845501
     }
   },
+  "trade_study": {
+    "cube_law_kw": [
+      205.2,
+      486.4,
+      950.0,
+      1641.6
+    ],
+    "curve_kw": 1050.0,
+    "f10_wind_only_saving_percent": null,
+    "f8_zero_iterations": "ValueError: max_iterations must be a positive integer, got 0",
+    "f9_zero_reference_speed": "ValueError: reference_speed_kn must be positive and finite, got 0.0",
+    "inputs": {
+      "curve": [
+        [
+          8.0,
+          500.0
+        ],
+        [
+          12.0,
+          1600.0
+        ]
+      ],
+      "curve_speed_kn": 10.0,
+      "reference_shaft_power_kw": 950.0,
+      "reference_speed_kn": 10.0,
+      "speeds_kn": [
+        6.0,
+        8.0,
+        10.0,
+        12.0
+      ]
+    }
+  },
   "twa_sweep": [
     {
       "awa_deg": 0.0,
