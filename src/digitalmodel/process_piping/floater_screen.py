@@ -50,7 +50,9 @@ correlation:
   interpolated linearly at the final displacement of each step and the sinkage
   is the table draft difference. A tank's centroid stays at x_m, y_m, z_m
   unless it has a ``centroid_table`` (liquid centroid against fill fraction,
-  from the caller's tank tables), interpolated linearly at f. The result is an
+  from the caller's tank tables), interpolated linearly at f. Its free-surface
+  inertias stay fixed unless it has a ``free_surface_table`` (i_T and/or i_L
+  against fill fraction), also interpolated linearly at f. The result is an
   estimate; the wall-sided box comparator in the tests gives the spread. ``ballast_time`` reports these steps, with the elapsed time at each
   step, when it is given ``list_trim``.
 
@@ -324,6 +326,61 @@ def _centroid_at(tank: dict[str, Any], f: float) -> dict[str, float]:
     raise AssertionError("unreachable: fill fractions lie in [0, 1]")
 
 
+FREE_SURFACE_KEYS = ("free_surface_inertia_m4", "free_surface_inertia_long_m4")
+
+
+def _free_surface_table(name: str, rows: object) -> list[dict[str, float]]:
+    """Rows of free-surface second moments against fill fraction, 0 to 1."""
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError(f"{name} must be a list of at least two rows")
+    if not all(isinstance(row, dict) for row in rows):
+        raise ValueError(f"{name} rows must be dicts")
+    columns = [k for k in FREE_SURFACE_KEYS if k in rows[0]]
+    if not columns:
+        raise ValueError(f"{name}[0] must give free_surface_inertia_m4, "
+                         "free_surface_inertia_long_m4 or both")
+    table = []
+    for j, row in enumerate(rows):
+        if "fill_fraction" not in row:
+            raise ValueError(f"{name}[{j}] must give fill_fraction")
+        if [k for k in FREE_SURFACE_KEYS if k in row] != columns:
+            raise ValueError(f"{name}: every row must give the same inertia columns "
+                             f"({', '.join(columns)}); row {j} differs")
+        try:
+            entry = {"fill_fraction": _v.finite(f"{name}[{j}].fill_fraction",
+                                                row["fill_fraction"])}
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        entry.update({k: _number(f"{name}[{j}].{k}", row[k], allow_zero=True)
+                      for k in columns})
+        table.append(entry)
+    for row, edge in ((table[0], 0.0), (table[-1], 1.0)):
+        if not math.isclose(row["fill_fraction"], edge, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(f"{name} must run from fill_fraction 0 to 1, "
+                             f"got {row['fill_fraction']!r} at an end")
+        row["fill_fraction"] = edge
+    if any(b["fill_fraction"] <= a["fill_fraction"] for a, b in zip(table, table[1:])):
+        raise ValueError(f"{name} fill_fraction must increase strictly")
+    return table
+
+
+def _row_at(table: list[dict[str, float]], f: float, key: str) -> float:
+    for a, b in zip(table, table[1:]):
+        if math.isclose(f, b["fill_fraction"], rel_tol=1e-9, abs_tol=1e-12):
+            return b[key]
+        if f < b["fill_fraction"]:
+            u = (f - a["fill_fraction"]) / (b["fill_fraction"] - a["fill_fraction"])
+            return a[key] + u * (b[key] - a[key])
+    raise AssertionError("unreachable: fill fractions lie in [0, 1]")
+
+
+def _inertia_at(tank: dict[str, Any], f: float, key: str, short: str) -> float | None:
+    table = tank["fs_table"]
+    if table is None or key not in table[0]:
+        return tank[short]
+    return _row_at(table, f, key)
+
+
 def ballast_list_trim(
     *, hydrostatics: dict[str, float], tanks: list[dict[str, Any]],
     fill_fractions: list[float], hydrostatic_table: list[dict[str, float]] | None = None,
@@ -342,7 +399,13 @@ def ballast_list_trim(
     rows of fill_fraction (0 to 1, strictly increasing; ends within 1e-9 count
     as 0 and 1), x_m, y_m and z_m, all finite real numbers; the centroid at each
     step is interpolated linearly in fill fraction and reported per step in
-    ``tank_centroids``. Trim is positive by the stern; list is positive to starboard.
+    ``tank_centroids``. Instead of the two fixed inertias a tank may give
+    ``free_surface_table``: at least two rows of fill_fraction (0 to 1, strictly
+    increasing) and free_surface_inertia_m4, free_surface_inertia_long_m4 or
+    both (the same columns in every row, m4, from the caller's tank tables);
+    the inertias at each part-filled step are interpolated linearly in fill
+    fraction and reported per step in ``free_surface_inertias``. Trim is
+    positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
     (strictly increasing), draft_m, km_t_m, lcf_m and mct_t_m_per_m, from the
@@ -386,6 +449,13 @@ def ballast_list_trim(
                               for k in ("x_m", "y_m", "z_m")})
         except KeyError as exc:
             raise ValueError(f"tanks[{i}] missing {exc.args[0]}") from None
+        fs_rows = tank.get("free_surface_table")
+        fixed = [k for k in FREE_SURFACE_KEYS if k in tank]
+        if fs_rows is not None and fixed:
+            raise ValueError(f"tanks[{i}] gives free_surface_table and "
+                             f"{', '.join(fixed)}; give one")
+        entry["fs_table"] = None if fs_rows is None else _free_surface_table(
+            f"tanks[{i}].free_surface_table", fs_rows)
         inertia = tank.get("free_surface_inertia_m4")
         entry["inertia"] = None if inertia is None else _number(
             f"tanks[{i}].free_surface_inertia_m4", inertia, allow_zero=True)
@@ -424,11 +494,14 @@ def ballast_list_trim(
         kg1 = (disp0 * h["kg_m"] + sum(m * c["z_m"] for m, c in zip(masses, cents))) / disp1
         tcg1 = (disp0 * h["tcg_m"] + sum(m * c["y_m"] for m, c in zip(masses, cents))) / disp1
         part = 0 < f < 1
-        fsc = sum(t["density"] * t["inertia"] for t in parsed
-                  if part and t["inertia"] is not None) / disp1
+        i_t = [_inertia_at(t, f, "free_surface_inertia_m4", "inertia") for t in parsed]
+        i_l = [_inertia_at(t, f, "free_surface_inertia_long_m4", "inertia_long")
+               for t in parsed]
+        fsc = sum(t["density"] * i for t, i in zip(parsed, i_t)
+                  if part and i is not None) / disp1
         gm1 = km - kg1 - fsc
-        fs_moment_long = sum(t["density"] * t["inertia_long"] for t in parsed
-                             if part and t["inertia_long"] is not None)
+        fs_moment_long = sum(t["density"] * i for t, i in zip(parsed, i_l)
+                             if part and i is not None)
         mct = mct0 - fs_moment_long / length
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
@@ -440,6 +513,11 @@ def ballast_list_trim(
             "mass_ratio": w / disp0,
             "tank_centroids": [{"name": t["name"], **c} for t, c in zip(parsed, cents)],
         }
+        if any(t["fs_table"] is not None for t in parsed):
+            step["free_surface_inertias"] = [
+                {"name": t["name"], "free_surface_inertia_m4": a if part else 0.0,
+                 "free_surface_inertia_long_m4": b if part else 0.0}
+                for t, a, b in zip(parsed, i_t, i_l)]
         if mct > 0:
             trim = -sum(m * (c["x_m"] - lcf) for m, c in zip(masses, cents)) / mct
             step["trim_change_m"] = trim
@@ -463,13 +541,18 @@ def ballast_list_trim(
     warnings = []
     if any(s["gm_t_m"] <= 0 for s in steps):
         warnings.append("GM <= 0 at one or more fill steps")
-    if any(t["inertia"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+    def missing_inertia(t: dict[str, Any], key: str, short: str) -> bool:
+        return t[short] is None and (t["fs_table"] is None or key not in t["fs_table"][0])
+
+    if any(missing_inertia(t, "free_surface_inertia_m4", "inertia") for t in parsed) \
+            and any(0 < f < 1 for f in fractions):
         warnings.append("free-surface inertia not given for a part-filled tank: "
                         "its free-surface correction is not included")
     if any(s["mct_effective_t_m_per_m"] <= 0 for s in steps):
         warnings.append("MCT <= 0 at one or more fill steps after the longitudinal "
                         "free-surface reduction")
-    if any(t["inertia_long"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+    if any(missing_inertia(t, "free_surface_inertia_long_m4", "inertia_long")
+           for t in parsed) and any(0 < f < 1 for f in fractions):
         warnings.append("longitudinal free-surface inertia not given for a part-filled "
                         "tank: its reduction of MCT is not included")
     result = {
@@ -486,7 +569,9 @@ def ballast_list_trim(
             if any(t["centroids"] is None for t in parsed) else
             "tank centroids interpolated linearly in fill fraction in each centroid_table",
             "longitudinal free surface reduces MCT only for tanks given "
-            "free_surface_inertia_long_m4",
+            "free_surface_inertia_long_m4 or that column of free_surface_table",
+            "free-surface inertias fixed at the given values for tanks without a "
+            "free_surface_table; linear in fill fraction in each free_surface_table",
             "trim + by the stern, list + to starboard, x from the aft perpendicular",
         ],
         "warnings": warnings, "references": list(LIST_TRIM_REFERENCES),
