@@ -110,7 +110,8 @@ def load_hosts(directory: str | Path) -> list[dict[str, Any]]:
 def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any] | None:
     """Return the row's re-read record after checking it against the held values.
 
-    Each held (non-null) dimension needs a located source value in a unit of
+    Each held (non-null) dimension needs a located source value of the same
+    quantity (status ``matches``, not ``other quantity``), in a unit of
     its kind (``SOURCE_UNITS``) that, converted
     to SI with ``unit_factors_to_si``, equals the held value to 1e-5 relative
     (the long-ton displacement is held as the rounded tonne value).
@@ -132,6 +133,9 @@ def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any]
             raise CatalogueValidationError(
                 f"{row['id']}: re-read {name} source_unit {value['source_unit']!r} is not one of "
                 f"{SOURCE_UNITS[name]}")
+        if value["status"] == "other quantity":
+            raise CatalogueValidationError(
+                f"{row['id']}: re-read {name} is another quantity in the source; it cannot be held")
         si = value["source_value"] * factors[value["source_unit"]]
         if not math.isclose(si, dims[name], rel_tol=1e-5):
             raise CatalogueValidationError(f"{row['id']}: re-read {name} differs from the held value")
