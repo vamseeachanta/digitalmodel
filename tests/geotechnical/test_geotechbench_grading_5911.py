@@ -53,7 +53,7 @@ def test_verdict_matches_after_normalisation():
 
 def test_every_benchmark_method_is_mapped():
     assert set(gtb.COVERAGE) == set(gtb.METHODS)
-    assert all(gtb.COVERAGE[m] is None for m in ("seepage", "retaining_wall", "pile_group"))
+    assert all(gtb.COVERAGE[m] is None for m in ("seepage", "retaining_wall"))
 
 
 def test_scripted_cases_call_our_functions():
