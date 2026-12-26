@@ -170,3 +170,78 @@ def test_hours_per_year_is_the_non_leap_year():
     assert math.isclose(
         ets.annual_energy_mwh_per_kw(capacity_factor=1.0), 8.76, rel_tol=1e-12
     )
+
+
+# --- #8737: CRF near zero WACC, blank cost_basis, TRL note attribution -----
+
+_PLANT = dict(
+    technology="reference case", capacity_factor=0.40, capex_usd_per_kw=1000.0,
+    fixed_om_usd_per_kw_yr=20.0, variable_om_usd_per_mwh=2.0, fuel_usd_per_mwh=0.0,
+    life_years=30,
+)
+
+
+@pytest.mark.parametrize(
+    ("i", "n", "expected"),
+    [
+        # Series CRF = 1/n + i/2 + O(i^2) for small i: 1/30 + 5e-16.
+        (1e-15, 30, 1 / 30 + 5e-16),
+        (5e-324, 30, 1 / 30),
+        (1e-12, 1.0, 1.0 + 5e-13),
+        # Large n: CRF tends to i.
+        (0.07, 1e6, 0.07),
+        (1e6, 1e6, 1e6),
+    ],
+)
+def test_capital_recovery_factor_keeps_its_digits_near_the_limits(i, n, expected):
+    assert math.isclose(ets.capital_recovery_factor(wacc=i, life_years=n), expected, rel_tol=1e-12)
+
+
+def test_capital_recovery_factor_tiny_life_is_finite_and_matches_series():
+    # x = n log1p(i) is about 6.8e-302: CRF = (i / log1p(i)) (1 + x / 2) / n.
+    i, n = 0.07, 1e-300
+    expected = (i / math.log1p(i)) / n
+    assert math.isclose(ets.capital_recovery_factor(wacc=i, life_years=n), expected, rel_tol=1e-12)
+
+
+def test_capital_recovery_factor_continuous_across_the_series_switch():
+    # x = n log1p(i) = 1e-8 is the switch; both sides agree with the closed form.
+    n = 10.0
+    for x in (1e-8 * (1 - 1e-9), 1e-8, 1e-8 * (1 + 1e-9)):
+        i = math.expm1(x / n)
+        expected = i / -math.expm1(-x)
+        assert math.isclose(ets.capital_recovery_factor(wacc=i, life_years=n), expected, rel_tol=1e-12)
+
+
+def test_lcoe_does_not_fall_when_wacc_rises_from_zero():
+    at_zero = ets.energy_tech_screen(wacc=0.0, **_PLANT)["lcoe_usd_per_mwh"]
+    at_tiny = ets.energy_tech_screen(wacc=1e-15, **_PLANT)["lcoe_usd_per_mwh"]
+    # i = 0: 1000 / 30 / 3.504 + 20 / 3.504 + 2 = 17.220700 USD/MWh.
+    assert math.isclose(at_zero, 17.220700, abs_tol=5e-7)
+    assert at_tiny >= at_zero
+    assert math.isclose(at_tiny, at_zero, rel_tol=1e-12)
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+def test_blank_cost_basis_reads_not_established(blank):
+    out = ets.energy_tech_screen(wacc=0.07, cost_basis=blank, **_PLANT)
+    assert out["cost_basis"] == "not established"
+
+
+def test_cost_basis_is_stripped_when_given():
+    out = ets.energy_tech_screen(wacc=0.07, cost_basis="  NREL ATB 2025  ", **_PLANT)
+    assert out["cost_basis"] == "NREL ATB 2025"
+
+
+@pytest.mark.parametrize("bad", [5, 1.5, True, float("nan"), b"NREL", ["NREL"]])
+def test_cost_basis_must_be_text(bad):
+    with pytest.raises(TypeError):
+        ets.energy_tech_screen(wacc=0.07, cost_basis=bad, **_PLANT)
+
+
+def test_trl_note_does_not_credit_a_caller_citation():
+    note = ets.energy_tech_screen(wacc=0.07, trl=6, **_PLANT)["trl_risk_note"]
+    assert "the caller cites" not in note
+    assert "assumed to be on the DOE technology readiness scale" in note
+    assert "DOE G 413.3-4A, TRL 1 to 9" in note
+    assert "the source of the level is not established" in note
