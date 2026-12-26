@@ -2,8 +2,8 @@
 the 3-2-A4/3.3.3 flange rule in the FE panel buckling map.
 
 Source: ABS Rules for Building and Classing Marine Vessels 2023, Part 3:
-3-2-A4/7.1 (p. 411) sigma_a = minimum 30/Q N/mm2, Q as in 3-2-1/5.3 (p. 61),
-1.0 for ordinary strength steel; 3-2-A4/3.3.3 (p. 409) b_f/t_f <= 15, b_f half
+3-2-A4/7.1 (p. 412) sigma_a = minimum 30/Q N/mm2, Q as in 3-2-1/5.3 (p. 61),
+1.0 for ordinary strength steel; 3-2-A4/3.3.3 (p. 410) b_f/t_f <= 15, b_f half
 the flange width of a tee, t_f as built. Panels are synthetic fixtures.
 
 Hand values. Thin panel: 4 mm plate, 900 mm spacing, Grade A, ratio 1:
@@ -212,3 +212,13 @@ def test_definition_is_frozen_and_replace_revalidates():
     definition = PanelDefinition(THIN, STEEL_GRADE_A, 1.0, q_factor=1.0)
     with pytest.raises(ValueError):
         replace(definition, q_factor=1.5)
+
+
+def test_module_cites_printed_abs_2023_pages():
+    """Second read of #8335, round 2, point 1: printed page labels of the
+    ABS MVR 2023 Part 3 PDF are p. 410 for 3-2-A4/3.3.3 and p. 412 for
+    3-2-A4/7.1 (p. 409 is the torsion formulas, p. 411 is Table 2 and 5.1)."""
+    import digitalmodel.structural.fe.panel_buckling as mod
+
+    text = " ".join(mod.__doc__.split())
+    assert "Part 3, pp. 61, 410 and 412" in text

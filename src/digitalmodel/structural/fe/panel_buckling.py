@@ -20,7 +20,7 @@ tee, all of it for an angle, t_f as built) gives a ``stiffener flange`` row
 for a tee or angle: PASS or FAIL when the panel definition gives the as-built
 flange thickness, NOT_EVALUATED when it does not. A flat bar has no row
 (after-merge read of #6941, point 2). Both clauses were checked against the
-ABS 2023 text (Part 3, pp. 61, 409 and 411).
+ABS 2023 text (Part 3, pp. 61, 410 and 412).
 
 That check has no mode for compression across the stiffeners, so a panel
 with sigma_y < 0 gets a ``plate transverse compression`` row that is
