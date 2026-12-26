@@ -9,15 +9,19 @@ Unit system: US customary (kips, inches, ksi).
 References
 ----------
 API RP 2A-WSD, 21st Edition: Sec. 3.2.1 (tension), 3.2.2 (compression,
-including local buckling), 3.2.3 (bending) and 3.3.1 (combined axial
+including local buckling), 3.2.3 (bending), 3.2.4 (beam and torsional
+shear) and 3.3.1 (combined axial
 compression and bending).  Formulas checked against the 2005 printing
-(Errata and Supplement 2).  See issue #5139 for the defects corrected.
+(Errata and Supplement 2), except the body of Eq. 3.2.4-3, which is an
+image in the licensed text and is assumed (see ``torsional_shear_uc``).
+See issue #5139 for the defects corrected.
 """
 
 import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
+from digitalmodel.common import validate as _validate
 from digitalmodel.common.limits import within_limit
 
 from . import hydrostatic_checks as _hydro
@@ -437,6 +441,104 @@ def bending_uc(
         passes=within_limit(uc, 1.0),
         details={"Fb": Fb, "Fy": section.yield_strength},
     )
+
+
+def _shear_inputs(
+    section: TubularSection, name: str, load: object
+) -> tuple[float, float, float, float]:
+    """
+    Validate every section field and the load with ``common.validate``.
+
+    Returns plain floats ``(load, D, t, Fy)``.  The shear checks compute A
+    and Ip from these floats, never from the section properties, which
+    evaluate ``D ** 4`` in the caller's dtype: a NumPy int32 D >= 216 in
+    overflows there (216^4 > 2^31 - 1) and Decimal fields raise TypeError.
+    """
+    D = _validate.positive("outer_diameter", section.outer_diameter)
+    t = _validate.positive("wall_thickness", section.wall_thickness)
+    Fy = _validate.positive("yield_strength", section.yield_strength)
+    _validate.positive("elastic_modulus", section.elastic_modulus)
+    _validate.non_negative("effective_length", section.effective_length)
+    if t >= D / 2.0:
+        raise ValueError("wall_thickness must be less than half the outer_diameter")
+    return _validate.non_negative(name, load), D, t, Fy
+
+
+def _shear_result(check_type: str, applied: float, Fy: float, details: Dict) -> MemberCheckResult:
+    allowable = _validate.positive("allowable shear stress 0.4 Fy", 0.4 * Fy)
+    uc = applied / allowable
+    return MemberCheckResult(
+        check_type=check_type,
+        applied_stress=applied,
+        allowable_stress=allowable,
+        unity_check=uc,
+        passes=within_limit(uc, 1.0),
+        details={**details, "Fy": Fy},
+    )
+
+
+def beam_shear_uc(section: TubularSection, shear_force: float) -> MemberCheckResult:
+    """
+    Beam shear unity check per API RP 2A-WSD Sec. 3.2.4.a.
+
+    fv = V / (0.5 A)   (Eq. 3.2.4-1), A = pi/4 (D^2 - (D - 2t)^2)
+    Fv = 0.4 Fy        (Eq. 3.2.4-2)
+
+    A is evaluated in the equal factored form pi t (D - t), which has no
+    cancellation for thin walls.
+
+    Parameters
+    ----------
+    section : TubularSection
+        D, t, Fy and E real, finite and positive; kL real, finite and >= 0;
+        t < D/2.  Python, NumPy (any integer or float width, 0-d arrays),
+        Fraction and Decimal values are accepted and used as floats.
+        Booleans, NaN, inf, None, complex, masked entries, timedelta,
+        datetime and text are refused.  Sections whose A, Ip or 0.4 Fy
+        overflow to inf or underflow to 0 in floats raise ValueError.
+    shear_force : float
+        Transverse shear force magnitude V (kips), real, finite and >= 0,
+        same accepted types.
+    """
+    V, D, t, Fy = _shear_inputs(section, "shear_force", shear_force)
+    # = pi/4 (D^2 - d_i^2), no cancellation; an overflow to inf or an
+    # underflow to 0 is refused rather than turned into a zero stress.
+    A = _validate.positive("cross-sectional area A", math.pi * t * (D - t))
+    fv = V / (0.5 * A)
+    return _shear_result("beam_shear", fv, Fy, {
+        "Fv": 0.4 * Fy, "A": A, "equation": "3.2.4-1, 3.2.4-2"})
+
+
+def torsional_shear_uc(section: TubularSection, torsional_moment: float) -> MemberCheckResult:
+    """
+    Torsional shear unity check per API RP 2A-WSD Sec. 3.2.4.b.
+
+    fvt = Mt (D/2) / Ip   (Eq. 3.2.4-3), Ip = pi/32 (D^4 - (D - 2t)^4)
+    Fvt = 0.4 Fy          (Eq. 3.2.4-4)
+
+    The body of Eq. 3.2.4-3 is an image in the licensed text on file; the
+    expression above is assumed, consistent with its variable list (fvt ksi,
+    Mt kip-in, Ip in^4) and with LRFD 1993 Eq. D.2.4-4, fvt = Mvt D/(2 Ip).
+    Ip is evaluated in the equal factored form
+    (pi/8) t (D - t) (D^2 + d_i^2), which has no cancellation for thin walls
+    and does not form D^4.
+
+    Parameters
+    ----------
+    section : TubularSection
+        Same domain as :func:`beam_shear_uc`.
+    torsional_moment : float
+        Torsional moment magnitude Mt (kip-in), real, finite and >= 0,
+        same accepted types.
+    """
+    Mt, D, t, Fy = _shear_inputs(section, "torsional_moment", torsional_moment)
+    d_i = D - 2.0 * t
+    # = pi/32 (D^4 - d_i^4); inf or 0 is refused, as for A.
+    Ip = _validate.positive(
+        "polar moment Ip", (math.pi / 8.0) * t * (D - t) * (D * D + d_i * d_i))
+    fvt = Mt * (D / 2.0) / Ip
+    return _shear_result("torsional_shear", fvt, Fy, {
+        "Fvt": 0.4 * Fy, "Ip": Ip, "equation": "3.2.4-3, 3.2.4-4"})
 
 
 def combined_axial_bending_uc(

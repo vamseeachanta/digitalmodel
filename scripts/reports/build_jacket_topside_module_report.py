@@ -161,7 +161,7 @@ def source_link(path, label=None):
 
 
 UNITS = {
-    "member_checks": "inches, ksi; applied stresses fa, fb in ksi → allowable ksi, unity check, PASS/FAIL/NOT_EVALUATED",
+    "member_checks": "inches, ksi; applied stresses fa, fb in ksi; shear force V in kips, torsional moment Mt in kip-in → allowable ksi, unity check, PASS/FAIL/NOT_EVALUATED",
     "joint_checks": "inches, degrees, kips, kip-in, ksi → Pa kips, Ma kip-in, interaction ratio, assumptions",
     "hydrostatic_checks": "inches, ksi, ft of head → hoop and interaction unity checks (inventoried, not worked here)",
     "dented_axial_screen": "dimensionless ratios → normalized residual capacity (inventoried, not worked here)",
