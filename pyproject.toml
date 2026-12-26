@@ -295,6 +295,19 @@ pynite = [
     "PyNiteFEA==2.0.2",
     "pip<27",
 ]
+opensees = [
+    # OpenSeesPy: solvers/opensees pile chain (#4180). UC Regents licence: free
+    # for noncommercial use by education, research and non-profit entities and
+    # internal use by others; commercial products need UC permission.
+    # OpenSeesPy's own LICENSE.md (in the wheel): free for research, education
+    # and internal use; commercial redistribution, such as an application or
+    # cloud-based service that uses import openseespy, requires a licence.
+    # openseespy pulls its platform package unpinned; pin the Linux one the
+    # solver gate runs (3.8.0.0 would come in otherwise).
+    # Its Windows wheel needs Python 3.12+.
+    "openseespy==3.7.1.2; sys_platform != 'win32' or python_version >= '3.12'",
+    "openseespylinux==3.7.1.2; sys_platform == 'linux'",
+]
 # Mesh I/O and 3-D rendering. Imported lazily (inside functions / try-except) by
 # the diffraction and mesh pipelines, so they are not needed to import or use the
 # rest of the library -- moved out of [project] dependencies in #1632.
