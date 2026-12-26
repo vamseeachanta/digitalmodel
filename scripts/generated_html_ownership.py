@@ -44,6 +44,12 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/cfd/build_calm_water_study.py": (
         "writes native records and docs/domains HTML, not docs/api pages"
     ),
+    "scripts/riser_capability/build_cwo_riser_worked_configurations.py": (
+        "writes one caller-selected HTML case, or the committed JSON, Markdown and SVG "
+        "under docs/domains/risers/worked-configurations, not docs/api; "
+        "tests/riser_capability/test_cwo_riser_worked_configurations.py verifies "
+        "byte reproduction"
+    ),
     "scripts/reporting/build_reference_jacket_analysis.py": (
         "renders the reference-jacket analysis under docs/domains, not docs/api; "
         "dedicated reporting tests verify byte reproduction"
