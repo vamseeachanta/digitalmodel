@@ -189,7 +189,7 @@ def test_binning_hourly_weather_keeps_hours_and_mean_wet_bulb():
     bins = bin_hourly_weather(db, wb, bin_width_k=2.0)
     assert sum(b["hours"] for b in bins) == 5.0
     first = bins[0]
-    assert first["dry_bulb_c"] == pytest.approx(1.0)
+    assert first["dry_bulb_c"] == pytest.approx((0.4 + 0.9 + 1.6) / 3.0)
     assert first["hours"] == 3.0
     assert first["wet_bulb_c"] == pytest.approx(0.0)
     assert bins[1]["wet_bulb_c"] == pytest.approx(1.9)
@@ -223,3 +223,19 @@ def test_partial_year_warns_and_reports_not_established():
     assert any("8760" in w for w in r["warnings"])
     assert any("90.4" in n for n in r["not_established"])
     assert r["method_references"]
+
+
+def test_binned_weather_keeps_wet_bulb_at_or_below_dry_bulb():
+    # A humid record near the top of its bin: the bin mid-point (1.0 C) would
+    # sit below the wet bulb (1.8 C); the bin reports the mean dry bulb instead.
+    bins = bin_hourly_weather([1.9], [1.8], bin_width_k=2.0)
+    assert bins == [{"hours": 1.0, "dry_bulb_c": 1.9, "wet_bulb_c": 1.8}]
+    r = run("water_cooled", bins)
+    assert r["total_hours"] == 1.0
+
+
+def test_zero_hour_bins_do_not_set_the_peak():
+    bins = HOT + [{"hours": 0.0, "dry_bulb_c": 45.0, "wet_bulb_c": 28.0}]
+    r = run("air_cooled", bins)
+    assert r["peak"]["dry_bulb_c"] == 30.0
+    assert r["peak"] == run("air_cooled", HOT)["peak"]
