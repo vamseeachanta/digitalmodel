@@ -73,10 +73,14 @@ def read_iges_bspline_surfaces(path) -> List[BSplinePatch]:
         k1, k2, m1, m2 = (int(x) for x in v[:4])
         n1, n2 = k1 + 1, k2 + 1
         j = 9
-        s = np.array(v[j:j + n1 + m1 + 1]); j += n1 + m1 + 1
-        t = np.array(v[j:j + n2 + m2 + 1]); j += n2 + m2 + 1
-        w = np.array(v[j:j + n1 * n2]).reshape(n2, n1); j += n1 * n2
-        c = np.array(v[j:j + 3 * n1 * n2]).reshape(n2, n1, 3); j += 3 * n1 * n2
+        s = np.array(v[j:j + n1 + m1 + 1])
+        j += n1 + m1 + 1
+        t = np.array(v[j:j + n2 + m2 + 1])
+        j += n2 + m2 + 1
+        w = np.array(v[j:j + n1 * n2]).reshape(n2, n1)
+        j += n1 * n2
+        c = np.array(v[j:j + 3 * n1 * n2]).reshape(n2, n1, 3)
+        j += 3 * n1 * n2
         u0, u1, v0, v1 = v[j:j + 4]
         patches.append(BSplinePatch(m1, m2, s, t, w, c, (u0, u1), (v0, v1)))
     if not patches:
@@ -126,7 +130,10 @@ def evaluate_grid(patch: BSplinePatch, n_u: int, n_v: int) -> np.ndarray:
 
 def triangulate(grid: np.ndarray) -> np.ndarray:
     """Triangles (n, 3, 3) of a point grid, two per cell."""
-    a = grid[:-1, :-1]; b = grid[:-1, 1:]; c = grid[1:, 1:]; d = grid[1:, :-1]
+    a = grid[:-1, :-1]
+    b = grid[:-1, 1:]
+    c = grid[1:, 1:]
+    d = grid[1:, :-1]
     t1 = np.stack([a, b, c], axis=-2).reshape(-1, 3, 3)
     t2 = np.stack([a, c, d], axis=-2).reshape(-1, 3, 3)
     tri = np.concatenate([t1, t2])
