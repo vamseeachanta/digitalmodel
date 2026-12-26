@@ -1,0 +1,1 @@
+- `data/ttr_design_bases/` and `load_ttr_design_bases`: published top-tensioned riser design bases, one 1823 m row from Wirakusuma et al. (2026), CC BY, with the unprinted top tension and host held as gaps, and its row in the input-database register (part of #7292).

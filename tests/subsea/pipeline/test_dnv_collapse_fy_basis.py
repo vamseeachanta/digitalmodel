@@ -1,7 +1,7 @@
 """DNV collapse resistance and check basis, DNV-OS-F101 (October 2013) (#5792).
 
 Sec. 5 D401: Eq. 5.10 criterion p_e - p_min <= p_c / (gamma_m gamma_SC), no
-gamma_inc; Eq. 5.12 plastic collapse with f_y = (SMYS - f_y,temp) alpha_U
+gamma_inc; Eq. 5.13 plastic collapse with f_y = (SMYS - f_y,temp) alpha_U
 (Eq. 5.4), alpha_U = 0.96; gamma_SC from the other-limit-states row, 1.14 for
 normal. Hand values are from issue #5792 (benchmark cases
 dnv-collapse-pressure-fy and dnv-external-collapse-util) and are written out,

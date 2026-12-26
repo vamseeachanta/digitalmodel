@@ -1,0 +1,19 @@
+{
+  "retrieved_on": "2026-12-23",
+  "note": "Public operator and agency data sheets. Draft is the draft printed on each sheet; draft_basis says which (loaded or maximum draft is a proxy where no summer load line is sourced). Draft enters the estimate only through the 5-1-1/3.3 deck load. Lightship as published, converted to metric tonnes where needed.",
+  "references": [
+    {"name": "Crowley HDB 400 x 120 x 25 ft deck barge", "type": "ocean deck barge", "length_m": 121.92, "beam_m": 36.5, "depth_m": 7.62, "draft_m": 5.8, "draft_basis": "loaded draft 19 ft / 5.8 m (sheet p. 2), proxy for the summer draft", "lightship_t": 4256.0,
+     "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_HDBBarges_SpecSheet.pdf", "published": "Lightship 4,691 ST / 4,256 MT"},
+    {"name": "Crowley 400-L launch barge", "type": "launch barge (launch ways fitted)", "length_m": 121.92, "beam_m": 30.48, "depth_m": 7.62, "draft_m": 5.97, "draft_basis": "summer draft (sheet p. 1)", "lightship_t": 3505.4,
+     "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_400LSeriesBarge_SpecSheet.pdf", "published": "Lightship displacement 3,864 ST / 3,505.36 MT"},
+    {"name": "Barcaza LM 3004", "type": "deck barge with ramp (length overall)", "length_m": 87.86, "beam_m": 24.4, "depth_m": 5.5, "draft_m": 4.3, "draft_basis": "draft on the sheet, no summer designation, proxy", "lightship_t": 1450.0,
+     "source": "https://www.gob.mx/cms/uploads/attachment/file/730399/Informaci_n_T_cnica_Barcaza_LM_3004.pdf", "published": "Lightship 1,450 MT"},
+    {"name": "1998 deck barge 192.9 x 60 x 14 ft", "type": "deck barge (sale listing, secondary source)", "length_m": 58.80, "beam_m": 18.29, "depth_m": 4.27, "draft_m": 3.47, "draft_basis": "maximum draft 11.4 ft, proxy", "lightship_t": 563.9,
+     "source": "https://www.theyachtmarket.com/en/boat-for-sale/1873563/", "published": "Light ship weight 555 LT; max draft 11.4 ft (read from a search snippet, page not fetched)",
+     "corroborating_source": "https://portal.4barges.com/public/StreamDocument.aspx?q=aqEDizhczI1zgNzObhpRe0ycA3ZrwbNiEKBKAdQNofblK%2Fnlm2dv9OGMhKd0YDL5zlinwfnUAmk%3D", "corroborating_note": "Cashman JMC 47 sheet (per the second reader, 23 Dec 2026): 192.9 x 60 x 14 ft, 11.4 ft maximum draft, 555 LT = 563.906 t"}
+  ],
+  "excluded": [
+    {"name": "NMDC PLB-648", "reason": "pipelay and heavy-lift barge; 7,370 t lightship includes mission equipment", "source": "https://nmdc-group.com/assets/files/fleet/conventional%20flat%20bottom%20barges/PLB-648.pdf"},
+    {"name": "Issue #5908 cue (354 t at 40 m, 612 t at 70 m)", "reason": "beam and depth not published"}
+  ]
+}

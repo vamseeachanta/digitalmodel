@@ -1,0 +1,1432 @@
+# Economics and production benchmark: Arps decline (rate, cumulative, EUR to an
+# economic limit, fitting), field production profiles, remaining reserves,
+# inflow performance (linear PI, Vogel, Fetkovich, composite), Darcy radial PI
+# and skin, volumetric OOIP, tank material balance, IRR, payback, break-even
+# tariff, marginal-well discounting and break-even price, and LCOE by the fixed
+# charge rate. Run with benchmarks/economics_production/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; {error: ValueError} expects
+#                the call to refuse the input
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no licensed text)
+#   hand_calculation   the arithmetic behind the expected value
+#   mcp_tool     the public MCP tool that ports this function, where one does
+#
+# Arps (1945) closed forms used below (nominal initial decline D, time t):
+#   rate        q = qi exp(-D t)                (b = 0)
+#               q = qi / (1 + b D t)^(1/b)      (0 < b < 1)
+#               q = qi / (1 + D t)              (b = 1)
+#   cumulative  Np = (qi - q) / D               (b = 0)
+#               Np = qi^b / ((1 - b) D) (qi^(1-b) - q^(1-b))   (0 < b < 1)
+#               Np = (qi / D) ln(qi / q)        (b = 1)
+# The rate forms are in Arps, "Analysis of Decline Curves", Trans. AIME 160
+# (1945) 228-247, doi:10.2118/945228-G; the cumulative forms are their
+# integrals, printed with the rate forms in Blasingame, Analysis of Reservoir
+# Performance, Lecture 5, Decline Curve Analysis (Texas A&M, PETE 663, 2018),
+# slides 3 and 6 (slide 6 for the hyperbolic integral; cumulative there in terms
+# of t; eliminating t gives the forms above).
+#
+# Tolerances: a closed-form evaluation in double precision gets rel 1e-9; a
+# least-squares fit of exact data gets rel 1e-8; a root found by bisection or
+# brentq gets an absolute tolerance equal to the solver's stated step.
+#
+# Invalid input (NaN, a value outside a function's domain) shall raise
+# ValueError rather than return a number. Each refusal case states its basis
+# in source.ref:
+#   module docstring / function docstring   the module documents the refusal:
+#       marine_ops/arps.py (both public functions, #5982),
+#       field_development/production_profile.py rate_at_time and
+#       cumulative_production (Raises: ValueError for nonfinite arguments),
+#       marginal_well_economics.monthly_rate, _money_year.restatement and
+#       field_development.economics.select_internal_rate (no unique rate).
+#   function validation   the function checks the input in code
+#       (volumetrics, lng_export_economics, wind_energy.costing).
+#   benchmark criterion   a requirement this benchmark adds: the four IPR
+#       flow_rate methods (production_engineering/ipr_models.py) document no
+#       exception for a NaN Pwf.
+
+# Shared inputs (read through YAML anchors; not cases).
+profile_defaults:
+  kwargs: &profile {ramp_duration_days: 100.0, plateau_duration_days: 365.0, plateau_rate_bbl_per_day: 10000.0,
+                    decline_rate_per_day: 0.001, b_factor: 0.5, economic_limit_bbl_per_day: 500.0}
+  units: &profile_units {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+                         decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, q: bbl/d}
+
+cases:
+
+# ===========================================================================
+# Arps decline, digitalmodel.marine_ops.arps (shared by reservoir fits and
+# field_development.production_profile)
+# ===========================================================================
+- id: arps-rate-exponential
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: 0.001, b: 0.0, days: 365.0}
+  expected: {q: 694.1966508779789}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential decline, q = qi exp(-D t)
+  hand_calculation: q = 1000 exp(-0.001 x 365) = 1000 exp(-0.365) = 694.19665 STB/d.
+
+- id: arps-rate-hyperbolic-b0p5
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: 0.002, b: 0.5, days: 365.0}
+  expected: {q: 536.7038334071301}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic decline, q = qi / (1 + b D t)^(1/b)
+  hand_calculation: 1 + 0.5 x 0.002 x 365 = 1.365; q = 1000 / 1.365^2 = 1000 / 1.863225 = 536.70383 STB/d.
+
+- id: arps-rate-harmonic-b1
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: 0.002, b: 1.0, days: 365.0}
+  expected: {q: 578.0346820809249}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), harmonic decline (b = 1), q = qi / (1 + D t)
+  hand_calculation: q = 1000 / (1 + 0.002 x 365) = 1000 / 1.73 = 578.03468 STB/d.
+
+- id: arps-rate-b-near-zero-limit
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: 0.001, b: 1.0e-9, days: 365.0}
+  expected: {q: 694.1966508779789}
+  tolerance: {rel: 1.0e-8}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945); the hyperbolic form tends to the exponential as b -> 0
+  hand_calculation: >-
+    ln(q/qi) = -ln(1 + b D t)/b = -D t + b (D t)^2 / 2 - ...; with b = 1e-9 the
+    second term is 6.7e-11, so q = 694.19665 STB/d (the b = 0 value) to 1e-10.
+
+- id: arps-rate-zero-decline
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: 0.0, b: 0.5, days: 365.0}
+  expected: {q: 1000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), D = 0 gives a constant rate
+  hand_calculation: q = qi / (1 + 0)^(1/b) = 1000 STB/d.
+
+- id: arps-rate-numpy-int64-inputs
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: {int64: 1000}, decline: 0.001, b: 0.0, days: {int64: 365}}
+  expected: {q: 694.1966508779789}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential decline
+  hand_calculation: Same as arps-rate-exponential with numpy.int64 rate and time.
+
+- id: arps-rate-nan-days-refused
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: 0.001, b: 0.5, days: {nan: true}}
+  expected: {error: ValueError}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, error: "-"}
+  source:
+    type: hand_calculation
+    ref: Arps (1945) defines q for real t >= 0; module docstring, NaN days raise ValueError (#5982)
+  hand_calculation: A NaN time has no rate; the call shall raise ValueError, not return NaN.
+
+- id: arps-rate-negative-decline-refused
+  function: digitalmodel.marine_ops.arps:arps_rate
+  call: digitalmodel.marine_ops.arps:arps_rate
+  kwargs: {qi: 1000.0, decline: -0.001, b: 0.5, days: 100.0}
+  expected: {error: ValueError}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, error: "-"}
+  source:
+    type: hand_calculation
+    ref: Arps (1945), D is the (nonnegative) nominal decline; module docstring, negative decline raises ValueError (#5982)
+  hand_calculation: >-
+    D = -0.001 1/d is an incline, outside the Arps decline domain; the call shall
+    raise ValueError instead of returning a rate above qi.
+
+- id: arps-cum-exponential
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.001, b: 0.0, days: 365.0}
+  expected: {Np: 305803.3491220211}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, Np: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential cumulative Np = (qi - q)/D
+  hand_calculation: Np = (1000 / 0.001)(1 - exp(-0.365)) = 1e6 x 0.30580335 = 305,803.35 STB.
+
+- id: arps-cum-hyperbolic-b0p5
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.002, b: 0.5, days: 365.0}
+  expected: {Np: 267399.26739926747}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, Np: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic cumulative Np = qi^b/((1-b) D) (qi^(1-b) - q^(1-b))
+  hand_calculation: >-
+    q/qi = 1.365^-2, (q/qi)^(1-b) = 1/1.365 = 0.7326007; Np = qi/((1-b) D) (1 - 0.7326007)
+    = 1000/0.001 x 0.2673993 = 267,399.27 STB.
+
+- id: arps-cum-harmonic-b1
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.002, b: 1.0, days: 365.0}
+  expected: {Np: 274060.7042548438}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, Np: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), harmonic cumulative Np = (qi/D) ln(qi/q)
+  hand_calculation: Np = (1000/0.002) ln(1.73) = 500,000 x 0.5481214 = 274,060.70 STB.
+
+- id: arps-eur-exponential-to-limit
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.001, b: 0.0, days: 1.0e+6, limit: 100.0}
+  expected: {EUR: 900000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, limit: STB/d, EUR: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential cumulative to an economic-limit rate, Np = (qi - qa)/D
+  hand_calculation: EUR = (1000 - 100) / 0.001 = 900,000 STB (limit reached at t = ln 10 / 0.001 = 2303 d < 1e6 d).
+
+- id: arps-eur-hyperbolic-to-limit
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.001, b: 0.5, days: 1.0e+6, limit: 100.0}
+  expected: {EUR: 1367544.467966324}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, limit: STB/d, EUR: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic cumulative to an economic-limit rate
+  hand_calculation: >-
+    EUR = sqrt(1000)/(0.5 x 0.001) (sqrt(1000) - sqrt(100)) = 63,245.553 x 21.622777
+    = 1,367,544.47 STB (limit at t = (sqrt 10 - 1)/(0.5 x 0.001) = 4325 d < 1e6 d).
+
+- id: arps-eur-harmonic-to-limit
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.001, b: 1.0, days: 1.0e+6, limit: 100.0}
+  expected: {EUR: 2302585.092994046}
+  tolerance: {rel: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, limit: STB/d, EUR: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), harmonic cumulative to an economic-limit rate
+  hand_calculation: EUR = (1000/0.001) ln(1000/100) = 1e6 x 2.302585 = 2,302,585.09 STB (limit at 9000 d).
+
+- id: arps-eur-limit-above-initial-rate
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 100.0, decline: 0.001, b: 0.5, days: 1000.0, limit: 200.0}
+  expected: {EUR: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, limit: STB/d, EUR: STB}
+  source:
+    type: hand_calculation
+    ref: Arps (1945); a well already below its economic limit produces nothing to that limit
+  hand_calculation: >-
+    qi = 100 STB/d < qa = 200 STB/d, so the economic limit is reached at t = 0 and the
+    volume to the limit is 0 STB. A negative volume is not a reserve.
+
+- id: arps-cum-zero-decline
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.0, b: 0.5, days: 365.0}
+  expected: {Np: 365000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, Np: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), D = 0 gives a constant rate
+  hand_calculation: Np = qi t = 1000 x 365 = 365,000 STB.
+
+- id: arps-cum-zero-time
+  function: digitalmodel.marine_ops.arps:arps_cumulative
+  call: digitalmodel.marine_ops.arps:arps_cumulative
+  kwargs: {qi: 1000.0, decline: 0.001, b: 0.5, days: 0.0}
+  expected: {Np: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {qi: STB/d, decline: 1/d, b: "-", days: d, Np: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), Np(0) = 0
+  hand_calculation: The integral over zero time is 0 STB.
+
+# ===========================================================================
+# decline_and_eur MCP tool: production_engineering.marginal_well_economics.monthly_rate
+# ===========================================================================
+- id: decline-mcp-monthly-rate-hyperbolic
+  function: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  call: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  mcp_tool: decline_and_eur
+  kwargs: {initial_rate: 1000.0, decline_rate_per_yr: 0.4, b_factor: 0.5, month: 12}
+  expected: {q: 694.4444444444445}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: STB/d, decline_rate_per_yr: 1/yr, b_factor: "-", month: month, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic decline; tests/contracts/mcp_ported_functions.yaml worked example
+  hand_calculation: t = 12/12 = 1 yr; q = 1000 / (1 + 0.5 x 0.4 x 1)^2 = 1000 / 1.44 = 694.444 STB/d.
+
+- id: decline-mcp-monthly-rate-exponential
+  function: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  call: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  mcp_tool: decline_and_eur
+  kwargs: {initial_rate: 1000.0, decline_rate_per_yr: 0.4, b_factor: 0.0, month: 12}
+  expected: {q: 670.3200460356393}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: STB/d, decline_rate_per_yr: 1/yr, b_factor: "-", month: month, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential decline
+  hand_calculation: q = 1000 exp(-0.4 x 1) = 670.32005 STB/d.
+
+- id: decline-mcp-monthly-rate-harmonic
+  function: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  call: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  mcp_tool: decline_and_eur
+  kwargs: {initial_rate: 1000.0, decline_rate_per_yr: 0.4, b_factor: 1.0, month: 6}
+  expected: {q: 833.3333333333334}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: STB/d, decline_rate_per_yr: 1/yr, b_factor: "-", month: month, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), harmonic decline
+  hand_calculation: t = 0.5 yr; q = 1000 / (1 + 0.4 x 0.5) = 1000 / 1.2 = 833.333 STB/d.
+
+- id: decline-mcp-monthly-rate-zero-decline
+  function: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  call: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  mcp_tool: decline_and_eur
+  kwargs: {initial_rate: 250.0, decline_rate_per_yr: 0.0, b_factor: 0.5, month: 120}
+  expected: {q: 250.0}
+  tolerance: {rel: 1.0e-12}
+  units: {initial_rate: STB/d, decline_rate_per_yr: 1/yr, b_factor: "-", month: month, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), D = 0 gives a constant rate
+  hand_calculation: q = qi = 250 STB/d at any time.
+
+- id: decline-mcp-monthly-rate-numpy-int64-month
+  function: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  call: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  mcp_tool: decline_and_eur
+  kwargs: {initial_rate: {float64: 1000.0}, decline_rate_per_yr: 0.4, b_factor: 0.0, month: {int64: 12}}
+  expected: {q: 670.3200460356393}
+  tolerance: {rel: 1.0e-9}
+  units: {initial_rate: STB/d, decline_rate_per_yr: 1/yr, b_factor: "-", month: month, q: STB/d}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential decline
+  hand_calculation: Same as decline-mcp-monthly-rate-exponential with numpy.float64 and numpy.int64 inputs.
+
+- id: decline-mcp-monthly-rate-nan-month-refused
+  function: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  call: digitalmodel.production_engineering.marginal_well_economics:monthly_rate
+  mcp_tool: decline_and_eur
+  kwargs: {initial_rate: 1000.0, decline_rate_per_yr: 0.4, b_factor: 0.5, month: {nan: true}}
+  expected: {error: ValueError}
+  units: {initial_rate: STB/d, decline_rate_per_yr: 1/yr, b_factor: "-", month: month, error: "-"}
+  source:
+    type: hand_calculation
+    ref: function docstring, inputs must be finite and >= 0
+  hand_calculation: A NaN month is refused with ValueError.
+
+# ===========================================================================
+# decline_and_eur MCP tool: marine_ops.reservoir.modeling.ProductionForecast fit
+# ===========================================================================
+- id: decline-mcp-fit-exponential-exact-history
+  function: digitalmodel.marine_ops.reservoir.modeling:ProductionForecast.arps_decline_analysis
+  adapter: arps_fit
+  mcp_tool: decline_and_eur
+  inputs: {model: exponential, qi: 1000.0, D: 0.002, n_points: 12, step_days: 30.0, forecast_days: 3650}
+  expected: {initial_rate: 1000.0, decline_rate: 0.002, r_squared: 1.0, eur_stb: 499662.2306124031}
+  tolerance: {rel: 1.0e-8}
+  units: {model: "-", qi: STB/d, D: 1/d, n_points: "-", step_days: d, forecast_days: d,
+          initial_rate: STB/d, decline_rate: 1/d, r_squared: "-", eur_stb: STB}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential decline; ln q is linear in t, so an exact history is fitted exactly
+  hand_calculation: >-
+    Rates q_i = 1000 exp(-0.002 x 30 i), i = 0..11. The fit returns qi = 1000 STB/d,
+    D = 0.002 1/d, R^2 = 1. Cumulative to 3650 d = (1000/0.002)(1 - exp(-7.3))
+    = 500,000 x 0.99932446 = 499,662.23 STB.
+
+- id: decline-mcp-fit-harmonic-exact-history
+  function: digitalmodel.marine_ops.reservoir.modeling:ProductionForecast.arps_decline_analysis
+  adapter: arps_fit
+  mcp_tool: decline_and_eur
+  inputs: {model: harmonic, qi: 800.0, D: 0.003, n_points: 18, step_days: 30.0}
+  expected: {initial_rate: 800.0, decline_rate: 0.003, r_squared: 1.0}
+  tolerance: {rel: 1.0e-8}
+  units: {model: "-", qi: STB/d, D: 1/d, n_points: "-", step_days: d,
+          initial_rate: STB/d, decline_rate: 1/d, r_squared: "-"}
+  source:
+    type: textbook
+    ref: Arps (1945), harmonic decline; 1/q is linear in t
+  hand_calculation: Rates q_i = 800 / (1 + 0.003 x 30 i); 1/q = 1/800 + (0.003/800) t, fitted exactly.
+
+- id: decline-mcp-fit-hyperbolic-b0p5-exact-history
+  function: digitalmodel.marine_ops.reservoir.modeling:ProductionForecast.arps_decline_analysis
+  adapter: arps_fit
+  mcp_tool: decline_and_eur
+  inputs: {model: hyperbolic, b: 0.5, qi: 1500.0, D: 0.004, n_points: 24, step_days: 30.0}
+  expected: {initial_rate: 1500.0, decline_rate: 0.004, r_squared: 1.0}
+  tolerance: {rel: 1.0e-8}
+  units: {model: "-", b: "-", qi: STB/d, D: 1/d, n_points: "-", step_days: d,
+          initial_rate: STB/d, decline_rate: 1/d, r_squared: "-"}
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic decline; q^-b is linear in t for a fixed b
+  hand_calculation: Rates q_i = 1500 / (1 + 0.5 x 0.004 x 30 i)^2; q^-0.5 = 1500^-0.5 (1 + 0.002 t), fitted exactly.
+
+# ===========================================================================
+# field_development.production_profile: ramp, plateau, Arps tail, EUR
+# Profile: ramp 100 d, plateau 365 d at 10,000 bbl/d, D = 0.001 1/d, limit 500 bbl/d
+# ===========================================================================
+- id: profile-rate-in-ramp
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {<<: *profile, time_days: 50.0}
+  expected: {q: 5000.0}
+  tolerance: {rel: 1.0e-12}
+  units: *profile_units
+  source:
+    type: hand_calculation
+    ref: linear ramp to plateau (function docstring); time 50 d
+  hand_calculation: q = 10,000 x 50/100 = 5,000 bbl/d.
+
+- id: profile-rate-on-plateau
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {<<: *profile, time_days: 300.0}
+  expected: {q: 10000.0}
+  tolerance: {rel: 1.0e-12}
+  units: *profile_units
+  source:
+    type: hand_calculation
+    ref: plateau between 100 d and 465 d; time 300 d
+  hand_calculation: q = 10,000 bbl/d.
+
+- id: profile-rate-in-hyperbolic-tail
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {<<: *profile, time_days: 1465.0}
+  expected: {q: 4444.444444444444}
+  tolerance: {rel: 1.0e-9}
+  units: *profile_units
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic decline from the end of plateau
+  hand_calculation: Decline time 1465 - 465 = 1000 d; q = 10,000 / (1 + 0.5 x 0.001 x 1000)^2 = 10,000 / 2.25 = 4,444.44 bbl/d.
+
+- id: profile-rate-after-economic-limit
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {<<: *profile, time_days: 1.0e+6}
+  expected: {q: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: *profile_units
+  source:
+    type: hand_calculation
+    ref: shut-in below the economic limit (function docstring)
+  hand_calculation: The Arps rate at 1e6 d is 10,000/501^2 = 0.04 bbl/d < 500 bbl/d, so the well is shut in, q = 0.
+
+- id: profile-rate-numpy-int64-time
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {<<: *profile, time_days: {int64: 50}}
+  expected: {q: 5000.0}
+  tolerance: {rel: 1.0e-12}
+  units: *profile_units
+  source:
+    type: hand_calculation
+    ref: linear ramp to plateau; time numpy.int64(50) d
+  hand_calculation: Same as profile-rate-in-ramp, q = 5,000 bbl/d.
+
+- id: profile-rate-nan-time-refused
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {<<: *profile, time_days: {nan: true}}
+  expected: {error: ValueError}
+  units: {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+          decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, error: "-"}
+  source:
+    type: hand_calculation
+    ref: function docstring, nonfinite arguments raise ValueError
+  hand_calculation: A NaN time is refused with ValueError.
+
+- id: profile-rate-b-above-one-refused
+  function: digitalmodel.field_development.production_profile:rate_at_time
+  call: digitalmodel.field_development.production_profile:rate_at_time
+  kwargs: {time_days: 1000.0, ramp_duration_days: 100.0, plateau_duration_days: 365.0, plateau_rate_bbl_per_day: 10000.0,
+           decline_rate_per_day: 0.001, b_factor: 1.5, economic_limit_bbl_per_day: 500.0}
+  expected: {error: ValueError}
+  units: {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+          decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, error: "-"}
+  source:
+    type: hand_calculation
+    ref: function docstring, b in [0, 1]
+  hand_calculation: b = 1.5 is outside [0, 1] and is refused with ValueError.
+
+- id: profile-cum-in-ramp
+  function: digitalmodel.field_development.production_profile:cumulative_production
+  call: digitalmodel.field_development.production_profile:cumulative_production
+  kwargs: {<<: *profile, time_days: 50.0}
+  expected: {Np: 125000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+          decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, Np: bbl}
+  source:
+    type: hand_calculation
+    ref: integral of a linear ramp
+  hand_calculation: Np = 0.5 x (10,000/100) x 50^2 = 125,000 bbl.
+
+- id: profile-eur-hyperbolic-to-limit
+  function: digitalmodel.field_development.production_profile:cumulative_production
+  call: digitalmodel.field_development.production_profile:cumulative_production
+  kwargs: {<<: *profile, time_days: 1.0e+7}
+  expected: {EUR: 19677864.04500042}
+  tolerance: {rel: 1.0e-9}
+  units: {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+          decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, EUR: bbl}
+  source:
+    type: textbook
+    ref: Arps (1945), hyperbolic cumulative to an economic-limit rate, plus ramp and plateau
+  hand_calculation: >-
+    Ramp 0.5 x 10,000 x 100 = 500,000; plateau 10,000 x 365 = 3,650,000; tail
+    sqrt(10,000)/(0.5 x 0.001) (sqrt(10,000) - sqrt(500)) = 200,000 x 77.639320
+    = 15,527,864.05; EUR = 19,677,864.05 bbl.
+
+- id: profile-eur-harmonic-to-limit
+  function: digitalmodel.field_development.production_profile:cumulative_production
+  call: digitalmodel.field_development.production_profile:cumulative_production
+  kwargs: {time_days: 1.0e+7, ramp_duration_days: 100.0, plateau_duration_days: 365.0, plateau_rate_bbl_per_day: 10000.0,
+           decline_rate_per_day: 0.001, b_factor: 1.0, economic_limit_bbl_per_day: 500.0}
+  expected: {EUR: 34107322.735539906}
+  tolerance: {rel: 1.0e-9}
+  units: {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+          decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, EUR: bbl}
+  source:
+    type: textbook
+    ref: Arps (1945), harmonic cumulative to an economic-limit rate
+  hand_calculation: Tail (10,000/0.001) ln(10,000/500) = 1e7 x 2.9957323 = 29,957,322.74; plus 4,150,000 = 34,107,322.74 bbl.
+
+- id: profile-eur-exponential-no-limit
+  function: digitalmodel.field_development.production_profile:cumulative_production
+  call: digitalmodel.field_development.production_profile:cumulative_production
+  kwargs: {time_days: 1.0e+7, ramp_duration_days: 100.0, plateau_duration_days: 365.0, plateau_rate_bbl_per_day: 10000.0,
+           decline_rate_per_day: 0.001, b_factor: 0.0, economic_limit_bbl_per_day: 0.0}
+  expected: {EUR: 14150000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {time_days: d, ramp_duration_days: d, plateau_duration_days: d, plateau_rate_bbl_per_day: bbl/d,
+          decline_rate_per_day: 1/d, b_factor: "-", economic_limit_bbl_per_day: bbl/d, EUR: bbl}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential cumulative to zero rate, qi/D
+  hand_calculation: Tail 10,000/0.001 = 10,000,000 (exp(-1e4) = 0); plus 4,150,000 = 14,150,000 bbl.
+
+# ===========================================================================
+# Remaining reserves, field_development.production_profile.classify_reserves
+# ===========================================================================
+- id: reserves-1p-2p-3p-from-eur-samples
+  function: digitalmodel.field_development.production_profile:classify_reserves
+  call: digitalmodel.field_development.production_profile:classify_reserves
+  kwargs: {eur_samples_bbl: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0], produced_bbl: 0.5}
+  outputs: {one_p: one_p_bbl, two_p: two_p_bbl, three_p: three_p_bbl}
+  expected: {one_p: 1.4, two_p: 5.0, three_p: 8.6}
+  tolerance: {rel: 1.0e-12}
+  units: {eur_samples_bbl: bbl, produced_bbl: bbl, one_p: bbl, two_p: bbl, three_p: bbl}
+  source:
+    type: standard
+    ref: SPE PRMS (2018), Sec. 2.2.1.2, 1P/2P/3P at P90/P50/P10 exceedance; Hyndman and Fan (1996) sample quantile type 7
+  hand_calculation: >-
+    Remaining = EUR - 0.5 = 0.5 .. 9.5 (n = 10). Type 7 position h = (n - 1) p:
+    p = 0.1, h = 0.9, 0.5 + 0.9 = 1.4; p = 0.5, h = 4.5, 4.5 + 0.5 = 5.0; p = 0.9, h = 8.1, 8.1 + 0.5 = 8.6 bbl.
+
+# ===========================================================================
+# Inflow performance, production_engineering.ipr_models
+# ===========================================================================
+- id: ipr-vogel-qmax-from-test
+  function: digitalmodel.production_engineering.ipr_models:VogelIpr.from_test_point
+  call: digitalmodel.production_engineering.ipr_models:VogelIpr.from_test_point
+  kwargs:
+    reservoir: {new: digitalmodel.production_engineering.ipr_models:ReservoirConditions, args: [2000.0, 2000.0, 1.0]}
+    test_rate_bopd: 65.0
+    test_pressure_psi: 1500.0
+  outputs: {qmax: qmax_bopd}
+  expected: {qmax: 162.5}
+  tolerance: {rel: 1.0e-12}
+  units: {reservoir: "Pr psi, Pb psi, J STB/d/psi", test_rate_bopd: STB/d, test_pressure_psi: psi, qmax: STB/d}
+  source:
+    type: textbook
+    ref: Vogel, JPT 20(1) (1968) 83-92, doi:10.2118/1476-PA, Eq. 1; stabilized-test problem (65 STB/d at 1500 psi, Pr 2000 psi)
+  hand_calculation: Pwf/Pr = 0.75; 1 - 0.2 x 0.75 - 0.8 x 0.5625 = 0.40; qmax = 65 / 0.40 = 162.5 STB/d.
+
+- id: ipr-vogel-rate-at-500-psi
+  function: digitalmodel.production_engineering.ipr_models:VogelIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:VogelIpr.flow_rate
+  instance: &vogel
+    new: digitalmodel.production_engineering.ipr_models:VogelIpr.from_test_point
+    kwargs:
+      reservoir: {new: digitalmodel.production_engineering.ipr_models:ReservoirConditions, args: [2000.0, 2000.0, 1.0]}
+      test_rate_bopd: 65.0
+      test_pressure_psi: 1500.0
+  kwargs: {pwf_psi: 500.0}
+  expected: {q: 146.25}
+  tolerance: {rel: 1.0e-12}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Vogel (1968), Eq. 1; same stabilized-test problem, rate with artificial lift at 500 psi
+  hand_calculation: Pwf/Pr = 0.25; 1 - 0.05 - 0.05 = 0.90; q = 162.5 x 0.90 = 146.25 STB/d.
+
+- id: ipr-vogel-aof
+  function: digitalmodel.production_engineering.ipr_models:VogelIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:VogelIpr.flow_rate
+  instance: *vogel
+  kwargs: {pwf_psi: 0.0}
+  expected: {q: 162.5}
+  tolerance: {rel: 1.0e-12}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Vogel (1968), Eq. 1 at Pwf = 0 (absolute open flow)
+  hand_calculation: q(0) = qmax = 162.5 STB/d.
+
+- id: ipr-vogel-pwf-inverse
+  function: digitalmodel.production_engineering.ipr_models:VogelIpr.flowing_pressure
+  call: digitalmodel.production_engineering.ipr_models:VogelIpr.flowing_pressure
+  instance: *vogel
+  kwargs: {q_bopd: 146.25}
+  expected: {pwf: 500.0}
+  tolerance: {rel: 1.0e-9}
+  units: {q_bopd: STB/d, pwf: psi}
+  source:
+    type: textbook
+    ref: Vogel (1968), Eq. 1 solved for Pwf
+  hand_calculation: 0.8 x^2 + 0.2 x - 0.1 = 0 gives x = (-0.2 + sqrt(0.04 + 0.32))/1.6 = 0.25; Pwf = 500 psi.
+
+- id: ipr-vogel-qmax-from-pi
+  function: digitalmodel.production_engineering.ipr_models:VogelIpr.from_productivity_index
+  call: digitalmodel.production_engineering.ipr_models:VogelIpr.from_productivity_index
+  kwargs:
+    reservoir: {new: digitalmodel.production_engineering.ipr_models:ReservoirConditions, args: [2000.0, 2000.0, 1.0]}
+    pi_bopd_psi: 1.0
+  outputs: {qmax: qmax_bopd}
+  expected: {qmax: 1111.111111111111}
+  tolerance: {rel: 1.0e-12}
+  units: {reservoir: "Pr psi, Pb psi, J STB/d/psi", pi_bopd_psi: STB/d/psi, qmax: STB/d}
+  source:
+    type: textbook
+    ref: Vogel (1968), Eq. 1; dq/dPwf at Pwf = Pr is 1.8 qmax/Pr, so qmax = J Pr / 1.8
+  hand_calculation: qmax = 1.0 x 2000 / 1.8 = 1,111.11 STB/d.
+
+- id: ipr-vogel-nan-pwf-refused
+  function: digitalmodel.production_engineering.ipr_models:VogelIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:VogelIpr.flow_rate
+  instance: *vogel
+  kwargs: {pwf_psi: {nan: true}}
+  expected: {error: ValueError}
+  units: {pwf_psi: psi, error: "-"}
+  source:
+    type: hand_calculation
+    ref: Vogel (1968), Eq. 1 is defined for 0 <= Pwf <= Pr; benchmark criterion, invalid input is refused (see header)
+  hand_calculation: >-
+    A NaN Pwf has no rate. Returning 0 STB/d reads as "no inflow"; the call shall
+    raise ValueError (from_test_point on the same class does).
+
+- id: ipr-linear-rate
+  function: digitalmodel.production_engineering.ipr_models:LinearIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:LinearIpr.flow_rate
+  instance: &linear
+    new: digitalmodel.production_engineering.ipr_models:LinearIpr
+    args: [{new: digitalmodel.production_engineering.ipr_models:ReservoirConditions, args: [4000.0, 3000.0, 1.5]}, 1.5]
+  kwargs: {pwf_psi: 3000.0}
+  expected: {q: 1500.0}
+  tolerance: {rel: 1.0e-12}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Economides et al., Petroleum Production Systems (2013), Ch. 2, q = J (Pr - Pwf)
+  hand_calculation: q = 1.5 x (4000 - 3000) = 1,500 STB/d.
+
+- id: ipr-linear-pwf-inverse
+  function: digitalmodel.production_engineering.ipr_models:LinearIpr.flowing_pressure
+  call: digitalmodel.production_engineering.ipr_models:LinearIpr.flowing_pressure
+  instance: *linear
+  kwargs: {q_bopd: 3750.0}
+  expected: {pwf: 1500.0}
+  tolerance: {rel: 1.0e-12}
+  units: {q_bopd: STB/d, pwf: psi}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, Pwf = Pr - q/J
+  hand_calculation: Pwf = 4000 - 3750/1.5 = 1,500 psi.
+
+- id: ipr-linear-nan-pwf-refused
+  function: digitalmodel.production_engineering.ipr_models:LinearIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:LinearIpr.flow_rate
+  instance: *linear
+  kwargs: {pwf_psi: {nan: true}}
+  expected: {error: ValueError}
+  units: {pwf_psi: psi, error: "-"}
+  source:
+    type: hand_calculation
+    ref: benchmark criterion, invalid input is refused (see header)
+  hand_calculation: A NaN Pwf shall raise ValueError, not return 0 STB/d.
+
+- id: ipr-fetkovich-rate
+  function: digitalmodel.production_engineering.ipr_models:FetkovichIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:FetkovichIpr.flow_rate
+  instance: &fetkovich
+    new: digitalmodel.production_engineering.ipr_models:FetkovichIpr
+    args: [{new: digitalmodel.production_engineering.ipr_models:ReservoirConditions, args: [4000.0, 3000.0, 1.5]}, 1.0e-4, 0.8]
+  kwargs: {pwf_psi: 2000.0}
+  expected: {q: 46.06223395648533}
+  tolerance: {rel: 1.0e-9}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Fetkovich, The Isochronal Testing of Oil Wells, SPE 4529 (1973), q = C (Pr^2 - Pwf^2)^n
+  hand_calculation: q = 1e-4 x (16e6 - 4e6)^0.8 = 1e-4 x 460,622.34 = 46.062 STB/d (C in STB/d/psi^1.6).
+
+- id: ipr-fetkovich-pwf-inverse
+  function: digitalmodel.production_engineering.ipr_models:FetkovichIpr.flowing_pressure
+  call: digitalmodel.production_engineering.ipr_models:FetkovichIpr.flowing_pressure
+  instance: *fetkovich
+  kwargs: {q_bopd: 46.06223395648533}
+  expected: {pwf: 2000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {q_bopd: STB/d, pwf: psi}
+  source:
+    type: textbook
+    ref: Fetkovich (1973), inverted
+  hand_calculation: Pwf = sqrt(Pr^2 - (q/C)^(1/n)) = sqrt(16e6 - 12e6) = 2,000 psi.
+
+- id: ipr-fetkovich-nan-pwf-refused
+  function: digitalmodel.production_engineering.ipr_models:FetkovichIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:FetkovichIpr.flow_rate
+  instance: *fetkovich
+  kwargs: {pwf_psi: {nan: true}}
+  expected: {error: ValueError}
+  units: {pwf_psi: psi, error: "-"}
+  source:
+    type: hand_calculation
+    ref: benchmark criterion, invalid input is refused (see header)
+  hand_calculation: A NaN Pwf shall raise ValueError, not return 0 STB/d.
+
+- id: ipr-composite-rate-at-bubble-point
+  function: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  instance: &composite
+    new: digitalmodel.production_engineering.ipr_models:CompositeIpr
+    args: [{new: digitalmodel.production_engineering.ipr_models:ReservoirConditions, args: [4000.0, 3000.0, 1.5]}]
+  kwargs: {pwf_psi: 3000.0}
+  expected: {q: 1500.0}
+  tolerance: {rel: 1.0e-12}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Ahmed, Reservoir Engineering Handbook, 5th ed. (2019), Ch. 7, Oil Well Performance, undersaturated (composite) IPR, qb = J (Pr - Pb)
+  hand_calculation: qb = 1.5 x (4000 - 3000) = 1,500 STB/d.
+
+- id: ipr-composite-rate-below-bubble-point
+  function: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  instance: *composite
+  kwargs: {pwf_psi: 1500.0}
+  expected: {q: 3250.0}
+  tolerance: {rel: 1.0e-12}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Ahmed, Ch. 7, q = qb + (J Pb / 1.8)(1 - 0.2 Pwf/Pb - 0.8 (Pwf/Pb)^2)
+  hand_calculation: J Pb/1.8 = 2,500; Pwf/Pb = 0.5, 1 - 0.1 - 0.2 = 0.7; q = 1,500 + 1,750 = 3,250 STB/d.
+
+- id: ipr-composite-aof
+  function: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  instance: *composite
+  kwargs: {pwf_psi: 0.0}
+  expected: {q: 4000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {pwf_psi: psi, q: STB/d}
+  source:
+    type: textbook
+    ref: Ahmed, Ch. 7, qmax = qb + J Pb / 1.8
+  hand_calculation: qmax = 1,500 + 1.5 x 3000 / 1.8 = 4,000 STB/d.
+
+- id: ipr-composite-pwf-inverse
+  function: digitalmodel.production_engineering.ipr_models:CompositeIpr.flowing_pressure
+  call: digitalmodel.production_engineering.ipr_models:CompositeIpr.flowing_pressure
+  instance: *composite
+  kwargs: {q_bopd: 3250.0}
+  expected: {pwf: 1500.0}
+  tolerance: {abs: 0.1}
+  units: {q_bopd: STB/d, pwf: psi}
+  source:
+    type: textbook
+    ref: Ahmed, Ch. 7, composite IPR inverted; the module's brentq xtol is 0.1 psi
+  hand_calculation: Inverse of ipr-composite-rate-below-bubble-point, Pwf = 1,500 psi.
+
+- id: ipr-composite-nan-pwf-refused
+  function: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  call: digitalmodel.production_engineering.ipr_models:CompositeIpr.flow_rate
+  instance: *composite
+  kwargs: {pwf_psi: {nan: true}}
+  expected: {error: ValueError}
+  units: {pwf_psi: psi, error: "-"}
+  source:
+    type: hand_calculation
+    ref: benchmark criterion, invalid input is refused (see header)
+  hand_calculation: A NaN Pwf shall raise ValueError, not return 0 STB/d.
+
+# ===========================================================================
+# Productivity index and skin, production_engineering.pi_diagnostics
+# Rock and fluid: k 50 md, h 30 ft, mu 1.2 cp, Bo 1.25 rb/STB, re 1490 ft, rw 0.328 ft
+# ===========================================================================
+- id: pi-from-test-with-band
+  function: digitalmodel.production_engineering.pi_diagnostics:pi_from_test
+  call: digitalmodel.production_engineering.pi_diagnostics:pi_from_test
+  kwargs: {q: 300.0, pr: 2000.0, pwf: 1700.0, pwf_source: calculated, pwf_error_psi: 100.0}
+  outputs: {J: pi_stb_d_psi, J_low: pi_low_stb_d_psi, J_high: pi_high_stb_d_psi}
+  expected: {J: 1.0, J_low: 0.75, J_high: 1.5}
+  tolerance: {rel: 1.0e-12}
+  units: {q: STB/d, pr: psi, pwf: psi, pwf_source: "-", pwf_error_psi: psi, J: STB/d/psi, J_low: STB/d/psi, J_high: STB/d/psi}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, J = q/(Pr - Pwf)
+  hand_calculation: J = 300/300 = 1.0; low 300/400 = 0.75; high 300/200 = 1.5 STB/d/psi.
+
+- id: pi-darcy-radial-zero-skin
+  function: digitalmodel.production_engineering.pi_diagnostics:darcy_radial_pi
+  call: digitalmodel.production_engineering.pi_diagnostics:darcy_radial_pi
+  kwargs:
+    rock_fluid: &rock {new: digitalmodel.production_engineering.pi_diagnostics:ReservoirRockFluid, args: [50.0, 30.0, 1.2, 1.25, 1490.0, 0.328]}
+    skin: 0.0
+  expected: {J: 0.9232043899763346}
+  tolerance: {rel: 1.0e-9}
+  units: {rock_fluid: "k md, h ft, mu cp, Bo rb/STB, re ft, rw ft", skin: "-", J: STB/d/psi}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, pseudo-steady state, J = k h / (141.2 B mu (ln(re/rw) - 3/4 + s))
+  hand_calculation: >-
+    ln(1490/0.328) - 0.75 = 8.4212731 - 0.75 = 7.6712731; J = 1500 / (141.2 x 1.5 x
+    7.6712731) = 1500 / 1624.7756 = 0.92320 STB/d/psi.
+
+- id: pi-darcy-radial-skin-5
+  function: digitalmodel.production_engineering.pi_diagnostics:darcy_radial_pi
+  call: digitalmodel.production_engineering.pi_diagnostics:darcy_radial_pi
+  kwargs: {rock_fluid: *rock, skin: 5.0}
+  expected: {J: 0.5589140835051666}
+  tolerance: {rel: 1.0e-9}
+  units: {rock_fluid: "k md, h ft, mu cp, Bo rb/STB, re ft, rw ft", skin: "-", J: STB/d/psi}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, pseudo-steady state with skin
+  hand_calculation: J = 1500 / (141.2 x 1.5 x 12.6712731) = 1500 / 2683.7756 = 0.55891 STB/d/psi.
+
+- id: pi-skin-pressure-drop
+  function: digitalmodel.production_engineering.pi_diagnostics:skin_pressure_drop_psi
+  call: digitalmodel.production_engineering.pi_diagnostics:skin_pressure_drop_psi
+  kwargs: {q: 300.0, rock_fluid: *rock, skin: 5.0}
+  expected: {dp_skin: 211.8}
+  tolerance: {rel: 1.0e-12}
+  units: {q: STB/d, rock_fluid: "k md, h ft, mu cp, Bo rb/STB, re ft, rw ft", skin: "-", dp_skin: psi}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, dp_s = 141.2 q B mu s / (k h)
+  hand_calculation: dp_s = 141.2 x 300 x 1.5 x 5 / 1500 = 211.8 psi.
+
+- id: pi-flow-efficiency
+  function: digitalmodel.production_engineering.pi_diagnostics:flow_efficiency
+  call: digitalmodel.production_engineering.pi_diagnostics:flow_efficiency
+  kwargs: {pr: 2500.0, pwf: 1500.0, dp_skin_psi: 211.8}
+  expected: {FE: 0.7882}
+  tolerance: {rel: 1.0e-12}
+  units: {pr: psi, pwf: psi, dp_skin_psi: psi, FE: "-"}
+  source:
+    type: textbook
+    ref: Ahmed, Reservoir Engineering Handbook, 5th ed. (2019), Ch. 7, Oil Well Performance, FE = (Pr - Pwf - dp_s)/(Pr - Pwf)
+  hand_calculation: FE = (1000 - 211.8)/1000 = 0.7882.
+
+- id: pi-ratio-skin-5-to-minus-2
+  function: digitalmodel.production_engineering.pi_diagnostics:pi_ratio
+  call: digitalmodel.production_engineering.pi_diagnostics:pi_ratio
+  kwargs: {re_ft: 1490.0, rw_ft: 0.328, skin_before: 5.0, skin_after: -2.0}
+  expected: {ratio: 2.2342907693159026}
+  tolerance: {rel: 1.0e-9}
+  units: {re_ft: ft, rw_ft: ft, skin_before: "-", skin_after: "-", ratio: "-"}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, J2/J1 = (ln(re/rw) - 3/4 + s1)/(ln(re/rw) - 3/4 + s2)
+  hand_calculation: (7.6712731 + 5)/(7.6712731 - 2) = 12.6712731/5.6712731 = 2.23429.
+
+- id: pi-skin-from-pi-round-trip
+  function: digitalmodel.production_engineering.pi_diagnostics:skin_from_pi
+  call: digitalmodel.production_engineering.pi_diagnostics:skin_from_pi
+  kwargs: {pi_test: 0.5589140835051666, pi_ideal: 0.9232043899763346, re_ft: 1490.0, rw_ft: 0.328}
+  expected: {skin: 5.0}
+  tolerance: {rel: 1.0e-9}
+  units: {pi_test: STB/d/psi, pi_ideal: STB/d/psi, re_ft: ft, rw_ft: ft, skin: "-"}
+  source:
+    type: textbook
+    ref: Economides et al. (2013), Ch. 2, s = (ln(re/rw) - 3/4)(J_ideal/J - 1)
+  hand_calculation: 7.6712731 x (0.9232044/0.5589141 - 1) = 7.6712731 x 0.6517842 = 5.000.
+
+# ===========================================================================
+# Volumetric OOIP, reservoir.volumetrics
+# ===========================================================================
+- id: volumetric-ooip
+  function: digitalmodel.reservoir.volumetrics:ooip_stb
+  call: digitalmodel.reservoir.volumetrics:ooip_stb
+  kwargs:
+    inputs: {new: digitalmodel.reservoir.volumetrics:VolumetricInputs, args: [600.0, 28.0, 0.205, 0.8, 1.56]}
+  expected: {N: 13701821.538461538}
+  tolerance: {rel: 1.0e-9}
+  units: {inputs: "A acre, h ft, phi -, So -, Boi rb/STB", N: STB}
+  source:
+    type: hand_calculation
+    ref: >-
+      Volumetric definition N = 7758 A h phi (1 - Swi) / Boi, with 7758 bbl per acre-ft
+      (43,560 ft3 / 5.6146 ft3/bbl = 7758.3, rounded to 7758 as in field practice); inputs set
+      for this benchmark (600 acres, 28 ft, 0.205, Swi 0.20, Boi 1.56)
+  hand_calculation: >-
+    7758 x 600 x 28 = 130,334,400 bbl; x 0.205 = 26,718,552 bbl pore volume;
+    x 0.80 / 1.56 = 13,701,821.5 STB.
+
+- id: volumetric-recoverable
+  function: digitalmodel.reservoir.volumetrics:recoverable_stb
+  call: digitalmodel.reservoir.volumetrics:recoverable_stb
+  kwargs: {ooip: 13701821.538461538, recovery_factor: 0.3}
+  expected: {Nr: 4110546.4615384615}
+  tolerance: {rel: 1.0e-12}
+  units: {ooip: STB, recovery_factor: "-", Nr: STB}
+  source:
+    type: hand_calculation
+    ref: definition, recoverable oil = N x RF
+  hand_calculation: 13,701,821.5 x 0.30 = 4,110,546.5 STB.
+
+- id: volumetric-incremental-recovery
+  function: digitalmodel.reservoir.volumetrics:incremental_recovery_stb
+  call: digitalmodel.reservoir.volumetrics:incremental_recovery_stb
+  kwargs: {ooip: 13701821.538461538, rf_from: 0.2, rf_to: 0.35}
+  expected: {dN: 2055273.2307692308}
+  tolerance: {rel: 1.0e-9}
+  units: {ooip: STB, rf_from: "-", rf_to: "-", dN: STB}
+  source:
+    type: hand_calculation
+    ref: definition, recoverable oil = N x RF
+  hand_calculation: 13,701,821.5 x (0.35 - 0.20) = 2,055,273.2 STB.
+
+- id: volumetric-ooip-nan-porosity-refused
+  function: digitalmodel.reservoir.volumetrics:ooip_stb
+  call: digitalmodel.reservoir.volumetrics:ooip_stb
+  kwargs:
+    inputs: {new: digitalmodel.reservoir.volumetrics:VolumetricInputs, args: [600.0, 28.0, {nan: true}, 0.8, 1.56]}
+  expected: {error: ValueError}
+  units: {inputs: "A acre, h ft, phi -, So -, Boi rb/STB", error: "-"}
+  source:
+    type: hand_calculation
+    ref: function validation, porosity finite in [0, 1]
+  hand_calculation: A NaN porosity is refused with ValueError.
+
+# ===========================================================================
+# Tank material balance, marine_ops.reservoir.modeling.MaterialBalance
+# ===========================================================================
+- id: mb-undersaturated-oil-ooip
+  function: digitalmodel.marine_ops.reservoir.modeling:MaterialBalance.tank_material_balance
+  adapter: material_balance_undersaturated
+  inputs: {Np: 100000.0, days: 100.0, Bo: 1.52, Boi: 1.51, pi: 5000.0, p: 4600.0,
+           cw: 3.7e-6, cf: 3.7e-6, Swi: 0.23, porosity: 0.21}
+  expected: {N: 11201281.984043334}
+  tolerance: {rel: 1.0e-6}
+  units: {Np: STB, days: d, Bo: rb/STB, Boi: rb/STB, pi: psi, p: psi, cw: 1/psi, cf: 1/psi,
+          Swi: "-", porosity: "-", N: STB}
+  source:
+    type: textbook
+    ref: >-
+      Havlena and Odeh, JPT 15(8) (1963) 896-900, doi:10.2118/559-PA, F = N (Eo + Efw),
+      undersaturated oil above the bubble point; inputs set for this benchmark (Pi 5000,
+      Boi 1.510, P 4600, Bo 1.520, Np 1e5, Swi 0.23, cw 3.7e-6, cf 3.7e-6 1/psi); the
+      expected value is the independent closed-form calculation below
+  hand_calculation: >-
+    F = Np Bo = 152,000 rb; Eo = Bo - Boi = 0.010 rb/STB; Efw = Boi (cw Swi + cf)/(1 - Swi) dp
+    = 1.51 x (8.51e-7 + 3.7e-6)/0.77 x 400 = 0.0035699 rb/STB; N = 152,000 / 0.0135699
+    = 11,201,282 STB.
+
+- id: mb-undersaturated-oil-ooip-unit-boi-control
+  function: digitalmodel.marine_ops.reservoir.modeling:MaterialBalance.tank_material_balance
+  adapter: material_balance_undersaturated
+  inputs: {Np: 20000.0, days: 100.0, Bo: 1.004, Boi: 1.0, pi: 5000.0, p: 4600.0,
+           cw: 0.0, cf: 3.7e-6, Swi: 0.0, porosity: 0.21}
+  expected: {N: 3664233.576642333}
+  tolerance: {rel: 1.0e-6}
+  units: {Np: STB, days: d, Bo: rb/STB, Boi: rb/STB, pi: psi, p: psi, cw: 1/psi, cf: 1/psi,
+          Swi: "-", porosity: "-", N: STB}
+  source:
+    type: textbook
+    ref: Havlena and Odeh (1963), F = N (Eo + Efw), with Boi = 1, Swi = 0 and cw = 0
+  hand_calculation: >-
+    Control case for mb-undersaturated-oil-ooip: with Boi = 1.0, Swi = 0 and cw = 0 the
+    textbook terms reduce to the module's. F = 20,000 x 1.004 = 20,080 rb; Eo = 0.004;
+    Efw = 1.0 x 3.7e-6 x 400 = 0.00148; N = 20,080 / 0.00548 = 3,664,233.6 STB.
+
+# ===========================================================================
+# Pressure buildup, marine_ops.reservoir.modeling.WellTestAnalysis (Horner)
+# Well: k 50 md, h 30 ft, mu 1.2 cp, Bo 1.25 rb/STB, phi 0.20, rw 0.328 ft, tp 24 h,
+# Sw 0.30 (So 0.70, the module's reservoir default), saturation-weighted
+# ct = So co + Sw cw + cf = 0.7 x 1e-5 + 0.3 x 3e-6 + 3e-6 = 1.09e-5 1/psi,
+# p* 3000 psi, s = 2
+# ===========================================================================
+- id: buildup-horner-permeability-q100-tp24
+  function: digitalmodel.marine_ops.reservoir.modeling:WellTestAnalysis.analyze_buildup_test
+  adapter: horner_buildup
+  inputs: &horner {q: 100.0, tp: 24.0, k: 50.0, h: 30.0, mu: 1.2, Bo: 1.25, phi: 0.2, rw: 0.328,
+                   cw: 3.0e-6, cf: 3.0e-6, co: 1.0e-5, Sw: 0.3, s: 2.0, p_star: 3000.0}
+  expected: {permeability: 50.0}
+  tolerance: {rel: 1.0e-9}
+  units: &horner_units {q: STB/d, tp: h, k: md, h: ft, mu: cp, Bo: rb/STB, phi: "-", rw: ft, cw: 1/psi,
+                        cf: 1/psi, co: 1/psi, Sw: "-", s: "-", p_star: psi, permeability: md, skin_factor: "-"}
+  source:
+    type: textbook
+    ref: Horner, Pressure Build-up in Wells, Proc. 3rd World Pet. Congress (1951); Earlougher, Advances in Well Test Analysis, SPE Monograph 5 (1977), Ch. 5, k = 162.6 q B mu / (m h)
+  hand_calculation: >-
+    m = 162.6 x 100 x 1.25 x 1.2 / (50 x 30) = 16.26 psi/cycle; the ideal buildup
+    p = 3000 - 16.26 log10((24 + dt)/dt) returns k = 162.6 x 100 x 1.5 / (16.26 x 30) = 50 md.
+
+- id: buildup-horner-skin
+  function: digitalmodel.marine_ops.reservoir.modeling:WellTestAnalysis.analyze_buildup_test
+  adapter: horner_buildup
+  inputs: *horner
+  expected: {skin_factor: 2.0}
+  tolerance: {rel: 1.0e-6}
+  units: *horner_units
+  source:
+    type: textbook
+    ref: >-
+      Earlougher (1977), Ch. 5, buildup skin with the finite producing-time term,
+      s = 1.1513 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.2275 + log10((tp + 1)/tp)]
+      (field units; module constants 1.151 and 3.23 used); ct = So co + Sw cw + cf
+  hand_calculation: >-
+    m = 16.26 psi/cycle; p1hr = 3000 - 16.26 log10(25) = 2977.269495 psi;
+    ct = 0.7 x 1e-5 + 0.3 x 3e-6 + 3e-6 = 1.09e-5 1/psi;
+    log10(50 / (0.2 x 1.2 x 1.09e-5 x 0.328^2)) = log10(1.776579e8) = 8.249585;
+    log10(25/24) = 0.017729; pwf = p1hr - 16.26 (2/1.151 + 8.249585 - 3.23 - 0.017729)
+    = 2867.6856 psi (2867.685628 psi with unrounded terms); the skin equation returns s = 2.000.
+
+- id: buildup-horner-permeability-q200
+  function: digitalmodel.marine_ops.reservoir.modeling:WellTestAnalysis.analyze_buildup_test
+  adapter: horner_buildup
+  inputs: {q: 200.0, tp: 24.0, k: 50.0, h: 30.0, mu: 1.2, Bo: 1.25, phi: 0.2, rw: 0.328,
+           cw: 3.0e-6, cf: 3.0e-6, co: 1.0e-5, Sw: 0.3, s: 2.0, p_star: 3000.0}
+  expected: {permeability: 50.0}
+  tolerance: {rel: 1.0e-9}
+  units: *horner_units
+  source:
+    type: textbook
+    ref: Earlougher (1977), Ch. 5, k = 162.6 q B mu / (m h)
+  hand_calculation: >-
+    The same well tested at 200 STB/d: m = 32.52 psi/cycle and k = 162.6 x 200 x 1.5 /
+    (32.52 x 30) = 50 md. The rate before shut-in is an input to the equation.
+
+# ===========================================================================
+# Internal rate of return, field_development.economics (fallback IRR, cash_flow_value counterpart)
+# ===========================================================================
+- id: irr-single-period
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  kwargs: {cash_flows: [-100.0, 110.0]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Principles of Corporate Finance, Ch. 5, IRR is the rate at which NPV = 0
+  hand_calculation: >-
+    -100 + 110/(1 + r) = 0 gives r = 0.10, the only rate (one sign change). The whole
+    list is scored, so an extra rate fails: 0.20 would give NPV -100 + 110/1.2 = -8.333 USD.
+
+- id: irr-two-period-quadratic
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  kwargs: {cash_flows: [-4000.0, 2000.0, 4000.0]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.28077640640441515]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5, IRR example with flows -4000, +2000, +4000 (IRR 28 %)
+  hand_calculation: >-
+    With x = 1/(1+r): 4000 x^2 + 2000 x - 4000 = 0, x = (-2000 + sqrt(68e6))/8000
+    = 0.7807764; r = 1/x - 1 = 0.2807764. The negative root x = -1.2807764 gives no
+    rate above -1, so the list has one element.
+
+- id: irr-three-period-level-growth
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  mcp_tool: cash_flow_value (website port of worldenergydata; this function is the in-repo counterpart)
+  kwargs: {cash_flows: [-100.0, 44.0, 48.4, 53.24]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.2067112831436003]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: hand_calculation
+    ref: Brealey, Myers and Allen, Ch. 5, NPV = 0 definition; flows from docs/domains/sensitivity/inputs.yaml cash_flow_value annual case
+  hand_calculation: >-
+    Bisection of -100 + 44/(1+r) + 48.4/(1+r)^2 + 53.24/(1+r)^3 = 0 on [0, 1] to 1e-15
+    gives r = 0.20671128. Check at 10 %: NPV = -100 + 3 x 40 = 20 > 0. One sign
+    change, so this is the only rate (Descartes' rule of signs).
+
+- id: irr-two-roots-abandonment
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  kwargs: {cash_flows: [-100.0, 230.0, -132.0]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1, 0.2]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5, multiple rates of return (two sign changes); textbook series -100, +230, -132
+  hand_calculation: >-
+    -132 x^2 + 230 x - 100 = 0 gives x = (230 +/- 10)/264 = 0.909091, 0.833333; r = 0.10 and
+    0.20, ascending. A quadratic has no third root, so the list has exactly two elements.
+
+- id: irr-lorie-savage-pump
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  kwargs: {cash_flows: [-1600.0, 10000.0, -10000.0]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.25, 4.0]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: textbook
+    ref: Lorie and Savage, Three Problems in Rationing Capital, J. Business 28(4) (1955) 229-239, oil-pump problem
+  hand_calculation: >-
+    -10000 x^2 + 10000 x - 1600 = 0 gives x = 0.8 and 0.2; r = 0.25 and 4.00, ascending, and
+    no third. An extra 5.00 would give NPV -1600 + 10000/6 - 10000/36 = -211.111 USD.
+
+- id: irr-lorie-savage-not-unique-refused
+  function: digitalmodel.field_development.economics:select_internal_rate
+  call: digitalmodel.field_development.economics:select_internal_rate
+  kwargs: {rates: [0.25, 4.0]}
+  expected: {error: ValueError}
+  units: {rates: 1/period, error: "-"}
+  source:
+    type: textbook
+    ref: Lorie and Savage (1955); two nonnegative rates give no unique IRR; function docstring, no unique rate raises ValueError
+  hand_calculation: Both 25 % and 400 % are nonnegative, so no single IRR exists; the call raises ValueError.
+
+- id: irr-numpy-int64-flows
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  kwargs: {cash_flows: [{int64: -100}, {int64: 110}]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5
+  hand_calculation: Same as irr-single-period with numpy.int64 flows; the list is [0.10].
+
+- id: irr-trailing-zero-flow
+  function: digitalmodel.field_development.economics:internal_rates_of_return
+  call: digitalmodel.field_development.economics:internal_rates_of_return
+  kwargs: {cash_flows: [-100.0, 110.0, 0.0]}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1]}
+  tolerance: {rel: 1.0e-9}
+  units: {cash_flows: USD, irrs: 1/period}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5; a zero flow adds nothing to NPV
+  hand_calculation: -100 + 110/(1+r) + 0 = 0 gives r = 0.10 (x = 0 root excluded); the list is [0.10].
+
+# ===========================================================================
+# Payback and tariff, economics.lng_export_economics
+# ===========================================================================
+- id: payback-simple
+  function: digitalmodel.economics.lng_export_economics:simple_payback_years
+  call: digitalmodel.economics.lng_export_economics:simple_payback_years
+  kwargs: {capex_usd: 1000.0, annual_cash_usd: 250.0}
+  expected: {years: 4.0}
+  tolerance: {rel: 1.0e-12}
+  units: {capex_usd: USD, annual_cash_usd: USD/yr, years: yr}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5, payback period
+  hand_calculation: 1000 / 250 = 4.0 yr.
+
+- id: payback-discounted-10pct
+  function: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  call: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  kwargs: {capex_usd: 1000.0, annual_cash_usd: 250.0, rate: 0.1}
+  expected: {years: 5.370634}
+  tolerance: {rel: 1.0e-6}
+  units: {capex_usd: USD, annual_cash_usd: USD/yr, rate: 1/yr, years: yr}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5, discounted payback; interpolation within the recovery year
+  hand_calculation: >-
+    End-of-year flows 250/1.1^y: cumulative PV after 5 yr = 947.697; year 6 adds 141.118;
+    payback = 5 + (1000 - 947.697)/141.118 = 5.3706 yr.
+
+- id: payback-discounted-zero-rate
+  function: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  call: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  kwargs: {capex_usd: 1000.0, annual_cash_usd: 250.0, rate: 0.0}
+  expected: {years: 4.0}
+  tolerance: {rel: 1.0e-12}
+  units: {capex_usd: USD, annual_cash_usd: USD/yr, rate: 1/yr, years: yr}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 5; at zero rate discounted payback equals simple payback
+  hand_calculation: 1000 / 250 = 4.0 yr.
+
+- id: payback-discounted-never
+  function: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  call: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  kwargs: {capex_usd: 1000.0, annual_cash_usd: 100.0, rate: 0.1}
+  expected: {years: .inf}
+  units: {capex_usd: USD, annual_cash_usd: USD/yr, rate: 1/yr, years: yr}
+  source:
+    type: textbook
+    ref: perpetuity PV = A / r
+  hand_calculation: PV of 100/yr forever at 10 % = 1000, reached only in the limit; the 60-yr PV is 997.3 < 1000, so no payback.
+
+- id: payback-discounted-nan-rate-refused
+  function: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  call: digitalmodel.economics.lng_export_economics:discounted_payback_years
+  kwargs: {capex_usd: 1000.0, annual_cash_usd: 250.0, rate: {nan: true}}
+  expected: {error: ValueError}
+  units: {capex_usd: USD, annual_cash_usd: USD/yr, rate: 1/yr, error: "-"}
+  source:
+    type: hand_calculation
+    ref: function validation, rate finite and >= 0
+  hand_calculation: A NaN rate is refused with ValueError.
+
+- id: tariff-breakeven-fee-8pct
+  function: digitalmodel.economics.lng_export_economics:breakeven_fee_usd_per_mmbtu
+  call: digitalmodel.economics.lng_export_economics:breakeven_fee_usd_per_mmbtu
+  kwargs: {capex_usd: 1.0e+9, contracted_mmbtu_per_year: 1.0e+8, fixed_opex_usd_per_year: 5.0e+7, rate: 0.08, years: 20}
+  expected: {fee: 1.5185220882315058}
+  tolerance: {rel: 1.0e-9}
+  units: {capex_usd: USD, contracted_mmbtu_per_year: MMBtu/yr, fixed_opex_usd_per_year: USD/yr, rate: 1/yr, years: yr, fee: USD/MMBtu}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 2, annuity factor (1 - (1+r)^-n)/r (capital recovery)
+  hand_calculation: >-
+    Annuity factor at 8 %, 20 yr = 9.8181474; capital charge 1e9 / 9.8181474 = 101,852,209 USD/yr;
+    fee = (101,852,209 + 50,000,000) / 1e8 = 1.51852 USD/MMBtu.
+
+- id: tariff-breakeven-fee-zero-rate
+  function: digitalmodel.economics.lng_export_economics:breakeven_fee_usd_per_mmbtu
+  call: digitalmodel.economics.lng_export_economics:breakeven_fee_usd_per_mmbtu
+  kwargs: {capex_usd: 1.0e+9, contracted_mmbtu_per_year: 1.0e+8, fixed_opex_usd_per_year: 5.0e+7, rate: 0.0, years: 20}
+  expected: {fee: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {capex_usd: USD, contracted_mmbtu_per_year: MMBtu/yr, fixed_opex_usd_per_year: USD/yr, rate: 1/yr, years: yr, fee: USD/MMBtu}
+  source:
+    type: textbook
+    ref: annuity factor tends to n as r -> 0
+  hand_calculation: fee = (1e9/20 + 5e7)/1e8 = 1.0 USD/MMBtu.
+
+# ===========================================================================
+# Marginal well cash flow and discounting, production_engineering.marginal_well_economics
+# End-of-month flows, monthly rate i = (1 + r)^(1/12) - 1, 365.25/12 days a month
+# ===========================================================================
+- id: well-npv-keep-flat-well
+  function: digitalmodel.production_engineering.marginal_well_economics:evaluate_well
+  call: digitalmodel.production_engineering.marginal_well_economics:evaluate_well
+  kwargs:
+    inp: &flat_well
+      new: digitalmodel.production_engineering.marginal_well_economics:MarginalWellInput
+      kwargs:
+        well_id: W1
+        oil_rate_bopd: 10.0
+        costs: {new: digitalmodel.production_engineering.marginal_well_economics:WellCosts,
+                kwargs: {fixed_opex_usd_per_month: 2000.0, annual_carry_usd: 1200.0,
+                         shut_in_opex_usd_per_month: 500.0, plugging_cost_usd: 30000.0}}
+        oil_price_usd_per_bbl: 70.0
+        royalty_fraction: 0.125
+        discount_rate_per_yr: 0.1
+        max_horizon_months: 120
+  outputs: {npv_keep: npv_keep_usd, month1_net: monthly_net_operating_cash_usd}
+  expected: {npv_keep: 1263171.4930357484, month1_net: 16542.96875}
+  tolerance: {rel: 1.0e-9}
+  units: {inp: "rates bbl/d, costs USD and USD/month, price USD/bbl, rate 1/yr, horizon month",
+          npv_keep: USD, month1_net: USD/month}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 2, level annuity PV = C (1 - (1+i)^-n)/i; effective annual to monthly rate (1+r)^(1/12) - 1
+  hand_calculation: >-
+    Monthly net = 10 x 30.4375 x 70 x 0.875 - (2000 + 1200/12) = 18,642.97 - 2,100 = 16,542.97 USD.
+    i = 1.1^(1/12) - 1 = 0.0079741; annuity(120) = 77.056169; v^120 = 1.1^-10 = 0.3855433.
+    NPV = 16,542.97 x 77.056169 - 30,000 x 0.3855433 = 1,263,171.49 USD.
+
+- id: well-npv-shut-in-flat-well
+  function: digitalmodel.production_engineering.marginal_well_economics:evaluate_well
+  call: digitalmodel.production_engineering.marginal_well_economics:evaluate_well
+  kwargs: {inp: *flat_well}
+  outputs: {npv_shut_in: npv_shut_in_usd, npv_plug_now: npv_plug_now_usd}
+  expected: {npv_shut_in: -57799.999936246546, npv_plug_now: -30000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {inp: "rates bbl/d, costs USD and USD/month, price USD/bbl, rate 1/yr, horizon month",
+          npv_shut_in: USD, npv_plug_now: USD}
+  source:
+    type: textbook
+    ref: Brealey, Myers and Allen, Ch. 2, level annuity PV
+  hand_calculation: >-
+    Shut-in cost (500 + 100) x 77.056169 = 46,233.70; deferred P&A 30,000 x 0.3855433 = 11,566.30;
+    NPV = -57,800.00 USD. Plug now = -30,000 USD.
+
+- id: well-economic-limit-month-exponential
+  function: digitalmodel.production_engineering.marginal_well_economics:economic_limit_month
+  call: digitalmodel.production_engineering.marginal_well_economics:economic_limit_month
+  kwargs:
+    inp:
+      new: digitalmodel.production_engineering.marginal_well_economics:MarginalWellInput
+      kwargs:
+        well_id: W2
+        oil_rate_bopd: 20.0
+        costs: {new: digitalmodel.production_engineering.marginal_well_economics:WellCosts,
+                kwargs: {fixed_opex_usd_per_month: 1500.0}}
+        decline_rate_per_yr: 0.3
+        oil_price_usd_per_bbl: 60.0
+        royalty_fraction: 0.125
+  expected: {month: 123}
+  tolerance: {abs: 0.0}
+  units: {inp: "rates bbl/d, costs USD/month, price USD/bbl, decline 1/yr", month: month}
+  source:
+    type: textbook
+    ref: Arps (1945), exponential decline; economic limit where net revenue equals operating cost
+  hand_calculation: >-
+    q_lim = 1500 / (30.4375 x 60 x 0.875) = 0.938692 bbl/d; 20 exp(-0.3 m/12) < q_lim when
+    m > (12/0.3) ln(20/0.938692) = 122.36, so the first negative month is 123.
+
+- id: well-price-breakeven
+  function: digitalmodel.production_engineering.marginal_well_economics:price_breakeven
+  call: digitalmodel.production_engineering.marginal_well_economics:price_breakeven
+  kwargs:
+    inp:
+      new: digitalmodel.production_engineering.marginal_well_economics:MarginalWellInput
+      kwargs:
+        well_id: W3
+        oil_rate_bopd: 5.0
+        costs: {new: digitalmodel.production_engineering.marginal_well_economics:WellCosts,
+                kwargs: {fixed_opex_usd_per_month: 1500.0}}
+        price_differential_usd_per_bbl: 3.0
+        royalty_fraction: 0.125
+        severance_tax_fraction: 0.046
+  expected: {price: 14.807442747739522}
+  tolerance: {abs: 0.01}
+  units: {inp: "rates bbl/d, costs USD/month, prices USD/bbl", price: USD/bbl}
+  source:
+    type: hand_calculation
+    ref: operating break-even, net revenue interest x (1 - severance) x (P - differential) x volume = operating cost; bisection tolerance 0.01 USD/bbl
+  hand_calculation: >-
+    Volume 5 x 30.4375 = 152.1875 bbl/month; P = 3 + 1500 / (152.1875 x 0.875 x 0.954)
+    = 3 + 11.80744 = 14.807 USD/bbl.
+
+# ===========================================================================
+# LCOE by the fixed charge rate (wind_lcoe MCP tool, economics topic)
+# ===========================================================================
+- id: lcoe-fixed-charge-rate
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  mcp_tool: wind_lcoe
+  kwargs: {capex_usd_per_kw: 1500.0, opex_usd_per_kw_yr: 40.0, net_mwh_per_mw_yr: 3500.0, fcr: 0.065}
+  expected: {lcoe: 39.285714285714285}
+  tolerance: {rel: 1.0e-12}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
+  source:
+    type: textbook
+    ref: Stehly, Duffy and Mulas Hernando, Cost of Wind Energy Review, 2024 Edition (NREL, presentation NREL/PR-5000-91775, Nov. 2024), slide 15, LCOE = (FCR x CapEx + OpEx) / (AEP_net / 1000)
+  hand_calculation: (0.065 x 1500 + 40) / (3500 / 1000) = 137.5 / 3.5 = 39.2857 USD/MWh.
+
+- id: lcoe-zero-fcr
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  mcp_tool: wind_lcoe
+  kwargs: {capex_usd_per_kw: 1500.0, opex_usd_per_kw_yr: 40.0, net_mwh_per_mw_yr: 4000.0, fcr: 0.0}
+  expected: {lcoe: 10.0}
+  tolerance: {rel: 1.0e-12}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
+  source:
+    type: textbook
+    ref: NREL/PR-5000-91775 (2024), slide 15, LCOE formula with FCR = 0 (operating cost only)
+  hand_calculation: 40 / 4.0 = 10.0 USD/MWh.
+
+- id: lcoe-zero-energy-refused
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  mcp_tool: wind_lcoe
+  kwargs: {capex_usd_per_kw: 1500.0, opex_usd_per_kw_yr: 40.0, net_mwh_per_mw_yr: 0.0, fcr: 0.065}
+  expected: {error: ValueError}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, error: "-"}
+  source:
+    type: hand_calculation
+    ref: LCOE is undefined at zero energy; function validation, energy > 0
+  hand_calculation: Zero net energy is refused with ValueError.
+
+# ===========================================================================
+# Cost escalation (money year), field_development._money_year.restatement
+# The index itself lives in worldenergydata (cost_escalation_factor MCP tool);
+# only the in-repo basis handling is scored here.
+# ===========================================================================
+- id: escalation-no-money-year-unit-factor
+  function: digitalmodel.field_development._money_year:restatement
+  call: digitalmodel.field_development._money_year:restatement
+  kwargs: {money_year: null}
+  outputs: {factor: factor}
+  expected: {factor: 1.0}
+  tolerance: {rel: 0.0}
+  units: {money_year: yr, factor: "-"}
+  source:
+    type: hand_calculation
+    ref: index ratio I(2024)/I(2024) = 1 for amounts held on the 2024 basis
+  hand_calculation: No restatement year, so the 2024-basis amount is unchanged, factor 1.0.
+
+- id: escalation-bool-year-refused
+  function: digitalmodel.field_development._money_year:restatement
+  call: digitalmodel.field_development._money_year:restatement
+  kwargs: {money_year: true}
+  expected: {error: ValueError}
+  units: {money_year: yr, error: "-"}
+  source:
+    type: hand_calculation
+    ref: function docstring, a bool is not a year
+  hand_calculation: money_year = True is refused with ValueError.

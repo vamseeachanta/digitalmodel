@@ -7,7 +7,6 @@ skip such a bin, so the damage of that bin vanished from the total.
 
 import math
 
-import numpy as np
 import pandas as pd
 import pytest
 from pylife.materiallaws.woehlercurve import WoehlerCurve
@@ -73,7 +72,10 @@ def test_endurance_bin_still_contributes_nothing(model):
 
 
 def test_multislope_gap_below_last_transition_is_refused():
-    """Two slopes with two transition points leave S <= 25.1 MPa at N = 0."""
+    """Two slopes, two transitions: N = 0 for 0 < S <= (10^7)^(1/5) = 25.1 MPa.
+
+    S = 0 returns inf, an endurance bin.
+    """
     curve = MultislopeSNCurve("gap", slopes=[3.0, 5.0],
                               constants=[1e12, 1e15],
                               transition_cycles=[1e7, 1e8])

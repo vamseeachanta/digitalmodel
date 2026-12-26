@@ -8,8 +8,9 @@ section bodies) and a ``calculate(scratch)`` function that runs public package
 functions.  This kit renders the page in the house style, encodes results at 13
 significant digits, writes the five deliverables and binds them in a SHA-256
 manifest.  ``check_delivery`` holds the integrity checks every report test runs:
-byte rebuild, manifest digests, ten section anchors, offline links, revision
-table and the docs index entry.
+byte rebuild, manifest digests, ten section anchors, offline links and the
+revision table. A report needs no row in ``docs/README.md`` (#8157): the
+``docs/reports/modules`` folder is the index.
 """
 from dataclasses import dataclass, field
 import ast
@@ -233,6 +234,41 @@ def main(build_function, description):
     build_function(args.scratch, args.output_dir)
 
 
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def _git(*args):
+    import subprocess
+
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=False)
+
+
+def check_reviewed_revision(spec, manifest):
+    """The named revision must hold the exact package bytes the manifest binds.
+
+    Raises AssertionError on a mismatch, a short or malformed SHA, an unknown
+    commit or a source absent at that commit. Raises LookupError only when the
+    checkout is shallow and lacks the commit, so callers may skip, not pass.
+    """
+    revision = manifest["reviewed_source_revision"]
+    assert revision == spec.reviewed_revision, "manifest revision differs from the builder"
+    assert isinstance(revision, str) and FULL_SHA.fullmatch(revision), \
+        f"reviewed revision must be a full lowercase 40-hex SHA, got {revision!r}"
+    if _git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        shallow = _git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true"
+        if shallow:
+            raise LookupError(f"{revision} is not in this shallow checkout")
+        raise AssertionError(f"reviewed revision {revision} is not a commit of this repository")
+    for path in spec.sources:
+        assert path in manifest["sources"], f"{path} is not bound by the manifest"
+        shown = _git("show", f"{revision}:{path}")
+        assert shown.returncode == 0, f"{path} does not exist at {revision}"
+        digest = hashlib.sha256(shown.stdout).hexdigest()
+        assert digest == manifest["sources"][path], (
+            f"{path} at {revision} has SHA-256 {digest[:12]}, manifest binds "
+            f"{manifest['sources'][path][:12]}; set reviewed_revision to the commit the report was built from")
+
+
 def check_delivery(spec, build_function, tmp_path):
     """Integrity checks shared by every report test; raises AssertionError."""
     from html.parser import HTMLParser
@@ -281,4 +317,3 @@ def check_delivery(spec, build_function, tmp_path):
         assert (report / unquote(parts.path)).resolve().exists(), href
     for row in json.loads((report / "changes.json").read_text(encoding="utf-8")):
         assert f"<td>{row['revision']}</td><td>{row['date']}</td>" in page
-    assert f"reports/modules/{spec.slug}/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")

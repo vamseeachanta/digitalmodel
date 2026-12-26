@@ -24,3 +24,26 @@ def non_negative(**values: float) -> None:
     for name, value in values.items():
         if not (math.isfinite(value) and value >= 0.0):
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
+
+_SALT_LABELS = frozenset({"saltwater", "seawater", "salt", "sea", "sw"})
+_FRESH_LABELS = frozenset({"freshwater", "fresh", "fw"})
+
+
+def water_kind(water: object) -> str:
+    """Return "saltwater" or "freshwater" for a water label (#6055).
+
+    Case, spaces, hyphens and underscores are ignored, so "Sea Water" and
+    "SALTWATER" both mean salt water. Any other label raises ValueError
+    rather than silently falling back to fresh water.
+    """
+    if isinstance(water, str):
+        key = "".join(water.lower().split()).replace("-", "").replace("_", "")
+        if key in _SALT_LABELS:
+            return "saltwater"
+        if key in _FRESH_LABELS:
+            return "freshwater"
+    raise ValueError(
+        f"water must be one of {sorted(_SALT_LABELS | _FRESH_LABELS)} "
+        f"(case-insensitive), got {water!r}"
+    )

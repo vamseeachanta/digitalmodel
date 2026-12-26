@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import csv
 import math
+import sys
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +24,9 @@ from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
-DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER", "SYNTHETIC"}
-ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE"}
+DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER"}
+# A rope that names no fibre may be nylon or HMPE, so it needs its own models (#2744 item 4).
+ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE", "SYNTHETIC"}
 # Keys the router reads from the ``synthetic_rope_mooring_fatigue`` block; any
 # other key, such as a misspelled ``creep_safety_factor``, is refused (#5415).
 BLOCK_KEYS = (
@@ -77,6 +81,9 @@ def router(cfg: dict) -> dict:
         design_life_years,
         dff,
         config_tn,
+        config_creep,
+        creep_safety_factor,
+        min_tension,
         governing,
         summaries,
         csv_path,
@@ -92,6 +99,9 @@ def _workflow_summary(
     design_life_years: float,
     dff: float,
     config_tn: dict[str, float],
+    config_creep: dict[str, float],
+    creep_safety_factor: float,
+    min_tension: dict[str, float],
     governing: dict[str, Any],
     summaries: list[dict[str, Any]],
     csv_path: Path,
@@ -101,6 +111,12 @@ def _workflow_summary(
         "design_life_years": design_life_years,
         "dff": dff,
         "tn_curve": config_tn,
+        # Every model value used is echoed (#2744 item 2). ``tn_curve`` and
+        # ``creep`` are the global models; each line's ``tn_curve_source`` and
+        # ``creep_source`` say whether it used them or its own ("line").
+        "creep_safety_factor": creep_safety_factor,
+        "creep": config_creep,
+        "min_ratio_allow": min_tension["min_ratio_allow"],
         "governing_line": governing["line_id"],
         "governing_mechanism": governing["governing_mechanism"],
         "governing_margin": governing["line_margin"],
@@ -122,10 +138,14 @@ def _evaluate_line(
     dff: float,
     creep_safety_factor: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    line_id, material, mbl, lm, min_tension_kn, temperature = _line_inputs(line)
+    line_id, material, mbl, mean_tension, min_tension_kn, temperature = _line_inputs(line)
+    lm = mean_tension / mbl
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
     bins = _tension_bins(line, line_id)
+    # The stated mean, not (mean / MBL) * MBL: the round trip can move an exact
+    # boundary (MBL 22, mean 15 -> 14.999999999999998) and refuse a valid bin.
+    _check_bins(line_id, bins, mbl, mean_tension, min_tension_kn)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -148,6 +168,8 @@ def _evaluate_line(
         dff,
         creep_safety_factor,
     )
+    summary["tn_curve_source"] = "line" if line.get("tn_curve") else "global"
+    summary["creep_source"] = "line" if line.get("creep") else "global"
     return rows, summary
 
 
@@ -171,7 +193,73 @@ def _line_inputs(
     temperature = line.get("temperature_C")
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
-    return line_id, material, mbl, mean_tension / mbl, min_tension_kn, temperature
+    _check_tension_order(line_id, mbl, mean_tension, min_tension_kn)
+    return line_id, material, mbl, mean_tension, min_tension_kn, temperature
+
+
+def _check_tension_order(
+    line_id: str, mbl: float, mean_tension: float, min_tension_kn: float
+) -> None:
+    """Refuse tensions that cannot belong to one line: 0 <= min <= mean < MBL (#2744 item 3)."""
+    if not mean_tension < mbl:
+        raise ValueError(
+            f"{line_id} mean_tension_kN ({mean_tension:g}) must be below MBL_kN ({mbl:g})"
+        )
+    if min_tension_kn > mean_tension:
+        raise ValueError(
+            f"{line_id} min_tension_kN ({min_tension_kn:g}) must not exceed "
+            f"mean_tension_kN ({mean_tension:g})"
+        )
+
+
+def _stated(value: float) -> Fraction:
+    """The decimal value as written in the input (shortest float repr), as an exact fraction."""
+    return Fraction(Decimal(repr(float(value))))
+
+
+def _check_bins(
+    line_id: str,
+    bins: list[dict[str, float]],
+    mbl: float,
+    mean_tension: float,
+    min_tension_kn: float,
+) -> None:
+    """Refuse a bin whose range, trough or peak cannot belong to the line.
+
+    Each bin is taken as symmetric about the mean tension: trough
+    ``mean - range/2`` and peak ``mean + range/2``.  A range above MBL, a trough
+    below the stated minimum tension, or a peak above MBL is refused.
+
+    The limits are inclusive and compared exactly, as fractions of the stated
+    decimal values (#5740 review; a 28-digit Decimal rounded 3000 - 1e-26 back
+    to 3000, #2744): in binary floating point 500.2 - 500 is
+    0.19999999999998863, below a half-range of 0.2, and 100.2 + 0.4 is
+    100.60000000000001, above an MBL of 100.6, so both exact boundaries were
+    refused.  No tolerance is applied, so a range larger by a factor of
+    1 + 1e-12 is still refused.
+    """
+    mbl_d = _stated(mbl)
+    mean_d = _stated(mean_tension)
+    min_d = _stated(min_tension_kn)
+    for index, item in enumerate(bins):
+        rng = item["tension_range_kN"]
+        half_d = _stated(rng) / 2
+        if _stated(rng) > mbl_d:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} ({rng:g}) exceeds MBL_kN ({mbl:g})"
+            )
+        if half_d > mean_d - min_d:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
+                f"mean_tension_kN - min_tension_kN ({float(mean_d - min_d):g}); "
+                "the trough would lie below the stated minimum tension"
+            )
+        if mean_d + half_d > mbl_d:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} ({rng:g}): the peak "
+                f"mean_tension_kN + range/2 ({float(mean_d + half_d)!r}) exceeds "
+                f"MBL_kN ({mbl:g})"
+            )
 
 
 def _fatigue_rows(
@@ -188,6 +276,14 @@ def _fatigue_rows(
     total_damage = 0.0
     for index, item in enumerate(bins):
         normalised_range = item["tension_range_kN"] / mbl
+        # A subnormal ratio has lost its digits: 7e-300 / 1e24 is stored as
+        # 2^-1074 = 4.94e-324, and a failing bin passed (#2744 review point 2).
+        if normalised_range < sys.float_info.min:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} "
+                f"({item['tension_range_kN']:g}): the normalised range / MBL "
+                f"({normalised_range!r}) is below the normal float range"
+            )
         allowable_cycles = a_eff * normalised_range ** (-tn["slope"])
         damage = item["n_cycles"] / allowable_cycles
         total_damage += damage
@@ -278,14 +374,17 @@ def _material(line: dict[str, Any]) -> str:
 def _validate_material_models(line: dict[str, Any], material: str) -> None:
     if material == "NYLON" and not line.get("tn_curve"):
         raise ValueError(_material_model_error(material))
-    if material == "HMPE" and (not line.get("tn_curve") or not line.get("creep")):
+    if material in ("HMPE", "SYNTHETIC") and (
+        not line.get("tn_curve") or not line.get("creep")
+    ):
         raise ValueError(_material_model_error(material))
 
 
 def _material_model_error(material: str) -> str:
     return (
         f"synthetic_rope_mooring_fatigue {material} requires a material-specific "
-        "T-N curve (and creep model for HMPE); escalate -- no validated default"
+        "T-N curve (and creep model for HMPE or an unnamed SYNTHETIC fibre); "
+        "escalate -- no validated default"
     )
 
 

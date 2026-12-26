@@ -1,0 +1,1 @@
+- `subsea.pipeline.simplified_checks`: clause locators corrected to DNV-OS-F101 (October 2013) Sec. 5 D200 (burst), D600 (combined loading) and D502 (buckle arrestor); hand-worked tests show the simplified burst capacity is 0.707 of Eq. 5.8 and the combined-loading screen gives 1.003 where Eq. 5.19 gives 0.437 for the same case (assetutilities #192). Results unchanged.

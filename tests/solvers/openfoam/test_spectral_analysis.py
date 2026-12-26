@@ -336,3 +336,17 @@ def test_sloshing_pipeline_percent_error_is_signed():
     assert res.percent_error > 0.0
     assert res.percent_error == pytest.approx(10.0, abs=1.0)
     assert res.ratio == pytest.approx(1.10, abs=0.01)
+
+
+@pytest.mark.parametrize("length, fill_depth", [
+    (float("nan"), 1.0), (float("inf"), 1.0), (3.0, float("nan")), (3.0, float("inf")),
+])
+def test_non_finite_tank_size_is_refused(length, fill_depth):
+    """#6339: NaN passed ``length <= 0`` and returned nan."""
+    with pytest.raises(ValueError, match="finite"):
+        prismatic_tank_natural_frequency(length, fill_depth)
+
+
+def test_numpy_integer_tank_size_matches_float():
+    f = prismatic_tank_natural_frequency(np.int32(3), np.int64(1))
+    assert f == pytest.approx(prismatic_tank_natural_frequency(3.0, 1.0), rel=1e-15)

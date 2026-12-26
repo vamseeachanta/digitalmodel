@@ -1,0 +1,1 @@
+- `SimpleCatenaryAnalyzer.check_design_limits` raises `ValueError` when no limit is supplied, instead of reporting `all_pass` for an unchecked riser.

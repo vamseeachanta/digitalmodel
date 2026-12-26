@@ -2,7 +2,9 @@
 
 import math
 
+import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from digitalmodel.cathodic_protection._experimental import ExperimentalModelError
 from digitalmodel.cathodic_protection.corrosion_rate import (
@@ -59,14 +61,64 @@ def test_de_waard_milliams_higher_ph_lower_rate():
     assert result_high.corrosion_rate_mm_yr < result_low.corrosion_rate_mm_yr
 
 
+@pytest.mark.parametrize(
+    "temperature_c",
+    [
+        float("nan"),
+        np.float64("nan"),
+        math.inf,
+        -math.inf,
+        -273.15,  # T + 273.15 = 0: was ZeroDivisionError
+        -300.0,  # below absolute zero: was a rate of about 3e69 mm/yr
+    ],
+    ids=["nan", "np-nan", "inf", "-inf", "abs-zero", "below-abs-zero"],
+)
+def test_de_waard_milliams_refuses_non_physical_temperature(temperature_c):
+    """Issue #6052: a NaN or non-physical temperature is refused, not computed."""
+    with pytest.raises(ValidationError, match="temperature_c"):
+        CO2CorrosionInput(temperature_c=temperature_c, co2_partial_pressure_bar=1.0)
+
+
+def test_de_waard_milliams_requires_temperature():
+    """A missing temperature is refused."""
+    with pytest.raises(ValidationError, match="temperature_c"):
+        CO2CorrosionInput(co2_partial_pressure_bar=1.0)
+
+
+@pytest.mark.parametrize(
+    "temperature_c", [60, np.int32(60), np.int64(60), np.float32(60.0)]
+)
+def test_de_waard_milliams_numpy_and_int_temperature(temperature_c):
+    """Integer and NumPy temperatures give the same rate as 60.0."""
+    expected = de_waard_milliams_co2(
+        CO2CorrosionInput(temperature_c=60.0, co2_partial_pressure_bar=1.0, ph=4.0)
+    ).corrosion_rate_mm_yr
+    result = de_waard_milliams_co2(
+        CO2CorrosionInput(
+            temperature_c=temperature_c, co2_partial_pressure_bar=1.0, ph=4.0
+        )
+    )
+    assert math.isfinite(result.corrosion_rate_mm_yr)
+    assert result.corrosion_rate_mm_yr == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+def test_de_waard_milliams_cold_but_physical_temperature_finite():
+    """Just above absolute zero is accepted and gives a finite, tiny rate."""
+    result = de_waard_milliams_co2(
+        CO2CorrosionInput(temperature_c=-273.0, co2_partial_pressure_bar=1.0, ph=4.0)
+    )
+    assert math.isfinite(result.corrosion_rate_mm_yr)
+    assert result.corrosion_rate_mm_yr == 0.0
+
+
 def test_norsok_m506_moderate_conditions():
-    """NORSOK M-506 at 60°C, 2 bar CO2."""
+    """NORSOK M-506 at 60°C, 2 bar CO2 fugacity."""
     result = norsok_m506_co2(
         temperature_c=60.0,
-        co2_partial_pressure_bar=2.0,
+        co2_fugacity_bar=2.0,
         ph=4.5,
     )
-    assert result.model_used == "NORSOK_M506_simplified"
+    assert result.model_used == "NORSOK_M506_rev2"
     assert result.corrosion_rate_mm_yr > 0
 
 

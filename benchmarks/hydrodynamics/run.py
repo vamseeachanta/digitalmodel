@@ -213,6 +213,46 @@ def _response_moments(inp: dict) -> dict:
     return {"m0": m[0], "m2": m[2], "m4": m[4], "s13": sk.significant_amplitude(m[0])}
 
 
+_DIFFRACTION_UNITS = {
+    "result": "-", "w": "rad/s", "A33": "kg", "B33": "N s/m", "Tn_heave": "s",
+    "displacement": "m3", "waterplane_area": "m2", "C33": "N/m", "C44": "N m/rad",
+}
+DIFFRACTION_RESULTS = HERE / "diffraction"
+
+
+@adapter("diffraction_result", _DIFFRACTION_UNITS)
+def _diffraction_result(inp: dict) -> dict:
+    """Committed common-schema result of one diffraction program, read at one frequency.
+
+    The files come from diffraction/generate_cylinder.py (Capytaine, pyHAMS);
+    licensed-program results join them under #1825.
+    """
+    import json
+    import numbers
+
+    def positive_finite(v) -> bool:  # NumPy scalars count; bool, NaN and inf do not
+        return isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+
+    # Check before matching: a NaN wins min() (every comparison with it is false)
+    # and a NaN distance passes the "> 1e-9" test, so another frequency would be read.
+    if not positive_finite(inp["w"]):
+        raise ValueError(f"{inp['result']}: omega {inp['w']!r} is not a positive finite number")
+    data = json.loads((DIFFRACTION_RESULTS / f"{inp['result']}.json").read_text(encoding="utf-8"))
+    bad = [t for t in data["periods_s"] if not positive_finite(t)]
+    if bad or not data["periods_s"]:
+        raise ValueError(f"{inp['result']}: periods_s holds invalid periods {bad!r}")
+    omegas = [2 * math.pi / t for t in data["periods_s"]]
+    i = min(range(len(omegas)), key=lambda j: abs(omegas[j] - inp["w"]))
+    if abs(omegas[i] - inp["w"]) > 1e-9:
+        raise ValueError(f"{inp['result']}: omega {inp['w']} rad/s is not on the grid")
+    out = {"A33": data["added_mass"]["heave"][i], "B33": data["damping"]["heave"][i],
+           "Tn_heave": data["natural_periods_s"]["heave"]}
+    hs = data.get("hydrostatics") or {}
+    out.update({"displacement": hs.get("displacement_m3"), "waterplane_area": hs.get("waterplane_area_m2"),
+                "C33": hs.get("C33"), "C44": hs.get("C44")})
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Comparison and reporting
 # ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.process_piping import reverse_osmosis as ro_mod
 from digitalmodel.process_piping.reverse_osmosis import osmotic_pressure_pa, ro_stage
 
 # Brackish NaCl feed, 50 mol/m3 (about 2.9 g/L), ideal van 't Hoff factor 2.
@@ -57,9 +58,13 @@ def test_ro_stage_hand_calculation():
 
 
 def test_recovery_beyond_osmotic_limit_is_flagged_not_hidden():
-    # 90 % recovery: Cc = 50 (1 - 0.009)/0.1 = 495.5; pi_c = 2*495.5*RT = 24.567 bar > 14 - 0.5
+    # 90 % recovery: Cc = 50 (1 - 0.009)/0.1 = 495.5; pi_c = 2*495.5*RT = 24.566 bar > 14 - 0.5
     r = ro_stage(**{**BASE, "permeate_flow_m3_h": 90.0})
     assert r.concentrate_concentration_mol_m3 == pytest.approx(495.5)
+    # 991 * 2478.9570295567 = 2,456,646.416 Pa = 24.566464 bar
+    assert r.concentrate_osmotic_bar == pytest.approx(24.566464, rel=1e-6)
+    # exit: 13.5 - 2*(495.5 - 0.5)*RT = 13.5 - 24.541675 = -11.041675 bar
+    assert r.exit_driving_pressure_bar == pytest.approx(-11.041675, rel=1e-6)
     assert r.exit_driving_pressure_bar < 0
     assert r.feasible is False
 
@@ -70,6 +75,96 @@ def test_accepts_numpy_integers():
     r = ro_stage(**args)
     assert r.net_driving_pressure_bar == pytest.approx(7.864581, rel=1e-6)
     assert isinstance(r.net_driving_pressure_bar, float)
+
+
+# Full salt passage: Cp = Cc = (5000 - 18*50)/82 = 50 mol/m3, so no osmotic term.
+# Flux 18000 L/h / 3000 m2 = 6 LMH.
+FULL_PASSAGE = {**BASE, "permeate_flow_m3_h": 18.0, "salt_passage": 1.0,
+                "feed_pressure_bar": 0.5, "feed_channel_drop_bar": 0.0}
+
+
+def test_zero_driving_pressure_is_not_feasible():
+    # Hydraulic 0.5 - 0 - 0.5 = 0 and osmotic 0: both margins are exactly zero.
+    r = ro_stage(**FULL_PASSAGE)
+    assert r.concentrate_concentration_mol_m3 == 50.0
+    assert r.exit_driving_pressure_bar == 0.0
+    assert r.net_driving_pressure_bar == 0.0
+    assert r.feasible is False
+    assert r.specific_flux_lmh_bar is None
+
+
+def test_zero_driving_pressure_with_numpy_integers():
+    r = ro_stage(**{**FULL_PASSAGE, "feed_flow_m3_h": np.int64(100), "permeate_flow_m3_h": np.int32(18),
+                    "salt_passage": np.int64(1), "feed_concentration_mol_m3": np.int16(50),
+                    "feed_channel_drop_bar": np.int8(0)})
+    assert r.exit_driving_pressure_bar == 0.0
+    assert r.feasible is False
+    assert r.specific_flux_lmh_bar is None
+
+
+def test_hydraulic_roundoff_at_zero_exit_is_not_feasible():
+    # Exit (0.4 - 0.1) - 0.3 = 0 on paper; in binary it leaves +5.6e-17.
+    # Mid-stage 0.4 - 0.05 - 0.3 = 0.05 bar, so specific flux 6 / 0.05 = 120 LMH/bar.
+    r = ro_stage(**{**FULL_PASSAGE, "feed_pressure_bar": 0.4, "feed_channel_drop_bar": 0.1,
+                    "permeate_pressure_bar": 0.3})
+    assert r.exit_driving_pressure_bar == 0.0
+    assert r.feasible is False
+    assert r.net_driving_pressure_bar == pytest.approx(0.05, rel=1e-12)
+    assert r.specific_flux_lmh_bar == pytest.approx(120.0, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "feed_pressure, margin, feasible",
+    [
+        (0.6, 0.1, True),  # 0.6 - 0.5 = 0.1 bar; specific flux 6 / 0.1 = 60 LMH/bar
+        (0.5 + 1e-9, 1e-9, True),  # small but real margin, far above roundoff
+        (0.5 - 1e-9, -1e-9, False),
+    ],
+)
+def test_margin_just_either_side_of_zero(feed_pressure, margin, feasible):
+    r = ro_stage(**{**FULL_PASSAGE, "feed_pressure_bar": feed_pressure})
+    assert r.exit_driving_pressure_bar == pytest.approx(margin, rel=1e-6)
+    assert r.net_driving_pressure_bar == pytest.approx(margin, rel=1e-6)
+    assert r.feasible is feasible
+    if feasible:
+        assert r.specific_flux_lmh_bar == pytest.approx(6.0 / margin, rel=1e-6)
+    else:
+        assert r.specific_flux_lmh_bar is None
+
+
+def test_ideal_margin_is_not_a_bound_for_strong_brine():
+    # 120 g/kg seawater at 20 degC, density 1090.3 kg/m3 (MIT tables, table 21),
+    # sea-salt molar mass 31.4038218 g/mol (TEOS-10), i = 1:
+    # C = 120 * 1090.3 / 31.4038218 = 4166.2445 mol/m3; feed is a quarter of it at 75 % recovery.
+    r = ro_stage(**{**BASE, "temperature_c": 20.0, "salt_passage": 0.0,
+                    "feed_concentration_mol_m3": 120 * 1090.3 / 31.4038218 / 4,
+                    "van_t_hoff_factor": 1.0, "feed_pressure_bar": 103.5})
+    # RT = 8.314462618 * 293.15 = 2437.3847 J/mol; pi_c = 4166.2445 * RT = 101.547407 bar
+    assert r.concentrate_osmotic_bar == pytest.approx(101.547407, rel=1e-6)
+    # ideal exit margin 103.5 - 1 - 0.5 - 101.547407 = 0.452593 bar, flagged feasible...
+    assert r.exit_driving_pressure_bar == pytest.approx(0.452593, rel=1e-6)
+    assert r.feasible is True
+    # ...but the tabulated 10.557 MPa (table 5) gives 102 - 105.57 = -3.57 bar.
+    assert 102.0 - 105.57 < 0
+    # So the docs must not promise a bound, and must call feasible an ideal margin.
+    doc = ro_mod.__doc__
+    assert "upper bound" not in doc
+    assert "lower bound" not in doc
+    assert "NOT a bound" in doc
+    assert "ideal bulk exit margin" in doc
+
+
+@pytest.mark.parametrize("key", list(BASE))
+def test_nan_in_any_input_is_refused(key):
+    with pytest.raises(ValueError):
+        ro_stage(**{**BASE, key: np.float64("nan")})
+
+
+@pytest.mark.parametrize("key", list(BASE))
+def test_any_missing_input_is_refused(key):
+    args = {k: v for k, v in BASE.items() if k != key}
+    with pytest.raises(TypeError):
+        ro_stage(**args)
 
 
 @pytest.mark.parametrize(

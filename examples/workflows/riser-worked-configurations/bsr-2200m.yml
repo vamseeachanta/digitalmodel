@@ -1,0 +1,17 @@
+status: assumed
+source: Generic planar force balance for issue 3950. All values are illustrative.
+depth_m: 2200
+buoy_depth_m: 250
+riser_count: 8
+jumper_count: 8
+uplift_n: 22000000
+scr_weight_n_m: 600
+departure_deg: 6
+host_x_m: 300
+jumper_length_m: 500
+jumper_weight_n_m: 450
+min_ratio: 0.35
+max_angle_deg: 5
+allowable_scr_n: 1250000
+min_radius_m: 10
+uplift_factors: [0.9, 1.0, 1.1]

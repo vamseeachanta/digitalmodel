@@ -176,6 +176,15 @@ def _call(path=HAND_PATH, line=None, **overrides):
         {"line": [LineSection("ring", 40.0, 1.0, Product(0.3, 0.3, 500.0))]},
         {"line": [LineSection("soft", 40.0, 1.0, Product(0.3, 0.2, 0.0))]},
         {"line": [LineSection("buoyant", 40.0, -5.0, PRODUCT)]},  # needs compression
+        # Unusual inputs after #5943: NaN or a missing value in any path or product field.
+        {"path": [Arc(np.float64("nan"), 0.0, 1.0)]},
+        {"path": [Arc(None, 0.0, 1.0)]},
+        {"path": [Arc(5.0, None, 1.0)]},
+        {"path": [Straight(None, 0.0)]},
+        {"line": [LineSection("missing", None, 1.0, PRODUCT)]},
+        {"line": [LineSection("p", 40.0, 1.0, Product(np.nan, 0.25, 500.0))]},
+        {"line": [LineSection("p", 40.0, 1.0, Product(0.30, None, 500.0))]},
+        {"line": [LineSection("p", 40.0, 1.0, (0.30, 0.25, 500.0))]},
     ],
 )
 def test_refuses_missing_non_finite_and_impossible_inputs(overrides):
@@ -198,6 +207,58 @@ def test_numpy_scalar_inputs_match_plain_floats():
     )
     assert result["top_tension_kn"] == pytest.approx(10.0)
     assert result["components_kn"]["straight_friction"] == pytest.approx(5.0)
+
+
+# A NumPy duration subclasses np.signedinteger, so numbers.Real admits it.
+# Before the follow-up to #5943 a 10 ns duration was read as 10 kN, and other
+# units or NaT raised TypeError instead of ValueError.
+_DURATIONS = [
+    np.timedelta64(5, "ns"),
+    np.timedelta64(5),
+    np.timedelta64(5, "h"),
+    np.timedelta64("NaT"),
+    # Two datetime64[ns] stamps 10 ns apart: the reviewer's repro type.
+    np.datetime64("2026-12-24T10:00:00.000000010", "ns")
+    - np.datetime64("2026-12-24T10:00", "ns"),
+    np.datetime64("2026-12-24T10:00", "ns"),
+    np.datetime64("NaT"),
+]
+
+
+@pytest.mark.parametrize("value", _DURATIONS, ids=repr)
+@pytest.mark.parametrize("field", ["back_tension_kn", "straight_length", "line_length"])
+def test_refuses_numpy_time_values_with_value_error(value, field):
+    if field == "back_tension_kn":
+        kwargs = {"back_tension_kn": Declared(value, "x")}
+    elif field == "straight_length":
+        kwargs = {"path": [Straight(value, 0.0)]}
+    else:
+        kwargs = {"line": [LineSection("p", value, 1.0, PRODUCT)]}
+    with pytest.raises(ValueError, match="must be a real number"):
+        _call(**kwargs)
+
+
+@pytest.mark.parametrize("value", [10**400, -(10**400)], ids=["+10**400", "-10**400"])
+def test_int_too_large_for_float_is_value_error(value):
+    with pytest.raises(ValueError, match="must be finite"):
+        _call(back_tension_kn=Declared(value, "x"))
+
+
+@pytest.mark.parametrize(
+    "kind", [np.int8, np.uint8, np.int64, np.uint64, np.float16, np.float64, np.longdouble]
+)
+def test_numpy_integer_and_float_kinds_still_accepted(kind):
+    """Horizontal 10 m straight, w = 1 kN/m, mu = 0.5, T_back = 5 kN:
+    T_top = 5 + 0.5 * 1 * |cos 0| * 10 = 10 kN by hand, for every kind."""
+    result = jtube_pull_in(
+        [Straight(kind(10), 0.0)],
+        [LineSection("product", kind(10), kind(1), PRODUCT)],
+        friction=Declared(0.5, "test input"),
+        back_tension_kn=Declared(kind(5), "test input"),
+        radial_clearance_m=Declared(0.125, "test input"),
+    )
+    assert result["top_tension_kn"] == pytest.approx(10.0)
+    assert type(result["top_tension_kn"]) is float
 
 
 def test_line_sections_split_path_and_only_product_arcs_are_checked():
@@ -264,3 +325,54 @@ def test_d04_screen_at_end_of_haul_in(d04):
     assert result["components_kn"]["submerged_weight"] == pytest.approx(26.20, abs=0.01)
     # R = 1 / 0.26 m on the intrados less 0.225 m: sigma = 117.1875 kappa 0.175 / I.
     assert result["peak_bending_stress_mpa"] == pytest.approx(10.39, abs=0.01)
+
+
+def _bend(arc, line):
+    return jtube_pull_in(
+        [arc],
+        line,
+        friction=given(0.0),
+        back_tension_kn=given(5.0),
+        radial_clearance_m=given(0.125),
+    )
+
+
+@pytest.mark.parametrize("kind", [np.uint8, np.int8, np.uint16, np.int32, float])
+def test_fixed_width_integer_arc_does_not_wrap(kind):
+    """Follow-up to #5943: a 100 m radius arc from 0 to 3 rad is 300 m long.
+
+    With uint8 fields, 100 * 3 wrapped to 300 - 256 = 44 m. By hand, with
+    mu = 0, w = 1 kN/m and T_back = 5 kN, the arc rises
+    100 * (1 - cos 3) = 198.999250 m, so T_top = 203.999250 kN.
+    """
+    arc = Arc(kind(100), kind(0), kind(3))
+    with pytest.raises(ValueError, match="fill the J-tube path"):
+        _bend(arc, [LineSection("line", 44.0, 1.0)])
+    result = _bend(arc, [LineSection("line", 300.0, 1.0)])
+    assert result["path_length_m"] == pytest.approx(300.0)
+    assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)
+    assert result["top_tension_kn"] == pytest.approx(5.0 + 100.0 * (1.0 - math.cos(3.0)))
+    assert type(result["path_length_m"]) is float
+
+
+def test_fixed_width_integer_arc_turning_back_does_not_wrap():
+    """uint8 3 -> 0 rad: 0 - 3 wrapped to 253, so 100 * 253 gave a false length.
+
+    By hand the arc is 300 m. Travel inclination stays in (0, 3) rad, so
+    sin(phi) > 0 throughout and the arc rises
+    -100 * (cos 3 - cos 0) = 198.999250 m, as in the 0 -> 3 rad case;
+    with mu = 0 and T_back = 5 kN, T_top = 203.999250 kN.
+    """
+    result = _bend(
+        Arc(np.uint8(100), np.uint8(3), np.uint8(0)), [LineSection("line", 300.0, 1.0)]
+    )
+    assert result["path_length_m"] == pytest.approx(300.0)
+    assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)
+
+
+def test_fixed_width_integer_line_lengths_do_not_wrap():
+    """Two uint8 sections of 200 m fill a 300 m arc (guard: 200 + 200 must not wrap to 144)."""
+    arc = Arc(100.0, 0.0, 3.0)
+    line = [LineSection("a", np.uint8(200), np.uint8(1)), LineSection("b", np.uint8(200), 1.0)]
+    result = _bend(arc, line)
+    assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)

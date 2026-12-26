@@ -1,0 +1,1 @@
+- SCR catalogue rows write an OrcaFlex modular-generator case (`scr_cases.modular_case`), checked against the cited A05 example (#7289).

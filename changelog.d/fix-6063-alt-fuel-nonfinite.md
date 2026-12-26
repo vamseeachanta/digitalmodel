@@ -1,0 +1,1 @@
+- Refuse NaN and infinite inputs in the alt-fuel chain (`endurance_hours`, `electrical_power_kw`, `fuel_mass_flow_kg_per_h`, `shaft_power_at_speed`, `SeaLeg`, `PortLeg`) instead of returning NaN fuel mass (#6063).

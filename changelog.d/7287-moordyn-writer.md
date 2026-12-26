@@ -1,0 +1,1 @@
+- Case spec: `case_spec_moordyn` writes a neutral mooring case as a MoorDyn v2 input file and solves its statics, refusing missing, unknown and unsupported keys and an unconverged static state (part of #7287).
