@@ -1030,9 +1030,11 @@ class SNDataFitting:
         ----------
         test_data : pd.DataFrame
             Test data with stress ranges and cycles to failure. Each entry
-            of both columns is a real number, finite and above zero;
-            NaN, None, booleans, complex, time and text entries are refused
-            (``ValueError``), as is a missing column.
+            of both numeric columns must be real, finite and above zero.
+            Supply at least three failures and two stress levels separated
+            by more than 1e-9 relative to the higher level. Invalid inputs,
+            an ambiguous column, a flat or rising fit, or a curve outside
+            floating-point range at the test stresses raise ``ValueError``.
         stress_col : str, default='stress_range'
             Column name for stress ranges
         cycles_col : str, default='cycles_to_failure'
@@ -1047,13 +1049,16 @@ class SNDataFitting:
         statistics : dict
             Fitting statistics
         """
+        if not isinstance(test_data, pd.DataFrame):
+            raise ValueError("test_data must be a DataFrame")
         if len(test_data) < 3:
             raise ValueError("Need at least 3 data points for curve fitting")
 
         for col in (stress_col, cycles_col):
-            if col not in test_data.columns:
+            if not isinstance(col, str) or col not in test_data.columns:
                 raise ValueError(f"test_data has no column {col!r}")
-            # finite_values casts numeric text in an object column; refuse it here.
+            if not isinstance(test_data[col], pd.Series):
+                raise ValueError(f"test_data column {col!r} must be unique")
             if not pd.api.types.is_numeric_dtype(test_data[col]):
                 raise ValueError(f"{col} must be a numeric column, got {test_data[col].dtype}")
         S = validate.finite_values(stress_col, test_data[stress_col].to_numpy())
@@ -1069,17 +1074,29 @@ class SNDataFitting:
         log_S = np.log10(S)
         log_N = np.log10(N)
 
-        # Fit line
-        coeffs = np.polyfit(log_S, log_N, 1)
-        m = -coeffs[0]  # Slope (negative because N decreases with S)
-        log_A = coeffs[1]
-        A = 10 ** log_A
+        # Centered least squares, as in scipy.stats.linregress. A flat
+        # response has no inverse and constant lives also leave R² undefined.
+        x = log_S - log_S.mean()
+        y = log_N - log_N.mean()
+        cross = np.sum(x * y)
+        # Rounding log stresses can give a horizontal fit a tiny slope.
+        roundoff = np.finfo(float).eps * np.max(np.abs(log_S)) * np.sum(np.abs(y))
+        if np.ptp(log_N) == 0 or cross >= -roundoff:
+            raise ValueError(f"Fitted {cycles_col} must decrease as {stress_col} increases")
+        m = -cross / np.sum(x**2)
+        log_A = log_N.mean() + m * log_S.mean()
+        # Check the same product the curve evaluates before applying its cap.
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            A = 10 ** log_A
+            fitted = A * S ** (-m)
+        if not (np.isfinite(fitted) & (fitted > 0)).all():
+            raise ValueError("Cannot represent fitted life at the test stress ranges")
 
         # Calculate statistics
         log_N_predicted = log_A - m * log_S
         residuals = log_N - log_N_predicted
 
-        r_squared = 1 - np.sum(residuals**2) / np.sum((log_N - np.mean(log_N))**2)
+        r_squared = 1 - np.sum(residuals**2) / np.sum(y**2)
         rmse = np.sqrt(np.mean(residuals**2))
 
         # Every row failed, so no endurance limit is established. The former
