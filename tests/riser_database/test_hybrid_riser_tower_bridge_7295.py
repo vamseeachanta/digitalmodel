@@ -68,6 +68,25 @@ def test_can_is_one_lumped_buoy_with_the_stacked_cylinder_totals(case):
     assert buoy["added_mass_coefficient"] == pytest.approx([1.0, 1.0, 0.06])
 
 
+def test_can_centre_weights_each_cylinder_by_displaced_volume(case):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][-1]["outer_diameter_m"] = 8.0
+    spec = ProjectInputSpec(**hrt.to_modular_spec(changed, bridge=BRIDGE))
+    # Synthetic A03 variant. Equal lengths at z = -16, -8, 0, 8, 16 m.
+    # The common pi L / 4 cancels from the first moment divided by volume.
+    z = 16 * (64 - 100) / (400 + 64)
+    assert spec.riser.buoys[0].centre_of_volume == pytest.approx([0, 0, z])
+
+
+def test_segment_length_limit_matches_riser_section(case):
+    bridge = dict(BRIDGE, segment_length_m=50)
+    spec = ProjectInputSpec(**hrt.to_modular_spec(case, bridge=bridge))
+    assert all(line.sections[0].segment_length == 50 for line in spec.riser.lines)
+    for length in (50.01, 60):
+        with pytest.raises(ValueError, match="segment_length_m"):
+            hrt.to_modular_spec(case, bridge=dict(BRIDGE, segment_length_m=length))
+
+
 def test_lines_hang_from_the_can_to_their_cited_anchors(case):
     data = hrt.to_modular_spec(case, bridge=BRIDGE)
     lines = {line["name"]: line for line in data["riser"]["lines"]}

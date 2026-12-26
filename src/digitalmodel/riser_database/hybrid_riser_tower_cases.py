@@ -383,7 +383,8 @@ def _bridge(bridge: Any) -> dict[str, float]:
     if missing or extra:
         raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
     b = {k: validate.non_negative(k, bridge[k]) for k in BRIDGE_KEYS if k != "segment_length_m"}
-    b["segment_length_m"] = validate.positive("segment_length_m", bridge["segment_length_m"])
+    b["segment_length_m"] = validate.in_range(
+        "segment_length_m", bridge["segment_length_m"], 0, 50, low_inclusive=False)
     return b
 
 
@@ -395,22 +396,30 @@ def _lumped_can(can: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"the cylinders differ in {key}: one lumped buoy holds one value "
                              "per axis")
     first = cylinders[0]
-    height = sum(c["length_m"] for c in cylinders)
+    base = can["stack_base_centre_m"]
+    height = volume = first_moment = 0.0
+    for cylinder in cylinders:
+        length = cylinder["length_m"]
+        area = math.pi / 4 * (cylinder["outer_diameter_m"] ** 2 - cylinder["inner_diameter_m"] ** 2)
+        if area <= 0:
+            raise ValueError("can cylinder must have positive displaced area")
+        displaced = area * length
+        first_moment += displaced * (base[2] + height + length / 2)
+        volume += displaced
+        height += length
     normal = sum(c["drag_area_normal_axial_m2"][0] for c in cylinders)
     axial = sum(c["drag_area_normal_axial_m2"][1] for c in cylinders)
     cd_n, cd_a = first["drag_coefficient_normal_axial"]
     ca_n, ca_a = first["added_mass_coefficient_normal_axial"]
-    base = can["stack_base_centre_m"]
     return {
         "name": "Top Can", "connection": "Free",
         "position": list(can["initial_position_m"]),
         "mass": can["mass_kg"] / 1000.0,
         "moments_of_inertia": [v / 1000.0 for v in can["moments_of_inertia_kg_m2"]],
         "centre_of_mass": list(can["centre_of_mass_m"]),
-        "volume": sum(math.pi / 4 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
-                      * c["length_m"] for c in cylinders),
+        "volume": volume,
         "height": height,
-        "centre_of_volume": [base[0], base[1], base[2] + height / 2.0],
+        "centre_of_volume": [base[0], base[1], first_moment / volume],
         "drag_area": [normal, normal, axial],
         "drag_coefficient": [cd_n, cd_n, cd_a],
         "added_mass_coefficient": [ca_n, ca_n, ca_a],
@@ -508,7 +517,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             target segment length (m), end bending stiffness at the can and
             the anchor (kN.m/rad), seabed normal and shear stiffness
             (kN/m/m2). Each is finite and non-negative, the segment length
-            positive. No value is defaulted.
+            positive and at most 50 m. No value is defaulted.
         jumpers: Optional ``data/flexible_jumpers`` rows
             (:func:`~digitalmodel.riser_database.flexible_jumper_cases.load_jumper_rows`)
             whose End B hangs from this case's can in the same source model.

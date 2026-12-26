@@ -193,6 +193,13 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
 
 
+def test_fender_demand_sign_convention(register):
+    row = next(r for r in register["rows"] if r["module"].endswith("/fender_forces.py"))
+    reason = row["reason"].lower()
+    assert "positive compression" in reason
+    assert "convert signed" in reason
+
+
 ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
 ORCAFLEX_SMALL_SUB_PACKAGES = (
     "analysis", "browser", "core", "examples_integration", "format_converter",

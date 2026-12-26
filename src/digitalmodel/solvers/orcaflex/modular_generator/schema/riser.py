@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
@@ -571,6 +572,15 @@ def _require_finite(v: list[float]) -> None:
         raise ValueError(f"Components must be finite, got {v}")
 
 
+def _reject_bool(value: object) -> object:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Expected a number, got a boolean")
+    return value
+
+
+_BuoyNumber = Annotated[float, BeforeValidator(_reject_bool)]
+
+
 class RiserBuoyAppliedLoad(BaseModel):
     """One applied-load row of a lumped buoy (OrcaFlex SI units).
 
@@ -586,9 +596,9 @@ class RiserBuoyAppliedLoad(BaseModel):
 
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
 
-    origin: list[float] = Field(..., description="Origin [x, y, z] (m)")
-    force: list[float] = Field(..., description="Force [x, y, z] (kN)")
-    moment: list[float] = Field(..., description="Moment [x, y, z] (kN.m)")
+    origin: list[_BuoyNumber] = Field(..., description="Origin [x, y, z] (m)")
+    force: list[_BuoyNumber] = Field(..., description="Force [x, y, z] (kN)")
+    moment: list[_BuoyNumber] = Field(..., description="Moment [x, y, z] (kN.m)")
 
     @field_validator("origin", "force", "moment")
     @classmethod
@@ -671,13 +681,13 @@ class RiserBuoy(BaseModel):
     drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
     drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")
     added_mass_coefficient: list[float] = Field(..., description="Ca [x, y, z]")
-    drag_area_moment: list[float] | None = Field(
+    drag_area_moment: list[_BuoyNumber] | None = Field(
         default=None, description="Drag area moment [x, y, z] (m5)")
-    drag_moment_coefficient: list[float] | None = Field(
+    drag_moment_coefficient: list[_BuoyNumber] | None = Field(
         default=None, description="Drag moment coefficient [x, y, z]")
-    hydrodynamic_inertia: list[float] | None = Field(
+    hydrodynamic_inertia: list[_BuoyNumber] | None = Field(
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
-    added_inertia_coefficient: list[float] | None = Field(
+    added_inertia_coefficient: list[_BuoyNumber] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
     unit_damping_force: list[float] | None = Field(
         default=None, description="Unit damping force [x, y, z] (kN per m/s)")
@@ -692,15 +702,15 @@ class RiserBuoy(BaseModel):
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
-    hydrodynamic_mass: list[float | None] | None = Field(
+    hydrodynamic_mass: list[_BuoyNumber | None] | None = Field(
         default=None, description="Hydrodynamic mass [x, y, z] (te); None is ~")
-    fluid_acceleration_force_coefficient: list[float | None] | None = Field(
+    fluid_acceleration_force_coefficient: list[_BuoyNumber | None] | None = Field(
         default=None, description="Fluid acceleration force coefficient [x, y, z]; None is ~")
     global_applied_loads: list[RiserBuoyAppliedLoad] | None = Field(
         default=None, description="Global applied loads (kN, kN.m)")
     local_applied_loads: list[RiserBuoyAppliedLoad] | None = Field(
         default=None, description="Local applied loads (kN, kN.m)")
-    total_contact_area: float | None = Field(
+    total_contact_area: _BuoyNumber | None = Field(
         default=None, ge=0, description="Total contact area (m2); a given None is ~")
 
     @field_validator("hydrodynamic_mass", "fluid_acceleration_force_coefficient")

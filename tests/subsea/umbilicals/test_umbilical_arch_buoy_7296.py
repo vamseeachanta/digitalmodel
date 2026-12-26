@@ -105,3 +105,15 @@ def test_arch_buoy_must_be_the_line_end_it_names(tmp_path):
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="arch buoy"):
         uc.load_umbilicals(directory)
+
+
+def test_arch_load_frames_in_catalogue_and_schema():
+    schema = json.loads((DIRECTORY / "schema.json").read_text(encoding="utf-8"))
+    fields = schema["properties"]["configurations"]["items"]["properties"]
+    hydro = fields["arch_buoy"]["properties"]["hydrodynamics"]
+    # OrcaFlex 6D buoys, Applied loads. Yaw rotates only the local load axes.
+    for text in (uc.__doc__, hydro["description"]):
+        description = " ".join(text.lower().split())
+        assert "global forces and moments use global axes" in description
+        assert "local forces and moments use buoy axes" in description
+        assert "both origins are relative to the buoy" in description

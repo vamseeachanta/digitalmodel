@@ -1,0 +1,1 @@
+- Weight the tower can centre by displaced volume, enforce the 50 m segment limit, reject boolean buoy inputs and prevent false mooring convergence. Clarify applied-load axes, fender compression signs and the source of converted OrcaWave help.

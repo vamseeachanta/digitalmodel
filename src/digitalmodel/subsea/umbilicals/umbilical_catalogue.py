@@ -36,10 +36,13 @@ coefficients, added mass and hydrodynamic inertia, unit damping force and
 moment and their frame (``damping_relative_to``), hydrodynamic mass and
 fluid acceleration force coefficients, global and local applied loads, slam
 area and slam force data, seabed friction coefficient, total contact area,
-buoy frame; null where the example is blank, ``~``), its two seabed
+null where the example is blank, ``~``), its two seabed
 ``tethers``, the four ``bridles`` from the buoy to the tethers and their chain
 ``tether_line_type``; ``base_case_spec`` adds the chain's submerged mass per
-metre. Tether and bridle breaking load and the anchors are not held. The A02
+metre. Hydrodynamic vectors use buoy axes. Global forces and moments use
+global axes. Local forces and moments use buoy axes. Both origins are
+relative to the buoy.
+Tether and bridle breaking load and the anchors are not held. The A02
 pliant-S umbilical (``pliant_s_upper`` and ``pliant_s_lower``) uses the same
 line type; its lower line carries the seabed tether link ``Umb tether``
 (``tether``: anchor position, arclength from End B, unstretched length and

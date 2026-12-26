@@ -240,9 +240,9 @@ rows:
       (overload); util >= warning_utilization * 100 (line 130)
     class: signed-by-design
     reason: >-
-      Demand-versus-capacity check: fender force over a capacity refused unless
-      positive (line 115). A fender carries compression only, so a negative force is
-      no load and must not count as an overload; a magnitude would be wrong here.
+      The force-to-capacity ratio assumes positive compression and a positive
+      capacity (line 115). Convert signed forces to this convention before
+      selecting the peak. A negative component can represent compression.
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
     line: 177
     operator: >-
@@ -270,7 +270,7 @@ rows:
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
   - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
-    line: 130
+    line: 134
     operator: >-
       Criterion(operator=relative_error, comparator=<=) or
       Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)

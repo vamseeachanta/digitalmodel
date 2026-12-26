@@ -91,6 +91,20 @@ def _cfg(**line_overrides) -> dict:
     }
 
 
+def test_router_rejects_elastic_tension_above_both_limits():
+    # EA (Ls - L0) / L0 = 499900.01 * 10.001 / 990 = 5050.0000000101 kN.
+    cfg = _cfg(sections=[400.0, 590.0], EA=499900.01, stretched_length=1000.001)
+    section = cfg["mooring_tension_iteration"]
+    group = section["groups"][0]
+    group["target_pretension"]["tensions"]["Line1"] = 5000.0
+    group["line_properties"]["Line1"]["EA"] = 499900.01
+    section["convergence"] = {"max_iterations": 1}
+    result = router(cfg)["mooring_tension_iteration"]["result"]
+    assert result["max_error_percent"] > 1.0
+    assert result["converged"] is False
+    assert result["lines"][0]["converged"] is False
+
+
 def test_router_accepts_numpy_integers() -> None:
     cfg = _cfg(EA=np.int32(100000), stretched_length=np.int64(250))
     result = router(cfg)["mooring_tension_iteration"]["result"]

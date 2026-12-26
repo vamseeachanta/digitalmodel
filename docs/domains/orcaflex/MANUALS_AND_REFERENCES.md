@@ -190,8 +190,9 @@ No document-index pipeline or knowledge-base skill is held in this repository.
 The earlier plan to convert the offline help (OrcaFlexHelp.zip, OrcaWaveHelp.zip)
 to Markdown on a private data drive is superseded by the private help retrieval
 below; the historical drive locations are not evidence that a converted corpus
-exists. Orcina help text is licensed: it is read from the private corpus by
-pointer and is never copied into this repository.
+exists. The repository already contains [converted OrcaWave help](../orcawave/reference/INDEX.md).
+The private retrieval command returns citation pointers and excludes licensed
+section text from its JSON output.
 
 ## Private help retrieval
 

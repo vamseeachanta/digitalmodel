@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -436,7 +437,7 @@ def test_buoy_moment_hydrodynamics_omitted_when_not_given(example, tmp_path):
 
 
 @pytest.mark.parametrize("field", sorted(MOMENT_FIELDS))
-@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("inf")]))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("inf")], [1622, False, 1938]))
 def test_buoy_moment_hydrodynamics_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -574,7 +575,7 @@ def test_buoy_blanks_and_applied_loads_omitted_when_not_given(example, tmp_path)
 
 
 @pytest.mark.parametrize("field", ("hydrodynamic_mass", "fluid_acceleration_force_coefficient"))
-@pytest.mark.parametrize("value", ([-1, None, None], [1, 1], [None, float("nan"), 1]))
+@pytest.mark.parametrize("value", ([-1, None, None], [1, 1], [None, float("nan"), 1], [True, 0, None]))
 def test_buoy_blank_vectors_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -582,7 +583,7 @@ def test_buoy_blank_vectors_validated(example, field, value):
         ProjectInputSpec(**data)
 
 
-@pytest.mark.parametrize("value", (-0.1, float("inf")))
+@pytest.mark.parametrize("value", (-0.1, float("inf"), False, np.bool_(True)))
 def test_buoy_total_contact_area_validated(example, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0]["total_contact_area"] = value
@@ -599,4 +600,15 @@ def test_buoy_applied_loads_validated(example, load):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0]["global_applied_loads"] = [load]
     with pytest.raises(ValidationError, match="global_applied_loads"):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("table", sorted(LOADS))
+@pytest.mark.parametrize("component", ["origin", "force", "moment"])
+def test_buoy_load_refuses_boolean_components(example, table, component):
+    data = copy.deepcopy(example)
+    rows = copy.deepcopy(LOADS[table][1])
+    rows[-1][component][0] = True
+    data["riser"]["buoys"][0][table] = rows
+    with pytest.raises(ValidationError, match=component):
         ProjectInputSpec(**data)
