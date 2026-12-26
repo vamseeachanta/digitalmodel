@@ -3,8 +3,8 @@
 """Spudcan case catalogue, solver-neutral case generator and worked matrix (#7321).
 
 Spot values are the Hossain et al. (2019) Site 2 and Site 3 inputs already
-transcribed in tests/geotechnical/test_spudcan.py, and the Site 4 and Site 5
-inputs read from Tables 1-2 of the same manuscript; expected screen results are
+transcribed in tests/geotechnical/test_spudcan.py, and the Site 1 (four-layer),
+Site 4 and Site 5 inputs read from Tables 1-2 of the same manuscript; expected screen results are
 independent arithmetic from Hu et al. (2015) equations 13-14 or the values
 pinned in that file, not outputs of the new module.
 """
