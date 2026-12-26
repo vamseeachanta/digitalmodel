@@ -193,6 +193,24 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
 
 
+ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
+ORCAFLEX_SMALL_SUB_PACKAGES = (
+    "analysis", "browser", "core", "examples_integration", "format_converter",
+    "model_generator", "post_process", "preprocess", "semantic_diff", "universal", "utils",
+)
+
+
+def test_orcaflex_small_sub_packages_are_enumerated(register):
+    """The small orcaflex sub-packages are enumerated, and the mooring
+    convergence count in analysis/comparative.py has a shared-operator row (part of #2122)."""
+    roots = enumerated_roots(register)
+    for name in ORCAFLEX_SMALL_SUB_PACKAGES:
+        assert f"{ORCAFLEX}/{name}" in roots, name
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows[f"{ORCAFLEX}/analysis/comparative.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "CONVERGED_CRITERION.evaluate(" in line, line
+
 VALIDATION = "src/digitalmodel/solvers/openfoam/validation"
 VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",
@@ -218,3 +236,55 @@ def test_openfoam_validation_is_enumerated(register):
         row = rows[f"{VALIDATION}/{name}"]
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert text in line, (row["module"], row["line"], line)
+
+
+def test_orcaflex_reporting_is_enumerated(register):
+    """The report's design-check and mesh verdicts have rows (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/reporting"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "models/design_checks.py": "within_limit(self.uc, 1.0)",
+        "models/mesh.py": "< MESH_ADJACENT_RATIO_LIMIT",
+        "extractors/aggregator.py": "worst < 3.0",
+        "extractors/mesh_extractor.py": "worst_ratio < 3.0",
+        "section_builders/utils.py": "within_limit(0.8, uc)",
+    }
+    for module, comparison in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+
+
+def test_orcaflex_results_analysis_is_enumerated(register):
+    """The results-analysis limit checks have rows; the two local magnitude
+    checks are gaps with follow-ups (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/results_analysis"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "anomaly_detection.py": ("value < limit.min_value", "signed-by-design"),
+        "data_validator.py": ("abs(max_val) > typical_max", "gap"),
+        "comparative_analysis.py": ("abs(percent_diff) < 5", "gap"),
+    }
+    for module, (comparison, cls) in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+        assert row["class"] == cls, row
+
+
+def test_orcaflex_modular_generator_is_enumerated(register):
+    """The tensioner capacity check and the S-lay Table B checks have rows (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/modular_generator"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "schema/equipment.py": ("self.tension_value > self.capacity_kn", "signed-by-design"),
+        "slay_probe.py": ('abs(lift_off_arc - reference["lift_off_arc"]) <= 5', "gap"),
+    }
+    for module, (comparison, cls) in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+        assert row["class"] == cls, row

@@ -103,8 +103,23 @@ class RiserString:
     seawater_density_kg_m3: float = 1025.0
 
     def __post_init__(self) -> None:
-        if not self.joints or any(length <= 0 for _, length in self.joints):
+        if not self.joints:
             raise ValueError("joints must be non-empty with positive lengths")
+        try:
+            for _, length in self.joints:
+                _v.positive("joint length_m", length)
+            _v.positive("water_depth_m", self.water_depth_m)
+            _v.non_negative("lower_flex_joint_height_m", self.lower_flex_joint_height_m)
+            _v.non_negative("drill_floor_height_m", self.drill_floor_height_m)
+            _v.non_negative("lower_flex_joint_stiffness_nm_rad", self.lower_flex_joint_stiffness_nm_rad)
+            _v.non_negative("upper_flex_joint_stiffness_nm_rad", self.upper_flex_joint_stiffness_nm_rad)
+            _v.positive("seawater_density_kg_m3", self.seawater_density_kg_m3)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        if not math.isfinite(self.length_m):
+            raise ValueError("the total riser length must be finite")
+        if self.waterline_z_m <= 0:
+            raise ValueError("the lower flex joint must sit below mean sea level")
         if self.length_m <= self.waterline_z_m:
             raise ValueError("the riser must reach above mean sea level")
 
@@ -235,7 +250,10 @@ def minimum_tension(
     mud = bore * G * (mud_density_kg_m3 * mud_head - rho_w * string.waterline_z_m)
     ring = steel * weight_factor - foam * buoyancy_factor + mud
     vertical = ring * tensioners / (tensioners - failed)
-    return MinimumTension(steel, foam, mud, ring, vertical, vertical / reduction_factor)
+    budget = (steel, foam, mud, ring, vertical, vertical / reduction_factor)
+    if not all(math.isfinite(value) for value in budget):
+        raise ValueError("the tension budget is not finite for these inputs")
+    return MinimumTension(*budget)
 
 
 @dataclass(frozen=True)
