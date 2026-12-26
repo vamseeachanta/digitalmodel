@@ -1,0 +1,162 @@
+# Copyright (c) 2026 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Power purchase agreement against grid supply, from caller-supplied prices and shapes.
+
+Levelised price of an escalating contract, with equal energy in every contract
+year (``t = 1 .. N``, end-of-year discounting at the caller's real rate ``r``)::
+
+    P_t = P_1 (1 + g)^(t - 1)
+    L   = sum(P_t / (1 + r)^t) / sum(1 / (1 + r)^t)
+
+Hourly carbon-free match, over the caller's load and carbon-free supply shapes
+(one value per hour, MWh)::
+
+    match % = 100 * sum(min(load_h, cfe_h)) / sum(load_h)
+
+Avoided emissions are the matched energy times the caller's grid emission
+factor (t CO2e/MWh, for example an EPA eGRID subregion output rate converted
+from lb/MWh by the caller).
+
+**No price or emission data is built in.** Contract and grid prices, shapes and
+emission factor are caller inputs; ``price_basis`` and ``emission_basis`` are
+returned as given and read ``not established`` when no source is named. The
+basis-risk band is not established here: it needs node and hub price series,
+which this screen does not read.
+
+Hand-check (the test pins it): 50 USD/MWh escalating 2 % a year over 3 years at
+7 %: prices 50, 51, 52.02; discount factors 0.934579, 0.873439, 0.816298;
+133.7382 / 2.624316 = 50.961 USD/MWh.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from digitalmodel.common import validate as _v
+
+NOT_ESTABLISHED = "not established"
+
+SCREENING_NOTICE = (
+    "Screening estimate from the caller's own prices and shapes. It is not a "
+    "contract valuation, a bid price or financial advice."
+)
+
+_BASIS_RISK_NOTE = (
+    "not established: a basis-risk band needs hourly node and hub price series "
+    "for the contract's settlement points, which this screen does not read."
+)
+
+
+def _text(name: str, value: object, *, optional: bool = False) -> str | None:
+    if value is None and optional:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise TypeError(f"{name} must be non-empty text, got {value!r}")
+    return value.strip()
+
+
+def _whole_years(term_years: object) -> int:
+    term = _v.positive("term_years", term_years)
+    if not term.is_integer():
+        raise ValueError(f"term_years must be a whole number of years, got {term_years!r}")
+    return int(term)
+
+
+def _shape(name: str, values: object) -> np.ndarray:
+    shape = _v.non_negative_values(name, values)
+    if shape.ndim != 1 or shape.size == 0:
+        raise ValueError(f"{name} must be a non-empty 1-D hourly series")
+    return shape
+
+
+def levelised_escalating_price(
+    price_per_mwh: float, term_years: int, escalation_pct: float, discount_rate: float
+) -> float:
+    """Levelised price of a contract escalating each year, equal energy each year.
+
+    Domain: ``price_per_mwh`` finite and >= 0; ``term_years`` a whole number >= 1;
+    ``escalation_pct`` in (-100, 100]; ``discount_rate`` a finite fraction >= 0.
+    """
+    price = _v.non_negative("price_per_mwh", price_per_mwh)
+    term = _whole_years(term_years)
+    growth = _v.in_range("escalation_pct", escalation_pct, -100.0, 100.0, low_inclusive=False) / 100.0
+    rate = _v.non_negative("discount_rate", discount_rate)
+    years = np.arange(1, term + 1, dtype=float)
+    discount = (1.0 + rate) ** -years
+    prices = price * (1.0 + growth) ** (years - 1.0)
+    return float(np.sum(prices * discount) / np.sum(discount))
+
+
+def hourly_cfe_match(load_mwh: object, carbon_free_mwh: object) -> dict[str, float]:
+    """Hourly carbon-free match of a load by a carbon-free supply shape.
+
+    Domain: two non-empty 1-D series of equal length, every entry finite and >= 0,
+    with a load total above zero.
+    """
+    load = _shape("load_shape_mwh", load_mwh)
+    supply = _shape("carbon_free_shape_mwh", carbon_free_mwh)
+    if load.shape != supply.shape:
+        raise ValueError(
+            f"load_shape_mwh and carbon_free_shape_mwh must have the same length, "
+            f"got {load.size} and {supply.size}"
+        )
+    total = float(load.sum())
+    if total <= 0.0:
+        raise ValueError("load_shape_mwh must have a total above zero")
+    matched = float(np.minimum(load, supply).sum())
+    return {"load_mwh": total, "matched_mwh": matched, "match_pct": 100.0 * matched / total}
+
+
+def ppa_vs_grid_cost_screen(
+    contract_price_per_mwh: float,
+    term_years: int,
+    escalation_pct: float,
+    load_shape_mwh: object,
+    region: str,
+    *,
+    carbon_free_shape_mwh: object,
+    discount_rate: float,
+    grid_price_per_mwh: float | None = None,
+    grid_escalation_pct: float = 0.0,
+    emission_factor_t_per_mwh: float | None = None,
+    price_basis: str | None = None,
+    emission_basis: str | None = None,
+) -> dict[str, Any]:
+    """Levelised contract cost against grid supply, hourly match and avoided CO2e.
+
+    ``grid_price_per_mwh`` (with ``grid_escalation_pct``) adds the levelised grid
+    price and the contract premium over it; ``emission_factor_t_per_mwh`` adds
+    avoided t CO2e over the period the shapes cover. Either left out is ``None``.
+    """
+    place = _text("region", region)
+    prices_from = _text("price_basis", price_basis, optional=True) or NOT_ESTABLISHED
+    emissions_from = _text("emission_basis", emission_basis, optional=True) or NOT_ESTABLISHED
+    contract = levelised_escalating_price(
+        contract_price_per_mwh, term_years, escalation_pct, discount_rate
+    )
+    grid = None
+    if grid_price_per_mwh is not None:
+        grid = levelised_escalating_price(
+            grid_price_per_mwh, term_years, grid_escalation_pct, discount_rate
+        )
+    else:
+        _v.in_range("grid_escalation_pct", grid_escalation_pct, -100.0, 100.0, low_inclusive=False)
+    match = hourly_cfe_match(load_shape_mwh, carbon_free_shape_mwh)
+    avoided = None
+    if emission_factor_t_per_mwh is not None:
+        factor = _v.non_negative("emission_factor_t_per_mwh", emission_factor_t_per_mwh)
+        avoided = match["matched_mwh"] * factor
+    return {
+        "region": place,
+        "levelised_contract_usd_per_mwh": contract,
+        "levelised_grid_usd_per_mwh": grid,
+        "premium_over_grid_usd_per_mwh": None if grid is None else contract - grid,
+        **match,
+        "avoided_tco2e": avoided,
+        "basis_risk_band": _BASIS_RISK_NOTE,
+        "price_basis": prices_from,
+        "emission_basis": emissions_from,
+        "notice": SCREENING_NOTICE,
+    }

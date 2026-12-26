@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import sys
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -107,21 +108,54 @@ def bend_geometry(
 
     Returns ``bends`` (vertex index, deflection angle, tangent length, arc
     length), ``straight_lengths_m`` per leg after the tangents are trimmed,
-    ``minimum_straight_m`` and the bent centreline ``length_m``. Raises when
-    the tangents of two bends overlap on a leg or a vertex reverses the line.
+    ``minimum_straight_m`` and the bent centreline ``length_m``. Raises
+    ``ValueError`` when the tangents of two bends overlap on a leg (beyond a
+    1e-9 relative rounding tolerance; an overlap within it is clamped to a
+    straight of 0) or a vertex reverses the line.
+
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; any
+    other value raises ``ValueError``):
+
+    - ``vertices``: at least two points of 2 or 3 coordinates each, as a
+      sequence of sequences or a 2-D array (``validate.finite_values``: every
+      coordinate a finite real; NumPy integer and float types accepted),
+      consecutive points distinct. Leg lengths, the product of two adjacent
+      leg lengths and the bent length must fit in a float (coordinates up to
+      about 1e154 m always do).
+    - ``bend_radius_m``: a finite real above zero (``validate.positive``;
+      NumPy scalars and a 0-d numeric array accepted).
+
+    Booleans (Python and NumPy), masked entries, NaN, infinities, None,
+    timedelta and datetime values, complex values and text are refused for
+    both inputs.
     """
-    radius = _number("bend_radius_m", bend_radius_m, positive=True)
-    points = [tuple(float(c) for c in v) for v in vertices]
-    if len(points) < 2:
+    try:
+        radius = validate.positive("bend_radius_m", bend_radius_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    array = validate.finite_values("vertices", vertices)
+    if array.size == 0 or (array.ndim == 2 and len(array) < 2):
         raise ValueError("a centreline needs at least two vertices")
+    if array.ndim != 2 or array.shape[1] not in (2, 3):
+        raise ValueError("vertices must be points of 2 or 3 coordinates each")
+    points = [tuple(row) for row in array.tolist()]
     legs = [math.dist(p, q) for p, q in zip(points, points[1:])]
     if min(legs) <= 0:
         raise ValueError("consecutive vertices must not coincide")
+    if not all(math.isfinite(leg) for leg in legs):
+        raise ValueError("vertices: a leg length does not fit in a float")
     bends = []
     for i in range(1, len(points) - 1):
         a = [q - p for p, q in zip(points[i - 1], points[i])]
         b = [q - p for p, q in zip(points[i], points[i + 1])]
-        cos_theta = sum(x * y for x, y in zip(a, b)) / (legs[i - 1] * legs[i])
+        product = legs[i - 1] * legs[i]
+        if not math.isfinite(product) or product < sys.float_info.min:
+            raise ValueError(
+                f"vertices: legs {i - 1} and {i} are too long or too short for the "
+                f"bend angle at vertex {i} to fit in a float")
+        cos_theta = sum(x * y for x, y in zip(a, b)) / product
+        if not math.isfinite(cos_theta):
+            raise ValueError(f"vertices: the bend angle at vertex {i} does not fit in a float")
         theta = math.acos(max(-1.0, min(1.0, cos_theta)))
         if math.isclose(theta, math.pi, abs_tol=1e-9):
             raise ValueError(f"vertex {i} reverses the line; no bend fits")
@@ -140,12 +174,15 @@ def bend_geometry(
                 f"bends of radius {radius} m overlap on leg {j} ({leg:.6g} m long, "
                 f"{tangent[j] + tangent[j + 1]:.6g} m of tangent)")
         straights.append(max(left, 0.0))
+    length = sum(straights) + sum(b["arc_length_m"] for b in bends)
+    if not math.isfinite(length):
+        raise ValueError("the bent centreline length does not fit in a float")
     return {
         "bend_radius_m": radius,
         "bends": bends,
         "straight_lengths_m": straights,
         "minimum_straight_m": min(straights),
-        "length_m": sum(straights) + sum(b["arc_length_m"] for b in bends),
+        "length_m": length,
     }
 
 
