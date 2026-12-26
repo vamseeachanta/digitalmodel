@@ -1,22 +1,22 @@
 {
   "artifacts": {
     "README.md": "0025b3d50b2ce64829b5be34a0de36f0161ec0879592c437c74f0e922a48fb58",
-    "changes.json": "f9fe5ba62e523d67cf1975deb408cfe426caa62cdf37e90671c9a92a74eb65d1",
-    "index.html": "7375c6216b99d6431bb07a14583d27adcf4ea9738afaaad09548be57620ddfad",
-    "results.json": "add34810fb1ccb707472cac494b5f1076eb6de678c34126d6a47254d0aec8727"
+    "changes.json": "580eaa82838753ff3bdeabe8546278ed081c9773ed9ac408e7b532bdb63483db",
+    "index.html": "6a5de37e2ed9156f7a8e3121ca0fd95f6bedc01de3c8b8c9ee626b97b3c3b6dd",
+    "results.json": "1d2124fbdce3a3aff715ae2095803279367c815d7332cfc4fc90b844562c003d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_catenary_riser_module_report.py": "c0c1fc974e590fa4b74e44fa1b499afcf42d02f1910869314456d1ed1bd011ee",
+    "scripts/reports/build_catenary_riser_module_report.py": "2add2047819ba0fe8ce53ed8e5d499d7f312084119646a632b8dec9b6a300680",
     "src/digitalmodel/subsea/catenary_riser/__init__.py": "34ca653e5145489b5c681c881619412192299ad32c8c38761c4a99e25d9c3424",
     "src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md": "139d87461baa8dda019eed375454781bffbfb1485e94a93e1aa8102161ad3fac",
     "src/digitalmodel/subsea/catenary_riser/effective_weight.py": "0d3171e978c15085ccd99a889874ce6de42206a4f20ca3bd38f8dd609d52e33b",
     "src/digitalmodel/subsea/catenary_riser/models.py": "9718da48d415e5f3de15542836ac9840ade1117373877dd9b3319d12d674f4b8",
     "src/digitalmodel/subsea/catenary_riser/simple_catenary.py": "a96bfda0f88d2a59202d8895aec0d3b2034949a8f9aab964c5355d1ff577a5a9",
-    "tests/reporting/test_catenary_riser_module_report.py": "3a6b6ef6e79332f7c5dbea2dab461cd65e05a155644f4b6db57bd67a56285af0",
+    "tests/reporting/test_catenary_riser_module_report.py": "f1e2707d8f235e09a31778dc5770ede1bbbbf328d8bb965c20e46b3fd60a8bab",
     "tests/subsea/catenary_riser/test_weight_component_hand_checks.py": "4459a0d7a08e035d4c4ba4c3d37ac07f4863aade2e6a2c7cc7e73544524c019c"
   }
 }

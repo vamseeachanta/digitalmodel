@@ -21,7 +21,8 @@ CHANGES = [{
         "engineering-basis unit riser worked by hand, a horizontal-tension sweep, "
         "the top-tension and geometry solution routes and the buoyancy-module "
         "balance. The review found no defect that changes a result; six findings "
-        "are recorded without a change in method."
+        "are recorded without a change in method. Stored results are rounded to "
+        "10 significant figures so that the rebuild does not depend on the numpy build."
     ),
 }]
 SOURCES = [
@@ -98,8 +99,30 @@ def cat_summary(r):
     return {k: (bool(getattr(r, k)) if k == "converged" else float(getattr(r, k))) for k in FIELDS}
 
 
+SIGNIFICANT = 10
+
+
+def rounded(value):
+    """Round computed floats to SIGNIFICANT figures, recursively.
+
+    numpy's transcendental functions can differ in the last bit between builds
+    and CPUs; the stored artifacts must not depend on that.
+    """
+    if isinstance(value, bool) or not isinstance(value, (float, dict, list)):
+        return value
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [rounded(v) for v in value]
+    return float(f"{value:.{SIGNIFICANT}g}")
+
+
 def calculate():
-    """Call the public API on the synthetic inputs."""
+    """Call the public API on the synthetic inputs; floats rounded to SIGNIFICANT figures."""
+    return rounded(_calculate())
+
+
+def _calculate():
     from dataclasses import asdict
 
     from digitalmodel.subsea.catenary_riser import (
@@ -210,7 +233,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic unit riser (OD 508.000 mm, wall 25.000 mm, steel 7850, contents 850 and water 1025 kg/m³), the public API gives an effective weight of {ew['effective_weight']:.6f} N/m [S]. At H = 500 kN in 1000 m of water the static catenary has a suspended arc of {w['arc_length']:.3f} m, a span of {w['horizontal_offset']:.3f} m, a top tension of {w['top_tension'] / 1e3:.3f} kN and a top angle of {w['top_angle']:.4f}° from vertical [S]. These agree with the closed forms in section 5 to 1e-12 relative. They also agree with the module's own engineering-basis worksheet to its six published decimals [B]. The buoyancy-module balance reproduces the basis example, {data['module_force']:.5f} N/m [B, S].</p>
+<p>For the synthetic unit riser (OD 508.000 mm, wall 25.000 mm, steel 7850, contents 850 and water 1025 kg/m³), the public API gives an effective weight of {ew['effective_weight']:.6f} N/m [S]. At H = 500 kN in 1000 m of water the static catenary has a suspended arc of {w['arc_length']:.3f} m, a span of {w['horizontal_offset']:.3f} m, a top tension of {w['top_tension'] / 1e3:.3f} kN and a top angle of {w['top_angle']:.4f}° from vertical [S]. These agree with the closed forms in section 5 to 1e-9 relative; stored values are rounded to 10 significant figures. They also agree with the module's own engineering-basis worksheet to its six published decimals [B]. The buoyancy-module balance reproduces the basis example, {data['module_force']:.5f} N/m [B, S].</p>
 <p>The review found no defect that changes a result. It records six findings: a redundant result field, a touchdown-angle check that cannot pass for a positive minimum, uncited library properties, standard names without implemented clauses, and two model limits (section 8). The model is static, inextensible and without bending stiffness or current. No code acceptance check is made. This report covers the static path only; section 9 lists the rest of the package.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
