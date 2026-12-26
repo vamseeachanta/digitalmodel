@@ -72,6 +72,22 @@ gives a row's types as `equipment.support_types` entries, and `slay_stinger`
 returns those of its rollers; the generator then writes each type's U, V or flat
 geometry and diameter, with its default stiffness.
 
+The E02 and E03 rows also hold the line type of their tensioner slider section
+(`slider_line_types`, from `05_line_types.yml`): an OrcaFlex General-category
+line type, converted from te and kN to kg and N. `pipelay_cases.slider_line_types`
+returns it. The loader checks that each section given by a segment count names
+a slider line type of its row, and that each slider line type has a section.
+
+| Row | Slider | OD, ID (m) | Mass (kg/m) | EI (N·m²) | EA (N) | GJ (N·m²) |
+|---|---|---|---|---|---|---|
+| `e02-hinged-stinger-piggyback` | Laypipe Slider | 0.30, 0.26 | 138.0 | 3.674e7 | 1.0e3 | 2.841e7 |
+| `e03-detailed-hinged-stinger` | Pipe Slider | 0.25, 0.22 | 86.93 | 1.627e7 | 1.0e2 | 1.259e7 |
+
+Table 3. Slider line types in `data.json`, rounded here; `data.json` holds the
+source values. Both have normal and axial drag coefficients 1.2 and 0.008,
+normal and axial added-mass coefficients 1 and 0, seabed lateral friction 0.5
+and Poisson ratio 0.293. The source leaves the y entries of EI, Ca and Cd blank.
+
 Not established: tensioner capacity, ramp angle, stinger radius of the
 explicit-geometry E01, frame-built E03 and articulated E04 stingers, pipe steel grade and SMYS, J-lay and reel-lay rows,
 and published field lay-vessel data. Study axes passed to the generator are the
