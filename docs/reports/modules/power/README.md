@@ -3,8 +3,8 @@
 The [module report](index.html) reviews `microgrid/droop_control` in `src/digitalmodel/power`.
 It works the droop curves by hand, shares an island load between two
 generators and recommends droop settings for a target split. It also sweeps
-the island load to the total rating and beyond. It records four fixed
-fail-opens and three open findings. The other power sub-packages are not
+the island load to the total rating and beyond. It records six corrected findings
+and the common no-load frequency assumption. The other power sub-packages are not
 covered yet.
 
 Rebuild from the repository root:

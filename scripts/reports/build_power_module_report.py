@@ -28,6 +28,15 @@ CHANGES = [{
         "1492.45 kW at full load). A NaN target split gave a 10 % droop, and "
         "splits not summing to 1 were accepted."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Independent review corrected the positive infinity history and the "
+        "zero-droop replay. The solver rejects invalid records, inconsistent "
+        "nominal frequencies, negative loads and unconverged balances. "
+        "Recommendations preserve the split or raise an error. The sweep "
+        "adds 1450 kW to check operation with only B below rating."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -45,7 +54,7 @@ INVENTORY = {
     "power_at_frequency": ("GovernorDroop; frequency [Hz].", "P = P_r (f_nom - f) / (f_nom d) [kW], clipped to [0, P_r]."),
     "reactive_at_voltage": ("AVRDroop; voltage [V].", "Q = Q_r (V_nom - V) / (V_nom d) [kVAR], clipped to [0, Q_r]."),
     "parallel_load_sharing": ("Generators; load [kW]; nominal frequency [Hz].", "Frequency [Hz], output per generator [kW, % rated], unserved load [kW]."),
-    "recommend_droop_settings": ("Generators; target load fractions summing to 1.", "Droop [%] per generator, average 5 %, clipped to [0.01, 10]."),
+    "recommend_droop_settings": ("Generators; target load fractions summing to 1.", "Droop [%] per generator, average 5 %, refused outside [0.01, 10]."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a design.
 INPUTS = {
@@ -53,7 +62,7 @@ INPUTS = {
     "nominal_freq_hz": 60.0, "load_kw": 900.0, "curve_freq_hz": 59.0,
     "avr": {"rated_kvar": 600.0, "droop_pct": 4.0, "nominal_v": 480.0, "voltage_v": 470.4},
     "splits": [0.6, 0.4],
-    "load_sweep_kw": [300.0, 600.0, 900.0, 1200.0, 1400.0, 1500.0, 1800.0],
+    "load_sweep_kw": [300.0, 600.0, 900.0, 1200.0, 1400.0, 1450.0, 1500.0, 1800.0],
 }
 
 
@@ -77,14 +86,15 @@ def calculate():
 
     def gen(name, iso=False, rated=None, droop=None):
         g = i[name]
-        return dc.Generator(name, dc.GovernorDroop(rated or g["rated_kw"], droop if droop is not None else g["droop_pct"],
-                                                   i["nominal_freq_hz"]),
-                            dc.AVRDroop(0.6 * (rated or g["rated_kw"]), 4.0, 480.0), iso)
+        kw = g["rated_kw"] if rated is None else rated
+        pct = g["droop_pct"] if droop is None else droop
+        return dc.Generator(name, dc.GovernorDroop(kw, pct, i["nominal_freq_hz"]),
+                            dc.AVRDroop(0.6 * kw, 4.0, 480.0), iso)
 
     pair = [gen("a"), gen("b")]
     av = i["avr"]
     try:
-        dc.parallel_load_sharing([gen("a", droop=0.0), gen("b")], 1500.0)
+        dc.parallel_load_sharing([gen("a", droop=0.0), gen("b", rated=1000.0)], 1500.0)
         f2 = "accepted"
     except ValueError as exc:
         f2 = f"ValueError: {exc}"
@@ -143,7 +153,7 @@ def render(data):
     sweep_rows = "".join(
         f"<tr><td>{load:.0f}</td><td>{r['frequency_hz']:.4f}</td><td>{r['gen_outputs'][0]['power_kw']:.2f}</td>"
         f"<td>{r['gen_outputs'][1]['power_kw']:.2f}</td><td>{r['unserved_kw']:.2f}</td></tr>"
-        for load, r in zip(i["load_sweep_kw"], data["load_sweep"]))
+        for load, r in zip(i["load_sweep_kw"], data["load_sweep"], strict=True))
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -157,7 +167,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For two synthetic droop generators on a 60 Hz island (1000 kW at 4 % droop and 500 kW at 5 %) carrying 900 kW, the public API gives a frequency of {d['frequency_hz']:.4f} Hz with {pa:.2f} kW and {pb:.2f} kW, and no unserved load [H, S]. The hand solution is 58.4571 Hz, 642.86 kW and 257.14 kW; the solver stops within 0.01 kW of the load, and the test holds it to that tolerance [T]. With the 1000 kW machine isochronous, it carries all 900 kW at 60 Hz, because in this module a droop machine produces nothing at nominal frequency [S].</p>
-<p>The code review found four fail-opens, now fixed. A NaN load returned 0 kW served and 0 kW unserved. A non-isochronous 0 % droop machine carried nothing while its rating counted as capacity, so a 1500 kW load on two 1000 kW machines served 1000 kW and reported 0 kW unserved. The droop-only solver returned the midpoint of the next interval instead of the converged point: at full load, 1500 kW of capacity served 1492.45 kW and reported 0 kW unserved. A NaN target split gave a 10 % droop recommendation. All of these inputs are now refused, and the converged point is returned. Three further findings are recorded in section 8.</p>
+<p>Revision A addressed four faults. A NaN load returned 0 kW served and 0 kW unserved. A non-isochronous 0 % droop machine carried nothing while its rating counted as capacity, so a 1500 kW load on two 1000 kW machines served 1000 kW and reported 0 kW unserved. The droop-only solver returned the midpoint of the next interval instead of the converged point: at full load, 1500 kW of capacity served 1492.45 kW and reported 0 kW unserved. A NaN target split gave a 10 % droop recommendation. The solver now rejects invalid inputs and returns the converged point at full load. Revision B also rejects distorted splits and negative loads. Section 8 gives the limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -170,40 +180,41 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Nominal frequency; island load</td><td>60; 900</td><td>Hz; kW</td><td>[H]</td></tr>
 <tr><td>AVR: rating; droop; nominal voltage; voltage</td><td>600; 4; 480; 470.4</td><td>kVAR; %; V; V</td><td>[H]</td></tr>
 <tr><td>Target split for two 1000 kW machines</td><td>0.6; 0.4</td><td>-</td><td>[H]</td></tr>
-<tr><td>Average droop of recommendations</td><td>5</td><td>%</td><td>[S] module choice, called typical in the docstring; no source cited</td></tr>
-<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] module constant</td></tr>
+<tr><td>Average droop of recommendations</td><td>5</td><td>%</td><td>[S] module choice, a normalization choice with no design criterion established</td></tr>
+<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of the load within capacity</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Droop curve: P = P<sub>r</sub> (f<sub>nom</sub> - f) / (f<sub>nom</sub> d), clipped to [0, P<sub>r</sub>]. Zero output is therefore at nominal frequency, and rated output at f<sub>nom</sub> (1 - d). With droop machines only, the solver bisects on frequency until &Sigma;P is within 0.01 kW of the load. Load above the total rating is reported as unserved. Isochronous machines hold nominal frequency and share the remainder in proportion to rating. Recommended droop is d<sub>i</sub> &prop; P<sub>r,i</sub> / s<sub>i</sub>, scaled to an average of 5 % [S]. The module names IEEE 1547.4-2011 section 5 as its reference; that clause is not checked here against the publisher copy.</p>
+<p>For positive fractional droop d [D], P = P<sub>r</sub> (f<sub>nom</sub> - f) / (f<sub>nom</sub> d), clipped to [0, P<sub>r</sub>]. Zero output is therefore at nominal frequency, and rated output at f<sub>nom</sub> (1 - d). With droop machines only, the solver bisects on frequency until &Sigma;P is within the tolerance of the load capped at total rating. Failure to converge raises ValueError. Load above the total rating is reported as unserved. Isochronous machines hold nominal frequency and share the remainder in proportion to rating. Below saturation, output shares depend on rating divided by droop. For positive fractions summing to one within 1e-9, recommended droop is d<sub>i</sub> &prop; P<sub>r,i</sub> / s<sub>i</sub>, scaled to an average of 5 % [S]. Applicability of IEEE 1547.4-2011 section 5 is not established because the publisher text was unavailable. The clipping limits, zero output at zero droop in the standalone curves and isochronous dispatch are model choices [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Module-level public names of <code>{MODULE}</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
-<p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz.</p>
+<p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
 <p>Isochronous A: B gives 0 kW at 60 Hz, so A carries {iso['gen_outputs'][0]['power_kw']:.3f} kW at {iso['frequency_hz']:.1f} Hz. Recommended droop for a 0.6 / 0.4 split of two 1000 kW machines: raw values 1000 / 0.6 = 1666.67 and 1000 / 0.4 = 2500, scale (1666.67 + 2500) / (2 &times; 5) = 416.667, droops {w['recommended_droop_pct'][0]:.3f} % and {w['recommended_droop_pct'][1]:.3f} % [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/power/microgrid/test_droop_inputs_7106.py</code> checks the four refusals, and that served plus unserved load equals the load at full capacity. <code>tests/reporting/test_power_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call. Frequencies are checked to 1e-4 Hz below saturation, and every row is checked for a power balance within 0.01 kW. The test also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on synthetic inputs; no measured island data or second implementation is compared.</p>
+<p><code>tests/power/microgrid/test_droop_inputs_7106.py</code> checks input limits, convergence and that served plus unserved load equals the load at full capacity. <code>tests/reporting/test_power_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call. Frequencies are checked to 1e-4 Hz below saturation, and every row is checked for a power balance within 0.01 kW and utilisation within 0.002 percentage points. The test also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on synthetic inputs; no measured island data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Load [kW]</th><th>Frequency [Hz]</th><th>A [kW]</th><th>B [kW]</th><th>Unserved [kW]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 4. Load sweep, generators A and B in droop, 60 Hz nominal.</p>
 <p>Frequency falls linearly at 60 / 35,000 Hz per kW until A saturates at 1400 kW. From there it falls faster, at 0.006 Hz per kW, because only B responds. At 1500 kW and above the frequency is not unique: every frequency at or below 57.0 Hz gives 1500 kW. The solver reports one point in that range, and the load above 1500 kW is unserved. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> A NaN or infinite load returned nominal frequency, 0 kW served and 0 kW unserved. It now raises ValueError, as does a non-finite or non-positive nominal frequency [S, T].</li>
+<li><b>F1, fixed.</b> A NaN load returned nominal frequency and zero served and unserved load. Positive infinity gave infinite unserved load. The solver rejects non-finite loads, invalid generator records and non-positive or mismatched nominal frequencies [S, T].</li>
 <li><b>F2, fixed.</b> A non-isochronous 0 % droop machine produced 0 kW at every frequency, while its rating counted as capacity. With 1500 kW of load on 1000 kW at 0 % plus 1000 kW at 5 %, the solver served 1000 kW and reported 0 kW unserved. It now raises <code>{esc(w['f2_zero_droop'])}</code> [S, T].</li>
-<li><b>F3, fixed.</b> The droop-only bisection broke on the power tolerance after it had moved a bound. It then returned the midpoint of the new interval, not the point that met the tolerance. At 1500 kW on the 1500 kW pair it served 1492.45 kW and reported 0 kW unserved. The converged point is now returned [S, T].</li>
+<li><b>F3, fixed.</b> The droop-only bisection broke on the power tolerance after it had moved a bound. It then returned the midpoint of the new interval, not the point that met the tolerance. At 1500 kW on the 1500 kW pair it served 1492.45 kW and reported 0 kW unserved. The solver returns the converged point or raises ValueError if frequency resolution prevents a balance [S, T].</li>
 <li><b>F4, fixed.</b> <code>recommend_droop_settings</code> turned a NaN split into a 10 % droop through its clamp, and accepted splits summing to 0.6. Both are now refused [S, T].</li>
-<li><b>F5, open.</b> The clamp to [0.01, 10] % changes the ratio of the recommended droops without a warning, so a clamped recommendation no longer gives the target split [S].</li>
-<li><b>F6, open.</b> Negative load is treated as zero load without a message [S].</li>
-<li><b>F7, open.</b> The convention is zero output at nominal frequency. A generator with a no-load speed set above nominal is not modelled, so droop machines next to an isochronous machine always carry 0 kW [S].</li>
+<li><b>F5, fixed.</b> For equal ratings and fractions 0.9999 and 0.0001, a 5 % mean requires 0.001 % and 9.999 %. The former falls below 0.01 %. Recommendations outside [0.01, 10] % now raise ValueError because clipping changes the split [S, T].</li>
+<li><b>F6, fixed.</b> The solver rejects negative load. Zero load gives zero output at nominal frequency [S, T].</li>
+<li><b>F7, model limit.</b> All governors share the island nominal frequency. At that frequency a droop unit supplies 0 kW. In a mixed group, demand above isochronous capacity is unserved. The recommendation assumes droop units only [S].</li>
 <li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, and the sub-packages <code>analysis</code>, <code>commissioning</code>, <code>datacenter</code>, the rest of <code>microgrid</code>, <code>protection</code> and <code>protocols</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 should return a warning or refuse a recommendation that needs clamping. F6 should refuse negative load. F7 needs a decision on whether to add a no-load frequency setting. The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
+<p>A separate no-load speed setting would extend the model (F7). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
+<li>[D] <a href="https://github.com/NREL-Sienna/PowerSimulationsDynamics.jl/blob/03acde980eaae3e6c41a71958bce1556d05c1ab9/docs/src/component_models/outer_control.md#L36-L58">PowerSimulationsDynamics.jl, outer control, equations 2f and 2g</a>. With steady measurements, zero power references and per-unit slopes on the respective ratings, the active and reactive droop relations agree. This comparison of linear slopes does not validate a physical governor or AVR.</li>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source and docstrings; digests below.</li>
 <li>[T] The test files named in section 6.</li>
@@ -220,8 +231,8 @@ README = f"""# Power module report: microgrid droop control
 The [module report](index.html) reviews `{MODULE}` in `{PACKAGE}`.
 It works the droop curves by hand, shares an island load between two
 generators and recommends droop settings for a target split. It also sweeps
-the island load to the total rating and beyond. It records four fixed
-fail-opens and three open findings. The other power sub-packages are not
+the island load to the total rating and beyond. It records six corrected findings
+and the common no-load frequency assumption. The other power sub-packages are not
 covered yet.
 
 Rebuild from the repository root:

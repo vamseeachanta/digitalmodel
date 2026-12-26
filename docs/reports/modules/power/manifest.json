@@ -1,19 +1,19 @@
 {
   "artifacts": {
-    "README.md": "c201a335d1c78efe53f9b5691305146ebaddc0e58d8b551993f4e8c65d062ae3",
-    "changes.json": "f65cd94a88458a8e3c92be4ea752a0cf5094e84ac6bd3da10b2cde7271498665",
-    "index.html": "015beeb525f2ec2c079841a7442da5484cf8470949cf0fc7644248e12071db7f",
-    "results.json": "29cd22832a7d446b84fc7c2b30578bb1eb73feff8f487c80800ebe49d5dbfc87"
+    "README.md": "0a2d99b74fe25099a51bd669a9470220e5555da52c3f5ec235755c04344c4c5b",
+    "changes.json": "c212dd3cb5e2ba2a22d53455080de4c4d9f4784476da3fd903dc1724b675a15d",
+    "index.html": "328c208ca3e61f26053a353b79b250fc231394734b90efd989c85d0a446c1488",
+    "results.json": "f9dfdb81fc5af95261216621753fe48730ce970b69538fadda328ea0775fc35f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "781d5a84448fdc3ab8dfbff8f238b84131be7aedbc5557e40715c2592a9ca537",
-    "src/digitalmodel/power/microgrid/droop_control.py": "35dce02e09547e0536c95049a3e67e86449518c755650d102e16c76e47602604",
+    "scripts/reports/build_power_module_report.py": "cbd8b4cea067d102bcc3a132fe2b75314ed412bfa17ad4ffb2cff1d4e991aa41",
+    "src/digitalmodel/power/microgrid/droop_control.py": "b074e185b4191cba1d4040e2637e337d7870bd0fc51c319e759436e07460a8f6",
     "tests/power/microgrid/test_droop_control.py": "9d3c23f83ee9fd299341322c55ee60066041b86deac9b3b2a19b95e78cd1040f",
-    "tests/power/microgrid/test_droop_inputs_7106.py": "69014657a56fed939dccbfaa6b9d26590d9108610eaa70414c61ff90399583f9",
-    "tests/reporting/test_power_module_report.py": "7bca6f6ce36b3e8ca3453342401d116726a1ad3eb9feeb41c1cbb1750c0c915d"
+    "tests/power/microgrid/test_droop_inputs_7106.py": "a57626171573a8a94649dbcb6799c8f711725aee4d127d158caebe4e05bd6496",
+    "tests/reporting/test_power_module_report.py": "144f889ab1170615ec9bddcf5e8d5e5a09a4d8ea898b74b97835283a042007ca"
   }
 }

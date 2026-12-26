@@ -37,6 +37,10 @@ def hand_sharing(load_kw):
 def assert_row(row, load_kw):
     f, pa, pb, unserved = hand_sharing(load_kw)
     a, b = (o["power_kw"] for o in row["gen_outputs"])
+    assert [o["gen_id"] for o in row["gen_outputs"]] == ["a", "b"]
+    assert [o["pct_rated"] for o in row["gen_outputs"]] == pytest.approx(
+        [pa / 10, pb / 5], abs=0.002
+    )
     assert a == pytest.approx(pa, abs=0.01)
     assert b == pytest.approx(pb, abs=0.01)
     assert a + b + row["unserved_kw"] == pytest.approx(load_kw, abs=0.01)
@@ -44,7 +48,7 @@ def assert_row(row, load_kw):
     if f is not None:
         assert row["frequency_hz"] == pytest.approx(f, abs=1e-4)
     else:
-        assert row["frequency_hz"] <= 57.0 + 1e-4
+        assert 0 <= row["frequency_hz"] <= 57.0 + 1e-4
 
 
 def assert_oracle(data):
@@ -56,8 +60,11 @@ def assert_oracle(data):
     iso = w["isochronous_a"]
     assert iso["frequency_hz"] == 60.0
     assert [o["power_kw"] for o in iso["gen_outputs"]] == pytest.approx([900.0, 0.0], abs=1e-12)
+    assert iso["unserved_kw"] == 0
+    assert [o["pct_rated"] for o in iso["gen_outputs"]] == [90, 0]
     assert w["recommended_droop_pct"] == pytest.approx([4.0, 6.0], rel=1e-12)
     assert w["f2_zero_droop"].startswith("ValueError")
+    assert data["inputs"]["load_sweep_kw"] == [300, 600, 900, 1200, 1400, 1450, 1500, 1800]
     for load, row in zip(data["inputs"]["load_sweep_kw"], data["load_sweep"], strict=True):
         assert_row(row, load)
 
@@ -96,3 +103,38 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_sweep_covers_the_single_unsaturated_machine():
+    data = builder().calculate()
+    i = data["inputs"]["load_sweep_kw"].index(1450)
+    assert_row(data["load_sweep"][i], 1450)
+
+
+def test_oracle_rejects_wrong_utilisation():
+    data = builder().calculate()
+    data["load_sweep"][0]["gen_outputs"][0]["pct_rated"] = 100
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_report_distinguishes_nan_and_infinity():
+    page = builder().render(builder().calculate())
+    assert "infinite unserved load" in page
+    assert "F5, fixed" in page and "F6, fixed" in page
+
+
+def test_zero_droop_replay_uses_two_1000_kw_units(monkeypatch):
+    from digitalmodel.power.microgrid import droop_control as dc
+
+    solve = dc.parallel_load_sharing
+    cases = []
+
+    def record(units, load, *args):
+        if units[0].governor.droop_percent == 0:
+            cases.append((load, [g.governor.rated_power_kw for g in units]))
+        return solve(units, load, *args)
+
+    monkeypatch.setattr(dc, "parallel_load_sharing", record)
+    builder().calculate()
+    assert cases == [(1500, [1000, 1000])]
