@@ -267,6 +267,9 @@ def jetted_clay_uplift(
     time_years: float,
     wall_friction_angle_deg: float,
     k_gamma: float = 2.0,
+    wall_shear_strength_pa: float | None = None,
+    wall_adhesion_factor: float | None = None,
+    wall_vertical_effective_stress_pa: float | None = None,
 ) -> dict:
     """Uplift resistance of jetted clay backfill, F110 Table B-8 (jetting row).
 
@@ -282,6 +285,16 @@ def jetted_clay_uplift(
     [0.55, 0.80], su/s'v in [0.22, 0.26] and Nc by Eq. (B.23); the low end pairs
     the low eta and ratio, the high end the high ones. Ht is the height after
     the about 10 % settlement loss F110 B.4.6 notes; the caller applies it.
+
+    Eq. (B.33) holds for ``K0 s'v tan(phi) < alpha su`` (p. 54), su the
+    average shear strength of the intact clay along the trench wall. The
+    symbol list under the equation defines neither alpha nor s'v, so the
+    condition is checked only when the caller gives all three of
+    ``wall_shear_strength_pa`` (su), ``wall_adhesion_factor`` (alpha, in
+    (0, 1]) and ``wall_vertical_effective_stress_pa`` (s'v; F110 takes the
+    pipe centre as the representative depth for the consolidated strength).
+    When the condition fails, Hcons by Eq. (B.33) and the resistance are not
+    established. Without the three inputs the condition is reported unchecked.
 
     D, g, B, Ht and Cv must be finite and positive, H and t finite and
     non-negative, r in [0, 1] and phi in (0, 90) degrees. Outside 1 < H/D < 8
@@ -299,11 +312,39 @@ def jetted_clay_uplift(
     if not 0.0 < phi_deg < 90.0:
         raise ValueError(f"wall_friction_angle_deg must be in (0, 90), got {phi_deg}")
     kg = _v.positive("k_gamma", k_gamma)
+    wall = (wall_shear_strength_pa, wall_adhesion_factor, wall_vertical_effective_stress_pa)
+    if any(v is not None for v in wall) and any(v is None for v in wall):
+        raise ValueError("wall_shear_strength_pa, wall_adhesion_factor and "
+                         "wall_vertical_effective_stress_pa are given together or not at all")
     basis = f"{F110} App. B.4.3 and B.4.6, Eq. (B.23), (B.31) to (B.33), Table B-8 (jetting)"
+    condition: dict | str = ("Eq. (B.33) applies for K0 s'v tan(phi) < alpha su of the intact "
+                             "wall clay; this condition is not checked here")
+    if wall[0] is not None:
+        su_wall = _v.positive("wall_shear_strength_pa", wall_shear_strength_pa)
+        alpha = _v.positive("wall_adhesion_factor", wall_adhesion_factor)
+        if alpha > 1.0:
+            raise ValueError(f"wall_adhesion_factor must be in (0, 1], got {alpha}")
+        sigma = _v.positive("wall_vertical_effective_stress_pa",
+                            wall_vertical_effective_stress_pa)
+        phi_w = math.radians(phi_deg)
+        lhs = (1.0 - math.sin(phi_w)) * sigma * math.tan(phi_w)
+        rhs = alpha * su_wall
+        condition = {
+            "checked": True, "k0_sigma_v_tan_phi_pa": lhs, "alpha_su_pa": rhs,
+            "satisfied": lhs < rhs, "basis": f"{F110} App. B.4.6, Eq. (B.33), p. 54",
+            "inputs_note": ("alpha and s'v are caller inputs: the Eq. (B.33) symbol list does "
+                            "not define them; su is the average shear strength of the intact "
+                            "clay along the trench wall"),
+        }
     ratio = h / d
     if any(math.isclose(ratio, edge, rel_tol=1e-9) for edge in (1.0, 8.0)) or not 1.0 < ratio < 8.0:
         return {"status": "not established", "h_over_d": ratio, "basis": basis,
                 "reason": "Table B-8 formulae hold for 1 < H/D < 8"}
+    if isinstance(condition, dict) and not condition["satisfied"]:
+        return {"status": "not established", "h_over_d": ratio, "basis": basis,
+                "hcons_condition": condition,
+                "reason": ("Eq. (B.33) does not apply: K0 s'v tan(phi) is not below alpha su, "
+                           "so Hcons and the Table B-8 resistance are not established")}
     tc = ht * ht / (kg * cv)
     h_prime = min(math.sqrt(kg * cv * t), ht)
     phi = math.radians(phi_deg)
@@ -332,8 +373,7 @@ def jetted_clay_uplift(
         "eta": list(JETTED_ETA), "su_over_sigma_v": list(JETTED_SU_RATIO),
         "local_n_per_m": local, "global_n_per_m": glob, "governing": governing,
         "mobilisation_displacement_m": [0.03 * d, 0.07 * d],
-        "hcons_condition": ("Eq. (B.33) applies for K0 s'v tan(phi) < alpha su of the intact "
-                            "wall clay; this condition is not checked here"),
+        "hcons_condition": condition,
         "warnings": warnings, "basis": basis,
         "safety_factor": "none applied; F110 Sec. 8.3 gamma_UR is not part of this screen",
     }

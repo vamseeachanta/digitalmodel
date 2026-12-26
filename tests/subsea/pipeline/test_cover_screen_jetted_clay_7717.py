@@ -96,3 +96,15 @@ def test_jetted_clay_inputs_must_be_the_named_keys(bad):
 def test_jetted_clay_k_gamma_is_passed_through():
     one = screen(uplift_jetted_clay={**JET, "k_gamma": 1.0})["uplift_shear_resistance"]
     assert one["consolidated_height_m"] == pytest.approx(math.sqrt(0.75), rel=1e-12)
+
+
+def test_jetted_clay_wall_condition_is_passed_through():
+    wall = {"wall_shear_strength_pa": 10e3, "wall_adhesion_factor": 0.5,
+            "wall_vertical_effective_stress_pa": 7.5e3}
+    met = screen(uplift_jetted_clay={**JET, **wall})["uplift_shear_resistance"]
+    assert met["status"] == "established"
+    assert met["hcons_condition"]["satisfied"] is True
+    failed = screen(uplift_jetted_clay={**JET, **wall, "wall_shear_strength_pa": 3e3})
+    up = failed["uplift_shear_resistance"]
+    assert up["status"] == "not established"
+    assert up["hcons_condition"]["satisfied"] is False
