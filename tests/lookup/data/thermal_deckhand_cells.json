@@ -1,0 +1,463 @@
+{
+ "tool": "thermal_growth",
+ "url": "https://www.aceengineer.com/api/mcp",
+ "captured": "2026-12-23T21:51Z",
+ "cells": [
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 315.96599074405066,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.09242005229263482,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 94.78979722321519,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.027726015687790442,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 184.62459609534247,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.05400269435788767,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 55.387378828602735,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.0162008083073663,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 1119.2016973871212,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.32736649648573296,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 335.76050921613637,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.09820994894571988,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 653.9696276891447,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.1912861160990748,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 196.1908883067434,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.05738583482972244,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.3239,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 493.9436655162674,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.1444785221635082,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.3239,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 148.1830996548802,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.04334355664905246,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.3239,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 379.9561031015848,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.11113716015721355,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.3239,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 113.98683093047545,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.03334114804716407,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 1749.6268745810642,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.5117658608149613,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 524.8880623743192,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.15352975824448836,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 1345.86483349837,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.3936654637982732,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 25.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 403.75945004951103,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 25.0
+   },
+   "free_growth_m": 0.11809963913948197,
+   "thermal_strain": 0.0002925,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 1263.8639629762026,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 1.4787208366821571,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 379.15918889286075,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 0.4436162510046471,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 738.4983843813699,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 0.8640431097262027,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.3239,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 221.54951531441094,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 0.2592129329178608,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 4476.806789548485,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 5.237863943771727,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 1343.0420368645455,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 1.5713591831315181,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 2615.8785107565786,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 3.060577857585197,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 35.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 1.0,
+    "submerged_weight_n_m": 10000.0
+   },
+   "tool_arguments": {
+    "length_m": 784.7635532269736,
+    "expansion_coefficient_per_c": 1.17e-05,
+    "temperature_change_c": 100.0
+   },
+   "free_growth_m": 0.918173357275559,
+   "thermal_strain": 0.00117,
+   "warnings": []
+  }
+ ]
+}
