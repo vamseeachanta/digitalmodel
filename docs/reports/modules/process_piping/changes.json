@@ -105,7 +105,7 @@
     "revision": "U"
   },
   {
-    "change": "Re-exports the pipe flexibility screen from the package __init__: every name in pipe_flexibility.__all__ is now importable from digitalmodel.process_piping and is the same object. The package-level pipe_flexibility_screen is the pipe_flexibility function, not the one of the same name in flexibility_screen.py (#8064), which this report does not cover. Binds branch commit 76e86dfc, which holds the new __init__.py and pipe_flexibility.py. No reported value changes.",
+    "change": "Re-exports the pipe flexibility screen from the package __init__: every name in pipe_flexibility.__all__ is now importable from digitalmodel.process_piping and is the same object. The package-level pipe_flexibility_screen is the pipe_flexibility function, not the one of the same name in flexibility_screen.py (#8064), which this report does not cover. The inverse pressure check now applies the forward factor limits. The screen rejects Boolean inputs before unit conversion and refuses unrepresentable results. Binds branch commit e9a498b3. No reported value changes.",
     "date": "2026-12-26",
     "revision": "V"
   }

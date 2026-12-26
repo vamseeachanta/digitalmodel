@@ -26,7 +26,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="76e86dfc135cb53decae8bab6e4367a05fe1b9e2",
+    reviewed_revision="e9a498b35ca4f61cf0b304a6ab06654aabc361ec",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -172,8 +172,9 @@ SPEC = kit.ReportSpec(
               "digitalmodel.process_piping and is the same object. The package-level "
               "pipe_flexibility_screen is the pipe_flexibility function, not the one of "
               "the same name in flexibility_screen.py (#8064), which this report does "
-              "not cover. Binds branch commit 76e86dfc, which holds the new __init__.py "
-              "and pipe_flexibility.py. No reported value changes."}],
+              "not cover. The inverse pressure check now applies the forward factor limits. "
+              "The screen rejects Boolean inputs before unit conversion and refuses "
+              "unrepresentable results. Binds branch commit e9a498b3. No reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
