@@ -216,11 +216,12 @@ def coating_breakdown_mean(a: float, b: float, design_life_years: float) -> floa
     """Design mean coating breakdown factor ``f_cm = a + b * t_f / 2`` (capped at 1.0).
 
     This is the capped midpoint used to size the mean current and anode
-    mass. Once ``a + b * t_f`` passes 1 it exceeds the time average of
-    ``min(a + b*t, 1)``; that average is
+    mass. For a < 1, once ``a + b * t_f`` passes 1 it exceeds the time
+    average of ``min(a + b*t, 1)`` (at a = 1 both are 1.0); that average is
     ``coating_breakdown_exposure(a, b, t_f) / t_f``. For a = 0.2, b = 0.2/yr
-    and t_f = 8 yr this function gives 1.0, the time average 0.8. DNV-RP-B401
-    (2021) Sec. 3.4.5 permits a reduced mean in that case ("may"); this
+    and t_f = 8 yr this function gives 1.0, the time average 0.8.
+    DNV-RP-B401 (2010, 2017) 6.4.5 permits a reduced mean in that case
+    ("may"); the 2021 clause, Sec. 3.4.5, is assumed, not checked. This
     kernel keeps the capped midpoint and does not apply it.
     """
     return coating_breakdown_linear(a, b, design_life_years / 2.0)
@@ -259,7 +260,8 @@ def coating_breakdown_exposure(a: float, b: float, design_life_years: float) -> 
         cap_time = (MAX_BREAKDOWN_FACTOR - a) / b
         if cap_time < life and not math.isclose(cap_time, life, rel_tol=1e-9):
             ramp_end = cap_time
-    return a * ramp_end + b * ramp_end**2 / 2.0 + (life - ramp_end)
+    # ramp_end * (a + b*ramp_end/2), not b*ramp_end**2: no overflow for a huge life.
+    return ramp_end * (a + b * ramp_end / 2.0) + (life - ramp_end)
 
 
 def coating_breakdown_final(a: float, b: float, design_life_years: float) -> float:

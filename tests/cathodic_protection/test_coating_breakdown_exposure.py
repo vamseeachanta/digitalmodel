@@ -118,3 +118,15 @@ def test_exposure_never_exceeds_design_charge_basis():
                 mean = kernel.coating_breakdown_mean(a, b, life)
                 exposure = kernel.coating_breakdown_exposure(a, b, life)
                 assert exposure / life <= mean + 1e-12
+
+
+@pytest.mark.parametrize(
+    "a,b,expected",
+    [
+        (0.0, 0.0, 0.0),  # 1e200 * 0 = 0
+        (0.2, 1e-300, 2e199),  # cap at 8e299 yr, past the life: 1e200 * (0.2 + 5e-101)
+    ],
+)
+def test_huge_life_does_not_overflow(a, b, expected):
+    """ramp_end**2 overflowed above about 1.3e154 yr; the factored form does not."""
+    assert kernel.coating_breakdown_exposure(a, b, 1e200) == pytest.approx(expected)
