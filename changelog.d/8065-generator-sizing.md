@@ -1,0 +1,1 @@
+- Genset sizing screen: site derating from the manufacturer's rates, unit count with n, n+1, n+2 or 2n redundancy, and voltage dip on the step load by the impedance method (part of #8065).
