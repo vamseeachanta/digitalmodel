@@ -1,0 +1,1 @@
+- Free-span screens: the in-line L/D factor, the march cap and the sag ratio now use the coated outer diameter, as DNV-RP-F105 (2006) Sec. 2.3.3 and 6.7.2 define D; coated in-line allowable spans get shorter, bare pipe is unchanged (follow-up to #7650). The screen inputs now refuse booleans and NumPy booleans.

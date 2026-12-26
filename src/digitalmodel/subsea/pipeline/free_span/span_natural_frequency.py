@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate
+
 from .models import (
     BoundaryConditionF105,
     NaturalFrequencyResult,
@@ -85,7 +87,16 @@ def _validate_finite(name: str, value: float, *, minimum: float | None = None,
 
 
 def _validate_span_input(inp: PipeSpanInput) -> None:
-    """Validate quantities consumed by frequency, onset and Level-1 checks."""
+    """Validate quantities consumed by frequency, onset and Level-1 checks.
+
+    Accepted domain: Python or NumPy real scalars (a 0-d numeric array too). od_m, wt_m,
+    span_length_m, E, the densities of steel and water, the gamma factors, SCF and
+    gamma_s finite and > 0; the coating mass, CSF, content density, Uc, gap, sag and
+    both dampings finite and >= 0; hydrodynamic_od_m None or finite and >= od_m;
+    wave_velocity_ms None or finite and >= 0; Se finite; 2 wt_m < od_m. Booleans, NumPy
+    booleans, masked values, NaN, None (other than the two defaults), time spans,
+    dates, complex values and text are refused.
+    """
     if not isinstance(inp, PipeSpanInput):
         raise ValueError("inp must be a PipeSpanInput")
     for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa",
@@ -107,6 +118,23 @@ def _validate_span_input(inp: PipeSpanInput) -> None:
     if inp.wave_velocity_ms is not None:
         _validate_finite("wave_velocity_ms", inp.wave_velocity_ms, minimum=0.0)
     _validate_finite("effective_axial_force_N", inp.effective_axial_force_N)
+    # The checks above keep their messages; validate then refuses what math.isfinite
+    # lets through (Python and NumPy booleans, np.timedelta64, masked values).
+    for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa",
+                 "steel_density_kgm3", "water_density_kgm3", "gamma_k",
+                 "gamma_on_IL", "gamma_on_CF", "gamma_IL", "gamma_CF",
+                 "stress_concentration_factor", "gamma_s"):
+        validate.positive(name, getattr(inp, name))
+    for name in ("coating_mass_kgm", "concrete_stiffness_factor", "content_density_kgm3",
+                 "current_velocity_ms", "seabed_gap_m", "sag_m", "structural_damping",
+                 "hydrodynamic_damping"):
+        validate.non_negative(name, getattr(inp, name))
+    # None is the documented default of these two: bare pipe, no waves.
+    if inp.hydrodynamic_od_m is not None:
+        validate.positive("hydrodynamic_od_m", inp.hydrodynamic_od_m)
+    if inp.wave_velocity_ms is not None:
+        validate.non_negative("wave_velocity_ms", inp.wave_velocity_ms)
+    validate.finite("effective_axial_force_N", inp.effective_axial_force_N)
     if not isinstance(inp.bc, BoundaryConditionF105):
         raise ValueError("bc must be a BoundaryConditionF105")
 
@@ -220,10 +248,12 @@ class SpanNaturalFrequency:
         buckled and has no natural frequency: ValueError, not 0 Hz.
         """
         _validate_finite("ce", ce, minimum=0.0)
+        validate.non_negative("ce", ce)
         self.require_axial_stability()
         inp = self._inp
         C1 = _C1[inp.bc]
-        sag_ratio = inp.sag_m / inp.od_m
+        # F105 (2006) Sec. 6.7.2: delta/D with D the outer diameter including coating.
+        sag_ratio = inp.sag_m / hydrodynamic_diameter(inp)
         sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
         # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
         Pcr = self.critical_compressive_load_N

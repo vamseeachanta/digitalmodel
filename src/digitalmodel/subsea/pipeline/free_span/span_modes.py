@@ -47,7 +47,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from digitalmodel.common import validate
 
-from .models import PipeSpanInput
+from .models import PipeSpanInput, hydrodynamic_diameter
 from .span_fatigue_damage import _SECONDS_PER_YEAR, SpanFatigueDamage
 
 DIRECTIONS = ("IL", "CF")
@@ -360,8 +360,11 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
     1 year wave velocity Uw (None means no waves; a sea state needs Uw resolved first, as
     ``FreespanVIVFatigue.screen_modes`` does). fn is the lowest frequency of each direction,
     and the table needs at least one IL and one CF mode. The demand terms are those of
-    :class:`SpanAllowableLength`. Accepted domain: Uc, Uw and e finite and >= 0; D, L and
-    the gamma factors finite and > 0; mode values as for :class:`SpanMode`.
+    :class:`SpanAllowableLength`. D in both terms is the coated diameter
+    ``hydrodynamic_diameter(inp)`` (Sec. 2.3.3). Accepted domain: inp as in
+    :class:`SpanAllowableLength` (Uc, Uw and e finite and >= 0; D, L and the gamma
+    factors finite and > 0; booleans, time spans and text refused); mode values as
+    for :class:`SpanMode`.
     """
     from .span_allowable_length import (
         _LD_DIVISOR, CRITERION_CROSS_FLOW, CRITERION_IN_LINE, CRITERION_NONE,
@@ -388,7 +391,8 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
     # Sec. 2.3.3: Uc / alpha with alpha floored at 0.6 is min(Uc + Uw, Uc / 0.6).
     # _in_line_demand takes this velocity in place of the Uc + Uw its docstring names.
     velocity_il = min(velocity, inp.current_velocity_ms / _ALPHA_MIN)
-    length_factor = max(0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * inp.od_m))
+    # F105 (2006) Sec. 2.3.3 (p.15): D in L/D includes the coating.
+    length_factor = max(0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * hydrodynamic_diameter(inp)))
     required_il = inp.gamma_IL * _in_line_demand(inp, velocity_il) * length_factor
     required_cf = inp.gamma_CF * _cross_flow_demand(inp, velocity)
     ratio_il = lowest["IL"] / required_il if required_il > 0.0 else math.inf

@@ -37,7 +37,8 @@ spec (a line between two anchors); static equilibrium is not run, see
 Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
 thickness, density, from the steel outwards) enter the submerged weight,
 the effective mass (their mass) and, through the outer coated diameter, the
-added mass, the gap ratio e/D and the onset reduced velocities. Bending
+added mass, the gap ratio e/D, the onset reduced velocities and the in-line
+L/D factor (F105 2006 Sec. 2.3.3, where D includes the coating). Bending
 stiffness is the steel pipe's unless the case carries the opt-in key
 ``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
 :func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
@@ -240,7 +241,8 @@ def expand_cases(
     A pipe may carry ``coatings``: a list of ``{"name", "thickness_m",
     "density_kgm3"}`` from the steel outwards (caller inputs). Each case then
     records them with ``geometry.outer_diameter_m``; they enter the submerged
-    weight only (see the module note).
+    weight, the effective mass and, through the coated diameter, the onset
+    screens and the in-line L/D factor (see the module note).
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -515,7 +517,7 @@ def concrete_stiffness_for_case(
 _COATING_GAP = (
     f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
-    "diameter enter the effective mass, added mass and onset screens"
+    "diameter enter the effective mass, added mass, onset screens and L/D factor"
 )
 _CSF_GAP = (
     f"{NOT_ESTABLISHED}: field-joint bending stress check that {STANDARD} Sec. 6.2.5 "

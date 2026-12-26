@@ -153,10 +153,12 @@ class PipeSpanInput:
     # Coating (#7298), appended likewise. Defaults give the bare steel pipe.
     # coating_mass_kgm   mass of all coating layers per metre [kg/m], added to the
     #                    effective mass
-    # hydrodynamic_od_m  outer (coated) diameter [m] for the added mass, the gap
-    #                    ratio e/D, the reduced velocity, Ks and the wave
-    #                    kinematics; None = od_m. Bending stiffness, the stress
-    #                    range, the sag ratio and the L/D terms keep the steel od_m.
+    # hydrodynamic_od_m  outer (coated) diameter D [m] for the added mass, the gap
+    #                    ratio e/D, the reduced velocity, Ks, the wave kinematics,
+    #                    the in-line L/D factor (F105 2006 Sec. 2.3.3), the sag
+    #                    ratio delta/D (Sec. 6.7.2) and the D of D (Ds - t) in the
+    #                    stress range (Sec. 6.7.5); None = od_m. Bending stiffness
+    #                    and the Ds of the stress range keep the steel od_m.
     coating_mass_kgm: float = 0.0
     hydrodynamic_od_m: float | None = None
 
