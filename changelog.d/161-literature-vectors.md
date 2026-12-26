@@ -1,0 +1,1 @@
+- Added 76 literature cases and a pile-capacity example for #161. The audit now checks numerical coverage across 19 domains and links the fixtures to source records and shared inputs.
