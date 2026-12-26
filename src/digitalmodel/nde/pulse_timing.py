@@ -4,6 +4,26 @@
 
 from collections.abc import Sequence
 from math import isfinite
+from numbers import Real
+
+
+def _finite_floats(values: Sequence[float]) -> list[float]:
+    """Return the samples as floats; refuse booleans, non-real and overflow."""
+    out = []
+    for value in values:
+        # bool is an int subclass; a truth value is not a time or a pressure.
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise TypeError(
+                f"timestamps and pressure must be real numbers, got {value!r}"
+            )
+        try:
+            number = float(value)
+        except OverflowError:
+            raise ValueError("timestamps and pressure must be finite") from None
+        if not isfinite(number):
+            raise ValueError("timestamps and pressure must be finite")
+        out.append(number)
+    return out
 
 
 def pulse_peak_time(time_s: Sequence[float], pressure: Sequence[float]) -> float:
@@ -30,15 +50,17 @@ def pulse_peak_time(time_s: Sequence[float], pressure: Sequence[float]) -> float
         Timestamp in seconds of the unique absolute peak.
 
     Raises:
-        ValueError: If arrays are empty, mismatched, nonfinite, unordered,
-            identically zero, or have tied absolute maxima.
+        TypeError: If a sample is a boolean or not a real number.
+        ValueError: If arrays are empty, mismatched, nonfinite (an integer
+            beyond the float range included), unordered after conversion to
+            float, identically zero, or have tied absolute maxima.
     """
     if len(time_s) != len(pressure):
         raise ValueError("time_s and pressure must have the same length")
     if not len(time_s):
         raise ValueError("time_s and pressure must be nonempty")
-    if not all(isfinite(value) for value in (*time_s, *pressure)):
-        raise ValueError("timestamps and pressure must be finite")
+    time_s = _finite_floats(time_s)
+    pressure = _finite_floats(pressure)
     if any(later <= earlier for earlier, later in zip(time_s, time_s[1:])):
         raise ValueError("timestamps must be strictly increasing")
     magnitudes = [abs(value) for value in pressure]
@@ -48,4 +70,4 @@ def pulse_peak_time(time_s: Sequence[float], pressure: Sequence[float]) -> float
         raise ValueError("pressure must contain a nonzero pulse")
     if magnitudes.count(peak) != 1:
         raise ValueError("absolute pressure peak must be unique")
-    return float(time_s[magnitudes.index(peak)])
+    return time_s[magnitudes.index(peak)]

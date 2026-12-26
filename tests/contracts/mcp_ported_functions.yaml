@@ -303,3 +303,11 @@ functions:
     output: loss_of_load_probability
     expected: 0.001184
     source: hand, the tool example; three 600 kW units at q = 0.02 carrying 1000 kW lose the load when two or more are out, so LOLP = 3 x 0.02^2 x 0.98 + 0.02^3 = 0.001176 + 0.000008 = 0.001184 (engine from #8074; aceengineer-website#646 tests/parity/mcp-parity/power_path_availability.json first case)
+
+  - path: digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients.box_hydro_coefficients
+    tool: box_hydro_coefficients
+    tool_file: mcp-server/tools/box-hydro-coefficients.js
+    parameters: [weight_air_te, weight_water_te, length_m, width_m, height_m, perforation_pct, xg_m, yg_m, zg_m, rotation_branch_ratio]
+    output: z
+    expected: 65.06172035169753
+    source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)

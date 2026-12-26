@@ -294,7 +294,9 @@
             "wave_height_m",
             "wave_period_s",
             "wave_direction_deg",
-            "current_reference_speed_m_s"
+            "current_reference_speed_m_s",
+            "current_reference_direction_deg",
+            "current_profile_depth_m_factor_rotation_deg"
           ],
           "properties": {
             "wave_theory": {
@@ -312,6 +314,21 @@
             },
             "current_reference_speed_m_s": {
               "$ref": "#/$defs/nonneg"
+            },
+            "current_reference_direction_deg": {
+              "type": "number"
+            },
+            "current_profile_depth_m_factor_rotation_deg": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
             }
           }
         },
