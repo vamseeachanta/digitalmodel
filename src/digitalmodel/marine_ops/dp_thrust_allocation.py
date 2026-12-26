@@ -58,8 +58,6 @@ __all__ = ["Allocation", "allocate_thrust"]
 _LIMIT_RTOL = 1e-6
 # Widening of every limit in the retry passes, relative to the largest thrust limit.
 _RELAX = (1e-2 * _LIMIT_RTOL, 0.5 * _LIMIT_RTOL)
-# SLSQP restarts at most, from its own result while that more than halves the cost.
-_RESTARTS = 8
 # Largest to smallest cost weight accepted (#7090 read 4).
 _MAX_WEIGHT_RATIO = 1e6
 
@@ -131,9 +129,10 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     held thrusters, fixed thruster lines and a fully determined layout leave
     no equality rows for SLSQP. The first pass then solves the limits as
     given: a linear program finds a feasible start and SLSQP the least cost
-    from it, with the cost divided by its start value so that SLSQP's
-    absolute ``ftol`` acts as a relative stop, restarted from its result
-    while that more than halves the cost. If the linear program finds none, or SLSQP fails, the next pass
+    from it. Each thrust component is first divided by the square root of
+    its weight, so the cost is the plain sum of squares and SLSQP's absolute
+    ``ftol`` meets the same conditioning whatever the weights (#7090 read 5).
+    If the linear program finds none, or SLSQP fails, the next pass
     widens every limit by the next ``_RELAX`` margin and starts from the
     first feasible start found. A limit that is just met (a rate limit a
     hair below the change the demand needs, or a demand on the thrust-limit
@@ -166,6 +165,10 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     n = a_eq.shape[1]
     if n == 0:
         return np.zeros(0)
+    # z = d v with d = 1/sqrt(cost_w): the cost becomes |v|^2, so skewed
+    # weights neither stop SLSQP early nor break its line search (#7090 read 5).
+    d = 1.0 / np.sqrt(cost_w)
+    a_ub, a_eq, cost_w = a_ub * d, a_eq * d, np.ones(n)
     _, s, vt = np.linalg.svd(a_eq)
     rank = int(np.sum(s > s.max(initial=0.0) * max(a_eq.shape) * np.finfo(float).eps))
     z0 = np.linalg.pinv(a_eq) @ b_eq
@@ -174,10 +177,9 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     basis = vt[rank:].T
     a_y, b_y = a_ub @ basis, b_ub - a_ub @ z0
     if basis.shape[1] == 0:
-        return z0 if np.max(-b_y, initial=0.0) <= _LIMIT_RTOL else None
+        return d * z0 if np.max(-b_y, initial=0.0) <= _LIMIT_RTOL else None
     w_y = basis.T * cost_w  # cost in y: (z0 + N y)' W (z0 + N y)
     hess, grad0 = w_y @ basis, w_y @ z0
-    cost0 = float(z0 @ (cost_w * z0))
     start = None
     message = ""
     for margin in (0.0, *_RELAX):
@@ -194,32 +196,16 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
         if b_y.size:
             constraints.append({"type": "ineq", "fun": lambda y, m=margin: b_y + m - a_y @ y,
                                 "jac": lambda y: -a_y})
-        # SLSQP's ftol is absolute: the cost is divided by its value at the
-        # start, so ftol acts as a relative stop whatever the weight scale, and
-        # SLSQP restarts from its result while that more than halves the cost
-        # (#7090 read 4: skewed weights stopped it early). A relative 1e-14 is
-        # past SLSQP's precision (it fails its line search), so 1e-12.
-        y, solved, res = start, False, None
-        for _ in range(_RESTARTS):
-            ref = float(y @ hess @ y + 2.0 * grad0 @ y) + cost0
-            if ref <= 0.0:  # zero cost: y is the least cost
-                solved = True
-                break
-            res = minimize(lambda v, r=ref: float(v @ hess @ v + 2.0 * grad0 @ v) / r, y,
-                           jac=lambda v, r=ref: 2.0 * (hess @ v + grad0) / r, method="SLSQP",
-                           constraints=constraints, options={"ftol": 1e-12, "maxiter": 500})
-            if not res.success:
-                break
-            solved, y = True, res.x
-            if float(y @ hess @ y + 2.0 * grad0 @ y) + cost0 > 0.5 * ref:
-                break
-        if solved and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
-            return z0 + basis @ y
-        message = res.message if res is not None else "no SLSQP result"
+        res = minimize(lambda y: float(y @ hess @ y + 2.0 * grad0 @ y), start,
+                       jac=lambda y: 2.0 * (hess @ y + grad0), method="SLSQP",
+                       constraints=constraints, options={"ftol": 1e-14, "maxiter": 500})
+        if res.success and np.max(a_y @ res.x - b_y, initial=0.0) <= _LIMIT_RTOL:
+            return d * (z0 + basis @ res.x)
+        message = res.message
         if margin == _RELAX[-1]:
-            y = _frank_wolfe(lp.x, y, a_y, b_y + margin, hess, grad0, cost0)
+            y = _frank_wolfe(lp.x, res.x, a_y, b_y + margin, hess, grad0, float(z0 @ (cost_w * z0)))
             if y is not None and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
-                return z0 + basis @ y
+                return d * (z0 + basis @ y)
             message = f"{message}; Frank-Wolfe gap above tolerance"
     if start is None and not message:
         return None
@@ -274,7 +260,8 @@ def allocate_thrust(
     positive cost weight per thruster, in thruster order (default 1 each),
     the largest at most ``_MAX_WEIGHT_RATIO`` (1e6) times the smallest: the
     least cost is checked against an independent QP solver up to that ratio,
-    and SLSQP stops measurably above it beyond (#7090 read 4). The solve uses
+    and beyond it the solve can raise or end measurably above that cost
+    (#7090 reads 4 and 5). The solve uses
     the weights divided by the largest, so the thrust does not depend on the
     weight unit or overall scale; ``cost`` is reported with the caller's
     weights and is inf if it overflows (weights near the largest float).

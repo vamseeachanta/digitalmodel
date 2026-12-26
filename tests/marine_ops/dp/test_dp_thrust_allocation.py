@@ -616,9 +616,10 @@ def test_extreme_uniform_weight_scale(c):
 
 
 # Fourth read of #7090: skewed weights stopped SLSQP early with a feasible, costly
-# result. The objective is now divided by its start value (relative stop) and SLSQP
-# restarts; weight ratios past 1e6 are refused, as SLSQP is measurably above an
-# independent QP solver there (Clarabel sweep in the PR body).
+# result. Fifth read: the relative stop that fixed it raised on ordinary inputs.
+# Each thrust component is now divided by the square root of its weight, so SLSQP
+# sees a plain sum of squares; weight ratios past 1e6 are refused, as the solve can
+# raise or end measurably above an independent QP solver there (PR body).
 
 def _skewed():
     return [Thruster("A", 20.0, 5.0, 1000.0), Thruster("B", 20.0, -10.0, 1000.0),
@@ -631,7 +632,7 @@ def test_skewed_weights_give_the_least_cost():
     # (2700 + 3s)^2 + s^2 + (1400 + 3s)^2 + (700 + s)^2 is least at 13000 + 20 s = 0,
     # s = -650: B (750, -650), |B| = 992.5 kN, C (550, -50), cost 562500 + 422500
     # + 302500 + 2500 = 1290000. A's small share lowers that to 1289999.375 (Clarabel).
-    # Before the fix: 1292039.4 (0.16 % high); main gave 2.58e11.
+    # Round 3 of this PR gave 1292039.4 (0.16 % high); main was already right here.
     a = allocate_thrust(_skewed(), (1300.0, -700.0, -8000.0), weights=(1e6, 1.0, 1.0))
     assert a.feasible
     assert a.cost <= 1290000.0
@@ -690,3 +691,47 @@ def test_huge_weights_keep_the_cheapest_sector():
 def test_weight_ratio_past_1e6_refused(weights):
     with pytest.raises(ValueError, match="ratio"):
         allocate_thrust(_pair(), (120.0, 0.0, 0.0), weights=weights)
+
+
+# Fifth read of #7090: default weights, ordinary inputs. The relative SLSQP stop
+# raised RuntimeError (line search) at Mz -151 and on (2, 1, -33) below; main solves
+# both. Costs from Clarabel 0.11.1 over every sector (interior point, so a hair above).
+
+def _read5_trio():
+    return [Thruster("A", -38.0, 11.0, 100.0),
+            Thruster("B", 25.0, 10.0, 2000.0, forbidden_zones_deg=((222.0, 354.0),)),
+            Thruster("C", 12.0, 6.0, 1000.0)]
+
+
+@pytest.mark.parametrize("mz, cost", [(-150.0, 32.622948485), (-151.0, 32.8474008558),
+                                      (-152.0, 33.0730605501)])
+def test_default_weights_ordinary_demand_solved(mz, cost):
+    a = allocate_thrust(_read5_trio(), (1.0, -5.0, mz))
+    assert a.feasible
+    assert a.cost == pytest.approx(cost, rel=1e-7)
+
+
+def test_small_demand_five_thrusters_least_cost():
+    # Demand (2, 1, -33) kN, kN m on thrusters of up to 2000 kN: costs near 1e-7 in
+    # scaled units. Clarabel gives 1.66349690882 (its absolute gap stop is 1e-12, so
+    # good to about 1e-6 here); main gives 1.66349661477. The relative stop raised.
+    ts = [Thruster("T0", -34.0, 7.0, 2000.0, forbidden_zones_deg=((73.0, 150.0),)),
+          Thruster("T1", -33.0, 12.0, 600.0, forbidden_zones_deg=((341.0, 471.0),)),
+          Thruster("T2", 46.0, 11.0, 600.0),
+          Thruster("T3", 34.0, -7.0, 300.0),
+          Thruster("T4", 29.0, 8.0, 300.0, forbidden_zones_deg=((316.0, 405.0),))]
+    a = allocate_thrust(ts, (2.0, 1.0, -33.0))
+    assert a.feasible
+    assert a.cost == pytest.approx(1.66349690882, rel=1e-6)
+
+
+def test_spread_weights_ratio_1e6_solved():
+    # Weights spread over the whole 1e6 ratio (Clarabel 375167.747681); the relative
+    # stop and main both raised here.
+    ts = [Thruster("T0", 15.0, -9.0, 100.0), Thruster("T1", -20.0, 13.0, 2000.0),
+          Thruster("T2", 42.0, 7.0, 300.0, forbidden_zones_deg=((65.0, 190.0),)),
+          Thruster("T3", 29.0, -7.0, 2000.0, forbidden_zones_deg=((183.0, 207.0),)),
+          Thruster("T4", 10.0, 13.0, 600.0)]
+    a = allocate_thrust(ts, (-17.0, 6.0, 178.0), weights=(4412, 35931, 1, 10**6, 16327))
+    assert a.feasible
+    assert a.cost == pytest.approx(375167.747681, rel=1e-7)
