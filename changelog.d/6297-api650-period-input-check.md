@@ -1,0 +1,1 @@
+- `hydrodynamics.sloshing.api650_convective_period` refuses NaN, infinity and bool inputs with `ValueError` instead of returning NaN or raising `ZeroDivisionError` (#6297).
