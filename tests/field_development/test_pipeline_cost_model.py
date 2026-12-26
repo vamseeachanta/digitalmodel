@@ -319,3 +319,10 @@ def test_capex_sensitivity_refuses_an_unknown_key(inputs, where):
         common["vesel_day_rate"] = 1000.0
     with pytest.raises(ValueError, match=r"unknown input 'vesel_day_rate'.*case 0"):
         capex_sensitivity([case], **common)
+
+
+def test_capex_sensitivity_names_the_failing_case(inputs):
+    """#8241 F3: the index points at the case that holds the unknown key."""
+    cases = [{"vessel_day_rate": 1000.0}, {"lay_rate_m_per_dya": 6.0}]
+    with pytest.raises(ValueError, match=r"unknown input 'lay_rate_m_per_dya' in case 1"):
+        capex_sensitivity(cases, lay_rate_m_per_day=12.0, **inputs)
