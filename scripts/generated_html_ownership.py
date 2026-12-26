@@ -111,6 +111,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_signal_processing_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_bom_module_report.py": (
+        "renders the riser BOM costing analysis under "
+        "docs/reports/modules/riser_bom, not docs/api; "
+        "tests/reporting/test_riser_bom_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_w2w_gangway_module_report.py": (
         "renders the walk-to-work gangway analysis under "
         "docs/reports/modules/w2w_gangway, not docs/api; "
@@ -121,6 +127,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the VIV analysis vortex shedding core analysis under "
         "docs/reports/modules/viv_analysis, not docs/api; "
         "tests/reporting/test_viv_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_tank_gauging_module_report.py": (
+        "renders the tank gauging sounding-to-GM-loss analysis under "
+        "docs/reports/modules/tank_gauging, not docs/api; "
+        "tests/reporting/test_tank_gauging_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_rov_module_report.py": (
+        "renders the ROV intervention module report under "
+        "docs/reports/modules/rov, not docs/api; "
+        "tests/reporting/test_rov_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_current_loads_module_report.py": (
@@ -151,6 +169,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_control_systems_module_report.py": (
+        "renders the subsea control-systems analysis under "
+        "docs/reports/modules/control_systems, not docs/api; "
+        "tests/reporting/test_control_systems_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_intervention_module_report.py": (
+        "renders the well intervention analysis under "
+        "docs/reports/modules/intervention, not docs/api; "
+        "tests/reporting/test_intervention_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_on_bottom_stability_module_report.py": (
@@ -195,6 +225,16 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_hipps_module_report.py": (
         "renders the HIPPS analysis under docs/reports/modules/hipps, "
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_uncertainty_module_report.py": (
+        "renders the uncertainty analysis under docs/reports/modules/uncertainty, "
+        "not docs/api; tests/reporting/test_uncertainty_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_corrosion_allowance_module_report.py": (
+        "renders the corrosion_allowance analysis under docs/reports/modules/corrosion_allowance, "
+        "not docs/api; tests/reporting/test_corrosion_allowance_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_hull_wastage_screen_module_report.py": (
