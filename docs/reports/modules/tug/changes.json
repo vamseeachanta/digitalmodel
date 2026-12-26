@@ -8,5 +8,10 @@
     "change": "Recomputed on the module's current air density, 0.001222 t/m3 (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101; it was 0.00122): tow wind force 9.952 to 9.969 t and required pull 22.176 to 22.197 t. No other value changes.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit bc9fc2b9 (the squash merge of #7185), which holds the bound source bytes. The earlier revision 47d2da49 is not a commit of main (#8532). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

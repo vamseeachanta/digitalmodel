@@ -327,6 +327,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_code_checks_module_report.py": (
+        "renders the code_checks analysis under docs/reports/modules/code_checks, "
+        "not docs/api; tests/reporting/test_code_checks_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_code_sensitivity_module_report.py": (
         "renders the code_sensitivity analysis under docs/reports/modules/code_sensitivity, "
         "not docs/api; tests/reporting/test_code_sensitivity_module_report.py verifies "
