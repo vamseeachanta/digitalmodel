@@ -63,6 +63,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
 | 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |
 | 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |
+| 38 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -85,6 +86,7 @@ Table 1. Register revision history.
 | Steel catenary risers | `data/scr_field_installations/data.json` | json | 2 | named-field installations | populated | citation_id per row resolved in sources.yml | none |
 | Steel lazy-wave risers | `data/steel_lazy_wave_risers/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Steel lazy-wave risers | `data/slwr_design_bases/data.json` | json | 2 | published design bases | populated | citation_id per row resolved in sources.yml | none |
+| Top-tensioned risers | `data/ttr_design_bases/data.json` | json | 1 | published design bases | populated | citation_id per row resolved in sources.yml | none |
 | Stack-ups and rig interface | `data/drilling_riser_stackups/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_strings/data.json` | json | 1 | records | populated | citation_id per row resolved in sources.yml | none |
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |

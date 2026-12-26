@@ -31,7 +31,7 @@ DATABASES = frozenset(
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients",
-        "slwr_design_bases",
+        "slwr_design_bases", "ttr_design_bases",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -206,6 +206,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_touchdown_soil(row)
     elif database == "slwr_design_bases":
         _check_slwr_design_basis(row)
+    elif database == "ttr_design_bases":
+        _check_ttr_design_basis(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -490,6 +492,25 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
     for key in ("current_speed_range_m_s", "current_direction_range_deg"):
         low, high = row[key]
         if low > high:
+            raise CatalogueValidationError(f"{key} range must be given low to high")
+
+
+def _check_ttr_design_basis(row: dict[str, Any]) -> None:
+    """Checks for a published TTR design-basis row (#7292).
+
+    The wall is less than half the OD, the yield strength is below the
+    tensile strength, the riser is at least as long as the water depth, and
+    each studied range is given low to high. Values are held as printed.
+    """
+    pipe = row["pipe"]
+    if pipe["wall_thickness_m"] >= pipe["od_m"] / 2:
+        raise CatalogueValidationError("wall thickness must be less than half the OD")
+    if pipe["yield_strength_mpa"] >= pipe["ultimate_tensile_strength_mpa"]:
+        raise CatalogueValidationError("yield strength must be below the tensile strength")
+    if row["riser_length_m"] < row["water_depth_m"]:
+        raise CatalogueValidationError("riser length must not be less than the water depth")
+    for key in ("current_speed_range_m_s", "internal_pressure_range_mpa"):
+        if row[key] is not None and row[key][0] > row[key][1]:
             raise CatalogueValidationError(f"{key} range must be given low to high")
 
 
@@ -922,6 +943,22 @@ def load_slwr_design_bases(
     are not full model inputs.
     """
     return load_database("slwr_design_bases", directory, allow_synthetic=allow_synthetic)
+
+
+def load_ttr_design_bases(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load published top-tensioned riser design bases (#7292).
+
+    Each row holds one published TTR case as printed: host, field, water
+    depth, riser length, pipe, environment, external pressure, the ranges
+    studied and the top tension (``null`` where not printed), with ``gaps``
+    naming what the source does not establish. ``_check_ttr_design_basis``
+    gives the checks applied. The rows are not full model inputs:
+    :mod:`digitalmodel.subsea.riser.ttr_cases` takes every property from the
+    caller.
+    """
+    return load_database("ttr_design_bases", directory, allow_synthetic=allow_synthetic)
 
 
 def load_scr_touchdown_soil(
