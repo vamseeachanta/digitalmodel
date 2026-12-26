@@ -330,13 +330,11 @@ class LiquefactionWorkflow:
         design = workflow_cfg.get("design", {})
 
         result = assess_liquefaction(
-            pga_g=float(seismic["pga_g"]),
-            magnitude=float(seismic["magnitude"]),
+            pga_g=seismic["pga_g"],
+            magnitude=seismic["magnitude"],
             layers=workflow_cfg["layers"],
-            required_factor_of_safety=float(
-                design.get("required_factor_of_safety", 1.2)
-            ),
-            k_sigma=float(design.get("k_sigma", 1.0)),
+            required_factor_of_safety=design.get("required_factor_of_safety", 1.2),
+            k_sigma=design.get("k_sigma", 1.0),
         )
 
         payload = {
