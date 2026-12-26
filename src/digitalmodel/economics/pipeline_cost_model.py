@@ -65,6 +65,7 @@ True
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from math import isfinite, pi
 from numbers import Real
@@ -383,5 +384,31 @@ def capex_sensitivity(
 
     Use for cost vs pipe size (outer_diameter_m, wall_thickness_m), cost vs
     wall thickness, or cost vs vessel (vessel_day_rate, lay_rate_m_per_day).
+
+    Raises:
+        ValueError: a case or the common inputs hold a key that neither
+            estimate_pipeline_capex nor estimate_pipeline_cost accepts; the
+            message names the key and the case index (#8241 F3).
     """
-    return [(c, estimate_pipeline_capex(**{**common, **c})) for c in cases]
+    known = _capex_input_names()
+    results = []
+    for i, c in enumerate(cases):
+        merged = {**common, **c}
+        unknown = sorted(set(merged) - known)
+        if unknown:
+            raise ValueError(
+                f"unknown input {unknown[0]!r} in case {i} of capex_sensitivity; "
+                f"accepted inputs: {', '.join(sorted(known))}"
+            )
+        results.append((c, estimate_pipeline_capex(**merged)))
+    return results
+
+
+def _capex_input_names() -> frozenset[str]:
+    """Keyword names accepted by estimate_pipeline_capex, its base included."""
+    names = set()
+    for fn in (estimate_pipeline_capex, estimate_pipeline_cost):
+        for p in inspect.signature(fn).parameters.values():
+            if p.kind is inspect.Parameter.KEYWORD_ONLY:
+                names.add(p.name)
+    return frozenset(names)
