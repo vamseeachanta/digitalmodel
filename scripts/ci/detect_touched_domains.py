@@ -103,6 +103,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/jacket_frames/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
     ("data/spudcan_penetration/", ("subsea",)),
+    # Read by geotechnical/spudcan_clay_crust_cases.py (specialized), #7713.
+    ("data/spudcan_clay_crust/", ("specialized",)),
     # Read by subsea/pipeline/free_span/span_cases.py and counted by the register (both subsea), #7298.
     ("data/free_span/", ("subsea",)),
     ("data/f110_friction_bounds/", ("subsea",)),
