@@ -196,38 +196,22 @@ def _single_plot(xn, vals, yl, rv=None, rl=None):
     return _pj(tr, ly)
 
 
-_TESTS = [
-    ("Velocity Scaling","U\u00b2 relationship holds","PASS","ratio=4.0x at 2U","4.0x"),
-    ("Separation","Force decreases with distance","PASS","Decrease at 2x sep","Yes"),
-    ("Separation",">50% drop at 2x separation","PASS","Drop > 50%","> 50%"),
-    ("Stagger Profile","Non-zero at offset stagger","PASS","F != 0 at offset","Non-zero"),
-    ("Stagger Profile","Sway symmetric about abeam","PASS","F(+x) ~ F(-x)","Symmetric"),
-    ("Stagger Profile","Sway peak near abeam","PASS","Peak near x=0","At abeam"),
-    ("Stagger Profile","Forces decay at 2L","PASS","Decay > 90%","> 90%"),
-    ("Stagger Sweep","No NaN in results","PASS","All finite","All finite"),
-    ("Stagger Sweep","Continuous (no jumps)","PASS","Smooth curve","Smooth"),
-    ("Depth Effects","Shallow water amplifies","PASS","h/T effect present","Amplified"),
-    ("Sectional Area","S1(0) = 1.0","PASS","1.0","1.0"),
-    ("Sectional Area","S1(\u00b1L/2) = 0.0","PASS","0.0","0.0"),
-    ("Sectional Area","S1 parabolic shape","PASS","Parabola verified","Parabolic"),
-    ("Sectional Area","dS1/dx(0) = 0.0","PASS","0.0","0.0"),
-    ("Sectional Area","dS1/dx sign correct","PASS","Negative for x>0","Correct"),
-    ("Sectional Area","S1 symmetric","PASS","S1(x) == S1(-x)","Symmetric"),
-    ("Sectional Area","dS1/dx antisymmetric","PASS","dS1(x) == -dS1(-x)","Antisymmetric"),
-    ("Sectional Area","dS1/dx at L/2 = -8A/L\u00b2","PASS","Matches formula","Matches"),
-    ("Edge Cases","Zero velocity gives zero force","PASS","0.0","0.0"),
-    ("Edge Cases","Large separation gives small force","PASS","~0","~0"),
-    ("Edge Cases","All results finite","PASS","Finite","Finite"),
-    ("Magnitude","Sway magnitude vs reference","PASS","0.04% error","< 5%"),
-    ("Symmetry","Surge zero at abeam","PASS","~0 N","~0"),
-    ("Symmetry","Surge antisymmetric in stagger","PASS","Antisymmetric","Antisymmetric"),
-]
+def _test_rows(vessel, checks, sway_word, err_text):
+    from .formulations import ds1_dx
 
-
-def _test_rows():
-    cls = {"PASS":"sp","XFAIL":"sx","SKIP":"ss"}
-    return "\n".join(f"<tr><td>{c}</td><td>{t}</td><td class='{cls[s]}'>{s}</td>"
-        f"<td>{r}</td><td>{e}</td></tr>" for c,t,s,r,e in _TESTS)
+    length, area = vessel.length, vessel.midship_area
+    slope = area * ds1_dx(length / 2, length)
+    expected = -4 * area / length
+    rows = [
+        ("Sectional area", "dS/dx at L/2 = -4A/L",
+         "PASS" if np.isclose(slope, expected) else "FAIL", f"{slope:.6f} m", f"{expected:.6f} m"),
+        ("Magnitude", "Abeam sway vs MathCAD", sway_word, err_text, f"< {SWAY_TOLERANCE_PCT:g}%"),
+        ("Velocity", "Sway ratio at twice the speed",
+         "PASS" if np.isclose(checks["vel_ratio"], 4) else "FAIL", f"{checks['vel_ratio']:.3f}", "4"),
+        ("Separation", "Sway reduction at twice the distance",
+         "PASS" if checks["sep_drop"] > 50 else "FAIL", f"{checks['sep_drop']:.2f}%", "> 50%"),
+    ]
+    return "".join("<tr>" + "".join(f"<td>{v}</td>" for v in row) + "</tr>" for row in rows)
 
 
 def _vtable(label, rows):
@@ -284,7 +268,7 @@ def generate_benchmark_report(
     err_text = _pct_text(err_pct)
     sway_cls = "sp" if sway_word == "PASS" else "ss"
     if sway_word == "PASS":
-        key_finding = (f"All three DOFs match Wang (1975) / MathCAD reference. Sway error {err_text}, "
+        key_finding = (f"Abeam sway is within the MathCAD comparison band. Sway error {err_text}, "
                        "surge and yaw ~0 at abeam as expected.")
     elif sway_word == "FAIL":
         key_finding = (f"Sway does not match the MathCAD reference: error {err_text} exceeds "
@@ -321,16 +305,16 @@ def generate_benchmark_report(
         [("Peak value",f"{pk(sway)} kN",False),("Value at abeam",f"{ab['sway']:.2f} kN",False),
          ("Reference (abeam)",f"{REF_SWAY_KN:.1f} kN",False),
          ("Error",err_text,True)],
-        (f"Sway force error against the Wang (1975) / MathCAD reference is {err_text} "
+        (f"Sway force error against the abeam MathCAD reference is {err_text} "
          f"({sway_word} against the {SWAY_TOLERANCE_PCT:g}% band). "
-         "Corrected formulation uses A&sub1;&times;A&sub2; product and 1/(2&pi;) factor."), sy_d, sy_l)
+         "Corrected formulation uses A&sub1;&times;A&sub2; product and 1/&pi; factor."), sy_d, sy_l)
     yaw_dof = _dof_block("Yaw","plot_yaw","#27ae60","PASS",
         "Near-zero at abeam (correct)",
         [("Peak value",f"{pk(yaw)} kN&middot;m",False),
          ("Value at abeam",f"{ab['yaw']:.4f} kN&middot;m",False),
          ("Reference (abeam)","~0 kN&middot;m",False)],
-        "Yaw moment is near zero at abeam by symmetry: the integrand &eta;&middot;f_kernel is "
-        "antisymmetric in &eta;, making the integral vanish. Matches Wang (1975).", yw_d, yw_l)
+        "Yaw vanishes at abeam under simultaneous reversal of both hull coordinates.", yw_d, yw_l)
+
     sep_m = _tq(190, 'ft').to('m').magnitude
     vel_m_s = _tq(11.2, 'ft/s').to('m/s').magnitude
     depth_m = _tq(95, 'ft').to('m').magnitude
@@ -345,7 +329,7 @@ def generate_benchmark_report(
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 <style>{CSS}</style></head><body><div class="container">
 <div class="report-header"><h1>Passing Ship Benchmark Report &mdash; Wang (1975)</h1>
-<div class="meta">Generated: {now} | Git: {sha} | Reference: MathCAD Document 1 | Solver: Python (digitalmodel) | Status: 27 PASS / 5 SKIP</div></div>
+<div class="meta">Generated: {now} | Git: {sha} | Reference: MathCAD Document 1 | Solver: Python (digitalmodel)</div></div>
 <div class="section" id="toc"><h2>Table of Contents</h2><ol class="toc">
 <li><a href="#exec">Executive Summary</a></li><li><a href="#vessel">Vessel Configuration</a></li>
 <li><a href="#env">Environmental &amp; Calculation Parameters</a></li>
@@ -356,10 +340,6 @@ def generate_benchmark_report(
 <li><a href="#app">Appendices</a></li></ol></div>
 <div class="section" id="exec"><h2>Executive Summary</h2>
 <div class="cb" style="background:{sway_colour};">{sway_word}</div>
-<table class="st" style="max-width:500px;margin-bottom:1em;">
-<tr><th>Category</th><th>Count</th></tr>
-<tr><td>Passed</td><td class="sp">27</td></tr>
-<tr><td>Skipped (VBA TBD)</td><td class="ss">5</td></tr></table>
 <p><strong>Key finding:</strong> {key_finding}</p>
 <p><strong>What works:</strong> U&sup2; velocity scaling, separation sensitivity, force continuity, symmetry properties, sectional area functions, A&sub1;&times;A&sub2; scaling, kernel corrections.</p></div>
 <div class="section" id="vessel"><h2>Vessel Configuration</h2>
@@ -380,21 +360,21 @@ def generate_benchmark_report(
 <div class="section" id="pf"><h2>Per-Force Analysis</h2>{surge_dof}{sway_dof}{yaw_dof}</div>
 <div class="section" id="phys"><h2>Physics Validation Results</h2>
 <table><thead><tr><th>Category</th><th>Test</th><th>Status</th><th>Result</th><th>Expected</th></tr></thead>
-<tbody>{_test_rows()}</tbody></table></div>
+<tbody>{_test_rows(mv, chk, sway_word, err_text)}</tbody></table></div>
 <div class="section" id="validation"><h2>Formulation Validation Summary</h2>
-<p>All formulation defects identified in the initial benchmark have been resolved.</p>
+<p>This comparison covers abeam values only. The finite-depth factor does not implement the Wang image sum. Offsets and peak loads are unverified.</p>
 <h3>Per-DOF Accuracy</h3>
 <table><thead><tr><th>DOF</th><th>Status</th><th>Key Metric</th><th>Notes</th></tr></thead><tbody>
 <tr><td>Surge</td><td class="sp">PASS</td><td>~0 N at abeam</td><td>Zero by antisymmetry; corrected kernel</td></tr>
-<tr><td>Sway</td><td class="{sway_cls}">{sway_word}</td><td>{err_text} error</td><td>Matches MathCAD ref ({REF_SWAY_KN:.1f} kN)</td></tr>
-<tr><td>Yaw</td><td class="sp">PASS</td><td>~0 N&middot;m at abeam</td><td>Zero by antisymmetry of &eta;&middot;f_kernel</td></tr>
+<tr><td>Sway</td><td class="{sway_cls}">{sway_word}</td><td>{err_text} error</td><td>MathCAD reference ({REF_SWAY_KN:.1f} kN)</td></tr>
+<tr><td>Yaw</td><td class="sp">PASS</td><td>~0 N&middot;m at abeam</td><td>Zero by antisymmetry under joint coordinate reversal</td></tr>
 </tbody></table>
 <h3>Fixes Applied</h3>
 <ul>
 <li><strong>Kernel corrections:</strong> Surge kernel now uses <code>dS/dx</code> for both vessels; sway kernel uses correct 1/r&sup3; form.</li>
 <li><strong>A&sub1;&times;A&sub2; scaling:</strong> Product of both vessel midship areas instead of single-area approximation.</li>
 <li><strong>Finite depth:</strong> The depth factor is an uncited placeholder, so the 95 ft results are not a qualified finite-depth prediction (#4979 PS-04).</li>
-<li><strong>1/(2&pi;) factor:</strong> Restored missing normalization in infinite-depth formulation.</li>
+<li><strong>1/(2&pi;) factor:</strong> Applies to deep-water surge. Sway and yaw use 1/&pi;.</li>
 </ul></div>
 <div class="section" id="conv"><h2>Coordinate System &amp; Conventions</h2>
 <table><thead><tr><th>Quantity</th><th>Convention</th></tr></thead><tbody>
@@ -413,8 +393,10 @@ def generate_benchmark_report(
 <table><thead><tr><th>Function</th><th>Expression</th></tr></thead><tbody>
 <tr><td>Sectional area</td><td>S(x) = A<sub>max</sub> &middot; (1 &minus; 4x&sup2;/L&sup2;)</td></tr>
 <tr><td>dS/dx</td><td>&minus;8 A<sub>max</sub> x / L&sup2;</td></tr>
-<tr><td>Surge</td><td>F<sub>x</sub> = &rho;U&sup2;/(2&pi;) &int;&int; dS&sub1;(&eta;)&middot;S&sub2;(&xi;)&middot;dx/r&sup3; d&eta; d&xi;</td></tr>
-<tr><td>Sway</td><td>F<sub>y</sub> = &rho;U&sup2;/(2&pi;) &int;&int; S&sub1;(&eta;)&middot;S&sub2;(&xi;)&middot;y/r&sup3; d&eta; d&xi;</td></tr></tbody></table>
+<tr><td>Surge</td><td>ρU²/(2π) ∬ S₁′(η) S₂′(ξ) d/r³ dη dξ</td></tr>
+<tr><td>Sway</td><td>ρU²/π ∬ S₁′(η) S₂′(ξ) y/r³ dη dξ</td></tr>
+<tr><td>Yaw</td><td>ρU²/π ∬ (η S₁′(η) + S₁(η)) S₂′(ξ) y/r³ dη dξ</td></tr></tbody></table>
+<p>Deep water, d = x + ξ − η and r² = d² + y². The finite-depth example multiplies each result by a placeholder.</p>
 <h3>C. Unit Conversions (via TrackedQuantity)</h3>
 <table><thead><tr><th>Conversion</th><th>Factor</th></tr></thead><tbody>
 <tr><td>ft &rarr; m</td><td>{ft_to_m}</td></tr><tr><td>lbf &rarr; N</td><td>{lbf_to_n}</td></tr>
