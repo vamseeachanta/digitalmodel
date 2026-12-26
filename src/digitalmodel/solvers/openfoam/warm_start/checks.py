@@ -155,11 +155,11 @@ def evaluate_checkpoint(case: Path, reference: dict, *, n_cold: int,
     volumes, failure = _alpha_history(log_text)
     if failure == "log_unrecognised":
         details.append(LOG_LAYOUT)
-        if current < checkpoint and current >= n_cold:
+        if current >= checkpoint:
+            return CheckResult("ABORT", failure, current, tuple(details))
+        if current >= n_cold:
             return CheckResult("ABORT", "cap", current, tuple(details))
-        verdict = "ABORT" if current >= checkpoint else "CONTINUE"
-        return CheckResult(verdict, "log_unrecognised" if verdict == "ABORT" else None,
-                           current, tuple(details))
+        return CheckResult("CONTINUE", None, current, tuple(details))
     if failure:
         return CheckResult("ABORT", failure, current, tuple(details))
     drift = abs(volumes[-1] - volumes[0]) / max(abs(volumes[0]), 1e-12)
