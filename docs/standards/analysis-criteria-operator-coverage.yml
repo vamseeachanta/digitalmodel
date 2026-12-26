@@ -18,7 +18,12 @@
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
 # manifest without a Python verdict (dam_break.py, flat_plate.py, floating_body.py,
-# kleefsman.py, cylinder.py, wave_tank.py and the other case builders), solver step
+# kleefsman.py, cylinder.py, wave_tank.py), modules with no limit comparison
+# (airfoil_polar.py, cylinder_mesh.py, reattachment.py, sloshing_2d.py,
+# sloshing_2d_case.py, sloshing_2d_config.py, sloshing_2d_dicts.py, sloshing_3d.py,
+# sloshing_sweep.py, sloshing_sweep_cli.py, sloshing_sweep_reduction.py,
+# square_cylinder.py, wake_profiles.py, wall_skin_friction.py,
+# wave_excited_body_decay.py), solver step
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
 # resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
