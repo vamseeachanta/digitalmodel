@@ -222,9 +222,15 @@ def _equilibrium(lines: list[Line], load: np.ndarray, depth: float) -> np.ndarra
         else:
             raise ValueError("no static equilibrium found: the line-loss case has no restoring force")
         q, r = q + step, trial
-    sol = root(residual, q, method="hybr", options={"xtol": 1e-12})
-    if sol.success and np.max(np.abs(residual(sol.x))) <= np.max(np.abs(r)):
-        q, r = sol.x, residual(sol.x)
+    try:
+        sol = root(residual, q, method="hybr", options={"xtol": 1e-12})
+    except ValueError:
+        # A trial can leave the line solver's domain even after Newton converged.
+        if np.max(np.abs(r)) >= 1e-10:
+            raise
+    else:
+        if sol.success and np.max(np.abs(residual(sol.x))) <= np.max(np.abs(r)):
+            q, r = sol.x, residual(sol.x)
     if np.max(np.abs(r)) > 1e-8:
         raise ValueError("no static equilibrium found")
     return q

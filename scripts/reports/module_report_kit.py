@@ -229,9 +229,11 @@ def main(build_function, description):
 
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--scratch", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     args = parser.parse_args()
-    build_function(args.scratch, args.output_dir)
+    if not args.output_dir.strip():
+        parser.error("--output-dir must not be empty")
+    build_function(args.scratch, Path(args.output_dir))
 
 
 FULL_SHA = re.compile(r"[0-9a-f]{40}")

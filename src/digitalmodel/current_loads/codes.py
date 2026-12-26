@@ -185,6 +185,8 @@ def spread_summary(rows: list[SpreadRow]) -> dict[str, float]:
         raise ValueError("no total-current loads with a drag coefficient")
     forces = [load.force for load in loads]
     moments = [load.moment_seabed for load in loads]
+    if not all(math.isfinite(value) for value in forces + moments):
+        raise ValueError("total-current force and moment must be finite")
     if min(forces) <= 0.0 or min(moments) <= 0.0:
         raise ValueError("a total-current load is zero, so the max/min ratio is undefined")
     return {

@@ -100,13 +100,13 @@ A value and its clause shall be read against the project edition before design u
 |---|---|---|---|
 | DNV-RP-C205 (2010) | tidal: 1/7 power law; wind-generated: linear to zero at `d0 = 50 m`; total = sum of components | steady flow `C_DS(Δ)`: 0.65 for `Δ < 1e-4`, `(29 + 4 log10 Δ)/20` between, 1.05 for `Δ > 1e-2`; `Δ = k/D` | Sec. 4.1.4 (profile, to verify); Sec. 6.7.1.5, p. 56 (`C_DS`, confirmed, Re > 1e6); Table 6-1, p. 56 (roughness, marine growth to verify) |
 | API RP 2A-WSD (21st ed.) | site-specific profile, stretched to the wave surface; no default shape | 0.65 smooth, 1.05 rough | Sec. 2.3.1b (profile), 2.3.1b(7) (Cd) |
-| ISO 19901-1 / ISO 19902 | 19901-1: site-specific profile from data; coefficients in 19902 | 0.65 smooth, 1.05 rough | 19901-1 cl. 8 and Annex A; 19902 cl. 9.5.2 |
-| API RP 2SK (3rd ed.) | site-specific speed and profile | not established | Sec. 4 (to verify) |
+| ISO 19901-1 / ISO 19902 | 19901-1: site-specific profile from data; coefficients in 19902 | 0.65 smooth, 1.05 rough | 19901-1:2015 cl. 9.3 and 9.4 and Annex A (to verify); 19902 cl. 9.5.2 |
+| API RP 2SK (3rd ed.) | site-specific speed and profile | not established | Sec. 3.5 (to verify) |
 
 Table 3. Profile and drag bases held for a circular member. ISO 19901-1 supplies
 the profile basis and ISO 19902 supplies Cd. The register associates the API
 RP 2A-WSD smooth value with wave plus current. Its use here is a sensitivity
-check. The ISO editions and the API RP 2SK member Cd are not established.
+check. The ISO 19902 edition and the API RP 2SK member Cd are not established.
 
 ## Full-column reference case
 

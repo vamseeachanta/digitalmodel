@@ -39,3 +39,18 @@ def test_pipe_ovality_workflow_writes_geometry_check_next_to_input(tmp_path):
     assert summary["passes"] is True
     assert len(table) == 1
     assert table.loc[0, "out_of_roundness"] == pytest.approx(expected_out_of_roundness)
+
+
+@pytest.mark.parametrize("fraction", [0.06, 2.0, float("nan")])
+def test_yaml_fraction_without_extremes(tmp_path, fraction):
+    path = tmp_path / "case.yml"
+    settings = {"nominal_OD": 323.85, "ovality_fraction": fraction}
+    path.write_text(yaml.safe_dump({"basename": "pipe_ovality", "pipe_ovality": settings}))
+    if fraction == 0.06:
+        result = engine(inputfile=str(path))["pipe_ovality"]
+        assert result["ovality_percent"] == pytest.approx(6)
+        assert result["passes"] is False
+    else:
+        with pytest.raises(ValueError, match="pipe_ovality"):
+            engine(inputfile=str(path))
+        assert not list(tmp_path.rglob("*ovality.csv"))

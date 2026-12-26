@@ -1405,3 +1405,29 @@ def test_anchor_invalid_methods_stop_generation(builder, tmp_path, defect):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="methods|drag_embedment"):
         builder.count_input(tmp_path, "data/anchors/data.json", "methods")
+
+
+def test_shared_oneof_citation_resolves_every_row(builder, tmp_path):
+    folder = tmp_path / "data/example"
+    folder.mkdir(parents=True)
+    item = {"properties": {"citation_id": {}}, "oneOf": [
+        {"properties": {"kind": {"const": kind}}} for kind in ("x", "y")
+    ]}
+    schema = {"properties": {"records": {"items": item}}}
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (folder / "sources.yml").write_text("citations:\n  s: {}\n", encoding="utf-8")
+    rows = [{"kind": "x", "citation_id": "s"}] * 3 + [{"kind": "y", "citation_id": "unknown"}]
+    (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown"):
+        builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+def test_empty_oneof_cannot_match_any_record(builder):
+    with pytest.raises(ValueError, match="oneOf"):
+        builder.record_fields({"properties": {"records": {"items": {"oneOf": []}}}})
+
+
+def test_missing_citation_catalogue_cannot_resolve_rows(builder, inputs):
+    (inputs / "data/scr_touchdown_soil/sources.yml").write_text("schema_version: 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="citations"):
+        builder.count_input(inputs, "data/scr_touchdown_soil/data.json", "records")

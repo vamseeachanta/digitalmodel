@@ -7,8 +7,8 @@ fairlead is above it. Units are SI: m, N, N/m.
 
 Formula. Each suspended segment follows the elastic catenary with the horizontal
 force H constant along the line and the vertical force rising by the segment's
-weight, V_top = V_bottom + w L (Jonkman, NREL/TP-500-41958 (2007), Eqs. 2-38 and
-Irvine, Cable Structures (1981), Sec. 2.2):
+weight, V_top = V_bottom + w L (Jonkman, NREL/TP-500-41958 (2007), Eq. 2-35 and
+Irvine, Cable Structures (1981), Sec. 2.2 (assumed)):
 
     x = H/w [asinh(V_top/H) - asinh(V_bot/H)] + H L / EA
     z = H/w [sqrt(1 + (V_top/H)^2) - sqrt(1 + (V_bot/H)^2)]
@@ -16,7 +16,7 @@ Irvine, Cable Structures (1981), Sec. 2.2):
 
 The segments are joined end to end with H and V continuous. Where the vertical
 force walked down from the fairlead reaches zero, the rest of the line lies on
-the bed with tension H and stretch H L / EA (Jonkman Eq. 2-38 with C_B = 0, no
+the bed with tension H and stretch H L / EA (Jonkman Eq. 2-37a with C_B = 0, no
 friction). The same equations with one segment are those of
 :class:`~digitalmodel.marine_ops.marine_analysis.catenary.solver.CatenarySolver`.
 
@@ -40,8 +40,9 @@ FORMULA = (
     "grounded part frictionless at tension H"
 )
 SOURCE = (
-    "Jonkman, NREL/TP-500-41958 (2007), Eqs. 2-38 (C_B = 0); "
-    "Irvine, Cable Structures (1981), Sec. 2.2"
+    "Jonkman, NREL/TP-500-41958 (2007), Eq. 2-35 (suspended), "
+    "2-37 (grounded, C_B = 0 in 2-37a), 2-38 (grounded length); "
+    "Irvine, Cable Structures (1981), Sec. 2.2 (assumed)"
 )
 LIMITS = (
     "quasi-static; 2D per line in its vertical plane; flat frictionless seabed at "

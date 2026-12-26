@@ -188,3 +188,24 @@ def test_regenerated_wrong_calm_damage_fails_hand_checks(tmp_path, monkeypatch):
     with pytest.raises(AssertionError):
         assert_calm_hand_values(
             json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8"))["calm_buoy_fatigue"])
+
+
+def test_default_build_survives_invalid_polish_trial(tmp_path, monkeypatch):
+    from digitalmodel.marine_ops.marine_engineering.mooring_analysis import spread_mooring_screen as screen
+
+    original = screen.root
+    trials = []
+
+    def polish(residual, q, **kwargs):
+        if 152 < q[0] < 153:
+            trials.append(max(abs(residual(q))))
+            raise ValueError("no vertical force reaches the fairlead height")
+        return original(residual, q, **kwargs)
+
+    monkeypatch.setattr(screen, "root", polish)
+    builder().build(tmp_path / "scratch", tmp_path / "out")
+    assert trials and max(trials) < 1e-10
+    data = json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8"))
+    assert_hand_values(data)
+    assert data["intact"]["offset_y_m"] == 0
+    assert data["f1_one_sided_anchor_radius_m"] == pytest.approx(R + hand()[1], rel=1e-7)

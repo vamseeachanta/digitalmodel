@@ -1,0 +1,1 @@
+- Preserve converged mooring equilibria, check YAML ovality fractions against the selected limit, reject incomplete SCR provenance and nonfinite ranges or loads, protect report output paths and correct the published engineering sources and assumptions.

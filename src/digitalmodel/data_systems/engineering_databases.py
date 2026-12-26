@@ -524,7 +524,8 @@ def _check_scr_design_basis(row: dict[str, Any]) -> None:
     values times the exact unit definitions; the wall is less than half the
     OD; the SI values printed in the source agree with them within
     ``PRINTED_SI_REL_TOL``. Paper rows (``kind`` ``si_paper_design_basis``)
-    hold SI values as printed and a nominal size, not an OD: the wall in m
+    hold values as printed, including nominal inches and pressure in ksi.
+    The OD is unknown. The wall in m
     equals the printed wall in mm times 0.001.
     """
     if row.get("kind") == "si_paper_design_basis":
@@ -1115,8 +1116,9 @@ def load_scr_design_bases(
     Each report row holds the host, region, riser type, service, water depth,
     OD and wall of one published case study, imperial primary values with
     their SI equivalents, and the SI values as the source printed them. Each
-    paper row (``kind`` ``si_paper_design_basis``) holds SI values as printed,
-    a nominal size and no OD;
+    paper row (``kind`` ``si_paper_design_basis``) holds values as printed,
+    including nominal inches and pressure in ksi. Its OD is unknown and the
+    vertical reference for the hang-off angle is assumed.
     ``_check_scr_design_basis`` gives the checks applied. The rows are not
     full model inputs: :func:`digitalmodel.data_systems.scr_cases.cited_design_basis_ranges`
     reads cited parametric ranges from them.

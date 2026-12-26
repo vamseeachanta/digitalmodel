@@ -12,8 +12,8 @@
 # The ogbeifun-et-al-2021 row (kind si_paper_design_basis) holds the Table 2
 # "Analysis data" values (page 13 of the accepted manuscript) and the section
 # 4.1 text on the same page (flex joint, 90 deg azimuth to the vessel heading)
-# of a generic FPSO study case. Its values are SI as printed; the paper gives a
-# nominal pipe size ("8inch") and no outer diameter, so no OD is held.
+# of a generic FPSO study case. Values are as printed, including nominal inches and pressure in ksi.
+# The paper gives no OD. Hang-off angle 12 deg, vertical reference assumed.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:

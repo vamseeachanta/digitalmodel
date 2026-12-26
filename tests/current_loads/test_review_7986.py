@@ -30,3 +30,22 @@ def test_spread_summary_refuses_zero_force_with_value_error():
         rows = reference_spread(surface_speed=0.0)
     with pytest.raises(ValueError, match="zero"):
         spread_summary(rows)
+
+
+@pytest.mark.parametrize("depth", [float("nan"), None])
+def test_tabulated_depth_must_be_finite(depth):
+    from digitalmodel.current_loads import TabulatedProfile
+
+    with pytest.raises(ValueError, match="depths"):
+        TabulatedProfile((0, depth, 100), (1, 0.5, 0), 100)
+
+
+@pytest.mark.parametrize("field", ["force", "moment_seabed"])
+def test_spread_summary_refuses_trailing_nan(field):
+    from dataclasses import replace
+
+    with pytest.warns(UserWarning):
+        row = reference_spread()[0]
+    bad = replace(row, load=replace(row.load, **{field: float("nan")}))
+    with pytest.raises(ValueError, match="finite"):
+        spread_summary([row, bad])

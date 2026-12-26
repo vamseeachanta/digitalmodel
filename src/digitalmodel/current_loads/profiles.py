@@ -119,6 +119,8 @@ class TabulatedProfile(CurrentProfile):
         v = np.asarray(self.speeds_table, dtype=float)
         if z.ndim != 1 or z.size < 2 or z.size != v.size:
             raise ValueError("depths and speeds must be 1-D, equal length, at least 2 points")
+        if not np.all(np.isfinite(z)):
+            raise ValueError("depths must be finite")
         if np.any(np.diff(z) <= 0):
             raise ValueError("depths must increase strictly")
         if abs(z[0]) > 1e-9 or abs(z[-1] - self.water_depth) > 1e-9:

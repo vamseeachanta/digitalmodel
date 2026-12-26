@@ -11,7 +11,8 @@ The paper row is Table 2 ("Analysis data", page 13) and the section 4.1 text
 of Ogbeifun, Oterkus, Race, Naik, Moorthy, Bhowmik and Ingram, "Vessel
 relocation solution for steel catenary riser touch down fatigue management",
 Ocean Engineering 237 (2021) 109632, accepted manuscript on Strathprints
-(eprint 77387), read on 25 Dec 2026. Its values are SI as printed.
+(eprint 77387), read on 25 Dec 2026. Values are as printed,
+including nominal inches and pressure in ksi.
 """
 from __future__ import annotations
 
@@ -223,3 +224,23 @@ def test_ranges_refuse_a_nominal_size_outside_the_nps_table() -> None:
     _paper(rows)["nominal_size_in"] = 7.0
     with pytest.raises(ValueError, match="NPS"):
         cited_design_basis_ranges(rows, od_from_nominal_size=True)
+
+
+def test_paper_unit_and_angle_basis():
+    for name in ("README.md", "data.json", "schema.json", "sources.yml"):
+        text = (DATA / name).read_text(encoding="utf-8")
+        assert "nominal inches and pressure in ksi" in text
+        assert "vertical reference assumed" in text
+
+
+def test_jip_scope_ends_before_paper_case():
+    text = (DATA / "README.md").read_text(encoding="utf-8")
+    assert text.index("three JIP") < text.index("A fourth row")
+    assert "600 kg/m3" in text.split("A fourth row")[1]
+
+
+def test_range_refuses_trailing_nan_angle():
+    rows = load_scr_design_bases(DATA)
+    rows[-1]["hang_off_angle_from_vertical_deg"] = math.nan
+    with pytest.raises(ValueError, match="finite"):
+        cited_design_basis_ranges(rows)

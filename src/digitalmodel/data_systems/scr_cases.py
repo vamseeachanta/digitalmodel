@@ -610,6 +610,8 @@ def cited_design_basis_ranges(
         raise ValueError("cited_design_basis_ranges needs at least one row")
 
     def span(values: list[float]) -> tuple[float, float]:
+        if not all(map(math.isfinite, values)):
+            raise ValueError("SCR design basis ranges require finite values")
         return (min(values), max(values))
 
     with_od = [r for r in rows if r.get("od_m") is not None]
