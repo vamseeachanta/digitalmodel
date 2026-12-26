@@ -348,3 +348,120 @@ def test_report_records_revision_d_two_barrier():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>D</td>", "Table 13.", "Table 14.", "assess_well_states", "F5, open", "F6, open"):
         assert marker in page
+
+
+def hand_leak(inputs, case):
+    """Independent leak_path evaluation (revision E), without the module.
+
+    q = lambda * tau / 2 per band (1 for a known-failed event); a connection
+    is active for an external leak, a closed valve's closed leak, an open
+    valve's failure to close on demand, or an open eventless conduit. Simple
+    paths give event sets; supersets are dropped; the union probability is
+    inclusion-exclusion over the minimal sets; risk = union * weight.
+    """
+    from itertools import combinations
+
+    events = {e["event_id"]: dict(e, **case.get("event_overrides", {}).get(e["event_id"], {}))
+              for e in inputs["events"]}
+    connections = case.get("connections", inputs["connections"])
+    q = {}
+    for name, e in events.items():
+        q[name] = {b: 1.0 if e["known_failed"] else e[f"rate_{b}_per_hour"] * e["proof_test_interval_h"] / 2
+                   for b in ("low", "nominal", "high")}
+
+    def active(c):
+        if c["event_id"] is None:
+            return True
+        mode = events[c["event_id"]]["mode"]
+        return (mode == "external_leak" or (mode == "leak_in_closed_position" and c["valve_state"] == "closed")
+                or (mode == "failure_to_close" and c["valve_state"] == "open" and c["closure_demanded"]))
+
+    edges = [c for c in connections if active(c)]
+    kinds = {n["node_id"]: n["kind"] for n in inputs["nodes"]}
+    policy = inputs["policy"]
+    rows = []
+    for source in sorted(n for n, k in kinds.items() if k == "source"):
+        sets = {}
+        stack = [(source, (source,), frozenset())]
+        while stack:
+            node, path, used = stack.pop()
+            if kinds[node] == "sink":
+                sets.setdefault(node, set()).add(used)
+                continue
+            for c in edges:
+                if c["from_node"] == node and c["to_node"] not in path:
+                    extra = {c["event_id"]} if c["event_id"] else set()
+                    stack.append((c["to_node"], path + (c["to_node"],), used | extra))
+        for sink in inputs["sinks"]:
+            terms = sets.get(sink["sink_id"], set())
+            minimal = [t for t in terms if not any(o < t for o in terms)]
+            band = {}
+            for b in ("low", "nominal", "high"):
+                total = 0.0
+                for r in range(1, len(minimal) + 1):
+                    for combo in combinations(minimal, r):
+                        joint = frozenset().union(*combo)
+                        prob = 1.0
+                        for name in joint:
+                            prob *= q[name][b]
+                        total += (-1) ** (r + 1) * prob
+                band[b] = total
+            high = sink["pressure_mpa"] >= policy["high_pressure_mpa"]
+            sour = sink["h2s_mole_fraction"] >= policy["sour_h2s_mole_fraction"]
+            weight = (policy[f"{sink['fluid']}_weight"] * (policy["high_pressure_multiplier"] if high else 1)
+                      * (policy["sour_multiplier"] if sour else 1))
+            rows.append({"source_id": source, "sink_id": sink["sink_id"], "severity_weight": weight,
+                         "consequence_class": f"{'HP' if high else 'LP'}_{'SOUR' if sour else 'SWEET'}_{sink['fluid'].upper()}",
+                         "probability": band, "risk": {b: v * weight for b, v in band.items()},
+                         "path_event_sets": sorted(sorted(t) for t in minimal),
+                         "known_failed": any(events[n]["known_failed"] for t in minimal for n in t)})
+    return sorted(rows, key=lambda r: (-r["risk"]["nominal"], r["source_id"], r["sink_id"]))
+
+
+def assert_leak_oracle(data):
+    lp = data["leak_path"]
+    for case in lp["cases"]:
+        exp = hand_leak(lp["inputs"], case)
+        assert [(r["source_id"], r["sink_id"]) for r in case["rows"]] == [
+            (r["source_id"], r["sink_id"]) for r in exp], case["case"]
+        for got, e in zip(case["rows"], exp, strict=True):
+            assert got["consequence_class"] == e["consequence_class"]
+            assert got["severity_weight"] == e["severity_weight"]
+            assert sorted(sorted(p["event_ids"]) for p in got["paths"]) == e["path_event_sets"]
+            for b in ("low", "nominal", "high"):
+                assert got["probability"][b] == pytest.approx(e["probability"][b], rel=1e-12), (case["case"], b)
+                assert got["risk"][b] == pytest.approx(e["risk"][b], rel=1e-12), (case["case"], b)
+            assert ("known_failed_event" in got["flags"]) is e["known_failed"]
+    by_case = {c["case"]: c for c in lp["cases"]}
+    # Worked example by hand (section 5): surface = DHSV.MV or PKR.AV or DHSV.TUB.AV.
+    surface, aquifer = by_case["base"]["rows"]
+    assert (surface["sink_id"], aquifer["sink_id"]) == ("surface", "aquifer")
+    assert surface["probability"]["nominal"] == pytest.approx(3.009551e-4, rel=1e-12)
+    assert surface["risk"]["nominal"] == pytest.approx(4.5143265e-3, rel=1e-12)
+    assert aquifer["probability"]["nominal"] == pytest.approx(5.04975e-5, rel=1e-12)
+    assert aquifer["risk"]["nominal"] == pytest.approx(1.514925e-3, rel=1e-12)
+    open_mv = {r["sink_id"]: r for r in by_case["master_valve_open"]["rows"]}["surface"]
+    assert open_mv["probability"]["nominal"] == pytest.approx(0.010099, rel=1e-12)
+    assert lp["refusals"]["common_cause_pair"].startswith("ValueError: dependent common-cause events")
+    assert lp["refusals"]["rare_event_limit"].startswith("ValueError: lambda*tau exceeds")
+
+
+def test_committed_leak_path_matches_hand_calculation():
+    assert_leak_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_leak_path_matches_hand_calculation():
+    assert_leak_oracle(builder().calculate())
+
+
+def test_wrong_leak_path_value_fails_oracle():
+    data = builder().calculate()
+    data["leak_path"]["cases"][0]["rows"][0]["probability"]["nominal"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_leak_oracle(data)
+
+
+def test_report_records_revision_e_leak_path():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>E</td>", "Table 15.", "Table 16.", "rank_leak_paths", "F7, open"):
+        assert marker in page

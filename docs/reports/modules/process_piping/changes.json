@@ -43,5 +43,35 @@
     "change": "Fix F10: network_system_curve built a curve from an empty pipe list, a non-Pipe item, a source or sink that no pipe connects, an unhashable node, fluid=None or an unknown friction method, and the error came only from head(), for some inputs as TypeError or AttributeError. Each is now refused with ValueError when the curve is built. No reported value changes.",
     "date": "2026-12-25",
     "revision": "I"
+  },
+  {
+    "change": "Fix F11: npsh_available, check_suction and total_dynamic_head raised OverflowError for an integer too large for a float (an elevation, height or pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned inf heads for a subnormal density. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit c0011916 (the merge of #7950), which holds the bound bytes. Revision J named branch commit 6452089, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Fix F12: check_bolt_up raised OverflowError for a bolt count of 10**400 and returned an infinite gasket stress or Appendix 2 load Wm1 for finite inputs that overflow (a subnormal gasket area, 1e300 Pa over 10**10 bolts, a 1e300 Pa pressure with m = 1e11), judging the infinite value against its limit. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "L"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 8b7b8cac (the merge of #7975), which holds the bound bytes. Revision L named branch commit 931a135e, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "M"
+  },
+  {
+    "change": "Fix F13: evaluate_line returned an infinite or NaN pressure drop for finite inputs that overflow (L = 1e308 m, K = 1e308, dz = 1e308 m, Q = 1e-308 m3/s), a NaN gas outlet velocity for a density of 1e-308 kg/m3 and an infinite erosional velocity for C = 1e308, and size_line could select such a candidate. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "N"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit d88b06c4 (the merge of #8026), which holds the bound bytes. Revision N named branch commit 5dbc986f, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "O"
   }
 ]

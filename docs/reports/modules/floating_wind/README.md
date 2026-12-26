@@ -31,7 +31,14 @@ of the line equations, and one more fixed defect (F34). Revision P adds
 the horizontal mooring stiffness of a three-line spread, worked by hand,
 and one more fixed defect (F35). Revision Q adds
 the still-water equilibrium of the moored spread, worked by hand, and one
-more fixed defect (F36).
+more fixed defect (F36). Revision R adds the full 6x6 mooring stiffness of
+the spread, checked against a closed-form linearisation, and one more fixed
+defect (F37). Revision S adds the surge equilibrium of the spread under a
+steady thrust, checked against an independent bisection solve, and one more
+fixed defect (F38). Revision T frees heave and pitch under the same thrust,
+checked against an independent Newton solve; no defect was found. Revision U
+adds the natural periods of the moored hull, checked against closed forms,
+and two more fixed defects (F39, F40).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
