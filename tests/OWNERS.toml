@@ -1002,6 +1002,7 @@ tests = [
   "tests/marine_ops/installation/test_suitability_report.py",
   "tests/marine_ops/installation/test_vessel_screening.py",
   "tests/marine_ops/installation/test_vessel_suitability.py",
+  "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_analysis/test_ocimf_charts.py",
   "tests/marine_ops/marine_analysis/test_rao_quality_checks.py",
   "tests/marine_ops/marine_analysis/test_visualization_import_contract.py",
@@ -4087,6 +4088,7 @@ tests = [
   "tests/integration/",
   "tests/lifting_lug/",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
+  "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
   "tests/marine_ops/marine_engineering/visualization/test_polar_force_overlay.py",
@@ -6577,6 +6579,7 @@ tests = [
 [sources."src/digitalmodel/marine_ops/marine_engineering/"]
 tests = [
   "tests/fatigue/test_rainflow_invariants.py",
+  "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_analysis/test_ocimf_charts.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_component_database_public.py",
