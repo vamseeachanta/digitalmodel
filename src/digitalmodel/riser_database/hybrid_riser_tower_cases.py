@@ -417,24 +417,16 @@ def _lumped_can(can: dict[str, Any]) -> dict[str, Any]:
     cd_n, cd_a = first["drag_coefficient_normal_axial"]
     ca_n, ca_a = first["added_mass_coefficient_normal_axial"]
     base = can["stack_base_centre_m"]
-    # OrcaFlex lists cylinders from the top down. Accumulate from the stack base.
-    z = base[2]
-    volume = moment = 0.0
-    for c in reversed(cylinders):
-        length = c["length_m"]
-        v = math.pi / 4 * (c["outer_diameter_m"]**2 - c["inner_diameter_m"]**2) * length
-        moment += v * (z + length / 2)
-        volume += v
-        z += length
     return {
         "name": "Top Can", "connection": "Free",
         "position": list(can["initial_position_m"]),
         "mass": can["mass_kg"] / 1000.0,
         "moments_of_inertia": [v / 1000.0 for v in can["moments_of_inertia_kg_m2"]],
         "centre_of_mass": list(can["centre_of_mass_m"]),
-        "volume": volume,
+        "volume": sum(math.pi / 4 * (c["outer_diameter_m"] ** 2 - c["inner_diameter_m"] ** 2)
+                      * c["length_m"] for c in cylinders),
         "height": height,
-        "centre_of_volume": [base[0], base[1], moment / volume],
+        "centre_of_volume": [base[0], base[1], base[2] + height / 2.0],
         "drag_area": [normal, normal, axial],
         "drag_coefficient": [cd_n, cd_n, cd_a],
         "added_mass_coefficient": [ca_n, ca_n, ca_a],

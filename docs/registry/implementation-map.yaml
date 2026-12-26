@@ -726,15 +726,17 @@ families:
     body_sha256: f5ee0a76e9d5888ad69a516e14064f1a9a9e429a4c212af4d98943d8210bff87
   - path: src/digitalmodel/field_development/layout_model.py
     symbol: _catenary_riser_polyline
-    line: 443
+    line: 453
     kind: function
     what: *a072da784e4
     signals: *abfbf37eaef
     relation: independent
     module: field_development/layout_model.py
-    file_sha256: 93b585e7ba8e3b27542676fd1a0c502019641758a2ccd41ded0e728441312c29
+    file_sha256: 41c105bcb1ad66fb09be411bb6499eba4123300cef00c000d2d5f0b914a2c5f2
     defects:
-    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/field_development/layout_model.py:L443-L490'}
+    - issue: 2050
+      affected: not_applicable
+      evidence: 'src/digitalmodel/field_development/layout_model.py:L453-L500'
     body_sha256: 57afd9da3f87c0bf41014f595035ef74cc15802c6c05c2a6f3430e1633e42d03
   - path: &aa46446c4ed src/digitalmodel/infrastructure/base_solvers/marine/orcaflex_model_components.py
     symbol: &a5a5d3bd1b5 OrcaflexModelComponents.spring_properties
@@ -27747,22 +27749,22 @@ families:
   implementations:
   - path: src/digitalmodel/riser_database/loader.py
     symbol: _load_table
-    line: 273
+    line: 274
     kind: function
     what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, unique keys and the manifest row count of one bounded CSV table.
     relation: independent
     module: riser_database/loader.py
-    file_sha256: 94a7e3483be981dfb38719a1c279911dc5abacbf0b12d0267edfffc5729d2849
-    body_sha256: 63987787263cdb10358424ebeea6a5949740b63c3fe54feb52c6761025f8a917
+    file_sha256: 7181d7d197559a605165c1a6287e9364c01af6de69b00c6093ed0dfbb4c3e481
+    body_sha256: bc0fa213ff5d44b2920eeeb2e2a68d06d505e3f17adb6e64fa4678f50056b510
     signals: []
   - path: src/digitalmodel/riser_database/loader.py
     symbol: RiserDatabase.load
-    line: 334
+    line: 335
     kind: function
     what: Reads the bounded manifest, refuses repeated keys, requires its exact table set and a whole positive row count per table, and loads each table.
     relation: delegate
     module: riser_database/loader.py
-    file_sha256: 94a7e3483be981dfb38719a1c279911dc5abacbf0b12d0267edfffc5729d2849
+    file_sha256: 7181d7d197559a605165c1a6287e9364c01af6de69b00c6093ed0dfbb4c3e481
     body_sha256: bb8c5b77bce131c73e8fbc08a237c90a149e2b25bf3925f554de423580eb6604
     delegates_to:
     - path: src/digitalmodel/riser_database/loader.py
@@ -27790,62 +27792,62 @@ families:
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_riser_dff
-    line: 187
+    line: 186
     kind: function
     what: Returns the cited design fatigue factor for a safety class, or a positive finite override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
-    body_sha256: 30c62700be6eca1e62f588a87e4cc7baf9cddb562fb45f2d5ba11a242da97035
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    body_sha256: 058a42dcfc92f2f7f2f399f6a76c28ec9811aea18d2a668467728dbf75538f3c
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_riser_scf
-    line: 234
+    line: 232
     kind: function
     what: Returns the cited neutral stress concentration factor, or a positive override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
     body_sha256: 026caa1a80c81de8a976cefae510c622837b84f49c449c3b8450b0d27cd5bdfe
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_tension_weight_factor
-    line: 261
+    line: 259
     kind: function
     what: Returns the cited submerged-weight tension factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
     body_sha256: 9da31bf6076d8bff6b30c519f59b44e73c776c84c3e0ee3e5299cdf1bb074b98
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_buoyancy_tension_factor
-    line: 286
+    line: 284
     kind: function
     what: Returns the cited buoyancy loss and tolerance tension factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
     body_sha256: d50a1593d345365587b7fec6bb5b99a1aabd10740b18e6f28cfca0cf8ff9a167
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_von_mises_design_factor
-    line: 312
+    line: 310
     kind: function
     what: Returns the cited equivalent-stress design factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
     body_sha256: d231dc6b7ddc5331ac9da95e2c907903a94ed6cd411380bc0a22dbeb0b296a97
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_flexjoint_angle_limit
-    line: 337
+    line: 335
     kind: function
     what: Returns the cited flex-joint operating angle limit for a selected condition.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
     body_sha256: 90a9758f07c878e9271d183fc4798f110a1439169b0df50cd679a3d05c4041c2
     signals: []
   - path: src/digitalmodel/riser_database/code_check_getters.py
@@ -27860,12 +27862,12 @@ families:
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_amjig_envelope_criteria
-    line: 424
+    line: 422
     kind: function
     what: Reads one operating mode's envelope criteria from the validated wiki page; no ceiling value is stored in the repository.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9
+    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
     body_sha256: dd8228395d30cb865f64ee25cb01e8c43c08c380690d557bcbccbb26b6bfcfba
     signals: []
   search_audit:

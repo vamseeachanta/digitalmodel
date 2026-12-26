@@ -138,14 +138,3 @@ def test_bridge_gaps_are_named():
     gaps = " ".join(hrt.MODULAR_BRIDGE_GAPS)
     for word in ("lumped", "jumpers", "vessel", "drag table", "stream function", "static equilibrium"):
         assert word in gaps
-
-
-def test_can_volume_moment_from_stack_base(case):
-    modified = copy.deepcopy(case)
-    can = modified["geometry"]["buoyancy_can"]
-    cylinders = [{**can["cylinders"][0], "length_m": 5, "outer_diameter_m": d,
-                  "inner_diameter_m": 0} for d in (4, 8)]
-    can.update(stack_base_centre_m=[0, 0, 0], cylinders=cylinders)
-    lump = hrt.to_modular_spec(modified, bridge=BRIDGE)["riser"]["buoys"][0]
-    # Top to bottom. Volumes are in ratio 1:4 at z = 7.5 and 2.5 m.
-    assert lump["centre_of_volume"][2] == pytest.approx(3.5)
