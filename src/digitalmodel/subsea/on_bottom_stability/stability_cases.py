@@ -6,7 +6,9 @@
 gamma_SC of ``data/on_bottom_stability`` (Sec. 3.6.3, Tables 3-5 to 3-8,
 safety class normal). ``seabed_roughness_from_catalogue`` reads the seabed
 roughness z0 of ``data/seabed_roughness`` (Sec. 3.4.2, Table 3-1).
-``expand_cases`` turns pipe sections and parameter
+``peak_load_coefficients_from_catalogue`` reads C_Y* and C_Z* of
+``data/f109_peak_load_coefficients`` (Sec. 3.6, Tables 3-9 and 3-10) for one
+K* and M*. ``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
 soil, load case, criteria). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
@@ -28,9 +30,9 @@ sets as an optional further axis. The near-bed current at the F109
 reference height and the seabed wave velocity are not computed: the
 regional tables give surface current and sea-state parameters only.
 
-Not established in this slice (see #7297): the peak load coefficients of
-Tables 3-9 and 3-10 (so peak loads are caller inputs and every case is
-``incomplete``); the soil friction coefficients; safety classes low and high; the design conditions of
+Not established in this slice (see #7297): peak loads from Tables 3-9 and
+3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
+(so peak loads are caller inputs and every case is ``incomplete``); the soil friction coefficients; safety classes low and high; the design conditions of
 Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer;
 the near-bed current and the seabed wave velocity of each hydrodynamic set.
 """
