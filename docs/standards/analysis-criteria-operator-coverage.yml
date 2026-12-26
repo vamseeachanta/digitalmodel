@@ -208,12 +208,11 @@ rows:
     class: gap
     follow_up: 7057
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
-    line: 77
+    line: 54
     operator: >-
-      abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
-      line 121)
-    class: gap
-    follow_up: 8226
+      Criterion(operator=relative_error, comparator=<=) via line_converged, used at
+      lines 112 and 166 (closed #8226 in #8230)
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
     line: 135
     operator: >-
