@@ -374,14 +374,15 @@ def test_point3_submission_of_1e300_is_a_discrepancy():
 
 
 def test_point3_unrepresentable_utilisation_refused():
-    # Pb = (40/480) x min(1e-10, 1e-10/1.15) x 2/sqrt(3) = 8.367e-12 MPa; 1e308/Pb
+    # Pb = (40/480) x min(450, 1e-10/1.15) x 2/sqrt(3) = 8.367e-12 MPa; 1e308/Pb
     # overflows even without the factor: refuse, never report inf.
     packet = _packet(internal_pressure=1e308, external_pressure=0.0,
                      resistance_factors={"pressure_containment": 1.5042,
                                          "collapse": 1.449},
                      submitted={"pressure_containment": 0})  # fmt: skip
-    packet["pipe"].update(SMYS=1e-10, Fu=1e-10)
-    with pytest.raises(ValueError, match="utili"):
+    # Isolate containment overflow from ill-conditioned collapse at tiny SMYS.
+    packet["pipe"].update(Fu=1e-10)
+    with pytest.raises(ValueError, match="pressure_containment utilisation"):
         run_appraisal(packet)
 
 
@@ -605,8 +606,8 @@ def test_copied_medium_containment_factor_regression_pair():
 
 
 def test_mixed_safety_classes_in_one_case_are_a_screen():
-    # Containment low (1.2029) with collapse medium (1.311): one location has
-    # one safety class, so neither check is a code check.
+    # The runner only assesses one class per case. Low containment (1.2029)
+    # and medium collapse (1.311) together give a screen.
     result = run_appraisal(
         _packet(resistance_factors={"pressure_containment": 1.2029,
                                     "collapse": 1.311})
@@ -753,7 +754,7 @@ def test_every_supported_representation_of_medium_collapse_matches(collapse):
 
 
 def test_sub_ulp_exceedance_fails_although_reported_ratio_rounds_to_one():
-    # Stored demand x 1.2029 = 43.3012701892219394 (decimal), above stored
+    # Stored demand x 1.2029 = 43.3012701892219423 (binary64 inputs), above stored
     # Pb = 43.3012701892219383; the exact ratio is 1 + 9.4e-17.
     result = run_appraisal(
         _packet(internal_pressure=35.99739811224702, external_pressure=0,
@@ -1005,3 +1006,78 @@ def test_bad_tolerance_rejected(tol):
     p["tolerance"] = tol
     with pytest.raises(ValueError, match="tolerance"):
         run_appraisal(p)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("alpha_fab", 2),
+        ("alpha_fab", Fraction("1.00000000000000001")),
+        ("poisson_ratio", Fraction("0.50000000000000001")),
+    ],
+)
+def test_pipe_limits_checked_before_rounding(field, value):
+    # At alpha_fab = 1, 22 x 1.196 = 26.312 MPa exceeds Pc = 24.502 MPa.
+    # Doubling the fabrication factor would raise Pc to 27.490 MPa.
+    packet = _deep(pressure_containment=1.2029, collapse=1.196)
+    packet["pipe"][field] = value
+    with pytest.raises(ValueError, match=field):
+        run_appraisal(packet)
+
+
+def test_inclusive_pipe_limits():
+    packet = _deep(pressure_containment=1.2029, collapse=1.196)
+    packet["pipe"].update(alpha_fab=1, poisson_ratio=Fraction(1, 2))
+    # Bisection of the collapse cubic with Pel = 35.328 and Pp = 36 MPa.
+    result = run_appraisal(packet)
+    assert _row(result, "collapse")["capacity"] == pytest.approx(27.37080827)
+    assert result["code_pass"] is True
+
+
+@pytest.mark.parametrize("modulus", [1e-12, 2.2e13, 1e15, 1e100])
+def test_unreliable_collapse_capacity_cannot_give_a_code_pass(modulus):
+    # EPRG (2022), sec. 3.1, Eq. (3). At E = 1e-12, Pc <= Pel = 1.407e-16.
+    # For the large moduli, bisection gives Pc = 33.820244 MPa to six
+    # decimals. All are below 28.5 x 1.196 = 34.086 MPa.
+    packet = _deep(pressure_containment=1.2029, collapse=1.196)
+    packet["pipe"]["E"] = modulus
+    packet["load_cases"][0]["external_pressure"] = 28.5
+    with pytest.raises(ValueError, match="collapse"):
+        run_appraisal(packet)
+
+
+@pytest.mark.parametrize("code", ["DNV-OS-F101", "DNV-ST-F101"])
+def test_low_class_system_test_can_govern_containment(code):
+    # OS 2013 Eq. 5.6 and Table 5-3 note 2, as in pipeline_pressure.
+    # Net 35.5 MPa gives 42.70295 < Pb, but 43.9840385 > Pb at 1.03.
+    packet = _packet(
+        internal_pressure=40.5,
+        external_pressure=5,
+        resistance_factors={"pressure_containment": 1.2029, "collapse": 1.196},
+        submitted={"pressure_containment": 0.98618239},
+    )
+    packet["code"] = code
+    result = run_appraisal(packet)
+    assert _row(result, "pressure_containment")["utilization"] == pytest.approx(
+        0.98618239
+    )
+    assert result["submitted_checks"] == 1 and result["submission_agrees"] is True
+    assert result["passes"] is False and result["code_pass"] is False
+    assert result["governing"]["check"] == "system_pressure_test"
+    assert result["governing"]["utilization"] == pytest.approx(1.01576786)
+
+
+def test_low_class_system_test_at_unity_and_just_above():
+    # The nominal low factor is the stored binary64 literal. The assumed
+    # system-test multiplier is exactly 103/100.
+    limit = Fraction(PB) / Fraction(1.2029) * 100 / 103
+    for pressure, passes in [(limit, True), (limit + Fraction(1, 10**20), False)]:
+        result = run_appraisal(
+            _packet(
+                internal_pressure=pressure,
+                external_pressure=0,
+                resistance_factors={"pressure_containment": 1.2029, "collapse": 1.196},
+            )
+        )
+        assert result["governing"]["utilization"] == 1.0
+        assert result["code_pass"] is passes

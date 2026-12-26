@@ -12,7 +12,8 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 
     {"code": "DNV-ST-F101",
      "pipe": {"diameter", "t", "SMYS", "Fu", "E",
-              optional "ovality", "poisson_ratio", "alpha_fab"},
+              optional "ovality", "poisson_ratio" (-1 < nu <= 0.5),
+              "alpha_fab" (0 < alpha_fab <= 1)},
      "load_cases": [{"name", "internal_pressure" (p_li, the local incidental
                      pressure of Eq. 5.6, not the design pressure),
                      "external_pressure",
@@ -23,8 +24,11 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
                      optional "submitted": {check_name: ratio >= 0}}],
      optional "tolerance": relative discrepancy limit, default 0.01}
 
-Check names are ``pressure_containment`` and ``collapse``. Each check takes its
-own resistance factor because the code's factors differ between the two
+Input check names are ``pressure_containment`` and ``collapse``. A matched
+low-class pair also produces a ``system_pressure_test`` row for the assumed
+1.03 multiplier on net incidental pressure. It participates in the governing
+decision and leaves the submitted containment comparison separate.
+The two input checks take distinct resistance factors
 (e.g. gamma_m * gamma_SC, medium class: containment 1.15 x 1.138, collapse
 1.15 x 1.14). A case is a factored code check only when both of its factors
 are the tabulated gamma_m * gamma_SC of one safety class (``CODE_FACTORS``,
@@ -59,6 +63,8 @@ from typing import Any
 from digitalmodel.code_checks.dnv_os_f101 import (
     MINIMUM_OVALITY,
     collapse_pressure,
+    elastic_collapse_pressure,
+    plastic_collapse_pressure,
     pressure_containment_resistance,
 )
 
@@ -67,6 +73,8 @@ CHECKS = ("pressure_containment", "collapse")
 _REFERENCES = {
     "pressure_containment": "DNV-OS-F101 (2013) Sec.5 D, pressure containment "
     "(clause not verified)",
+    "system_pressure_test": "DNV-OS-F101 (2013) Eq. 5.6, Table 5-3 note 2 "
+    "and Table 5-9 (assumed 1.03 on net pressure, clauses not verified)",
     "collapse": "DNV-OS-F101 (2013) Sec.5 D401, external-pressure collapse "
     "(clause not verified)",
 }
@@ -91,6 +99,12 @@ CODE_FACTORS = {
     "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
 }
 CODE_MINIMUM_FACTORS = {k: min(v.values()) for k, v in CODE_FACTORS.items()}
+# Match pipeline_pressure.dnv_containment_resistance_factor for class low.
+# Keep the published multiplier exact through the unity comparison.
+_LOW_TEST_FACTOR = Fraction(CODE_FACTORS["pressure_containment"]["low"]) * Fraction(
+    "1.03"
+)
+CODE_MINIMUM_FACTORS["system_pressure_test"] = float(_LOW_TEST_FACTOR)
 
 
 def _f32(x: float) -> float:
@@ -146,8 +160,12 @@ def _utilization(gamma: float | Fraction, demand: Fraction, capacity: float,
 
 
 def _number(value: Any, name: str, *, positive: bool = False,
-            minimum: float | None = None) -> float:  # fmt: skip
-    return float(_exact(value, name, positive=positive, minimum=minimum))
+            minimum: float | None = None,
+            maximum: float | None = None) -> float:  # fmt: skip
+    exact = _exact(value, name, positive=positive, minimum=minimum)
+    if maximum is not None and exact > maximum:
+        raise ValueError(f"{name} must be at most {maximum}, got {value!r}")
+    return float(exact)
 
 
 def _exact(value: Any, name: str, *, positive: bool = False,
@@ -217,7 +235,9 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
          tol) -> tuple[dict[str, Any], Fraction]:  # fmt: skip
     # A matched factor is replaced by its tabulated value, so a computed
     # product (1.15 * 1.046) gives the same result as the literal (1.2029).
-    if safety_class is not None:
+    if check == "system_pressure_test":
+        gamma = _LOW_TEST_FACTOR
+    elif safety_class is not None:
         gamma = CODE_FACTORS[check][safety_class]
     else:
         gamma = Fraction(1) if factor is None else factor  # exact input
@@ -252,7 +272,9 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
 
         return run_member_appraisal(packet)
     if code == "DNVGL-ST-N001":  # padeye lift points, plan_appraisal_lifting (#5825)
-        from digitalmodel.code_checks.plan_appraisal_lifting import run_lifting_appraisal
+        from digitalmodel.code_checks.plan_appraisal_lifting import (
+            run_lifting_appraisal,
+        )
 
         return run_lifting_appraisal(packet)
     if code not in SUPPORTED_CODES:
@@ -273,8 +295,11 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                             minimum=0.0)  # fmt: skip
     # collapse_pressure floors f0 at 0.005 (Eq. 5.14): report the value used.
     ovality = max(ovality_input, MINIMUM_OVALITY)
-    nu = _number(pipe.get("poisson_ratio", 0.3), "pipe.poisson_ratio")
-    alpha_fab = _number(pipe.get("alpha_fab", 1.0), "pipe.alpha_fab", positive=True)
+    nu = _number(pipe.get("poisson_ratio", 0.3), "pipe.poisson_ratio", maximum=0.5)
+    # DNV-OS-F101 (Oct 2013), Table 5-5: the largest fabrication factor is 1.
+    alpha_fab = _number(
+        pipe.get("alpha_fab", 1.0), "pipe.alpha_fab", positive=True, maximum=1.0
+    )
     # Kept exact for the comparison; rounded for output only.
     tolerance = _exact(packet.get("tolerance", 0.01), "tolerance", positive=True)
 
@@ -306,13 +331,27 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         parsed.append((name, p_i, p_e, p_min, factors, submitted))
 
     p_b = pressure_containment_resistance(d, t, f_y, f_u)
-    p_c = collapse_pressure(
-        d, t, f_y, e, ovality=ovality, poisson_ratio=nu, alpha_fab=alpha_fab
-    )
+    try:
+        p_c = collapse_pressure(
+            d, t, f_y, e, ovality=ovality, poisson_ratio=nu, alpha_fab=alpha_fab
+        )
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("collapse capacity is not representable") from exc
     for label, capacity in (("pressure containment", p_b), ("collapse", p_c)):
         if not (math.isfinite(capacity) and capacity > 0.0):
             raise ValueError(f"{label} capacity must be finite and positive, "
                              f"got {capacity!r}")  # fmt: skip
+    # At extreme scales the cubic solver can lose the physical root. Check
+    # its bracket and the residual divided by Pel * Pp² (EPRG 2022, Eq. 3).
+    pel = elastic_collapse_pressure(d, t, e, nu)
+    pp = plastic_collapse_pressure(d, t, f_y, alpha_fab)
+    if not (math.isfinite(pel) and math.isfinite(pp) and p_c <= min(pel, pp)):
+        raise ValueError("collapse utilisation requires Pc <= min(Pel, Pp)")
+    x, y = p_c / pel, p_c / pp
+    residual = (1 - x) * (1 - y * y) - y * ovality * (d / t)
+    if not math.isclose(residual, 0.0, abs_tol=1e-9):
+        raise ValueError("collapse capacity does not satisfy the collapse cubic")
+
     rows, exact_ratios = [], []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
         # Tool assumption, not a code rule: one safety class per load case.
@@ -320,10 +359,14 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         # class 1) is not assessed and falls to a screen.
         classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
         safety_class = classes.pop() if len(classes) == 1 else None
-        for check, demand, capacity in (
-            ("pressure_containment", max(p_i - p_e, Fraction(0)), p_b),
+        net = max(p_i - p_e, Fraction(0))
+        demands = [
+            ("pressure_containment", net, p_b),
             ("collapse", max(p_e - p_min, Fraction(0)), p_c),
-        ):
+        ]
+        if safety_class == "low":
+            demands.append(("system_pressure_test", net, p_b))
+        for check, demand, capacity in demands:
             row, exact = _row(name, check, demand, capacity, factors.get(check),
                               safety_class, submitted.get(check), tolerance)  # fmt: skip
             rows.append(row)
