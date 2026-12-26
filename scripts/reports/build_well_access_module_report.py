@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed solver is used.
 """
+from dataclasses import asdict, replace
 from pathlib import Path
 import sys
 
@@ -19,10 +20,13 @@ SPEC = kit.ReportSpec(
     title="Well access module analysis",
     subtitle="Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea",
     package=PACKAGE,
-    reviewed_revision="e0161057e85cc044c559e530e0b22702a069544b",
+    reviewed_revision="afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161",
     builder="scripts/reports/build_well_access_module_report.py",
     report_test="tests/reporting/test_well_access_module_report.py",
-    sources=[f"{PACKAGE}/{name}.py" for name in CORE] + ["tests/well_access/test_well_access.py"],
+    sources=[f"{PACKAGE}/{name}.py" for name in CORE] + [
+        f"{PACKAGE}/router.py", "examples/workflows/well-access/input.yml",
+        "tests/well_access/test_well_access.py",
+    ],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7860: API inventory of the lifecycle core (models, "
               "intervention_rates, resource_queue, uptime_rollup, lifecycle_summary), a synthetic "
@@ -31,12 +35,17 @@ SPEC = kit.ReportSpec(
               "F1 fixed: expected_events refuses a non-finite, boolean, non-numeric or out-of-range "
               "access multiplier and a type key that names no intervention type, with tests that fail "
               "on revision A. Section 8 records the three refusals; valid-input values are unchanged. "
-              "The reviewed source revision stays at revision A's commit until this fix is on main."}],
+              "The reviewed source revision stays at revision A's commit until this fix is on main."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "F2 and F3 fixed. The queue rejects invalid inputs and preserves small overloads. "
+              "Separate dry-tree and subsea pools give the mobilisation difference in H4. "
+              "The reviewed baseline is the revision B merge (#8524). The manifest hashes "
+              "identify the updated sources pending a new main revision."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
-                  "fixed in revision B, F2 to F5 open). The\n"
+                  "fixed in revision B, F2 and F3 fixed in C, F4 and F5 open). The\n"
                   "demand projection, calibration, recovery comparison and router modules are\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )
@@ -56,7 +65,9 @@ POOLS_SUBSEA = [{"resource_class": "lwi_vessel", "available_days_per_year": 60.0
                 {"resource_class": "modu", "available_days_per_year": 30.0, "mobilisation_lead_days": 30.0}]
 PROGRAM = {"n_wells": 10, "field_life_years": 20, "facility_availability": 0.95}
 DEFERRED_LOSS_DAYS = 90.0
-INPUTS = {"program": PROGRAM, "calibration": CALIBRATION, "multipliers": MULTIPLIERS,
+TIGHT_CAPACITY = 25.0
+INPUTS = {"tight_lwi_days_per_year": TIGHT_CAPACITY, "program": PROGRAM,
+          "calibration": CALIBRATION, "multipliers": MULTIPLIERS,
           "pools_dry_tree": POOLS_DRY, "pools_subsea": POOLS_SUBSEA,
           "deferred_loss_per_event_days": DEFERRED_LOSS_DAYS}
 
@@ -77,51 +88,58 @@ def calculate(scratch):
     """Run the public functions on the synthetic inputs."""
     kit.check_scratch(scratch)
     from digitalmodel.well_access import (
-        AccessClass, InterventionType, ResourcePool, WellProgram, build_intervention_types,
+        AccessClass, ResourcePool, WellProgram, build_intervention_types,
         compare_architectures, compute_resource_demand, expected_demand_per_well, expected_events,
-        run_lifecycle,
     )
 
     types = {t.name: t for t in build_intervention_types(CALIBRATION)}
     life = PROGRAM["field_life_years"]
 
-    def program(access):
-        return WellProgram(PROGRAM["n_wells"], life, access,
-                           facility_availability=PROGRAM["facility_availability"])
+    program = WellProgram(**PROGRAM, access_class=AccessClass.DRY_TREE_TLP)
 
-    dry = run_lifecycle(program(AccessClass.DRY_TREE_TLP), CALIBRATION, MULTIPLIERS, POOLS_DRY,
-                        DEFERRED_LOSS_DAYS)
-    sub = run_lifecycle(program(AccessClass.SUBSEA_HUB_SPOKE), CALIBRATION, MULTIPLIERS,
-                        POOLS_SUBSEA, DEFERRED_LOSS_DAYS)
-    lwi = [types["light_well_intervention"]]
+    comparison = compare_architectures(
+        program, AccessClass.DRY_TREE_TLP, AccessClass.SUBSEA_HUB_SPOKE,
+        CALIBRATION, MULTIPLIERS, {"dry_tree": POOLS_DRY, "subsea": POOLS_SUBSEA}, DEFERRED_LOSS_DAYS,
+    )
+    dry = comparison["dry_tree"]["summary"]
+    sub = comparison["subsea"]["summary"]
+    lwi = types["light_well_intervention"]
+    events = [e for e in sub.events if e.intervention_type == lwi.name]
+    pool = ResourcePool(**POOLS_SUBSEA[0])
 
-    def refusal(multiplier):
+    def refusal(function, *args):
         try:
-            expected_events(program(AccessClass.SUBSEA_HUB_SPOKE), lwi, multiplier)
+            function(*args)
         except ValueError as error:
             return str(error)
-        return "accepted"
+        raise AssertionError(f"{function.__name__} accepted an invalid input")
 
-    negative = [InterventionType("light_well_intervention", lwi[0].age_curve, -8.0, "lwi_vessel")]
-    shared = compare_architectures(program(AccessClass.DRY_TREE_TLP), AccessClass.DRY_TREE_TLP,
-                                   AccessClass.SUBSEA_HUB_SPOKE, CALIBRATION, MULTIPLIERS,
-                                   POOLS_SUBSEA, DEFERRED_LOSS_DAYS)
+    def multiplier_refusal(multiplier):
+        return refusal(expected_events, replace(program, access_class=AccessClass.SUBSEA_HUB_SPOKE), [lwi], multiplier)
+
+    tight, = compute_resource_demand(
+        events, [lwi], [replace(pool, available_days_per_year=TIGHT_CAPACITY)], life,
+    )
     return kit.canonical({
         "inputs": INPUTS,
         "lwi_demand_per_well": expected_demand_per_well(types["light_well_intervention"], life),
         "workover_demand_per_well": expected_demand_per_well(types["workover"], life),
         "dry_tree": _summary(dry),
         "subsea": _summary(sub),
-        "uptime_delta": dry.uptime.field_uptime - sub.uptime.field_uptime,
-        "f1_refusal_nan_multiplier": refusal({"light_well_intervention": float("nan")}),
-        "f1_refusal_multiplier_1p5": refusal({"light_well_intervention": 1.5}),
-        "f1_refusal_misspelt_key": refusal({"light_well_interventions": 0.6}),
-        "f2_negative_duration_demand_days": compute_resource_demand(
-            expected_events(program(AccessClass.SUBSEA_HUB_SPOKE), lwi,
-                            {"light_well_intervention": MULTIPLIERS["subsea_hub_spoke"]["light_well_intervention"]}),
-            negative, [ResourcePool("lwi_vessel", 60.0)], life)[0].demand_days,
-        "f3_dry_tree_mob_days_shared_pools": sum(
-            r.mobilisation_days for r in shared["dry_tree"]["summary"].resources),
+        "uptime_delta": comparison["deltas"]["uptime_delta"],
+        "f1_refusal_nan_multiplier": multiplier_refusal({"light_well_intervention": float("nan")}),
+        "f1_refusal_multiplier_1p5": multiplier_refusal({"light_well_intervention": 1.5}),
+        "f1_refusal_misspelt_key": multiplier_refusal({"light_well_interventions": 0.6}),
+        "f2_refusals": {
+            "duration_days": refusal(compute_resource_demand, events,
+                                     [replace(lwi, duration_days=-8)], [pool], life),
+            "available_days_per_year": refusal(compute_resource_demand, events, [lwi],
+                                                [replace(pool, available_days_per_year=-1)], life),
+            "mobilisation_lead_days": refusal(compute_resource_demand, events, [lwi],
+                                               [replace(pool, mobilisation_lead_days=float("nan"))], life),
+        },
+        "mobilisation_delta_days": comparison["deltas"]["mobilisation_delta_days"],
+        "tight_lwi": asdict(tight),
     })
 
 
@@ -131,7 +149,12 @@ def sections(data):
     sl, sm = sub["pools"]["lwi_vessel"], sub["pools"]["modu"]
     f_int = (24 * 8 + 3 * 45) / 73000.0
     f_def = (16 + 3) * 90 / 73000.0
+    tight = data["tight_lwi"]
     numbers = kit.number_rows([
+        ("Mobilisation delta, subsea minus dry tree", data["mobilisation_delta_days"], "days", "[L, H4]"),
+        ("Reduced LWI capacity", tight["available_days"], "days", "[Q, H4]"),
+        ("Reduced capacity utilisation ρ", tight["rho"], "dimensionless", "[Q, H4]"),
+        ("Excess demand at reduced capacity", tight["wait_days"], "days", "[Q, H4]"),
         ("LWI demand per well, 20 years", data["lwi_demand_per_well"], "events", "[R, H1]"),
         ("Workover demand per well, 20 years", data["workover_demand_per_well"], "events", "[R, H1]"),
         ("Subsea LWI realized / deferred", f"{sub['events']['light_well_intervention'][1]:.1f} / {sub['events']['light_well_intervention'][2]:.1f}", "events", "[R, H1]"),
@@ -155,9 +178,17 @@ def sections(data):
         ("lifecycle_summary", "well program, calibration dict, multiplier table, pools → summary and dry-tree/subsea deltas"),
     ])
     return [
-        f"<p>The lifecycle core of <code>well_access</code> reproduces independent hand values for a synthetic 10-well field over 20 years: {data['lwi_demand_per_well']:.3f} light-well interventions (LWI) and {data['workover_demand_per_well']:.3f} workovers demanded per well [H1]; subsea access with m = 0.6 and 0.5 defers 16 and 3 of them; the subsea LWI vessel runs at ρ = {sl['rho']:.4f} with 400 mobilisation days [H2]; field uptime is {sub['uptime']['field_uptime']:.4f} subsea against {dry['uptime']['field_uptime']:.4f} dry tree, a delta of {data['uptime_delta']:.4f} [H3]. No defect changes a reported value for valid inputs. F1 is fixed in revision B: a NaN or out-of-range access multiplier, or a misspelt type key, is now refused instead of being taken as full access. Open findings: F2, the resource pool accepts negative and non-finite inputs; F3, <code>compare_architectures</code> charges one set of pools, mobilisation leads included, to both architectures; F4, booleans pass as counts; F5, four modules are not covered. Calibration against field history is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
-        "<p>All inputs are synthetic and chosen for hand checking. They are not calibrated rates, durations or access multipliers of any field or fleet.</p>"
+        f"<p>The subsea light-well intervention (LWI) vessel needs {sl['demand_days']:g} days "
+        f"over the assumed 20-year life of a 10-well field [H1, H2]. The base case has "
+        f"{sl['available_days'] - sl['demand_days']:g} days to spare. At 25 available days per year "
+        f"the vessel is over capacity (ρ = {tight['rho']:.3f} against 1). Allow for "
+        f"{tight['wait_days']:g} additional vessel-days [H4]. Subsea mobilisation adds "
+        f"{data['mobilisation_delta_days']:g} days relative to dry tree across both pools. "
+        f"Uptime is {sub['uptime']['field_uptime']:.4f} subsea and {dry['uptime']['field_uptime']:.4f} "
+        "dry tree [H3]. The uptime model excludes queue delays. "
+        "Screening result. Verify with a qualified engineer before use.</p>",
+        f"<p>Reviewed source revision (B baseline before F2 and F3): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
+        "<p>All inputs are assumed and synthetic. They are not calibrated rates, durations or access multipliers of any field or fleet.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Well program", "10 wells, 20-year life, A_facility 0.95", "Synthetic"),
             ("LWI demand rate", "0.15 per well-year for ages 0–10 years, 0.25 for 10–30; 8 days per event; LWI vessel", "Synthetic"),
@@ -165,14 +196,19 @@ def sections(data):
             ("Access multiplier m", "Dry tree (TLP) 1.0 and 1.0; subsea 0.6 (LWI) and 0.5 (workover)", "Synthetic"),
             ("Dry-tree pools", "LWI vessel 60 days per year, MODU 30 days per year, no lead", "Synthetic"),
             ("Subsea pools", "LWI vessel 60 days per year, 20-day lead, batched; MODU 30 days per year, 30-day lead per event", "Synthetic"),
+            ("Reduced LWI capacity", "25 days per year, all other subsea inputs unchanged", "Synthetic sensitivity"),
             ("Deferred loss", "90 production days per deferred event", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[R] Demand per well is the integral of the age-banded rate over the field life, Σ rate × (years of the band inside [0, L]); demand = N × that; realized = demand × m with m clipped to [0, 1]; deferred = demand − realized. Demand is taken as access-neutral (calibrated on dry-tree analogs) and subsea enters only through m. [Q] Each pool sums realized events × duration; mobilisation adds the lead per campaign, one campaign per event, or with batching min(events, life in years); ρ = demand days/(days per year × life) and the screening wait is the excess over capacity. [U] U = A_facility × (1 − f_intervention − f_deferred), with f_intervention = Σ realized × duration/(N × L × 365) and f_deferred = Σ deferred × deferred loss/(N × L × 365), the bracket clipped at 0. [L] <code>run_lifecycle</code> chains the three; <code>compare_architectures</code> runs it twice. The pool model is deterministic and comparative, not a queue simulation.</p>",
+        "<p>[R] Demand per well is the integral of the age-banded rate over the field life, Σ rate × (years of the band inside [0, L]); demand = N × that; realized = demand × m with m required to lie in [0, 1]; deferred = demand − realized. Demand is taken as access-neutral (calibrated on dry-tree analogs) and subsea enters only through m. [Q] Each pool sums realized events × duration; mobilisation adds the lead per campaign, one campaign per event, or with batching min(events, life in years); ρ = demand days/(days per year × life) and the screening wait is the excess over capacity. [U] U = A_facility × (1 − f_intervention − f_deferred), with f_intervention = Σ realized × duration/(N × L × 365) and f_deferred = Σ deferred × deferred loss/(N × L × 365), the bracket clipped at 0. [L] <code>run_lifecycle</code> chains the three; <code>compare_architectures</code> runs it twice with pool lists keyed by <code>dry_tree</code> and <code>subsea</code>. The pool model is deterministic and comparative, not a queue simulation.</p>",
         "<p>[H1] LWI per well: 0.15 × 10 + 0.25 × 10 = 4.000 events; workover: 0.03 × 20 = 0.600. Ten wells: 40 and 6. Subsea: 40 × 0.6 = 24 realized, 16 deferred; 6 × 0.5 = 3 realized, 3 deferred. Dry tree realizes all 46.</p>"
         "<p>[H2] Subsea LWI vessel: 24 × 8 + 20 × 20 = 592 days (batched, so min(24, 20) = 20 campaigns of a 20-day lead); capacity 60 × 20 = 1200 days; ρ = 592/1200 = 0.4933. MODU: 3 × 45 + 3 × 30 = 225 days; 225/600 = 0.375. Dry tree: 320/1200 = 0.2667 and 270/600 = 0.45. No pool exceeds capacity, so every wait is 0.</p>"
-        f"<p>[H3] Well-days 10 × 20 × 365 = 73 000. Subsea f_intervention = (24 × 8 + 3 × 45)/73 000 = {f_int:.6f}; f_deferred = (16 + 3) × 90/73 000 = {f_def:.6f}; U = 0.95 × (1 − {f_int:.6f} − {f_def:.6f}) = {0.95 * (1 - f_int - f_def):.4f}. Dry tree: f_intervention = 590/73 000 = {590 / 73000:.6f}, f_deferred = 0, U = {0.95 * (1 - 590 / 73000):.4f}. Delta 0.9423 − 0.9235 = 0.0188.</p>",
-        "<p>The report test [K] compares the delivered results and a fresh run with H1 to H3 at relative tolerance 1e-12 on the module's rounded outputs, and pins the finding probes of section 8. A negative control regenerates a consistent report with a wrong subsea uptime and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover the circularity guard, the FrPS assumption flag and determinism.</p>",
-        "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>. Outputs are rounded inside the module (events to 4 decimals, days to 2, ρ to 4, f to 6, U to 4).</p>"
+        f"<p>[H3] Well-days 10 × 20 × 365 = 73 000. Subsea f_intervention = (24 × 8 + 3 × 45)/73 000 = {f_int:.6f}; f_deferred = (16 + 3) × 90/73 000 = {f_def:.6f}; U = 0.95 × (1 − {f_int:.6f} − {f_def:.6f}) = {0.95 * (1 - f_int - f_def):.4f}. Dry tree: f_intervention = 590/73 000 = {590 / 73000:.6f}, f_deferred = 0, U = {0.95 * (1 - 590 / 73000):.4f}. Delta 0.9423 − 0.9235 = 0.0188.</p>"
+        "<p>[H4] The dry-tree pools have zero lead. Subsea mobilisation adds "
+        "20 × 20 + 3 × 30 − 0 = 490 days [H2]. The base LWI margin is 1200 − 592 = 608 days. "
+        "Reducing annual LWI capacity alone gives 25 × 20 = 500 days. "
+        "592/500 = 1.184 exceeds the limit of 1 by 0.184. Excess demand is 592 − 500 = 92 days.</p>",
+        "<p>The report test [K] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12 on the module's rounded outputs, and pins the finding probes of section 8. A negative control regenerates a consistent report with a wrong subsea uptime and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover the circularity guard, the FrPS assumption flag and determinism.</p>",
+        "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>. Outputs are rounded inside the module (events to 4 decimals, days to 2, ρ to 4, f to 6, U to 4). The queue checks capacity before rounding and retains extra precision when rounding would hide an overload.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed in revision B). Revision A clipped m with <code>max(0, min(1, m))</code>. A NaN multiplier passed through <code>min</code> as 1.0, so the subsea LWI case deferred 0.0 events instead of 16; m = 1.5 was clipped to 1.0 without a message, and a misspelt type key fell back to the default 1.0, each deferring 0.0. Each hid the deferred backlog, the signal the package exists to show. <code>expected_events</code> now raises <code>ValueError</code> for all three:</p>"
         + kit.table(["Probe", "Result"], [
@@ -180,18 +216,34 @@ def sections(data):
             ("m = 1.5", data["f1_refusal_multiplier_1p5"]),
             ("Key light_well_interventions", data["f1_refusal_misspelt_key"]),
         ], "Table 8.1. F1 probes on the subsea LWI case.") +
-        f"<p>F2 (open). <code>compute_resource_demand</code> validates nothing: a duration of −8 days gives {data['f2_negative_duration_demand_days']:.1f} demand days and ρ below 0, negative availability gives ρ = inf, and a NaN lead gives NaN demand with a wait of 0. <code>rollup_uptime</code> already refuses negative durations and events.</p>"
-        f"<p>F3 (open). <code>compare_architectures</code> passes one <code>resources_cfg</code> to both runs. With the subsea pools the dry-tree case is charged {data['f3_dry_tree_mob_days_shared_pools']:.1f} mobilisation days, and the mobilisation delta compares two runs that carry the same leads. Separate pool sets per architecture, or a warning, are needed before the delta is used.</p>"
+        "<p>F2 (fixed in C). Duration, life and pool capacity must be positive. "
+        "Realized counts and leads may be zero. Numeric inputs must be finite.</p>"
+        + kit.table(["Invalid input", "Refusal"], [
+            ("Duration −8 days", data["f2_refusals"]["duration_days"]),
+            ("Capacity −1 day per year", data["f2_refusals"]["available_days_per_year"]),
+            ("NaN lead", data["f2_refusals"]["mobilisation_lead_days"]),
+        ], "Table 8.2. F2 probes on the subsea LWI case.") +
+        "<p>F3 (fixed in C). The comparison now accepts separate pool lists [H4]. "
+        "One nonempty list models shared pools. The resulting delta isolates the effect "
+        "of event counts. With no pools, uptime and backlog remain available. "
+        "The mobilisation delta is NOT_EVALUATED unless pools cover every intervention class.</p>"
+        f"<p>The {kit.source_link('examples/workflows/well-access/input.yml', 'workflow example')} "
+        "sets <code>comparison.resources.dry_tree</code> and <code>comparison.resources.subsea</code> "
+        "separately. The primary run uses <code>resources</code>.</p>"
         "<p>F4 (open). <code>WellProgram</code> accepts <code>n_wells=True</code> and fractional well counts. F5 (open). <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>The next revision should fix F2 with a test that fails on this revision, give <code>compare_architectures</code> a pool set per architecture (F3), refuse booleans (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>",
+        "<p>The next revision should refuse booleans and fractional counts (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"
         f"<li>[L] {kit.source_link(PACKAGE + '/lifecycle_summary.py')} and {kit.source_link(PACKAGE + '/models.py')}: orchestration and data models.</li>"
-        f"<li>[T] {kit.source_link('tests/well_access/test_well_access.py')}: module tests.</li>"
+        f"<li>[T] {kit.source_link('tests/well_access/test_well_access.py')}: module tests including refusal, overload and pool checks.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, finding probes, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H3]: hand calculations in section 5. No published worked example of this screening method is cited; the method is the package's own.</li></ul>",
+        "<li>[H1] to [H4] are hand calculations in section 5. The base case reproduces "
+        "<a href='https://github.com/vamseeachanta/digitalmodel/blob/afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161/docs/reports/modules/well_access/results.json'>"
+        "revision B, subsea.pools.lwi_vessel</a> [H2]. This is a regression check. "
+        "An independent published benchmark is not established. No standard edition or clause "
+        "applies to this package-specific screen.</li></ul>",
     ]
 
 

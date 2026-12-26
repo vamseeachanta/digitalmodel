@@ -5,6 +5,7 @@ Converts member forces to stresses and runs every check in
 :mod:`.member_checks`: Sec. 3.2.1 or 3.2.2 (axial), 3.2.3 (bending),
 3.2.4 (beam and torsional shear), 3.3.1/3.3.2 (combined) and
 3.2.5, 3.3.3, 3.3.4 (hydrostatic).  Units: kips, inches, ksi.
+:func:`api_5l_fy_ksi` gives Fy for an API 5L grade (X65 = 65.267 ksi).
 """
 
 from typing import Dict, Optional
@@ -12,6 +13,7 @@ from typing import Dict, Optional
 import numpy as np
 
 from digitalmodel.common import validate as _validate
+from digitalmodel.materials import grades as _grades
 
 from .member_checks import (
     MemberCheckResult,
@@ -22,6 +24,32 @@ from .member_checks import (
     member_checks,
     torsional_shear_uc,
 )
+
+
+def api_5l_fy_ksi(grade: str) -> float:
+    """
+    Yield strength Fy (ksi) of an API 5L line-pipe grade for :func:`api_rp2a_check`.
+
+    Fy is the SMYS held in :mod:`digitalmodel.materials.grades` (SI minimum,
+    the registry cites API 5L 46th ed. Table 6/7), converted at
+    145.0377 psi/MPa: X65 (L450) gives 450 MPa = 65.267 ksi.  This is not the
+    grade number (65 ksi) used by older editions.
+
+    Accepted domain: ``grade`` is text naming an API 5L grade by its API name
+    or ISO 3183 name, any case (``"X65"``, ``"x65"``, ``"L450"``).  Non-text
+    values (None, booleans, numbers, bytes, NaN, complex, masked, timedelta,
+    datetime) raise TypeError; unknown or non-API 5L grade names raise
+    ValueError.
+    """
+    if not isinstance(grade, str):
+        raise TypeError(f"grade must be text, got {type(grade).__name__}")
+    try:
+        g = _grades.get(grade)
+    except KeyError:
+        raise ValueError(f"unknown API 5L grade: {grade!r}") from None
+    if g.standard != "API 5L":
+        raise ValueError(f"{grade!r} is a {g.standard} grade, not an API 5L grade")
+    return g.smys_psi / 1000.0
 
 
 def api_rp2a_check(
