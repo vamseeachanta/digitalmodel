@@ -295,3 +295,11 @@ functions:
     output: usable_kw
     expected: 1900.0
     source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
+
+  - path: digitalmodel.specialized.manufacturing.tolerance_stackup.tolerance_stackup_1d
+    tool: tolerance_stackup_1d
+    tool_file: mcp-server/tools/tolerance-stackup-1d.js
+    parameters: [dimension_chain, method, samples, lower_spec, upper_spec, sigma_level, seed]
+    output: half_band
+    expected: 0.30000000000000004
+    source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
