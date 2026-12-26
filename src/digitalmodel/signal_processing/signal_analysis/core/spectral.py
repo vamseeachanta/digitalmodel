@@ -123,8 +123,10 @@ class SpectralAnalyzer:
         ValueError
             For a NaN, infinite, zero or negative ``fs``, or a ``detrend``
             other than 'none', 'mean' or 'linear'. A NaN or infinite sample
-            is not refused: it propagates to the spectrum, as main's tests
-            for #5994 and #6000 require.
+            is not checked here: with detrend 'none' or 'mean' it
+            propagates to the spectrum, as main's tests for #5994 and
+            #6000 require; with the default 'linear', scipy's detrend
+            raises ValueError.
         TypeError
             For an ``fs`` that is not a real scalar (bool, NumPy bool,
             masked, complex, text, datetime, timedelta).

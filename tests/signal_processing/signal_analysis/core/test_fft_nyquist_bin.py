@@ -6,8 +6,9 @@ The Nyquist row and the one-sided PSD are on main (#6000). These checks
 cover what this PR adds on top: the sampling rate of every method is
 checked with digitalmodel.common.validate (non-real rates raise TypeError),
 and compute_psd puts the analyzer's method back when an input is refused.
-The detrend check is main's (#7847). NaN samples are
-left to propagate, as main's #5994 and #6000 tests require.
+The detrend check is main's (#7847). NaN and infinite samples are not
+checked: with detrend 'none' or 'mean' they propagate, as main's #5994 and
+#6000 tests require; with the default 'linear', scipy raises ValueError.
 
 Reference record: x = [3, 0, 1, 0] at 4 Hz, detrend 'none'. X = [4, 2, 4]
 for bins 0, 1 Hz and 2 Hz (Nyquist). PSD = [4**2 / (4 * 4),
@@ -113,3 +114,16 @@ def test_refused_rate_restores_analyzer_method():
     with pytest.raises(ValueError):
         analyzer.compute_psd(RECORD, -4, method="fft", detrend="none")
     assert analyzer.method == "welch"
+
+
+@pytest.mark.filterwarnings("ignore:invalid value:RuntimeWarning")
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+def test_non_finite_sample_by_detrend(bad):
+    """The docstring's claim: 'none' and 'mean' propagate, 'linear' raises."""
+    signal = np.array([3.0, bad, 1.0, 0.0])
+    analyzer = SpectralAnalyzer(sampling_rate=4.0)
+    for detrend in ("none", "mean"):
+        power = analyzer.compute_spectrum(signal, detrend=detrend)["power"]
+        assert not np.isfinite(power).all()
+    with pytest.raises(ValueError):
+        analyzer.compute_spectrum(signal)

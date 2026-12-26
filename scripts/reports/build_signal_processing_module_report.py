@@ -33,7 +33,10 @@ CHANGES = [{
         "masked, complex, text, datetime or timedelta rate (np.timedelta64 "
         "included) now raises TypeError. True had been read as 1 Hz, main's "
         "fft path had taken '4' as 4 Hz, and an np.timedelta64 rate had "
-        "raised ValueError (#6002 follow-up)."
+        "raised ValueError. A rate of 10**400 had raised OverflowError and "
+        "now raises ValueError; a Decimal rate had raised TypeError on "
+        "welch, periodogram and window_averaged_fft and now works "
+        "(#6002 follow-up)."
     ),
 }]
 SOURCES = [
