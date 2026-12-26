@@ -16,6 +16,8 @@
 # (cylinder_absence_collection.py).
 # openfoam is enumerated by sub-package (enumerated_paths). warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
+# orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
+# line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -31,7 +33,9 @@ packages:
   - path: src/digitalmodel/ansys
     status: enumerated
   - path: src/digitalmodel/solvers/orcaflex
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/orcaflex/mooring_tension_iteration
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
@@ -187,3 +191,10 @@ rows:
       Returns the signed error for reporting and defines PASS_BAND; no comparison in
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
+  - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
+    line: 89
+    operator: >-
+      abs(T - T_target) / T_target * 100 <= tolerance or abs(T - T_target) <=
+      min_tolerance_kn (local relative error in %, local absolute residual in kN)
+    class: gap
+    follow_up: 8173
