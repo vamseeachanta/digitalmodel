@@ -38,6 +38,7 @@ from typing import List, Optional
 
 import numpy as np
 import pandas as pd
+from scipy.special import gamma, gammainc, gammaincc
 
 from digitalmodel.structural.fatigue.sn_curves import (
     PowerLawSNCurve,
@@ -45,6 +46,7 @@ from digitalmodel.structural.fatigue.sn_curves import (
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 logger = logging.getLogger(__name__)
@@ -127,18 +129,27 @@ def _chain_seawater_cp() -> PowerLawSNCurve:
 # Synthetic stress histograms
 # ---------------------------------------------------------------------------
 
+def _positive(name, value):
+    try:
+        return positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _weibull_histogram(
     design_life_years: float,
     cycles_per_year: float,
     stress_scale: float,
     shape: float,
     n_bins: int = 10,
+    *,
+    nominal_knee: Optional[float] = None,
 ) -> pd.DataFrame:
     """
     Generate a synthetic Weibull-distributed stress histogram.
 
     Represents the long-term stress range distribution common in wave-dominated
-    offshore environments.  The Weibull CDF gives the probability that a cycle
+    offshore environments.  The Weibull survival function gives the probability that a cycle
     exceeds stress range s:  P(S > s) = exp[-(s/A)^h].
 
     Parameters
@@ -148,32 +159,47 @@ def _weibull_histogram(
     cycles_per_year : float
         Average wave cycles per year (typically ~3-6 × 10^6 for North Sea).
     stress_scale : float
-        Weibull scale parameter (characteristic largest stress range) in MPa.
+        Weibull scale parameter in MPa.
     shape : float
         Weibull shape parameter h (typical offshore: 0.9–1.1).
     n_bins : int
-        Number of histogram bins.
+        Number of bins. For a bilinear curve one boundary lies at the knee.
+    nominal_knee : float, optional
+        Nominal stress range (MPa) below which the slope is 5 instead of 3.
 
     Returns
     -------
     pd.DataFrame
         Columns: ``range`` (MPa), ``count`` (cycles over design life).
     """
-    if not math.isfinite(design_life_years) or design_life_years <= 0:
-        raise ValueError("design_life_years must be finite and positive")
-    total_cycles = design_life_years * cycles_per_year
+    design_life_years = _positive("design_life_years", design_life_years)
+    cycles_per_year = _positive("cycles_per_year", cycles_per_year)
+    stress_scale = _positive("stress_scale", stress_scale)
+    shape = _positive("shape", shape)
+    if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins < 1:
+        raise ValueError("n_bins must be a positive integer")
 
-    # Bin edges from 0 to 1.5× scale
-    edges = np.linspace(0.0, 1.5 * stress_scale, n_bins + 1)
-    mids = 0.5 * (edges[:-1] + edges[1:])
-
-    # Weibull exceedance probability at each bin edge
-    p_exceed = np.exp(-(edges / stress_scale) ** shape)
-    counts = np.diff(-p_exceed) * total_cycles  # cycles in each bin
-
-    # Keep only positive counts and ranges
-    mask = (counts > 0) & (mids > 0)
-    return pd.DataFrame({"range": mids[mask], "count": counts[mask]})
+    # X = (S / scale)^shape has density exp(-x). Keep the final bin open
+    # and use the damage-equivalent range E[S^m | bin]^(1/m) in each bin.
+    edges = np.append(np.linspace(0, 9, n_bins), np.inf)
+    knee = 0.0
+    if nominal_knee is not None:
+        knee = (_positive("nominal_knee", nominal_knee) / stress_scale) ** shape
+        if n_bins < 2:
+            raise ValueError("n_bins must be at least 2 for a bilinear curve")
+        edges[1 + np.argmin(abs(edges[1:-1] - knee))] = knee
+    probability = -np.diff(np.exp(-edges))
+    slope = np.where(edges[:-1] < knee, 5.0, 3.0)
+    order = 1 + slope / shape
+    moment = gamma(order) * (gammainc(order, edges[1:]) - gammainc(order, edges[:-1]))
+    # Evaluate the tail directly to avoid subtracting nearly equal CDFs.
+    moment[-1] = gamma(order[-1]) * gammaincc(order[-1], edges[-2])
+    ranges = stress_scale * (moment / probability) ** (1 / slope)
+    counts = probability * design_life_years * cycles_per_year
+    if not (np.isfinite(ranges).all() and (ranges > 0).all()
+            and np.isfinite(counts).all() and (counts > 0).all()):
+        raise ValueError("Weibull histogram ranges and counts must be positive and finite")
+    return pd.DataFrame({"range": ranges, "count": counts})
 
 
 # ---------------------------------------------------------------------------
@@ -228,22 +254,23 @@ def pipeline_girth_weld(
     ExampleResult
     """
     # Synthetic North Sea pipeline histogram (Weibull h=0.9, scale=80 MPa)
-    # Total ~3.15 × 10^7 wave cycles over 20 years (0.1 Hz average period)
+    scf = _positive('scf', scf)
+    curve = _dnv_seawater_cp('D')
     histogram = _weibull_histogram(
         design_life_years=design_life_years,
         cycles_per_year=3_150_000,
         stress_scale=80.0,
         shape=0.9,
         n_bins=12,
+        nominal_knee=curve.knee_stress / scf,
     )
 
-    curve = _dnv_seawater_cp('D')
     return _compute_example(
         name="Pipeline Girth Weld",
         description=(
             "Subsea pipeline girth weld, North Sea environment. "
-            "DNV-RP-C203 D-curve, seawater + cathodic protection, SCF=1.5 "
-            "per DNVGL-ST-F101 Fig. 12-1 (typical butt weld, external clad)."
+            f"DNV-RP-C203 D-curve, seawater + cathodic protection, SCF={scf:g}. "
+            "Default from DNVGL-ST-F101 Fig. 12-1 (typical butt weld, external clad)."
         ),
         histogram=histogram,
         sn_curve=curve,
@@ -307,7 +334,8 @@ def scr_touchdown(
         description=(
             "Steel Catenary Riser (SCR) at the seabed touchdown point. "
             "DNV-RP-C203 F1-curve, seawater free-corrosion (no CP on outer surface). "
-            "Combined wave + current loading, DFF=10 per DNVGL-ST-F201 Safety Class High."
+            f"Combined wave + current loading, DFF={dff}. "
+            "Default per DNVGL-ST-F201 Safety Class High."
         ),
         histogram=histogram,
         sn_curve=curve,
@@ -372,7 +400,7 @@ def mooring_chain(
         description=(
             "FPSO spread mooring studless chain R3, 105 mm diameter. "
             "DNVGL-OS-E301 chain S-N curve, seawater + cathodic protection. "
-            "Nominal link stress = tension range / (2 × π/4 × d²). DFF=5 per "
+            f"Nominal link stress = tension range / (2 × π/4 × d²). DFF={dff}. Default per "
             "DNVGL-OS-E301 Ch.2 Sec.2 [6.4.2] (not regularly inspected ashore)."
         ),
         histogram=histogram,
@@ -387,13 +415,13 @@ def mooring_chain(
             "Grade R3 studless chain in seawater + cathodic protection",
             "DNVGL-OS-E301 (2018) studless chain: a_D=6.0e10 (log 10.778), m=3.0",
             "Single slope, no fatigue limit; new chain (no corrosion-grade effect)",
-            "The synthetic 120 MPa Weibull scale is severe for chain: the example "
+            "The synthetic 120 MPa Weibull scale is severe for chain: the default example "
             "fails its DFF check and shows how a failing case is reported",
         ],
         references=[
             "DNVGL-OS-E301 (2018) — studless chain S-N curve, as quoted by "
             "Lone et al. (2022), engrXiv 2377",
-            "DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2] — safety factor of 5 on life",
+            "DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2] — default safety factor of 5 on life",
             "DNVGL-RP-E301 (2020) — cathodic protection for mooring",
         ],
     )
@@ -415,9 +443,13 @@ def _compute_example(
     references: List[str],
 ) -> ExampleResult:
     """Run damage accumulation and build ExampleResult."""
-    for parameter, value in (("scf", scf), ("dff", dff)):
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{parameter} must be finite and positive")
+    design_life_years = _positive("design_life_years", design_life_years)
+    scf = _positive("scf", scf)
+    dff = _positive("dff", dff)
+    if dff < 1:
+        raise ValueError("dff must be at least 1")
+    if histogram.empty:
+        raise ValueError("histogram must contain load cycles")
     eff = histogram.copy()
     eff["range"] = histogram["range"] * scf
 
@@ -604,14 +636,17 @@ def _summary_html(result: ExampleResult) -> str:
     if is_missing(result.life_years):
         life_str = NOT_EVALUATED
     else:
-        life_str = f"{result.life_years:.1f} years" if np.isfinite(result.life_years) else "∞"
+        life_str = f"{result.life_years:.6g} years" if np.isfinite(result.life_years) else "∞"
+    ratio = format_ratio(dff_damage, 4)
+    if not is_missing(dff_damage) and 0 < dff_damage < 0.01:
+        ratio = f"{dff_damage:.6g}"
     return (
         f"<table class='summary-table'><tbody>"
-        f"<tr><td>Miner Damage (design life)</td><td><b>{format_value(result.damage, '.6f')}</b></td></tr>"
-        f"<tr><td>DFF = {result.dff}</td><td><b>D × DFF = {format_ratio(dff_damage, 4)}</b></td></tr>"
+        f"<tr><td>Miner Damage (design life)</td><td><b>{format_value(result.damage, '.6g')}</b></td></tr>"
+        f"<tr><td>DFF = {result.dff}</td><td><b>D × DFF = {ratio}</b></td></tr>"
         f"<tr><td>Estimated Fatigue Life</td><td><b>{life_str}</b></td></tr>"
-        f"<tr><td>Design Life</td><td>{result.design_life_years:.0f} years</td></tr>"
-        f"<tr><td>SCF</td><td>{result.scf:.2f}</td></tr>"
+        f"<tr><td>Design Life</td><td>{result.design_life_years:.6g} years</td></tr>"
+        f"<tr><td>SCF</td><td>{result.scf:.6g}</td></tr>"
         f"<tr><td>S-N Curve</td><td>{result.sn_curve.name}</td></tr>"
         f"<tr><td>Status</td>"
         f"<td><b style='color:{status_color};font-size:1.1em'>{status_text}</b></td></tr>"
@@ -628,15 +663,18 @@ def _damage_table_html(result: ExampleResult) -> str:
     top = contribs[:15]
 
     rows = []
+    cumulative = 0.0
     for r in top:
+        increment = r.get("damage_increment")
+        cumulative = math.nan if is_missing(increment) else cumulative + increment
         rows.append(
             f"<tr>"
             # A missing entry reads "not evaluated", never 0 (#5438).
             f"<td>{format_value(r.get('stress_range'), '.1f')}</td>"
             f"<td>{format_value(r.get('cycles_applied'), '.2e')}</td>"
             f"<td>{format_value(r.get('cycles_allowable'), '.2e')}</td>"
-            f"<td>{format_value(r.get('damage_increment'), '.6f')}</td>"
-            f"<td>{format_value(r.get('cumulative_damage'), '.6f')}</td>"
+            f"<td>{format_value(increment, '.8g')}</td>"
+            f"<td>{format_value(cumulative, '.8g')}</td>"
             f"</tr>"
         )
     rows_html = "\n".join(rows)

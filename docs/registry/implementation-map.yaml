@@ -19830,83 +19830,83 @@ families:
     body_sha256: e56dce3e661894d7e843db737a9422834a19c313f4ee687e2feda9fc568e65a1
   - path: &a38fc104b7a src/digitalmodel/structural/fatigue/worked_examples.py
     symbol: _dnv_seawater_cp
-    line: 60
+    line: 62
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
     body_sha256: 14b66a911aee44c053bff81feaf3676c45c298135e08fea6cbae2e7f151146dc
   - path: *a38fc104b7a
     symbol: _dnv_seawater_free
-    line: 82
+    line: 84
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
     body_sha256: 7052f7dbd9bccc659a3924f910c3cacca349a698210dd63c9e8b96f019de62a3
   - path: *a38fc104b7a
     symbol: _chain_seawater_cp
-    line: 102
+    line: 104
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
     body_sha256: 7b39da623993cb210de493515f2ff9c0aa09057e1b4d9cf8fb7635bbdac47b66
   - path: *a38fc104b7a
     symbol: pipeline_girth_weld
-    line: 205
+    line: 231
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
     delegates_to:
     - &ad6b2b150d4 {path: *a38fc104b7a, symbol: _compute_example}
     - {path: *a38fc104b7a, symbol: _dnv_seawater_cp}
-    body_sha256: 17ab2281d18191c584d7e21d93e425d68bea08e9b2f27b72b58558190a07f945
+    body_sha256: 45654ad2cc5ec1885ea8b75b036a981d56b37aed7a7f37796cd79939d00304ec
   - path: *a38fc104b7a
     symbol: scr_touchdown
-    line: 269
+    line: 296
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
     delegates_to:
     - *ad6b2b150d4
     - {path: *a38fc104b7a, symbol: _dnv_seawater_free}
-    body_sha256: bc7feb61e50a84abddc8c342c4314d4c485fa3347dd92d274ef9355a22f97c76
+    body_sha256: b10499a80518b724f1a0c26a1b847d390312dafc772fa11b8674104454ca46dc
   - path: *a38fc104b7a
     symbol: mooring_chain
-    line: 332
+    line: 360
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
     delegates_to:
     - {path: *a38fc104b7a, symbol: _chain_seawater_cp}
     - *ad6b2b150d4
-    body_sha256: b76a3785d8b08ccd64e67f1c4e5a38a5f823ce0a7c11087f2b165a4bc0025624
+    body_sha256: a4856124d8600815393090cdc6b86b08d9f1f8caf410a3273380bbe3d6d7c468
   - path: *a38fc104b7a
     symbol: _compute_example
-    line: 406
+    line: 434
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 9ca0b9dd50dde10f49b8760bb4e039aee6069a3f916fe7f07680fd91c469442a
-    body_sha256: 57e4b1af07174ca4f92a4079f6cc5207236d53a932c76e7b818974e789f14c36
+    file_sha256: c71fad8fe4fc9884e8852cf301a49678aa1d8abb3ec25b0590f53937a2e5eb24
+    body_sha256: 40cb1ce6443bd46ba6a1b8ea39800569a7d2bbfeee26bac2c01177ca6207d716
   - path: src/digitalmodel/structural/fatigue_apps/__main__.py
     symbol: run_analysis
     line: 250
@@ -36760,7 +36760,7 @@ rejected_candidates:
   families: *adde808aa94
 - path: *a3043ab9672
   symbol: TestGenerateExampleReport
-  line: 295
+  line: 297
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: &a5f81f8f778 tests/structural/fatigue_analysis/test_fatigue_cli.py

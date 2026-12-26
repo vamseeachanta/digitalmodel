@@ -4,6 +4,7 @@
 """Tests for worked_examples — WRK-157 Phase 4."""
 
 import math
+import re
 import tempfile
 from pathlib import Path
 
@@ -53,9 +54,7 @@ class TestWeibullHistogram:
         df = _weibull_histogram(design_life, cpy, 80.0, 0.9, n_bins=20)
         total = df["count"].sum()
         expected = design_life * cpy
-        # Weibull tail is truncated at 1.5× scale; up to ~30% may be excluded
-        assert total < expected * 1.05   # never more than expected
-        assert total > expected * 0.60   # at least 60% captured in bins
+        assert total == pytest.approx(expected)
 
     def test_longer_life_more_cycles(self):
         df20 = _weibull_histogram(20, 1e6, 80.0, 0.9)
@@ -195,7 +194,9 @@ class TestPipelineGirthWeld:
         assert r40.damage == pytest.approx(2 * r20.damage, rel=1e-3)
 
     def test_life_longer_than_design_life_for_low_scf(self):
-        result = pipeline_girth_weld(scf=0.5, dff=1.0)
+        # The full tail exhausts life at 0.5. A lower factor still passes.
+        assert not pipeline_girth_weld(scf=0.5, dff=1.0).passes
+        result = pipeline_girth_weld(scf=0.1, dff=1.0)
         assert result.life_years > result.design_life_years
 
 
@@ -264,7 +265,8 @@ class TestMooringChain:
         hist = result.histogram
         hand = float((hist["count"] * hist["range"] ** 3).sum()) / 6.0e10
         assert result.damage == pytest.approx(hand, rel=1e-9)
-        assert result.damage == pytest.approx(138.335, abs=1e-3)
+        # E[S³] = scale³ Γ(1 + 3/h) over the entire Weibull distribution.
+        assert result.damage == pytest.approx(15e6 * 120**3 * math.gamma(4.75) / 6e10)
         assert not result.passes
 
     def test_default_design_life_25_years(self):
@@ -406,3 +408,88 @@ class TestIntegration:
         r20 = scr_touchdown(design_life_years=20)
         r10 = scr_touchdown(design_life_years=10)
         assert r20.damage == pytest.approx(2 * r10.damage, rel=1e-3)
+
+
+def test_scr_full_weibull_damage():
+    # F1 free corrosion, log10(A) = 11.222. Integrate S³ over all cycles.
+    result = scr_touchdown()
+    assert result.damage == pytest.approx(1e8 * 60**3 * math.gamma(1 + 3 / 1.1) / 10**11.222)
+
+
+def test_pipeline_includes_tail_above_knee():
+    # t = (S/80)^0.9, density exp(-t), effective range 120 t^(1/0.9).
+    # Integrate n/N below t=0.72100267924 with m=5, log A=15.606,
+    # then to infinity with m=3, log A=11.764 (independent quadrature).
+    result = pipeline_girth_weld(design_life_years=0.1)
+    assert result.damage == pytest.approx(8.66867060047)
+    assert not result.passes
+
+
+@pytest.mark.parametrize("name", ["design_life_years", "scf", "dff"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, "1", "", [], 0, -1, np.nan, np.inf])
+def test_example_refuses_invalid_scalars(name, bad):
+    for example in (pipeline_girth_weld, scr_touchdown, mooring_chain):
+        with pytest.raises(ValueError, match=name):
+            example(**{name: bad})
+
+
+@pytest.mark.parametrize("name", ["cycles_per_year", "stress_scale", "shape", "n_bins"])
+@pytest.mark.parametrize("bad", [True, None, "", 0, -1, np.nan])
+def test_histogram_refuses_invalid_inputs(name, bad):
+    inputs = dict(cycles_per_year=600_000, stress_scale=120, shape=0.8, n_bins=10)
+    inputs[name] = bad
+    with pytest.raises(ValueError, match=name):
+        _weibull_histogram(25, **inputs)
+
+
+def test_missing_history_cannot_pass():
+    from digitalmodel.structural.fatigue.worked_examples import _compute_example
+
+    empty = pd.DataFrame({"range": [], "count": []})
+    with pytest.raises(ValueError, match="histogram"):
+        _compute_example("test", "", empty, _chain_seawater_cp(), 1, 1, 25, [], [])
+
+
+def test_compute_refuses_negative_life_with_supplied_history():
+    from digitalmodel.structural.fatigue.worked_examples import _compute_example
+
+    history = pd.DataFrame({"range": [100.0], "count": [60_000]})
+    with pytest.raises(ValueError, match="design_life_years"):
+        _compute_example("test", "", history, _chain_seawater_cp(), 1, 1, -1, [], [])
+
+
+def test_design_factor_cannot_relax_miner_limit():
+    with pytest.raises(ValueError, match="dff"):
+        pipeline_girth_weld(design_life_years=1, dff=0.01)
+
+
+def test_report_uses_applied_factors():
+    assert "SCF=2" in pipeline_girth_weld(scf=2).description
+    for example in (scr_touchdown, mooring_chain):
+        assert "DFF=2" in example(dff=2).description
+
+
+def test_report_retains_short_lives():
+    result = pipeline_girth_weld(design_life_years=0.1)
+    html = generate_example_report(result)
+    assert ">0.1 years<" in html
+    assert f">{result.life_years:.6g} years<" in html
+
+
+def test_report_retains_small_damage():
+    result = pipeline_girth_weld(scf=0.01)
+    assert (result.histogram["range"] > 0).all()
+    html = generate_example_report(result)
+    assert f"D × DFF = {result.damage * result.dff:.6g}" in html
+    assert ">0.025<" in generate_example_report(pipeline_girth_weld(scf=0.025))
+
+
+def test_report_accumulates_damage_in_display_order():
+    result = mooring_chain()
+    table = generate_example_report(result).split("Cumulative D</th></tr></thead><tbody>")[1]
+    running = 0.0
+    for row in table.split("</tbody>")[0].splitlines():
+        damage, cumulative = re.findall(r"<td>(.*?)</td>", row)[-2:]
+        running += float(damage)
+        assert float(cumulative) == pytest.approx(running)
+    assert running == pytest.approx(result.damage)
