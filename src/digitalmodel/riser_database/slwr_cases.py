@@ -18,9 +18,16 @@ Limits:
   joint and the anchor offset by the depth ratio. That keeps the layout
   similar; it does not establish a static configuration, which the solver
   finds.
-- Drag uses the subcritical plateau of the example's Reynolds-number drag
-  tables (bare 1.2, buoyed 1.4429, Re up to 2.4e5) and the straked Cd of 1.6.
-  The Reynolds dependence above that range is dropped.
+- Normal drag follows the example's Reynolds-number tables: "Generic Drag"
+  for the flex joint and bare sections, "Lazy Buoyed drag" for the buoyed
+  section, each carried in the row (``drag_reynolds_tables``) and the neutral
+  spec, and written by the bridge as OrcaFlex variable data that the line
+  types name, with the example's kinematic viscosity (15e-6 ft2/s) and
+  flow-direction Reynolds number. The straked section keeps its constant
+  Cdn of 1.6. ``drag_subcritical`` holds each table's first value, the
+  plateau below Re 2.4e5. Not carried: the example's axial drag coefficients
+  (straked 0.25, buoyed 0.1008) and the buoyed drag diameter (1.04 ft); the
+  bridge writes the generator's axial Cd and the line OD.
 - The flex-joint rotation stiffness table (restoring moment against
   deflection angle, the example's End A connection) is carried in the row and
   the neutral spec (``geometry.end_a_bending_stiffness``). The bridge writes
@@ -139,6 +146,8 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
         "Environment", "WaveTrains", ("Name", "Wave"), "WaveDirection"), 1.0),
     "source_environment.current_reference_speed_m_s": (
         _ENV, ("Environment", "RefCurrentSpeed"), FT),
+    "drag_reynolds_tables.kinematic_viscosity_m2_s": (
+        _ENV, ("Environment", "KinematicViscosity"), FT**2),
 }
 
 _CONNECTION_KEY = SOURCE_FIELDS["hang_off.declination_deg"][1][2]
@@ -186,6 +195,38 @@ def source_flex_joint_stiffness(source_dir: str | Path) -> tuple[list[float], li
     pairs = table["IndependentValue, DependentValue"]
     return ([float(angle) for angle, _ in pairs],
             [float(moment) * KIP * FT for _, moment in pairs])
+
+
+def source_drag_table(source_dir: str | Path, name: str) -> tuple[list[float], list[float]]:
+    """Return the example's normal drag table ``name`` (Reynolds number, Cd).
+
+    Both columns are dimensionless, so no unit factor applies.
+    """
+    tables = _read_include(Path(source_dir), "02_var_data.yml")["VariableData"]["Dragcoefficient"]
+    table = next(item for item in tables if item["Name"] == name)
+    pairs = table["IndependentValue, DependentValue"]
+    return [float(re) for re, _ in pairs], [float(cd) for _, cd in pairs]
+
+
+def _check_drag_tables(row: dict[str, Any]) -> None:
+    tables = row["drag_reynolds_tables"]
+    named: list[str] = []
+    for kind in ("bare", "buoyed"):
+        table = tables[kind]
+        reynolds, cdn = table["reynolds_number"], table["cdn"]
+        if len(reynolds) != len(cdn) or any(b <= a for a, b in zip(reynolds, reynolds[1:])):
+            raise CatalogueValidationError(
+                f"{kind} drag table needs equal lengths and increasing Reynolds numbers")
+        if not math.isclose(cdn[0], row["drag_subcritical"][kind], rel_tol=1e-6):
+            raise CatalogueValidationError(
+                f"{kind} drag table starts at Cd {cdn[0]}, not drag_subcritical "
+                f"{row['drag_subcritical'][kind]}")
+        named.extend(table["line_types"])
+    if sorted(named) != ["bare", "buoyed", "flex_joint"]:
+        raise CatalogueValidationError(
+            "drag tables shall name flex_joint, bare and buoyed once each")
+    if tables["bare"]["source_name"] == tables["buoyed"]["source_name"]:
+        raise CatalogueValidationError("drag table names shall differ")
 
 
 def source_sections(source_dir: str | Path) -> list[dict[str, Any]]:
@@ -258,6 +299,7 @@ def load_slwr_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError(
                 "flex-joint stiffness table needs equal lengths, zero moment at zero angle "
                 "and increasing angles")
+        _check_drag_tables(row)
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -317,8 +359,26 @@ def _tag(value: float) -> str:
     return f"{value:g}".replace(".", "p")
 
 
+def _drag_table_names(row: dict[str, Any]) -> dict[str, str | None]:
+    names: dict[str, str | None] = {"straked": None}
+    for kind in ("bare", "buoyed"):
+        table = row["drag_reynolds_tables"][kind]
+        names.update({line_type: table["source_name"] for line_type in table["line_types"]})
+    return names
+
+
+def _drag_tables(row: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"name": row["drag_reynolds_tables"][kind]["source_name"],
+             "reynolds_number": list(row["drag_reynolds_tables"][kind]["reynolds_number"]),
+             "drag_coefficient": list(row["drag_reynolds_tables"][kind]["cdn"])}
+            for kind in ("bare", "buoyed")]
+
+
 def _line_types(row: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Line-type properties; ``drag_coefficient`` is the subcritical Cd and
+    ``drag_table`` names the Reynolds-number table (``None``: constant Cd)."""
     drag = row["drag_subcritical"]
+    tables = _drag_table_names(row)
     types = {kind: {**homogeneous_line_properties(row, kind),
                     "drag_coefficient": drag["straked" if kind == "straked" else "bare"]}
              for kind in ("flex_joint", "straked", "bare")}
@@ -333,6 +393,8 @@ def _line_types(row: dict[str, Any]) -> dict[str, dict[str, Any]]:
         "stress_id_m": row["pipe"]["inner_diameter_m"],
         "drag_coefficient": drag["buoyed"],
     }
+    for kind, props in types.items():
+        props["drag_table"] = tables[kind]
     return types
 
 
@@ -396,12 +458,17 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                         "materials": {
                             "pipe": dict(row["pipe"]),
                             "line_types": _line_types(row),
+                            "drag_tables": _drag_tables(row),
                             "contents": {"density_kg_m3": density,
                                          "pressure_pa": row["contents"]["pressure_pa"]},
                         },
                         "environment": {
                             "water_depth_m": depth,
                             "water_density_kg_m3": env["water_density_kg_m3"],
+                            "kinematic_viscosity_m2_s":
+                                row["drag_reynolds_tables"]["kinematic_viscosity_m2_s"],
+                            "reynolds_number_calculation":
+                                row["drag_reynolds_tables"]["reynolds_number_calculation"],
                             "waves": {"type": "dean_stream", "height_m": wave["height_m"],
                                       "period_s": wave["period_s"],
                                       "direction_deg": env["wave"]["direction_deg"]},
@@ -437,7 +504,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "bending_stiffness": props["bending_stiffness_nm2"] / 1000.0,
             "axial_stiffness": props["axial_stiffness_n"] / 1000.0,
             "poisson_ratio": materials["pipe"]["poisson_ratio"],
-            "drag_coefficient": props["drag_coefficient"],
+            "drag_coefficient": (props["drag_coefficient"] if props["drag_table"] is None
+                                 else props["drag_table"]),
             "seabed_lateral_friction": soil["lateral_friction"],
             "seabed_axial_friction": soil["axial_friction"],
             "stress_od": props["stress_od_m"],
@@ -462,12 +530,18 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                       "direction": env["waves"]["direction_deg"], "stream_order": 5},
             "current": {"speed": 0, "direction": 0},
             "wind": {"speed": 0, "direction": 0},
+            "raw_properties": {
+                "KinematicViscosity": _v.positive(
+                    "kinematic_viscosity_m2_s", env["kinematic_viscosity_m2_s"]),
+                "ReynoldsNumberCalculation": env["reynolds_number_calculation"],
+            },
         },
         "riser": {
             "vessel": {"name": "Host", "type_name": "Vessel Type1",
                        "position": list(hang_off["host_position_m"]),
                        "orientation": [0, 0, hang_off["host_heading_deg"]]},
             "line_types": line_types,
+            "drag_tables": [dict(table) for table in materials["drag_tables"]],
             "end_stiffness_tables": [{
                 "name": FLEX_JOINT_TABLE_NAME,
                 "angle": [_v.non_negative("end A angle_deg", a) for a in end_a_table["angle_deg"]],
