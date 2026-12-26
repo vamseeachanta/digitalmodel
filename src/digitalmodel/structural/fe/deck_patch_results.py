@@ -118,7 +118,11 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     at their mean angle; ``node_peak_rel_diff`` compares their largest
     magnitude with the beam peak and ``max_node_dev_rel`` is the largest
     |node - beam(theta)| over the beam peak. The fit hides higher harmonics;
-    the node values do not.
+    the node values do not. ``node_dev_harmonics_rel`` splits node - beam
+    into cos/sin k theta amplitudes, k = 0 .. 4, over the beam peak, and
+    ``node_dev_residual_rel`` is the largest part left after them (None with
+    fewer than 10 node pairs). For the test deck at per_bay 8 the k = 2 term
+    carries most of the deviation; its cause is not established.
     """
     cx, cy, r, _, t = _pedestal(patch)
     beam = beam_section_stress(patch, z)
@@ -146,6 +150,7 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     th_m = np.angle(np.exp(1j * th_in[ok]) + np.exp(1j * th_out[pair[ok]]))
     s_m = (s_in[ok] + s_out[pair[ok]]) / 2
     beam_m = beam["axial_mpa"] + beam["cos_mpa"] * np.cos(th_m) + beam["sin_mpa"] * np.sin(th_m)
+    harmonics, harm_residual = _deviation_harmonics(th_m, s_m - beam_m)
     a, b, c = np.mean(coefs, axis=0)
     bend_fe, bend_beam = math.hypot(b, c), math.hypot(beam["cos_mpa"], beam["sin_mpa"])
     peak_fe, peak_beam = abs(a) + bend_fe, abs(beam["axial_mpa"]) + bend_beam
@@ -160,7 +165,31 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
             "max_fit_residual_mpa": residual, "n_node_pairs": int(ok.sum()),
             "fe_node_peak_mpa": float(np.max(np.abs(s_m))),
             "node_peak_rel_diff": abs(float(np.max(np.abs(s_m))) - peak_beam) / peak_beam,
-            "max_node_dev_rel": float(np.max(np.abs(s_m - beam_m))) / peak_beam}
+            "max_node_dev_rel": float(np.max(np.abs(s_m - beam_m))) / peak_beam,
+            "node_dev_harmonics_rel": None if harmonics is None
+            else tuple(v / peak_beam for v in harmonics),
+            "node_dev_residual_rel": None if harm_residual is None
+            else harm_residual / peak_beam}
+
+
+_N_HARMONICS = 4
+
+
+def _deviation_harmonics(theta, deviation):
+    """Least-squares amplitudes (MPa) of cos/sin k theta, k = 0 .. 4, and the largest residual.
+
+    The node angles need not be uniform. Fewer than 2 * 4 + 2 pairs: (None, None).
+    """
+    if len(theta) < 2 * _N_HARMONICS + 2:
+        return None, None
+    cols = [np.ones_like(theta)]
+    for k in range(1, _N_HARMONICS + 1):
+        cols += [np.cos(k * theta), np.sin(k * theta)]
+    basis = np.column_stack(cols)
+    coef, *_ = np.linalg.lstsq(basis, deviation, rcond=None)
+    amps = [abs(float(coef[0]))] + [math.hypot(coef[2 * k - 1], coef[2 * k])
+                                    for k in range(1, _N_HARMONICS + 1)]
+    return amps, float(np.max(np.abs(basis @ coef - deviation)))
 
 
 def _rel(diff: float, ref: float):
