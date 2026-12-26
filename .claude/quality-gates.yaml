@@ -97,7 +97,6 @@ gates:
       [
         "tests/contracts/",
         "tests/compat/",
-        "tests/cross_repo/",
         "tests/docs/",
         "tests/repo_structure/",
         "tests/test_apistd2rd_migration.py",
@@ -106,7 +105,7 @@ gates:
         "tests/test_units.py",
         "tests/test_validation_utils.py",
       ]
-    command: "uv run --locked --extra test python -m pytest tests/contracts/ tests/compat/ tests/cross_repo/ tests/docs/ tests/repo_structure/ tests/test_apistd2rd_migration.py tests/test_module_reorganization.py tests/test_restructure_compat.py tests/test_units.py tests/test_validation_utils.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --locked --extra test python -m pytest tests/contracts/ tests/compat/ tests/docs/ tests/repo_structure/ tests/test_apistd2rd_migration.py tests/test_module_reorganization.py tests/test_restructure_compat.py tests/test_units.py tests/test_validation_utils.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 

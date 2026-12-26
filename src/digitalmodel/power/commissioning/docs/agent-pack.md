@@ -171,7 +171,7 @@ Whole-repository supplementary discovery, including `scripts/`, used the followi
 git grep -I -l -E '_FAT_TEMPLATES|CommissioningSequenceGenerator|generate_punch_list|def validate_dependencies' 309d343e08a2f83aebc6ea5344e586407b80c1f8 -- '*.py'
 ```
 
-The search returned five files: the two package files, its test file, a script dependency check and a skill dependency check; the latter two validate Python-package availability and skill-version dependencies, respectively, rather than commissioning sequences. This supplementary search does not change A8. [src/digitalmodel/power/commissioning/__init__.py:L1-L19] [src/digitalmodel/power/commissioning/test_sequence_validator.py:L97-L281] [tests/power/commissioning/test_commissioning_doc_verified.py:L12-L19] [scripts/validate_cross_repo_setup.py:L78-L94] [src/digitalmodel/workflows/skills/skill_resolver.py:L389-L414]
+The search returned five files: the two package files, its test file, a script dependency check and a skill dependency check; the latter two validate Python-package availability and skill-version dependencies, respectively, rather than commissioning sequences. This supplementary search does not change A8. [src/digitalmodel/power/commissioning/__init__.py:L1-L19] [src/digitalmodel/power/commissioning/test_sequence_validator.py:L97-L281] [tests/power/commissioning/test_commissioning_doc_verified.py:L12-L19] `scripts/validate_cross_repo_setup.py` lines 78-94 at that commit (the script was removed in December 2026). [src/digitalmodel/workflows/skills/skill_resolver.py:L389-L414]
 
 ## 10. Coverage and open items
 
