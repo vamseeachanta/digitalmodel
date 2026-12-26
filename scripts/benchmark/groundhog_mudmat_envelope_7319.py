@@ -1,7 +1,8 @@
 """Write groundhog 0.15.0 reference values for the mudmat V-H envelope (#7319).
 
 The fixture `tests/geotechnical/fixtures/mudmat_groundhog_envelope_7319.json`
-holds, for three generic skirted mudmats on clay with su increasing with depth,
+holds, for four generic mudmats on clay with su increasing with depth (one
+surface base, D = 0, and three skirted bases),
 the API RP 2GEO undrained vertical capacity that groundhog 0.15.0
 (`shallowfoundations.capacity.verticalcapacity_undrained_api`, GPL-3.0) gives
 at the horizontal loads where `mudmat_vhm.vh_envelope` puts its points, and

@@ -6,10 +6,10 @@ knee and 20 kN in -Y at midspan. Both codes report DX and DY at the left knee
 K1, midspan M and right knee K2.
 
 PyNite (``solve_frame``) is Euler-Bernoulli. CalculiX models each member with
-B32R beams, which it expands to C3D20R solids, so its answer includes shear
-deformation and solid knee zones. A hand estimate of the beam shear part of
-the midspan deflection is P L / (4 kappa G A) = 1.11e-5 m (kappa = 5/6), 0.79 %
-of the PyNite value. ``TOLERANCE`` is the stated agreement for every quantity.
+B32R beams, which it expands to C3D20R solids joined by a rigid knot at each
+knee, so its answer includes shear deformation and the knots. A hand estimate of
+the beam shear part of the midspan deflection is P L / (4 kappa G A) = 1.11e-5 m
+(kappa = 5/6), 0.79 % of the PyNite value. ``TOLERANCE`` is the stated agreement for every quantity.
 
 Frame3DD 20140514+ is the third reference, one element per member. With
 shear deformation off it is Euler-Bernoulli and matches PyNite to its 1e-9 m
@@ -19,7 +19,6 @@ CalculiX, the largest gap 0.72 % (DX at K2).
 
 from __future__ import annotations
 
-import math
 import re
 from pathlib import Path
 
@@ -29,7 +28,7 @@ from digitalmodel.common.validate import finite, in_range
 
 COLUMN, SPAN, SIDE = 4.0, 6.0, 0.2  # m
 YOUNG, POISSON = 210e9, 0.3  # Pa, dimensionless
-SWAY_LOAD, MID_LOAD = 10e3, -20e3  # N, +X at K1 and +Y at M
+SWAY_LOAD, MID_LOAD = 10e3, -20e3  # N, X direction at K1 and Y direction at M (so -Y)
 KEY_NODES = {"B1": (0.0, 0.0), "K1": (0.0, COLUMN), "M": (SPAN / 2, COLUMN),
              "K2": (SPAN, COLUMN), "B2": (SPAN, 0.0)}
 REPORTED = ("K1", "M", "K2")
@@ -42,6 +41,9 @@ CALCULIX_2_21 = {
     "M": (1.522503e-03, -1.418128e-03),
     "K2": (1.519210e-03, -6.031177e-06),
 }
+# One printed field: a Fortran F or E/D number in ASCII. Python float() also reads
+# "1_0", "nan", "inf" and non-ASCII digits, so each field is matched first.
+_FIELD = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?\Z", re.ASCII)
 
 
 def solve_pynite() -> dict:
@@ -100,9 +102,13 @@ def write_calculix(directory, per_member=ELEMENTS_PER_MEMBER) -> Path:
 def read_calculix(dat_text: str) -> dict:
     """Return {node: (DX, DY)} from the CalculiX ``.dat`` node prints.
 
-    Each of K1, M and K2 needs exactly one one-row displacement table with
-    finite values; anything else raises ValueError.
+    Accepted input: a str in which each of K1, M and K2 has exactly one
+    one-row displacement table, the row a node number and three finite
+    numbers (vx, vy, vz) in Fortran F or E/D form. Anything else, including a
+    non-str input and NaN or inf in any of the three values, raises ValueError.
     """
+    if not isinstance(dat_text, str):
+        raise ValueError(f"dat_text must be text, got {type(dat_text).__name__}")
     out = {}
     for name in REPORTED:
         heads = list(re.finditer(rf"^ *displacements \(vx,vy,vz\) for set {name} and time[^\n]*\n",
@@ -114,10 +120,13 @@ def read_calculix(dat_text: str) -> dict:
         fields = lines[0].split() if len(lines) == 1 else []
         if len(fields) != 4:
             raise ValueError(f"Expected one row of node and three values for {name}")
-        dx, dy = (float(v.replace("D", "E")) for v in fields[1:3])
-        if not (math.isfinite(dx) and math.isfinite(dy)):
-            raise ValueError(f"Non-finite displacement for {name}")
-        out[name] = (dx, dy)
+        if not fields[0].isascii() or not fields[0].isdigit():
+            raise ValueError(f"Expected a node number for {name}, got {fields[0]!r}")
+        if not all(_FIELD.match(v) for v in fields[1:]):
+            raise ValueError(f"Expected three printed numbers for {name}, got {fields[1:]}")
+        values = [finite(f"{name} {axis}", float(v.upper().replace("D", "E")))
+                  for axis, v in zip(("vx", "vy", "vz"), fields[1:])]
+        out[name] = (values[0], values[1])
     return out
 
 
@@ -172,8 +181,10 @@ def write_frame3dd(directory, deformation="bending") -> Path:
 def read_frame3dd(out_text: str) -> dict:
     """Return {node: (DX, DY)} in m from a one-load-case Frame3DD ``.out`` file.
 
-    Needs exactly one displacement table holding exactly one seven-field row for
-    each of K1, M and K2 with finite values; anything else raises ValueError.
+    Accepted input: a str with exactly one displacement table holding exactly
+    one row for each of K1, M and K2, the row a node number and six finite
+    numbers (three displacements, three rotations). Anything else, including
+    NaN or inf in any of the six values, raises ValueError.
     """
     if not isinstance(out_text, str):
         raise ValueError(f"out_text must be text, got {type(out_text).__name__}")
@@ -187,6 +198,10 @@ def read_frame3dd(out_text: str) -> dict:
         found = [r for r in rows if r[0] == str(FRAME3DD_NODES[name])]
         if len(found) != 1 or len(found[0]) != 7:
             raise ValueError(f"Expected one row of node and six values for {name}")
-        out[name] = tuple(finite(f"{name} {axis}", float(v)) / 1e3
-                          for axis, v in zip(("DX", "DY"), found[0][1:3]))
+        axes = ("DX", "DY", "DZ", "RX", "RY", "RZ")
+        if not all(_FIELD.match(v) for v in found[0][1:]):
+            raise ValueError(f"Expected six printed numbers for {name}, got {found[0][1:]}")
+        values = [finite(f"{name} {axis}", float(v.upper().replace("D", "E")))
+                  for axis, v in zip(axes, found[0][1:])]
+        out[name] = (values[0] / 1e3, values[1] / 1e3)
     return out

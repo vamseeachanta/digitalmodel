@@ -1,5 +1,5 @@
 # ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
-# ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313). Loads extremes, scatter references, wind statistics
+# ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313), Brazil and West Africa (#7310). Loads extremes, scatter references, wind statistics
 # ABOUTME: and measured current profiles; expands solver-neutral cases.
 """Regional metocean criteria.
 
@@ -26,6 +26,15 @@ associated (non-governing) values for a combined load case are not given by
 these tables and are left to :mod:`digitalmodel.data_systems.environmental_load_cases`
 with caller inputs.
 
+Gulf of Mexico buoy (#7308): the region ``gom_west_ndbc_42002`` holds no
+extremes, wind or current. It references the NDBC 42002 (West Gulf, 3208 m)
+2019-2023 Hs-Tp scatter of ``data/wave_scatter``; the buoy lies 0.05 deg south
+of the 26 N bound of the API 2INT-MET regions, so it is a point region of its own.
+The regions ``gom_mid_ndbc_42001`` (Mid Gulf, 3195 m) and
+``gom_shelf_edge_ndbc_42040`` (192 m) reference the NDBC 42001 and 42040
+2019-2023 scatter rows in the same way; both lie east of the held API
+West-Central region and hold no extremes, wind or current.
+
 US East Coast (#7312): the region ``us_east_nantucket_44008`` holds no
 extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 ``data/wave_scatter`` and carries long-term wind statistics computed by
@@ -34,6 +43,9 @@ extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
 solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
+
+A second US East Coast region, ``us_east_montauk_44017``, holds wind
+statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
 
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
@@ -49,7 +61,21 @@ depth bin, computed by :func:`summarise_current_profile` from the IMOS ANMN
 PIL200 hourly velocity product (2012-2014, CC BY 4.0) with
 ``scripts/data/imos_current_profile.py``. :func:`current_profile_cases` gives
 one solver-neutral case per statistic and caller direction; the profile is
-not a return-period extreme.
+not a return-period extreme. The region ``nw_australia_pilbara_pil100`` holds
+the PIL100 profile from the same programme in 8 m bins (one ADCP cell each).
+
+Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
+statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
+platform (Campos Basin) held in ``data/regional_metocean``. The anemometer
+height is ``null`` (not established) and is carried into cases as such.
+
+West Africa (#7310): the region ``west_africa_pirata_6s8e`` holds no extremes
+or waves. It carries the daily current means of the PIRATA 6S 8E mooring
+(:func:`summarise_daily_current_file`) and its daily 4 m wind means
+(:func:`summarise_daily_wind_file`, 2,061 days in 2006-2019), both held in
+``data/regional_metocean``. The wind block sets ``series_format`` to
+``gtmba_erddap_daily_wind`` so the ``--check`` run reads it with the daily
+reader. Hourly winds and gusts are not established.
 """
 
 from __future__ import annotations
@@ -62,14 +88,16 @@ import json
 import math
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+import numpy as np
 import yaml
-
-from digitalmodel.common import validate
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+
+from digitalmodel.common import validate
 
 _ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = _ROOT / "data" / "regional_metocean"
@@ -97,26 +125,75 @@ class RegionalMetocean:
     not_established: Mapping[str, str]
 
 
+def _refuse_constant(literal: str) -> float:
+    raise RegionalMetoceanError(f"data.json: number must be finite, got {literal}")
+
+
+def _finite_float(text: str) -> float:
+    try:
+        return validate.finite("data.json number", float(text))
+    except ValueError:
+        raise RegionalMetoceanError(f"data.json: number must be finite, got {text}") from None
+
+
+def _non_finite_path(node: Any, path: tuple = ()) -> str | None:
+    """Dotted path of the first non-finite number in a parsed JSON tree."""
+    if isinstance(node, float) and not math.isfinite(node):
+        return ".".join(str(p) for p in path) or "document"
+    items = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(
+        node, list) else ()
+    for key, child in items:
+        found = _non_finite_path(child, path + (key,))
+        if found is not None:
+            return found
+    return None
+
+
+def _load_data_json(text: str) -> Any:
+    """Parse data.json, refusing NaN, Infinity and overflow with the field's path."""
+    try:
+        return json.loads(text, parse_constant=_refuse_constant, parse_float=_finite_float)
+    except RegionalMetoceanError as exc:
+        try:
+            where = _non_finite_path(json.loads(text))
+        except ValueError:
+            where = None
+        if where is None:
+            raise
+        raise RegionalMetoceanError(f"{exc} at {where}") from None
+
+
 def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean:
     """Validate the dataset, its series lengths and its citations.
 
-    Accepted domain: every listed series value and ``max_water_depth_m`` is a
-    finite positive real (``validate.positive``). ``json.loads`` reads a bare
-    ``NaN`` or ``Infinity`` token, and the schema's ``exclusiveMinimum`` lets
-    NaN through, so these are refused here.
+    Domain: ``directory`` is a path (``str`` or ``os.PathLike``) to a folder
+    holding ``schema.json``, ``data.json`` and ``sources.yml``. Every number in
+    ``data.json`` must be finite: the JSON literals ``NaN``, ``Infinity`` and
+    ``-Infinity`` and a number that overflows a float (``1e400``) are refused
+    (checked with :func:`digitalmodel.common.validate.finite`). Every listed
+    series value and ``max_water_depth_m`` is a finite positive real
+    (``validate.positive``). ``sources.yml`` must be a mapping with a
+    ``sources`` mapping.
     """
+    if isinstance(directory, bytes) or not isinstance(directory, (str, Path)) and not hasattr(
+            directory, "__fspath__"):
+        raise RegionalMetoceanError("directory must be a path")
     directory = Path(directory)
     try:
         schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
-        data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
+        data = _load_data_json((directory / "data.json").read_text(encoding="utf-8"))
         sources = yaml.safe_load((directory / "sources.yml").read_text(encoding="utf-8"))
         Draft202012Validator(schema).validate(data)
+    except RegionalMetoceanError:
+        raise
     except ValidationError as exc:
         where = ".".join(str(p) for p in exc.absolute_path) or "document"
         raise RegionalMetoceanError(f"{where}: {exc.validator} validation failed") from None
     except (OSError, ValueError, yaml.YAMLError):
         raise RegionalMetoceanError("cannot read the regional metocean dataset files") from None
-    known = (sources or {}).get("sources", {})
+    if not isinstance(sources, dict) or not isinstance(sources.get("sources", {}), dict):
+        raise RegionalMetoceanError("sources.yml must be a mapping with a 'sources' mapping")
+    known = sources.get("sources", {})
     regions: dict[str, Mapping[str, Any]] = {}
     for region in data["regions"]:
         rid = region["id"]
@@ -201,6 +278,19 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
         raise RegionalMetoceanError(f"{rid}: sector frequencies sum to {sum(frequencies):.4f}, not 1")
     if wind["calm_hours"] >= wind["record_hours"]:
         raise RegionalMetoceanError(f"{rid}: calm hours must be fewer than record hours")
+    monthly = wind.get("monthly")
+    if monthly is not None:
+        if sum(monthly["record_hours"]) != wind["record_hours"]:
+            raise RegionalMetoceanError(f"{rid}: monthly record hours do not sum to record_hours")
+        if max(monthly["max_m_s"]) != wind["max_m_s"]:
+            raise RegionalMetoceanError(f"{rid}: largest monthly maximum is not max_m_s")
+        for month, (count, row) in enumerate(zip(monthly["direction_hours"], monthly["sector_frequencies"]), 1):
+            if count > monthly["record_hours"][month - 1]:
+                raise RegionalMetoceanError(f"{rid}: month {month} has more direction hours than record hours")
+            if len(row) != wind["direction_sector_count"]:
+                raise RegionalMetoceanError(f"{rid}: month {month} sector row does not match direction_sector_count")
+            if abs(sum(row) - 1.0) > 1e-3:
+                raise RegionalMetoceanError(f"{rid}: month {month} sector frequencies sum to {sum(row):.4f}, not 1")
 
 
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
@@ -359,6 +449,43 @@ def expand_current_profile_matrix(
         rid, statistics=stats, directions_deg=directions, catalogue=catalogue)]
 
 
+def summarise_daily_current_file(
+    path: str | Path, *, depth_m: float, bin_half_width_m: float = 1.0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Current speed statistics at one depth from a GTMBA daily current CSV (ERDDAP).
+
+    Reads a ``pmelTaoDyCur`` tabledap CSV response (columns ``time``,
+    ``depth``, ``U_320``, ``V_321`` in cm/s and ``QCS_5300``; the second line
+    holds the units). Only quality codes 1 to 3 are used, as the dataset's
+    ``QCS_5300`` description advises. Velocities are converted to m/s and
+    summarised by :func:`summarise_current_profile` in one bin of
+    ``depth_m +/- bin_half_width_m``.
+
+    Returns:
+        ``(bins, valid_days)``: the bin statistics and the number of daily
+        means used (each daily mean is stamped 12:00 UTC, so one per day).
+    """
+    times, depths, us, vs = [], [], [], []
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        rows = csv.DictReader(handle)
+        next(rows, None)  # units line
+        for row in rows:
+            if not 1.0 <= float(row["QCS_5300"]) <= 3.0:
+                continue
+            depth = float(row["depth"])
+            if abs(depth - depth_m) >= bin_half_width_m:
+                continue
+            stamp = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
+            times.append(stamp.timestamp() / 86400.0)
+            depths.append(depth)
+            us.append(float(row["U_320"]) / 100.0)
+            vs.append(float(row["V_321"]) / 100.0)
+    if not times:
+        raise RegionalMetoceanError(f"no valid daily current at {depth_m:g} m in {Path(path).name}")
+    edges = [depth_m - bin_half_width_m, depth_m + bin_half_width_m]
+    return summarise_current_profile(times, depths, us, vs, bin_edges_m=edges, min_coverage=1.0)
+
+
 def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> dict[str, Any]:
     """Long-term statistics of an hourly wind series (``time_utc, wspd_ms, wdir_deg`` columns).
 
@@ -366,33 +493,109 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     standard deviation and the method-of-moments Weibull. The maximum
     likelihood Weibull is fitted to the non-calm hours only (it cannot take a
     zero speed); the calm share is reported beside it. Direction sectors are
-    centred on north and count the hours that carry a direction.
+    centred on north and count the hours that carry a direction. The four-decimal
+    frequencies support 1 to 10,000 sectors.
     """
-    from digitalmodel.wind_energy.resource import (
-        fit_weibull_mle,
-        fit_weibull_moments,
-        sector_frequencies,
-    )
-
     speeds, directions, years = [], [], set()
     with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             if row["wspd_ms"] == "":
                 continue
             speeds.append(float(row["wspd_ms"]))
-            years.add(int(row["time_utc"][:4]))
+            years.add(datetime.fromisoformat(row["time_utc"]).year)
             if row["wdir_deg"] != "":
                 directions.append(float(row["wdir_deg"]))
-    if len(speeds) < 2:
-        raise RegionalMetoceanError("the wind series has fewer than two speeds")
-    mle = fit_weibull_mle(speeds)
-    moments = fit_weibull_moments(speeds)
+    return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=1)
+
+
+def summarise_daily_wind_file(path: str | Path, n_sectors: int = 12) -> dict[str, Any]:
+    """Wind statistics from a GTMBA daily wind CSV (ERDDAP ``pmelTaoDyW``).
+
+    Reads the tabledap CSV response (columns ``time``, ``WU_422``, ``WV_423``,
+    ``WS_401`` in m/s and ``QWS_5401``, ``QWD_5410``; the second line holds the
+    units). Only quality codes 1 to 3 are used, as the ``QWS_5401`` and
+    ``QWD_5410`` descriptions advise. ``WD_410`` is the direction the wind
+    blows toward (it equals ``atan2(WU_422, WV_423)``), so the sectors use the
+    direction the wind blows from, ``atan2(-WU_422, -WV_423)``, as the hourly
+    ISD series do. Each daily mean counts as 24 record hours; the statistics
+    describe daily means, which smooth hourly peaks and gusts. The held format
+    uses noon UTC stamps and 0.1 m/s precision. Calm vectors have no bearing.
+    As for hourly wind, n_sectors is an integer from 1 to 10,000.
+    """
+    speeds, directions, days = [], [], set()
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        rows = csv.DictReader(handle)
+        units = next(rows, {})
+        if units.get("time") != "UTC" or any(
+            units.get(key) != "m s-1" for key in ("WU_422", "WV_423", "WS_401")
+        ):
+            raise RegionalMetoceanError("expected ERDDAP wind units in UTC and m s-1")
+        for row in rows:
+            if float(row["QWS_5401"]) not in (1, 2, 3):
+                continue
+            day = datetime.strptime(row["time"], "%Y-%m-%dT12:00:00Z").date()
+            if day in days:
+                raise RegionalMetoceanError(f"duplicate daily wind speed for {day}")
+            days.add(day)
+            speed = float(row["WS_401"])
+            speeds.append(speed)
+            if float(row["QWD_5410"]) in (1, 2, 3):
+                u, v = float(row["WU_422"]), float(row["WV_423"])
+                # Each printed component and speed can round by 0.05 m/s.
+                if not math.isclose(math.hypot(u, v), speed, rel_tol=0.0,
+                                    abs_tol=0.05 * (1 + math.sqrt(2))):
+                    raise RegionalMetoceanError(f"{day}: WU_422 and WV_423 disagree with WS_401")
+                if speed > 0 and (u or v):
+                    directions.append(math.degrees(math.atan2(-u, -v)) % 360.0)
+    years = {day.year for day in days}
+    return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=24)
+
+
+def _wind_statistics(
+    speeds: list[float], directions: list[float], years: set[int], n_sectors: int,
+    *, hours_per_sample: int,
+) -> dict[str, Any]:
+    from digitalmodel.wind_energy.resource import (
+        fit_weibull_mle,
+        fit_weibull_moments,
+        sector_frequencies,
+    )
+
+    if type(hours_per_sample) is not int or hours_per_sample not in (1, 24):
+        raise RegionalMetoceanError("hours_per_sample must be 1 or 24")
+    if not years or any(type(y) is not int or not 1900 <= y <= 9999 for y in years):
+        raise RegionalMetoceanError("years must contain calendar years from 1900 onwards")
+    # At four decimal places a uniform sector share is 0.0001 for 10,000 sectors.
+    if type(n_sectors) is not int or not 1 <= n_sectors <= 10_000:
+        raise RegionalMetoceanError("n_sectors must be an integer from 1 to 10000")
+    speed_values = validate.non_negative_values("speeds", speeds)
+    bearings = validate.non_negative_values("directions", directions)
+    if bearings.ndim != 1 or not bearings.size or (bearings > 360).any():
+        raise RegionalMetoceanError("directions must contain bearings from 0 to 360 degrees")
+    positive = speed_values[speed_values > 0]
+    if speed_values.ndim != 1 or positive.size < 2 or positive.min() == positive.max():
+        raise RegionalMetoceanError("the wind series needs two distinct positive speeds")
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            mle = fit_weibull_mle(speed_values)
+            moments = fit_weibull_moments(speed_values)
+    except ArithmeticError as exc:
+        raise RegionalMetoceanError("speeds outside the Weibull fit range") from exc
     mean = sum(speeds) / len(speeds)
     std = math.sqrt(sum((u - mean) ** 2 for u in speeds) / len(speeds))
+    # The moments solver uses a finite search interval. A clipped shape
+    # need not reproduce the observed spread. See scipy.stats.weibull_min
+    # for the two-parameter raw moments with location fixed at zero.
+    fitted_std = moments.A * math.sqrt(math.gamma(1 + 2 / moments.k)
+                                      - math.gamma(1 + 1 / moments.k) ** 2)
+    if not math.isclose(std, fitted_std, rel_tol=0.01):
+        raise RegionalMetoceanError("speeds outside the Weibull moments fit range")
+    if any(not math.isfinite(x) or round(float(x), 3) <= 0 for x in (mean, std, mle.A, moments.A)):
+        raise RegionalMetoceanError("speeds cannot be represented at catalogue precision")
     return {
         "years_used": sorted(years),
-        "record_hours": len(speeds),
-        "calm_hours": sum(1 for u in speeds if u == 0.0),
+        "record_hours": len(speeds) * hours_per_sample,
+        "calm_hours": sum(1 for u in speeds if u == 0.0) * hours_per_sample,
         "mean_m_s": round(mean, 3),
         "std_m_s": round(std, 3),
         "max_m_s": round(max(speeds), 3),
@@ -405,6 +608,49 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     }
 
 
+def compute_monthly_wind(path: str | Path, n_sectors: int = 12) -> dict[str, list]:
+    """Calendar-month statistics of an hourly wind series (``time_utc, wspd_ms, wdir_deg`` columns).
+
+    Every hour with a speed counts, calms included, in the month of its UTC
+    time stamp, pooled over all years of the series. Returns 12-entry lists
+    (January first) of ``record_hours``, ``mean_m_s`` (3 decimals) and
+    ``max_m_s``; and ``direction_hours`` with ``sector_frequencies`` (one row of
+    ``n_sectors`` fractions per month, 4 decimals, sectors centred on north as in
+    :func:`compute_wind_resource`) over the hours that also carry a direction.
+    A month with no hours, or no direction, is refused: its values are not
+    established.
+    """
+    from digitalmodel.wind_energy.resource import sector_frequencies
+
+    hours, sums, peaks = [0] * 12, [0.0] * 12, [0.0] * 12
+    directions: list[list[float]] = [[] for _ in range(12)]
+    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["wspd_ms"] == "":
+                continue
+            month = int(row["time_utc"][5:7]) - 1
+            speed = float(row["wspd_ms"])
+            hours[month] += 1
+            sums[month] += speed
+            peaks[month] = max(peaks[month], speed)
+            if row["wdir_deg"] != "":
+                directions[month].append(float(row["wdir_deg"]))
+    empty = [i + 1 for i, h in enumerate(hours) if h == 0]
+    if empty:
+        raise RegionalMetoceanError(f"no hours in month(s) {empty} of {Path(path).name}")
+    undirected = [i + 1 for i, d in enumerate(directions) if not d]
+    if undirected:
+        raise RegionalMetoceanError(f"no direction in month(s) {undirected} of {Path(path).name}")
+    return {
+        "record_hours": hours,
+        "mean_m_s": [round(total / h, 3) for total, h in zip(sums, hours)],
+        "max_m_s": [round(peak, 3) for peak in peaks],
+        "direction_hours": [len(d) for d in directions],
+        "sector_frequencies": [[round(float(f), 4) for f in sector_frequencies(d, n_sectors)]
+                               for d in directions],
+    }
+
+
 def _region(catalogue: RegionalMetocean, region_id: str) -> Mapping[str, Any]:
     if region_id not in catalogue.regions:
         gap = catalogue.not_established.get(region_id)
@@ -413,30 +659,64 @@ def _region(catalogue: RegionalMetocean, region_id: str) -> Mapping[str, Any]:
     return catalogue.regions[region_id]
 
 
+def _region_ids(values: Any) -> list[str]:
+    """Region ids: a non-empty list (or other non-text iterable) of unique strings."""
+    if isinstance(values, (str, bytes)) or values is None:
+        raise RegionalMetoceanError("region_ids must be a list of region id strings")
+    try:
+        ids = list(values)
+    except TypeError:
+        raise RegionalMetoceanError("region_ids must be a list of region id strings") from None
+    if not ids:
+        raise RegionalMetoceanError("region_ids must not be empty")
+    if any(not isinstance(rid, str) for rid in ids):
+        raise RegionalMetoceanError("region_ids must be a list of region id strings")
+    if len(set(ids)) != len(ids):
+        raise RegionalMetoceanError("region_ids holds a duplicate region")
+    return ids
+
+
+def _return_period(value: Any, name: str = "return_period_years") -> int:
+    """A finite positive integral number of years (Python or NumPy real scalar)."""
+    try:
+        number = validate.positive(name, value)
+    except (TypeError, ValueError):
+        raise RegionalMetoceanError(
+            f"{name} must be a finite positive whole number of years, got {value!r}") from None
+    if not number.is_integer():
+        raise RegionalMetoceanError(
+            f"{name} must be a whole number of years, got {value!r}")
+    return int(number)
+
+
+def _citation(source: Mapping[str, Any]) -> str:
+    citation = f"{source['title']} ({source['edition_or_date']})"
+    if source.get("status"):
+        citation += f"; status: {source['status']}"
+    return citation
+
+
 def extreme_values(
     catalogue: RegionalMetocean, region_id: str, return_period_years: int
 ) -> dict[str, dict[str, Any]]:
     """Listed extremes of one region and return period, each with its citation.
 
-    Accepted domain: ``region_id`` is text; ``return_period_years`` is a
-    finite positive real with a whole value (``validate.positive``; Python or
-    NumPy integers, or a whole float such as 50.0). Booleans, NumPy booleans,
-    None, NaN, infinity, complex, timedelta, datetime and text are refused.
+    Domain: ``catalogue`` from :func:`load_regional_metocean`; ``region_id`` a
+    region id string of the catalogue; ``return_period_years`` a finite
+    positive whole number (a Python or NumPy integer or integral float,
+    checked with :func:`digitalmodel.common.validate.positive`) that the
+    region lists. Booleans, NaN, None, text, complex, time and masked values
+    are refused. The returned ``return_period_years`` is a Python ``int``.
 
     Each entry carries ``basis_status``: the region's status when it has one
     (for example ``assumed: ...`` when the source table was not re-read),
     otherwise ``cited``.
     """
+    if not isinstance(catalogue, RegionalMetocean):
+        raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
     if not isinstance(region_id, str):
         raise RegionalMetoceanError(f"region_id must be text, got {region_id!r}")
-    try:
-        number = validate.positive("return_period_years", return_period_years)
-    except (TypeError, ValueError) as exc:
-        raise RegionalMetoceanError(str(exc)) from None
-    if not number.is_integer():
-        raise RegionalMetoceanError(
-            f"return_period_years must be a whole number of years, got {return_period_years!r}")
-    return_period_years = int(number)
+    return_period_years = _return_period(return_period_years)
     region = _region(catalogue, region_id)
     periods = region["return_periods_years"]
     if not periods:
@@ -448,7 +728,7 @@ def extreme_values(
             f"({periods}); values are not interpolated")
     index = periods.index(return_period_years)
     source = catalogue.sources[region["citation_id"]]
-    citation = f"{source['title']} ({source['edition_or_date']})"
+    citation = _citation(source)
     values = {}
     for key, series in region["extremes"].items():
         entry = {"value": series[index], "unit": catalogue.units[key],
@@ -463,19 +743,40 @@ def extreme_values(
     return values
 
 
-def _positive(name: str, values: Any, integer: bool = False) -> list:
+def _positive_values(name: str, values: Any) -> list[float]:
+    """A non-empty one-dimensional sequence of unique finite positive numbers.
+
+    Checked with :func:`digitalmodel.common.validate.finite_values`, which
+    refuses booleans, masked entries, NaN, None, time, complex and text
+    values; a scalar, a bare string or a nested list is refused here.
+    """
+    if values is None or isinstance(values, (str, bytes)):
+        raise RegionalMetoceanError(f"{name} must be a list of numbers")
+    if not isinstance(values, np.ndarray):
+        try:
+            values = list(values)
+        except TypeError:
+            raise RegionalMetoceanError(f"{name} must be a list of numbers") from None
     try:
-        items = list(values)
-    except TypeError:
-        raise RegionalMetoceanError(f"{name} must be a list of numbers") from None
-    if not items:
+        numbers = validate.finite_values(name, values)
+    except ValueError:
+        raise RegionalMetoceanError(f"{name} must be finite positive numbers") from None
+    if numbers.ndim != 1:
+        raise RegionalMetoceanError(f"{name} must be a flat list of numbers")
+    if numbers.size == 0:
         raise RegionalMetoceanError(f"{name} must not be empty")
-    for item in items:
-        kinds = (int,) if integer else (int, float)
-        if (isinstance(item, bool) or not isinstance(item, kinds)
-                or not math.isfinite(item) or item <= 0):
-            raise RegionalMetoceanError(f"{name} must be finite positive numbers")
+    if (numbers <= 0).any():
+        raise RegionalMetoceanError(f"{name} must be finite positive numbers")
+    items = [float(x) for x in numbers]
+    if len(set(items)) != len(items):
+        raise RegionalMetoceanError(f"{name} holds a duplicate value")
     return items
+
+
+def _depth_label(depth: float) -> str:
+    """Shortest text that round-trips to ``depth``: ids never collide."""
+    text = repr(depth)
+    return text[:-2] if text.endswith(".0") else text
 
 
 def expand_metocean_cases(
@@ -494,18 +795,29 @@ def expand_metocean_cases(
             ``not established`` below its listed minimum water depth.
         catalogue: From :func:`load_regional_metocean` (loaded if omitted).
 
+    Domain: ``region_ids`` a non-empty list of unique region id strings (a
+    bare string is refused); ``return_periods_years`` a non-empty list or
+    array of unique finite positive whole numbers that each region lists;
+    ``water_depths_m`` a non-empty list or array of unique finite positive
+    numbers. Python and NumPy integers and floats are accepted. Booleans,
+    masked entries, NaN, None, time, complex and text values are refused
+    (:func:`digitalmodel.common.validate.finite_values`). Duplicates are
+    refused, so every ``case_id`` is unique: the depth in the id is the
+    shortest text that reads back as the same float.
+
     Returns:
         One dict per case with ``case_id``, ``environment`` (water depth and
         wave, wind and current values with citation), ``load_case``,
         ``method`` and ``not_covered``.
     """
     catalogue = catalogue if catalogue is not None else load_regional_metocean()
-    ids = list(region_ids)
-    if not ids:
-        raise RegionalMetoceanError("region_ids must not be empty")
+    if not isinstance(catalogue, RegionalMetocean):
+        raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
+    ids = _region_ids(region_ids)
     regions = {rid: _region(catalogue, rid) for rid in ids}
-    periods = _positive("return_periods_years", return_periods_years, integer=True)
-    depths = [float(d) for d in _positive("water_depths_m", water_depths_m)]
+    periods = [_return_period(p, "return_periods_years")
+               for p in _positive_values("return_periods_years", return_periods_years)]
+    depths = _positive_values("water_depths_m", water_depths_m)
     cases = []
     for rid, period, depth in itertools.product(ids, periods, depths):
         region = regions[rid]
@@ -515,6 +827,8 @@ def expand_metocean_cases(
         for component, keys in COMPONENTS.items():
             minimum = region["applicability"][f"{component}_min_water_depth_m"]
             maximum = region["applicability"].get("max_water_depth_m")
+            status = region.get("applicability_status")
+            note = f"; {status}" if status else ""
             block = {}
             for key in keys:
                 if key not in values:
@@ -522,22 +836,25 @@ def expand_metocean_cases(
                 if depth < minimum:
                     block[key] = {"value": NOT_ESTABLISHED, "unit": values[key]["unit"],
                                   "reason": f"{region['locator']} lists {component} values for "
-                                            f"water depth >= {minimum:g} m only"}
+                                            f"water depth >= {minimum:g} m only{note}"}
                 elif maximum is not None and depth > maximum:
                     block[key] = {"value": NOT_ESTABLISHED, "unit": values[key]["unit"],
                                   "reason": f"{region['locator']} gives site values for "
-                                            f"water depth {minimum:g} m to {maximum:g} m only"}
+                                            f"water depth {minimum:g} m to {maximum:g} m only"
+                                            f"{note}"}
                 else:
                     block[key] = values[key]
             environment[component] = block
         cases.append({
-            "case_id": f"{rid}-rp{period}-wd{depth:g}",
+            "case_id": f"{rid}-rp{period}-wd{_depth_label(depth)}",
             "environment": environment,
             "load_case": {"region": rid, "return_period_years": period,
                           "combination": "independent extremes"},
             "method": METHOD,
             "not_covered": ("directions, associated values, surge and current profile: "
-                            + region["not_established"]),
+                            + region["not_established"]
+                            + (f"; source status: {catalogue.sources[region['citation_id']]['status']}"
+                               if catalogue.sources[region["citation_id"]].get("status") else "")),
         })
     return cases
 
@@ -627,7 +944,17 @@ def check_wind_resources(
         if wind is None:
             continue
         path = series.get(rid, _ROOT / wind["series_file"])
-        computed = compute_wind_resource(path, wind["direction_sector_count"])
+        series_format = wind.get("series_format", "isd_hourly_csv_gz")
+        if series_format == "gtmba_erddap_daily_wind":
+            if "monthly" in wind:
+                raise RegionalMetoceanError(f"{rid}: monthly wind requires hourly data")
+            computed = summarise_daily_wind_file(path, wind["direction_sector_count"])
+        elif series_format == "isd_hourly_csv_gz":
+            computed = compute_wind_resource(path, wind["direction_sector_count"])
+            if "monthly" in wind:
+                computed["monthly"] = compute_monthly_wind(path, wind["direction_sector_count"])
+        else:
+            raise RegionalMetoceanError(f"{rid}: unknown wind series_format")
         if any(wind[key] != value for key, value in computed.items()):
             drifted.append(rid)
     return drifted
