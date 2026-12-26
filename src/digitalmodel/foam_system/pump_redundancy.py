@@ -13,6 +13,9 @@ Model, per pump system *i* with deliverable flow ``Q_i`` at head ``H_i``:
     qualifies_i  <=>  f * Q_demand <= Q_i   and   H_demand <= H_i
     independent(i, j) <=> every declared common-mode category differs
 
+Identifiers are matched with case and inner spacing ignored, so "Gen-1" and
+"gen-1" name the same source; the spelling given is kept for display.
+
 The result is the largest set of qualifying systems that are pairwise
 independent; the requirement is met when its size is at least ``N``.
 
@@ -78,6 +81,11 @@ def _citation(value: Any, name: str) -> Citation:
     for part in ("standard", "edition", "clause"):
         _text(getattr(value, part), f"{name}.{part}")
     return value
+
+
+def _mode_key(value: str) -> str:
+    """Match key of a common-mode identifier: case and inner spacing ignored (F7, #7993)."""
+    return " ".join(value.split()).casefold()
 
 
 def _flow_lpm(value: float, unit: str) -> float:
@@ -297,12 +305,17 @@ class FireWaterPumpSystem:
 
 
 def independent(a: FireWaterPumpSystem, b: FireWaterPumpSystem) -> bool:
-    """True when the two systems differ in every declared common-mode category."""
+    """True when the two systems differ in every declared common-mode category.
+
+    Identifiers are compared with case and inner spacing ignored.
+    """
     if set(a.common_mode) != set(b.common_mode):
         raise ValueError(
             f"{a.name} and {b.name} declare different common-mode categories"
         )
-    return all(a.common_mode[k] != b.common_mode[k] for k in a.common_mode)
+    return all(
+        _mode_key(a.common_mode[k]) != _mode_key(b.common_mode[k]) for k in a.common_mode
+    )
 
 
 # -- result ------------------------------------------------------------------
@@ -409,7 +422,11 @@ def screen_pump_redundancy(
     shared = []
     for a, b in combinations(qualifying, 2):
         common = tuple(
-            sorted(k for k in categories if a.common_mode[k] == b.common_mode[k])
+            sorted(
+                k
+                for k in categories
+                if _mode_key(a.common_mode[k]) == _mode_key(b.common_mode[k])
+            )
         )
         if common:
             shared.append((a.name, b.name, common))

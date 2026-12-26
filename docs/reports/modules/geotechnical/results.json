@@ -1340,6 +1340,71 @@
       "Su": 50.0,
       "sigma_v": 100.0
     },
+    "slope_profile": {
+      "bottom_elevation_m": -10,
+      "circles": [
+        {
+          "radius_m": 20,
+          "x_m": 10,
+          "y_m": 15
+        }
+      ],
+      "ground_surface_m": [
+        [
+          0,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "layers": [
+        {
+          "Su_kpa": 5,
+          "gamma_kn_m3": 18,
+          "reference_elevation_m": 10,
+          "saturated_unit_weight_kn_m3": 20,
+          "su_gradient_kpa_per_m": 1.5
+        },
+        {
+          "c_kpa": 2,
+          "phi_deg": 30,
+          "saturated_unit_weight_kn_m3": 21,
+          "top_boundary_m": [
+            [
+              0,
+              -2
+            ],
+            [
+              40,
+              -2
+            ]
+          ],
+          "unit_weight_kn_m3": 20
+        }
+      ],
+      "units": "SI",
+      "water_table_m": [
+        [
+          0,
+          -1
+        ],
+        [
+          40,
+          -1
+        ]
+      ],
+      "water_unit_weight_kn_m3": 9.81
+    },
     "soft_clay_py": {
       "cycles": 100.0,
       "depth_m": 5.0,
@@ -2390,6 +2455,135 @@
       "pipe diameter True (F27)": "ValueError: pipe_od_m must be a real number",
       "sediment lighter than water": "ValueError: sediment_density_kg_m3 must exceed water_density_kg_m3"
     }
+  },
+  "slope_profile": {
+    "inputs": {
+      "bottom_elevation_m": -10,
+      "circles": [
+        {
+          "radius_m": 20,
+          "x_m": 10,
+          "y_m": 15
+        }
+      ],
+      "ground_surface_m": [
+        [
+          0,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "layers": [
+        {
+          "Su_kpa": 5,
+          "gamma_kn_m3": 18,
+          "reference_elevation_m": 10,
+          "saturated_unit_weight_kn_m3": 20,
+          "su_gradient_kpa_per_m": 1.5
+        },
+        {
+          "c_kpa": 2,
+          "phi_deg": 30,
+          "saturated_unit_weight_kn_m3": 21,
+          "top_boundary_m": [
+            [
+              0,
+              -2
+            ],
+            [
+              40,
+              -2
+            ]
+          ],
+          "unit_weight_kn_m3": 20
+        }
+      ],
+      "units": "SI",
+      "water_table_m": [
+        [
+          0,
+          -1
+        ],
+        [
+          40,
+          -1
+        ]
+      ],
+      "water_unit_weight_kn_m3": 9.81
+    },
+    "layers": [
+      {
+        "reference_elevation_m": 10.0,
+        "saturated_unit_weight_kn_m3": 20,
+        "su_gradient_kpa_per_m": 1.5,
+        "su_kpa": 5.0,
+        "top_boundary_m": [
+          [
+            0.0,
+            10.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            0.0
+          ],
+          [
+            40.0,
+            0.0
+          ]
+        ],
+        "unit_weight_kn_m3": 18.0
+      },
+      {
+        "c_kpa": 2.0,
+        "phi_deg": 30.0,
+        "saturated_unit_weight_kn_m3": 21,
+        "top_boundary_m": [
+          [
+            0.0,
+            -2.0
+          ],
+          [
+            40.0,
+            -2.0
+          ]
+        ],
+        "unit_weight_kn_m3": 20.0
+      }
+    ],
+    "lower_thickness_m": 8.0,
+    "numpy_int_bottom_m": -10.0,
+    "refusals": {
+      "bottom_elevation_m 10**400": "ValueError: bottom_elevation_m must be a finite number",
+      "bottom_elevation_m numpy.bool_(True)": "ValueError: bottom_elevation_m must be a finite number",
+      "circle ['x_m', 'y_m', 'radius_m']": "ValueError: circle needs x_m, y_m and radius_m",
+      "circles None": "ValueError: circles must be a sequence of mappings",
+      "layers None": "ValueError: layers must be a sequence of mappings",
+      "radius_m 10**400": "ValueError: radius_m must be a finite number",
+      "second layer 5": "ValueError: each layer must be a mapping",
+      "second layer ['unit_weight_kn_m3']": "ValueError: each layer must be a mapping"
+    },
+    "seismic_coefficient": 0.0,
+    "upper_thickness_at_vertices_m": [
+      12.0,
+      12.0,
+      2.0,
+      2.0
+    ]
   },
   "soft_clay_py": {
     "cyclic": {
