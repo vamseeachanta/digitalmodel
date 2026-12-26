@@ -334,7 +334,7 @@ class TestWindowAveragedFFT:
             window_function="boxcar",
         )
 
-        interior = spectrum.iloc[1:]
+        interior = spectrum.iloc[1:-1]  # last row is the fs/2 bin (#6092)
         expected_magnitudes = np.zeros(window_size // 2 - 1)
         expected_powers = np.zeros(window_size // 2 - 1)
         expected_magnitudes[4 - 1] = expected_magnitude
@@ -495,6 +495,58 @@ class TestFindPeaks:
         powers = peaks["power"].values
         for i in range(len(powers) - 1):
             assert powers[i] >= powers[i + 1]
+
+    # -- min_distance is a frequency distance in Hz (issue #6005) --------
+
+    @staticmethod
+    def _close_tones_spectrum():
+        # Tones at 10.0 and 10.5 Hz, N = 2000, fs = 100 Hz -> df = 0.05 Hz
+        fs = 100.0
+        sig, _ = _multi_sine([10.0, 10.5], fs, 20.0, amplitudes=[1.0, 0.8])
+        sa = SpectralAnalyzer(sampling_rate=fs, method="fft")
+        spectrum = sa.compute_spectrum(sig, detrend="none")
+        return sa, spectrum
+
+    def test_min_distance_in_hz_merges_close_peaks(self):
+        sa, spectrum = self._close_tones_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr, min_distance=1.0)
+        assert len(peaks) == 1
+        assert peaks.iloc[0]["frequency"] == pytest.approx(10.0)
+
+    def test_min_distance_keeps_separated_peaks(self):
+        fs = 100.0
+        sig, _ = _multi_sine([10.0, 15.0], fs, 20.0, amplitudes=[1.0, 0.8])
+        sa = SpectralAnalyzer(sampling_rate=fs, method="fft")
+        spectrum = sa.compute_spectrum(sig, detrend="none")
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr, min_distance=1.0)
+        assert sorted(peaks["frequency"]) == pytest.approx([10.0, 15.0])
+
+    def test_min_distance_numpy_int32(self):
+        sa, spectrum = self._close_tones_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr,
+                              min_distance=np.int32(1))
+        assert len(peaks) == 1
+
+    def test_min_distance_below_bin_width_keeps_both(self):
+        sa, spectrum = self._close_tones_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr, min_distance=0.01)
+        assert len(peaks) == 2
+
+    @pytest.mark.parametrize("bad", [np.nan, 0.0, -1.0, np.inf])
+    def test_min_distance_invalid_raises(self, bad):
+        sa, spectrum = self._close_tones_spectrum()
+        with pytest.raises(ValueError, match="min_distance"):
+            sa.find_peaks(spectrum, min_distance=bad)
+
+    def test_min_distance_missing_frequency_column_raises(self):
+        sa, spectrum = self._close_tones_spectrum()
+        with pytest.raises(KeyError, match="frequency"):
+            sa.find_peaks(spectrum.drop(columns="frequency"),
+                          min_distance=1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -664,6 +716,37 @@ class TestInverseTransform:
         reconstructed = analyzer.inverse_transform(spectrum)
 
         np.testing.assert_allclose(reconstructed, expected, rtol=0, atol=1e-12)
+
+    @pytest.mark.parametrize(
+        "select",
+        [
+            lambda s: s[s.frequency < 8],
+            lambda s: s.iloc[:-1],
+        ],
+        ids=["below-nyquist", "iloc-drop-last"],
+    )
+    def test_sliced_spectrum_without_nyquist_row_reconstructs(self, select):
+        """A new-format frame with its Nyquist row removed has N/2 rows.
+
+        x[n] = sin(2*pi*n/16) + 1, N = 16, fs = 16 Hz. Its only nonzero
+        bins are X[0] = 16 and X[1] = -8i; X[8] = sum((-1)^n x[n]) = 0
+        because the sine sums to zero over alternating signs at this
+        sampling and the constant cancels in pairs. Dropping the 8 Hz row
+        therefore loses nothing, and irfft with n = 16 zero-fills the
+        Nyquist bin and returns x. The frame keeps attrs['fft_length']
+        but has no 'nyquist_coefficient' attribute, so it must not be read
+        as the older attrs-only format.
+        """
+        analyzer = SpectralAnalyzer(sampling_rate=16)
+        x = np.sin(2 * np.pi * np.arange(16) / 16) + 1
+        spectrum = analyzer.compute_spectrum(x.copy(), detrend="none")
+        sliced = select(spectrum)
+        assert len(sliced) == 8
+        assert "nyquist_coefficient" not in sliced.attrs
+
+        reconstructed = analyzer.inverse_transform(sliced)
+
+        np.testing.assert_allclose(reconstructed, x, rtol=0, atol=1e-12)
 
     def test_missing_fft_complex_raises(self):
         sa = SpectralAnalyzer()

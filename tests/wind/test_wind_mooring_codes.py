@@ -264,7 +264,7 @@ def test_decision_tree_first_node_is_the_design_intent():
     assert all("steady" in c[4] for c in standard)
     # Project-specific keeps the existing code choices, including the dynamic ones.
     project = {c[0] for c in CHOICES if GROUP_INTENT[c[1]] == "project"}
-    assert {"pianc", "ufc", "bs", "api2sk-perm", "api2sk-mobile", "member", "structure", "building", "squall"} == project
+    assert {"pianc", "ufc", "ufc-dynamic", "bs", "api2sk-perm", "api2sk-mobile", "member", "structure", "building", "squall"} == project
     for leaf_id in project | {c[0] for c in standard}:
         intent = GROUP_INTENT[next(c[1] for c in CHOICES if c[0] == leaf_id)]
         assert f'data-leaf="{leaf_id}" data-intent="{intent}"' in svg

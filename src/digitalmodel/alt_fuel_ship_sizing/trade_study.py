@@ -16,6 +16,7 @@ scaling; acceptable for small speed deltas at screening stage only).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain import (
@@ -56,6 +57,8 @@ class TradeStudyInputs:
 
 def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
     """Shaft power [kW] at ``speed_kn`` from the curve or the cube law."""
+    if not math.isfinite(speed_kn):
+        raise ValueError(f"speed_kn must be finite, got {speed_kn}")
     if speed_kn <= 0.0:
         raise ValueError("speed_kn must be positive")
     curve = inputs.speed_power_curve

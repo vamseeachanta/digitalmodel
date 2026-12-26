@@ -15,6 +15,7 @@ record. See ``digitalmodel.mooring_resilience`` for the model and assumptions.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import matplotlib
@@ -34,13 +35,17 @@ BASE = MooringConfig(n_lines=12, mbl_kN=15000, line_area_mm2=22600,
                      anchor_diameter_m=5.0, anchor_length_m=20.0,
                      soil_su_kpa=60.0, water_depth_m=1000.0)
 BASE_TP = 11.0
+DEPTHS_M = (500, 1500)
 LIGHT_VAL = {"GREEN": 0, "AMBER": 1, "RED": 2, "ESCALATE": 3}
 
 
 def _bands(ax):
+    # Cover the full range of the plotted curves, including overloads.
+    upper = max(1.3, ax.get_ylim()[1])
+    ax.set_ylim(0, upper)
     ax.axhspan(0.0, 0.8, color="tab:green", alpha=0.08)
     ax.axhspan(0.8, 1.0, color="tab:orange", alpha=0.10)
-    ax.axhspan(1.0, 2.0, color="tab:red", alpha=0.08)
+    ax.axhspan(1.0, upper, color="tab:red", alpha=0.08)
     ax.axhline(1.0, color="k", ls="--", lw=1)
 
 
@@ -53,15 +58,14 @@ def curve_vs_Hs() -> Path:
     _bands(ax1)
     ax1.set_xlabel("Significant wave height Hs [m]")
     ax1.set_ylabel("Governing utilization")
-    ax1.set_ylim(0, 1.6)
     ax2 = ax1.twinx()
     ax2.plot(hs, [r.fatigue_margin for r in res], color="C0", ls="-.", label="fatigue margin (life/design)")
     ax2.axhline(1.0, color="C0", ls=":", lw=1)
     ax2.set_ylabel("Fatigue margin [-]", color="C0")
-    ax2.set_ylim(0, 8)
-    ax1.set_title("Resilience vs sea state (1000 m, 120 mm chain)\nbands: green<0.8, amber 0.8-1.0, red>1.0")
+    ax2.set_ylim(bottom=0)
+    ax1.set_title("Resilience vs sea state (1000 m, 120 mm chain)\nUtilization bands: green ≤ 0.8, amber to 1.0, red above 1.0")
     l1, lb1 = ax1.get_legend_handles_labels(); l2, lb2 = ax2.get_legend_handles_labels()
-    ax1.legend(l1 + l2, lb1 + lb2, fontsize=8, loc="upper left")
+    ax1.legend(l1 + l2, lb1 + lb2, fontsize=8, loc="center right")
     ax1.grid(True, alpha=0.3)
     p = OUT / "resilience_vs_Hs.png"
     fig.tight_layout(); fig.savefig(p, dpi=130); plt.close(fig)
@@ -70,10 +74,8 @@ def curve_vs_Hs() -> Path:
 
 def curve_intact_vs_damaged() -> Path:
     """Intact vs one-line-damaged tension utilization vs water depth."""
-    depths = np.linspace(500, 1500, 40)
-    res = [assess(MooringConfig(BASE.n_lines, BASE.mbl_kN, BASE.line_area_mm2,
-                                BASE.anchor_diameter_m, BASE.anchor_length_m,
-                                BASE.soil_su_kpa, d), Metocean(3.0, BASE_TP), F)
+    depths = np.linspace(*DEPTHS_M, 40)
+    res = [assess(replace(BASE, water_depth_m=d), Metocean(3.0, BASE_TP), F)
            for d in depths]
     fig, ax = plt.subplots(figsize=(7, 4.5))
     ax.plot(depths, [r.util_intact for r in res], color="C0", label=f"intact (FoS {F.fos_intact:.2f})")
@@ -82,7 +84,7 @@ def curve_intact_vs_damaged() -> Path:
     _bands(ax)
     ax.set_title("Tension & foundation utilization vs water depth\n(Hs=3 m, 120 mm chain, 5 m suction anchor)")
     ax.set_xlabel("Water depth [m]"); ax.set_ylabel("Utilization")
-    ax.set_ylim(0, 1.3); ax.grid(True, alpha=0.3); ax.legend(fontsize=8, loc="upper left")
+    ax.grid(True, alpha=0.3); ax.legend(fontsize=8, loc="upper left")
     p = OUT / "util_intact_vs_damaged.png"
     fig.tight_layout(); fig.savefig(p, dpi=130); plt.close(fig)
     return p
@@ -102,7 +104,7 @@ def curve_foundation_vs_soil() -> Path:
     _bands(ax)
     ax.set_title("Foundation utilization vs soil shear strength\n(1000 m, Hs=3 m, L=20 m anchor)")
     ax.set_xlabel("Undrained shear strength su [kPa]"); ax.set_ylabel("Foundation utilization")
-    ax.set_ylim(0, 1.3); ax.grid(True, alpha=0.3); ax.legend(fontsize=8)
+    ax.grid(True, alpha=0.3); ax.legend(fontsize=8)
     p = OUT / "foundation_vs_soil.png"
     fig.tight_layout(); fig.savefig(p, dpi=130); plt.close(fig)
     return p
@@ -111,7 +113,7 @@ def curve_foundation_vs_soil() -> Path:
 def resilience_map() -> Path:
     """Traffic-light map over (Hs, water depth)."""
     hs = np.linspace(2.0, 5.0, 50)
-    depths = np.linspace(500, 1500, 50)
+    depths = np.linspace(*DEPTHS_M, 50)
     HH, DD = np.meshgrid(hs, depths)
     Z = np.zeros_like(HH)
     for i in range(HH.shape[0]):
@@ -126,7 +128,7 @@ def resilience_map() -> Path:
     pc = ax.pcolormesh(HH, DD, Z, cmap=cmap, norm=norm, shading="auto")
     cb = fig.colorbar(pc, ax=ax, ticks=[0, 1, 2, 3])
     cb.ax.set_yticklabels(["GREEN", "AMBER", "RED", "ESCALATE"])
-    ax.set_title("Mooring resilience traffic-light (120 mm chain, 12 lines)\nfn(sea state, water depth)")
+    ax.set_title("Mooring resilience by sea state and depth\n120 mm chain, 12 lines, Tp = 11 s")
     ax.set_xlabel("Significant wave height Hs [m]"); ax.set_ylabel("Water depth [m]")
     p = OUT / "resilience_map_Hs_depth.png"
     fig.tight_layout(); fig.savefig(p, dpi=130); plt.close(fig)
@@ -134,7 +136,14 @@ def resilience_map() -> Path:
 
 
 def write_report(paths: list[Path]) -> Path:
-    b = assess(BASE, Metocean(3.0, BASE_TP), F)
+    met = Metocean(3.0, BASE_TP)
+    b = assess(BASE, met, F)
+    shallow_mn, deep_mn = (
+        assess(replace(BASE, water_depth_m=depth), met, F).t_intact_kN / 1000
+        for depth in DEPTHS_M
+    )
+    intact_mn = b.t_intact_kN / 1000
+    intact_limit_mn = BASE.mbl_kN / F.fos_intact / 1000
     imgs = "\n\n".join(f"### {p.stem}\n\n![{p.stem}]({p.name})" for p in paths)
     report = f"""# Mooring-system resilience screening curves
 
@@ -152,12 +161,16 @@ Generated by `run_resilience_curves.py` (digitalmodel #974).
 |---|---|---|---|
 | Intact tension | fpso_mooring_full atlas | {F.fos_intact:.2f} | ABS DEC quasi-static, intact |
 | One-line damaged | intact x {F.redistribution} redistribution | {F.fos_damaged:.2f} | ABS DEC quasi-static, damaged |
-| Foundation | anchor_capacity atlas | {F.fos_foundation} | DNV-OS-E301 geotechnical |
+| Foundation | anchor_capacity atlas | {F.fos_foundation} | assumed screening factor (geotechnical) |
 | Fatigue | DNV studless chain T-N (m={F.sn_m}) | margin vs {F.design_life_years:.0f} y | dynamic range ~ {F.dyn_tension_per_Hs_kN} kN/m Hs |
 
-Traffic-light: **GREEN** all util < 0.8 and fatigue margin > 2; **AMBER** util
-0.8-1.0 or margin 1-2; **RED** util > 1.0 or margin < 1; **ESCALATE** outside
-atlas coverage.
+The line factors follow ABS (April 2022), Section 3/7.7, Table 3. The damaged
+load uses an assumed redistribution factor. Outside atlas coverage the result
+is **ESCALATE**. Otherwise the first applicable condition governs.
+
+- **RED** if any utilisation exceeds 1.0 or fatigue margin falls below 1.
+- **AMBER** if any utilisation exceeds 0.8 or fatigue margin falls below 2.
+- **GREEN** otherwise.
 
 ## Baseline unit
 
@@ -165,15 +178,17 @@ atlas coverage.
 {BASE.line_area_mm2:.0f} mm^2), {BASE.water_depth_m:.0f} m water depth, 5 m x 20 m
 suction anchor in su={BASE.soil_su_kpa:.0f} kPa clay, Hs=3 m / Tp={BASE_TP:.0f} s.
 
-Result: intact util **{b.util_intact:.2f}**, damaged util **{b.util_damaged:.2f}**,
-foundation util **{b.util_foundation:.2f}**, fatigue life **{b.fatigue_life_years:.0f} y**
-(margin {b.fatigue_margin:.1f}) -> **{b.light}**.
+**{b.light}** — intact utilisation **{b.util_intact:.2f}**, damaged utilisation **{b.util_damaged:.2f}**,
+foundation utilisation **{b.util_foundation:.2f}**, fatigue life **{b.fatigue_life_years:.0f} y**
+(margin {b.fatigue_margin:.1f}).
 
-Corrected on 10 December 2026: the anchor capacity is now the lower of two uplift
-mechanisms. It was the sum of parts that cannot act together, which gave a foundation
-util of 0.37 here. The intact and damaged utils also changed, because this page had
-not been rebuilt since the line safety factors moved from 1.67 / 1.25 to
-{F.fos_intact:.2f} / {F.fos_damaged:.2f}.
+Peak intact line tension is {intact_mn:.3f} MN against a limit of
+{intact_limit_mn:.3f} MN (MBL divided by {F.fos_intact:.2f}). The margin is
+{intact_limit_mn - intact_mn:+.3f} MN. Verify the line sizing in a full mooring analysis.
+
+The FPSO atlas uses LOA × draft for surge current, with LOA approximating
+length between perpendiculars (#5973). Anchor capacity uses the lower of
+the two uplift mechanisms.
 
 ## Curves
 
@@ -181,11 +196,9 @@ not been rebuilt since the line safety factors moved from 1.67 / 1.25 to
 
 ## Note on atlas sensitivity
 
-In the current `fpso_mooring_full` atlas, peak line tension is dominated by
-**water depth** (~5.5 -> 8.7 MN over 500-1500 m) and is only weakly sensitive to
-Hs. Extreme-weather severity therefore drives **fatigue** here (via the dynamic
-tension range), while depth drives the **strength/foundation** utilizations. A
-higher-fidelity tension atlas would sharpen the Hs dependence of the ULS checks.
+At Hs = {met.Hs:g} m and Tp = {met.Tp:g} s, peak intact line tension increases from
+{shallow_mn:.2f} MN to {deep_mn:.2f} MN as water depth increases from {DEPTHS_M[0]} m to {DEPTHS_M[1]} m.
+The fatigue screen uses a dynamic tension range proportional to Hs.
 """
     p = OUT / "README.md"
     p.write_text(report, encoding="utf-8", newline="\n")

@@ -6,6 +6,7 @@ test runner, so they never turn a green CI domain red on an environment quirk.
 """
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -187,6 +188,32 @@ def test_safety_factor_citations_resolve_and_match_factors(tmp_path):
     assert cites["foundation"].citation.code_id == "DNV-OS-E301"
 
 
+def test_anchor_factor_locator_is_sec4_and_value_marked_assumed(tmp_path):
+    """#6067: anchors sit in Ch.2 Sec.4 (Sec.2 is line tension); 1.5 is unconfirmed."""
+    from digitalmodel.citations.registry import get_anchor_safety_factor
+    cv = get_anchor_safety_factor(repo_root=_write_e301_fixture(tmp_path))
+    assert cv.value == 1.5 and type(cv.value) is float
+    section = cv.citation.section
+    assert "Section 2" not in section and "Sec.2" not in section
+    assert "assumption" in section and "suction" in section
+    assert "assumption" in cv.citation.note
+
+
+def test_anchor_factor_edition_and_locator_agree(tmp_path):
+    """The emitted edition carries no locator read from another edition.
+
+    The citation is July 2021; that clause was not read, so the section says so
+    first, and the October 2010 locator appears only labelled as 2010.
+    """
+    from digitalmodel.citations.registry import get_anchor_safety_factor
+    cv = get_anchor_safety_factor(repo_root=_write_e301_fixture(tmp_path))
+    revision, section = cv.citation.revision, cv.citation.section
+    assert revision == "2021-07"
+    assert section.startswith("July 2021 clause and factor unverified"), section
+    assert section.count("Ch.2 Sec.4") == section.count("Oct 2010 edition: Ch.2 Sec.4") == 1
+    assert "unverified" in cv.citation.note
+
+
 def test_safety_factor_citations_degrade_gracefully(tmp_path):
     import digitalmodel.mooring_resilience.screening as mod
     from digitalmodel.mooring_resilience import safety_factor_citations
@@ -215,3 +242,74 @@ def test_invalid_mbl_is_refused_not_green(mbl):
 def test_invalid_factor_is_refused_not_green(field, value):
     with pytest.raises((ValueError, TypeError)):
         assess(BASE, Metocean(3.0, 11.0), ResilienceFactors(**{field: value}))
+
+
+def _example_dir():
+    return Path(__file__).resolve().parents[3] / "examples" / "marine_ops" / "mooring_resilience"
+
+
+def test_example_foundation_factor_labelled_assumed():
+    """The example README and its generator call 1.5 assumed, not DNV-sourced."""
+    for name in ("README.md", "run_resilience_curves.py"):
+        text = (_example_dir() / name).read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith("| Foundation"))
+        assert "assumed" in row and "DNV" not in row, (name, row)
+
+
+def test_onepager_line_factors_match_screen_defaults():
+    """The one-pager advertises the factors the linked example actually uses."""
+    from scripts.capabilities.build_onepagers import SPECS
+    spec = next(s for s in SPECS if s["id"] == "mooring-resilience")
+    f = ResilienceFactors()
+    text = " ".join([spec["std"], *spec["bullets"]])
+    assert "2SK" not in text and "1.67" not in text and "1.25" not in text
+    assert f"{f.fos_intact:.2f}" in text and f"{f.fos_damaged:.2f}" in text
+    assert "ABS" in text and "quasi-static" in text
+    assert "assumed" in spec["bullets"][1]
+
+
+def test_published_screen_matches_fpso_grid(tmp_path, monkeypatch):
+    """Reproduce the example from the Hs=3 m, Tp=11 s grid rows (#5973)."""
+    from examples.marine_ops.mooring_resilience import run_resilience_curves as curves
+    from digitalmodel.parametric.atlas import Atlas
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+
+    grid = Atlas.load(DEFAULT_ATLAS_ROOT, "fpso_mooring_full").grid
+    rows = grid[(grid.Hs == 3) & (grid.Tp == 11)].set_index("water_depth_m")
+    tension_mn = rows["max_line_tension_N"] / 1e6
+    # 15 MN line MBL, ABS April 2022 Sec. 3/7.7 Table 3 line factors
+    # and the example's assumed one-line redistribution of 1.30.
+    intact = 2.00 * tension_mn[1000] / 15
+    damaged = 1.43 * 1.30 * tension_mn[1000] / 15
+    assert intact > 1 > damaged
+
+    published = (_example_dir() / "README.md").read_text(encoding="utf-8")
+    assert f"intact utilisation **{intact:.2f}**" in published
+    assert f"damaged utilisation **{damaged:.2f}**" in published
+    assert f"{tension_mn[1000]:.3f} MN" in published
+    assert f"{15 / 2 - tension_mn[1000]:+.3f} MN" in published
+    assert "**RED**" in published.split("## Baseline unit")[1].split("## Curves")[0]
+    assert f"{tension_mn[500]:.2f} MN to {tension_mn[1500]:.2f} MN" in published
+
+    monkeypatch.setattr(curves, "OUT", tmp_path)
+    paths = [tmp_path / f"{name}.png" for name in (
+        "resilience_vs_Hs", "util_intact_vs_damaged", "foundation_vs_soil",
+        "resilience_map_Hs_depth",
+    )]
+    assert curves.write_report(paths).read_text(encoding="utf-8") == published
+
+
+@pytest.mark.parametrize("plot", [
+    "curve_intact_vs_damaged", "curve_foundation_vs_soil", "curve_vs_Hs",
+])
+def test_screen_curves_show_full_range(plot, monkeypatch, tmp_path):
+    from examples.marine_ops.mooring_resilience import run_resilience_curves as curves
+
+    figures = []
+    monkeypatch.setattr(curves, "OUT", tmp_path)
+    monkeypatch.setattr(curves.plt.Figure, "savefig", lambda fig, *a, **kw: figures.append(fig))
+    getattr(curves, plot)()
+    for ax in figures[0].axes:
+        low, high = ax.get_ylim()
+        for line in ax.lines:
+            assert low <= min(line.get_ydata()) <= max(line.get_ydata()) <= high

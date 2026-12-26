@@ -24,6 +24,8 @@ multiplier is an ENGINEERING ASSUMPTION supplied as input, never a result.
 
 from __future__ import annotations
 
+import math
+from numbers import Real
 from typing import Optional
 
 from .models import (
@@ -46,10 +48,25 @@ def expected_demand_per_well(itype: InterventionType, life_years: float) -> floa
     """NHPP integral: expected demand events for ONE well over field life.
 
     :math:`\\int_0^L \\lambda(a)\\,da` evaluated as a sum over age bands.
+
+    Raises ``ValueError`` for a non-finite or negative ``life_years`` and for a
+    non-finite band rate or bound: the integral is undefined there, and
+    ``max(0.0, nan)`` would otherwise return 0 events silently (#6020).
     """
+    life = float(life_years)
+    if not math.isfinite(life) or life < 0.0:
+        raise ValueError(
+            f"life_years must be finite and >= 0, got {life_years!r}"
+        )
+    for band in itype.age_curve:
+        values = (band.age_min_yr, band.age_max_yr, band.rate_per_well_year)
+        if not all(math.isfinite(float(v)) for v in values):
+            raise ValueError(
+                f"{itype.name!r} age band has a non-finite rate or bound: {band!r}"
+            )
     return round(
         sum(
-            band.rate_per_well_year * _years_in_band(band, life_years)
+            band.rate_per_well_year * _years_in_band(band, life)
             for band in itype.age_curve
         ),
         6,
@@ -72,18 +89,37 @@ def expected_events(
     access_multiplier : dict[str, float]
         Per intervention-type access multiplier ``m_access`` for this
         architecture (1.0 dry-tree; < 1 subsea). Missing types default to 1.0.
+        Each value must be a finite real number in [0, 1] and each key the name
+        of a type in ``base_rates``; otherwise ``ValueError`` is raised, so a NaN,
+        out-of-range value or misspelt key never reads as full access (#7860 F1).
 
     Returns
     -------
     list[EventExpectation]
         One per intervention type, sorted by name for deterministic output.
     """
+    names = {itype.name for itype in base_rates}
+    unknown = sorted(str(key) for key in access_multiplier if key not in names)
+    if unknown:
+        raise ValueError(
+            f"access_multiplier has unknown intervention types {unknown}; "
+            f"known types are {sorted(names)}"
+        )
+    for name, value in access_multiplier.items():
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or not math.isfinite(value)
+            or not 0.0 <= value <= 1.0
+        ):
+            raise ValueError(
+                f"access_multiplier[{name!r}] must be a finite number in [0, 1], got {value!r}"
+            )
     results: list[EventExpectation] = []
     for itype in sorted(base_rates, key=lambda t: t.name):
         per_well = expected_demand_per_well(itype, well_program.field_life_years)
         demand = round(per_well * well_program.n_wells, 4)
         m = float(access_multiplier.get(itype.name, 1.0))
-        m = max(0.0, min(1.0, m))
         realized = round(demand * m, 4)
         deferred = round(demand - realized, 4)
         results.append(

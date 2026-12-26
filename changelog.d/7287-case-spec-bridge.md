@@ -1,0 +1,1 @@
+- Added the bridge from a solver-neutral riser or mooring case spec to a validated OrcaFlex modular-generator spec; keys carry their units and unknown keys are refused (#7287).

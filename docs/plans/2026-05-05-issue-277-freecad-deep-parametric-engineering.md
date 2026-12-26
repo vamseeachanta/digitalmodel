@@ -10,12 +10,12 @@ Issue #277 (WRK-1251) builds production-grade FreeCAD automation for parametric 
 
 Acceptance criteria call for: hull generator with hydrostatics within 2% of analytical, FEM chain (gmsh → CalculiX) producing stress-concentration factor within 5% of Kt≈3 reference, design-table batch run producing a results YAML, FreeCAD→STEP→gmsh→STL round-trip with manifold check, all headless via `freecadcmd`, integration tests on simply-supported beam + pressure vessel, and an updated `freecad-automation` SKILL.md with deep workflow sections.
 
-**Stale-flag:** Not stale. Status is `working` (not `done` like several siblings) and the acceptance list is fully unchecked. Issue is targeted at `ace-linux-2` which has FreeCAD installed; the plan must run there.
+**Stale-flag:** Not stale. Status is `working` (not `done` like several siblings) and the acceptance list is fully unchecked. Issue is targeted at the second Linux development workstation which has FreeCAD installed; the plan must run there.
 
 ## Plan
 
 ### Task 1 — Module scaffold
-Create `src/digitalmodel/cad/freecad/` with submodules: `hull.py` (parametric hull generator), `hydrostatics.py` (displacement, KM, BM, waterplane), `fem.py` (gmsh + CalculiX driver), `study.py` (design-table batch). Mirror the test layout under `tests/cad/freecad/`. Verify on `ace-linux-2` that `freecadcmd` runs headlessly; capture the version into `docs/domains/freecad/freecad-version-pin.md`.
+Create `src/digitalmodel/cad/freecad/` with submodules: `hull.py` (parametric hull generator), `hydrostatics.py` (displacement, KM, BM, waterplane), `fem.py` (gmsh + CalculiX driver), `study.py` (design-table batch). Mirror the test layout under `tests/cad/freecad/`. Verify on the second Linux development workstation that `freecadcmd` runs headlessly; capture the version into `docs/domains/freecad/freecad-version-pin.md`.
 
 ### Task 2 — Parametric hull + hydrostatics
 Implement `hull.generate(L, B, T, Cb)` producing a NURBS hull surface via the FreeCAD Part workbench API and exporting to STEP/STL. Implement `hydrostatics.compute(hull, draft)` returning displacement, KM, BM, waterplane area, LCB. Acceptance fixture: `(L=100, B=20, T=8, Cb=0.7)` → analytical displacement 11,200 t (= L·B·T·Cb·ρ) — the implementation must agree within 2%.
@@ -44,5 +44,5 @@ Extend `.claude/skills/freecad-automation/SKILL.md` with three new sections: "Pa
 
 ## Open questions
 
-- CalculiX installation path on `ace-linux-2`: confirm the binary location and version before Task 3; if ≤2.20, evaluate whether the `*FREQUENCY` and `*BUCKLE` cards needed for design-table sweeps are stable.
+- CalculiX installation path on the second Linux development workstation: confirm the binary location and version before Task 3; if ≤2.20, evaluate whether the `*FREQUENCY` and `*BUCKLE` cards needed for design-table sweeps are stable.
 - Should the parametric hull use FreeCAD's Surface workbench (NURBS) or a simpler Loft from station polylines? NURBS is closer to industrial practice but loft-from-stations is more deterministic for hydrostatics validation — flag for owner before Task 2.

@@ -177,6 +177,8 @@ def native_double(runner, monkeypatch):
         state = "Reset"
         write_sim = True
         write_dat = True
+        # #2130: the worker reads Model.threadCount after construction.
+        threadCount = 4
 
         def __init__(self):
             self.calls = []

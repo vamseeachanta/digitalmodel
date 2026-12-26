@@ -8,8 +8,8 @@ workflow basename `vessel_stability_screening` run a deterministic
 stability screen from config: a draft-indexed hydrostatic table, a loading
 condition with per-tank free-surface correction, a GZ curve from a GZ table
 or KN cross-curves, cited stability criteria (IMO IS Code 2008 Part A
-intact set, 46 CFR 170.170 weather criterion, 46 CFR 173.005-series style
-lifting/crane-heel criteria), a max-KG (KG-limit) screen per criterion, and
+intact set, 46 CFR 170.170 weather criterion, cited lifting/crane-heel
+criteria), a max-KG (KG-limit) screen per criterion, and
 a `damage_cases` section (slice 2): flooded-compartment groups by the
 added-weight method or directly supplied damaged hydrostatics/KN, screened
 against cited survival criteria (46 CFR Part 174 per the applicable vessel
@@ -65,11 +65,22 @@ are baked in).
      (capped at the downflooding angle), 30–40°, GZ at 30°, angle of max
      GZ, initial GM0 — evaluated on the fluid GM.
    * 46 CFR 170.170 weather criterion:
-     `GM ≥ P·A·H / (W·tan(T))`, `T = min(14°, deck-edge immersion)`; the
+     `GM ≥ P·A·H / (W·tan(T))`, `T = min(14°, half-freeboard immersion)`,
+     where the half-freeboard immersion angle is the heel at which one half
+     of the freeboard to the deck edge is immersed (170.170(a)(1)). It is
+     the vessel input `half_freeboard_immersion_deg`, or
+     `half_freeboard_not_limiting` with a written reason. Without either,
+     the check is an open item (`not_evaluated`); a supplied deck-edge
+     angle below `max_heel_deg` is then used as an upper bound on T, so a
+     weather row that fails there gives `fail`. A half-freeboard angle above a supplied
+     deck-edge angle, or `half_freeboard_not_limiting` with a deck-edge angle
+     below `max_heel_deg`, is refused (half the freeboard immerses first). Accepted
+     angles are finite and > 0 degrees; the
      wind pressure `P` (service- and edition-dependent) is a cited config
-     input.
-   * Lifting/crane heel (46 CFR 173.005-series style): heeling arm
-     `HA(phi) = HM·cos(phi)/W` from a hook load × transverse outreach (or
+     input. The sailing-vessel case 170.170(a)(2) and the larger T allowed
+     with approval under 170.170(b) are not modelled.
+   * Lifting/crane heel: heeling arm
+     `HA(phi) = HM·cos(phi)/W` (the form of 46 CFR 173.025(c)) from a hook load × transverse outreach (or
      a direct heeling moment, not both); static equilibrium heel at the first
      GZ/HA intersection (bisection); criteria are a cited maximum
      equilibrium heel (capped by the deck-edge and downflooding angles) and an
@@ -144,7 +155,10 @@ initial righting arm that is not positive, whichever criteria are configured.
 | GZ or KN data for the IMO intact criteria | `not_evaluated` | supply it, or exclude the criteria with a reason |
 | `imo_intact.enabled: false` without a reason | `not_evaluated` | add `reason` |
 | Downflooding angle, for the IMO, lifting or damage checks | `not_evaluated` | the angle, or `downflooding_not_limiting` with the reason |
-| Deck-edge angle, for the weather or lifting checks | `not_evaluated` | the angle, or `deck_edge_not_limiting` with the reason |
+| Deck-edge angle, for the lifting check | `not_evaluated` | the angle, or `deck_edge_not_limiting` with the reason |
+| Half-freeboard immersion angle, for the 46 CFR 170.170 weather check | `not_evaluated`; refused when the max-KG limit is requested | `half_freeboard_immersion_deg`, or `half_freeboard_not_limiting` with the reason |
+| Half-freeboard angle above the deck-edge angle, or `half_freeboard_not_limiting` with a deck-edge angle below `max_heel_deg` (14° in the rule) | refused | correct the angles |
+| With the weather check, a deck-edge angle that is NaN, infinite, zero or negative | refused, in the workflow and in a direct `max_kg_screening` call (which also refuses booleans and text) | correct the angle |
 | Damaged heel of a direct case | `not_evaluated`; a range or area limit fails | `condition.heel_deg` |
 | `tcg_m`, free surface or `free_communication` of a flooded compartment | refused | state each one; 0 and `false` are valid |
 | Changed IMO threshold without its own citation | refused | add `citation` |

@@ -1,0 +1,1 @@
+- Contract rows pin the three `seabed_nonlinear_soil` functions that the Deckhand tool `seabed_penetration_resistance` ports, at the tool example (part of #7322).

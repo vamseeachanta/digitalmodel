@@ -103,7 +103,8 @@ class UniversalOrcaFlexRunner:
                  max_workers: Optional[int] = None,
                  license_timeout: int = 300,
                  verbose: bool = False,
-                 analysis_type: str = 'static'):
+                 analysis_type: str = 'static',
+                 solver_threads: Optional[int] = None):
         """
         Initialize the Universal OrcaFlex Runner.
         
@@ -115,7 +116,12 @@ class UniversalOrcaFlexRunner:
             license_timeout: Timeout for license acquisition in seconds
             verbose: Enable verbose logging
             analysis_type: Type of analysis ('static', 'dynamic', or 'both')
+            solver_threads: Native threads per model, forwarded to
+                ``solve_model`` on both paths (#2130); None keeps the
+                OrcFxAPI default
         """
+        from .batch_processor import _solver_threads
+        self.solver_threads = _solver_threads(solver_threads)
         self.base_dir = Path(base_dir) if base_dir else Path.cwd()
         # #1631 D4: honour the same explicit env opt-in core/model_interface.py
         # already honours, so unlicensed development has one documented switch
@@ -201,7 +207,8 @@ class UniversalOrcaFlexRunner:
             from .batch_processor import BatchProcessor
             self._batch_processor = BatchProcessor(
                 max_workers=self.max_workers,
-                mock_mode=self.mock_mode
+                mock_mode=self.mock_mode,
+                solver_threads=self.solver_threads,
             )
         return self._batch_processor
     
@@ -459,6 +466,7 @@ class UniversalOrcaFlexRunner:
             analysis_type=kwargs.get('analysis_type', 'static'),
             simulation_time=kwargs.get('simulation_time'),
             mock_mode=self.mock_mode,
+            solver_threads=self.solver_threads,
         )
     
     def _create_run_results(self, results: List[Dict], total_time: float) -> RunResults:

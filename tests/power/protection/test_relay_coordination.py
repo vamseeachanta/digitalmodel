@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.protection.relay_coordination import (
@@ -209,6 +210,67 @@ class TestInverseTimeCurve:
                 pickup_current_A=100.0,
                 time_dial_setting=1.0,
                 curve_type=CurveType.VERY_INVERSE,
+            )
+
+
+# ── Non-finite and non-positive inputs (issue #6064) ───────────────
+
+
+_GOOD = {
+    "fault_current_A": 500.0,
+    "pickup_current_A": 100.0,
+    "time_dial_setting": 1.0,
+}
+
+
+class TestInverseTimeCurveRefusesBadInputs:
+    @pytest.mark.parametrize("name", sorted(_GOOD))
+    @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, np.float64("nan")])
+    @pytest.mark.parametrize("curve", list(CurveType))
+    def test_non_finite_raises(self, name, bad, curve):
+        kwargs = dict(_GOOD, **{name: bad})
+        with pytest.raises(ValueError, match=f"{name} must be finite"):
+            inverse_time_curve(curve_type=curve, **kwargs)
+
+    @pytest.mark.parametrize("name", ["pickup_current_A", "time_dial_setting"])
+    @pytest.mark.parametrize("bad", [0.0, -1.0])
+    def test_non_positive_setting_raises(self, name, bad):
+        kwargs = dict(_GOOD, **{name: bad})
+        with pytest.raises(ValueError, match=f"{name} must be positive"):
+            inverse_time_curve(curve_type=CurveType.VERY_INVERSE, **kwargs)
+
+    def test_numpy_integer_inputs_match_float(self):
+        # VI, M = 5^2 - 1 = 24, TDS 1: t = 19.61/24 + 0.491
+        expected = 19.61 / 24.0 + 0.491
+        result = inverse_time_curve(
+            fault_current_A=np.int32(500),
+            pickup_current_A=np.int64(100),
+            time_dial_setting=np.int32(1),
+            curve_type=CurveType.VERY_INVERSE,
+        )
+        assert result == pytest.approx(expected, rel=1e-12)
+
+    def test_coordination_check_nan_fault_current_raises(self):
+        relay = OvercurrentRelay(
+            relay_id="R",
+            relay_type=RelayType.OVERCURRENT_51,
+            curve_type=CurveType.VERY_INVERSE,
+            pickup_current_A=100.0,
+            time_dial_setting=1.0,
+        )
+        with pytest.raises(ValueError, match="fault_current_A must be finite"):
+            coordination_check(relay, relay, fault_current_A=math.nan)
+
+    @pytest.mark.parametrize("name", ["pickup_current_A", "time_dial_setting"])
+    @pytest.mark.parametrize("bad", [math.nan, math.inf])
+    def test_relay_settings_non_finite_raise(self, name, bad):
+        kwargs = {"pickup_current_A": 100.0, "time_dial_setting": 1.0, name: bad}
+        with pytest.raises(ValueError, match=f"{name} must be finite"):
+            OvercurrentRelay(
+                relay_id="R",
+                relay_type=RelayType.OVERCURRENT_51,
+                curve_type=CurveType.VERY_INVERSE,
+                **kwargs,
             )
 
 
