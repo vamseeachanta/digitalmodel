@@ -170,16 +170,45 @@ def _compressible_sand_pile(h):
     return load_displacement_curve(segments, qz_curve(1.0, 5000.0 * math.pi / 4.0), 1.0e5)
 
 
-@pytest.mark.parametrize("h", [0.5, 0.02])
-def test_a_load_below_the_traceable_floor_is_not_established(h):
-    # The march from the tip cannot trace head loads below about 4970-5170 kN on this pile,
-    # so the bisection ends on a head load above the target; it must not call that established.
+def _closed_form_plastic_top_head_displacement(load_kn):
+    # Issue #8324 case: a plastic upper shaft (t = tmax) over an elastic lower shaft with the
+    # tip at rest. Elastic part: N_y = EA lam u_y with u_y = 0.00254 m (sand t-z peak); the
+    # plastic zone of length Lp carries tmax p Lp, so P = N_y + tmax p Lp and
+    # w = u_y + (N_y Lp + 1/2 tmax p Lp^2) / EA.
+    ea, tmax, p, u_y = 1.0e5, 100.0, math.pi, 0.00254
+    lam = math.sqrt(tmax / u_y * p / ea)
+    n_y = ea * lam * u_y
+    plastic = (load_kn - n_y) / (tmax * p)
+    return u_y + (n_y * plastic + 0.5 * tmax * p * plastic ** 2) / ea
+
+
+@pytest.mark.parametrize("h", [0.5, 0.1 / 1.11214, 0.02])
+def test_a_small_load_with_the_tip_almost_at_rest_is_established(h):
+    # At 3769.9 kN the tip moves about 1e-17 m. The bisection stop is relative only, so the
+    # tip displacement is resolved and the head load matches the target to 1e-9 (#8324).
     result = _compressible_sand_pile(h)
     answer = head_displacement_at_load(result, 3769.9)
+    assert answer["status"] == "established"
+    assert math.isclose(answer["head_load_kn"], 3769.9, rel_tol=1e-9)
+    assert answer["tip_displacement_m"] < 1e-15
+    expected = _closed_form_plastic_top_head_displacement(3769.9)
+    assert expected == pytest.approx(0.227463, abs=1e-6)
+    assert answer["head_displacement_m"] == pytest.approx(expected, rel=2e-4)
+
+
+def test_a_load_the_march_cannot_reach_is_not_established():
+    # lam = 2 /m over 150 m: the tip would need about 1e-125 m, beyond 200 halvings of the
+    # bracket, so the reached head load misses the target and the 1e-9 guard refuses it.
+    from digitalmodel.geotechnical.pile_load_transfer import qz_curve, tz_curve
+    ea = 100.0 / 0.00254 * math.pi / 4.0
+    segments = [{"thickness_m": 0.05, "perimeter_m": math.pi, "tz_kpa": tz_curve("sand", 1.0, 100.0)}
+                for _ in range(3000)]
+    result = load_displacement_curve(segments, qz_curve(1.0, 5000.0 * math.pi / 4.0), ea)
+    answer = head_displacement_at_load(result, 3000.0)
     assert answer["status"] == "not established"
     assert answer["head_displacement_m"] is None
-    assert answer["head_load_kn"] == 3769.9
-    assert answer["reached_head_load_kn"] > 4900.0
+    assert answer["head_load_kn"] == 3000.0
+    assert not math.isclose(answer["reached_head_load_kn"], 3000.0, rel_tol=1e-9)
     assert "element" in answer["reason"]
 
 

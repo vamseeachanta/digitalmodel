@@ -726,6 +726,18 @@
     "scale_20mw_x25": 171.01443036783758,
     "scale_20mw_x33": 161.92727186865835
   },
+  "platform_builder": {
+    "builders": [
+      "iea15",
+      "oc4"
+    ],
+    "f44_orcaflex_on_oc4": "ValueError: case builder must be one of ['iea15', 'oc4'] or None, got 'orcaflex'",
+    "f44_upper_case_iea15": "ValueError: case builder must be one of ['iea15', 'oc4'] or None, got 'IEA15'",
+    "known_builds": {
+      "iea15": "built",
+      "oc4": "built"
+    }
+  },
   "qualification": {
     "criteria": {
       "conditional_threshold": 0.5,
