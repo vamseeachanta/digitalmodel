@@ -6,11 +6,14 @@ from its row, with source, locator, depth range and confidence grade kept.
 A value the database refuses to convert (qualified, ranged or compound text)
 is ``not established`` and keeps its printed text.
 
-The pipe-soil methods (embedment, axial and lateral friction, SCR touchdown
-stiffness) are registered with their references and are ``not established``:
-no clause locator was read, and the friction and touchdown-stiffness equations
-were not read either (the embedment equations are in ``pipe_embedment``). Every
-case the matrix generates is therefore ``incomplete`` and lists its gaps.
+The pipe-soil methods (embedment, axial and lateral friction) are registered
+with their references and are ``not established``: no clause locator was read,
+and the friction equations were not read either (the embedment equations are
+in ``pipe_embedment``). Every case the matrix generates is therefore
+``incomplete`` and lists its gaps. The SCR touchdown stiffness row names the
+per-mode equations in ``seabed_nonlinear_soil`` (Randolph and Quiggin 2009)
+and stays ``not established`` until the case matrix and the OrcaFlex seabed
+use them.
 
 ``case_embedment`` computes the static as-laid embedment of a case
 (``pipe_embedment.static_embedment``) from the case's own soil values and a
