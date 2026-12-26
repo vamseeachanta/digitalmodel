@@ -41,6 +41,8 @@ from __future__ import annotations
 import math
 from typing import Final
 
+from digitalmodel.common import validate
+
 HOURS_PER_YEAR: Final = 8760.0
 
 #: Table 10-7: short flush-mounted, bracelet and other types.
@@ -211,8 +213,53 @@ def coating_breakdown_linear(a: float, b: float, t_years: float) -> float:
 
 
 def coating_breakdown_mean(a: float, b: float, design_life_years: float) -> float:
-    """Mean coating breakdown factor ``f_cm = a + b * t_f / 2`` (capped at 1.0)."""
+    """Design mean coating breakdown factor ``f_cm = a + b * t_f / 2`` (capped at 1.0).
+
+    This is the capped midpoint used to size the mean current and anode
+    mass. Once ``a + b * t_f`` passes 1 it exceeds the time average of
+    ``min(a + b*t, 1)``; that average is
+    ``coating_breakdown_exposure(a, b, t_f) / t_f``. For a = 0.2, b = 0.2/yr
+    and t_f = 8 yr this function gives 1.0, the time average 0.8. DNV-RP-B401
+    (2021) Sec. 3.4.5 permits a reduced mean in that case ("may"); this
+    kernel keeps the capped midpoint and does not apply it.
+    """
     return coating_breakdown_linear(a, b, design_life_years / 2.0)
+
+
+def coating_breakdown_exposure(a: float, b: float, design_life_years: float) -> float:
+    """Integrated breakdown exposure ``integral(min(a + b*t, 1) dt)`` over the life [yr].
+
+    The result, in factor-years, times area, current density and 8760 h/yr
+    gives the charge the coating law actually draws, as distinct from the
+    design charge built on :func:`coating_breakdown_mean`. With the cap
+    reached at ``c = (1 - a) / b`` inside the life the integral is
+    ``a*c + b*c**2/2 + (t_f - c)``; otherwise ``a*t_f + b*t_f**2/2``.
+
+    Parameters
+    ----------
+    a : float
+        Initial breakdown factor, in [0, 1].
+    b : float
+        Yearly breakdown rate [1/yr], >= 0.
+    design_life_years : float
+        Life [years], >= 0.
+
+    Raises
+    ------
+    TypeError
+        For a boolean, None, complex, text, date or time value.
+    ValueError
+        For NaN, an infinite value, a negative value or ``a > 1``.
+    """
+    a = validate.in_range("a", a, 0.0, MAX_BREAKDOWN_FACTOR)
+    b = validate.non_negative("b", b)
+    life = validate.non_negative("design_life_years", design_life_years)
+    ramp_end = life
+    if b > 0.0:
+        cap_time = (MAX_BREAKDOWN_FACTOR - a) / b
+        if cap_time < life and not math.isclose(cap_time, life, rel_tol=1e-9):
+            ramp_end = cap_time
+    return a * ramp_end + b * ramp_end**2 / 2.0 + (life - ramp_end)
 
 
 def coating_breakdown_final(a: float, b: float, design_life_years: float) -> float:
