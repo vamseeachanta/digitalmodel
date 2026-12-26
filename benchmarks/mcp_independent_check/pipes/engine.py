@@ -13,6 +13,7 @@ them as not returned and requires at least one judged field per case.
 from __future__ import annotations
 
 import math
+from numbers import Real
 from pathlib import Path
 
 import digitalmodel
@@ -54,6 +55,8 @@ PORTED = {
 
 
 def verdict(ok):
+    if not isinstance(ok, bool):
+        raise TypeError("a check verdict must be boolean")
     return "PASS" if ok else "FAIL"
 
 
@@ -284,9 +287,7 @@ def _slay(a):
     d = a["outside_diameter_m"]
     r = slay_bending_check(d, a["sagbend_radius_m"], a["overbend_radius_m"], **kw)
     out = dict(sagbend_strain=r["sagbend_strain"], overbend_strain=r["overbend_strain"])
-    if r["pass"] is None:
-        out["pass_fail"] = "absent"
-    else:
+    if r["pass"] is not None:
         out["pass_fail"] = verdict(r["pass"])
         for region in ("sagbend", "overbend"):
             out[f"{region}_allowable_strain"] = r[f"{region}_allowable_strain"]
@@ -427,10 +428,45 @@ def raised_in_package(exc):
     return owner == "package"
 
 
+def _check_arguments(args):
+    """Catch bad input that a conversion could silently turn into a number."""
+    for key, value in args.items():
+        if key in {"path", "line"}:
+            for section in value:
+                _check_arguments(section)
+        elif key in {"b31_1", "b31_3", "b31_4", "b31_8"}:
+            _check_arguments(value)
+        elif key in {
+            "pressure_type",
+            "manufacturing",
+            "safety_class",
+            "load_condition",
+            "name",
+            "kind",
+        } or key.endswith("_basis"):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{key} must be nonempty text")
+        elif (
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{key} must be a finite number")
+        elif key in {"external_pressure_mpa", "design_pressure_mpa"} and value < 0:
+            raise ValueError(f"{key} must be nonnegative")
+
+
 def run(case):
     """Return dict(response="result", result=...) or dict(response=..., error=...)."""
     try:
-        return dict(response="result", result=ADAPTERS[case["tool"]](case["args"]))
-    except (ValueError, TypeError) as exc:
-        kind = "refused" if raised_in_package(exc) else "adapter_error"
+        result = ADAPTERS[case["tool"]](case["args"])
+        # Run the function first so these checks cannot earn a refusal for it.
+        _check_arguments(case["args"])
+        for key, value in result.items():
+            if isinstance(value, Real) and not math.isfinite(value):
+                raise ValueError(f"non-finite result for {key}")
+        return dict(response="result", result=result)
+    except (ValueError, TypeError, OverflowError) as exc:
+        refused = isinstance(exc, (ValueError, TypeError)) and raised_in_package(exc)
+        kind = "refused" if refused else "adapter_error"
         return dict(response=kind, error=f"{type(exc).__name__}: {exc}")

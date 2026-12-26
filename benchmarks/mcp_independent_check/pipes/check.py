@@ -28,6 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+from capture import INPUT_REFUSAL  # noqa: E402
 from cases import ABSENT, CASES, REFUSED  # noqa: E402
 
 CAPTURE = HERE / "observations.json"
@@ -51,6 +52,36 @@ UNIT_SUFFIX = (
 )
 
 
+# Only these tool fields have no counterpart in the adapter result.
+TOOL_ONLY = {
+    "pipe_burst": {"form", "d_over_t"},
+    "pipe_collapse": {"yield_pressure_mpa"},
+    "pipe_combined_loading": {"combined_load_ratio"},
+    "propagating_buckle": {
+        "depth_exceeds_arrestor_limit",
+        "depth_exceeds_transition",
+        "external_to_arrestor_limit_ratio",
+        "external_to_propagating_ratio",
+    },
+    "pipe_pressure_containment_dnv": {
+        "t1_m",
+        "f_cb_mpa",
+        "design_pressure_within_maop",
+    },
+    "ovality_collapse": {
+        "elastic_collapse_pressure_mpa",
+        "plastic_collapse_pressure_mpa",
+    },
+    "submerged_pipe_weight": {
+        "coated_diameter_m",
+        "steel_mass_kg_per_m",
+        "displaced_water_mass_kg_per_m",
+    },
+    "thermal_growth": {"thermal_strain"},
+}
+_MISSING = object()
+
+
 def unit(field):
     for suffix, name in UNIT_SUFFIX:
         if field.endswith(suffix):
@@ -64,7 +95,7 @@ def lookup(result, field):
         if isinstance(node, dict) and key in node:
             node = node[key]
         else:
-            return ABSENT
+            return _MISSING
     return node
 
 
@@ -74,6 +105,8 @@ def is_number(x):
 
 def compare(expected, actual, tol):
     """Return (verdict, relative difference). Accepts NumPy scalars on either side."""
+    if not is_number(tol) or not 0 <= tol < 1:
+        raise ValueError("relative tolerance must be in [0, 1)")
     if isinstance(expected, str) or isinstance(expected, bool) or expected is None:
         same = type(actual) is type(expected) or (
             isinstance(expected, bool) and isinstance(actual, bool)
@@ -84,9 +117,12 @@ def compare(expected, actual, tol):
     expected = float(expected)
     if not math.isfinite(expected):
         raise ValueError("expected values must be finite")
-    if not is_number(actual) or not math.isfinite(float(actual)):
+    try:
+        actual = float(actual) if is_number(actual) else math.nan
+    except OverflowError:
         return "missing number", ""
-    actual = float(actual)
+    if not math.isfinite(actual):
+        return "missing number", ""
     if expected == 0:
         ok = abs(actual) <= 1e-12
         return ("match" if ok else "wrong"), ""
@@ -112,7 +148,9 @@ def evaluate(capture, engine_mode=False, selected=None):
     obs = capture["observations"]
     for c in CASES if selected is None else selected:
         item = obs.get(c["tool"], {}).get(c["case"])
-        if item is None or item["args"] != c["args"]:
+        if item is None or json.dumps(item["args"], sort_keys=True) != json.dumps(
+            c["args"], sort_keys=True
+        ):
             raise SystemExit(
                 f"capture out of date for {c['tool']} {c['case']}: run capture.py"
             )
@@ -120,7 +158,14 @@ def evaluate(capture, engine_mode=False, selected=None):
         if engine_mode and c.get("interface_only"):
             continue
         if c["expected"] == REFUSED:
-            ok = item.get("response") == "refused"
+            prefix = ("ValueError: ", "TypeError: ") if engine_mode else INPUT_REFUSAL
+            error = item.get("error")
+            ok = (
+                item.get("response") == "refused"
+                and "result" not in item
+                and isinstance(error, str)
+                and error.startswith(prefix)
+            )
             if "error" not in item:
                 returned = "accepted: " + json.dumps(item.get("result"))[:120]
             elif ok:
@@ -142,7 +187,11 @@ def evaluate(capture, engine_mode=False, selected=None):
             )
             outcomes[key] = ok
             continue
-        if "error" in item:
+        if (
+            "error" in item
+            or item.get("response") != "result"
+            or not isinstance(item.get("result"), dict)
+        ):
             rows.append(
                 [
                     *key,
@@ -150,7 +199,7 @@ def evaluate(capture, engine_mode=False, selected=None):
                     "outcome",
                     "",
                     "result",
-                    item["error"][:160],
+                    str(item.get("error", item.get("response")))[:160],
                     "",
                     "",
                     "wrong refusal",
@@ -163,7 +212,10 @@ def evaluate(capture, engine_mode=False, selected=None):
         expected = c["expected"] | extra
         for field, x in expected.items():
             y = lookup(item["result"], field)
-            if engine_mode and y == ABSENT and x != ABSENT:
+            missing = y is _MISSING
+            if missing:
+                y = ABSENT  # CSV display only
+            if engine_mode and missing and field in TOOL_ONLY.get(c["tool"], ()):
                 # The function does not return this tool field: list it, do not judge it.
                 rows.append(
                     [
@@ -181,7 +233,7 @@ def evaluate(capture, engine_mode=False, selected=None):
                 continue
             judged += 1
             if x == ABSENT:
-                verdict, rel = ("match" if y == ABSENT else "wrong"), ""
+                verdict, rel = ("match" if missing else "wrong"), ""
             else:
                 verdict, rel = compare(x, y, c["tol"])
             ok &= verdict == "match"
@@ -209,7 +261,8 @@ def live_differences(capture):
         out += [
             f"{key} {f}: live {v!r}, local {result.get(f)!r}"
             for f, v in fields.items()
-            if result.get(f) != v
+            if result.get(f, _MISSING) != v
+            or isinstance(result.get(f), bool) != isinstance(v, bool)
         ]
     return out
 

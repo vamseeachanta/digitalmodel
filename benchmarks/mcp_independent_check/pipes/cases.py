@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from math import cos, exp, log, pi, radians, sin, sqrt
+from numbers import Real
 
 REFUSED = "REFUSED"
 # aceengineer-website issue: ovality_collapse uses SMYS where DNV uses f_y = (SMYS - f_y,temp)
@@ -137,7 +138,38 @@ def case(
     assert not set(engine_expected or {}) & set(expected if expected != REFUSED else {})
 
 
+def _finite(**values):
+    for name, value in values.items():
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{name} must be a finite number")
+
+
+def _nonnegative(**values):
+    _finite(**values)
+    for name, value in values.items():
+        if value < 0:
+            raise ValueError(f"{name} must be nonnegative")
+
+
+def _positive(**values):
+    _finite(**values)
+    for name, value in values.items():
+        if value <= 0:
+            raise ValueError(f"{name} must be positive")
+
+
+def _pipe(d, t, s):
+    _positive(diameter=d, wall=t, yield_strength=s)
+    if 2 * t >= d:
+        raise ValueError("pipe bore must be positive")
+
+
 def grade(u):
+    _nonnegative(utilisation=u)
     return "PASS" if u <= 1 else "FAIL"
 
 
@@ -148,6 +180,8 @@ def grade(u):
 
 def burst(d, t, s, u):
     """p_b = 0.90 (S+U) t/(D-t) for D/t > 15, 0.45 (S+U) ln(D/Di) for D/t <= 15."""
+    _pipe(d, t, s)
+    _positive(tensile_strength=u)
     if d / t > 15:
         return 0.90 * (s + u) * t / (d - t)
     return 0.45 * (s + u) * log(d / (d - 2 * t))
@@ -313,6 +347,11 @@ case(
 
 
 def collapse_parts(d, t, s, e=207000, nu=0.3):
+    _pipe(d, t, s)
+    _positive(modulus=e)
+    _finite(poisson_ratio=nu)
+    if not -1 < nu < 0.5:
+        raise ValueError("invalid Poisson ratio")
     py = 2 * s * t / d
     pe = 2 * e * (t / d) ** 3 / (1 - nu**2)
     return py, pe, py * pe / sqrt(py**2 + pe**2)
@@ -408,6 +447,11 @@ case(
 
 
 def combined(d, t, s, u, pi_, po, tension_kn, limit):
+    _nonnegative(internal_pressure=pi_, external_pressure=po)
+    _finite(tension=tension_kn)
+    _positive(limit=limit)
+    if pi_ < po:
+        raise ValueError("net external pressure requires a collapse check")
     pb = burst(d, t, s, u)
     ty = s * 1e6 * pi * (d - t) * t / 1000  # kN
     ratio = sqrt(((pi_ - po) / pb) ** 2 + (tension_kn / ty) ** 2)
@@ -530,9 +574,14 @@ case(
 
 def bending(d, t, s, strain_pct, po, pi_, ovality_pct, fo, f):
     *_, pc = collapse_parts(d, t, s)
+    if d / t > 50:
+        raise ValueError("D/t exceeds the Equation (13) limit of 50")
     eb = t / (2 * d)
+    _nonnegative(internal_pressure=pi_, external_pressure=po, ovality=ovality_pct)
+    _finite(strain=strain_pct)
+    _positive(collapse_factor=fo, bending_factor=f)
     g = 1 / (1 + 20 * ovality_pct / 100)
-    lhs = f * strain_pct / 100 / eb + (po - pi_) / (fo * pc)
+    lhs = f * abs(strain_pct) / 100 / eb + max(po - pi_, 0.0) / (fo * pc)
     return dict(
         utilisation=lhs / g,
         ovality_reduction_factor=g,
@@ -744,6 +793,8 @@ def containment(d, t, s, u, sc, tol=0.0, corr=0.0, derate=0.0, spt=1.03):
     fu = (u - derate) * 0.96
     fcb = min(fy, fu / 1.15)
     t1 = t * (1 - tol / 100) - corr
+    if not 0 < t1 <= t < d / 2:
+        raise ValueError("wall after deductions must be positive and within the pipe")
     pb = 2 * t1 / (d - t1) * fcb * 2 / sqrt(3)
     k = GAMMA_SC[sc] * (spt if sc == "low" else 1)
     return dict(
@@ -1147,10 +1198,22 @@ for name, kind, vals, note in (
 
 def slay_check(d, t, s, r_sag, r_over, h_sag, h_over, ov, fo, saf, f1):
     *_, pc = collapse_parts(d, t, s)
+    if d / t > 50:
+        raise ValueError("D/t exceeds the Equation (13) limit of 50")
     eb = t / (2 * d)
+    _nonnegative(sagbend_depth=h_sag, overbend_depth=h_over, ovality=ov)
+    _positive(
+        sagbend_radius=r_sag,
+        overbend_radius=r_over,
+        collapse_factor=fo,
+        amplification=saf,
+        bending_factor=f1,
+    )
     g = 1 / (1 + 20 * ov / 100)
     out = {}
     for region, r, h in (("sagbend", r_sag, h_sag), ("overbend", r_over, h_over)):
+        if d / r > 0.1:
+            raise ValueError("bend radius must be finite and at least ten diameters")
         eps = d / (2 * r)
         ratio = RHO_G * h / 1e6 / (fo * pc)
         out[f"{region}_strain"] = eps
@@ -1491,6 +1554,11 @@ def arc_tension(t0, w, mu, radius, phi0, phi1, steps=20000):
 
     Independent of the closed form used by the tool: s is the arc length, phi = phi0 + eps s/R.
     """
+    if type(steps) is not int or steps <= 0:
+        raise ValueError("steps must be a positive integer")
+    _positive(radius=radius)
+    _nonnegative(tension=t0, friction=mu)
+    _finite(weight=w, start=phi0, end=phi1)
     eps = 1 if phi1 > phi0 else -1
     length = radius * abs(phi1 - phi0)
     h = length / steps

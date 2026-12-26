@@ -283,10 +283,14 @@ def test_engine_numpy_scalars_give_the_same_result(c, integer):
     if c["tool"] in NUMPY_GAPS and any(isinstance(v, int) for v in _flat(c["args"])):
         assert "error" in numpy, "recorded NumPy gap now passes: remove it"
         return
-    assert ("error" in plain) == ("error" in numpy), numpy
+    assert plain["response"] == numpy["response"] == "result", numpy
+    assert plain["result"].keys() == numpy["result"].keys()
     for field, value in plain.get("result", {}).items():
         if isinstance(value, float):
+            assert check.is_number(numpy["result"][field])
             assert numpy["result"][field] == pytest.approx(value, rel=1e-15, abs=0)
+        else:
+            assert numpy["result"][field] == value
 
 
 def _flat(x):
@@ -298,3 +302,195 @@ def _flat(x):
             yield from _flat(v)
     elif not isinstance(x, bool):
         yield x
+
+
+@pytest.mark.parametrize("engine_mode", [False, True])
+def test_absence_requires_an_omitted_key(engine_mode):
+    c = _one("geometry_only")
+    result = dict(c["expected"])
+    item = dict(args=c["args"], response="result", result=result)
+    obs = {c["tool"]: {c["case"]: item}}
+    _, out = check.evaluate(dict(observations=obs), engine_mode, [c])
+    assert not out[c["tool"], c["case"]]
+
+
+@pytest.mark.parametrize("bad", ["absent", None, False, math.nan, "", 10**400])
+def test_invalid_engine_value_is_judged(bad):
+    c = _one("operational")
+    item = dict(args=c["args"], **engine.run(c))
+    item["result"]["yield_tension_kn"] = bad
+    obs = {c["tool"]: {c["case"]: item}}
+    _, out = check.evaluate(dict(observations=obs), True, [c])
+    assert not out[c["tool"], c["case"]]
+
+
+def test_missing_engine_value_cannot_hide_behind_a_matching_field():
+    c = _one("operational")
+    item = dict(args=c["args"], **engine.run(c))
+    del item["result"]["yield_tension_kn"]
+    obs = {c["tool"]: {c["case"]: item}}
+    _, out = check.evaluate(dict(observations=obs), True, [c])
+    assert not out[c["tool"], c["case"]]
+
+
+@pytest.mark.parametrize("error", [None, "", "Internal error"])
+def test_refused_label_alone_is_insufficient(error):
+    c = _one("factor_without_type")
+    item = dict(args=c["args"], response="refused")
+    if error is not None:
+        item["error"] = error
+    obs = {c["tool"]: {c["case"]: item}}
+    _, out = check.evaluate(dict(observations=obs), selected=[c])
+    assert not out[c["tool"], c["case"]]
+
+
+def test_success_requires_a_result_response():
+    c = _one("thin_wall")
+    item = dict(args=c["args"], response="no_reply", result=c["expected"])
+    obs = {c["tool"]: {c["case"]: item}}
+    _, out = check.evaluate(dict(observations=obs), selected=[c])
+    assert not out[c["tool"], c["case"]]
+
+
+def test_capture_rejects_string_error_flag():
+    capture = _load("capture")
+    msg = dict(result=dict(content=[dict(text="Input refused.")], isError="false"))
+    assert capture.item(msg, {})["response"] == "tool_error"
+
+
+def test_bool_cannot_replace_numeric_argument():
+    c = _one("integers_zero_alpha")
+    item = _CAPTURE["observations"][c["tool"]][c["case"]]
+    args = dict(item["args"], expansion_coefficient_per_c=False)
+    obs = {c["tool"]: {c["case"]: dict(item, args=args)}}
+    with pytest.raises(SystemExit, match="out of date"):
+        check.evaluate(dict(observations=obs), selected=[c])
+
+
+def test_live_boolean_is_not_an_integer():
+    capture = json.loads((_DIR / "observations.json").read_text(encoding="utf-8"))
+    result = capture["observations"]["propagating_buckle"]["deep"]["result"]
+    result["depth_exceeds_transition"] = 1
+    assert check.live_differences(capture)
+
+
+@pytest.mark.parametrize("tol", [True, math.inf, math.nan, None, "", -1, 1e300])
+def test_invalid_tolerance_cannot_pass(tol):
+    with pytest.raises(ValueError):
+        check.compare(0, 0, tol)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None, False, "", "0", -1])
+def test_invalid_utilisation_cannot_pass(bad):
+    with pytest.raises(ValueError):
+        cases.grade(bad)
+
+
+def test_engine_numpy_sweep_checks_verdict(monkeypatch):
+    c = _one("operational")
+    run = engine.run
+
+    def changed_verdict(case):
+        item = run(case)
+        if isinstance(case["args"]["smys_mpa"], np.integer):
+            item["result"]["pass_fail"] = "FAIL"
+        return item
+
+    monkeypatch.setattr(engine, "run", changed_verdict)
+    with pytest.raises(AssertionError):
+        test_engine_numpy_scalars_give_the_same_result(c, np.int32)
+
+
+def test_signed_bending_has_no_pressure_credit():
+    # API RP 1111 Eq. (13), bending-only case. 2 * 0.015 / (0.0159 / 0.6478)
+    result = cases.bending(0.3239, 0.0159, 450, -1.5, 0, 10, 0, 0.7, 2)
+    assert result["utilisation"] == pytest.approx(1.22226415)
+    assert result["pass_fail"] == "FAIL"
+
+
+@pytest.mark.parametrize(
+    "name,field,bad",
+    [
+        ("operational", "effective_tension_kn", False),
+        ("pressure_at_limit", "internal_pressure_mpa", True),
+        ("installation", "ovality_percent", True),
+        ("installation", "external_pressure_mpa", -1),
+        ("b31_4", "design_pressure_mpa", True),
+        ("checked", "ovality_percent", False),
+        ("high_tol_corr", "fabrication_tolerance_pct", "1"),
+        ("design_within", "design_pressure_mpa", math.nan),
+        ("upper_limits", "expansion_coefficient_per_c", 1e300),
+    ],
+)
+def test_adapter_cannot_report_a_result_for_invalid_data(name, field, bad):
+    c = _one(name)
+    item = engine.run(dict(c, args=dict(c["args"], **{field: bad})))
+    assert item["response"] != "result"
+
+
+def test_readme_matches_engine_and_replay():
+    from digitalmodel.hydrostatics.fluid_column import G_STANDARD
+
+    readme = (_DIR / "README.md").read_text(encoding="utf-8")
+    assert f"g default `G_STANDARD` = {G_STANDARD}" in readme
+    rows, tool_out = check.evaluate(_CAPTURE)
+    _, engine_out = check.evaluate(dict(observations=check.engine_items()), True)
+    assert check.markdown(rows, tool_out, engine_out) in readme
+
+
+@pytest.mark.parametrize("bad", [math.nan, None, "FAIL", "", 0, -1, 1e300])
+def test_verdict_requires_a_boolean(bad):
+    with pytest.raises(TypeError):
+        engine.verdict(bad)
+
+
+def test_containment_reference_requires_wall_after_deductions():
+    with pytest.raises(ValueError):
+        cases.containment(0.3239, 0.0159, 450, 535, "normal", corr=0.0159)
+
+
+def test_jtube_angle_cannot_be_a_boolean():
+    c = _one("vertical_lift")
+    args = dict(c["args"], path=[cases.straight(150, True)])
+    assert engine.run(dict(c, args=args))["response"] == "adapter_error"
+
+
+def test_unused_design_pressure_cannot_be_an_empty_object():
+    c = _one("design_within")
+    args = dict(c["args"], design_pressure_mpa={})
+    assert engine.run(dict(c, args=args))["response"] == "adapter_error"
+
+
+def test_invalid_overbend_cannot_hide_behind_sagbend():
+    with pytest.raises(ValueError):
+        cases.slay_check(0.3239, 0.0159, 450, 150, 110, 200, math.nan, 0.5, 0.7, 1, 2)
+
+
+def test_external_pressure_cannot_pass_internal_loading_reference():
+    with pytest.raises(ValueError):
+        cases.combined(0.3239, 0.0159, 450, 535, 0, 5, 0, 0.9)
+
+
+def test_slay_radius_limit_in_decimal_metres():
+    def at_radius(radius):
+        return cases.slay_check(0.3239, 0.0159, 450, radius, 110, 0, 0, 0.5, 0.7, 1, 2)
+
+    assert at_radius(3.239)["sagbend_strain"] == 0.05
+    with pytest.raises(ValueError):
+        at_radius(3.2)
+
+
+@pytest.mark.parametrize(
+    "formula,args",
+    [
+        (cases.combined, (0.3239, 0.0159, 450, 535, 20, 5, False, 0.9)),
+        (cases.bending, (0.3239, 0.0159, 450, True, 0, 10, 0, 0.7, 2)),
+        (cases.slay_check, (0.3239, 0.0159, 450, 150, 110, 200, 0, 0.5, 0.7, 0, 2)),
+        (cases.arc_tension, (50, 0, 0.2, 10, 0, math.pi / 2, -1)),
+        (cases.bending, (0.5, 0.01, 450, 0, 0, 0, 0, 0.7, -1)),
+        (cases.bending, (0.51, 0.01, 450, 0, 0, 0, 0, 0.7, 2)),
+    ],
+)
+def test_bad_reference_input_cannot_produce_a_pass(formula, args):
+    with pytest.raises(ValueError):
+        formula(*args)

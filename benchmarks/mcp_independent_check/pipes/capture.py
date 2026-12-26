@@ -151,6 +151,8 @@ def item(msg, arguments):
         )
     reply = msg["result"]
     text = reply["content"][0]["text"]
+    if not isinstance(reply.get("isError", False), bool):
+        return dict(args=arguments, response="tool_error", error="invalid isError flag")
     if reply.get("isError"):
         kind = "refused" if text.startswith(INPUT_REFUSAL) else "tool_error"
         return dict(args=arguments, response=kind, error=text)
