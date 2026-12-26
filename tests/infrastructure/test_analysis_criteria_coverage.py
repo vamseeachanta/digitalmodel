@@ -211,6 +211,29 @@ def test_orcaflex_small_sub_packages_are_enumerated(register):
     line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
     assert "CONVERGED_CRITERION.evaluate(" in line, line
 
+REPORTING = f"{ORCAFLEX}/reporting"
+REPORTING_VERDICT_MODULES = {
+    "models/design_checks.py": ("signed-by-design", "within_limit(self.uc, 1.0)"),
+    "section_builders/utils.py": ("signed-by-design", "within_limit(0.8, uc)"),
+    "models/mesh.py": ("signed-by-design", "self.max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT"),
+    "extractors/mesh_extractor.py": ("signed-by-design", 'verdict="PASS" if worst_ratio < 3.0'),
+    "extractors/aggregator.py": ("signed-by-design", 'verdict="PASS" if worst < 3.0'),
+}
+
+
+def test_orcaflex_reporting_is_enumerated(register):
+    """The orcaflex reporting sub-package is enumerated, and each module that
+    sets a verdict or a band against a limit has a row at that comparison
+    (part of #2122)."""
+    assert REPORTING in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for name, (cls, text) in REPORTING_VERDICT_MODULES.items():
+        row = rows[f"{REPORTING}/{name}"]
+        assert row["class"] == cls, row
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (row["module"], row["line"], line)
+
+
 VALIDATION = "src/digitalmodel/solvers/openfoam/validation"
 VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",
