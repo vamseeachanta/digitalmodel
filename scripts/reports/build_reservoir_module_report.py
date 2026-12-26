@@ -26,6 +26,14 @@ CHANGES = [{
         "3, 4 m, the 1 m sample flagged: 0.25 to 1.75 m instead of 0.5 to "
         "2.0 m); edges now come from the midpoints used by sample_thickness."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Text only: the barrel is 42 US gal = 5.614583 ft3 (NIST SP 811 B.9), "
+        "not 5.615 ft3, so an acre-foot is 7,758.37 bbl and the 7,758 constant "
+        "makes OOIP low by 4.7e-5, not high by 2.7e-5 (F4). No computed value "
+        "changes."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_reservoir_module_report.py",
@@ -36,7 +44,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
-    "volumetrics.BBL_PER_ACRE_FT": ("-", "7758 bbl per acre-ft (43,560 ft3 / 5.615 ft3/bbl, rounded)."),
+    "volumetrics.BBL_PER_ACRE_FT": ("-", "7758 bbl per acre-ft: 43,560 ft3 / 5.614583 ft3/bbl (42 US gal) = 7,758.37, rounded to 4 figures; OOIP low by 4.7e-5."),
     "volumetrics.VolumetricInputs": ("Area [acre]; net pay [ft]; porosity [-]; So [-]; Boi [rb/STB].", "Input record."),
     "volumetrics.ooip_stb": ("VolumetricInputs.", "OOIP [STB] = 7758 A h phi So / Boi; ValueError outside the ranges."),
     "volumetrics.recoverable_stb": ("OOIP [STB]; recovery factor [-].", "Recoverable oil [STB]."),
@@ -236,7 +244,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Area; net pay</td><td>1,000; 50</td><td>acre; ft</td><td>[H]</td></tr>
 <tr><td>Porosity; So; Boi</td><td>0.20; 0.75; 1.2</td><td>-; -; rb/STB</td><td>[H]</td></tr>
 <tr><td>Recovery factor, primary; secondary</td><td>0.22; 0.30</td><td>-</td><td>[H]</td></tr>
-<tr><td>Barrels per acre-foot</td><td>7,758</td><td>bbl/acre-ft</td><td>[S] 43,560 ft&sup3; / 5.615 ft&sup3;/bbl = 7,757.79, rounded</td></tr>
+<tr><td>Barrels per acre-foot</td><td>7,758</td><td>bbl/acre-ft</td><td>[S] 43,560 ft&sup3; / 5.614583 ft&sup3;/bbl (42 US gal) = 7,758.37; the constant is 7,758 [N]</td></tr>
 <tr><td>Cutoffs: porosity; Vsh; Sw</td><td>0.10; 0.40; 0.60</td><td>-</td><td>[S] function defaults</td></tr>
 <tr><td>Log depths</td><td>{', '.join(f'{x:.0f}' for x in log['depth_m'])}</td><td>m</td><td>[H]; uneven spacing</td></tr>
 <tr><td>Tops A, B, C: W1; W2; W3</td><td>1000, 1040, 1100; 1010, 1060, 1115; 1020, 1080, not picked</td><td>m</td><td>[H]</td></tr>
@@ -268,7 +276,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F1, fixed.</b> <code>pay_zones([0, 1, 3, 4], [False, True, False, False])</code> returned top 0.25 m and base 1.75 m; the midpoint edges are 0.5 and 2.0 m. Edges now come from the same midpoints as <code>sample_thickness</code> [S, T].</li>
 <li><b>F2, open.</b> <code>facies_thickness_stats</code> drops missing samples before it finds beds, so a bed of A either side of a missing sample counts as one bed: depths 0 to 4 m, facies A, A, missing, A, A give {bed['beds']:.0f} bed of {bed['total']:.3f} m. It is recommended that a missing sample end a bed [S].</li>
 <li><b>F3, open.</b> <code>incremental_recovery_stb</code> returns a negative volume when RF<sub>to</sub> is below RF<sub>from</sub>, without a flag or refusal [S].</li>
-<li><b>F4, open.</b> <code>BBL_PER_ACRE_FT</code> is 7,758, rounded from 7,757.79; OOIP is high by 2.7e-5 of its value. The rounded value is the one in common field-unit use; the rounding is recorded, not changed [S].</li>
+<li><b>F4, open.</b> <code>BBL_PER_ACRE_FT</code> is 7,758. A barrel is 42 US gal &times; 231 in&sup3; = 9,702 in&sup3; = 5.614583 ft&sup3;, so an acre-foot is 43,560 / 5.614583 = 7,758.37 bbl [N]; the constant is that value rounded to 4 figures, and OOIP is low by 4.7e-5 of its value. The rounded value is the one in common field-unit use; the rounding is recorded, not changed [S].</li>
 <li><b>F5, open.</b> The package has no <code>__all__</code> and its initializer imports nothing; the inventory is read from module-level names [S].</li>
 <li>NOT_EVALUATED: the plots in <code>stratigraphic</code> and <code>plot_correlation</code>, Sw from resistivity, gas and condensate in place, probabilistic volumes, net-pay cutoffs for a given field, reserves classification and any reservoir simulation.</li>
 </ul>
@@ -280,6 +288,7 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[D] <a href="../../../../src/digitalmodel/reservoir/docs/agent-pack.md">Reservoir knowledge pack</a>: volumetric contract and open gaps.</li>
 <li>[S] Module source; digests below.</li>
+<li>[N] NIST, <a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9">SP 811 Appendix B.9</a>: barrel (42 gal) = 1.589 873 E-01 m&sup3;; cubic foot = 2.831 685 E-02 m&sup3;.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
