@@ -1,1 +1,1 @@
-- `lateral_pile_cases` builds the Welch and Reese (1972) cyclic stiff-clay curve when `load_case.cyclic` is true, with `load_case.cycles` (N, no default) as an input; the catalogue row records Eq. 9.6 and Eq. 10.8 (slice of #7317).
+- `lateral_pile_cases` builds the Welch and Reese (1972) cyclic stiff-clay curve when `load_case.cyclic` is true, with `load_case.cycles` (N, no default) as an input; the catalogue row records Eq. 9.6 (C = 9.6 R^4, `cyclic_factor` 9.6) and Eq. 10.8 (slice of #7317).
