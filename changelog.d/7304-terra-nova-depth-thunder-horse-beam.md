@@ -1,0 +1,1 @@
+- marine_ops.floating_hosts (#7304): the Terra Nova 27.94 m is held as the infobox height, not `depth_m` (moulded depth not established); the Thunder Horse 112 m infobox beam is held as `beam_m` (it was under `beam_width_m`, which the vessel loader does not read); `load_hosts` refuses a held value whose re-read status is `other quantity`.

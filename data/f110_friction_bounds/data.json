@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "database": "f110_friction_bounds",
+  "units": {},
+  "records": [
+    {
+      "id": "f110-2007-t4-1-no-global-buckling-abe-llb",
+      "status": "cited",
+      "citation_id": "dnv-rp-f110-2007-table-4-1",
+      "design_scenario": "no_global_buckling",
+      "axial_bound": "BE",
+      "lateral_bound": "LB"
+    },
+    {
+      "id": "f110-2007-t4-1-maybe-global-buckling-alb-llb",
+      "status": "cited",
+      "citation_id": "dnv-rp-f110-2007-table-4-1",
+      "design_scenario": "maybe_global_buckling",
+      "axial_bound": "LB",
+      "lateral_bound": "LB"
+    },
+    {
+      "id": "f110-2007-t4-1-maybe-global-buckling-alb-lbe",
+      "status": "cited",
+      "citation_id": "dnv-rp-f110-2007-table-4-1",
+      "design_scenario": "maybe_global_buckling",
+      "axial_bound": "LB",
+      "lateral_bound": "BE"
+    },
+    {
+      "id": "f110-2007-t4-1-global-buckling-alb-llb",
+      "status": "cited",
+      "citation_id": "dnv-rp-f110-2007-table-4-1",
+      "design_scenario": "global_buckling",
+      "axial_bound": "LB",
+      "lateral_bound": "LB"
+    },
+    {
+      "id": "f110-2007-t4-1-global-buckling-abe-lbe",
+      "status": "cited",
+      "citation_id": "dnv-rp-f110-2007-table-4-1",
+      "design_scenario": "global_buckling",
+      "axial_bound": "BE",
+      "lateral_bound": "BE"
+    },
+    {
+      "id": "f110-2007-t4-1-global-buckling-aub-lub",
+      "status": "cited",
+      "citation_id": "dnv-rp-f110-2007-table-4-1",
+      "design_scenario": "global_buckling",
+      "axial_bound": "UB",
+      "lateral_bound": "UB"
+    }
+  ]
+}

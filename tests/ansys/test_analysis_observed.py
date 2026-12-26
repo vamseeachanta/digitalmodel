@@ -207,6 +207,25 @@ def test_publish_refuses_second_transition_even_with_rebound_package_hash(transi
         publish_matrix(second, first, canonical, owner, transition['resolver'])
 
 
+def test_later_change_to_other_case_is_not_routed_to_observed_check(transition, monkeypatch):
+    """Case 8 stays an observation; only case 3 changes, so no transition owns it (#2125)."""
+    import digitalmodel.ansys.analysis_observed as observed
+    first = build(transition)
+    owner, canonical = publication_setup(transition)
+    publish_matrix(first, transition['baseline'], canonical, owner, transition['resolver'])
+    second = copy.deepcopy(first)
+    second.update(revision='r4', previous_package_hash=first['package_hash'])
+    second['cases'][3]['author'] = 'changed'
+    for case in second['cases']:
+        case.pop('row_hash')
+    second.pop('package_hash')
+    second = build_package(second, transition['resolver'])
+    monkeypatch.setattr(observed, 'validate_observed_transition', lambda *a, **k: None)
+    with pytest.raises(ValueError, match='historical case payload changed'):
+        publish_matrix(second, first, canonical, owner, transition['resolver'])
+    assert canonical.read_bytes() == canonical_bytes(first)
+
+
 def test_rehashed_claim_with_unrelated_approval_refuses(transition):
     transition['receipt']['sources']['claim'] = reference(transition['tmp_path'],
         transition['resolver'], 'claim-other', dict(approval_id='fixture', approval_sha256='0'*64))

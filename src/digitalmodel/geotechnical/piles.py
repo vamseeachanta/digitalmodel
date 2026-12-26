@@ -16,6 +16,7 @@ Implements:
 - end_bearing_sand: Nq sigma_v', limited (Sec. 8.1.4, Eq. 22)
 - axial_capacity: total compressive capacity (Sec. 8.1.2, Eq. 16)
 """
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 import math
 import numbers
@@ -342,6 +343,11 @@ def tip_resistance(
             f"{TIP_CONDITIONS}. An open-ended pile is not taken as plugged by default "
             "(API RP 2GEO Sec. 8.1.2)"
         )
+    # #7103: D = -1 m gave a positive tip (the square hides the sign); a NaN shaft
+    # made the unplugged comparison false and silently returned the plugged value.
+    unit_bearing_kpa = _finite("unit_bearing_kpa", unit_bearing_kpa, positive=False)
+    pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
+    shaft_friction_kn = _finite("shaft_friction_kn", shaft_friction_kn, positive=False)
     plugged = unit_bearing_kpa * math.pi * (pile_diameter_m / 2.0) ** 2
     if tip_condition is not None:
         if tip_condition not in TIP_CONDITIONS:
@@ -374,6 +380,24 @@ def _layer_sand_parameters(layer: dict[str, Any]) -> SandDesignParameters:
     if isinstance(supplied, SandDesignParameters):
         return supplied
     return SandDesignParameters(**supplied)
+
+
+def _check_layer_keys(layers: list[dict[str, Any]]) -> None:
+    """Refuse a layer that is not a mapping or lacks a key, naming the layer (#7103 F8).
+
+    Every layer needs type, thickness_m and sigma_v_kpa; a clay layer also
+    needs su_kpa. The sand parameters are checked by ``_layer_sand_parameters``.
+    """
+    for index, layer in enumerate(layers, start=1):
+        if not isinstance(layer, Mapping):
+            raise ValueError(f"layer {index} must be a mapping, got {type(layer).__name__}")
+        for key in ("type", "thickness_m"):
+            if key not in layer:
+                raise ValueError(f"layer {index} has no {key}")
+        needed = ("sigma_v_kpa", "su_kpa") if layer["type"] == "clay" else ("sigma_v_kpa",)
+        for key in needed:
+            if key not in layer:
+                raise ValueError(f"layer {index} ({layer['type']}) has no {key}")
 
 
 def axial_capacity(
@@ -415,12 +439,15 @@ def axial_capacity(
 
     Raises:
         ValueError: If neither wall_thickness_m nor tip_condition is given, or both;
-                    if layers is empty or does not add up to the pile length, if a sand
+                    if layers is empty or does not add up to the pile length, if a layer
+                    is not a mapping or lacks a key it needs (the message names the
+                    1-based layer), if a sand
                     layer has no usable parameters, if pile dimensions are invalid, or validate=True and
                     inputs are outside the typical ranges.
     """
     if not layers:
         raise ValueError("layers must not be empty")
+    _check_layer_keys(layers)
     _finite("pile_diameter_m", pile_diameter_m)
     _finite("pile_length_m", pile_length_m)
     total_thickness = math.fsum(_finite("thickness_m", layer["thickness_m"]) for layer in layers)

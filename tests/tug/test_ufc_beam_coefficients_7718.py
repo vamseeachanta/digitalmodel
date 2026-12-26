@@ -1,0 +1,121 @@
+"""Published beam wind and current coefficients for the alongside screen (issue 7718).
+
+Source: UFC 4-159-03 *Design: Moorings* (12 March 2020, superseded edition,
+free from the Whole Building Design Guide). Comparators are the document's own
+worked examples, values only:
+
+- Eq. 4-2 destroyer example (Figure 4-5): Cyw = 0.940 C, and 0.958 with C = 1.02;
+- Figure 4-4 tabulated shape function fyw(theta_w);
+- Figure 4-11 FFG-7: chi = 14.89, C0 = 0.8489;
+- Table 4-6 FFG-7 transverse current forces at 1.5 m/s.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.tug import push_alongside as pa
+from digitalmodel.tug import ufc_beam_coefficients as ufc
+
+# Figure 4-5 destroyer: hs = 23.9 m, hh = 6.43 m, As = 1203 m2, AH = 1036.1 m2,
+# Ay = 2239 m2.
+DDG = dict(superstructure_height_m=23.9, hull_height_m=6.43,
+           superstructure_area_m2=1203.0, hull_area_m2=1036.1,
+           longitudinal_area_m2=2239.0)
+
+# Figure 4-11 FFG-7.
+FFG7 = dict(waterline_length_m=124.36, beam_m=11.58, draft_m=4.389,
+            midship_coefficient=0.78, displaced_volume_m3=3555.7)
+
+
+def test_destroyer_wind_coefficient_eq_4_2():
+    assert ufc.transverse_wind_coefficient(empirical_c=1.0, **DDG) == pytest.approx(0.940, abs=5e-4)
+    # The document multiplies the rounded 0.940 by 1.02 and prints 0.958; the
+    # unrounded value is 0.9586.
+    assert ufc.transverse_wind_coefficient(empirical_c=1.02, **DDG) == pytest.approx(0.958, abs=1e-3)
+
+
+def test_table_4_2_empirical_c_by_ship_type():
+    assert ufc.EMPIRICAL_C == {"hull_dominated": 0.82, "typical": 0.92, "extensive_superstructure": 1.02}
+
+
+@pytest.mark.parametrize("theta,expected", [
+    (0, 0.000), (5, 0.069), (10, 0.142), (30, 0.500), (50, 0.856),
+    (70, 0.998), (75, 1.003), (85, 1.001), (90, 1.000),
+])
+def test_shape_function_figure_4_4(theta, expected):
+    assert ufc.transverse_wind_shape(theta) == pytest.approx(expected, abs=5e-4)
+
+
+def test_wind_yaw_coefficient_eq_4_8_zero_and_peaks():
+    # Destroyer row of Table 4-5: theta_z = 68 deg, a1 = 0.02, a2 = 0.12.
+    row = ufc.WIND_YAW_TABLE_4_5["destroyer"]
+    assert row == {"zero_moment_angle_deg": 68.0, "a1": 0.02, "a2": 0.12}
+    assert ufc.wind_yaw_coefficient(68.0, **row) == pytest.approx(0.0, abs=1e-12)
+    assert ufc.wind_yaw_coefficient(34.0, **row) == pytest.approx(-0.02)
+    # Positive peak at theta_z + (180 - theta_z)/2 = 124 deg.
+    assert ufc.wind_yaw_coefficient(124.0, **row) == pytest.approx(0.12)
+    # Beam wind, hand value 0.12 sin(22 x 180/112 deg).
+    assert ufc.wind_yaw_coefficient(90.0, **row) == pytest.approx(
+        0.12 * math.sin(math.radians(22.0 * 180.0 / 112.0)))
+
+
+def test_ffg7_ship_parameter_and_deepwater_coefficient():
+    chi = ufc.ship_parameter_chi(**FFG7)
+    assert chi == pytest.approx(14.89, abs=5e-3)
+    assert ufc.transverse_current_coefficient(0.0, chi=chi) == pytest.approx(0.8489, abs=5e-4)
+    assert ufc.transverse_current_coefficient(1.0, chi=chi) == pytest.approx(3.2)
+
+
+@pytest.mark.parametrize("t_over_d,force_kn", [
+    (0.096, 547.0), (0.288, 658.0), (0.576, 1028.0), (0.72, 1303.0), (0.96, 1899.0),
+])
+def test_ffg7_table_4_6_current_forces(t_over_d, force_kn):
+    chi = ufc.ship_parameter_chi(**FFG7)
+    cyc = ufc.transverse_current_coefficient(t_over_d, chi=chi)
+    # Eq. 4-9: Fyc = 0.5 rho_w Vc^2 LwL T Cyc, rho_w = 1026 kg/m3 (Table 4-1).
+    f = 0.5 * ufc.SEAWATER_DENSITY_TABLE_4_1_KG_M3 * 1.5**2 * 124.36 * 4.389 * cyc
+    assert f / 1000.0 == pytest.approx(force_kn, rel=5e-3)
+
+
+def test_current_eccentricity_table_4_10():
+    assert ufc.current_eccentricity_ratio(90.0, hull="ffg") == pytest.approx(-0.201 + 0.00221 * 90)
+    assert ufc.current_eccentricity_ratio(270.0, hull="series_60") == pytest.approx(-0.291 + 0.00353 * 90)
+
+
+def test_beam_inputs_feed_tug_push_alongside_and_report_spread():
+    beam = ufc.beam_coefficients(
+        wind_ship_type="typical", wind_yaw_row="others_midships_superstructure",
+        current_hull="series_60", water_depth_m=15.0,
+        **DDG, **FFG7)
+    w, c = beam["wind"], beam["current"]
+    assert w["lateral_coefficient"] == pytest.approx(0.92 * 0.940, abs=5e-4)
+    assert w["spread"]["lateral_coefficient"] == pytest.approx(
+        [0.82 * w["lateral_coefficient"] / 0.92, 1.02 * w["lateral_coefficient"] / 0.92])
+    assert c["lateral_area_m2"] == pytest.approx(124.36 * 4.389)
+    cy = c["lateral_coefficient"]
+    assert c["yaw_moment_coefficient"] == pytest.approx(cy * (-0.291 + 0.00353 * 90))
+    lo, hi = c["spread"]["lateral_coefficient"]  # K = 5 and K = 2 at T/d < 1
+    assert lo < cy == pytest.approx(hi)
+    assert beam["references"][0].startswith("UFC 4-159-03 (12 March 2020)")
+    assert any("cg_forward_of_midships_m" in g for g in beam["gaps"])
+    # The same numbers run straight through the screen.
+    out = pa.tug_push_alongside(
+        ship_length_m=124.36, wind_speed_m_s=20.0,
+        wind_lateral_area_m2=w["lateral_area_m2"],
+        wind_lateral_coefficient=w["lateral_coefficient"],
+        wind_yaw_moment_coefficient=w["yaw_moment_coefficient"],
+        current_speed_m_s=0.5, current_lateral_area_m2=c["lateral_area_m2"],
+        current_lateral_coefficient=cy,
+        current_yaw_moment_coefficient=c["yaw_moment_coefficient"],
+        tug_forward_position_m=40.0, tug_aft_position_m=-40.0,
+        tug_bollard_pull_tf=50.0, push_fraction_of_bollard_pull=0.8)
+    assert out["wind_force_kn"] > 0 and out["current_force_kn"] > 0
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(t_over_d=1.2, chi=10.0), dict(t_over_d=-0.1, chi=10.0), dict(t_over_d=0.5, chi=0.0),
+])
+def test_current_coefficient_rejects_out_of_range(kwargs):
+    with pytest.raises(ValueError):
+        ufc.transverse_current_coefficient(kwargs["t_over_d"], chi=kwargs["chi"])
