@@ -5,6 +5,7 @@
 
 import tempfile
 
+import numpy as np
 import pytest
 import pandas as pd
 
@@ -20,6 +21,7 @@ from digitalmodel.structural.analysis.wall_thickness_parametric import (
     export_to_excel,
     generate_report,
     plot_governing_check,
+    plot_tension_moment_interaction,
     plot_utilisation_heatmap,
     plot_utilisation_vs_wall_thickness,
 )
@@ -289,3 +291,50 @@ class TestExcelExport:
 
         df_read = pd.read_excel(path, sheet_name="Multi-OD Sweep")
         assert len(df_read) == 12
+
+
+def test_sweep_unsigned_external_pressure():
+    config = SweepConfig([.020], outer_diameters=[.5],
+                         internal_pressures=[np.uint32(0)],
+                         external_pressures=[np.uint32(1_000_000)])
+    row = ParametricSweep(config).run().iloc[0]
+    # Hand check, existing F101 propagation model, X65 seamless, medium.
+    resistance = 35 * .96 * 448e6 * (.020 / .5)**2.5 / (1.15 * 1.14)
+    assert row.max_utilisation == pytest.approx(1e6 / resistance)
+    assert row.is_safe
+
+
+@pytest.mark.parametrize("name,value", [
+    ("grades", ["X65", "bad"]), ("internal_pressures", None),
+    ("outer_diameters", [True]), ("wall_thicknesses", [.02, None]),
+    ("external_pressures", [0, float("nan")]), ("internal_pressures", [0, -1]),
+    ("internal_pressures", []), ("effective_tensions", [None]),
+    ("corrosion_allowance", False), ("code", "bad"),
+    ("safety_class", "high"), ("fabrication_type", "uoe"),
+])
+def test_sweep_rejects_invalid_request(name, value):
+    with pytest.raises((ValueError, TypeError), match=name):
+        ParametricSweep(make_basic_sweep_config(**{name: value})).run()
+
+
+@pytest.mark.parametrize("name,value", [
+    ("outer_diameter", 0), ("wall_thickness", 0), ("wall_thickness", -.01),
+    ("wall_thickness", .5), ("smys", True), ("smys", 0), ("smts", None),
+    ("smts", 300e6), ("internal_pressure", -1e6), ("external_pressure", float("nan")),
+    ("design_factor", -1), ("design_factor", 0), ("design_factor", 2),
+    ("n_points", True), ("n_points", 0), ("n_points", 1),
+])
+def test_interaction_rejects_invalid_request(name, value):
+    args = dict(outer_diameter=.5, wall_thickness=.02, smys=400e6, smts=500e6,
+                n_points=3)
+    args[name] = value
+    with pytest.raises((ValueError, TypeError), match=name):
+        plot_tension_moment_interaction(**args)
+
+
+def test_wall_tension_grid_unsigned_external_pressure():
+    fig = plot_tension_moment_interaction(
+        .5, .02, 400e6, 500e6, np.uint32(0), np.uint32(1_000_000), n_points=3,
+    )
+    # Zero wall tension and moment, so von Mises reduces to |hoop|.
+    assert fig.data[0].z[1, 1] == pytest.approx(11.5 / 288)

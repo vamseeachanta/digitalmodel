@@ -553,3 +553,107 @@ class TestGeneratePhaseReport:
         html = generate_phase_report(comparison)
         # Plotly charts produce div elements
         assert "plotly" in html.lower()
+
+
+def test_report_keeps_high_safety_class(monkeypatch):
+    from digitalmodel.structural.analysis import wall_thickness_phases as phases
+
+    pipe = PipeDefinition(.5, .02, "steel", 400e6, 500e6)
+    # Cell [40, 65] of the report's 80 x 80 grid at zero pressure.
+    phase = PipelinePhase("Test", 0, 0, 26846.919831223622, 8956163.6844415)
+    comparison = PhaseAnalysisRunner(
+        pipe, [phase], [DesignCode.DNV_ST_F101], SafetyClass.HIGH,
+    ).run()
+    plotted = []
+
+    def capture(*args, **kwargs):
+        fig = plot_phase_tm_interaction(*args, **kwargs)
+        plotted.append(fig.data[0].z[40, 65])
+        return fig
+
+    monkeypatch.setattr(phases, "plot_phase_tm_interaction", capture)
+    generate_phase_report(comparison)
+    # Hand check of the high-class combined screen at the plotted loads.
+    mp = 400e6 * .48**2 * .02
+    sp = 400e6 * math.pi * .48 * .02
+    expected = 1.15 * 1.26 * math.hypot(phase.bending_moment / mp, phase.effective_tension / sp)
+    assert comparison.results[0].wt_result.max_utilisation == pytest.approx(expected)
+    assert plotted == pytest.approx([expected])
+
+
+def test_phase_api_grid_converts_effective_to_wall_tension():
+    pipe = PipeDefinition(.5, .02, "steel", 400e6, 500e6)
+    area = math.pi * .48 * .02
+    phase = PipelinePhase("Test", 10e6, 0, 0, 276e6 * area)
+    fig = plot_phase_tm_interaction(pipe, [phase], [DesignCode.API_RP_1111], n_points=11)
+    # Closed ends, MPa. At M=0 both fibres have the same stress.
+    axial = 276 + 10 * .46**2 / (.5**2 - .46**2)
+    hoop = 10 * .46 / .04
+    expected = math.sqrt(axial**2 - axial * hoop + hoop**2) / 288
+    assert fig.data[0].x[8] == pytest.approx(fig.data[2].x[0])
+    assert fig.data[0].z[5, 8] == pytest.approx(expected)
+
+
+def test_phase_unsigned_external_pressure():
+    pipe = PipeDefinition(.5, .02, "steel", 400e6, 500e6)
+    phase = PipelinePhase("Test", np.uint32(0), np.uint32(1_000_000), 0, 0)
+    result = PhaseAnalysisRunner(pipe, [phase], [DesignCode.DNV_ST_F101]).run()
+    resistance = 35 * .96 * 400e6 * (.02 / .5)**2.5 / (1.15 * 1.14)
+    assert result.results[0].wt_result.max_utilisation == pytest.approx(1e6 / resistance)
+
+
+def test_hydrostatic_pressure_promotes_integer_inputs():
+    assert compute_hydrostatic_pressure(np.int16(500), np.int16(1025), np.int16(10)) == 5_125_000
+
+
+@pytest.mark.parametrize("name,value", [
+    ("water_depth", True), ("water_depth", None), ("rho", True), ("rho", "1025"),
+    ("rho", None), ("g", True), ("g", []),
+])
+def test_hydrostatic_requires_real_scalars(name, value):
+    args = {"water_depth": 500, name: value}
+    with pytest.raises((ValueError, TypeError), match=name):
+        compute_hydrostatic_pressure(**args)
+
+
+@pytest.mark.parametrize("bad", [True, None, -1, float("nan")])
+def test_invalid_hydrotest_pressure(bad):
+    with pytest.raises((ValueError, TypeError), match="design_pressure"):
+        create_standard_phases(0, bad)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("outer_diameter", True), ("smys", -400e6), ("wall_thickness", np.nan),
+    ("corrosion_allowance", -1), ("fabrication_tolerance", True),
+    ("fabrication_type", "bad"),
+])
+def test_phase_section_rejects_invalid_input(name, value):
+    with pytest.raises((ValueError, TypeError), match=name):
+        PipeDefinition(**{**vars(make_pipe()), name: value})
+
+
+@pytest.mark.parametrize("name,value", [
+    ("internal_pressure", -1e6), ("external_pressure", None),
+    ("bending_moment", np.nan), ("effective_tension", True),
+])
+def test_phase_loads_checked_before_plotting(name, value):
+    with pytest.raises((ValueError, TypeError), match=name):
+        PipelinePhase(**{**vars(PipelinePhase("Test", 0, 0, 0, 0)), name: value})
+
+
+@pytest.mark.parametrize("name,value", [
+    ("phases", True), ("codes", True),
+    ("phases", []), ("codes", []), ("codes", ["bad"]), ("safety_class", "high"),
+])
+def test_phase_request_requires_valid_cases(name, value):
+    args = dict(pipe=make_pipe(), phases=[PipelinePhase("Test", 0, 0, 0, 0)],
+                codes=[DesignCode.DNV_ST_F101])
+    args[name] = value
+    with pytest.raises((ValueError, TypeError), match=name):
+        PhaseAnalysisRunner(**args).run()
+
+
+def test_phase_grid_needs_multiple_samples():
+    with pytest.raises(ValueError, match="n_points"):
+        plot_phase_tm_interaction(make_pipe(), [PipelinePhase("Test", 0, 0, 0, 0)],
+                                  [DesignCode.API_RP_1111], n_points=0)
