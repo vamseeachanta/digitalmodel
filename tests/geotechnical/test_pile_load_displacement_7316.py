@@ -8,8 +8,10 @@ Comparators:
   pile_axial_cases.evaluate_case (shaft plus tip), with no clay softening.
 - Equilibrium: head load = shaft friction mobilised + tip resistance.
 """
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.pile_axial_cases import evaluate_case, expand_cases
@@ -89,13 +91,15 @@ def test_head_displacement_at_a_working_load():
     answer = head_displacement_at_load(result, working)
     assert answer["status"] == "established"
     assert answer["head_load_kn"] == pytest.approx(working, rel=1e-9)
-    # Worked example (pinned): D 1.5 m, L 20 m, dense sand, EA 1.0e7 kN, load 9241.7 kN.
-    # Tip z = 0.00935 m = 0.00624 D gives Q/Qp = 0.25 + 0.25 * (0.00624 - 0.002) / 0.011
-    # = 0.346 of 14137 kN = 4895 kN; the shaft (4346 kN) is fully mobilised beyond 2.54 mm;
-    # elastic shortening adds 0.0156 m, so the head settles 0.0249 m.
-    assert answer["tip_kn"] == pytest.approx(4895.47, rel=1e-5)
+    # Worked example (pinned): D 1.5 m, L 20 m, dense sand, EA 1.0e7 kN, load 9236.3 kN.
+    # Shaft 0.46 x 10 x pi x 1.5 x 20^2 / 2 = 4335.4 kN (mid-depth slices, #7332 read),
+    # fully mobilised beyond 2.54 mm, so the tip takes 9236.3 - 4335.4 = 4900.9 kN
+    # = 0.3467 of 14137 kN: Q/Qp = 0.25 + 0.25 (z/D - 0.002) / 0.011 gives
+    # z = 0.006253 D = 0.00938 m. Shortening (184725.6 - pi 1.5 x 4.6 x 1335.0) / 1e7
+    # = 0.01558 m, so the head settles 0.02496 m.
+    assert answer["tip_kn"] == pytest.approx(4900.88, rel=1e-5)
     assert answer["shaft_kn"] == pytest.approx(static["skin_friction_kn"], rel=1e-9)
-    assert answer["head_displacement_m"] == pytest.approx(0.024944, rel=1e-4)
+    assert answer["head_displacement_m"] == pytest.approx(0.024959, rel=1e-4)
     over = head_displacement_at_load(result, 2.0 * static["total_capacity_kn"])
     assert over["status"] == "not established"
     assert over["head_displacement_m"] is None
@@ -156,3 +160,82 @@ def test_free_length_must_be_finite_and_not_negative(bad):
     with pytest.raises(ValueError, match="free_length_m"):
         load_displacement_curve(segments, tip, axial_stiffness_kn=2.0e7,
                                 tip_displacements_m=[0.001], free_length_m=bad)
+
+
+def _compressible_sand_pile(h):
+    # Issue #8158: sand, L 40 m, tmax 100 kPa, D 1 m, EA 1e5 kN, q 5000 kPa on pi/4 m^2.
+    # t-z slope k = 100 / 0.00254 = 39370 kPa/m, lam = sqrt(k pi D / EA) = 1.11 /m, lam L = 44.
+    from digitalmodel.geotechnical.pile_load_transfer import qz_curve, tz_curve
+    n = round(40.0 / h)
+    segments = [{"thickness_m": h, "perimeter_m": math.pi, "tz_kpa": tz_curve("sand", 1.0, 100.0)}
+                for _ in range(n)]
+    return load_displacement_curve(segments, qz_curve(1.0, 5000.0 * math.pi / 4.0), 1.0e5)
+
+
+def _closed_form_plastic_top_head_displacement(load_kn):
+    # Issue #8324 case: a plastic upper shaft (t = tmax) over an elastic lower shaft with the
+    # tip at rest. Elastic part: N_y = EA lam u_y with u_y = 0.00254 m (sand t-z peak); the
+    # plastic zone of length Lp carries tmax p Lp, so P = N_y + tmax p Lp and
+    # w = u_y + (N_y Lp + 1/2 tmax p Lp^2) / EA.
+    ea, tmax, p, u_y = 1.0e5, 100.0, math.pi, 0.00254
+    lam = math.sqrt(tmax / u_y * p / ea)
+    n_y = ea * lam * u_y
+    plastic = (load_kn - n_y) / (tmax * p)
+    return u_y + (n_y * plastic + 0.5 * tmax * p * plastic ** 2) / ea
+
+
+@pytest.mark.parametrize("h", [0.5, 0.1 / 1.11214, 0.02])
+def test_a_small_load_with_the_tip_almost_at_rest_is_established(h):
+    # At 3769.9 kN the tip moves about 1e-17 m. The bisection stop is relative only, so the
+    # tip displacement is resolved and the head load matches the target to 1e-9 (#8324).
+    result = _compressible_sand_pile(h)
+    answer = head_displacement_at_load(result, 3769.9)
+    assert answer["status"] == "established"
+    assert math.isclose(answer["head_load_kn"], 3769.9, rel_tol=1e-9)
+    assert answer["tip_displacement_m"] < 1e-15
+    expected = _closed_form_plastic_top_head_displacement(3769.9)
+    assert expected == pytest.approx(0.227463, abs=1e-6)
+    assert answer["head_displacement_m"] == pytest.approx(expected, rel=2e-4)
+
+
+def test_a_load_the_march_cannot_reach_is_not_established():
+    # lam = 2 /m over 150 m: the tip would need about 1e-125 m, beyond 200 halvings of the
+    # bracket, so the reached head load misses the target and the 1e-9 guard refuses it.
+    from digitalmodel.geotechnical.pile_load_transfer import qz_curve, tz_curve
+    ea = 100.0 / 0.00254 * math.pi / 4.0
+    segments = [{"thickness_m": 0.05, "perimeter_m": math.pi, "tz_kpa": tz_curve("sand", 1.0, 100.0)}
+                for _ in range(3000)]
+    result = load_displacement_curve(segments, qz_curve(1.0, 5000.0 * math.pi / 4.0), ea)
+    answer = head_displacement_at_load(result, 3000.0)
+    assert answer["status"] == "not established"
+    assert answer["head_displacement_m"] is None
+    assert answer["head_load_kn"] == 3000.0
+    assert not math.isclose(answer["reached_head_load_kn"], 3000.0, rel_tol=1e-9)
+    assert "element" in answer["reason"]
+
+
+def test_a_load_on_a_traced_point_or_the_peak_is_established():
+    result = _compressible_sand_pile(0.5)
+    for load in (result["points"][0]["head_load_kn"], result["points"][-1]["head_load_kn"],
+                 result["peak_head_load_kn"]):
+        answer = head_displacement_at_load(result, load)
+        assert answer["status"] == "established"
+        assert math.isclose(answer["head_load_kn"], load, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, "1000", 1 + 2j,
+                                 0.0, -1.0, float("inf"), datetime.timedelta(1),
+                                 datetime.datetime(2026, 1, 1)])
+def test_head_load_must_be_a_finite_positive_real(bad):
+    result = _compressible_sand_pile(0.5)
+    with pytest.raises((TypeError, ValueError)):
+        head_displacement_at_load(result, bad)
+
+
+def test_head_load_accepts_numpy_integers():
+    (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
+                           soil_profiles=[SAND], tip_condition="plugged")
+    result = case_load_displacement(case, axial_stiffness_kn=1.0e7)
+    answer = head_displacement_at_load(result, np.int32(9000))
+    assert answer["status"] == "established"
+    assert math.isclose(answer["head_load_kn"], 9000.0, rel_tol=1e-9)

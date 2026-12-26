@@ -20,6 +20,7 @@ MIT/NREL TLP, glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti:
   "repeat 270 180 90 0 270 180 90" (one tendon plus seven copies, eight).
 """
 
+import math
 from pathlib import Path
 
 import pytest
@@ -66,10 +67,20 @@ EXPECTED = {
             "unstretched_length_m": 151.73,
         },
         "diameter": 0.127,
-        # 1025 x 12,179.6 - 8,600,410 = 3,883,680 kg, carried by the tendons.
+        # Surplus over the platform mass alone (PtfmMass leaves out the tower
+        # and the rotor-nacelle): 1025 x 12,179.6 - 8,600,410 = 3,883,680 kg.
+        # This is not the tendon load; see TLP_TENDON_LOAD_KG.
         "surplus_kg": 3883680.0,
     },
 }
+
+
+# The tendons carry the buoyancy minus the whole floating system (platform,
+# tower and rotor-nacelle): 1025 x 12,179.6 - 9,297,476.72 = 3,186,613.28 kg.
+TLP_TENDON_LOAD_KG = 3186613.28
+
+# Gravity 9.80665 m/s^2: 5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti.fst line 31.
+GRAVITY = 9.80665
 
 
 @pytest.fixture(scope="module")
@@ -158,3 +169,37 @@ def test_full_matrix_counts_five_platforms(rows):
     cases = expand_cases(list(rows.values()), sea_states=DEFAULT_SEA_STATES,
                          headings_deg=[0.0, 30.0, 60.0])
     assert len({case["case_id"] for case in cases}) == 30
+
+
+def test_tlp_tendons_carry_buoyancy_minus_system_mass(rows):
+    row = rows["nrel5-mit-nrel-tlp"]
+    basis = yaml.safe_load((ROOT / row["basis_file"]).read_text(encoding="utf-8"))
+    rho = basis["environment"]["water_density"]["value"]
+    tendon_load = rho * row["displacement_m3"] - row["system_mass_kg"]
+    assert tendon_load == pytest.approx(TLP_TENDON_LOAD_KG, abs=0.01)
+    # The platform-only surplus overstates it by 697,066.72 kg (21.9 %).
+    overstatement = EXPECTED["nrel5-mit-nrel-tlp"]["surplus_kg"] - tendon_load
+    assert overstatement == pytest.approx(697066.72, abs=0.01)
+
+
+def test_tlp_tendon_load_agrees_with_tendon_stretch(rows):
+    # Independent check from the stretch of the eight tendons: strain
+    # (152.11 - 151.73) / 151.73 = 0.0025044, EA x strain = 3,756,673 N each,
+    # 8 x 3,756,673 / 9.80665 = 3,064,592 kg; plus half the wet weight at the
+    # fairlead, 8 x (116.027 - 1025 x pi/4 x 0.127^2) x 151.73 / 2 = 62,539 kg,
+    # gives 3,127,131 kg, 1.9 % below the mass balance. The platform-only
+    # surplus (3,883,680 kg) is 24 % above it.
+    row = rows["nrel5-mit-nrel-tlp"]
+    mooring = row["mooring"]
+    basis = yaml.safe_load((ROOT / row["basis_file"]).read_text(encoding="utf-8"))
+    rho = basis["environment"]["water_density"]["value"]
+    diameter = basis["mooring"]["volume_equivalent_diameter"]["value"]
+    fairlead = basis["mooring"]["fairlead"]["value"]
+    length = mooring["unstretched_length_m"]
+    span = row["water_depth_m"] + fairlead[2]
+    strain = (span - length) / length
+    wet_mass = mooring["mass_per_length_kg_m"] - rho * math.pi / 4.0 * diameter ** 2
+    fairlead_kg = mooring["line_count"] * (
+        mooring["axial_stiffness_n"] * strain / GRAVITY + wet_mass * length / 2.0)
+    assert fairlead_kg == pytest.approx(3127131.0, abs=1.0)
+    assert fairlead_kg == pytest.approx(TLP_TENDON_LOAD_KG, rel=0.025)

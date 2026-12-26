@@ -14,6 +14,15 @@ Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
 
+Drained shape factors (phi > 0), with B'/L' the effective plan ratio:
+    sc     = 1 + (B'/L') * Nq/Nc
+    sq     = 1 + (B'/L') * tan(phi)
+    sgamma = 1 - 0.4 * (B'/L')
+sq and sgamma are the De Beer (1970) factors as modified by Vesic (1973), not
+Brinch Hansen's own set: Brinch Hansen (1970) writes sq = 1 + (B'/L') * sin(phi)
+(Lyamin et al., Table 1; Qureshi et al. 2026, Eqs. 22 and 36; issue #8204).
+``_shape_factors`` states the source of each factor.
+
 Load-inclination factors, for a horizontal load H at base level:
     undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
                This is the multiplicative variant. Brinch Hansen (1970) writes
@@ -70,10 +79,19 @@ def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
     _validate_finite_inputs(phi_deg=phi_deg)
     if phi_deg < 0.0:
         raise ValueError("friction angle must be non-negative")
+    if phi_deg >= 90.0:
+        raise ValueError(f"friction angle must be below 90 deg, got {phi_deg!r}")
     phi = math.radians(phi_deg)
     if phi_deg == 0.0:
         return 2.0 + math.pi, 1.0, 0.0
-    nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    try:
+        # exp(pi tan(phi)) exceeds the float range above about 89.75 deg (#5990).
+        nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    except OverflowError as error:
+        raise ValueError(
+            f"friction angle {phi_deg!r} deg gives a bearing factor Nq beyond the "
+            "float range"
+        ) from error
     nc = (nq - 1.0) / math.tan(phi)
     ngamma = 1.5 * (nq - 1.0) * math.tan(phi)
     return nc, nq, ngamma
@@ -82,6 +100,23 @@ def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
 def _shape_factors(
     phi_deg: float, b_eff: float, l_eff: float, nc: float, nq: float
 ) -> dict[str, float]:
+    """Shape factors sc, sq and sgamma for the effective plan ratio B'/L'.
+
+    Drained, phi > 0 (issue #8204):
+
+    - sc = 1 + (B'/L') Nq/Nc: source assumed (one secondary source, Qureshi
+      et al. 2026, Eqs. 19 and 37).
+    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form, De Beer (1970) as
+      modified by Vesic (1973). Brinch Hansen (1970) gives
+      sq = 1 + (B'/L') sin(phi) (Lyamin et al., Table 1; Qureshi et al.
+      2026, Eq. 36); this module does not use that form.
+    - sgamma = 1 - 0.4 B'/L': De Beer (1970) as modified by Vesic (1973)
+      (Lyamin et al., Table 1; Qureshi et al. 2026, Eq. 38).
+
+    phi = 0 (undrained, or drained with phi' = 0): sc = 1 + 0.2 B'/L', the
+    additive s'c of Brinch Hansen (1970) used as a product (source assumed,
+    #5989), and sq = sgamma = 1.
+    """
     ratio = b_eff / l_eff
     if phi_deg == 0.0:
         return {"sc": 1.0 + 0.2 * ratio, "sq": 1.0, "sgamma": 1.0}
@@ -204,6 +239,15 @@ def mudmat_bearing_capacity(
         raise ValueError("horizontal_load_kn must be nonnegative")
     if eccentricity_axis not in ("B", "L"):
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
+    # #5990: a negative strength or interface angle gives a negative capacity.
+    if undrained_shear_strength_kpa is not None and undrained_shear_strength_kpa < 0.0:
+        raise ValueError("undrained_shear_strength_kpa must be non-negative")
+    if effective_cohesion_kpa < 0.0:
+        raise ValueError("effective_cohesion_kpa must be non-negative")
+    if interface_friction_angle_deg is not None and not (
+        0.0 <= interface_friction_angle_deg < 90.0
+    ):
+        raise ValueError("interface_friction_angle_deg must be in [0, 90) deg")
 
     notes: list[str] = []
     condition = condition.strip().lower()

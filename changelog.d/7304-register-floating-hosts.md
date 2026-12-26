@@ -1,0 +1,1 @@
+- Input-database register: count the floating host catalogue under Vessels and resolve each `citation_ids` entry in its sources (part of #7304).

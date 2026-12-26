@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="616f15e74cd93d64a5ea4675c535298d84a0cb55",
+    reviewed_revision="d967a4c5da20a163a94898486d9d4d32fed41d19",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -41,7 +41,12 @@ SPEC = kit.ReportSpec(
               "equivalent range clamps a life rounded one ulp past the cap also when "
               "the curve has a fatigue limit. Section 8 no longer says a fatigue "
               "limit removes the cap. Reviewed source revision moved to the fix "
-              "commit 616f15e. No other result changed."}],
+              "commit 616f15e. No other result changed."},
+             {"revision": "D", "date": "2026-12-25", "change":
+              "Reviewed source revision moved to d967a4c (#6855), the merge commit on "
+              "main; revision C named 616f15e, a branch commit the squash merge left "
+              "out of main (#7529). Both commits hold the same bound source bytes. "
+              "No result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

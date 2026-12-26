@@ -19,7 +19,7 @@ def test_pynite_agrees_with_recorded_calculix():
     pytest.importorskip("Pynite")
     gaps = pb.relative_gaps(pb.solve_pynite(), pb.CALCULIX_2_21)
     assert len(gaps) == 6
-    assert max(abs(g) for g in gaps.values()) <= pb.TOLERANCE, gaps
+    assert all(abs(g) <= pb.TOLERANCE for g in gaps.values()), gaps  # NaN fails
     # Recorded measured gaps (PyNite - CalculiX) / |CalculiX|.
     assert gaps[("K1", "DX")] == pytest.approx(1.2992e-3, rel=1e-3)
     assert gaps[("M", "DY")] == pytest.approx(4.0393e-3, rel=1e-3)
@@ -79,10 +79,30 @@ def test_read_calculix_round_trip():
     _dat({"K1": (1.0, 2.0), "M": (1.0, 2.0), "K2": (1.0, 2.0)}) * 2,  # duplicated
     _dat({"K1": (1.0, "nan"), "M": (1.0, 2.0), "K2": (1.0, 2.0)}),
     _dat({"K1": (1.0, 2.0), "M": (1.0, 2.0), "K2": (1.0, 2.0)}).replace(" 0.0\n", "\n"),
+    # vz is checked too: CalculiX writes NaN when a solve breaks down (#7441 read).
+    _dat({"K1": (1.0, 2.0), "M": (1.0, 2.0), "K2": (1.0, 2.0)}).replace(" 0.0\n", " NaN\n", 1),
+    _dat({"K1": (1.0, 2.0), "M": (1.0, 2.0), "K2": (1.0, 2.0)}).replace(" 0.0\n", " -Infinity\n"),
+    _dat({"K1": (1.0, 2.0), "M": (1.0, 2.0), "K2": (1.0, 2.0)}).replace(" 0.0\n", " x\n", 1),
+    # Python float() reads these, a Fortran E or D field never holds them.
+    _dat({"K1": (1.0, "1.0E+999"), "M": (1.0, 2.0), "K2": (1.0, 2.0)}),  # overflows to inf
+    _dat({"K1": (1.0, "1_0"), "M": (1.0, 2.0), "K2": (1.0, 2.0)}),
+    _dat({"K1": (1.0, "\u0661.0"), "M": (1.0, 2.0), "K2": (1.0, 2.0)}),
+    _dat({"K1": (1.0, "0x1p-3"), "M": (1.0, 2.0), "K2": (1.0, 2.0)}),
+    _dat({"K1": (1.0, 2.0), "M": (1.0, 2.0), "K2": (1.0, 2.0)}).replace("  0 ", "  K1 "),
+    "", None, b"", 1.0,
 ])
 def test_read_calculix_refuses_malformed(text):
     with pytest.raises(ValueError):
         pb.read_calculix(text)
+
+
+def test_read_calculix_reads_fortran_layout():
+    """ccx 2.21 printout.f format 100 rows, (i10,1p,3(1x,e13.6)), D exponents and CRLF."""
+    rows = "".join(f"\r\n displacements (vx,vy,vz) for set {k} and time  0.1000000E+01\r\n \r\n"
+                   f"{n:10d} {dx: 13.6E} {dy: 13.6E} {0.0: 13.6E}\r\n"
+                   for n, (k, (dx, dy)) in zip((129, 257, 385), pb.CALCULIX_2_21.items()))
+    assert pb.read_calculix(rows) == pb.CALCULIX_2_21
+    assert pb.read_calculix(rows.replace("E-", "D-")) == pb.CALCULIX_2_21
 
 
 @pytest.mark.skipif(shutil.which("ccx") is None, reason="CalculiX ccx not on PATH")
@@ -116,7 +136,7 @@ def test_pynite_matches_recorded_frame3dd_bending():
 def test_frame3dd_shear_agrees_with_calculix():
     """With shear deformation Frame3DD sits within TOLERANCE of CalculiX B32R."""
     gaps = pb.relative_gaps(pb.FRAME3DD_20140514["shear"], pb.CALCULIX_2_21)
-    assert max(abs(g) for g in gaps.values()) <= pb.TOLERANCE, gaps
+    assert all(abs(g) <= pb.TOLERANCE for g in gaps.values()), gaps  # NaN fails
     assert gaps[("M", "DY")] == pytest.approx(SHEAR_GAP_M_DY, rel=1e-2)
 
 
@@ -169,6 +189,12 @@ def test_read_frame3dd_round_trip():
     _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("-0.000411", ""),
     _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("1.000000", "x", 1),
     _out([(2, (1.0, float("inf"))), (3, (1.0, 2.0)), (4, (1.0, 2.0))]),
+    # The four unread fields (Z-dsp and the rotations) are checked too (#7441 read).
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("-0.000411", "nan", 1),
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("0.0 ", "inf ", 1),
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("-0.000411", "-0.00_0411"),
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("1.000000", "1_000", 1),
+    _out([(2, (1.0, 2.0)), (3, (1.0, 2.0)), (4, (1.0, 2.0))]).replace("-0.000411", "1e999", 1),
     "", None, b"", 1.0,
 ])
 def test_read_frame3dd_refuses_malformed(text):

@@ -3,11 +3,13 @@
 """Free-span screening case generator, DNV-RP-F105 (February 2006).
 
 ``factors_from_catalogue`` reads the cited screening and safety factors of
-``data/free_span`` (Table 2-1 and Table 2-2). ``expand_cases`` turns pipe
+``data/free_span`` (Table 2-1 and Table 2-2); ``fatigue_criteria_from_catalogue``
+reads the fatigue criteria eta (Table 2-2) and gamma_f by free-span type
+(Table 2-3). ``expand_cases`` turns pipe
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.8) and the allowable span by
+:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -22,8 +24,11 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
-region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k.
+region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
+classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
+for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
+the screening factors; eta and gamma_f are read on request and not yet applied
+to a fatigue damage sum here.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -33,8 +38,10 @@ Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
 thickness, density, from the steel outwards) enter the submerged weight,
 the effective mass (their mass) and, through the outer coated diameter, the
 added mass, the gap ratio e/D and the onset reduced velocities. Bending
-stiffness is the steel pipe's: concrete stiffening (F105 Sec. 6.2) is not
-established in this slice and is named in every evaluated coated case.
+stiffness is the steel pipe's unless the case carries the opt-in key
+``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
+:func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
+F105 Sec. 6.7.2 does. A coated case without the key names the stiffening gap.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -55,9 +62,11 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
+from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
@@ -78,6 +87,8 @@ WAVE_METHOD = (
     "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+# DNV-RP-F105 (2006) Table 2-3 rows, the free-span types of its guidance note.
+SPAN_TYPES = ("very_well_defined", "well_defined", "not_well_defined")
 _SOIL_GAP = (
     f"{NOT_ESTABLISHED}: F105 dynamic soil stiffness at the span shoulders was not "
     "read from the standard in this slice; the boundary condition is a caller choice"
@@ -95,35 +106,76 @@ def factors_from_catalogue(
     rows = load_free_span(directory)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
-        if row["safety_class"] not in ("all", safety_class):
+        if row["factor"] not in FACTORS or row["safety_class"] not in ("all", safety_class):
             continue
-        citation = row["citation"]
-        source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
-        if row["safety_class"] != "all":
-            source += f", safety class {row['safety_class']}"
-        result[row["factor"]] = {"value": row["value"], "source": source}
+        result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
     missing = [name for name in FACTORS if name not in result]
     if missing:
         raise ValueError(
             f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
-            "in data/free_span (the catalogue holds safety class normal only)"
+            "in data/free_span (the catalogue holds safety classes low, normal and high)"
+        )
+    return result
+
+
+def _row_source(row: dict[str, Any]) -> str:
+    citation = row["citation"]
+    source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
+    if row["safety_class"] != "all":
+        source += f", safety class {row['safety_class']}"
+    if "span_type" in row:
+        source += f", span type {row['span_type']}"
+    return source
+
+
+def fatigue_criteria_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, dict[str, Any]]:
+    """Return eta and gamma_f, each with its value and source, for one span.
+
+    eta is the allowable fatigue damage of DNV-RP-F105 (2006) Table 2-2 for the
+    safety class; gamma_f is the Table 2-3 safety factor on the natural
+    frequency (fn / gamma_f) for the class and free-span type, one of
+    ``SPAN_TYPES``. Raises ValueError naming the gap when the catalogue holds
+    no value for the class or span type.
+    """
+    rows = load_free_span(directory)
+    result: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if row["safety_class"] != safety_class:
+            continue
+        if row["factor"] == "eta" or (
+            row["factor"] == "gamma_f" and row.get("span_type") == span_type
+        ):
+            result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
+    missing = [name for name in ("eta", "gamma_f") if name not in result]
+    if missing:
+        raise ValueError(
+            f"{', '.join(missing)} for safety class {safety_class!r} and span type "
+            f"{span_type!r}: {NOT_ESTABLISHED} in data/free_span (the catalogue holds "
+            f"safety classes low, normal and high and span types {', '.join(SPAN_TYPES)})"
         )
     return result
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
+    """Return a non-empty 1-D sequence of finite reals as floats.
+
+    Accepted domain: Python or NumPy real numbers (NumPy integer and float
+    types included), each greater than zero when ``positive`` and at least
+    zero otherwise. ``digitalmodel.common.validate`` refuses booleans,
+    masked entries, NaN, infinities, None, time values, complex values and
+    text; a scalar where a sequence is due, and an empty sequence, are
+    refused here.
+    """
+    numbers = validate.non_negative_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    if numbers.size == 0:
         raise ValueError(f"{name} must not be empty")
-    out = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (positive and value == 0):
-            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
-        out.append(float(value))
-    return out
+    if positive:
+        return [validate.positive(name, value) for value in numbers]
+    return [validate.non_negative(name, value) for value in numbers]
 
 
 _COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
@@ -197,13 +249,14 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    _numbers("densities", [steel_density_kgm3, content_density_kgm3, water_density_kgm3],
-             positive=True)
+    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # is a valid case, as in the engine; steel and water must be positive.
+    steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
+    content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
+    water_density_kgm3 = validate.positive("water_density_kgm3", water_density_kgm3)
     if water_depth_m is not None:
-        _numbers("water_depth_m", [water_depth_m], positive=True)
-    if isinstance(effective_axial_force_n, bool) or not isinstance(
-            effective_axial_force_n, (int, float)) or not math.isfinite(effective_axial_force_n):
-        raise ValueError("effective_axial_force_n must be a finite number")
+        water_depth_m = validate.positive("water_depth_m", water_depth_m)
+    effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
     factors = factors_from_catalogue(safety_class, catalogue)
     states = _sea_states(sea_states, water_depth_m)
@@ -243,7 +296,8 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in FACTORS}},
-            "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
+            "method": f"{STANDARD} Sec. 2.3 screening, "
+                      "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
     return cases
 
@@ -280,10 +334,11 @@ def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "probability" in state:
         value = state["probability"]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
-            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
-        out["probability"] = float(value)
+        try:
+            out["probability"] = validate.in_range(
+                f"sea_states[{index}] probability", value, 0.0, 1.0)
+        except TypeError as exc:
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]") from exc
     if "hours" in state:
         value = state["hours"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -377,8 +432,23 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
         coating_mass_kgm=coating_mass_kg_per_m(case),
         hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
+        concrete_stiffness_factor=case_concrete_stiffness_factor(case),
         **crit,
     )
+
+
+def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
+    """The case's opt-in ``geometry.concrete_stiffness_factor`` (CSF), 0 when absent.
+
+    A caller input, for example the ``csf`` of :func:`concrete_stiffness_for_case`;
+    it must be a finite number of at least 0 (F105 Sec. 6.2.5 gives CSF >= 0).
+    """
+    value = case["geometry"].get("concrete_stiffness_factor", 0.0)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0):
+        raise ValueError(f"case {case['case_id']!r}: geometry.concrete_stiffness_factor "
+                         f"must be a finite number >= 0, got {value!r}")
+    return float(value)
 
 
 def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
@@ -408,10 +478,49 @@ def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
     return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
 
 
+def concrete_stiffness_for_case(
+    case: dict[str, Any],
+    *,
+    layer: str,
+    concrete_strength_pa: float,
+    corrosion_coating: str,
+    pipe_joint_length_m: float | None = None,
+    field_joint_length_m: float | None = None,
+) -> dict[str, Any]:
+    """CSF of the case's coating layer named ``layer`` (F105 Sec. 6.2.5 and 6.2.7).
+
+    The concrete sits on the diameter below it (steel OD plus inner layers).
+    Reported only: :func:`evaluate_case` keeps the steel bending stiffness, as
+    F105 Sec. 6.2.3 normally disregards the coating's stiffening, unless the
+    caller sets ``case["geometry"]["concrete_stiffness_factor"]`` to its ``csf``.
+    """
+    g, m = case["geometry"], case["material"]
+    diameter = g["od_m"]
+    for coating in g.get("coatings", []):
+        if coating["name"] == layer:
+            return concrete_stiffness_factor(
+                steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],
+                steel_e_modulus_pa=m["e_modulus_pa"],
+                concrete_inner_diameter_m=diameter,
+                concrete_thickness_m=coating["thickness_m"],
+                concrete_strength_pa=concrete_strength_pa,
+                corrosion_coating=corrosion_coating,
+                pipe_joint_length_m=pipe_joint_length_m,
+                field_joint_length_m=field_joint_length_m,
+            )
+        diameter += 2 * coating["thickness_m"]
+    raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
+
+
 _COATING_GAP = (
     f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
     "diameter enter the effective mass, added mass and onset screens"
+)
+_CSF_GAP = (
+    f"{NOT_ESTABLISHED}: field-joint bending stress check that {STANDARD} Sec. 6.2.5 "
+    "requires when the concrete stiffness factor (CSF, applied here as in Sec. 6.7.2) "
+    "is used"
 )
 
 
@@ -423,6 +532,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -433,12 +543,14 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "fn_CF_hz": freq.fn_CF_hz,
         "submerged_weight_n_per_m": weight,
         "wave_velocity_ms": case["environment"]["wave_velocity_ms"],
+        "concrete_stiffness_factor": inp.concrete_stiffness_factor,
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
         "gaps": [case["soil"]["dynamic_stiffness"],
                  f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([_COATING_GAP] if case["geometry"].get("coatings") else []),
+        + ([csf_gap] if case["geometry"].get("coatings")
+           or inp.concrete_stiffness_factor > 0 else []),
         "method": case["method"],
     }
 
@@ -452,9 +564,10 @@ BRIDGE_KEYS = ("torsional_stiffness_kn_m2", "poisson_ratio", "drag_coefficient",
 MODULAR_BRIDGE_GAPS = (
     "static equilibrium is not run (no OrcaFlex licence); the unstretched length sets "
     "the axial-strain force EA strain = S, before sag under self-weight adds tension",
-    f"{NOT_ESTABLISHED}: the solver's effective tension adds the external-pressure and "
-    "Poisson terms on the outer coated area (Te = Tw + Po Ao with no bore), which the "
-    "length does not offset; the model's effective axial force differs from S by them",
+    "the solver's effective tension adds the external-pressure and Poisson term "
+    "(1 - 2 nu) po ao on the outer coated area (no bore), which the length does not "
+    "offset; the model's effective axial force differs from S by it (predicted_statics "
+    "reports the term)",
     f"{NOT_ESTABLISHED}: shoulder soil stiffness; the span ends are pinned anchors "
     "(pinned-pinned only) and the shoulders are not modelled",
     "contents are folded into the line mass (no bore, no internal pressure); the "
@@ -592,8 +705,11 @@ STATICS_GAPS = (
     "small-slope extensible beam-column: the axial strain force is uniform along the span "
     "and the stretch is half the integral of the squared slope; geometric stiffening "
     "beyond that is not included",
-    f"{NOT_ESTABLISHED}: the external-pressure and Poisson terms of the solver's effective "
-    "tension; the force here is the axial-strain force EA strain",
+    "the effective tension is the axial-strain force plus the pressure and Poisson term "
+    "(1 - 2 nu) po ao (no bore), "
+    "after the OrcaFlex line theory; po is the gauge hydrostatic pressure at the "
+    "centreline, uniform over the span, and ao is the line type outer diameter's area "
+    "(stress diameters are not written, so the solver's defaults are assumed to be these)",
     "drag is 0.5 rho Cd D U^2 on the outer coated diameter with the full cross-flow "
     "current, uniform over the span; the drag reduction of the sagged line's slope is "
     "not included",
@@ -615,9 +731,14 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     ``b_n = 4 q / (n pi) / (EI a^4 + T a^2)``, ``a = n pi / L``, the solution
     of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial force ``T`` solves
     ``T = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
-    ``s = 1/2 int v'^2 dx``. See ``STATICS_GAPS``.
+    ``s = 1/2 int v'^2 dx``. ``T`` in the beam-column is the effective tension
+    ``Te = EA eps + (1 - 2 nu) po ao``: Orcina, OrcaFlex help, "Line theory:
+    Calculation stage 1 tension forces", ``Te = Tw + (po ao - pi ai)`` and
+    ``Tw = EA eps - 2 nu (po ao - pi ai)`` (torque and damping terms are zero in
+    these statics), with no bore (``pi ai = 0``). See ``STATICS_GAPS``.
 
-    Returns the loads (N/m), axial force (N), midspan sag (m, resultant,
+    Returns the loads (N/m), axial-strain force ``EA eps`` (``axial_force_n``, N),
+    the pressure and Poisson term and the effective tension (N), midspan sag (m, resultant,
     vertical downward and lateral), midspan moment (N.m), seabed clearance
     (m, gap less the vertical sag) and the ``touches_seabed`` flag.
     """
@@ -636,6 +757,9 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     drag = 0.5 * rho_w * lt["drag_coefficient"] * d_out * u**2
     load = math.hypot(weight, drag)
     gap = pos_a[2] - d_out / 2
+    depth = spec["environment"]["water"]["depth"]
+    p_o = rho_w * GRAVITY_M_S2 * (depth - pos_a[2])
+    term = (1.0 - 2.0 * lt["poisson_ratio"]) * p_o * math.pi / 4 * d_out**2
 
     n = np.arange(1, 2 * _SERIES_TERMS, 2, dtype=float)
     a = n * math.pi / span
@@ -650,13 +774,13 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     def residual(force: float) -> float:
         b = coefficients(force)
         stretch = 0.25 * span * float(np.sum(b**2 * a**2))
-        return force - base - ea * stretch / length
+        return force - term - base - ea * stretch / length
 
     if load == 0.0:
-        force = base
+        force = base + term
     else:
         lower = -euler * (1.0 - 1e-12)
-        upper = max(base, 0.0) + max(euler, 1.0)
+        upper = max(base + term, 0.0) + max(euler, 1.0)
         while residual(upper) <= 0.0:
             upper *= 2.0
         force = brentq(residual, lower, upper, xtol=1e-12, rtol=1e-14, maxiter=500)
@@ -669,7 +793,9 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
         "span_length_m": span,
         "weight_n_per_m": weight,
         "drag_n_per_m": drag,
-        "axial_force_n": float(force),
+        "axial_force_n": float(force) - term,
+        "pressure_poisson_term_n": term,
+        "effective_tension_n": float(force),
         "euler_load_n": euler,
         "midspan_sag_m": sag,
         "sag_vertical_m": vertical,

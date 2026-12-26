@@ -83,8 +83,10 @@ def test_combined_stress_is_axial_plus_bending_magnitude():
     r = screen_ttr_tapered_stress_joint(**CASE, **PRESS)
     combined = r.joint_axial_stress_pa + np.abs(r.joint_bending_stress_pa)
     np.testing.assert_allclose(r.joint_combined_axial_stress_pa, combined, rtol=1e-12)
-    k = int(np.argmax(combined))
-    assert r.peak_joint_combined_axial_stress_pa == pytest.approx(combined[k])
+    # the peak is the largest magnitude over both fibres (#7619 follow-up)
+    both = np.maximum(np.abs(combined), np.abs(r.joint_axial_stress_pa - np.abs(r.joint_bending_stress_pa)))
+    k = int(np.argmax(both))
+    assert r.peak_joint_combined_axial_stress_pa == pytest.approx(both[k])
     assert r.peak_joint_combined_axial_stress_location_m == pytest.approx(r.joint_z_m[k])
     assert not any("axial stress from true wall tension" in s for s in r.not_established)
 
@@ -101,7 +103,7 @@ def test_without_pressures_axial_stress_stays_not_established():
     dict(top_internal_pressure_pa=True),
 ])
 def test_bad_pressure_inputs_are_refused(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises((TypeError, ValueError), match="top_internal_pressure_pa"):
         screen_ttr_tapered_stress_joint(**CASE, **bad)
 
 

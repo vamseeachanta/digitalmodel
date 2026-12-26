@@ -20,10 +20,21 @@ from abc import ABC, abstractmethod
 import warnings
 from datetime import datetime, timedelta
 
+from digitalmodel.common.validate import positive, real
+
 from ..arps import arps_cumulative, arps_rate
 from .properties import ReservoirProperties, RockProperties, FluidProperties, PVTProperties
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+# Relative perturbation of each input below which p* - pwf is not resolved:
+# 1e-9 of 4000 psi is 4e-6 psi, far below gauge resolution and about 4.5e6
+# times double-precision rounding. It is applied to pwf and, through the
+# sensitivity of the fitted intercept to each fitted pressure and Horner
+# coordinate, to p*. A well-spaced fit keeps the bound near 1e-9 of the
+# pressures; closely spaced shut-in times make p* ill-conditioned and widen
+# the bound with it.
+_DRAWDOWN_RTOL = 1e-9
 
 
 @dataclass
@@ -441,12 +452,16 @@ class WellTestAnalysis:
     def add_test_data(self, time_hours: float, pressure_psi: float):
         """Add pressure test data point.
         
+        The first record added is the flowing pressure at shut-in, pwf; its
+        time is not used. Later records are shut-in pressures at time dt
+        since shut-in, in any order. Records are kept in the order added, so
+        an early shut-in reading can never displace pwf.
+        
         Args:
-            time_hours: Time since test start (hours)
+            time_hours: Time since shut-in (hours); ignored for the first record
             pressure_psi: Pressure measurement (psi)
         """
         self.test_data.append((time_hours, pressure_psi))
-        self.test_data.sort(key=lambda x: x[0])
     
     def analyze_buildup_test(self, flow_rate_stb_d: Optional[float] = None,
                              producing_time_hours: Optional[float] = None) -> Dict[str, float]:
@@ -457,6 +472,12 @@ class WellTestAnalysis:
                 value given to the constructor. Required.
             producing_time_hours: Producing time before shut-in, tp (hours);
                 defaults to the value given to the constructor. Required.
+        
+        The first record added is taken as the flowing pressure at shut-in,
+        pwf, for the skin factor; its time is not used. The remaining records
+        are the shut-in pressures; they are ordered by shut-in time and the
+        Horner line is fitted to the middle 70 % of them (at least two
+        distinct shut-in times).
         
         Returns:
             Dictionary with test results including permeability and skin
@@ -470,20 +491,50 @@ class WellTestAnalysis:
             'producing_time_hours',
             self.producing_time_hours if producing_time_hours is None else producing_time_hours)
         
-        # Convert to numpy arrays
-        times = np.array([t for t, p in self.test_data])
-        pressures = np.array([p for t, p in self.test_data])
+        # Accepted domain: rate, tp, every shut-in time (h) and every
+        # pressure (psi) is a real scalar (Python or NumPy int or float,
+        # Decimal, Fraction, 0-d numeric array). A bool, str, None, masked,
+        # complex, date or time value (a timedelta64 would cast to a bare
+        # unit count) raises TypeError. Finiteness and sign of the records
+        # are checked below; the pwf time is not used and not checked.
+        records = [(t if i == 0 else real('shut-in time (h)', t),
+                    real('pressure (psi)', p))
+                   for i, (t, p) in enumerate(self.test_data)]
+        times = np.array([t for t, p in records[1:]], dtype=float)
+        pressures = np.array([p for t, p in records], dtype=float)
+        
+        # Record 0 is pwf, the flowing pressure just before shut-in. Its
+        # timestamp is a placeholder, so it is not a shut-in observation and
+        # stays out of the Horner transform and the fit.
+        shut_in_times = times
+        shut_in_pressures = pressures[1:]
+        if not np.all(np.isfinite(shut_in_times)) or np.any(shut_in_times <= 0):
+            raise ValueError("shut-in times (records after the first) must be "
+                             "finite and positive")
+        order = np.argsort(shut_in_times, kind='stable')
+        shut_in_times = shut_in_times[order]
+        shut_in_pressures = shut_in_pressures[order]
+        
+        # Straight line portion: middle 70% of the shut-in records, widened
+        # to at least two points when the test is short.
+        n_shut_in = len(shut_in_times)
+        start_idx = int(0.15 * n_shut_in)
+        end_idx = max(int(0.85 * n_shut_in), min(start_idx + 2, n_shut_in))
+        fit_times = shut_in_times[start_idx:end_idx]
+        if len(np.unique(fit_times)) < 2:
+            raise ValueError("Horner fit needs at least two distinct shut-in "
+                             f"times, got {np.unique(fit_times).tolist()} h")
+        p_buildup = shut_in_pressures[start_idx:end_idx]
+        if not np.all(np.isfinite(p_buildup)):
+            raise ValueError("shut-in pressures in the Horner fit must be finite")
         
         # Horner time function for buildup analysis
-        horner_time = (tp + times) / times
-        
-        # Find straight line portion (typically middle 70% of data)
-        start_idx = int(0.15 * len(pressures))
-        end_idx = int(0.85 * len(pressures))
-        
-        # Linear regression on Horner plot
-        log_horner = np.log10(horner_time[start_idx:end_idx])
-        p_buildup = pressures[start_idx:end_idx]
+        log_horner = np.log10((tp + fit_times) / fit_times)
+        x_dev = log_horner - log_horner.mean()
+        s_xx = float(np.sum(x_dev ** 2))
+        if not s_xx > 0:
+            raise ValueError("Horner coordinates of the fitted shut-in times "
+                             "are equal; p* is undefined")
         
         # Fit straight line: P = m * log10((tp + dt)/dt) + b
         coeffs = np.polyfit(log_horner, p_buildup, 1)
@@ -501,9 +552,16 @@ class WellTestAnalysis:
         thickness = self.reservoir.rock.thickness or 100  # Default thickness
         permeability = (162.6 * flow_rate * formation_volume_factor * viscosity) / (abs(slope) * thickness)
         
-        # Calculate skin factor
-        # s = 1.151 * [(Pi - Pwf@1hr)/m - log10(k/(phi*mu*ct*rw^2)) + 3.23]
+        # Calculate skin factor (Horner buildup, Earlougher, SPE Monograph 5)
+        # s = 1.151 * [(p1hr - pwf)/m - log10(k/(phi*mu*ct*rw^2))
+        #              + log10((tp + 1)/tp) + 3.23]
+        # p1hr is read off the Horner line at dt = 1 h; pwf is the first record.
+        # The log10((tp + 1)/tp) term is the finite producing-time correction.
         p_1hr = intercept + slope * np.log10((tp + 1) / 1)
+        pwf = float(pressures[0])
+        if not np.isfinite(pwf) or pwf <= 0:
+            raise ValueError("flowing pressure at shut-in (first record) must be "
+                             f"finite and positive, got {pwf}")
         
         # Estimate total compressibility
         ct = (self.reservoir.fluids.water_compressibility + 
@@ -511,7 +569,29 @@ class WellTestAnalysis:
               1e-5)  # oil compressibility estimate
         
         skin_term = np.log10(permeability / (self.reservoir.rock.porosity * viscosity * ct * self.well.wellbore_radius**2))
-        skin_factor = 1.151 * ((intercept - (pressures[0] if pressures[0] > 0 else intercept)) / abs(slope) - skin_term + 3.23)
+        skin_factor = 1.151 * ((p_1hr - pwf) / abs(slope) - skin_term
+                               + np.log10((tp + 1) / tp) + 3.23)
+        
+        # Flow efficiency = actual / ideal productivity
+        #   = (p_bar - pwf - dp_skin) / (p_bar - pwf), dp_skin = |m| s / 1.151,
+        # with p_bar estimated by the extrapolated pressure p* (intercept).
+        # A drawdown the fit cannot resolve is zero: reject it, so rounding
+        # in p* cannot yield an unbounded efficiency. The bound is the change
+        # in p* - pwf when pwf, every fitted pressure and every Horner
+        # coordinate moves by _DRAWDOWN_RTOL of its size. The least-squares
+        # intercept is sum(w_i p_i), w_i = 1/n - xbar (x_i - xbar)/Sxx, and a
+        # shift d in x_i moves p* by about w_i |m| d on a near-exact line.
+        drawdown = intercept - pwf
+        weights = 1.0 / len(log_horner) - log_horner.mean() * x_dev / s_xx
+        intercept_scale = float(np.sum(np.abs(weights) * (
+            np.abs(p_buildup) + abs(slope) * np.abs(log_horner))))
+        drawdown_tol = _DRAWDOWN_RTOL * (abs(pwf) + intercept_scale)
+        if not drawdown > drawdown_tol:
+            raise ValueError("drawdown p* - pwf must be positive for flow "
+                             f"efficiency (above {drawdown_tol:.3g} psi), "
+                             f"got {drawdown} psi")
+        dp_skin = abs(slope) * skin_factor / 1.151
+        flow_efficiency = (drawdown - dp_skin) / drawdown
         
         return {
             'permeability': permeability,
@@ -519,19 +599,21 @@ class WellTestAnalysis:
             'slope': slope,
             'intercept': intercept,
             'extrapolated_pressure': intercept,
-            'flow_efficiency': 1 / (1 + skin_factor),
+            'flow_efficiency': flow_efficiency,
             'r_squared': self._calculate_r_squared(log_horner, p_buildup, coeffs)
         }
     
     @staticmethod
     def _positive_input(name: str, value: Optional[float]) -> float:
-        """Return value as a finite positive float or raise ValueError."""
+        """Return value as a finite positive float.
+
+        None raises ValueError (input missing); a non-real value raises
+        TypeError and a non-finite or non-positive one ValueError
+        (digitalmodel.common.validate.positive).
+        """
         if value is None:
             raise ValueError(f"{name} is required for Horner buildup analysis")
-        value = float(value)
-        if not np.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive, got {value}")
-        return value
+        return positive(name, value)
     
     def _calculate_r_squared(self, x: np.ndarray, y: np.ndarray, coeffs: np.ndarray) -> float:
         """Calculate R-squared for linear fit."""

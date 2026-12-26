@@ -12,6 +12,11 @@ The comparator below is written with numpy from the example's own inputs and
 does not import the code under test's helpers. The Processor is the only
 turned part: (90, 0, 0) deg, a right-hand turn about x, which swaps its local
 y and z inertias: (129.432, 129.432, 24) te.m2 becomes (129.432, 24, 129.432).
+
+The 30 framework lines with both ends on the Main Buoy are parts too
+(#7665 after-merge read). Each is one segment, so OrcaFlex lumps half its
+mass at each end node (Orcina, "Line theory: Overview"); the comparator adds
+those end nodes as point masses.
 """
 
 from __future__ import annotations
@@ -47,6 +52,21 @@ def _hand_inertia_kg_m2() -> np.ndarray:
         masses.append(float(b["Mass"]) * 1000.0)
         centres.append(origin + rotation @ local_com)
         tensors.append(rotation @ own @ rotation.T)
+    inc = MANIFOLD / "includes"
+    types = {t["Name"]: t for t in yaml.safe_load((inc / "05_line_types.yml").read_text())["LineTypes"]}
+    key = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+           "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
+    for line in yaml.safe_load((inc / "07_lines.yml").read_text())["Lines"]:
+        if line[key][0][0] != "Main Buoy":
+            continue
+        (section,) = line["Sections"]
+        t = types[section["LineType"]]
+        kg = 1000.0 * np.pi / 4 * (t["MaterialDensity"] * (t["OD"] ** 2 - t["ID"] ** 2)
+                                   + line["ContentsDensity"] * t["ID"] ** 2) * section["Length"]
+        for end in line[key]:
+            masses.append(kg / 2)
+            centres.append(np.array(end[1:4], dtype=float))
+            tensors.append(np.zeros((3, 3)))
     masses = np.array(masses)
     centre = (masses[:, None] * np.array(centres)).sum(axis=0) / masses.sum()
     total = np.zeros((3, 3))
@@ -72,7 +92,7 @@ def test_processor_turn_about_x_swaps_its_y_and_z_inertia():
         np.diag([129432.0, 24000.0, 129432.0]), abs=1e-6)
 
 
-def test_compound_child_attitude_leaves_inertia_not_established(tmp_path):
+def test_compound_child_attitude_gives_inertia_with_the_same_trace_shift(tmp_path):
     copy = tmp_path / "m"
     shutil.copytree(MANIFOLD, copy)
     path = copy / "includes" / "08_buoys.yml"
@@ -80,5 +100,10 @@ def test_compound_child_attitude_leaves_inertia_not_established(tmp_path):
     next(b for b in data["6DBuoys"] if b["Name"] == "Processor")["InitialAttitude"] = [90, 30, 0]
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     totals = assembly_totals(copy, "Main Buoy")
-    assert totals["inertia_kg_m2"] is None
-    assert any("assembly inertia" in item for item in totals["not_established"])
+    assert totals["inertia_kg_m2"] is not None
+    assert not any("assembly inertia" in item for item in totals["not_established"])
+    # A turn keeps each part's own trace (R I R^T), so the assembly trace
+    # changes only through the parallel-axis terms of the moved centre.
+    processor = next(c for c in totals["components"] if c["name"] == "Processor")
+    assert np.trace(np.array(processor["inertia_about_own_centre_kg_m2"])) == pytest.approx(
+        (129.432 + 129.432 + 24.0) * 1000.0, rel=1e-12)

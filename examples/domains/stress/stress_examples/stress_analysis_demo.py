@@ -78,8 +78,10 @@ def demonstrate_vm_stress_analysis():
     moment = 46e4  # N⋅m (from legacy code)
     tension_pos, tension_neg = analyzer.calculate_maximum_tension(moment)
     print(f"  Moment: {moment/1e3:.0f} kN⋅m")
-    print(f"  Max Positive Tension: {tension_pos/1e3:.0f} kN")
-    print(f"  Max Negative Tension: {tension_neg/1e3:.0f} kN")
+    if tension_pos < tension_neg:
+        print("  No admissible axial force")
+    else:
+        print(f"  Axial force range {tension_neg/1e3:.0f} to {tension_pos/1e3:.0f} kN")
 
 
 def demonstrate_stress_strain_analysis():

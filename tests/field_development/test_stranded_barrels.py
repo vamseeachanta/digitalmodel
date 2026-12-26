@@ -206,3 +206,56 @@ def test_load_still_refuses_nan_inf_null_and_dates(tmp_path):
             load_field_recoveries(p)
     p.write_text(_ROW.format(ooip="1000", deferred="8"))
     assert load_field_recoveries(p)[0].deferred_mmbbl == 8.0
+
+
+# --- hand-built StrandedBarrels volumes are checked (#7099 after-merge read) ---
+
+def _hand_built(low, high):
+    from digitalmodel.field_development.stranded_barrels import StrandedBarrels
+
+    return StrandedBarrels(low, high, 0.0, 0.0, 0.0, {})
+
+
+@pytest.mark.parametrize("low, high", [
+    (float("nan"), float("nan")),   # NaN gave share nan and exceeds False
+    (float("nan"), 100.0),
+    (10.0, float("nan")),
+    (500.0, -1.0),                  # negative high gave share_high -0.005
+    (-1.0, 100.0),
+    (500.0, 100.0),                 # inverted range
+    (float("inf"), float("inf")),
+    (None, 100.0), (10.0, None),
+    (True, 100.0), (10.0, np.bool_(True)),
+    (np.timedelta64(1, "D"), 100.0), (dt.timedelta(1), 100.0),
+    (dt.datetime(2026, 1, 1), 100.0), (1 + 0j, 100.0),
+    ("10", 100.0), (np.ma.masked, 100.0),
+])
+def test_reconcile_refuses_bad_hand_built_volumes(low, high):
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    with pytest.raises((TypeError, ValueError)):
+        reconcile_with_resource(_hand_built(low, high), 200.0, 1000.0)
+
+
+def test_reconcile_accepts_hand_built_numpy_volumes():
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    c = reconcile_with_resource(_hand_built(np.int64(60), np.float32(260.0)), 200.0, 1000.0)
+    # 60 / 1000 = 0.06; 260 / 200 = 1.3
+    assert c.share_low == pytest.approx(0.06)
+    assert c.share_high == pytest.approx(1.3)
+    assert c.exceeds_resource is True
+    z = reconcile_with_resource(_hand_built(0.0, 0.0), 200.0, 1000.0)
+    assert (z.share_low, z.share_high, z.exceeds_resource) == (0.0, 0.0, False)
+
+
+def test_reconcile_threshold_is_strict():
+    from digitalmodel.field_development.stranded_barrels import reconcile_with_resource
+
+    r = aggregate_stranded_barrels([A, B], 40.0, 80.0)  # high 260 MMbbl
+    # 260 / 260 = 1.0; equal is not above, per the strict ">".
+    at = reconcile_with_resource(r, 260.0, 1000.0)
+    assert at.share_high == pytest.approx(1.0)
+    assert at.exceeds_resource is False
+    below = reconcile_with_resource(r, np.nextafter(260.0, 0.0), 1000.0)
+    assert below.exceeds_resource is True

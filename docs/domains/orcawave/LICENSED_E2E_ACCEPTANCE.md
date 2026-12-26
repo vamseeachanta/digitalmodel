@@ -27,8 +27,8 @@ from the saved `.owr` (`SaveResultsSpreadsheet`) and asserts:
 
 ## Skip behaviour (Linux / CI)
 
-`OrcFxAPI` is Windows-only and licensed. On hosts without it (e.g. the Linux development workstation
-`ace-linux-1`, CI), a module-level `@pytest.mark.skipif` SKIPS every test
+`OrcFxAPI` is Windows-only and licensed. On hosts without it (e.g. the Linux development workstation,
+CI), a module-level `@pytest.mark.skipif` SKIPS every test
 cleanly. `OrcFxAPI` is imported lazily inside the fixture, never at module
 scope, so importing/collecting the module never raises on a license-free host.
 Verified on the Linux development workstation: `pytest` reports **6 skipped**, not failed/errored.
