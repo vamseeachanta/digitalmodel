@@ -50,7 +50,8 @@ _APDL_DOF = {1: "UX", 2: "UY", 3: "UZ", 4: "ROTX", 5: "ROTY", 6: "ROTZ"}
 def _real(name, value, positive=True):
     """Return ``value`` as a finite float, greater than zero when ``positive``.
 
-    Accepted: a Python or NumPy integer or float (or a 0-d numeric array).
+    Accepted: a Python or NumPy integer or float, a Decimal or Fraction, or
+    a 0-d numeric array.
     Refused with ValueError: bool, np.bool_, np.timedelta64 (a NumPy integer
     that would be read as a tick count), np.datetime64, complex, text, None,
     NaN, infinity, an integer too large for a float, and zero or a negative
