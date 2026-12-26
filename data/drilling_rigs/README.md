@@ -64,3 +64,5 @@ S5 prints only the Poseidon URL and remarks “same path pattern, rig name subst
 | Model integration | Left for later |
 
 Table: remaining issue scope.
+
+`udw_rig_riser_systems.yml` holds the marine riser and riser tensioner rows of the same nine rigs, read from the S3 to S5 spec sheets on 2026-12-26 (HTTP Last-Modified 2026-03-13 for every sheet). Each row keeps the sheet's text beside its numbers; `src/digitalmodel/riser_database/drilling_rig_interface.py` reads it into the rig-interface rows.

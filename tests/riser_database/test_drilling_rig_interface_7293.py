@@ -66,9 +66,11 @@ def test_every_converted_value_matches_the_source_by_hand():
 
 
 def test_riser_side_items_are_not_established():
+    # Riser joints and tensioners now come from udw_rig_riser_systems.yml
+    # (test_drilling_rig_riser_systems_7293.py); these three remain gaps.
     for row in rigs.load_rig_interfaces():
-        for item in ("riser_joint_types", "buoyancy_modules", "tensioner_capacity",
-                     "lmrp_mass", "mud_density"):
+        assert set(row["gaps"]) == {"buoyancy_modules", "lmrp_mass", "mud_density"}
+        for item in row["gaps"]:
             assert row["gaps"][item].startswith("not established")
 
 
