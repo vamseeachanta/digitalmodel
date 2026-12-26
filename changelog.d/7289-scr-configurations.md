@@ -1,0 +1,1 @@
+- Added the cited steel catenary riser configuration catalogue (three rows from the public Orcina A05 example models, converted to SI), its loader and a solver-neutral case generator with a worked 12-case matrix (part of #7289).

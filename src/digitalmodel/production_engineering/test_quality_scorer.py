@@ -14,6 +14,7 @@ propagate silently into model outputs.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
@@ -118,6 +119,55 @@ class QualityScore:
         return "Red"
 
 
+_NONNEGATIVE_FIELDS = (
+    "duration_hours",
+    "oil_rate_bopd",
+    "gas_rate_mscfd",
+    "water_rate_bwpd",
+)
+_OPTIONAL_NONNEGATIVE_FIELDS = (
+    "rate_start_bopd",
+    "rate_end_bopd",
+    "gas_lift_rate_start_mscfd",
+    "gas_lift_rate_end_mscfd",
+)
+_FINITE_FIELDS = ("flowing_wellhead_pressure_psi", "separator_pressure_psi")
+
+
+def _number(name: str, value: object) -> float:
+    """Return ``value`` as a float; refuse booleans, text and non-finite values."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number, got {value!r}")
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return float(value)
+
+
+def validate_test_record(test: ProductionTestRecord) -> None:
+    """Refuse a record that the five criteria cannot score as a measurement.
+
+    Durations and rates are finite and nonnegative; the flowing wellhead and
+    separator pressures are finite; a static wellhead pressure, when given, is
+    finite and positive (it divides the drawdown). Raises ``ValueError`` that
+    names the field (review findings F16 and F17, #7109).
+    """
+    if not isinstance(test.well_type, WellType):
+        raise ValueError(f"well_type must be a WellType, got {test.well_type!r}")
+    for name in _NONNEGATIVE_FIELDS:
+        if _number(name, getattr(test, name)) < 0:
+            raise ValueError(f"{name} must be nonnegative, got {getattr(test, name)!r}")
+    for name in _OPTIONAL_NONNEGATIVE_FIELDS:
+        value = getattr(test, name)
+        if value is not None and _number(name, value) < 0:
+            raise ValueError(f"{name} must be nonnegative, got {value!r}")
+    for name in _FINITE_FIELDS:
+        _number(name, getattr(test, name))
+    static = test.static_wellhead_pressure_psi
+    if static is not None and _number("static_wellhead_pressure_psi", static) <= 0:
+        raise ValueError(
+            f"static_wellhead_pressure_psi must be positive, got {static!r}")
+
+
 class ProductionTestQualityScorer:
     """
     Physics-based quality scorer for production well tests.
@@ -131,7 +181,12 @@ class ProductionTestQualityScorer:
     """
 
     def score(self, test: ProductionTestRecord) -> QualityScore:
-        """Evaluate test and return quality score with flags."""
+        """Evaluate test and return quality score with flags.
+
+        Raises:
+            ValueError: the record fails :func:`validate_test_record`.
+        """
+        validate_test_record(test)
         flags: list[QualityFlag] = []
         points = 0.0
 

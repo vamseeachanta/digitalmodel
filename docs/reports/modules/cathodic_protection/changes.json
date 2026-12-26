@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the shared sacrificial-anode formula kernel: code review, hand-calculated worked example and two sweeps. Anode counts no longer add an anode when the demand is an exact multiple of the unit output or mass: binary rounding made 2.1 A at 0.7 A per anode a quotient of 3.0000000000000004, and the ceiling returned 4 anodes instead of 3.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,4 +1,5 @@
 """Hand-worked checks of the built-up padeye and API 17D (2021) Annex G padeye functions."""
+import datetime
 import math
 
 import numpy as np
@@ -259,3 +260,69 @@ def test_failing_tension_bending_and_max_shear_cases():
     assert not P.api17d_checks(fy, 100.0, _weld(bending=fy / 1.50))["bending"]
     # direct stress alone of 0.85 Sy gives tau_max = 0.425 Sy > 0.40 Sy
     assert not P.api17d_checks(fy, 100.0, _weld(tension=0.85 * fy))["max_shear"]
+
+
+def test_out_of_plane_lever_from_load_point_hand_calc():
+    """Issue #6866. Synthetic plate base 400 x 40 mm; hole 250 mm, load point 300 mm.
+
+    M_out = 10 000 N * 300 mm = 3.0e6 N mm (the hole height gave 2.5e6).
+    A = 16 000 mm^2, Z_out = 400 * 40^2 / 6 = 106 666.67 mm^3,
+    Z_in = 40 * 400^2 / 6 = 1 066 666.67 mm^3, M_in = -20 000 * 250 = -5.0e6.
+    fx = 180 000 / 16 000 + 3.0e6 / Z_out + 5.0e6 / Z_in
+       = 11.25 + 28.125 + 4.6875 = 44.0625 MPa; fs = 20 000 / 16 000 = 1.25 MPa;
+    von Mises = sqrt(44.0625^2 + 3 * 1.25^2) = 44.11566 MPa (39.43448 before).
+    """
+    moments = P.padeye_base_moments(20_000.0, 180_000.0, 10_000.0, 250.0, 0.0,
+                                    out_of_plane_lever=300.0)
+    m_out, m_in = moments
+    assert m_out == pytest.approx(3.0e6, rel=1e-12)
+    assert m_in == pytest.approx(-5.0e6, rel=1e-12)  # in-plane unchanged
+    assert (moments.out_of_plane_lever, moments.in_plane_lever) == (300.0, 250.0)
+    sec = P.built_up_section([P.Rectangle(b=400.0, h=40.0, y=0.0)])
+    fx = 180_000.0 / sec.area + m_out * 20.0 / sec.ixx + abs(m_in) * 200.0 / sec.iyy
+    assert fx == pytest.approx(44.0625, rel=1e-12)
+    stress = P.combined_stress(fx, 0.0, 20_000.0 / sec.area)
+    assert stress == pytest.approx(math.sqrt(44.0625 ** 2 + 3 * 1.25 ** 2), rel=1e-12)
+    assert stress == pytest.approx(44.11566, abs=5e-6)
+
+
+def test_default_out_of_plane_lever_is_hole_height_and_is_reported():
+    moments = P.padeye_base_moments(10.0, 5.0, 2.0, 100.0, 20.0)
+    assert moments == pytest.approx((200.0, -900.0))
+    assert moments.out_of_plane_lever == 100.0
+    assert moments.in_plane_lever == 100.0
+    import pickle
+    copy = pickle.loads(pickle.dumps(moments))
+    assert copy == moments and copy.out_of_plane_lever == 100.0
+
+
+def test_base_moments_numpy_integers_give_floats():
+    m_out, m_in = P.padeye_base_moments(np.int32(10), np.int64(5), np.int32(2), np.int32(100),
+                                        np.int16(20), out_of_plane_lever=np.int32(150))
+    assert (m_out, m_in) == (300.0, -900.0)
+    assert type(m_out) is float and type(m_in) is float
+
+
+_BASE_ARGS = {"in_plane": 10.0, "vertical": 5.0, "out_of_plane": 2.0,
+              "hole_height": 100.0, "vertical_offset": 20.0}
+_BAD_ANY = [True, np.bool_(True), None, float("nan"), float("inf"), "1", 1 + 0j, np.ma.masked,
+            datetime.timedelta(1), datetime.datetime(2026, 1, 1)]
+
+
+@pytest.mark.parametrize("name", list(_BASE_ARGS))
+@pytest.mark.parametrize("bad", _BAD_ANY, ids=repr)
+def test_base_moments_refuse_bad_inputs(name, bad):
+    with pytest.raises((TypeError, ValueError), match=rf"\b{name} must"):
+        P.padeye_base_moments(**{**_BASE_ARGS, name: bad})
+
+
+@pytest.mark.parametrize("bad", [b for b in _BAD_ANY if b is not None] + [0.0, -1.0], ids=repr)
+def test_out_of_plane_lever_refuses_bad_inputs(bad):
+    with pytest.raises((TypeError, ValueError), match=r"\bout_of_plane_lever must"):
+        P.padeye_base_moments(**_BASE_ARGS, out_of_plane_lever=bad)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0])
+def test_hole_height_must_be_positive(bad):
+    with pytest.raises(ValueError, match=r"\bhole_height must"):
+        P.padeye_base_moments(**{**_BASE_ARGS, "hole_height": bad})

@@ -4,10 +4,12 @@ Hand values only: synthetic curves and rings, no paper data.
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from digitalmodel.solvers.calculix import elbow_response
 from digitalmodel.solvers.calculix.elbow_response import (
     peak_moment,
     ring_ovalization,
@@ -228,3 +230,19 @@ def test_inward_dent_hidden_by_hull_widths_as_documented():
     assert o.d_max == pytest.approx(200.0, abs=1e-9)
     assert o.d_min == pytest.approx(196.049, abs=1e-3)
     assert o.ovalization == pytest.approx(0.0198, abs=1e-4)
+
+
+def test_no_type_name_bool_check_6682():
+    # Issue #6682: under NumPy 2 type(np.True_).__name__ is "bool", not
+    # "bool_", so a type-name check lets np.True_ through as 1.0. Refuse
+    # NumPy booleans with isinstance(value, (bool, np.bool_)).
+    text = Path(elbow_response.__file__).read_text(encoding="utf-8")
+    assert '"bool_"' not in text
+
+
+@pytest.mark.parametrize("flag", [np.True_, np.False_])
+def test_numpy_bool_refused_6682(flag):
+    with pytest.raises(ValueError):
+        peak_moment([0.0, 0.01, 0.02], [0.0, flag, 2.0])
+    with pytest.raises(ValueError):
+        ring_ovalization([[0, 0], [1, 0], [0, 1]], flag)

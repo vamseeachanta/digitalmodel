@@ -16,6 +16,7 @@ from typing import Any, Callable
 import yaml
 
 from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -76,10 +77,28 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
+def _operability_fingerprint() -> str:
+    from digitalmodel.drilling_riser import operability_atlas
+
+    return operability_atlas.content_fingerprint()
+
+
+# Computed atlases built outside the workflow registry, with their own basis hash.
+_OWN_FINGERPRINT: dict[str, Callable[[], str]] = {
+    "drilling_riser_operability": _operability_fingerprint,
+}
+
+
 def _staleness(atlas: Atlas) -> str | None:
-    """Return a reason string if the atlas is stale (its build basis has moved
-    since it was generated), else None. Detectable per the refresh contract
-    (#799): a stale atlas must escalate, not serve a superseded answer."""
+    """Return a reason string if the atlas is stale or its staleness cannot be
+    checked, else None. Per the refresh contract (#799) a stale atlas must
+    escalate, not serve a superseded answer; a check that cannot run escalates
+    too (#2746 item 13).
+
+    Accepted ``content_fingerprint``: a non-empty ``str``. Anything else (absent,
+    empty, a bool, a number, NaN, bytes) is a reason, as is a computed atlas with
+    no ``workflow_id`` and no own fingerprint function, or any exception raised
+    while recomputing the basis or the library drift."""
     from digitalmodel.parametric import refresh
 
     # licensed-solver libraries (#831): staleness judged vs the declared
@@ -87,21 +106,27 @@ def _staleness(atlas: Atlas) -> str | None:
     if atlas.provenance.get("kind") == "library":
         try:
             reasons = refresh.library_drift(atlas)  # checks THIS atlas, no re-load
-        except Exception:
-            return None
+        except Exception as exc:
+            return f"library staleness not checked ({type(exc).__name__}: {exc}) — refresh required"
         if reasons:
             return f"library stale: {'; '.join(reasons)} — licensed run required"
         return None
 
-    workflow_id = atlas.provenance.get("workflow_id")
     stored = atlas.provenance.get("content_fingerprint")
-    if not workflow_id or not stored:
-        return None  # atlas predates fingerprinting; nothing to check against
+    if not isinstance(stored, str) or not stored:
+        return "atlas has no content fingerprint, so its build basis cannot be checked — refresh required"
+    workflow_id = atlas.provenance.get("workflow_id")
+    own = _OWN_FINGERPRINT.get(atlas.basename)
+    if not workflow_id and own is None:
+        return "atlas has no workflow id, so its build basis cannot be checked — refresh required"
 
     try:
-        stale, _ = refresh.basis_status(workflow_id, atlas.provenance)
-    except Exception:
-        return None  # cannot recompute (e.g. registry absent) -> do not false-alarm
+        if workflow_id:
+            stale, _ = refresh.basis_status(workflow_id, atlas.provenance)
+        else:
+            stale = own() != stored
+    except Exception as exc:
+        return f"atlas staleness not checked ({type(exc).__name__}: {exc}) — refresh required"
     if stale:
         return (
             "atlas stale: build basis (spec / template / source / standard) "
@@ -377,11 +402,36 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     return _utilisation_result(atlas, u, _truth_band(u, e), e)
 
 
+def _load_case(point: dict[str, Any]) -> tuple[float, float]:
+    """Required load case of a capacity query (#2746 item 5).
+
+    ``demand_kN`` is a finite real >= 0; ``factor_of_safety`` is a finite real
+    >= 1 with no default, since the atlases hold ultimate capacity. Booleans,
+    NaN, None, text, complex, masked and date/time values raise.
+    """
+    for key in ("demand_kN", "factor_of_safety"):
+        if key not in point:
+            raise ValueError(f"parametric_query: {key} is required for a capacity query")
+    demand = validate.non_negative("demand_kN", point["demand_kN"])
+    fos = validate.positive("factor_of_safety", point["factor_of_safety"])
+    if fos < 1.0:
+        raise ValueError(f"factor_of_safety must be at least 1, got {fos!r}")
+    return demand, fos
+
+
 def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Boundary class where the atlas predicts a CAPACITY (pile, anchor) and the
     load case (demand, factor of safety) is applied at query time:
     utilisation = demand * FoS / capacity. The atlas axes stay geometry/soil
-    only; the demand is not baked into the grid."""
+    only; the demand is not baked into the grid. Every result echoes the load
+    case it used."""
+    demand, fos = _load_case(point)
+    result = _capacity_verdict(atlas, point, demand, fos)
+    return {**result, "demand_kN": demand, "factor_of_safety": fos}
+
+
+def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
+                      fos: float) -> dict[str, Any]:
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
@@ -398,8 +448,6 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
             f"interpolated capacity {capacity:g} kN is not positive inside the atlas "
             "coverage; utilisation is undefined",
         )
-    demand = float(point["demand_kN"])
-    fos = float(point.get("factor_of_safety", 1.0))
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad

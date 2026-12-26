@@ -81,6 +81,34 @@ VALID_SOIL_TYPES = set(DRAG_ANCHOR_SOIL_GROUP)
 DEFAULT_WALL_THICKNESS_M = 0.04
 
 
+def _finite(name: str, value, requirement: str = "finite") -> float:
+    """The value as a finite Python float, else ``ValueError``.
+
+    A boolean (Python or NumPy) is refused: ``True`` would otherwise be read as
+    1 (a 1 kN anchor, a 1 kPa strength). An integer too large for a float is
+    refused with ``ValueError`` instead of the ``OverflowError`` of ``float()``.
+    Text and other non-numbers keep the ``TypeError`` of ``math.isfinite``.
+    """
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+        raise ValueError(f"{name} must be a number, not a boolean, got {bool(value)}")
+    try:
+        out = float(value) if math.isfinite(value) else math.nan
+    except OverflowError:
+        raise ValueError(
+            f"{name} must be {requirement}, got an integer too large for a float"
+        ) from None
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be {requirement}, got {value}")
+    return out
+
+
+def _finite_result(name: str, value: float) -> float:
+    """Refuse a result that overflowed to infinity from finite inputs."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite for these inputs (float overflow)")
+    return value
+
+
 @dataclass
 class DragAnchorResult:
     """Result of drag anchor holding capacity calculation.
@@ -152,14 +180,17 @@ def check_anchor_fos(
         ValueError: If an input is nonfinite or outside its stated domain.
     """
     # Zero is the mathematical bound for nonnegative/positive quantities.
-    if not math.isfinite(capacity_kn) or capacity_kn < 0:
+    capacity_kn = _finite("capacity_kn", capacity_kn, "finite and nonnegative")
+    demand_kn = _finite("demand_kn", demand_kn, "finite and positive")
+    required_fos = _finite("required_fos", required_fos, "finite and positive")
+    if capacity_kn < 0:
         raise ValueError("capacity_kn must be finite and nonnegative")
-    if not math.isfinite(demand_kn) or demand_kn <= 0:
+    if demand_kn <= 0:
         raise ValueError("demand_kn must be finite and positive")
-    if not math.isfinite(required_fos) or required_fos <= 0:
+    if required_fos <= 0:
         raise ValueError("required_fos must be finite and positive")
 
-    actual_fos = capacity_kn / demand_kn
+    actual_fos = _finite_result("capacity_kn / demand_kn", capacity_kn / demand_kn)
     return FoSResult(
         actual_fos=actual_fos,
         required_fos=required_fos,
@@ -210,8 +241,13 @@ def drag_anchor_capacity(
         ValueError: If the weight is not finite or is below 200 lb, the soil or
             anchor type is unknown, or the handbook gives no value for the pair.
     """
-    if not math.isfinite(anchor_weight_kn) or anchor_weight_kn <= 0:
+    anchor_weight_kn = _finite("anchor_weight_kn", anchor_weight_kn, "finite and positive")
+    if anchor_weight_kn <= 0:
         raise ValueError("anchor_weight_kn must be finite and positive")
+
+    for name, value in (("soil_type", soil_type), ("anchor_type", anchor_type)):
+        if not isinstance(value, str):
+            raise ValueError(f"{name} must be text, got {type(value).__name__}")
 
     if soil_type not in DRAG_ANCHOR_SOIL_GROUP:
         raise ValueError(
@@ -238,7 +274,11 @@ def drag_anchor_capacity(
         )
 
     m, b = parameters
-    holding_capacity = m * (anchor_weight_kn / KN_PER_KIP) ** b * KN_PER_KIP
+    try:
+        holding_capacity = m * (anchor_weight_kn / KN_PER_KIP) ** b * KN_PER_KIP
+    except OverflowError:
+        holding_capacity = math.inf
+    holding_capacity = _finite_result("holding_capacity_kn", holding_capacity)
 
     notes = []
     if anchor_weight_kn > MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN:
@@ -303,6 +343,7 @@ def suction_anchor_capacity(
         ValueError: If any input is not a finite positive number. Zero is the
             mathematical bound of each quantity, not a design limit.
     """
+    checked = []
     for name, value in (
         ("diameter_m", diameter_m),
         ("length_m", length_m),
@@ -311,8 +352,11 @@ def suction_anchor_capacity(
         ("nc", nc),
         ("wall_thickness_m", wall_thickness_m),
     ):
-        if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+        number = _finite(name, value, "finite and positive")
+        if number <= 0:
             raise ValueError(f"{name} must be finite and positive")
+        checked.append(number)
+    diameter_m, length_m, su_kpa, alpha, nc, wall_thickness_m = checked
 
     inner_diameter = diameter_m - 2.0 * wall_thickness_m
     if inner_diameter <= 0:
@@ -320,10 +364,18 @@ def suction_anchor_capacity(
             "Wall thickness too large for given diameter"
         )
 
-    outer_friction = alpha * su_kpa * math.pi * diameter_m * length_m
-    inner_friction = alpha * su_kpa * math.pi * inner_diameter * length_m
-    base_bearing = nc * su_kpa * math.pi / 4.0 * diameter_m ** 2
-    rim_bearing = nc * su_kpa * math.pi / 4.0 * (diameter_m ** 2 - inner_diameter ** 2)
+    try:
+        outer_friction = alpha * su_kpa * math.pi * diameter_m * length_m
+        inner_friction = alpha * su_kpa * math.pi * inner_diameter * length_m
+        base_bearing = nc * su_kpa * math.pi / 4.0 * diameter_m ** 2
+        rim_bearing = nc * su_kpa * math.pi / 4.0 * (diameter_m ** 2 - inner_diameter ** 2)
+    except OverflowError:
+        outer_friction = inner_friction = base_bearing = rim_bearing = math.inf
+    for name, value in (("outer_friction_kn", outer_friction),
+                        ("inner_friction_kn", inner_friction),
+                        ("base_bearing_kn", base_bearing),
+                        ("rim_bearing_kn", rim_bearing)):
+        _finite_result(name, value)
 
     plug_uplift = outer_friction + base_bearing
     wall_pullout = outer_friction + inner_friction + rim_bearing

@@ -1,0 +1,520 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Marine drilling riser stack-up input catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "drilling_riser_stackups"
+    },
+    "units": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    },
+    "bop_stacks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/bop_stack"
+      }
+    }
+  },
+  "$defs": {
+    "pos": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "nonneg": {
+      "type": "number",
+      "minimum": 0
+    },
+    "gap": {
+      "type": "string",
+      "pattern": "^not established: \\S"
+    },
+    "pipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outer_diameter_m",
+        "inner_diameter_m"
+      ],
+      "properties": {
+        "outer_diameter_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "inner_diameter_m": {
+          "$ref": "#/$defs/pos"
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "citation_id",
+        "source_dir",
+        "host_type",
+        "host_draught_m",
+        "water_depth_m",
+        "seawater_density_kg_m3",
+        "riser_pipe",
+        "riser_length_m",
+        "slip_joint",
+        "choke_and_kill",
+        "drill_pipe",
+        "mud_density_kg_m3",
+        "tensioners",
+        "source_environment",
+        "gaps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "status": {
+          "enum": [
+            "cited",
+            "synthetic"
+          ]
+        },
+        "citation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "host_type": {
+          "enum": [
+            "semi-submersible",
+            "drillship"
+          ]
+        },
+        "host_draught_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "water_depth_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "seawater_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "riser_pipe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outer_diameter_m",
+            "inner_diameter_m",
+            "steel_density_kg_m3",
+            "youngs_modulus_pa",
+            "poisson_ratio",
+            "drag_coefficient_normal",
+            "added_mass_coefficient_normal",
+            "joint_length"
+          ],
+          "properties": {
+            "outer_diameter_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "inner_diameter_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "steel_density_kg_m3": {
+              "$ref": "#/$defs/pos"
+            },
+            "youngs_modulus_pa": {
+              "$ref": "#/$defs/pos"
+            },
+            "poisson_ratio": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 0.5
+            },
+            "drag_coefficient_normal": {
+              "$ref": "#/$defs/nonneg"
+            },
+            "added_mass_coefficient_normal": {
+              "$ref": "#/$defs/nonneg"
+            },
+            "joint_length": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/pos"
+                },
+                {
+                  "$ref": "#/$defs/gap"
+                }
+              ]
+            }
+          }
+        },
+        "riser_length_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "slip_joint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "length_m",
+            "outer_diameter_m",
+            "inner_diameter_m",
+            "mass_per_length_kg_m",
+            "bending_stiffness_nm2",
+            "axial_stiffness"
+          ],
+          "properties": {
+            "length_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "outer_diameter_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "inner_diameter_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "mass_per_length_kg_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "bending_stiffness_nm2": {
+              "$ref": "#/$defs/pos"
+            },
+            "axial_stiffness": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/pos"
+                },
+                {
+                  "$ref": "#/$defs/gap"
+                }
+              ]
+            }
+          }
+        },
+        "choke_and_kill": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "outer_diameter_m",
+            "inner_diameter_m",
+            "offset_from_riser_axis_m",
+            "length_m"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "outer_diameter_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "inner_diameter_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "offset_from_riser_axis_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "length_m": {
+              "$ref": "#/$defs/pos"
+            }
+          }
+        },
+        "drill_pipe": {
+          "$ref": "#/$defs/pipe"
+        },
+        "mud_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "tensioners": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "connection_height_on_host_m",
+            "link_length_tension_m_kn",
+            "damping_kn_s_m"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "connection_height_on_host_m": {
+              "type": "number"
+            },
+            "link_length_tension_m_kn": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                  {
+                    "$ref": "#/$defs/nonneg"
+                  },
+                  {
+                    "$ref": "#/$defs/pos"
+                  }
+                ]
+              }
+            },
+            "damping_kn_s_m": {
+              "$ref": "#/$defs/nonneg"
+            }
+          }
+        },
+        "source_environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "wave_theory",
+            "wave_height_m",
+            "wave_period_s",
+            "wave_direction_deg",
+            "current_reference_speed_m_s"
+          ],
+          "properties": {
+            "wave_theory": {
+              "type": "string",
+              "minLength": 1
+            },
+            "wave_height_m": {
+              "$ref": "#/$defs/pos"
+            },
+            "wave_period_s": {
+              "$ref": "#/$defs/pos"
+            },
+            "wave_direction_deg": {
+              "type": "number"
+            },
+            "current_reference_speed_m_s": {
+              "$ref": "#/$defs/nonneg"
+            }
+          }
+        },
+        "gaps": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/gap"
+          }
+        }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "page": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "table": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source_class": {
+          "enum": [
+            "public_example_model",
+            "public_paper",
+            "public_agency_report",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    },
+    "bop_stack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "citation_id",
+        "source_dir",
+        "operation",
+        "water_depth_m",
+        "seawater_density_kg_m3",
+        "mass_kg",
+        "moments_of_inertia_kg_m2",
+        "centre_of_mass_above_stack_base_m",
+        "cylinders",
+        "gaps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "status": {
+          "enum": [
+            "cited",
+            "synthetic"
+          ]
+        },
+        "citation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "water_depth_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "seawater_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "mass_kg": {
+          "$ref": "#/$defs/pos"
+        },
+        "moments_of_inertia_kg_m2": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/pos"
+          }
+        },
+        "centre_of_mass_above_stack_base_m": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "cylinders": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outer_diameter_m",
+              "inner_diameter_m",
+              "length_m"
+            ],
+            "properties": {
+              "outer_diameter_m": {
+                "$ref": "#/$defs/pos"
+              },
+              "inner_diameter_m": {
+                "$ref": "#/$defs/nonneg"
+              },
+              "length_m": {
+                "$ref": "#/$defs/pos"
+              }
+            }
+          }
+        },
+        "gaps": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/gap"
+          }
+        }
+      }
+    }
+  }
+}

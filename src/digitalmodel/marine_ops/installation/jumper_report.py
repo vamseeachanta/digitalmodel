@@ -1,5 +1,6 @@
 """Adapt Python installation calculations to the existing reporting dispatch."""
-from dataclasses import asdict, is_dataclass, replace
+import warnings
+from dataclasses import asdict, dataclass, is_dataclass, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -56,8 +57,40 @@ def build_installation_report(output: "PipelineOutput") -> OrcaFlexAnalysisRepor
 
 
 def write_installation_report(output: "PipelineOutput", output_dir: str) -> Path:
-    """Write one offline HTML file; PDF is a separately scoped deliverable."""
+    """Write one offline HTML file; PDF is opt-in, see ``write_installation_report_pdf``."""
     return generate_orcaflex_report(
         build_installation_report(output), Path(output_dir) / "jumper_installation.html",
         include_plotlyjs="inline",
     )
+
+
+@dataclass(frozen=True)
+class InstallationReportFiles:
+    """The HTML report, the PDF beside it (None when skipped) and any warnings."""
+
+    html: Path
+    pdf: Path | None
+    warnings: tuple[str, ...] = ()
+
+
+def write_installation_report_pdf(output: "PipelineOutput", output_dir: str) -> InstallationReportFiles:
+    """Write the HTML report, then a PDF of it with WeasyPrint when installed.
+
+    HTML first; WeasyPrint is the optional ``pdf`` extra (team decision of
+    14 Nov 2026 on #479) and is imported only here. When it is missing the
+    HTML is kept, no PDF is written and the result carries a warning. WeasyPrint
+    does not run JavaScript, so Plotly charts appear only in the HTML file.
+    """
+    html = write_installation_report(output, output_dir)
+    try:
+        from weasyprint import HTML
+    except ImportError:
+        message = (
+            "PDF skipped: the WeasyPrint backend is not installed "
+            "(pip install 'digitalmodel[pdf]'); the HTML report was written"
+        )
+        warnings.warn(message, UserWarning, stacklevel=2)
+        return InstallationReportFiles(html=html, pdf=None, warnings=(message,))
+    pdf = html.with_suffix(".pdf")
+    HTML(filename=str(html)).write_pdf(str(pdf))
+    return InstallationReportFiles(html=html, pdf=pdf)

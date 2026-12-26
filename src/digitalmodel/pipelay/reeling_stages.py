@@ -72,6 +72,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.common import validate
 from digitalmodel.pipelay.moment_curvature import TubeSection, epp_moment
 
 __all__ = [
@@ -84,6 +85,7 @@ __all__ = [
     "reeling_stage_curvatures",
     "straightener_curvature_for_zero_residual_cycle",
     "reeling_cycle_report",
+    "reeling_cycle_eca_inputs",
 ]
 
 
@@ -501,4 +503,73 @@ def reeling_cycle_report(
         "residual_curvature_1_per_m": residual,
         "residual_radius_m": (math.inf if residual == 0.0 else 1.0 / abs(residual)),
         "equivalent_straightener_efficiency": 1.0 - residual / kr,
+    }
+
+
+def _scalar(check, name: str, value) -> float:
+    """``validate`` check that also refuses a masked entry."""
+    if value is np.ma.masked or np.ma.isMaskedArray(value):
+        raise TypeError(f"{name} must be a real scalar, got a masked value")
+    return check(name, value)
+
+
+def reeling_cycle_eca_inputs(
+    section: TubeSection,
+    reel_radius_m: float,
+    aligner_radius_m: float,
+    span_m: float,
+    hardening_ratio: float = 0.0,
+    straightener_curvature_1_per_m: Optional[float] = None,
+    aligner_same_sense: bool = True,
+    reel_off_curvature_1_per_m: float = 0.0,
+) -> dict:
+    """Peak strain, ECA plastic-strain input and out-of-straightness.
+
+    Runs ``reeling_cycle_report`` and returns the quantities that replace the
+    fixed ``straightener_efficiency`` screen: the peak outer-fibre nominal
+    strain and its stage, the outer-fibre accumulated plastic strain after
+    the cycle (the input an ECA takes for plastic pre-strain; the release is
+    elastic, so it is the value after the straightener), the residual
+    curvature and the small-slope mid-span out-of-straightness
+    ``|kappa_res| L^2 / 8`` over ``span_m``.
+
+    Accepted inputs: ``section`` a ``TubeSection``; radii and ``span_m`` real,
+    finite and positive; ``hardening_ratio`` in ``[0, 1)``; the two
+    curvatures real and finite (``straightener_curvature_1_per_m=None``
+    selects the zero-residual setting); ``aligner_same_sense`` a Python or
+    NumPy boolean. Booleans (for numbers), NaN, infinities, None, text,
+    complex, dates, times and masked values are refused.
+    """
+    if not isinstance(section, TubeSection):
+        raise TypeError(f"section must be a TubeSection, got {type(section).__name__}")
+    rr = _scalar(validate.positive, "reel_radius_m", reel_radius_m)
+    ra = _scalar(validate.positive, "aligner_radius_m", aligner_radius_m)
+    span = _scalar(validate.positive, "span_m", span_m)
+    h = _scalar(
+        lambda n, v: validate.in_range(n, v, 0.0, 1.0, high_inclusive=False),
+        "hardening_ratio", hardening_ratio,
+    )
+    ks = (None if straightener_curvature_1_per_m is None else _scalar(
+        validate.finite, "straightener_curvature_1_per_m", straightener_curvature_1_per_m))
+    k_off = _scalar(validate.finite, "reel_off_curvature_1_per_m", reel_off_curvature_1_per_m)
+    if not isinstance(aligner_same_sense, (bool, np.bool_)):
+        raise TypeError(f"aligner_same_sense must be boolean, got {aligner_same_sense!r}")
+
+    rep = reeling_cycle_report(
+        section, rr, ra, h, ks, bool(aligner_same_sense), k_off,
+    )
+    peak = max(rep["stages"], key=lambda r: r["outer_fibre_nominal_strain"])
+    k_res = rep["residual_curvature_1_per_m"]
+    return {
+        "peak_outer_fibre_nominal_strain": peak["outer_fibre_nominal_strain"],
+        "peak_stage": peak["stage"],
+        "accumulated_plastic_strain": rep["stages"][-1][
+            "outer_fibre_accumulated_plastic_strain"],
+        "straightener_curvature_1_per_m": rep["straightener_curvature_1_per_m"],
+        "zero_residual_straightener_curvature_1_per_m": rep[
+            "zero_residual_straightener_curvature_1_per_m"],
+        "residual_curvature_1_per_m": k_res,
+        "equivalent_straightener_efficiency": rep["equivalent_straightener_efficiency"],
+        "out_of_straightness_span_m": span,
+        "out_of_straightness_m": abs(k_res) * span**2 / 8.0,
     }

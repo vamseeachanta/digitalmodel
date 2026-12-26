@@ -28,6 +28,31 @@ PIPE_BASE = dict(steel_od_m=0.508, wall_m=0.02, corrosion_allowance_m=0.0,
                  field_joint_density_kg_m3=0.0, contents_density_kg_m3=625.0,
                  added_mass_kg_m=0.0, water_density_kg_m3=1025.0)
 
+# Hand values, worked step by step in the docstrings below.
+LOW_KC_HAND_N_M = (5930.571, 3106.902)
+E305_HAND_N_M = 2949.367
+
+
+def _low_kc_hand(U, T, D=0.5, rho=1025.0, V=0.7902, anchor=4.0, C_H_anchor=2.5):
+    """Independent arithmetic, no module call: C_H anchor x KC anchor / KC x q."""
+    return C_H_anchor * anchor / (U * T / D) * 0.5 * rho * D * (U + V) ** 2
+
+
+def _e305_hand(g=9.81):
+    """Independent arithmetic, no module call: the E305 layer build-up."""
+    od, bore, coat, conc = 0.508, 0.468, 0.514, 0.614
+    mass = ((od ** 2 - bore ** 2) * 7850.0 + (coat ** 2 - od ** 2) * 1175.0
+            + (conc ** 2 - coat ** 2) * 2825.0 + bore ** 2 * 625.0)
+    return (mass - 1025.0 * conc ** 2) * math.pi / 4 * g
+
+
+def test_hand_pins_match_the_independent_arithmetic():
+    """The pinned constants are the arithmetic of the tests' own inputs."""
+    T = 0.283 * 0.5 / 0.01910
+    assert LOW_KC_HAND_N_M[0] == pytest.approx(_low_kc_hand(0.01910, T), rel=1e-6)
+    assert LOW_KC_HAND_N_M[1] == pytest.approx(_low_kc_hand(0.03820, T), rel=1e-6)
+    assert E305_HAND_N_M == pytest.approx(_e305_hand(), rel=1e-6)
+
 
 def test_f109_weight_hand_value_unchanged():
     """Hand: D 0.508, ID 0.468, coated 0.608 m.
@@ -74,10 +99,27 @@ def test_e305_weight_hand_value_unchanged():
     Areas/(pi/4): steel 0.03904, coating 0.006132, concrete 0.1128,
     contents 0.219024, displaced 0.376996 m2. Mass/(pi/4):
     306.464 + 7.2051 + 318.66 + 136.89 = 769.2191; less 1025 x 0.376996 =
-    386.4209 gives 382.7982; x pi/4 x 9.81 = 2949.34 N/m.
+    386.4209 gives 382.7982; x pi/4 x 9.81 = 2949.367 N/m.
     """
     result = e305.weight_build_up(e305.Pipe(**PIPE_BASE), g=9.81)
-    assert result.submerged_weight_n_m == pytest.approx(2949.34, rel=1e-5)
+    assert result.submerged_weight_n_m == pytest.approx(E305_HAND_N_M, rel=1e-6)
+
+
+def test_e305_weight_numpy_integer_inputs_give_the_same_value():
+    """NumPy integer densities are narrowed to floats: same 2949.367 N/m."""
+    ints = dict(PIPE_BASE, steel_density_kg_m3=np.int64(7850),
+                corrosion_coating_density_kg_m3=np.int64(1175),
+                concrete_density_kg_m3=np.int32(2825),
+                contents_density_kg_m3=np.int16(625),
+                water_density_kg_m3=np.int64(1025))
+    result = e305.weight_build_up(e305.Pipe(**ints), g=9.81)
+    assert result.submerged_weight_n_m == pytest.approx(E305_HAND_N_M, rel=1e-6)
+
+
+@pytest.mark.parametrize("bad", [math.nan, np.nan, None])
+def test_e305_refuses_nan_or_missing_density(bad):
+    with pytest.raises(ValueError, match="concrete_density_kg_m3"):
+        e305.Pipe(**dict(PIPE_BASE, concrete_density_kg_m3=bad))
 
 
 @pytest.mark.parametrize("thickness,density,extra", [
@@ -111,11 +153,15 @@ def test_low_kc_trend_is_the_published_formula_6253():
     proportional to (U* + V*)^2 / U*, which falls as U* grows while U* < V*
     for any anchor coefficient held fixed in M*.
 
-    Hand, issue cells (D 0.5 m, rho 1025, T* = 0.283 x 0.5 / 0.01910 s,
-    V* 0.7902 m/s): Hs 0.5 m, U* 0.01910: KC 0.283, C_H 35.37,
-    q = 256.25 x 0.80930^2 = 167.84 N/m, F_H = 5936 N/m.
-    Hs 1.0 m, U* 0.03820: KC 0.565, C_H 17.69,
-    q = 256.25 x 0.82840^2 = 175.85 N/m, F_H = 3110 N/m.
+    The proportionality holds at fixed T*, as here. The anchor (KC 4,
+    C_H 2.5) is synthetic, not the K* 2.5 anchor of the clause.
+
+    Hand, issue cells (D 0.5 m, rho 1025, T* = 0.283 x 0.5 / 0.01910
+    = 7.40838 s, V* 0.7902 m/s):
+    Hs 0.5 m, U* 0.01910: KC 0.283, C_H = 10 / 0.283 = 35.34,
+    q = 256.25 x 0.80930^2 = 167.835 N/m, F_H = 5930.6 N/m.
+    Hs 1.0 m, U* 0.03820: KC 0.566, C_H = 10 / 0.566 = 17.67,
+    q = 256.25 x 0.82840^2 = 175.851 N/m, F_H = 3106.9 N/m.
     """
     D, rho, V = 0.5, 1025.0, 0.7902
     T = 0.283 * D / 0.01910
@@ -123,8 +169,8 @@ def test_low_kc_trend_is_the_published_formula_6253():
     for U in (0.01910, 0.03820):
         C_H = f109.low_kc_horizontal_coefficient(U * T / D, 4.0, 2.5)
         loads.append(f109.absolute_peak_loads(rho, D, U, T, V, C_H, 1.5, 1, 1).horizontal_N_m)
-    assert loads[0] == pytest.approx(5936, rel=1e-3)
-    assert loads[1] == pytest.approx(3110, rel=1e-3)
+    assert loads[0] == pytest.approx(LOW_KC_HAND_N_M[0], rel=1e-6)
+    assert loads[1] == pytest.approx(LOW_KC_HAND_N_M[1], rel=1e-6)
     ratio = ((0.01910 + V) ** 2 / 0.01910) / ((0.03820 + V) ** 2 / 0.03820)
     assert loads[0] / loads[1] == pytest.approx(ratio, rel=1e-12)
     # With no current the same formula gives a load that rises with U*.
@@ -168,3 +214,18 @@ def test_low_kc_small_finite_results_kept_6253(KC, anchor, C_H, expected):
 def test_low_kc_refuses_nan_and_nonpositive_kc_6253(bad):
     with pytest.raises(ValueError, match="KC_extreme"):
         f109.low_kc_horizontal_coefficient(bad, 4.0, 2.5)
+
+
+def test_low_kc_trend_numpy_integer_inputs_give_the_same_values_6253():
+    """NumPy integer rho, anchor and factors give the same 5930.571 N/m."""
+    T = 0.283 * 0.5 / 0.01910
+    C_H = f109.low_kc_horizontal_coefficient(0.01910 * T / 0.5, np.int64(4), np.float32(2.5))
+    load = f109.absolute_peak_loads(np.int64(1025), 0.5, 0.01910, T, 0.7902, C_H,
+                                    1.5, np.int32(1), np.int64(1)).horizontal_N_m
+    assert load == pytest.approx(LOW_KC_HAND_N_M[0], rel=1e-6)
+
+
+@pytest.mark.parametrize("bad", [math.nan, np.nan])
+def test_low_kc_trend_refuses_nan_current_6253(bad):
+    with pytest.raises(ValueError):
+        f109.absolute_peak_loads(1025.0, 0.5, 0.01910, 7.40838, bad, 35.3357, 1.5, 1, 1)

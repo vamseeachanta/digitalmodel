@@ -1,0 +1,17 @@
+[
+  {
+    "change": "Initial module report for #7849: API inventory of the spread-mooring screen, a synthetic four-line chain spread worked by hand (intact and the windward line lost), open findings F1 (no check that the offset stays inside the anchor pattern) and F2 (other sub-packages outside the report).",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "F1 fixed: the screen reports the zero-offset pretension resultant (pattern_check) and, per case, the lines whose fairlead has passed its anchor, each with a warning. No reported value for the balanced spread changes. F2 stays open.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 3dc49777 (the merge of #7952), which holds the bound bytes. Revision B named a21ee9dc, where the spread-mooring screen still had its revision A bytes. No reported value changes. F2 stays open.",
+    "date": "2026-12-25",
+    "revision": "C"
+  }
+]

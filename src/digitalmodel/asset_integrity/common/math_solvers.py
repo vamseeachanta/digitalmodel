@@ -33,8 +33,22 @@ class Polynomial():
 class Scipy_Interpolation():
 
     def solve_y_for_X(self, X, y, n_neighbors, input_array_to_predict):
+        import operator
+
+        import numpy as np
+
+        # sklearn accepts only an integral count; int() would truncate 1.9 to 1
+        if isinstance(n_neighbors, (bool, np.bool_)):
+            raise TypeError("n_neighbors must be an integer, got a bool")
+        try:
+            n_neighbors = operator.index(n_neighbors)
+        except TypeError:
+            raise TypeError(
+                f"n_neighbors must be an integer, got {n_neighbors!r}"
+            ) from None
+
         from sklearn.neighbors import KNeighborsRegressor
-        neigh = KNeighborsRegressor(n_neighbors=int(n_neighbors))
+        neigh = KNeighborsRegressor(n_neighbors=n_neighbors)
         neigh.fit(X, y)
         return neigh.predict([input_array_to_predict])
 
@@ -70,6 +84,8 @@ class Geometry():
         points = np.asarray(spatial_data_sets, dtype=float)
         if points.ndim != 2 or points.shape[0] < 2:
             raise ValueError("spatial_data_sets needs at least two points as rows")
+        if points.shape[1] == 0:
+            raise ValueError("spatial_data_sets points need at least one coordinate")
         if not np.all(np.isfinite(points)):
             raise ValueError("spatial_data_sets must hold finite coordinates only")
 
@@ -78,8 +94,9 @@ class Geometry():
         D = squareform(pair_distances)
         distance_max = pair_distances.max()
         distance_min = pair_distances.min()
-        max_data_set = np.where(D == distance_max)
+        # a point's distance to itself is not a pair (matters when all coincide)
         off_diagonal = ~np.eye(len(points), dtype=bool)
+        max_data_set = np.where((D == distance_max) & off_diagonal)
         min_data_set = np.where((D == distance_min) & off_diagonal)
         result = {
             'distance_max': distance_max,

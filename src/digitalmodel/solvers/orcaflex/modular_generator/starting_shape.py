@@ -41,6 +41,10 @@ def _connections(line: dict) -> tuple[list[list], set[str]]:
         if not isinstance(name, str) or name.strip() in ("", "~"):
             raise ValueError("connection target must be a non-empty name")
         if name not in ("Fixed", "Free"):
+            # The screen never reads attached XYZ, so refuse NaN, null or
+            # text here, as a Fixed end with the same value is refused.
+            if not all(_finite(row[key]) for key in _CONNECTIONS[1:]):
+                raise ValueError("connection XYZ must be finite numbers")
             attached.add(check)
             targets.append([name, *(row[key] for key in _CONNECTIONS[1:])])
             continue

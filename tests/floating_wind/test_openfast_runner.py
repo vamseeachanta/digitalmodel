@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from digitalmodel.floating_wind import openfast_runner
 from digitalmodel.floating_wind.openfast_runner import (
     OPENFAST_ENV_VAR,
     OpenFastError,
@@ -112,11 +113,11 @@ def test_unknown_channel_names_the_available_ones(tmp_path):
 def test_find_prefers_explicit_then_environment(tmp_path, monkeypatch):
     exe = _fake_openfast(tmp_path, "pass")
     monkeypatch.setenv(OPENFAST_ENV_VAR, str(exe))
-    assert find_openfast() == exe
+    assert find_openfast() == exe.resolve()
     monkeypatch.setenv(OPENFAST_ENV_VAR, str(tmp_path / "missing"))
     with pytest.raises(OpenFastNotFoundError, match="missing"):
         find_openfast()
-    assert find_openfast(exe) == exe
+    assert find_openfast(exe) == exe.resolve()
 
 
 def test_find_returns_none_when_absent(tmp_path, monkeypatch):
@@ -134,7 +135,7 @@ def test_run_reads_back_the_output(tmp_path, case):
     assert "terminated normally" in run.stdout
     assert run.out_path == case.with_suffix(".out")
     assert run.output().channels[1] == "PtfmSurge"
-    assert run.command == (str(exe), "OC4.fst")
+    assert run.command == (str(exe.resolve()), "OC4.fst")
 
 
 def test_run_raises_with_log_tail_on_failure(tmp_path, case):
@@ -162,11 +163,82 @@ def test_run_times_out(tmp_path, case):
         run_openfast(case, executable=exe, timeout_s=0.5)
 
 
-@pytest.mark.parametrize("bad", [0, -1.0, float("nan"), float("inf"), True, "60"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        0,
+        -1.0,
+        float("nan"),
+        np.float64("nan"),
+        float("inf"),
+        True,
+        "60",
+        None,
+        # Above the subprocess limit: poll() takes at most INT_MAX ms on Linux,
+        # 2_147_483_647 ms = 2_147_483.647 s; Windows Thread.join stops at 4_294_967 s.
+        1e7,
+        2_147_484,
+        np.int64(2_147_484),
+        np.float64(2_147_483.648),
+        1e300,
+        10**400,  # float() overflows
+        np.timedelta64(4),  # numpy registers timedelta64 as an integer type
+        np.timedelta64(100, "s"),
+        np.timedelta64("NaT"),
+    ],
+)
 def test_run_rejects_bad_timeout(tmp_path, case, bad):
     exe = _fake_openfast(tmp_path, WRITE_OUT)
     with pytest.raises(ValueError, match="timeout_s"):
         run_openfast(case, executable=exe, timeout_s=bad)
+    assert not case.with_suffix(".out").exists()  # refused before any process starts
+
+
+@pytest.mark.parametrize("good", [2_147_483, np.int32(2_147_483), 2_147_483.0, np.float32(60)])
+def test_run_accepts_timeout_at_the_limit(tmp_path, case, good):
+    assert openfast_runner.MAX_TIMEOUT_S == 2_147_483
+    exe = _fake_openfast(tmp_path, WRITE_OUT)
+    assert run_openfast(case, executable=exe, timeout_s=good).returncode == 0
+
+
+def test_relative_executable_runs_the_file_that_was_checked(tmp_path, case, monkeypatch):
+    # POSIX subprocess resolves a relative executable against cwd (the case folder),
+    # so the checked file and the run file must be the same absolute path.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "bin").mkdir()
+    exe = _fake_openfast(tmp_path / "bin", WRITE_OUT)
+    impostor_dir = case.parent / "bin"
+    impostor_dir.mkdir()
+    _fake_openfast(impostor_dir, "print('IMPOSTOR')")
+    monkeypatch.setenv(OPENFAST_ENV_VAR, os.path.join("bin", "openfast"))
+    assert find_openfast() == exe.resolve()
+    run = run_openfast(case)
+    assert "IMPOSTOR" not in run.stdout
+    assert run.command[0] == str(exe.resolve())
+    impostor = impostor_dir / "openfast"
+    impostor.unlink()
+    impostor_dir.rmdir()
+    case.with_suffix(".out").unlink()
+    assert run_openfast(case, executable=Path("bin") / "openfast").returncode == 0
+
+
+def test_relative_path_entry_is_resolved(tmp_path, case, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv(OPENFAST_ENV_VAR, raising=False)
+    (tmp_path / "bin").mkdir()
+    exe = _fake_openfast(tmp_path / "bin", WRITE_OUT)
+    monkeypatch.setenv("PATH", "bin")
+    found = find_openfast()
+    assert found is not None and found.is_absolute() and found == exe.resolve()
+    assert run_openfast(case).returncode == 0
+
+
+def test_run_wraps_non_executable_file(tmp_path, case):
+    exe = tmp_path / "openfast"
+    exe.write_text("not a program\n")
+    exe.chmod(0o644)
+    with pytest.raises(OpenFastError, match="could not start"):
+        run_openfast(case, executable=exe)
 
 
 def test_run_rejects_missing_input_file(tmp_path):
