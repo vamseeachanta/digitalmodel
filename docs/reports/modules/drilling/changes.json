@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
