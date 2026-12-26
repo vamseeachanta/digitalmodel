@@ -35,7 +35,7 @@ def test_tension_capacity_is_shaft_friction_without_end_bearing():
     # API RP 2A-WSD 21st ed. Sec. 6.4.1: the pullout capacity should not exceed
     # Qf, the total skin friction. Dense sand, Table 1: f = min(0.46 * 10 z, 96) kPa.
     result = evaluate_case(_case(SAND, "tension"), catalogue_directory=DIRECTORY)
-    depths = [i + 0.5 for i in range(19)] + [20.0]
+    depths = [i + 0.5 for i in range(20)]  # mid-depth on every slice (#7332 read)
     shaft = math.fsum(min(0.46 * 10.0 * z, 96.0) * math.pi * 1.0 for z in depths)
     assert result["end_bearing_kn"] == 0.0
     assert result["skin_friction_kn"] == pytest.approx(shaft, rel=1e-12)

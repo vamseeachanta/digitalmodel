@@ -7,7 +7,6 @@ synthetic and linear in heading so interpolation is exact.
 """
 
 import io
-import math
 
 import numpy as np
 import pandas as pd
@@ -122,10 +121,27 @@ def test_full_circle_table_is_not_folded():
     assert full.get_coefficients(45, DISP).CYw == pytest.approx(0.25)
 
 
-def test_nan_heading_propagates_nan(db):
-    c = db.get_coefficients(float("nan"), DISP)
-    for v in (c.CXw, c.CYw, c.CMw, c.CXc, c.CYc, c.CMc):
-        assert math.isnan(v)
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), None, True, np.bool_(True),
+                                 "", "45", 1 + 2j, np.timedelta64(5, "s"),
+                                 np.array([45.0]), np.array([]), np.datetime64("2026-01-01")])
+def test_bad_heading_is_refused_before_port_logic(db, bad):
+    # #7849 refuses these headings; the port-heading logic never sees them.
+    with pytest.raises(ValueError, match="heading"):
+        db.get_coefficients(bad, DISP)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0, None, False,
+                                 np.bool_(False), "100000", np.timedelta64(5, "s")])
+def test_bad_displacement_is_refused_at_a_port_heading(db, bad):
+    with pytest.raises(ValueError, match="displacement"):
+        db.get_coefficients(315.0, bad)
+
+
+@pytest.mark.parametrize("heading", [np.int32(315), np.int64(315), np.float32(315.0), 315])
+def test_numpy_integer_port_heading_mirrors(db, heading):
+    c = db.get_coefficients(heading, np.int32(100000))
+    assert (c.heading, c.table_heading) == pytest.approx((315.0, 45.0))
+    assert c.CYw == pytest.approx(-db.get_coefficients(45, DISP).CYw)
 
 
 # --- Second-reader round 1 -------------------------------------------------
@@ -206,20 +222,23 @@ def test_reported_coefficients_match_each_direction(db):
                                 current_speed=1.0, current_direction=270.0),
         geom, DISP)
     assert (res.coefficients.CYw, res.coefficients.CMw) == pytest.approx((0.5, 0.1))
-    assert (res.coefficients.CYc, res.coefficients.CMc) == pytest.approx((-0.6, -0.2))
-    assert res.wind_coefficients.heading == pytest.approx(90.0)
-    assert res.current_coefficients.heading == pytest.approx(270.0)
-    assert res.current_coefficients.CYc == pytest.approx(-0.6)
+    cur = res.current_coefficients
+    assert (cur.CYc, cur.CMc) == pytest.approx((-0.6, -0.2))
+    # coefficients is the wind-heading lookup (#7849): its current fields are at 90 deg.
+    assert res.coefficients.heading == pytest.approx(90.0)
+    assert (res.coefficients.CYc, res.coefficients.CMc) == pytest.approx((0.6, 0.2))
+    assert cur.heading == pytest.approx(270.0)
+    assert cur.table_heading == pytest.approx(90.0)
     # Rebuild each load from the reported coefficient.
     q_w = 0.5 * 1.225 * 20.0**2          # 245 Pa
     q_c = 0.5 * 1025.0 * 1.0**2          # 512.5 Pa
     a_w, a_c, L = geom.lateral_area_wind, geom.lateral_area_current, geom.loa
     assert (a_w, a_c) == (3000.0, 4500.0)
     assert res.wind_fy == pytest.approx(q_w * a_w * res.coefficients.CYw)
-    assert res.current_fy == pytest.approx(q_c * a_c * res.coefficients.CYc)
+    assert res.current_fy == pytest.approx(q_c * a_c * cur.CYc)
     assert res.current_fy == pytest.approx(-1_383_750.0)
     assert res.total_fy == pytest.approx(-1_016_250.0)
-    assert res.current_mz == pytest.approx(q_c * a_c * L * res.coefficients.CMc)
+    assert res.current_mz == pytest.approx(q_c * a_c * L * cur.CMc)
     assert res.total_mz == pytest.approx(-116_325_000.0)
 
 
@@ -230,7 +249,8 @@ def test_reported_coefficients_same_side(db):
         EnvironmentalConditions(wind_speed=20.0, wind_direction=90.0,
                                 current_speed=1.0, current_direction=90.0),
         geom, DISP)
-    assert (res.coefficients.CYc, res.coefficients.CMc) == pytest.approx((0.6, 0.2))
+    cur = res.current_coefficients
+    assert (cur.CYc, cur.CMc) == pytest.approx((0.6, 0.2))
     assert res.total_fy == pytest.approx(1_751_250.0)
     assert res.total_mz == pytest.approx(160_425_000.0)
 

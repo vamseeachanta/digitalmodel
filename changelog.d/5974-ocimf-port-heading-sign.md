@@ -16,7 +16,9 @@
   their port rows were ignored; they now take effect, and workarounds for the
   old fold must be removed. `OCIMFCoefficients.heading` is now
   the wrapped requested heading and the new `table_heading` is the lookup angle
-  after clamping to the table's heading range.
-  `calculate_total_forces` reports wind coefficients at the wind heading and
-  current coefficients at the current heading (`wind_coefficients`,
-  `current_coefficients` added).
+  after clamping to the table's heading range; this changes a value #7849
+  pinned: `get_coefficients(-45, ...)` now reports `heading` 315 (with
+  `table_heading` 45) instead of 45. The heading and displacement checks of
+  #7849 run before the port-heading logic. `coefficients` keeps #7849's
+  meaning (the wind-heading lookup); current coefficients are read from
+  `current_coefficients`.

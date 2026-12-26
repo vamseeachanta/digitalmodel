@@ -188,11 +188,11 @@ class EnvironmentalForceResults:
     total_fx: float  # Total force longitudinal (N)
     total_fy: float  # Total force lateral (N)
     total_mz: float  # Total moment (N·m)
-    coefficients: OCIMFCoefficients  # Wind fields at the wind heading, current fields at the current heading
+    coefficients: OCIMFCoefficients  # Lookup at the wind direction (wind loads)
     conditions: EnvironmentalConditions  # Conditions used
     geometry: VesselGeometry  # Geometry used
-    wind_coefficients: Optional[OCIMFCoefficients] = None  # Lookup at the wind heading
-    current_coefficients: Optional[OCIMFCoefficients] = None  # Lookup at the current heading
+    # Lookup at the current direction: the coefficients of the current loads (#7849, F9)
+    current_coefficients: Optional[OCIMFCoefficients] = None
 
 
 class _CoefficientInterpolator:
@@ -499,7 +499,14 @@ class OCIMFDatabase:
             when the database is loaded.
             A table read directly that has 0 rows but no 360 row uses its 0
             rows as 360 rows, so headings near 360 interpolate toward 0.
+
+        Raises:
+            ValueError: a heading that is not a finite number, or a
+                displacement that is not a positive finite number; booleans
+                and text are refused (#7849, F8).
         """
+        heading = _checked(validate.finite, "heading", heading)
+        displacement = _checked(validate.positive, "displacement", displacement)
         requested = float(heading) % 360
         heading_norm = requested
         lateral_sign = 1.0
@@ -840,17 +847,15 @@ class EnvironmentalForces:
         total_fy = wind_fy + current_fy
         total_mz = wind_mz + current_mz
 
-        # Report the coefficients each load used: wind fields at the wind
-        # heading, current fields at the current heading.
-        wind_coeffs = self.database.get_coefficients(
-            conditions.wind_direction, displacement)
+        # Coefficients for reference: the wind-direction lookup keeps its
+        # field; the current-direction lookup is the one the current loads use.
+        coeffs = self.database.get_coefficients(
+            conditions.wind_direction,
+            displacement
+        )
         current_coeffs = self.database.get_coefficients(
-            conditions.current_direction, displacement)
-        coeffs = OCIMFCoefficients(
-            CXw=wind_coeffs.CXw, CYw=wind_coeffs.CYw, CMw=wind_coeffs.CMw,
-            CXc=current_coeffs.CXc, CYc=current_coeffs.CYc, CMc=current_coeffs.CMc,
-            heading=wind_coeffs.heading, displacement=displacement,
-            table_heading=wind_coeffs.table_heading,
+            conditions.current_direction,
+            displacement
         )
 
         return EnvironmentalForceResults(
@@ -866,7 +871,6 @@ class EnvironmentalForces:
             coefficients=coeffs,
             conditions=conditions,
             geometry=geometry,
-            wind_coefficients=wind_coeffs,
             current_coefficients=current_coeffs,
         )
 

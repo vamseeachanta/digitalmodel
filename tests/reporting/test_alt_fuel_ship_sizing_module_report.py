@@ -70,6 +70,42 @@ def assert_oracle(data):
     assert head["twa_deg"] == 0.0
     close(head["aws_mps"], 16.0)
     close(head["thrust_n"], -0.5 * 1.225 * 256.0 * 1000.0 * 0.1)
+    assert_fuel_chain_oracle(data["fuel_chain"])
+
+
+def assert_fuel_chain_oracle(fc):
+    """Energy chain, tank geometry, boil-off and the tank fixed point by hand."""
+    rho, lhv, hvap = 70.85, 119.96, 446.0  # constants.py LH2 presets
+    assert fc["inputs"]["fuel"]["density_kg_per_m3"] == rho
+    assert fc["inputs"]["fuel"]["lhv_mj_per_kg"] == lhv
+    assert fc["inputs"]["fuel"]["heat_of_vaporization_kj_per_kg"] == hvap
+    close(fc["electrical_power_kw"], 950.0 / 0.95 + 100.0)
+    mdot = 1100.0 / 0.5 * 3.6 / lhv
+    close(fc["fuel_mass_flow_kg_per_h"], mdot)
+    voyage_fuel = mdot * 30.0 * 1.10
+
+    def bog_per_day(mass):
+        gross = mass / rho / 0.92
+        d = (4.0 * gross / (math.pi * 5.0)) ** (1.0 / 3.0)
+        area = math.pi * d * 5.0 * d + math.pi * d**2 / 2.0
+        return 5.0 * area * 86400.0 / (hvap * 1000.0), gross, d, area
+
+    for mode, lost_hours in (("consumed", 24.0), ("lost", 54.0)):
+        r = fc[mode]
+        m = r["required_fuel_mass_kg"]
+        bog, gross, d, area = bog_per_day(m)
+        close(r["voyage_fuel_kg"], voyage_fuel)
+        close(r["gross_tank_volume_m3"], gross)
+        close(r["tank"]["diameter_m"], d)
+        close(r["tank"]["surface_area_m2"], area)
+        close(r["boil_off"]["bog_kg_per_day"], bog)
+        close(r["bog_lost_kg"], bog * lost_hours / 24.0)
+        close(m, voyage_fuel + bog * lost_hours / 24.0)  # fixed point
+        close(r["boil_off"]["bog_rate_percent_per_day"], 100.0 * bog / (rho * gross * 0.92))
+        assert [leg["leg_type"] for leg in r["legs"]] == ["sea", "port", "sea"]
+        close(r["legs"][0]["fuel_burned_kg"], mdot * 20.0)
+        close(r["legs"][1]["bog_lost_kg"], bog)
+        assert r["bog_exceeds_consumption"] is False
 
 
 def test_committed_results_match_hand_calculation():
@@ -83,6 +119,13 @@ def test_api_replay_matches_hand_calculation():
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
     data["tonnage"]["with_passengers"]["net_tonnage"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_oracle(data)
+
+
+def test_wrong_tank_volume_fails_oracle():
+    data = builder().calculate()
+    data["fuel_chain"]["lost"]["required_fuel_mass_kg"] *= 1.001
     with pytest.raises(AssertionError):
         assert_oracle(data)
 

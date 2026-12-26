@@ -13,6 +13,9 @@ The method returns `Fx = q * frontal_area * Cx`,
 `Fy = q * lateral_area * Cy` in N and
 `Mz = q * lateral_area * length * Cm` in N·m. Wind and current use their own
 headings and speeds. Their three signed components are summed independently.
+`calculate_total_forces` reports the wind-direction lookup in `coefficients`
+and the current-direction lookup, the one its current loads use, in
+`current_coefficients`.
 Regular coefficient surfaces use bilinear interpolation; a single populated
 axis uses piecewise linear interpolation. Unit conversion at the boundary can
 use the existing `digitalmodel.units.Q_` registry; calculations remain in SI.
@@ -25,6 +28,9 @@ Input gaps and limits:
 - Coefficient provenance, edition, validity ranges, heading/force sign convention
   and choice of reference areas and length require caller evidence.
 - Port headings use a relative mirror rule; see "Port headings and signs" below.
+- A heading that is not a finite number, or a displacement that is not a
+  positive finite number, raises `ValueError` naming the input; booleans and
+  text are refused.
 - Out-of-range queries warn and clamp (no extrapolation).
 - The database checks required columns but does not comprehensively reject
   nonfinite data, conflicting rows, or physically invalid geometry and speeds.
@@ -38,9 +44,10 @@ Input gaps and limits:
 
 `get_coefficients` wraps any heading to [0, 360). The result's `heading` is
 that wrapped request; `table_heading` is the angle the table was interpolated at.
-Accepted input: any real heading convertible by `float()` (Python, NumPy
-integer or float scalars, one-element arrays); a NaN or infinite heading gives
-NaN coefficients; `None` raises `TypeError`.
+Accepted input: a finite real heading (Python or NumPy integer or float
+scalar) and a positive finite displacement. NaN, infinite, boolean (Python or
+NumPy), `None`, text, complex, date, time and timedelta values, and arrays,
+raise `ValueError` naming the input (#7849).
 
 Sign rule. For a hull and superstructure symmetric about the centreline,
 reflection in the centreline plane maps heading `h` to `360 - h`, keeps `Fx`,
@@ -108,7 +115,8 @@ gives `-0.50`, `Fy = 551.25 × 5,000 × -0.50 = -1,378,125 N`. A caller that
 kept a manual negation for the old fold gets `+1,378,125 N`. Users of full
 tables should remove any workaround for the old fold.
 
-`calculate_total_forces` reports the coefficients each load used:
-`coefficients` holds the wind fields at the wind heading and the current
-fields at the current heading; `wind_coefficients` and `current_coefficients`
-hold each full lookup.
+`calculate_total_forces` reports the lookup at the wind heading in
+`coefficients` (the wind loads use its `CXw`, `CYw`, `CMw`) and the lookup at
+the current heading in `current_coefficients` (the current loads use its
+`CXc`, `CYc`, `CMc`). Read current coefficients from `current_coefficients`;
+the current fields of `coefficients` are at the wind heading.
