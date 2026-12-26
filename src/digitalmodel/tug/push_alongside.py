@@ -26,6 +26,11 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.tug._inputs import _checked, _is_bool
 from digitalmodel.tug.constants import (
     AIR_DENSITY_T_M3,
     GRAVITY_M_S2,
@@ -44,24 +49,23 @@ DEFAULT_WATER_DENSITY_KG_M3 = SEAWATER_DENSITY_T_M3 * 1000.0
 
 
 def _num(name: str, value, *, positive: bool = False, non_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite, got {value}")
-    if positive and v <= 0:
-        raise ValueError(f"{name} must be positive, got {value}")
-    if non_negative and v < 0:
-        raise ValueError(f"{name} must be non-negative, got {value}")
-    return v
+    """Finite (or positive, or non-negative) Python or NumPy real scalar, also in a 0-d array.
+
+    Other types are refused with ValueError (``tug._inputs._checked``).
+    """
+    check = validate.positive if positive else validate.non_negative if non_negative else validate.finite
+    return _checked(check, name, value)
 
 
 def _count(name: str, value) -> int | None:
+    """None, or a Python or NumPy integer of 0 or more; booleans, floats and arrays are refused."""
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    # numpy.timedelta64 is a numpy.signedinteger subclass; refuse it by name.
+    if (_is_bool(value) or isinstance(value, np.timedelta64)
+            or not isinstance(value, (int, np.integer)) or value < 0):
         raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
-    return value
+    return int(value)
 
 
 def tug_push_alongside(
@@ -104,7 +108,7 @@ def tug_push_alongside(
     n_aft = _count("tugs_aft", tugs_aft)
     if x_f <= x_a:
         raise ValueError("tug_forward_position_m must be forward of tug_aft_position_m")
-    if frac > 1.0:
+    if not within_limit(frac, 1.0):  # within 1e-9 relative of 1 counts as 1
         raise ValueError(f"push_fraction_of_bollard_pull must not exceed 1, got {frac}")
 
     span = x_f - x_a
