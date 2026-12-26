@@ -85,6 +85,9 @@ def test_schema_row_is_optional_and_sections_may_be_absent(tmp_path):
     "text, message",
     [
         ("section,id\nmember_uc,M1\n", "header"),
+        ('section,id,value\nmember_uc,"M1,1.31\nmember_uc,"M2",0.5\n', "CSV"),
+        ("section,id,value\nmember_uc,M1,0.5\n,,\n", "unknown section"),
+        ("section,id,value\nmember_uc,M1,0.5\n,,,\n", "3 fields"),
         ("section,id,value\nmember_ucs,M1,0.5\n", "unknown section"),
         ("section,id,value\nmember_uc,M1,0.5\nmember_uc,M1,0.6\n", "repeated"),
         ("section,id,value\nmember_uc,,0.5\n", "needs an id"),
@@ -109,3 +112,11 @@ def test_curve_rows_without_base_shears_reach_the_reader_refusal(tmp_path):
     path = _write(tmp_path, "section,id,value\nload_factor_curve,0,0.0\nload_factor_curve,1,1.0\n")
     with pytest.raises(ValueError, match="reference_base_shear_n"):
         read_collapse_result(path)
+
+
+def test_csv_pile_capacity_requires_exact_id(tmp_path):
+    path = _write(tmp_path, 'section,id,value\n\npile_axial_compression_kn," P1",100\n')
+    assert collapse_document_from_csv(path)["pile_axial_compression_kn"] == {" P1": 100}
+    with pytest.raises(ValueError, match="P1"):
+        read_collapse_result(path, pile_capacities={"P1": 150}, required_fos=1.5,
+                             required_fos_source=SOURCE)
