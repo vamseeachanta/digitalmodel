@@ -18,9 +18,13 @@ deviation ``x = df / f0``:
   section 11.1): ``x_ss = -dPL / (D + 1 / R)``.
 - Nadir: exact step response of the second-order system
   ``2 H Tg s^2 + (2 H + D Tg) s + (D + 1/R) = 0``, under-, critically or
-  over-damped (derived here from the two equations above). Settling time is the
-  2 % envelope ``4 / (zeta wn)``; for an overdamped response it is
-  ``4 / |slowest root|``.
+  over-damped (derived here from the two equations above).
+- Settling time: the time after which ``|x(t) - x_ss|`` stays within 2 % of
+  ``|x_ss|``, from the envelope of the exact transient (amplitude
+  ``hypot(a, b) e^(-sigma t)`` when underdamped, the sum of the absolute terms
+  otherwise). The amplitude of the transient is several times the final
+  deviation in a lightly damped system, so a fixed ``4 / (zeta wn)`` would
+  report settling while the response is still far outside the band.
 
 The model is linear. It does not limit the governor to the spinning reserve,
 does not model turbine or engine dynamics beyond ``Tg``, inverter-based
@@ -84,6 +88,33 @@ def _finite(name: str, value: Any, *, positive: bool = True, allow_zero: bool = 
     return v
 
 
+def _settling_from_envelope(envelope, x_ss_abs: float, time_scale: float, band: float = 0.02) -> float:
+    """Time after which the transient envelope stays within ``band`` of ``x_ss``.
+
+    ``envelope(t)`` bounds ``|x(t) - x_ss|`` and decays to zero. The crossing is
+    bracketed by doubling and then bisected, so it holds for an underdamped,
+    critically damped or overdamped response alike.
+    """
+    target = band * x_ss_abs
+    if target <= 0:
+        return math.inf
+    hi = max(time_scale, 1e-9)
+    for _ in range(200):
+        if envelope(hi) <= target:
+            break
+        hi *= 2.0
+    else:
+        return math.inf
+    lo = 0.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if envelope(mid) > target:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
 def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[str, float]:
     """Nadir of x(t) for a step p (pu) in the swing-plus-governor model."""
     a2 = 2.0 * h * tg
@@ -100,7 +131,9 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
         b = (dx0 + sigma * a) / wd
         t_n = (math.atan2(wd * b - sigma * a, sigma * b + wd * a) % math.pi) / wd
         x_n = x_ss + math.exp(-sigma * t_n) * (a * math.cos(wd * t_n) + b * math.sin(wd * t_n))
-        settling = 4.0 / sigma
+        settling = _settling_from_envelope(
+            lambda t: math.hypot(a, b) * math.exp(-sigma * t), abs(x_ss), 1.0 / sigma
+        )
     elif zeta > 1.0 + 1e-9:
         root = math.sqrt(a1**2 - 4.0 * a2 * a0)
         r1 = (-a1 + root) / (2.0 * a2)  # slow root
@@ -113,7 +146,11 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
             x_n = x_ss + c1 * math.exp(r1 * t_n) + c2 * math.exp(r2 * t_n)
         else:
             t_n, x_n = math.inf, x_ss
-        settling = 4.0 / abs(r1)
+        settling = _settling_from_envelope(
+            lambda t: abs(c1) * math.exp(r1 * t) + abs(c2) * math.exp(r2 * t),
+            abs(x_ss),
+            1.0 / abs(r1),
+        )
     else:
         rr = -a1 / (2.0 * a2)
         c1 = -x_ss
@@ -123,7 +160,9 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
             x_n = x_ss + (c1 + c2 * t_n) * math.exp(rr * t_n)
         else:
             t_n, x_n = math.inf, x_ss
-        settling = 4.0 / abs(rr)
+        settling = _settling_from_envelope(
+            lambda t: abs(c1 + c2 * t) * math.exp(rr * t), abs(x_ss), 1.0 / abs(rr)
+        )
     return {
         "x_nadir": min(x_n, x_ss),
         "t_nadir": t_n,
@@ -201,6 +240,13 @@ def microgrid_load_step_screen(
     if nadir_limit_hz is not None:
         if nadir_dev is None:
             warnings.append("nadir limit not checked: nadir not established")
+        elif shed_reserve > 0:
+            # The governor cannot deliver the step, so the linear nadir is not a
+            # result to judge the limit by; the shed requirement stands on its own.
+            warnings.append(
+                "nadir limit not resolved: the step exceeds the spinning reserve, so the "
+                "linear nadir is not valid; judge the limit on the post-shed step"
+            )
         else:
             allowed = nadir_limit_hz - f0
             within = nadir_dev >= allowed
@@ -212,6 +258,8 @@ def microgrid_load_step_screen(
         rocof_within = abs(rocof) <= rocof_limit_hz_per_s
         if not rocof_within:
             shed_nadir = max(shed_nadir, step * (1.0 - rocof_limit_hz_per_s / abs(rocof)))
+    if shed_reserve > 0:
+        shed_nadir = 0.0
     if nadir_limit_hz is None and rocof_limit_hz_per_s is None:
         warnings.append(
             "no frequency or RoCoF limit given: limits are not held here; give the "
@@ -235,6 +283,7 @@ def microgrid_load_step_screen(
         "damping_ratio": zeta,
         "natural_frequency_rad_s": wn,
         "settling_time_s": settling,
+        "settling_band_pct": 2.0,
         "nadir_within_limit": within,
         "load_shed_required_mw": max(shed_reserve, shed_nadir),
         "warnings": warnings,

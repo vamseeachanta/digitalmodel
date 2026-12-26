@@ -1,0 +1,1 @@
+- Load-step screen: the settling time now covers the 2 % band of the actual transient amplitude, and the nadir limit check is left unresolved when the step exceeds the spinning reserve (part of #8065).
