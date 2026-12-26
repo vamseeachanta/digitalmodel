@@ -53,6 +53,7 @@ def test_can_shift_moves_end_b(jumpers):
     moved = jumper_can_load(jumpers[0], can_shift_m=[-10.0, 0.0, 0.0])
     assert moved["span_m"] == pytest.approx(base["span_m"] - 10.0, abs=0.05)
     assert moved["horizontal_tension_n"] < base["horizontal_tension_n"]
+    assert "translated" in moved["basis"]
 
 
 def test_tower_alone_stands_above_its_base(row):
@@ -97,7 +98,9 @@ def test_can_moves_toward_the_host(row, jumpers):
     assert position[0] < initial[0]
     # the jumpers pull the bundle top past the base towards the host
     assert result["bundle_top_position_m"][0] < result["bundle_base_position_m"][0]
-    # engine output pinned for the A03 rows (not a published value)
+    # Only three of the eight A03 jumpers contribute to this calculated offset.
+    assert "3 jumpers" in result["basis"]
+    assert {j["line_name"] for j in jumpers} == {"Product N Out", "Gas", "Water"}
     assert result["can_shift_m"][0] == pytest.approx(-72.044, abs=1e-3)
     assert result["horizontal_force_n"] == pytest.approx(67170.238, rel=1e-6)
     assert result["bundle_chord_angle_deg"] == pytest.approx(0.145, abs=1e-3)
@@ -133,3 +136,46 @@ def test_heavy_can_converges_without_a_taut_trial_step(row, jumpers):
     assert top[0] == pytest.approx(base[0] + span * fx / H, abs=1e-3)
     assert top[1] == pytest.approx(base[1] + span * fy / H, abs=1e-3)
     assert top[2] == pytest.approx(base[2] + rise, abs=1e-3)
+
+
+def test_inconsistent_initial_can_position_is_refused(row, jumpers):
+    other = copy.deepcopy(row)
+    other["buoyancy_can"]["initial_position_m"][0] += 20.0
+    with pytest.raises(ValueError, match="position"):
+        can_static_offset(other, jumpers)
+
+
+def test_taut_equilibrium_from_negative_initial_tension(row, jumpers):
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = 2924000.0
+    result = can_static_offset(heavy, jumpers)
+    # Independent integration of the A03 bundle and three jumper end equations.
+    assert result["can_position_m"] == pytest.approx([159.838129, 2.215437, -68.757803], abs=1e-6)
+    assert result["base_vertical_tension_n"] == pytest.approx(4507.940, abs=0.001)
+
+
+def test_negative_contents_cannot_produce_a_taut_bundle(row, jumpers):
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = 2950000.0
+    with pytest.raises(ValueError, match="density"):
+        can_static_offset(heavy, jumpers, riser_contents_density_kg_m3=-999.0)
+    with pytest.raises(ValueError, match="base tension"):
+        can_static_offset(heavy, jumpers)
+
+
+@pytest.mark.parametrize("mass, tolerance, tension", [
+    (2915512.63468932, 1.0, 76415.484), (2923500.0, 0.1, 7702.462),
+])
+def test_forces_balance_at_the_accepted_shift(row, jumpers, mass, tolerance, tension):
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = mass
+    result = can_static_offset(heavy, jumpers, tolerance_m=tolerance)
+    loads = result["jumpers"]
+    top = result["can_net_buoyancy_n"] - sum(j["vertical_load_on_can_n"] for j in loads)
+    base = top - result["bundle_submerged_weight_n_m"] * row["tower"]["length_m"]
+    assert result["base_vertical_tension_n"] == pytest.approx(base, abs=1e-6)
+    assert base == pytest.approx(tension, abs=0.001)
+    assert result["top_vertical_tension_n"] == pytest.approx(top, abs=1e-6)
+    for i, direction in enumerate(result["horizontal_direction"]):
+        force = sum(j["horizontal_tension_n"] * j["horizontal_direction_on_can"][i] for j in loads)
+        assert result["horizontal_force_n"] * direction == pytest.approx(force, abs=1e-6)

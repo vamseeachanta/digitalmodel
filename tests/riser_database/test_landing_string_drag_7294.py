@@ -222,7 +222,7 @@ def test_curved_combined_motion_uses_one_tension_for_both_components(sign, trip)
 @pytest.mark.parametrize("condition, diameters", [("new", (8.5, 8.25)), ("premium", (8.375, 8.125))])
 def test_motion_split_follows_each_tool_joint_radius(condition, diameters):
     # DP-6.625-04 (2018-11-05) and -05 (2015-01-12), p. 1, Connection and
-    # Operational data. Only the new joints have a published torque limit.
+    # Operational data.
     rows = {r["spec_no"]: r["id"] for r in lsj.load_joints()}
     stack = [(rows["DP-6.625-04"], 10), (rows["DP-6.625-05"], 20)]
     result = lsj.tension_screen(stack, condition=condition, surface_torque_n_m=40000,
@@ -237,7 +237,9 @@ def test_motion_split_follows_each_tool_joint_radius(condition, diameters):
         torque -= weight * 0.125 * math.sin(angle) * od * IN / 2
         assert section["torque_bottom_n_m"] == pytest.approx(torque)
     assert result["hook_load_n"] == pytest.approx(hook, rel=1e-10)
-    assert (result["governing_torque"] is None) == (condition == "premium")
+    limit = 58560 if condition == "new" else 58300
+    assert result["governing_torque"]["utilisation"] == pytest.approx(
+        result["sections"][1]["torque_top_n_m"] / (limit * LBF_FT))
 
 
 def test_slack_off_bottom_stress_can_exceed_limit_even_when_top_is_below_it():
