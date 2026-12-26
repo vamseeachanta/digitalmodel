@@ -1,0 +1,1 @@
+- `data/regional_metocean` holds the Central (89.5W to 86.5W) and Eastern (85.5W to 82.5W) Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007), Tables 4.5.3-1A and 4.5.4-1A, read on the page images of the public scan; the two regions are no longer named gaps. Values are as printed in the tables; the register count is regenerated.
