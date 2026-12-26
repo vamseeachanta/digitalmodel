@@ -1308,3 +1308,47 @@ def test_report_records_revision_x_and_f46_to_f48():
                    "<b>F48, fixed (revision X).</b>", "Table 4at.", "Table 4au.", "Table 4av.",
                    "<td>X</td>", "sand_coefficients_one", "linear_property_at_depth"):
         assert marker in page
+
+
+def assert_slope_profile_oracle(data):
+    # Revision Y. validate_profile on the synthetic profile of
+    # docs/examples/slope-profile-preflight.md: canonical names, defaults and the
+    # layer gaps at the ground vertices, 10 - (-2) = 12 m at x 0 and 10 m, 0 - (-2) = 2 m
+    # at x 20 and 40 m; the lower layer is -2 - (-10) = 8 m thick.
+    sp = data["slope_profile"]
+    upper, lower = sp["layers"]
+    assert upper["unit_weight_kn_m3"] == 18.0 and upper["su_kpa"] == 5.0
+    assert upper["su_gradient_kpa_per_m"] == 1.5 and upper["reference_elevation_m"] == 10.0
+    assert "gamma_kn_m3" not in upper and "Su_kpa" not in upper
+    assert lower["c_kpa"] == 2.0 and lower["phi_deg"] == 30.0
+    assert sp["seismic_coefficient"] == 0.0
+    assert sp["upper_thickness_at_vertices_m"] == [12.0, 12.0, 2.0, 2.0]
+    assert sp["lower_thickness_m"] == 8.0
+    assert len(sp["refusals"]) >= 6
+    for key, text in sp["refusals"].items():
+        assert text.startswith("ValueError: "), key
+    assert sp["numpy_int_bottom_m"] == -10.0
+
+
+def test_committed_slope_profile_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_slope_profile_oracle(data)
+
+
+def test_api_replay_slope_profile_match_hand_values():
+    assert_slope_profile_oracle(builder().calculate())
+
+
+def test_wrong_slope_profile_value_fails_oracle():
+    data = builder().calculate()
+    data["slope_profile"]["lower_thickness_m"] = 7.0
+    with pytest.raises(AssertionError):
+        assert_slope_profile_oracle(data)
+
+
+def test_report_records_revision_y_and_f49_to_f51():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F49, fixed (revision Y).</b>", "<b>F50, fixed (revision Y).</b>",
+                   "<b>F51, fixed (revision Y).</b>", "Table 4aw.", "Table 4ax.",
+                   "<td>Y</td>", "validate_profile"):
+        assert marker in page

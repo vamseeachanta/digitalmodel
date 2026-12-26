@@ -1,0 +1,129 @@
+{
+  "issue": "https://github.com/vamseeachanta/digitalmodel/issues/1675",
+  "date": "2026-12-26",
+  "scope": "Native qualification (plan Job 2) of the volume-only plate-with-hole extraction delivered by PR 4090. Existing tests only; no source, test, tolerance or expected value changed.",
+  "status": "QUALIFIED_ON_THIS_BASE",
+  "base_commit": "fd63dc5d0c0c8718aa3357d5419d83ffc1d032a4",
+  "environment": {
+    "platform": "linux-64, isolated cloud sandbox scratch environment (micromamba, conda-forge)",
+    "python": "3.12.16",
+    "packages": {
+      "calculix": {
+        "version": "2.23",
+        "build": "pl5321h92dc11e_8",
+        "channel": "conda-forge"
+      },
+      "gmsh": {
+        "version": "4.15.2",
+        "build": "hc0d6055_13",
+        "channel": "conda-forge"
+      },
+      "python-gmsh": {
+        "version": "4.15.2",
+        "build": "pyh694c41f_13",
+        "channel": "conda-forge"
+      },
+      "numpy": {
+        "version": "1.26.4",
+        "channel": "PyPI (pinned <2 by pyproject.toml)"
+      }
+    },
+    "commercial_solver_loaded": false
+  },
+  "run": {
+    "pytest": "9.2.0",
+    "serial": true,
+    "cache_disabled": true,
+    "basetemp_and_tmpdir": "fresh job scratch",
+    "duration_s": 206.4,
+    "exit_status": 0
+  },
+  "test_outcomes": {
+    "tests/solvers/calculix/test_fem_chain.py::TestFEMChain::test_plate_with_hole_kt": "passed",
+    "tests/solvers/calculix/test_fem_chain.py::TestFEMChain::test_solve_returns_success": "passed",
+    "tests/solvers/calculix/test_fem_chain.py::TestFEMChain::test_cantilever_beam_b31_deflection": "passed",
+    "tests/visualization/design_tools/test_design_table_fem.py::TestDesignTableFEMMode::test_batch_fem_runs": "passed",
+    "tests/visualization/design_tools/test_design_table_fem.py::TestDesignTableFEMMode::test_kt_monotonic_with_hole_ratio": "passed",
+    "tests/visualization/design_tools/test_design_table_fem.py::TestDesignTableFEMMode::test_export_results_yaml": "passed",
+    "tests/solvers/calculix/test_plate_mesh_extraction.py::test_generated_plate_exports_only_volume_elements": "passed"
+  },
+  "plate_validation": {
+    "function": "FEMChain.run_plate_validation(100.0), side 200 mm, hole radius 10 mm, thickness 1 mm, element size 8 mm",
+    "sigma_applied_mpa": 100.0,
+    "hole_sxx_mpa": 298.715,
+    "max_von_mises_mpa": 286.36540775439374,
+    "max_displacement_mm": 0.05116737982595552,
+    "n_nodes": 15727,
+    "n_elements": 46537,
+    "kt": 2.9871499999999997,
+    "kt_reference": 3.0,
+    "kt_relative_error": 0.004283333333333417,
+    "criterion": 0.05,
+    "solver_completed": true,
+    "limitations": "Kt is gross-section, referenced to the infinite-plate value 3.0 without a finite-width correction; load model and limitations as in run_plate_validation. Mesh convergence is not established by this run."
+  },
+  "plate_deck": {
+    "element_types": [
+      "C3D4"
+    ],
+    "has_b31": false
+  },
+  "hole_study": {
+    "sides_mm": [
+      200.0,
+      400.0,
+      800.0
+    ],
+    "kt": [
+      2.9871499999999997,
+      2.94762,
+      2.92755
+    ],
+    "changes_pct": [
+      1.3410819576471735,
+      0.6855561817902353
+    ],
+    "reference_error_pct": 2.414999999999997,
+    "status": "REFERENCE_MATCH"
+  },
+  "design_table": [
+    {
+      "hole_radius_mm": 8.0,
+      "kt": 2.97548,
+      "n_nodes": 23887,
+      "n_elements": 70662
+    },
+    {
+      "hole_radius_mm": 10.0,
+      "kt": 2.9871499999999997,
+      "n_nodes": 15727,
+      "n_elements": 46537
+    },
+    {
+      "hole_radius_mm": 15.0,
+      "kt": 3.09625,
+      "n_nodes": 7272,
+      "n_elements": 21369
+    }
+  ],
+  "source_digests_sha256": {
+    "src/digitalmodel/solvers/calculix/fem_chain.py": "d40b578a6f8ee252726995452875fa166032e8284407f5996ab040e5c425c626",
+    "tests/solvers/calculix/test_fem_chain.py": "40541c35a48c8e9d4d9570ae2675d2065374ea150aef883a96f397ec23bd83ac",
+    "tests/solvers/calculix/test_plate_mesh_extraction.py": "da2d6feb8596c23ea29020f89236ea20655c8c88c2399773b5918df8ff1736c9",
+    "tests/visualization/design_tools/test_design_table_fem.py": "d790cc29892863c65e8ff72277c9e2c34d886b4f047fe334bdc85ffbead847dc",
+    "src/digitalmodel/fea/mesh_machine/components/plate_with_hole.py": "7bc27b1156017a6319d8aa6be99e4cd266143bc3d0cdfd44a2fc19c7ea176da6",
+    "src/digitalmodel/visualization/design_tools/design_table.py": "ce539512aa2a3ad9a8b2ed2952e5a628bbb1be97523ce1044b87203c796a45fb"
+  },
+  "source_digests_after_run": "unchanged (sha256sum -c passed for every file)",
+  "artifact_digests_sha256": {
+    "junit.xml": "3bef1378cecc74bf3b79f7bb26d9e9dd7209e741323ccd140083b6f5d71f02e2",
+    "plate/fem_analysis.inp": "6e063fbb6b7e0035a19ba5659e5c3644f6229acbb87fbac1874ae5f3844a603a",
+    "plate/fem_analysis.frd": "d571c37488d1a5f28dc5ceee67d91fe83d51083b6feb7e73b0ec6f5d67d0dc4e"
+  },
+  "artifact_retention": "Raw native outputs stayed in the ephemeral sandbox and are not retained; only their digests are recorded here.",
+  "not_established": [
+    "Mesh convergence of the plate Kt (no mesh ladder was run)",
+    "Finite-width (net-section) Kt comparison",
+    "Cantilever B31 tip-deflection value: the test asserts error below 1 %, the value itself was not captured"
+  ]
+}
