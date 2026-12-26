@@ -4,7 +4,9 @@
 
 ``safety_factor_from_catalogue`` reads the cited safety class factors
 gamma_SC of ``data/on_bottom_stability`` (Sec. 3.6.3, Tables 3-5 to 3-8,
-safety class normal). ``expand_cases`` turns pipe sections and parameter
+safety class normal). ``seabed_roughness_from_catalogue`` reads the seabed
+roughness z0 of ``data/seabed_roughness`` (Sec. 3.4.2, Table 3-1).
+``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
 soil, load case, criteria). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
@@ -18,7 +20,7 @@ gamma_SC factors only.
 
 Not established in this slice (see #7297): the peak load coefficients of
 Tables 3-9 and 3-10 (so peak loads are caller inputs and every case is
-``incomplete``); the seabed roughness of Table 3-1; the soil friction
+``incomplete``); the soil friction
 coefficients; safety classes low and high; the design conditions of
 Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer.
 """
@@ -30,11 +32,15 @@ import math
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.data_systems.engineering_databases import load_on_bottom_stability
+from digitalmodel.data_systems.engineering_databases import (
+    load_on_bottom_stability,
+    load_seabed_roughness,
+)
 
 from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_stability"
+DEFAULT_ROUGHNESS_CATALOGUE = DEFAULT_CATALOGUE.parent / "seabed_roughness"
 NOT_ESTABLISHED = "not established"
 STANDARD = "DNV-RP-F109 (2010)"
 SOILS = ("sand_rock", "clay")
@@ -76,6 +82,31 @@ def safety_factor_from_catalogue(
     )
 
 
+def seabed_roughness_from_catalogue(
+    seabed: str, directory: str | Path = DEFAULT_ROUGHNESS_CATALOGUE,
+) -> dict[str, Any]:
+    """Return the Table 3-1 roughness z0 (m) and its source for one seabed class.
+
+    The standard gives each z0 as an approximate value. Raises ValueError
+    naming the gap when the catalogue holds no such seabed class.
+    """
+    rows = load_seabed_roughness(directory)
+    for row in rows:
+        if row["seabed"] == seabed:
+            citation = row["citation"]
+            return {
+                "value_m": row["roughness_z0_m"],
+                "grain_size_d50_mm": row["grain_size_d50_mm"],
+                "source": (f"{citation['catalogue_number']} ({citation['date'][:4]}) "
+                           f"{citation['table']}"),
+            }
+    classes = ", ".join(row["seabed"] for row in rows)
+    raise ValueError(
+        f"seabed roughness for {seabed!r}: {NOT_ESTABLISHED} in data/seabed_roughness "
+        f"(Table 3-1 classes: {classes})"
+    )
+
+
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
     values = list(values)
     if not values:
@@ -113,6 +144,8 @@ def expand_cases(
     water_depth_m: float | None = None,
     safety_class: str = "normal",
     catalogue: str | Path = DEFAULT_CATALOGUE,
+    seabed: str | None = None,
+    roughness_catalogue: str | Path = DEFAULT_ROUGHNESS_CATALOGUE,
 ) -> list[dict[str, Any]]:
     """Expand pipes and ranges into solver-neutral on-bottom stability case specs.
 
@@ -121,6 +154,8 @@ def expand_cases(
     ``name``, steel ``od_m`` and ``wt_m``; each load set gives ``name``,
     ``peak_horizontal_n_per_m`` and ``peak_lift_n_per_m`` (extreme-cycle peaks,
     Sec. 3.6.4). Densities and friction coefficients have no defaults.
+    ``seabed`` names a Table 3-1 class; its roughness z0 enters each case's
+    environment. Without it the roughness stays ``not established``.
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -149,6 +184,10 @@ def expand_cases(
         _numbers("water_depth_m", [water_depth_m], positive=True)
     factors = {soil: safety_factor_from_catalogue(table, soil, safety_class, catalogue)
                for soil in soils}
+    roughness: str | dict[str, Any] = f"{NOT_ESTABLISHED}: Table 3-1"
+    if seabed is not None:
+        found = seabed_roughness_from_catalogue(seabed, roughness_catalogue)
+        roughness = {"seabed": seabed, "z0_m": found["value_m"], "source": found["source"]}
 
     cases = []
     for pipe, coat, soil, load in itertools.product(pipes, coatings, soils, peak_load_sets):
@@ -166,7 +205,7 @@ def expand_cases(
                          "coating_density_kgm3": float(coating_density_kgm3)},
             "environment": {"water_depth_m": water_depth_m,
                             "water_density_kgm3": float(water_density_kgm3),
-                            "seabed_roughness": f"{NOT_ESTABLISHED}: Table 3-1"},
+                            "seabed_roughness": roughness},
             "soil": {"type": soil, "friction_coefficient": float(friction_coefficients[soil]),
                      "friction_basis": _FRICTION_GAP},
             "load_case": {"type": "on_bottom_absolute_stability", "name": load["name"],
@@ -207,6 +246,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "vertical_utilisation": margin.vertical_utilisation,
         "governing_check": margin.governing_check,
         "is_stable": margin.is_stable,
-        "gaps": [load["load_basis"], soil["friction_basis"], env["seabed_roughness"]],
+        "gaps": [load["load_basis"], soil["friction_basis"]]
+        + ([env["seabed_roughness"]] if isinstance(env["seabed_roughness"], str) else []),
         "method": case["method"],
     }
