@@ -100,10 +100,40 @@ def test_bad_class_region_refused(bad):
         fsicr_framing_extent("IA", bad, 7.5, 5.0)
 
 
-@pytest.mark.parametrize("bad", [b for b in BAD if b is not None and b != 0.0])
-def test_bad_speed_refused(bad):
+SPEED_BAD = [b for b in BAD if b is not None and not (isinstance(b, float) and b == 0.0)]
+
+
+def test_speed_bad_list_keeps_masked():
+    # np.ma.masked != 0.0 is masked (falsy); the old filter dropped it silently.
+    assert any(b is np.ma.masked for b in SPEED_BAD)
+    assert len(SPEED_BAD) == len(BAD) - 2
+
+
+@pytest.mark.parametrize("region", ["bow", "midbody", "stern"])
+@pytest.mark.parametrize("bad", SPEED_BAD + [np.timedelta64(18, "s"), np.datetime64("2021-07-01")])
+def test_bad_speed_refused(bad, region):
     with pytest.raises((TypeError, ValueError)):
-        fsicr_framing_extent("IA", "bow", 7.5, 5.0, service_speed_kn=bad)
+        fsicr_framing_extent("IA", region, 7.5, 5.0, service_speed_kn=bad)
+
+
+# Section 4.3.1 puts the upper bow ice belt from the stem to at least 0.2 L
+# abaft the FP; a stern frame is never there, so Table 4-6 alone governs it.
+# UIWL 7.5 m: IA stern 7.5 + 1.0 = 8.5 m, IA Super stern 7.5 + 1.2 = 8.7 m
+# (not the belt tops 7.5 + 0.5 + 2 = 10.0 m and 7.5 + 0.6 + 2 = 10.1 m).
+@pytest.mark.parametrize("ice_class, upper", [("IA", 8.5), ("IA Super", 8.7)])
+@pytest.mark.parametrize("speed", [18.0, 20, np.int64(18), np.float32(25.0), 1e308])
+def test_stern_framing_ignores_upper_bow_belt(ice_class, upper, speed):
+    r = fsicr_framing_extent(ice_class, "stern", 7.5, 5.0, service_speed_kn=speed)
+    assert r.upper_bow_ice_belt_top_m is None
+    assert r.upper_limit_m == pytest.approx(upper, rel=1e-12)
+
+
+@pytest.mark.parametrize("ice_class, top", [("IA", 10.0), ("IA Super", 10.1)])
+def test_midbody_framing_keeps_upper_bow_belt(ice_class, top):
+    # 0.2 L abaft the FP can reach the midbody region, so the extension stays there.
+    r = fsicr_framing_extent(ice_class, "midbody", 7.5, 5.0, service_speed_kn=20)
+    assert r.upper_bow_ice_belt_top_m == pytest.approx(top, rel=1e-12)
+    assert r.upper_limit_m == pytest.approx(top, rel=1e-12)
 
 
 # 4.4.2.1: ordinary scantlings where less than 15 % of the span lies in the zone.
@@ -137,3 +167,24 @@ def test_exemption_refuses_length_over_span_and_bad_inputs():
         if not (isinstance(bad, float) and bad == 0.0):
             with pytest.raises((TypeError, ValueError)):
                 fsicr_ordinary_frame_permitted(3.0, bad)
+
+
+# Round 2: the function has no frame-position input, so the docstring is the
+# only place the caller learns to pass the speed only inside the belt.
+def test_docstring_keeps_frame_position_rule():
+    doc = " ".join(fsicr_framing_extent.__doc__.split())
+    assert "Pass the speed only for frames inside the upper bow ice belt" in doc
+    assert "cannot check the frame position" in doc
+    assert "never reported for the stern" in doc
+    assert "may be passed for every" not in doc
+
+
+# A bow or midbody frame aft of the belt's end is called without a speed and
+# gets Table 4-6 alone. UIWL 7.5 m: IA 7.5 + 1.0 = 8.5 m, IA Super
+# 7.5 + 1.2 = 8.7 m (with a speed of 20 kn it would be 10.0 / 10.1 m).
+@pytest.mark.parametrize("ice_class, upper", [("IA", 8.5), ("IA Super", 8.7)])
+@pytest.mark.parametrize("region", ["bow", "midbody"])
+def test_frame_aft_of_belt_takes_no_speed(ice_class, upper, region):
+    r = fsicr_framing_extent(ice_class, region, 7.5, 5.0)
+    assert r.upper_bow_ice_belt_top_m is None
+    assert r.upper_limit_m == pytest.approx(upper, rel=1e-12)

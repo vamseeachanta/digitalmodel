@@ -1,0 +1,1 @@
+- A contract row pins `arc_flash_incident_energy_lee`, which the Deckhand tool of the same name ports, at its tool example (part of #8056).

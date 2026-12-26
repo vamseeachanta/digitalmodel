@@ -153,6 +153,29 @@ sources:
       2025 4,618 / 8,760, 0 (file ends in August). Years 2018 to 2021, 2023 and 2024
       hold at least 70 % of their hours and are used: 47,260 hours. Speeds are held to
       0.1 m/s.
+  isd_011025_heidrun:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 011025-99999 "HEIDRUN" (Norway, ICAO ENHE), hourly wind
+    edition_or_date: yearly files 2013 to 2025, read 26 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/011025-99999-{YEAR}.gz
+    locators:
+      norwegian_sea_heidrun_011025: "file data/regional_metocean/isd_011025_heidrun_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_011025_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 65.333 N 7.317 E and elevation 80 m (isd-history.csv and every record).
+      Every record of the 2013 to 2025 files is report type FM-15 (METAR), about two
+      reports an hour; only FM-15 reports are read. Hours with a valid wind record by
+      calendar year (valid / hours, calm, variable): 2013 8,684 / 8,760, 29, 87;
+      2014 8,717 / 8,760, 43, 114; 2015 8,710 / 8,760, 36, 62; 2016 8,721 / 8,784, 38, 75;
+      2017 8,682 / 8,760, 29, 73; 2018 8,646 / 8,760, 36, 62; 2019 8,695 / 8,760, 34, 89;
+      2020 8,739 / 8,784, 28, 57; 2021 8,606 / 8,760, 23, 108; 2022 8,686 / 8,760, 15, 60;
+      2023 8,643 / 8,760, 32, 87; 2024 8,386 / 8,784, 10, 64; 2025 5,591 / 8,760, 1, 42
+      (file ends in August). Years 2013 to 2024 hold at least 70 % of their hours and
+      are used: 103,915 hours. The largest hourly speed, 39.6 m/s at 2024-02-01 00:00 UTC,
+      lies in a run of hours above 25 m/s from 31 Jan to 1 Feb 2024 and is kept.
+      Speeds are held to 0.1 m/s; METAR reports speed in knots, so the values fall on
+      knot steps.
   isd_868905_albacora_p25:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind
