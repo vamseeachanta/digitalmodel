@@ -335,3 +335,11 @@ functions:
     output: half_band
     expected: 0.30000000000000004
     source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
+
+  - path: digitalmodel.specialized.manufacturing.dfm_check.cad_feature_feasibility_check
+    tool: cad_feature_feasibility_check
+    tool_file: mcp-server/tools/cad-feature-feasibility-check.js
+    parameters: [features, process]
+    output: limit
+    expected: 6.0
+    source: website parity, cad_feature_feasibility_check "Synthetic sheet-metal bracket, 1.5 mm stock (the tool example)" (aceengineer-website#641, tests/parity/mcp-parity/cad_feature_feasibility_check.json first case, violations[1].limit); by hand, the Protolabs sheet-metal minimum flange length is 4 x stock thickness = 4 x 1.5 = 6.0 mm

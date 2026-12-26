@@ -369,6 +369,19 @@ def _tolerance_stackup_1d(fn):
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
+def _cad_feature_feasibility_check(fn):
+    # Tool example: 1.5 mm sheet-metal bracket; violation 1 is the 5 mm flange
+    # against the minimum flange length of 4 x stock thickness.
+    features = [
+        {"type": "hole", "diameter": 1.0, "thickness": 1.5, "edge_distance": 4.0},
+        {"type": "flange", "length": 5.0, "thickness": 1.5},
+        {"type": "tab", "width": 4.0, "length": 12.0, "thickness": 1.5},
+    ]
+    violation = fn(features, "sheet_metal")["violations"][1]
+    assert violation["rule"] == "flange_length_min"
+    return violation
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
