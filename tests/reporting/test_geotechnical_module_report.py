@@ -443,7 +443,10 @@ def test_report_records_revision_i_and_f23_f24():
 
 
 def _scour_factor(kc, m):
-    """Equations 14 to 16 of Larsen, Fuhrman and Sumer (2016), transcribed independently."""
+    """Equations 14 to 16 of Larsen, Fuhrman and Sumer (2016), transcribed independently.
+
+    Coefficients read on 2026-12-26 in the DTU Orbit author version, pages 16 and 17.
+    """
     if m > 0.7:
         return 1.0
     if m <= 0.4:
@@ -463,7 +466,8 @@ def assert_scour_oracle(data):
     close(ex["wave_factor"], _scour_factor(kc, m))
     close(ex["scour_depth_m"], 0.6 * 0.3 * _scour_factor(kc, m))
     close(ex["standard_deviation_m"], 0.2 * 0.3 * _scour_factor(kc, m))
-    # printed on page 31: F 0.80, Se/D 0.48 +/- 0.16, Se 0.14 +/- 0.05 m
+    # printed on page 31 of the author version (read 2026-12-26): F 0.80, Se/D 0.48 +/- 0.16,
+    # Se 0.14 +/- 0.05 m
     assert ex["wave_factor"] == pytest.approx(0.80, abs=0.01)
     assert ex["scour_depth_m"] / 0.3 == pytest.approx(0.48, abs=0.01)
     assert ex["scour_depth_m"] == pytest.approx(0.14, abs=0.005)
@@ -510,6 +514,27 @@ def test_report_records_revision_j_and_f25():
     for marker in ("<b>F25, open (revision J).</b>", "Table 4m.", "Table 4n.", "<td>J</td>",
                    "pipeline_scour"):
         assert marker in page
+
+
+LARSEN_2016_AUTHOR_VERSION = "https://backend.orbit.dtu.dk/ws/files/140504269/Larsenetal2016preprint.pdf"
+
+
+def test_revision_j_cites_the_author_version_it_read():
+    """After-merge read of #7683: each paper fact names the page it was read on."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "public author version" not in page
+    assert "from unrounded velocities" not in page
+    assert "whether the source intends a smoothed transition is not established" not in page
+    assert f'<a href="{LARSEN_2016_AUTHOR_VERSION}">' in page
+    for marker in ("read for this report on 2026-12-26",
+                   "equation 4, page 7", "equations 13 to 15, page 16", "equation 16, page 17",
+                   "Table 1, page 14", "pages 29 to 31", "a 0.55 and b -1.12",
+                   "says nothing about a smoothed transition"):
+        assert marker in page, marker
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    entry = next(c for c in changes if c["revision"] == "J")
+    assert "read in the peer-reviewed author version" in entry["change"]
+    assert "names the page of each" in entry["change"]
 
 
 def _reese(phi_deg, k0):
