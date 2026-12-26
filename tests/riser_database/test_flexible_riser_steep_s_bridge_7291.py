@@ -138,8 +138,8 @@ def test_written_spec_names_what_it_does_not_carry(rows):
     assert spec.metadata.description.endswith("steep_s riser on a mid-water arch")
 
 
-@pytest.mark.parametrize("row_id", ["orcina-a02-pliant-s", "orcina-a02-pliant-s-west"])
-def test_pliant_s_rows_with_a_lower_line_tether_are_still_refused(rows, row_id):
-    (case,) = expand_cases([rows[row_id]], waves=WAVES, vessel_offsets_m=[0.0])
-    with pytest.raises(ValueError, match="seabed tether on the lower line: not established"):
-        to_modular_spec(case)
+def test_steep_s_rows_write_no_link(rows):
+    # Only the pliant-S lower line has a seabed tether (test_flexible_riser_pliant_s_bridge_7291.py).
+    for row_id in ("orcina-a02-steep-s", "orcina-a02-steep-s-west"):
+        _, spec = _spec(rows[row_id])
+        assert not spec.riser.links
