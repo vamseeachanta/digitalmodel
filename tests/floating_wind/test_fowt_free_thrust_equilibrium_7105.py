@@ -13,7 +13,7 @@ The thrust turns with the hull (a follower load, as ``external`` applies it).
 
 The comparator is written here and imports nothing from the module under
 test: its own pitch rotation, its own nested-bisection inversion of the
-grounded elastic catenary (Jonkman 2007, NREL/TP-500-41958, Sec. 4.2, zero
+grounded elastic catenary (Jonkman 2007, NREL/TP-500-41958, Sec. 2.5, zero
 seabed friction), its own hydrostatic, weight and thrust loads, and a damped
 Newton solve of the three balances with a central-difference Jacobian:
 

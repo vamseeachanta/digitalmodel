@@ -59,6 +59,20 @@ sources:
       The region holds no values of its own: its scatter is the data/wave_scatter
       row ndbc-42002-2019-2023, whose citation (same source, with file hashes and the
       station page read for position and depth) is in data/wave_scatter/sources.yml.
+  ndbc_44025_stdmet_2015_2022:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 44025 (Long Island, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    edition_or_date: "Annual historical files 44025h2015, 44025h2016, 44025h2017, 44025h2018, 44025h2019, 44025h2020, 44025h2021 and 44025h2022, as fetched 26 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      us_east_ny_bight_44025: "data/wave_scatter row ndbc-44025-2015-2022: columns WVHT, DPD and MWD, hourly extracts data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row ndbc-44025-2015-2022, whose citation (same source, with file hashes and
+      the station page read for position and depth) is in
+      data/wave_scatter/sources.yml.
   ndbc_42001_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42001 (Mid Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"

@@ -452,6 +452,30 @@ def _generator_sizing_screen(fn):
     return result
 
 
+def _microgrid_load_step_screen(fn):
+    # Issue #8065 tool example: 100 MVA island, H 5 s, 5 % droop, Tg 0.5 s, 10 MW step, 20 MW reserve.
+    result = fn(5.0, 5.0, 100.0, 10.0, 20.0, governor_time_constant_s=0.5)
+    t_nadir = 2.0 * math.pi / (3.0 * math.sqrt(3.0))
+    assert math.isclose(result["time_to_nadir_s"], t_nadir, rel_tol=REL_TOL)
+    assert math.isclose(
+        result["frequency_nadir_deviation_hz"], -0.02 * 0.25 * (1.0 + math.exp(-t_nadir)) * 60.0, rel_tol=REL_TOL
+    )
+    assert math.isclose(result["rocof_hz_per_s"], -0.6, rel_tol=REL_TOL)
+    assert math.isclose(result["steady_state_deviation_hz"], -0.3, rel_tol=REL_TOL)
+    assert (result["damping_ratio"], result["natural_frequency_rad_s"]) == pytest.approx((0.5, 2.0), rel=REL_TOL)
+    assert result["load_shed_required_mw"] == 0.0
+    return result
+
+
+def _generation_capacity_reliability(fn):
+    # Issue #8065 tool example: two 50 MW units at q = 0.02, constant 60 MW load, N+1.
+    result = fn([50.0, 50.0], [0.02, 0.02], 60.0, n_plus_k=1)
+    assert result["n_plus_k"]["passes"] is False
+    assert math.isclose(result["n_plus_k"]["margin_mw"], -10.0, rel_tol=REL_TOL)
+    assert math.isclose(result["expected_available_capacity_mw"], 98.0, rel_tol=REL_TOL)
+    return result
+
+
 
 
 # Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
@@ -599,6 +623,67 @@ def _unified_axial_capacity(fn):
     return result
 
 
+def _icp05_axial_capacity(fn):
+    # Issue #7316 tool example: uniform sand, qc 10 MPa, s_v 10 kPa/m, closed-ended 1 m pile at 20 m.
+    depths = list(range(23))
+    result = fn(
+        depths, [10000.0] * 23, [10.0 * z for z in depths],
+        outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0, delta_f_deg=29.0,
+    )
+    assert (result.qc_avg_kpa, result.equivalent_radius_m, result.plugged) == (10000.0, 0.5, None)
+    # Gandina (2018) Table 2.2, closed-ended: max(1 - 0.5 log10(D / D_CPT), 0.3) = 0.3 at D = 1 m.
+    assert 1.0 - 0.5 * math.log10(1.0 / 0.036) < 0.3
+    assert math.isclose(result.base_kn, 0.3 * 10000.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    return result
+
+
+def _fault_current_point_to_point(fn):
+    # Issue #8056 tool example (IAEI Magazine, July/August 2018): 1500 kVA, 5.75 %Z, 480 V on 13200 V at 6740 A.
+    result = fn(transformer_kva=1500.0, transformer_percent_z=5.75, secondary_volts_ll=480.0,
+                primary_volts_ll=13200.0, primary_short_circuit_a=6740.0)
+    fla = 1500e3 / (math.sqrt(3.0) * 480.0)
+    assert math.isclose(result.full_load_current_a, fla, rel_tol=REL_TOL)
+    assert math.isclose(result.fault_current_infinite_source_a, fla * 100.0 / 5.75, rel_tol=REL_TOL)
+    assert result.x_over_r is None
+    return result
+
+
+def _stiff_over_soft_clay_screen(fn):
+    # Issue #7713 tool example: 12 m spudcan, 3 m crust of 80 kPa over 15 kPa, 30000 kN preload.
+    result = fn(diameter_m=12.0, crust_thickness_m=3.0, su_crust_kpa=80.0, su_soft_kpa=15.0,
+                soft_bottom_m=24.0, crust_weight_kn_m3=7.0, soft_weight_kn_m3=6.0, preload_kn=30000.0)
+    area_m2 = math.pi * 12.0**2 / 4.0
+    # Cylindrical punching at the seabed: N su_soft + 3 su_crust t / D, N = 6.05 and 6.34.
+    assert math.isclose(result["peak_load_kn"], (6.05 * 15.0 + 3.0 * 80.0 * 3.0 / 12.0) * area_m2,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["methods"]["punching_6.34"]["peak_load_kn"],
+                        (6.34 * 15.0 + 60.0) * area_m2, rel_tol=REL_TOL)
+    assert result["governing_method"] == "punching_6.05"
+    assert result["punch_through_flag"] is True
+    return result
+
+
+def _zheng_2016_peak_screen(fn):
+    # Issue #7713 tool example: Lee et al. (2022) Table 2 test T1 geometry, 36 kPa over 14 kPa, t / D = 1.
+    result = fn(diameter_m=12.0, crust_thickness_m=12.0, su_crust_kpa=36.0, su_soft_kpa=14.0)
+    assert math.isclose(result["peak_load_kn"], result["q_peak_kpa"] * math.pi * 12.0**2 / 4.0,
+                        rel_tol=REL_TOL)
+    assert result["normalised_inputs"] == {"strength_ratio": 14.0 / 36.0, "thickness_ratio": 1.0,
+                                           "gradient_ratio": 0.0}
+    return result
+
+
+def _alpha_method_capacity(fn):
+    # Issue #7316 tool example of pile_axial_capacity_clay: open-ended 1 m pile, wall 25 mm, 30 m in
+    # Su 60 kPa clay with sigma_v' 150 kPa.
+    result = fn(1.0, 30.0, 60.0, 150.0, wall_thickness_m=0.025)
+    # API RP 2GEO Sec. 8.1.3: psi = 60 / 150 = 0.4 <= 1, alpha = 0.5 psi^-0.5; Nc = 9 on the gross tip.
+    assert math.isclose(result.alpha, 0.5 * 0.4 ** -0.5, rel_tol=REL_TOL)
+    assert math.isclose(result.end_bearing_kn, 9.0 * 60.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    assert result.tip_condition == "plugged"
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -684,3 +769,59 @@ def test_unconfirmed_source_readings_are_marked_assumed(path):
     assert len(sources) == 1, f"{path} must appear once in the table"
     missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
     assert missing == [], f"{path} source note lacks the assumed marking: {missing}"
+
+
+# After-merge read of #8394: the pad row's clause locator and its lateral input.
+PAD_PATH = "digitalmodel.structural.equipment_support.equipment_pad_bearing_check"
+SEISMIC_PATH = "digitalmodel.structural.equipment_support.nonstructural_seismic_force"
+
+
+def _pad_source():
+    sources = [e["source"] for e in ENTRIES if e["path"] == PAD_PATH]
+    assert len(sources) == 1, f"{PAD_PATH} must appear once in the table"
+    return sources[0]
+
+
+@pytest.mark.contracts
+def test_pad_row_cites_the_asce_7_16_asd_seismic_combination():
+    # ASCE 7-16 moved the ASD seismic combinations to 2.4.5; (1.0 + 0.14 SDS) D
+    # + 0.7 Eh is combination 8 there (WoodWorks cantilever diaphragm example, p. 15).
+    source = _pad_source()
+    assert "12.4.2.3" not in source
+    assert "ASCE 7-16 2.4.5 combination 8" in source
+
+
+@pytest.mark.contracts
+def test_pad_row_lateral_input_below_the_chapter_13_minimum_is_marked_synthetic():
+    pad = resolve(PAD_PATH)
+    seen = {}
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return pad(*args, **kwargs)
+
+    CALLS["equipment_pad_bearing_check"](spy)
+    # Eq. 13.3-3 minimum for the example's 200 kN skid at SDS 1.0 g, Ip 1.0:
+    # 0.3 x 1.0 x 1.0 x 200 = 60 kN (Eq. 13.3-1 gives 0.4 x 1 x 1 x 200 / 2.5 = 32 kN).
+    fp_min = resolve(SEISMIC_PATH)(200.0, seen["sds"], 1.0, 2.5, 1.0, 0.0, 10.0)
+    assert fp_min["fp_kn"] == pytest.approx(60.0, rel=REL_TOL)
+    assert fp_min["governing"] == "Eq. 13.3-3 (lower bound)"
+    assert seen["lateral_force_kn"] < fp_min["fp_kn"]
+    source = _pad_source()
+    assert "Fp 40" not in source, "a lateral input below Eq. 13.3-3 is not a calculated Fp"
+    assert "assumed synthetic lateral input of 40 kN" in source
+    assert "below the ASCE 7-16 Eq. 13.3-3 minimum of 60 kN" in source
+
+
+@pytest.mark.contracts
+def test_pad_example_at_the_chapter_13_minimum_fails_sliding():
+    # Same example with Fp = 60 kN: M = 0.7 x 60 x 1.5 = 63 kN m,
+    # q_max = 310.08 / 12 + 6 x 63 / (3 x 16) = 25.84 + 7.875 = 33.715 kPa;
+    # sliding 0.25 x (0.6 - 0.14) x 272 / (0.7 x 60) = 31.28 / 42 = 0.744762 < 1.
+    result = resolve(PAD_PATH)(
+        200.0, (4.0, 3.0), soil_class=4, lateral_force_kn=60.0, lateral_load="seismic",
+        sds=1.0, force_height_m=1.5, pad_weight_kn=72.0, anchor_spacing_m=2.0,
+    )
+    assert result["bearing"]["q_max_kpa"] == pytest.approx(33.715, rel=REL_TOL)
+    assert result["sliding"]["ratio"] == pytest.approx(31.28 / 42.0, rel=REL_TOL)
+    assert result["passes"] is False

@@ -160,7 +160,7 @@ with the 7th edition (June 2018); see issue #6184.
 
 Multi-source check, 23 Dec 2026 (public sources; the rows above were
 unchanged): UR S11 2020 is Rev.10 (Dec 2020), whose wave-load formulas match the
-code, but the code cites Rev.7 (2010) clause numbers (#6180); the scantling
+code. The module now cites the Rev.10 clauses and figures (#6180). The scantling
 formulas follow DNV Rules for Ships, January 2011, Pt.3 Ch.1, and the
 material factor (A34 1.35 included; between grades the f1 of the grade
 met, no interpolation) and the minimum-thickness form
