@@ -278,7 +278,9 @@ VALID = {
         lambda: _pwf(fluid=vlp.FluidProperties(oil_api=-5.0)), 3104.7413940661986),
     "vlp_curve": (
         lambda: _curve(),
-        [2470.0064048075164, 2482.827444448706, 2513.0765254504336],
+        # At zero flow the static column is 70% API 35 oil and 30% water.
+        [200 + (0.7 * 141.5 / 166.5 + 0.3) * 62.4 * 8000 / 144,
+         2482.827444448706, 2513.0765254504336],
     ),
     "vlp_curve cold zero whp": (
         lambda: _curve(rates=(800.0,), watercut=0.0, gor=300.0,
