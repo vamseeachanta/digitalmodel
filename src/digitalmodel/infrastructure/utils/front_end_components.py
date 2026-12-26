@@ -60,9 +60,10 @@ def _json_default(value):
     """Map values json cannot write to JSON types; raise TypeError otherwise.
 
     Accepted: dates, times and timestamps (ISO 8601 text, full precision),
-    np.datetime64 scalars and arrays of any unit (ISO 8601 text, NaT as
-    null), NumPy real, bool and str scalars, other NumPy arrays, and pandas
-    Series and DataFrames (see _pandas_to_json). pd.NaT and pd.NA are null.
+    np.datetime64 scalars and arrays of any unit, ps/fs/as included (ISO
+    8601 text at the value's own precision, NaT as null), NumPy real, bool
+    and str scalars, other NumPy arrays, and pandas Series and DataFrames
+    (see _pandas_to_json). pd.NaT and pd.NA are null.
     Refused with TypeError: every timedelta (datetime.timedelta,
     pd.Timedelta, np.timedelta64 scalar or array, a timedelta column),
     complex values, masked arrays with a masked entry, and any other type.
@@ -78,6 +79,9 @@ def _json_default(value):
         if np.isnat(value):
             return None
         if isinstance(value, np.datetime64):
+            if np.datetime_data(value.dtype)[0] in ("ps", "fs", "as"):
+                # pd.Timestamp reads these counts as ns (ps) or cuts them to ns.
+                return str(np.datetime_as_string(value))
             return pd.Timestamp(value).isoformat()
         raise _not_serializable(value)
     if isinstance(value, (datetime.date, datetime.time)):  # datetime, Timestamp too

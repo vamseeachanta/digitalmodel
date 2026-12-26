@@ -342,3 +342,18 @@ def test_unmasked_masked_array_writes_its_data(tmp_path):
     import numpy as np
 
     assert _saved(tmp_path, m=np.ma.array([1.0, 2.0]))["m"] == [1.0, 2.0]
+
+
+def test_datetime64_finer_than_ns_keeps_its_exact_time(tmp_path):
+    import numpy as np
+
+    ps = np.datetime64("1970-01-01T00:00:01.000000000001", "ps")
+    fs = np.datetime64("1970-01-01T00:00:01.000000000000001", "fs")
+    at = np.datetime64("1970-01-01T00:00:01.000000000000000001", "as")
+    data = _saved(tmp_path, ps=ps, fs=fs, at=at, ps_arr=np.array([ps, "NaT"], dtype="datetime64[ps]"))
+    # main read the 10**12 + 1 picoseconds as nanoseconds: 1000 s later, at
+    # 00:16:40.000000001; fs and as were cut to whole nanoseconds.
+    assert data["ps"] == "1970-01-01T00:00:01.000000000001"
+    assert data["fs"] == "1970-01-01T00:00:01.000000000000001"
+    assert data["at"] == "1970-01-01T00:00:01.000000000000000001"
+    assert data["ps_arr"] == ["1970-01-01T00:00:01.000000000001", None]
