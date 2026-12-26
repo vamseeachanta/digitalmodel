@@ -1,1 +1,1 @@
-- marine_ops.floating_hosts (#7304): the SeaRose FPSO re-read records Wikipedia revision 1383170018 (2026-11-01T09:37:26Z) in place of a null id; a test requires every re-read row to pin its revision id, timestamp and oldid URL.
+- marine_ops.floating_hosts (#7304): the SeaRose FPSO re-read records Wikipedia revision 1383170018 (2026-11-01T09:37:26Z) in place of a null id; no held value changes. A test requires every re-read row to pin its revision id, timestamp and oldid URL.
