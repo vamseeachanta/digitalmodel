@@ -70,6 +70,8 @@ UNRELATED_0075 = Counter({
     ("cathodic_protection/iccp_design.py", "anode_bed_design"): 1,  # anode diameter, m
     # standard deviation of relative depth; the fixture's depth is d/t = 0.80
     ("lookup/f101.py", "review_cases"): 1,
+    # UFC 4-159-03 Table 4-5 wind yaw moment variable a1 for a liner (25 Dec 2026)
+    ("tug/ufc_beam_coefficients.py", "<module>"): 1,
 })
 
 

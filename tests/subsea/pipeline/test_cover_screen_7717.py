@@ -201,3 +201,82 @@ def test_flush_cover_reports_no_berm():
 def test_invalid_berm_inputs_are_refused(overrides):
     with pytest.raises(ValueError):
         screen(**overrides)
+
+
+# Required download in the same form as upheaval_buckling.py's
+# pipeline.required_download: {value, unit}, unit N/m or lbf/in. The comparator
+# is the exact conversion 1 lbf/in = 4.4482216152605 N / 0.0254 m.
+LBF_PER_IN = 4.4482216152605 / 0.0254
+
+
+def test_required_download_with_unit_matches_n_per_m_value():
+    result = screen(required_download={"value": 40.0, "unit": "lbf/in"})
+    d = result["download"]
+    assert d["required_n_per_m"] == pytest.approx(40.0 * LBF_PER_IN, rel=1e-12)
+    assert d["required_input"] == {"value": 40.0, "unit": "lbf/in"}
+    same = screen(required_download_n_per_m=40.0 * LBF_PER_IN)["download"]
+    assert d["margin_n_per_m"] == pytest.approx(same["margin_n_per_m"], rel=1e-12)
+    assert d["status"] == same["status"]
+
+
+def test_required_download_is_read_as_upheaval_buckling_reads_it():
+    from digitalmodel.subsea.pipeline.upheaval_buckling import UpheavalBuckling
+
+    for demand in ({"value": 8000.0, "unit": "N/m"}, {"value": 40.0, "unit": "lbf/in"}):
+        upheaval = UpheavalBuckling().get_required_download({"required_download": demand})
+        cover = screen(required_download=demand)["download"]["required_n_per_m"]
+        assert cover == upheaval
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"required_download": {"value": 40.0, "unit": "kN/m"}},
+        {"required_download": {"value": 0.0, "unit": "N/m"}},
+        {"required_download": {"value": 40.0}},
+        {"required_download": 8000.0},
+        {"required_download": {"value": 8000.0, "unit": "N/m"},
+         "required_download_n_per_m": 8000.0},
+    ],
+)
+def test_invalid_required_download_is_refused(overrides):
+    with pytest.raises(ValueError, match="required_download"):
+        screen(**overrides)
+
+
+# DNV-RP-F109 (October 2010), free DNV edition read 25 Dec 2026; values and clause
+# numbers only. Sec. 3.2, Eq. (3.1): gamma_W b / (w_s + b) = gamma_W / s_g <= 1.00,
+# gamma_W = 1.1 when a low probability of negative buoyancy is not documented.
+# Sec. 3.3: a pipe lighter than the soil needs no further sinking analysis; in soil
+# that is or may be liquefied the pipe should not be lighter than the soil.
+F109 = "DNV-RP-F109 (October 2010)"
+
+
+def test_f109_flotation_in_water_eq_3_1():
+    water = screen()["vertical_stability_in_water"]
+    assert water["safety_factor"] == 1.1
+    assert water["utilisation"] == pytest.approx(1.1 / 2.2, rel=1e-12)
+    assert water["status"] == "pass"
+    assert water["basis"] == f"{F109} Sec. 3.2, Eq. (3.1)"
+    light = screen(pipe_specific_gravity=1.05)["vertical_stability_in_water"]
+    assert light["utilisation"] == pytest.approx(1.1 / 1.05, rel=1e-12)
+    assert light["status"] == "fail"
+
+
+def test_f109_sinking_light_pipe_needs_no_further_analysis():
+    sg_soil = (9000.0 + RHO_W * G) / (RHO_W * G)  # 1.8954
+    sink = screen(pipe_specific_gravity=1.5)["sinking"]
+    assert sink["status"] == "pass"
+    assert sink["soil_specific_gravity"] == pytest.approx(sg_soil, rel=1e-12)
+    assert sink["basis"] == f"{F109} Sec. 3.3"
+    heavy = screen()["sinking"]  # 2.2 > 1.8954: depth of sinking not established
+    assert heavy["status"] == "not established"
+    assert heavy["basis"] == f"{F109} Sec. 3.3"
+
+
+def test_f109_liquefied_backfill_minimum_ratio():
+    flot = screen()["liquefied_backfill"]
+    assert flot["f109_minimum_ratio"] == 1.0
+    assert flot["f109_status"] == "pass"
+    assert flot["basis"] == f"{F109} Sec. 3.3"
+    assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"

@@ -10,16 +10,27 @@ from the top of the bedding upward. The screen reports:
 - the submerged weight of soil in the vertical block of pipe width D above the
   springline. It is the zero-shear term of the vertical slip model. For one
   layer it is gamma' H D + gamma' D^2 (1/2 - pi/8), H being the cover over the
-  crown. The shear term that adds to it (uplift factor of DNV-RP-F110, 2007,
-  Sec. 8.3) is NOT established here; its factors have not been checked
-  against public sources;
+  crown. The shear term that adds to it, DNV-RP-F110 (October 2007) App. B.3,
+  is reported for one sand layer when a friction angle is given
+  (``uplift_resistance.py``); the download check keeps the zero-shear term;
+- flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1):
+  gamma_W / s_g <= 1.00 with gamma_W = 1.1, the factor F109 gives when a low
+  probability of negative buoyancy is not documented;
 - flotation in liquefied backfill: pipe specific gravity over the specific
   gravity of the saturated layer at the springline, (gamma' + rho_w g)/(rho_w g),
-  against a safety factor the caller supplies;
-- sinking: not established (it needs a bearing check of the liquefied layer);
+  against a safety factor the caller supplies, and against 1.00: F109 Sec. 3.3
+  says the pipe should not be lighter than soil that is or may be liquefied
+  when burial is required;
+- sinking, F109 Sec. 3.3: a pipe lighter than the saturated springline layer
+  needs no further sinking analysis ("pass"); for a heavier pipe the depth of
+  sinking is not established (it needs a bearing check of the liquefied layer).
+  F109 checks sinking with maximum and flotation with minimum content density;
+  ``pipe_specific_gravity`` is one value, so run the screen once for each;
 - available download, pipe submerged weight plus the block overburden, against
-  a required download the caller supplies (for example from
-  ``upheaval_buckling.py``).
+  a required download the caller supplies, either in N/m or as
+  ``{value, unit}`` (N/m or lbf/in), the form of ``pipeline.required_download``
+  in ``upheaval_buckling.py``. Both modules read it through
+  ``download_demand.required_download_n_per_m``, so one demand gives one number.
 
 A berm is a symmetric trapezoid of crest width c and side slope s (H:V),
 centred over the pipe, whose height Hb is the part of the cover stack above
@@ -36,8 +47,17 @@ from __future__ import annotations
 import math
 from typing import Mapping, Sequence
 
+from digitalmodel.subsea.pipeline.download_demand import (
+    required_download_n_per_m as _read_required_download,
+)
+from digitalmodel.subsea.pipeline.uplift_resistance import sand_uplift_spread
+
 #: Standard gravity, m/s^2 (CGPM 1901, exact).
 G = 9.80665
+
+#: DNV-RP-F109 (October 2010) edition label and Sec. 3.2 water flotation factor.
+F109 = "DNV-RP-F109 (October 2010)"
+F109_GAMMA_W = 1.1
 
 #: Materials recognised for a layer; silt and clay draw a warning.
 MATERIALS = ("sand", "gravel", "rock", "silt", "clay")
@@ -84,10 +104,13 @@ def buried_pipe_cover_screen(
     bedding_thickness_m: float,
     layers: Sequence[Mapping],
     required_download_n_per_m: float | None = None,
+    required_download: Mapping | None = None,
     flotation_safety_factor: float | None = None,
     seawater_density_kg_per_m3: float = 1025.0,
     berm_crest_width_m: float | None = None,
     berm_side_slope_h_per_v: float | None = None,
+    uplift_friction_angle_deg: float | None = None,
+    uplift_roughness: float | None = None,
 ) -> dict:
     """Screen a trench and cover stack over a buried pipe (see module docstring).
 
@@ -97,6 +120,17 @@ def buried_pipe_cover_screen(
     inside the trench unless ``berm_crest_width_m`` and
     ``berm_side_slope_h_per_v`` are both given; then the part of the stack
     above the seabed is a berm.
+
+    The required download is given as ``required_download_n_per_m`` or as
+    ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
+    not both.
+
+    ``uplift_friction_angle_deg`` (and ``uplift_roughness`` for the KP model)
+    adds the DNV-RP-F110 (October 2007) App. B.3 sand uplift resistance, with
+    the shear term, for every f model (``uplift_resistance.sand_uplift_spread``).
+    It is reported only for one sand layer from below the springline to the
+    top of the cover, without a berm. The download check keeps the zero-shear
+    overburden.
     """
     d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
@@ -109,6 +143,9 @@ def buried_pipe_cover_screen(
     bedding = _finite_positive("bedding_thickness_m", bedding_thickness_m, allow_zero=True)
     rho_w = _finite_positive("seawater_density_kg_per_m3", seawater_density_kg_per_m3)
     length = 1000.0  # quantities are reported per km
+    if required_download is not None and required_download_n_per_m is not None:
+        raise ValueError("give required_download or required_download_n_per_m, not both")
+    req_from_input = _read_required_download(required_download)
     if not layers:
         raise ValueError("layers must contain at least one cover layer")
     if width < d:
@@ -199,14 +236,29 @@ def buried_pipe_cover_screen(
         warnings.insert(0, f"cover over the crown {cover:.3f} m is thinner than the "
                            f"pipe diameter {d:.3f} m")
 
+    water_util = F109_GAMMA_W / sg_pipe
+    in_water = {"safety_factor": F109_GAMMA_W, "utilisation": water_util,
+                "status": "pass" if water_util <= 1.0 else "fail",
+                "basis": f"{F109} Sec. 3.2, Eq. (3.1)"}
+
+    sinking = {"status": "not established", "basis": f"{F109} Sec. 3.3",
+               "reason": "sinking in liquefied backfill needs a bearing check of the "
+                         "liquefied layer, which this screen does not make"}
     if springline_layer is None:  # bedding reaches above the springline
         liquefied = {"status": "not established",
                      "reason": "the springline lies in the bedding, whose unit weight is not an input"}
+        sinking["reason"] = "the springline lies in the bedding, whose unit weight is not an input"
     else:
         sg_soil = (springline_layer[1] + gamma_w) / gamma_w
         ratio = sg_pipe / sg_soil
         liquefied = {"layer": springline_layer[0], "soil_specific_gravity": sg_soil,
-                     "ratio": ratio}
+                     "ratio": ratio, "f109_minimum_ratio": 1.0,
+                     "f109_status": "pass" if ratio >= 1.0 else "fail",
+                     "basis": f"{F109} Sec. 3.3"}
+        sinking["soil_specific_gravity"] = sg_soil
+        if sg_pipe < sg_soil:
+            sinking.update(status="pass", reason="pipe lighter than the saturated "
+                           "springline layer: no further sinking analysis is required")
         if flotation_safety_factor is None:
             liquefied.update(status="not established",
                              reason="no flotation safety factor supplied")
@@ -214,16 +266,39 @@ def buried_pipe_cover_screen(
             sf = _finite_positive("flotation_safety_factor", flotation_safety_factor)
             liquefied.update(required_ratio=sf, status="pass" if ratio >= sf else "fail")
 
-    if required_download_n_per_m is None:
+    if required_download_n_per_m is None and req_from_input is None:
         download = {"available_n_per_m": w_sub + overburden, "status": "not established",
                     "reason": "no required download supplied"}
     else:
-        req = _finite_positive("required_download_n_per_m", required_download_n_per_m,
-                               allow_zero=True)
+        if req_from_input is not None:
+            req = req_from_input
+        else:
+            req = _finite_positive("required_download_n_per_m", required_download_n_per_m,
+                                   allow_zero=True)
         available = w_sub + overburden
         download = {"available_n_per_m": available, "required_n_per_m": req,
                     "margin_n_per_m": available - req,
                     "status": "pass" if available >= req else "fail"}
+        if req_from_input is not None:
+            download["required_input"] = dict(required_download)
+
+    if uplift_friction_angle_deg is None:
+        uplift = {"status": "not established",
+                  "reason": "no uplift_friction_angle_deg supplied; the overburden is the "
+                            "zero-shear term only (DNV-RP-F110, October 2007, App. B.3)"}
+    elif (berm_height > 0.0 or springline_layer is None
+          or springline_layer[0] != parsed[-1][0] or parsed[-1][1] != "sand"):
+        uplift = {"status": "not established",
+                  "reason": "the DNV-RP-F110 App. B.3 sand model is applied to one sand "
+                            "layer from below the springline to the top of the cover, "
+                            "without a berm; layered covers are not established"}
+    else:
+        uplift = sand_uplift_spread(
+            pipe_outer_diameter_m=d, cover_height_m=cover,
+            submerged_unit_weight_n_per_m3=parsed[-1][4],
+            friction_angle_deg=uplift_friction_angle_deg, roughness=uplift_roughness)
+        uplift["status"] = "established"
+        uplift["layer"] = parsed[-1][0]
 
     return {
         "cover_over_crown_m": cover,
@@ -231,20 +306,17 @@ def buried_pipe_cover_screen(
         "quantities_per_km_m3": quantities,
         "berm": berm,
         "liquefied_backfill": liquefied,
-        "sinking": {"status": "not established",
-                    "reason": "sinking in liquefied backfill needs a bearing check of the "
-                              "liquefied layer, which this screen does not make"},
-        "uplift_shear_resistance": {
-            "status": "not established",
-            "reason": "the shear term of the vertical slip model (uplift factor, "
-                      "DNV-RP-F110 2007 Sec. 8.3, TO CONFIRM) has not been checked "
-                      "against public sources; the overburden is the zero-shear term only"},
+        "vertical_stability_in_water": in_water,
+        "sinking": sinking,
+        "uplift_shear_resistance": uplift,
         "download": download,
         "warnings": warnings,
         "assumptions": [
             f"seawater density {rho_w} kg/m^3, g = {G} m/s^2",
             "quantities are an estimate from the nominal trapezoidal trench",
             "overburden: vertical block of pipe width above the springline",
+            "pipe_specific_gravity is one content case: F109 Sec. 3.3 checks sinking "
+            "with maximum and flotation with minimum content density",
             "berm: symmetric trapezoid centred over the pipe; each layer above the "
             "seabed is a horizontal slice of it",
         ],

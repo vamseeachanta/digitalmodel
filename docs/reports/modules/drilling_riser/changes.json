@@ -58,5 +58,20 @@
     "change": "Adds conductor_capacity: a synthetic jetted 0.9144 m conductor, 60 m into clay with Su 2 kPa at the mudline rising 1.5 kPa/m, is worked by hand: effective overburden, depth-averaged Su (47 kPa), alpha-method skin friction, the SPE 77357 jetted capacity at 1 and 10 days from a 1,000 kN weight on bit, and the Matlock shallow and deep pressures. F24 (a huge integer input or an out-of-range result raised OverflowError or gave inf) and the boolean half of F25 (a section length of True was read as 1 m) were fixed by #7712. Fix F25, second half: a -inf section length now raises ValueError. Fix F26: a negative width or diameter gave negative shaft or torsional resistance; it now raises ValueError. F27 (below 0.01 day the set-up term is negative, so the capacity falls below the weight on bit) stays open.",
     "date": "2026-12-25",
     "revision": "L"
+  },
+  {
+    "change": "Adds operability: a synthetic 0.8 m/m RAO with a 2.0 m allowable motion gives an Hs limit of 2.5 m, three of five synthetic sea states (1.0 to 4.0 m) are at or below it, and 5 % of 1,500 m water depth gives a 75 m watch circle, each worked by hand. Fix F28: the scatter entries of operability_fraction were not checked, so a NaN Hs counted as a non-operable sea state and a negative or boolean Hs as an operable one; each now raises ValueError. Fix F29: finite inputs whose Hs limit or watch circle left the float range returned inf; they now raise ValueError. F30 (an empty scatter reads 0.0) and F31 (the amplitude basis of the allowable motion is not stated) stay open. The operability atlas is rebuilt as 52cce70ba717 with an identical grid, and the generic campaign basis takes the new operability.py digest.",
+    "date": "2026-12-25",
+    "revision": "M"
+  },
+  {
+    "change": "Fix F30: operability_fraction gave 0.0 for an empty scatter, which read as never operable although no sea state was evaluated; an empty list, tuple or array now raises ValueError, and the two tests that pinned 0.0 now assert the refusal. The operability atlas is rebuilt for the new operability.py digest with an identical grid. F31 stays open.",
+    "date": "2026-12-25",
+    "revision": "N"
+  },
+  {
+    "change": "Adds operability_screening: the verdict band uc x (1 -/+ eps) at two synthetic atlas points, worked by hand (OPERABLE at 0.838, ESCALATE at 1.014 whose band straddles 1.0), and the direct run reproducing an atlas node. Fix F32: a boolean or string offset or current, and a boolean depth, tension, length or stroke, were read as numbers and gave a verdict. Fix F33: the direct run screened a negative current as the same positive speed. Fix F34: the direct run raised OverflowError or ZeroDivisionError. Each now raises ValueError; negative and infinite atlas points still escalate.",
+    "date": "2026-12-25",
+    "revision": "O"
   }
 ]
