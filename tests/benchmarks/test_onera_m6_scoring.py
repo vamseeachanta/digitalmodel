@@ -174,6 +174,7 @@ def test_shock_limits_apply_to_interpolated_crossing(pp, bounds, expected):
 @pytest.mark.parametrize("x, cp", [
     ([], []), ([0.1, 0.2], [1]), ([0.2, 0.1], [-1, 0]),
     ([0.1, 0.2], [np.nan, 0]), ([0.1, 0.2], [True, False]),
+    ([0, True], [-1, 0]), ([0, 1], [-1, True]),
 ])
 def test_bad_samples_cannot_mean_no_shock(pp, x, cp):
     with pytest.raises(ValueError):
@@ -347,6 +348,19 @@ def test_plot_includes_all_requested_runs(pp, surface_case, monkeypatch):
     assert labels.count("run4") == 7
 
 
+@pytest.mark.parametrize("field", ["Cp", "wallShearStress"])
+def test_surface_fields_have_numeric_components(pp, surface_case, field):
+    pts, polys, fields = pp.read_vtk(surface_case / "postProcessing/wingSurface/400/wing.vtk")
+    fc = pp.flow_conditions(surface_case)
+    for values in (fields[field].astype(bool), np.zeros((len(pts), 2))):
+        fields[field] = values
+        with pytest.raises(ValueError, match=field):
+            pp.integrate(pts, polys, fields, fc)
+        if field == "Cp":
+            with pytest.raises(ValueError, match=field):
+                pp.cut_station(pts, polys, values, 0.5)
+
+
 def test_score_uses_surface_time_for_both_histories(pp, surface_case):
     result = pp.score(surface_case, "400")
     assert result["coefficients"]["last_step"] == result["coefficients"]["split_step"] == 400
@@ -364,24 +378,49 @@ def test_friction_comparison_is_a_snapshot():
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="OpenFOAM Bash workflow")
-@pytest.mark.parametrize("plan", ["", "0:1:1", "50:0:2", "50:nan:2", "50:1:3", "100:1:2 50:1:2"])
-def test_invalid_ramp_never_starts_solver(tmp_path, plan):
+@pytest.mark.parametrize("plan, ranks", [
+    ("", "1"), ("0:1:1", "1"), ("50:0:2", "1"), ("50:nan:2", "1"), ("50:1:3", "1"),
+    ("100:1:2 50:1:2", "1"), ("50:1:1:", "1"), ("50:1:1\nbad", "1"),
+    (f"{2**64 + 50}:1:1", "1"), ("50:1:1", ""), ("50:1:1", str(2**31)),
+])
+def test_invalid_ramp_never_starts_solver(tmp_path, plan, ranks):
     init = tmp_path / "bashrc"
     init.write_text("foamDictionary() { touch started; }\n", encoding="utf-8")
     (tmp_path / "0.orig").mkdir()
-    result = subprocess.run(["bash", SCRIPT.with_name("run_case.sh"), "solve", tmp_path, plan],
+    result = subprocess.run(["bash", SCRIPT.with_name("run_case.sh"), "solve", tmp_path, plan, ranks],
                             env={**os.environ, "OPENFOAM_BASHRC": str(init)})
     assert result.returncode == 2 and not (tmp_path / "started").exists()
 
 
+# v2606 primitiveMesh::checkClosedCells reports open cells first. Even on
+# that path checkGeometry can still write the highAspectRatioCells set.
+_HIGH_ASPECT = " ***High aspect ratio cells found, Max aspect ratio: 12227, number of cells 1\n"
+_ONE_FAILED = "Failed 1 mesh checks.\n"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="OpenFOAM Bash workflow")
-def test_failed_mesh_check_stops_run(tmp_path):
+@pytest.mark.parametrize("log, status, allowed", [
+    ("    Max aspect ratio = 1000 OK.\nMesh OK.\n", 0, True),
+    (_HIGH_ASPECT + _ONE_FAILED, 0, True),
+    (_HIGH_ASPECT.replace("12227", "6.911e+03") + _ONE_FAILED, 0, True),
+    (_ONE_FAILED, 0, False),
+    (" ***Open cells found, max cell openness: 1, number of open cells 1\n"
+     "  <<Writing 1 cells with high aspect ratio to set highAspectRatioCells\n" + _ONE_FAILED, 0, False),
+    (_HIGH_ASPECT + "Failed 2 mesh checks.\n", 0, False),
+    (_HIGH_ASPECT, 0, False),
+    (_HIGH_ASPECT + _ONE_FAILED, 1, False),
+    (_ONE_FAILED + "Mesh OK.\n", 0, False),
+])
+def test_mesh_only_allows_isolated_aspect_failure(tmp_path, log, status, allowed):
     init = tmp_path / "bashrc"
     init.write_text("gmshToFoam() { :; }\nfoamDictionary() { :; }\n"
-                    "checkMesh() { echo 'Failed 1 mesh checks.'; }\n", encoding="utf-8")
+                    'checkMesh() { cat "$CHECK_LOG"; return "$CHECK_STATUS"; }\n', encoding="utf-8")
+    report = tmp_path / "report"
+    report.write_text(log, encoding="utf-8")
     result = subprocess.run(["bash", SCRIPT.with_name("run_case.sh"), "mesh", tmp_path, "wing.msh"],
-                            env={**os.environ, "OPENFOAM_BASHRC": str(init)})
-    assert result.returncode != 0
+                            env={**os.environ, "OPENFOAM_BASHRC": str(init),
+                                 "CHECK_LOG": str(report), "CHECK_STATUS": str(status)})
+    assert (result.returncode == 0) is allowed
 
 
 def test_shock_large_opposing_pressures(pp):

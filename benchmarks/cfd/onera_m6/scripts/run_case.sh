@@ -26,21 +26,38 @@ mesh)
     rm -rf constant/polyMesh/sets 0.orig/.placeholder
     checkMesh > log.checkMesh 2>&1
     grep -E "cells:|Max aspect|non-orthogonality Max|Max skewness|Failed|Mesh OK" log.checkMesh
-    grep -q "Mesh OK" log.checkMesh
+    # The thin M6 wall layers can exceed v2606's aspect ratio threshold.
+    # Match checkClosedCells itself: open cells can also write the aspect set.
+    awk '
+        /^[[:space:]]*[*][*][*]High aspect ratio cells found, Max aspect ratio:/ { aspect++ }
+        /^[[:space:]]*Mesh OK[.][[:space:]]*$/ { ok++ }
+        /^[[:space:]]*Failed [0-9]+ mesh checks[.][[:space:]]*$/ { failed++; count = $2 }
+        END {
+            if (ok == 1 && !failed && !aspect) exit 0
+            if (!ok && failed == 1 && count == 1 && aspect == 1) {
+                print "Continuing with high aspect ratio cells on the M6 grid. Inspect log.checkMesh."
+                exit 0
+            }
+            exit 1
+        }
+    ' log.checkMesh
     ;;
 solve)
     # run_case.sh solve <case> "<end1>:<maxCo1>:<order1> <end2>:<maxCo2>:<order2> ..." [ranks]
     # Runs LTS segments up to each end iteration at the given maxCo (a ramp) and
     # convection order (1 = upwind, uncorrected Laplacian; 2 = linearUpwind, limited 0.5),
     # restarting from the latest decomposed time; reconstructs at the end.
-    plan=$3 np=${4:-12}
-    [[ $np =~ ^[1-9][0-9]*$ && $plan =~ [^[:space:]] ]] || exit 2
+    plan=$3 np=${4-12}
+    # MPI takes an int rank count. read consumes only the first line of a plan.
+    [[ $np =~ ^[1-9][0-9]*$ ]] && [ "$np" -le 2147483647 ] || exit 2
+    [[ $plan =~ [^[:space:]] && $plan != *$'\n'* ]] || exit 2
     read -ra segments <<< "$plan"
     previous=0
     for seg in "${segments[@]}"; do
         IFS=: read -r n co order <<< "$seg"
-        if ! [[ $n =~ ^[1-9][0-9]*$ && $order =~ ^[12]$ ]] ||
-            ! ((n > previous && n % 50 == 0)) ||
+        # The test builtin rejects overflow before Bash arithmetic can wrap n.
+        if ! [[ $seg =~ ^[1-9][0-9]*:[^:]+:[12]$ ]] ||
+            ! [ "$n" -gt "$previous" ] || ((n % 50 != 0)) ||
             ! awk -v co="$co" 'BEGIN {exit !(co ~ /^[0-9]*[.]?[0-9]+([eE][+-]?[0-9]+)?$/ && co+0 > 0 && co+0 <= 1.7976931348623157e308)}'; then
             echo "invalid segment $seg: increasing multiples of 50, positive maxCo and order 1 or 2 required" >&2
             exit 2

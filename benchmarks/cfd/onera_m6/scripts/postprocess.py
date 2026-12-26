@@ -107,6 +107,19 @@ def read_vtk(path: Path):
     return pts, polys, fields
 
 
+def _samples(name, values, shape=None):
+    # NumPy promotes mixed [True, 0.5] to floats, losing the Boolean marker.
+    if not isinstance(values, np.ndarray) and any(
+        isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat
+    ):
+        raise ValueError(f"invalid {name} samples")
+    a = np.asarray(values)
+    if (a.dtype.kind not in "fiu" or not np.isfinite(a).all()
+            or (shape is not None and a.shape != shape)):
+        raise ValueError(f"invalid {name} samples")
+    return a
+
+
 def integrate(pts, polys, fields, fc) -> dict:
     """Pressure and friction force coefficients. Face normals of the wing patch
     point out of the fluid (into the wing), so the force on the wing is
@@ -115,6 +128,8 @@ def integrate(pts, polys, fields, fc) -> dict:
     q = dynamic_pressure(fc)
     if not polys:
         raise ValueError("empty surface")
+    pressure = _samples("Cp", fields["Cp"], (len(pts),))
+    shear = _samples("wallShearStress", fields["wallShearStress"], (len(pts), 3))
     lift = np.array([-math.sin(ALPHA), 0, math.cos(ALPHA)])
     drag = np.array([math.cos(ALPHA), 0, math.sin(ALPHA)])
     fp = np.zeros(3)
@@ -125,8 +140,8 @@ def integrate(pts, polys, fields, fc) -> dict:
         sa = np.zeros(3)
         for a, b in zip(poly, poly[1:] + poly[:1]):
             sa += 0.5 * np.cross(pts[a] - c, pts[b] - c)
-        cp = fields["Cp"][poly].mean()
-        tau = fields["wallShearStress"][poly].mean(axis=0)
+        cp = pressure[poly].mean()
+        tau = shear[poly].mean(axis=0)
         fp += cp * q * sa
         fv += -tau * np.linalg.norm(sa)
         area += np.linalg.norm(sa)
@@ -144,6 +159,7 @@ def integrate(pts, polys, fields, fc) -> dict:
 def cut_station(pts, polys, cp, y0):
     """Intersect the surface triangulation with the plane y = y0."""
     y0 = finite("y0", y0)
+    cp = _samples("Cp", cp, (len(pts),))
     xs, zs, cs = [], [], []
     for poly in polys:
         for a, b in zip(poly, poly[1:] + poly[:1]):
@@ -191,9 +207,8 @@ def read_experiment():
 
 def shock_position(x, cp):
     """Aft-most x/c in (0.02, 0.98) where Cp rises through Cp* (supersonic -> subsonic)."""
-    x, cp = np.asarray(x), np.asarray(cp)
+    x, cp = _samples("x/c", x), _samples("Cp", cp)
     if (x.ndim != 1 or x.size < 2 or cp.shape != x.shape
-            or any(a.dtype.kind not in "fiu" or not np.isfinite(a).all() for a in (x, cp))
             or x[0] < 0 or x[-1] > 1 or np.any(x[1:] <= x[:-1])):
         raise ValueError("expected finite Cp samples at increasing x/c in [0, 1]")
     pos = None

@@ -171,6 +171,10 @@ Run from this directory. These commands use the final enthalpy template on both 
 The historical coarse run switched from internal energy at step 2500. Exact replay of
 that restart is not established because the original restart fields are unavailable.
 
+Thin near-wall cells can exceed the OpenFOAM v2606 aspect ratio threshold of 1,000.
+The mesh step continues with a warning only when high aspect ratio is the sole failed
+check. Inspect `log.checkMesh` and the `highAspectRatioCells` set before solving.
+
 ```bash
 source /usr/lib/openfoam/openfoam2606/etc/bashrc     # any v2606 install
 # 1. grid generator from the TMR grids page (wing_release_072319, see SOURCES.md)
