@@ -4,7 +4,8 @@ import math
 import numpy as np
 import pytest
 
-from digitalmodel.geotechnical.mudmat_vhm import evaluate_case, expand_cases
+from digitalmodel.geotechnical.mudmat_vhm import (
+    FACTORED_SLIDES_NOTE, SLIDES_NOTE, evaluate_case, expand_cases)
 
 CLAY = {"name": "c", "status": "synthetic", "condition": "undrained",
         "submerged_unit_weight_kn_m3": 6.0, "undrained_shear_strength_kpa": 20.0}
@@ -77,7 +78,8 @@ def test_governing_matches_calculator_slide_note():
     # Whenever the calculator notes that the base slides, governing must say sliding.
     for soil, h in ((CLAY, 500.0 * (1 + 1e-6)), (SAND, 57.8), (CLAY, 499.0), (SAND, 57.0)):
         out = evaluate_case(_case(soil, 100.0, h))
-        slides = any("slides" in note for note in out["notes"])
+        # The calculator's own note, not the SLIDES_NOTE that evaluate_case appends.
+        slides = any("slides" in note for note in out["notes"] if note != SLIDES_NOTE)
         assert slides == (out["governing"] == "sliding" and math.isnan(out["bearing_utilisation"]))
 
 
@@ -95,6 +97,36 @@ def test_sliding_base_factored_bearing_not_applicable():
     assert out["sliding_utilisation_factored"] == pytest.approx(520.0 / 500.0, rel=1e-12)
     assert math.isnan(out["bearing_utilisation_factored"])
     assert out["status_factored"] == "fail"
+    assert FACTORED_SLIDES_NOTE in out["notes"]
+
+
+@pytest.mark.parametrize("vertical", [2000.0, 2200.0, np.int32(2000)])
+def test_factored_slide_noted_when_unfactored_governing_is_bearing(vertical):
+    # Unfactored: H / (A su) = 400 / (25 * 20) = 0.8 < 1, and bearing governs.
+    # Factored: gamma_s H = 1.3 * 400 = 520 > 500 kN, so the factored base slides:
+    # bearing_utilisation_factored is nan and the notes say so, while governing stays
+    # the unfactored mode.
+    out = evaluate_case(_case(CLAY, vertical, 400.0, resistance_factors=FACTORS))
+    assert out["sliding_utilisation"] == pytest.approx(0.8, rel=1e-12)
+    assert out["governing"] == "bearing"
+    assert 0.8 < out["bearing_utilisation"] <= 1.0
+    assert SLIDES_NOTE not in out["notes"]
+    assert out["sliding_utilisation_factored"] == pytest.approx(1.04, rel=1e-12)
+    assert math.isnan(out["bearing_utilisation_factored"])
+    assert out["status_factored"] == "fail"
+    assert out["notes"].count(FACTORED_SLIDES_NOTE) == 1
+
+
+def test_factored_within_sliding_resistance_has_no_factored_note():
+    # gamma_s H = 1.3 * 300 = 390 <= 500 kN: no factored slide.
+    out = evaluate_case(_case(CLAY, 2000.0, 300.0, resistance_factors=FACTORS))
+    assert math.isfinite(out["bearing_utilisation_factored"])
+    assert FACTORED_SLIDES_NOTE not in out["notes"]
+
+
+def test_unfactored_case_has_no_factored_note():
+    out = evaluate_case(_case(CLAY, 100.0, 510.0))
+    assert FACTORED_SLIDES_NOTE not in out["notes"]
 
 
 def test_sliding_base_with_torsion_still_fails():
