@@ -250,7 +250,7 @@ def test_no_job_or_step_reads_the_edit_fields_outside_the_base_change_workflow()
 PR_ENTRY_JOBS = {
     "pr-base-change.yml": ("quality-gates", "tests"),
     "pr-docs-atlas.yml": ("paths",),
-    "pr-fast.yml": ("pr-tests", "domain-test-aggregate", "ci-image"),
+    "pr-fast.yml": ("domain-test-aggregate", "ci-image"),  # the matrix runs only on forks
     "quality-gates.yml": ("quality-gates",),
     "store-data-tests.yml": ("content-store",),
 }
@@ -319,10 +319,6 @@ def test_pull_request_dependency_caches_follow_the_lockfile() -> None:
     """Every PR job that installs dependencies invalidates them with uv.lock."""
     for name in pull_request_workflows():
         for job in load_workflow(name)["jobs"].values():
-            if name == "pr-fast.yml" and job["name"] == "Domain test aggregate":
-                assert [step["uses"].split("@")[0] for step in job["steps"] if "uses" in step] == [
-                    "actions/download-artifact"]
-                continue
             if "uses" in job:  # The base-change workflow calls two jobs checked here.
                 continue
             if name == "store-data-tests.yml":
@@ -376,47 +372,56 @@ def test_pr_fast_gate_gives_the_required_test_check() -> None:
     job = jobs["pr-tests"]
     assert job["strategy"] == {"fail-fast": False, "matrix": {"runner": [1, 2, 3, 4]}}
     select = next(step for step in job["steps"] if step.get("id") == "select")
-    assert "--runner ${{ matrix.runner }} --runner-count 4" in select["run"]
+    assert '--runner "$runner" --runner-count 4' in select["run"]
+    assert 'test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"' in select["run"]
     upload = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
-    assert upload["with"]["name"] == "pr-fast-gate-${{ matrix.runner }}"
+    assert upload["with"]["name"] == "${{ env.REPORT_PREFIX }}-${{ matrix.runner }}"
     assert upload["if"] == "always()"
     assert job["runs-on"] == "ubuntu-latest"
     assert "continue-on-error" not in job
     (run,) = [step for step in job["steps"] if "fast_gate.py run" in step.get("run", "")]
     assert "--enforce" in run["run"]
-    assert not {"if", "continue-on-error"} & set(run)
+    for step in (select, run):
+        assert '--report-id "$REPORT_PREFIX-$runner"' in step["run"]
+        assert step["if"] == "env.PARTITIONS != ''"
+        assert "continue-on-error" not in step
+    # Both routes use identical selection, provisioning, test and budget steps.
+    assert jobs["domain-test-aggregate"]["steps"][:len(job["steps"]) - 1] == job["steps"][:-1]
 
 
-@pytest.mark.parametrize("status", ["success", "failure", "cancelled", "skipped"])
-def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
-    job = load_workflow("pr-fast.yml")["jobs"]["domain-test-aggregate"]
-    assert job["name"] == "Domain test aggregate"
-    assert job["needs"] == "pr-tests"
-    assert job["runs-on"] == "ubuntu-latest"
-    assert "continue-on-error" not in job
-    download, check = job["steps"]
-    assert download["with"]["pattern"] == "pr-fast-gate-*"
-    assert check["env"]["RESULT"] == "${{ needs.pr-tests.result }}"
-    assert not {"if", "continue-on-error"} & set(check)
-
-    def aggregate():
-        assert check["run"].startswith("python - <<'PY'\n")
-        code = check["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
-        return subprocess.run([sys.executable, "-c", code], cwd=tmp_path,
-                              env={**os.environ, "RESULT": status, "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
-
-    for runner, path in enumerate(["a", "b", "c", "d"], 1):
-        folder = tmp_path / f"pr-fast-gate-{runner}"
-        folder.mkdir()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": [path]}))
-        (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
-    assert (aggregate().returncode == 0) == (status == "success")
-    if status == "success":
-        assert "12 tests" in (tmp_path / "summary").read_text()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": ["a"]}))
-        assert aggregate().returncode != 0  # duplicate a and missing b
-        (folder / "result.json").unlink()
-        assert aggregate().returncode != 0
+@pytest.mark.parametrize("fork", [False, True])
+def test_one_native_required_check_per_head_even_on_a_draft(fork):
+    workflow = load_workflow("pr-fast.yml")
+    assert workflow["permissions"] == {"contents": "read", "actions": "read"}
+    assert "pull_request_target" not in (workflow.get("on") or workflow[True])
+    assert workflow["env"]["PR_HEAD_SHA"] == "${{ github.event.pull_request.head.sha }}"
+    assert workflow["concurrency"]["cancel-in-progress"] is True
+    jobs = workflow["jobs"]
+    matrix = jobs["pr-tests"]
+    gate = jobs["domain-test-aggregate"]
+    assert [key for key, job in jobs.items() if job["name"] == "Domain test aggregate"] == ["domain-test-aggregate"]
+    assert gate["needs"] == "pr-tests" and gate["if"] == "${{ always() }}"
+    assert not any("permissions" in job or "continue-on-error" in job for job in jobs.values())
+    for draft in (True, False):
+        context = event_context("code update", draft=draft)
+        context["github"]["repository"] = "base/repo"
+        context["github"]["event"]["pull_request"]["head"] = {
+            "repo": {"full_name": "other/repo" if fork else "base/repo"}, "sha": "b" * 40}
+        assert rendered(matrix["if"], context) is fork
+        assert rendered(gate["env"]["PARTITIONS"], context) == ("" if fork else "1 2 3 4")
+    steps = {step["name"]: step for step in gate["steps"]}
+    download = steps["Download all four fork reports"]
+    assert download["if"] == "env.PARTITIONS == ''"
+    assert download["with"]["pattern"] == "${{ env.REPORT_PREFIX }}-*"
+    check = steps["Verify all four results and the combined selection"]
+    assert check["if"] == "always()" and "continue-on-error" not in check
+    assert check["run"] == "python3 scripts/ci/domain_aggregate.py"
+    assert steps["Reject a cancelled run"]["if"] == "cancelled()"
+    for status in ("success", "skipped", "failure", "cancelled"):
+        outcomes = {"env.PARTITIONS": "" if fork else "1 2 3 4",
+                    "needs.pr-tests.result": status if fork else "skipped",
+                    "steps.tests.outcome": "skipped" if fork else status}
+        assert rendered(check["env"]["RESULT"], outcomes) == status
 
 
 def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:

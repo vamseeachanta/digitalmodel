@@ -694,6 +694,8 @@ def command_select(args: argparse.Namespace) -> int:
     result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
                   groups=run_groups(result["selected"], owners, read_list(args.serial), whole, durations))
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.report_id:
+        result["report_id"] = args.report_id
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
         "count": len(result["selected"]),
@@ -796,6 +798,8 @@ def page_check_command(pages: list[str], uv_with: str) -> list[str]:
 
 def command_run(args: argparse.Namespace) -> int:
     selection = json.loads(args.selection.read_text(encoding="utf-8"))
+    if args.report_id and selection.get("report_id") != args.report_id:
+        raise ValueError("PR test selection belongs to another report")
     files = selection["selected"]
     groups = selection.get("groups") or ([{"extras": ["test"], "serial": False, "tests": files}] if files else [])
     if sorted(path for group in groups for path in group["tests"]) != sorted(files):
@@ -849,6 +853,8 @@ def command_run(args: argparse.Namespace) -> int:
         "junit": counts,
         "runs": runs,
     }
+    if args.report_id:
+        result["report_id"] = args.report_id
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"fast gate: {result['verdict']} in {seconds} s over {len(files)} test files")
     if args.enforce:
@@ -947,6 +953,7 @@ def main(argv: list[str] | None = None) -> int:
     chooser = commands.add_parser("select")
     chooser.add_argument("--base", required=True)
     chooser.add_argument("--head", required=True)
+    chooser.add_argument("--report-id", help="bind PR selection and result to the same run, attempt, head and runner")
     chooser.add_argument("--out", type=Path, required=True)
     chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
     chooser.add_argument("--runner", type=int, help="select one numbered PR test partition")
@@ -962,6 +969,7 @@ def main(argv: list[str] | None = None) -> int:
     runner = commands.add_parser("run")
     runner.add_argument("--selection", type=Path, required=True)
     runner.add_argument("--junit", type=Path, required=True)
+    runner.add_argument("--report-id", help="bind PR selection and result to the same run, attempt, head and runner")
     runner.add_argument("--out", type=Path, required=True)
     runner.add_argument("--budget-marker", type=Path, default=ROOT / "tests/.slow-tests.txt",
                         help="exact node IDs from the latest nightly measurements")

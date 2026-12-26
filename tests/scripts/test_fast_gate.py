@@ -880,3 +880,18 @@ def test_parse_cache_gives_the_same_imports_and_ignores_edited_files(tmp_path, m
     monkeypatch.setattr(generate_owners, "_PARSED", {})
     generate_owners.prefetch(tasks)
     assert generate_owners.imported_names(*tasks[0])[0] == {"digitalmodel.c"}
+
+
+def test_pr_report_id_binds_selection_and_result(select_for, tmp_path, monkeypatch):
+    identity = "pr-fast-gate-17-2-" + "a" * 40 + "-1"
+    plan = select_for(["README.md"], "--runner", "1", "--runner-count", "4", "--report-id", identity)
+    assert plan["report_id"] == identity
+    result = tmp_path / "result.json"
+    args = ["run", "--enforce", "--selection", str(tmp_path / "selection.json"),
+            "--out", str(result), "--junit", str(tmp_path / "junit.xml"), "--report-id"]
+    with pytest.raises(ValueError, match="another report"):
+        fast_gate.main([*args, "different-attempt"])
+    assert not result.exists()
+    monkeypatch.setattr(fast_gate.subprocess, "run", lambda *a, **kw: type("Done", (), {"returncode": 0})())
+    assert fast_gate.main([*args, identity]) == 0
+    assert json.loads(result.read_text())["report_id"] == identity

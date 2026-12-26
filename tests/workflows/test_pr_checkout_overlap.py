@@ -52,7 +52,7 @@ def test_checkout_overlaps_the_uv_restore_and_finishes_before_selection():
     assert names[:9] == [BUDGET, COPY, RESTORE, MOUNT, START, SETUP, WAIT, WARM, "Select test files"]
     # The full path runs exactly when the image did not give the checkout.
     for name in (START, SETUP, WAIT):
-        assert by_name[name]["if"] == "steps.image.outcome != 'success'", name
+        assert by_name[name]["if"] == "env.PARTITIONS != '' && steps.image.outcome != 'success'", name
     assert by_name[MOUNT]["if"] == "steps.image-cache.outputs.cache-matched-key != ''"
     setup = by_name[SETUP]["with"]
     # setup-uv reads uv.lock (cache key), uv.toml and pyproject.toml (uv version) from the copy.
@@ -310,7 +310,7 @@ def test_first_test_environment_sync_overlaps_the_selection(tmp_path):
     warm-up fails nothing: the gate's first group repeats the sync and reports."""
     by_name, names = steps()
     assert names.index(WAIT) < names.index(WARM) < names.index("Select test files")
-    assert "if" not in by_name[WARM]  # both the image and the full checkout
+    assert by_name[WARM]["if"] == "env.PARTITIONS != ''"  # both the image and the full checkout
     run = by_name[RUN]["run"]
     uv_with = run.split('--uv-with "', 1)[1].split('"', 1)[0]
     # The launcher fast_gate.pytest_command builds for a group with the test extra.
@@ -329,7 +329,8 @@ def test_first_test_environment_sync_overlaps_the_selection(tmp_path):
     runner.mkdir()
     (runner / "test-budget.status").write_text("0\n", encoding="utf-8")
     (runner / "test-budget.log").write_text("", encoding="utf-8")
-    env = {**os.environ, "RUNNER_TEMP": str(runner), "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "PARTITIONS": "1", "REPORT_PREFIX": "fixture",
+           "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}
     subprocess.run(["bash", "-e", "-c", by_name[WARM]["run"]], cwd=tmp_path, env=env, check=True, timeout=30)
     assert not calls.exists()  # still running
     subprocess.run(["bash", "-e", "-c", run], cwd=tmp_path, env=env, check=True, timeout=30)
