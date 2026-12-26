@@ -33,7 +33,7 @@ unstated bend radius of its underlying path. Not covered (see #7300):
 tensioner capacity, ramp angle, stinger radius of
 the frame-built stinger (E03, supports on frame lines) and of the articulated
 stinger (E04, roller boxes with explicit supports), steel grade, J-lay and reel-lay rows, and the rest of an OrcaFlex
-modular-generator S-lay spec (vessel; the pipeline grade and coating are caller assumptions).
+modular-generator S-lay spec.
 ``slay_stinger`` and ``slay_tensioner`` write the generator's ``Stinger`` and
 ``Tensioner`` blocks (``solvers/orcaflex/modular_generator/schema/equipment.py``)
 where the catalogue holds them: the E01 simple-geometry support path and the
@@ -54,6 +54,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
@@ -543,7 +544,8 @@ def slay_vessel(row_id: str, *, beam_m: float, draft_m: float,
                 directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
     """Modular-generator ``equipment.vessel`` block of a row's source vessel.
 
-    ``loa`` is the source vessel type length, ``displacement`` the Draught1
+    For scaling, ``loa`` assumes the source length between perpendiculars.
+    Actual length overall is not established. ``displacement`` is the Draught1
     mass (kg to te) and ``gyration_radii`` sqrt(I/M) of the diagonal of its
     inertia tensor, so the generator writes the source mass and inertia back.
     ``cog`` is the source centre of mass and ``position`` and ``orientation``
@@ -555,7 +557,7 @@ def slay_vessel(row_id: str, *, beam_m: float, draft_m: float,
         ValueError: beam or draft is not a finite positive number.
     """
     for name, value in (("beam_m", beam_m), ("draft_m", draft_m)):
-        if not (math.isfinite(value) and value > 0):
+        if isinstance(value, (bool, np.bool_)) or not (math.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
     row = pipelay_row(row_id, directory)
     vessel = row["vessel"]
@@ -578,6 +580,8 @@ def slay_vessel(row_id: str, *, beam_m: float, draft_m: float,
     return {
         "vessel": block,
         "notes": [
+            "the length between perpendiculars is assumed for loa to preserve generator "
+            "scaling. Actual length overall is not established",
             "beam and draft are caller assumptions: the source vessel type holds neither, "
             "and the generator writes neither when a displacement is given",
             "mass, inertia and centre of mass are the source Draught1 values; the source "
