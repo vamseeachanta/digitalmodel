@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -16,6 +17,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     dnv_burst_resistance,
     dnv_maop,
     dnv_pressure_containment_check,
+    dnv_wall_thickness,
 )
 from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import api_burst_pressure
 
@@ -43,9 +45,15 @@ CONSUMED = [
     # +9.3e-10 m, below float32 precision of 0.0159 m (about 1.9e-9 m per ulp).
     pytest.param(np.float32(T), {"t_corr": T}, id="t1_zero_float32_operand"),
     # Second reader, round 2: 20 mm * (1 - 0.9999) - 0.002 mm is exactly zero,
-    # but 1 - 0.9999 cancels and float leaves +2.0002683e-18 m, above the old
+    # but dividing first left +2.0002683e-18 m, above the old
     # cutoff of 3.55e-21 m (scaled by the reduced wall); the new one is 7.1e-17 m.
     pytest.param(0.020, {"t_fab_neg": 99.99, "t_corr": 0.000002}, id="t1_zero_rounding_99p99pct"),
+    # 5 mm at 99.99% leaves 500 nm. Half precision stores the allowance
+    # as 476.837 nm, with a 59.605 nm spacing throughout the subnormal range.
+    pytest.param(
+        0.005, {"t_fab_neg": 99.99, "t_corr": np.float16(5e-7)},
+        id="t1_zero_subnormal_corrosion",
+    ),
 ]
 
 
@@ -80,7 +88,34 @@ def test_dnv_burst_resistance_refuses_missing_corrosion(t_corr):
 def test_dnv_burst_resistance_nanometre_wall_still_positive():
     # 1 nm left: far above the float64 cutoff of 1.13e-16 m
     # (8 eps * (3 * 15.9 mm + 15.899999 mm)).
-    assert dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-9) > 0.0
+    assert dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-9) == pytest.approx(
+        3.0801521094e-6, rel=1e-8
+    )
+
+
+@pytest.mark.parametrize("field", ["t_corr", "t_fab_neg"])
+@pytest.mark.parametrize("value", [False, np.bool_(False), np.array(False), np.complex64(1j)])
+def test_dnv_maop_rejects_non_real_allowances(field, value):
+    with pytest.raises(ValueError, match="t_corr|fab_tol_pct"):
+        dnv_maop(D, T, MAT, **{field: value})
+
+
+@pytest.mark.parametrize("derating", [450, 451, 1e308])
+def test_dnv_maop_refuses_exhausted_yield_strength(derating):
+    with pytest.raises(ValueError, match="temp_derating"):
+        dnv_maop(D, T, MAT, temp_derating=derating)
+
+
+def test_dnv_burst_rejects_pressure_underflow():
+    with pytest.raises(ValueError, match="burst"):
+        dnv_burst_resistance(1e308, 1e-20, MAT)
+
+
+def test_dnv_burst_uses_validated_decimal_geometry():
+    # DNV-OS-F101 (2013) Eq. (5.8), 4 * 432 * 15.9 / (308 * sqrt(3)).
+    mat = PipeMaterial("X65", Decimal(450), Decimal(535))
+    got = dnv_burst_resistance(Decimal("0.3239"), Decimal("0.0159"), mat)
+    assert got == pytest.approx(51.502643234, rel=1e-10)
 
 
 def test_dnv_burst_resistance_thin_remaining_wall_still_positive():
@@ -191,7 +226,19 @@ def test_api_combined_internal_pinned_hand_value():
     ids=["float64", "float32"],
 )
 def test_dnv_burst_resistance_no_corrosion_any_tolerance_below_100_stands(tol):
-    # With t_corr = 0 the true t1 = t (1 - tol/100) > 0 for every tol < 100, so
-    # the sign is certain and the rounding cutoff does not apply (it would
-    # refuse the 9.2e-19 m left by 8.27 mm at nextafter(100, 0) %).
-    assert dnv_burst_resistance(D, 0.008267317205429076, MAT, t_fab_neg=tol) > 0.0
+    # One step below 100% leaves 2^-46 or 2^-17 percentage points.
+    # Eq. (5.8) with f_cb = 432 MPa, no corrosion and a positive wall.
+    step = 2.0**-17 if isinstance(tol, np.float32) else 2.0**-46
+    t1 = 0.008267317205429076 * step / 100
+    expected = 4 * 432 * t1 / (math.sqrt(3) * (D - t1))
+    got = dnv_burst_resistance(D, 0.008267317205429076, MAT, t_fab_neg=tol)
+    assert got == pytest.approx(expected, rel=1e-8, abs=0)
+
+
+def test_sizing_inverts_near_full_tolerance():
+    # With no pressure demand, the reduced wall equals the allowance.
+    # One step below 100% gives a remaining fraction of 2^-46 / 100.
+    got = dnv_wall_thickness(
+        0, 0, 3, MAT, t_corr=2.0**-46 / 100, fab_tol_pct=math.nextafter(100.0, 0.0)
+    )
+    assert got == pytest.approx(1.0)
