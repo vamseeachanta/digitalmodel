@@ -74,6 +74,12 @@ def test_arch_hydrodynamics_match_the_model(catalogue, row_id):
     assert hyd["seabed_friction_coefficient"] == buoy["SeabedFrictionCoefficient"]
     # Reference frame of the unit damping ("Fluid" in both A02 examples).
     assert hyd["damping_relative_to"] == buoy["DampingRelativeTo"]
+    # Global and local applied loads (all zero in both A02 examples; kN to N).
+    for key, native in (("global_applied_loads", "GlobalAppliedLoads"),
+                        ("local_applied_loads", "LocalAppliedLoads")):
+        assert hyd[key] == [
+            {"origin_m": row["Origin"], "force_n": [v * KN for v in row["Force"]],
+             "moment_n_m": [v * KN for v in row["Moment"]]} for row in buoy[native]]
 
 
 @pytest.mark.parametrize("row_id", sorted(ROWS))

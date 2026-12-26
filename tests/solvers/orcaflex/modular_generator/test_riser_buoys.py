@@ -523,3 +523,53 @@ def test_buoy_damping_frame_validated(example, frame):
     data["riser"]["buoys"][0]["damping_relative_to"] = frame
     with pytest.raises(ValidationError, match="damping_relative_to"):
         ProjectInputSpec(**data)
+
+
+# Global and local applied loads (#7296): optional lists of origin, force and
+# moment rows, emitted between the slam data and the seabed friction as in the
+# native lumped buoy (A02 Steep S ``08_buoys.yml``); omitted when not given.
+NATIVE_STEEP_S_BUOYS = REPO / (
+    "docs/domains/orcaflex/examples/modular/A02/A02 Steep S/includes/08_buoys.yml"
+)
+LOAD = {"origin": [0.0, 0.0, -1.0], "force": [1.5, 0.0, -2.0], "moment": [0.0, 3.0, 0.0]}
+
+
+def test_buoy_applied_loads_emitted_in_native_order(example, tmp_path):
+    data = copy.deepcopy(example)
+    buoy = data["riser"]["buoys"][0]
+    buoy["global_applied_loads"] = [LOAD]
+    buoy["local_applied_loads"] = [LOAD, {"origin": [1, 2, 3], "force": [0, 0, 0],
+                                         "moment": [0, 0, 0]}]
+    buoy["slam_area"] = 0
+    buoy["seabed_friction_coefficient"] = 0
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    assert emitted["GlobalAppliedLoads"] == [
+        {"Origin": [0.0, 0.0, -1.0], "Force": [1.5, 0.0, -2.0], "Moment": [0.0, 3.0, 0.0]}]
+    assert [row["Origin"] for row in emitted["LocalAppliedLoads"]] == [[0, 0, -1], [1, 2, 3]]
+    native = list(_load(NATIVE_STEEP_S_BUOYS)["6DBuoys"][0])
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+    native_row = _load(NATIVE_STEEP_S_BUOYS)["6DBuoys"][0]["GlobalAppliedLoads"][0]
+    assert list(emitted["GlobalAppliedLoads"][0]) == list(native_row)
+
+
+def test_buoy_applied_loads_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    assert "GlobalAppliedLoads" not in emitted
+    assert "LocalAppliedLoads" not in emitted
+
+
+@pytest.mark.parametrize("field", ("global_applied_loads", "local_applied_loads"))
+@pytest.mark.parametrize("bad", (
+    [],
+    [{"origin": [0, 0], "force": [0, 0, 0], "moment": [0, 0, 0]}],
+    [{"origin": [0, 0, 0], "force": [0, float("nan"), 0], "moment": [0, 0, 0]}],
+    [{"origin": [0, 0, 0], "force": [0, 0, 0]}],
+))
+def test_buoy_applied_loads_validated(example, field, bad):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = bad
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)

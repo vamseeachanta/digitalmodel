@@ -13,9 +13,9 @@ OrcaFlex SI unit system (m, te, kN):
   drag areas and force coefficients, drag area moments and moment
   coefficients, added mass coefficients, hydrodynamic inertia and added
   inertia coefficients, unit damping force and moment, slam area and slam
-  force data, the seabed friction coefficient and the damping frame
-  (``DampingRelativeTo``) (kg to te, kg m^2 to te m^2,
-  N to kN);
+  force data, the seabed friction coefficient, the damping frame
+  (``DampingRelativeTo``) and the global and local applied loads (origin,
+  force and moment rows) (kg to te, kg m^2 to te m^2, N to kN, N m to kN.m);
 - ``Umb upper`` (FPSO to Arch) and ``Umb lower`` (Arch to an anchor) with the
   cited sections and end connections. The catalogue's ``infinite`` end
   bending stiffness is written as ``math.inf``, which the riser lines builder
@@ -67,9 +67,8 @@ _POSITIVE = ("umbilical_segment_length_m", "chain_segment_length_m")
 
 MODULAR_BRIDGE_GAPS = (
     "not established: static or dynamic results; no OrcaFlex statics run (no licence)",
-    "not carried: the Arch HydrodynamicMass and TotalContactArea (blank, ~, in the "
-    "example), FluidAccelerationForceCoefficient and the global and "
-    "local applied-load rows (zero in the example; the typed RiserBuoy has no field "
+    "not carried: the Arch HydrodynamicMass, FluidAccelerationForceCoefficient and "
+    "TotalContactArea (blank, ~, in the example; the typed RiserBuoy has no field "
     "for them)",
     "not carried: the FPSO vessel type (RAOs, displacement); the generator's default "
     "vessel type is written",
@@ -231,6 +230,8 @@ def to_modular_spec(bridge: dict[str, Any],
                 "slam_force_data_exit": hydro["slam_force_data_exit"],
                 "seabed_friction_coefficient": hydro["seabed_friction_coefficient"],
                 "damping_relative_to": hydro["damping_relative_to"],
+                "global_applied_loads": _applied_loads_kn(hydro["global_applied_loads"]),
+                "local_applied_loads": _applied_loads_kn(hydro["local_applied_loads"]),
             }],
             "line_types": [
                 {"name": UMBILICAL_LINE_TYPE,
@@ -262,3 +263,10 @@ def to_modular_spec(bridge: dict[str, Any],
                       *tethers, *bridles],
         },
     }
+
+
+def _applied_loads_kn(loads: list[dict[str, list[float]]]) -> list[dict[str, list[float]]]:
+    """Catalogue applied-load rows (m, N, N m) in OrcaFlex SI units (m, kN, kN.m)."""
+    return [{"origin": list(load["origin_m"]),
+             "force": [v / 1000.0 for v in load["force_n"]],
+             "moment": [v / 1000.0 for v in load["moment_n_m"]]} for load in loads]

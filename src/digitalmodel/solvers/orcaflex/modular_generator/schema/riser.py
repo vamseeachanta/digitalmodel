@@ -534,6 +534,28 @@ def _require_finite(v: list[float]) -> None:
         raise ValueError(f"Components must be finite, got {v}")
 
 
+class BuoyAppliedLoad(BaseModel):
+    """One applied-load row of a lumped buoy (OrcaFlex ``GlobalAppliedLoads`` or
+    ``LocalAppliedLoads``): ``Origin`` (m), ``Force`` (kN) and ``Moment`` (kN.m),
+    each [x, y, z] in OrcaFlex SI units.
+
+    The row is constant: the load-versus-time or ``Origin`` frame options of
+    the native data are not carried here.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+    origin: list[float] = Field(..., description="Load origin [x, y, z] (m)")
+    force: list[float] = Field(..., description="Force [x, y, z] (kN)")
+    moment: list[float] = Field(..., description="Moment [x, y, z] (kN.m)")
+
+    @field_validator("origin", "force", "moment")
+    @classmethod
+    def validate_vector3(cls, v: list[float]) -> list[float]:
+        _require_finite(v)
+        return _vector3(v)
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -575,8 +597,12 @@ class RiserBuoy(BaseModel):
         seabed_friction_coefficient: Optional ``SeabedFrictionCoefficient``.
         damping_relative_to: Optional ``DampingRelativeTo``, the frame of the
             unit damping: ``"Earth"`` or ``"Fluid"``.
+        global_applied_loads: Optional ``GlobalAppliedLoads`` rows
+            (``BuoyAppliedLoad``: origin m, force kN, moment kN.m).
+        local_applied_loads: Optional ``LocalAppliedLoads`` rows, same form.
 
-    The moment, damping, damping frame, slam and seabed friction fields are optional so that
+    The moment, damping, damping frame, slam, applied-load and seabed friction
+    fields are optional so that
     existing specs emit the same rows; a buoy that does not give them gets the
     OrcaFlex defaults for those data, which this generator does not state.
     """
@@ -618,6 +644,10 @@ class RiserBuoy(BaseModel):
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
+    global_applied_loads: list[BuoyAppliedLoad] | None = Field(
+        default=None, min_length=1, description="Global applied loads (GlobalAppliedLoads)")
+    local_applied_loads: list[BuoyAppliedLoad] | None = Field(
+        default=None, min_length=1, description="Local applied loads (LocalAppliedLoads)")
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",

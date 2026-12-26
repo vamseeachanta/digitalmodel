@@ -360,7 +360,45 @@
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
           "seabed_friction_coefficient": 0.0,
-          "damping_relative_to": "Fluid"
+          "damping_relative_to": "Fluid",
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -590,7 +628,45 @@
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
           "seabed_friction_coefficient": 0.0,
-          "damping_relative_to": "Fluid"
+          "damping_relative_to": "Fluid",
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -833,7 +909,45 @@
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
           "seabed_friction_coefficient": 0.0,
-          "damping_relative_to": "Fluid"
+          "damping_relative_to": "Fluid",
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -1072,7 +1186,45 @@
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
           "seabed_friction_coefficient": 0.0,
-          "damping_relative_to": "Fluid"
+          "damping_relative_to": "Fluid",
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",

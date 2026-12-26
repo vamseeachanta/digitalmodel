@@ -1,0 +1,1 @@
+- The A02 Arch buoy rows record the global and local applied loads (one zero row each in both A02 examples), and the typed lumped buoy (`BuoyAppliedLoad`) and the steep-S writer emit `GlobalAppliedLoads` and `LocalAppliedLoads` in the native order (#7296).

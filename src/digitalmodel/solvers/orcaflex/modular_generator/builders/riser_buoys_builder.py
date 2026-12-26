@@ -39,7 +39,9 @@ class RiserBuoysBuilder(BaseBuilder):
     def _build_buoy(buoy) -> dict[str, Any]:
         """One lumped buoy; optional moment, damping, slam and seabed data only when given.
 
-        The optional ``DampingRelativeTo`` is written after ``Connection``.
+        The optional ``DampingRelativeTo`` is written after ``Connection``;
+        the optional ``GlobalAppliedLoads`` and ``LocalAppliedLoads`` rows
+        (``Origin``, ``Force``, ``Moment``) after the slam data.
 
         Keys follow the native lumped-buoy order (A02 ``08_buoys.yml``).
         """
@@ -54,6 +56,8 @@ class RiserBuoysBuilder(BaseBuilder):
             "LumpedBuoySlamArea": buoy.slam_area,
             "LumpedBuoySlamForceDataEntry": buoy.slam_force_data_entry,
             "LumpedBuoySlamForceDataExit": buoy.slam_force_data_exit,
+            "GlobalAppliedLoads": _applied_loads(buoy.global_applied_loads),
+            "LocalAppliedLoads": _applied_loads(buoy.local_applied_loads),
             "SeabedFrictionCoefficient": buoy.seabed_friction_coefficient,
         }
         row = {
@@ -81,6 +85,8 @@ class RiserBuoysBuilder(BaseBuilder):
             "LumpedBuoySlamArea": None,
             "LumpedBuoySlamForceDataEntry": None,
             "LumpedBuoySlamForceDataExit": None,
+            "GlobalAppliedLoads": None,
+            "LocalAppliedLoads": None,
             "SeabedFrictionCoefficient": None,
         }
         for key, value in optional.items():
@@ -89,3 +95,11 @@ class RiserBuoysBuilder(BaseBuilder):
             else:
                 row[key] = list(value) if isinstance(value, list) else value
         return row
+
+
+def _applied_loads(loads) -> list[dict[str, list[float]]] | None:
+    """Native applied-load rows, or None when the buoy gives none."""
+    if loads is None:
+        return None
+    return [{"Origin": list(load.origin), "Force": list(load.force),
+             "Moment": list(load.moment)} for load in loads]
