@@ -2,7 +2,7 @@ name: PR fast gate
 
 # The required test check for pull requests. Target: under a minute from push.
 #
-# Four parallel GitHub-hosted runners, Python 3.12:
+# Four test partitions on GitHub-hosted Linux, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
 #      through tests/OWNERS.toml. It keeps tests that read changed modules
 #      and folder audits. Unknown readers keep the whole unit. Changed tests
@@ -14,15 +14,14 @@ name: PR fast gate
 #      full runs on main and nightly (Full Matrix Sweep).
 #   2. scripts/ci/fast_gate.py run orders groups and files by duration,
 #      longest first, with a separate pytest process per set of extras,
-#      as the nightly shards install them, over all CPU cores (pytest-xdist).
+#      as the nightly shards install them, with pytest-xdist.
 #      Tests marked slow (over 5 s; scripts/ci/slow_tests.txt) are left out and
 #      each test stops after 60 s. A successful nightly sweep also
 #      supplies exact test IDs over the repository budget.
 #      Contracts and explicitly selected reference cases include slow tests.
 #
-# Each runner selects from the same merge commit, then takes its share by
-# file duration. The required check verifies all four results and exact coverage
-# without another repository checkout.
+# Same repository: one native check owns all four workers, including on a
+# single-job rerun. Fork: keep the matrix and downstream job. See docs/ci/p214.md.
 
 on:
   workflow_call:
@@ -45,8 +44,14 @@ env:
   UV_LINK_MODE: hardlink
   LLM_WIKI_PATH: ${{ github.workspace }}
 
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  REPORT_PREFIX: pr-fast-gate-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.pull_request.head.sha }}
+
 jobs:
   pr-tests:
+    if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+    env:
+      PARTITIONS: ${{ matrix.runner }}
     name: PR tests (runner ${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -64,7 +69,9 @@ jobs:
       # that passed there, above their limit. Each nightly sweep runs every test
       # whatever the list says. With no such budget, run every case the gate
       # previously selected. "Run the selected tests" waits for it.
-      - name: Read the nightly test budget
+      - &budget
+        name: Read the nightly test budget
+        if: env.PARTITIONS != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -96,7 +103,9 @@ jobs:
       # The root files of the merge commit (uv.lock, uv.toml, pyproject.toml; about
       # one second) and the image script. They name the CI image and, without one,
       # are all setup-uv reads.
-      - name: Copy the root files
+      - &copy
+        name: Copy the root files
+        if: env.PARTITIONS != ''
         id: root
         env:
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
@@ -115,7 +124,9 @@ jobs:
       # test environment, the uv cache and a snapshot of main, about 1 GB in one
       # file. It replaces the 725 MB uv cache restore (about 20 s of unpacking) and
       # the 1.7 GB checkout (about 30 s). Any image for this uv.lock serves.
-      - name: Restore the CI image
+      - &restore
+        name: Restore the CI image
+        if: env.PARTITIONS != ''
         id: image-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -128,7 +139,8 @@ jobs:
       # the snapshot. HEAD^1 is the base tip and HEAD what main will look like,
       # as with the full checkout below. tests/workflows/test_ci_image.py compares
       # the two. On any failure the image is unmounted and the full path runs.
-      - name: Mount the CI image and check out the merge commit
+      - &mount
+        name: Mount the CI image and check out the merge commit
         id: image
         if: steps.image-cache.outputs.cache-matched-key != ''
         continue-on-error: true
@@ -152,8 +164,9 @@ jobs:
       # left out of it. A later step adds the history of main when a selected test
       # reads older commits.
       # tests/workflows/test_pr_checkout_overlap.py runs both steps against a local origin.
-      - name: Start the full checkout in the background
-        if: steps.image.outcome != 'success'
+      - &start
+        name: Start the full checkout in the background
+        if: env.PARTITIONS != '' && steps.image.outcome != 'success'
         env:
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
@@ -172,8 +185,9 @@ jobs:
 
       # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
       # wheels come from the cache instead of the package index.
-      - name: Install uv and Python 3.12 (with cache)
-        if: steps.image.outcome != 'success'
+      - &setup
+        name: Install uv and Python 3.12 (with cache)
+        if: env.PARTITIONS != '' && steps.image.outcome != 'success'
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           working-directory: ${{ runner.temp }}/root-files
@@ -184,8 +198,9 @@ jobs:
           prune-cache: false
           save-cache: false
 
-      - name: Wait for the full checkout
-        if: steps.image.outcome != 'success'
+      - &wait
+        name: Wait for the full checkout
+        if: env.PARTITIONS != '' && steps.image.outcome != 'success'
         timeout-minutes: 10
         env:
           MERGE_SHA: ${{ github.sha }}
@@ -205,7 +220,9 @@ jobs:
       # renews): 2.1 to 3.3 s per runner on 24 Dec 2026. Start it beside the selection
       # with the gate's own launcher. "Run the selected tests" waits for it, so no two
       # uv syncs write the environment at once. On failure the first group repeats it.
-      - name: Prepare the test environment in the background
+      - &warm
+        name: Prepare the test environment in the background
+        if: env.PARTITIONS != ''
         run: |
           (
             if uv run --no-sources --extra test \
@@ -215,12 +232,25 @@ jobs:
             echo "$status" > "$RUNNER_TEMP/test-env.status"
           ) < /dev/null > /dev/null 2>&1 &
 
-      - name: Select test files
+      - &select
+        name: Select test files
+        if: env.PARTITIONS != ''
         id: select
         run: |
-          mkdir -p reports/fast-gate
-          uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
-            --runner ${{ matrix.runner }} --runner-count 4 --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"
+          for runner in $PARTITIONS; do
+            report="$RUNNER_TEMP/$REPORT_PREFIX-$runner"
+            mkdir "$report"
+            GITHUB_OUTPUT="$report/outputs" \
+              uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
+                --report-id "$REPORT_PREFIX-$runner" --runner "$runner" --runner-count 4 --base HEAD^1 --head HEAD --out "$report/selection.json"
+          done
+          # Provision the union of the partitions' prerequisites.
+          for key in node gmsh history browser; do
+            if grep -qx "$key=true" "$RUNNER_TEMP/$REPORT_PREFIX-"*/outputs; then
+              echo "$key=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
@@ -229,7 +259,8 @@ jobs:
       # failed for every file the PR left unchanged. On that clone the blobs of main
       # are fetched too: --refetch --no-filter, after the unshallow, because while
       # the clone is still shallow the server leaves out blobs below the boundary.
-      - name: Fetch the history of main
+      - &history
+        name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
         run: |
           git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
@@ -238,13 +269,15 @@ jobs:
           fi
 
       # Only for the test that formats source locators.
-      - name: Set up Node for source locator formatter
+      - &node
+        name: Set up Node for source locator formatter
         if: steps.select.outputs.node == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
-      - name: Provision source locator formatter
+      - &prettier
+        name: Provision source locator formatter
         if: steps.select.outputs.node == 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/source-locators-formatter" \
@@ -253,7 +286,8 @@ jobs:
           echo "SOURCE_LOCATORS_PRETTIER=$RUNNER_TEMP/source-locators-formatter/node_modules/.bin/prettier" >> "$GITHUB_ENV"
 
       # Only for the gmsh-based shards.
-      - name: Install Gmsh runtime libraries
+      - &gmsh
+        name: Install Gmsh runtime libraries
         if: steps.select.outputs.gmsh == 'true'
         run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq libglu1-mesa)
 
@@ -261,7 +295,8 @@ jobs:
       # a minute, which the first of these tests paid out of its 60 s limit. The repository's
       # own renderer picks the browser, so this opens the one the tests open. A failure here
       # is left to the tests: the rendering is optional there too.
-      - name: Open the browser once before the report tests
+      - &browser
+        name: Open the browser once before the report tests
         if: steps.select.outputs.browser == 'true'
         continue-on-error: true
         timeout-minutes: 3
@@ -275,25 +310,52 @@ jobs:
           PY
 
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
-      - name: Run the selected tests
+      - &run_tests
+        name: Run the selected tests
+        id: tests
+        if: env.PARTITIONS != ''
         run: |
           until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.2; done
           cat "$RUNNER_TEMP/test-budget.log"
           test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
           until [ -s "$RUNNER_TEMP/test-env.status" ]; do sleep 0.2; done
           cat "$RUNNER_TEMP/test-env.log"
-          uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
-            --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
-            --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
-            --selection reports/fast-gate/selection.json \
-            --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
+          run_partition() {
+            local runner=$1 workers=logical report="$RUNNER_TEMP/$REPORT_PREFIX-$1"
+            if [[ "$PARTITIONS" == *" "* ]]; then
+              # Independent writable checkouts for tests that modify examples,
+              # and independent uv environments for different sets of extras.
+              local scratch="$RUNNER_TEMP/worker-$runner"
+              mkdir -p "$scratch"/{upper,work,repo}
+              sudo mount -t overlay overlay \
+                -o "lowerdir=$PWD,upperdir=$scratch/upper,workdir=$scratch/work" "$scratch/repo"
+              cd "$scratch/repo"
+              export UV_PROJECT_ENVIRONMENT="$scratch/venv" LLM_WIKI_PATH="$PWD"
+              workers=1
+            fi
+            uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers "$workers" \
+              --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+              --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
+              --report-id "$REPORT_PREFIX-$runner" --selection "$report/selection.json" \
+              --junit "$report/junit.xml" --out "$report/result.json"
+          }
+          pids=()
+          for runner in $PARTITIONS; do
+            run_partition "$runner" &
+            pids+=("$!")
+          done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          exit "$failed"
 
       - name: Upload selection and results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pr-fast-gate-${{ matrix.runner }}
-          path: reports/fast-gate/
+          name: ${{ env.REPORT_PREFIX }}-${{ matrix.runner }}
+          path: ${{ runner.temp }}/${{ env.REPORT_PREFIX }}-${{ matrix.runner }}/
           if-no-files-found: error
           retention-days: 14
 
@@ -303,40 +365,71 @@ jobs:
     name: CI image
     uses: ./.github/workflows/ci-image.yml
 
+  # The fork matrix is skipped before runner allocation on same-repo PRs.
+  # Keep one literal check name and never skip it on a failed dependency.
   domain-test-aggregate:
     name: Domain test aggregate
     needs: pr-tests
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
+    env:
+      PARTITIONS: ${{ github.event.pull_request.head.repo.full_name == github.repository && '1 2 3 4' || '' }}
     steps:
-      - name: Download all four test reports
+      - *budget
+      - *copy
+      - *restore
+      - *mount
+      - *start
+      - *setup
+      - *wait
+      - *warm
+      - *select
+      - *history
+      - *node
+      - *prettier
+      - *gmsh
+      - *browser
+      - *run_tests
+
+      - name: Upload local selections and results
+        if: always() && env.PARTITIONS != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ env.REPORT_PREFIX }}
+          path: ${{ runner.temp }}/${{ env.REPORT_PREFIX }}-*/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Read the verifier for a fork
+        if: env.PARTITIONS == ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/domain_aggregate.py
+          sparse-checkout-cone-mode: false
+
+      - name: Download all four fork reports
+        if: env.PARTITIONS == ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: pr-fast-gate-*
+          pattern: ${{ env.REPORT_PREFIX }}-*
+          path: ${{ runner.temp }}/fork-reports
+
+      - name: Read fork job conclusions for this attempt
+        if: env.PARTITIONS == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            > "$RUNNER_TEMP/fork-jobs.json"
 
       - name: Verify all four results and the combined selection
+        if: always()
         env:
-          RESULT: ${{ needs.pr-tests.result }}
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
+          RESULT: ${{ env.PARTITIONS == '' && needs.pr-tests.result || steps.tests.outcome }}
+        run: python3 scripts/ci/domain_aggregate.py
 
-          if os.environ["RESULT"] != "success":
-              raise SystemExit("A PR test runner did not succeed")
-          folders = [Path(f"pr-fast-gate-{i}") for i in range(1, 5)]
-          selections = [json.loads((p / "selection.json").read_text()) for p in folders]
-          results = [json.loads((p / "result.json").read_text()) for p in folders]
-          expected = selections[0]["all_selected"]
-          combined = sorted(test for s in selections for test in s["selected"])
-          if combined != expected or any(s["all_selected"] != expected for s in selections):
-              raise SystemExit("Incomplete or inconsistent PR test selection")
-          if any(r["verdict"] != "pass" or r["selected_count"] != len(s["selected"])
-                 for s, r in zip(selections, results)):
-              raise SystemExit("Incomplete or failed PR test results")
-          tests = sum(r["junit"]["tests"] for r in results)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"{len(expected)} files or nodes, {tests} tests across four runners\n")
-          PY
+      - name: Reject a cancelled run
+        if: cancelled()
+        run: exit 1

@@ -41,8 +41,9 @@ OPAQUE_STEPS = {
     "parametric-atlas-drift": "54f615aba0fbf38b589f",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    # Both runners apply the nightly budget to ordinary groups. The aggregate checks
-    # their results and exact coverage of the selection without invoking pytest.
+    # P214: the fork matrix and the native check share select --pr and run --enforce
+    # for the same four partitions with the nightly budget. The verifier reads job
+    # conclusions and reports, checks exact coverage and invokes no tests.
     # The background checkout and its wait step run git only; the budget step reads the
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
@@ -50,7 +51,7 @@ OPAQUE_STEPS = {
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
     # promisor clone (git only, no test command). #5509: a background step syncs the
     # test environment and imports digitalmodel and pytest only; it runs no test.
-    "pr-fast": "0447a212d0ade0d95f75",
+    "pr-fast": "45a60af46ce7c44b67ec",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
