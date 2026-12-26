@@ -10,8 +10,13 @@
     "revision": "B"
   },
   {
-    "change": "parse_tag and parse_line_number refuse a non-text value (None, NaN, a number, bytes) with TagError instead of AttributeError, and check_sheet reports such an item tag as invalid-tag (#8459). No reported value changes. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
+    "change": "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Binds revision C to main commit 02865036 (the merge of #8203), which holds the same reviewed sources as branch commit e656e188. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]
