@@ -28,7 +28,7 @@ CHANGES = [{
     "change": "The public function inventory now lists burst_collapse_limits.py (#7859, NOT_EVALUATED), which was added to the package after revision C, and casing_design.gas_column_gradient_psi_ft (#7909, NOT_EVALUATED), the real-gas column gradient that may replace the 0.1 psi/ft default. Section 10 digests now include burst_collapse_limits.py. No casing rating, load profile, design factor or pass result of this example changed.",
 }, {
     "revision": "E", "date": "2026-12-26",
-    "change": "check_collapse now derates the collapse rating for internal pressure (#6015). It requires a positive total depth and a nonnegative hanging weight when supplied. PressureProfile requires strictly increasing depths so interpolation cannot hide a pressure step. collapse_pressure rejects yields below about 17,302 psi because the regime limits have no root or fall out of order. This example uses full evacuation without hanging weight. Its calculated values and verdicts are unchanged.",
+    "change": "check_collapse now derates the collapse rating for internal pressure (#6015). It requires a positive total depth and a nonnegative hanging weight when supplied. Buoyancy requires a mud density from zero up to but excluding the steel density of 65.4 ppg. PressureProfile requires strictly increasing depths so interpolation cannot hide a pressure step. collapse_pressure rejects yields below about 17,302 psi because the regime limits have no root or fall out of order. This example uses full evacuation without hanging weight. Its calculated values and verdicts are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
@@ -74,7 +74,7 @@ INVENTORY = {
         "reduced_yield_under_tension": "Axial-stress-reduced yield [psi]. NOT_EVALUATED.",
         "collapse_pressure_under_tension": "Collapse at the reduced yield [psi]. NOT_EVALUATED.",
         "check_collapse": "Rounded collapse rating over the maximum net external pressure when there is no weight and no internal-pressure derating (edition bulletin_1994, or zero internal pressure); otherwise a full-precision rating derated per depth (edition tr5c3_2015 with internal pressure, or weight). Evaluated (uniaxial only).",
-        "buoyancy_factor": "1 - mud density / 65.4 [-]. Evaluated.",
+        "buoyancy_factor": "1 - mud density / 65.4 [-] for 0 ≤ mud density < 65.4 ppg. Evaluated.",
         "axial_load_profile": "Buoyed hanging weight plus adders [lbf] against depth. Evaluated.",
         "ballooning_tension_delta_lbf": "2 nu dP_i A_i [lbf]. NOT_EVALUATED.",
         "cooling_tension_delta_lbf": "E alpha dT A_s [lbf]. NOT_EVALUATED.",

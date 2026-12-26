@@ -22,6 +22,13 @@ CHANGES = [{
         "a rate and lateral-position table, the nominal drift screen and open "
         "findings F1 to F5. No change in method."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "The buoyancy factor now rejects fluid density at or above the material "
+        "density because the hanging weight must remain positive. The worked "
+        "example uses supplied buoyed weights and its results are unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

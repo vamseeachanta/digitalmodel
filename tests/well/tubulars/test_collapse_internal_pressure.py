@@ -246,6 +246,29 @@ def test_surface_load_fails_with_or_without_hanging_weight(l80_7_29, weight, exp
     assert not result.passes
 
 
+def test_buoyancy_derates_surface_load_at_10_ppg(l80_7_29):
+    # PR #6075 review. Sa = 29 x 10,000 x (1 - 10/65.4) / 8.449427 psi.
+    external = PressureProfile((0.0, TD), (9_350.0, 3_000.0))
+    internal = PressureProfile((0.0, TD), (3_000.0, 3_000.0))
+    result = check_collapse(l80_7_29, external, TD, internal=internal,
+                            weight_ppf=29.0, mud_ppg_for_buoyancy=10.0)
+    assert result.governing_depth_ft == 0.0
+    assert result.governing_load == 6_350.0
+    assert result.min_design_factor == pytest.approx(0.8958, abs=5e-5)
+    assert not result.passes
+
+
+@pytest.mark.parametrize("mud", [65.4, 70.0])
+@pytest.mark.parametrize("weight", [29.0, None])
+def test_collapse_rejects_buoyancy_mud_at_or_above_steel_density(l80_7_29, mud, weight):
+    # At 70 ppg the negative factor previously raised DF to 1.1037 with weight.
+    external = PressureProfile((0.0, TD), (9_350.0, 3_000.0))
+    internal = PressureProfile((0.0, TD), (3_000.0, 3_000.0))
+    with pytest.raises(ValueError, match="mud_ppg"):
+        check_collapse(l80_7_29, external, TD, internal=internal,
+                       weight_ppf=weight, mud_ppg_for_buoyancy=mud)
+
+
 @pytest.mark.parametrize("td, error", [
     (0.0, ValueError), (-1.0, ValueError), (True, TypeError), (False, TypeError),
     (math.nan, ValueError), (math.inf, ValueError),

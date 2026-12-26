@@ -384,9 +384,9 @@ def check_collapse(casing_product: Casing,
     ``internal`` defaults to full evacuation (zero pressure inside).  When
     ``weight_ppf`` is given, the collapse rating is derated for the buoyed
     string tension at each depth per API 5C3 combined loading
-    (:func:`collapse_pressure_under_tension`); the buoyancy mud defaults to
-    the external profile being a mud column only if ``mud_ppg_for_buoyancy``
-    is supplied — otherwise unbuoyed (in-air) weight is used conservatively.
+    (:func:`collapse_pressure_under_tension`). If supplied, ``mud_ppg_for_buoyancy``
+    must be nonnegative and below steel density (65.4 ppg). Omit it to use
+    in-air weight.
 
     ``edition`` selects the internal-pressure treatment (issue #6015):
 
@@ -418,6 +418,8 @@ def check_collapse(casing_product: Casing,
     td_ft = _v.positive("td_ft", td_ft)
     if weight_ppf is not None:
         weight_ppf = _v.non_negative("weight_ppf", weight_ppf)
+    bf = (buoyancy_factor(mud_ppg_for_buoyancy)
+          if mud_ppg_for_buoyancy is not None else 1.0)
     rating = api_round_pressure_psi(casing_product.collapse_psi)
     if internal is None:
         internal = full_evacuation_internal_profile(td_ft)
@@ -444,8 +446,6 @@ def check_collapse(casing_product: Casing,
         sa_per_ft = 0.0
         tag = "internal-pressure-derated"
     else:
-        bf = (buoyancy_factor(mud_ppg_for_buoyancy)
-              if mud_ppg_for_buoyancy is not None else 1.0)
         sa_per_ft = weight_ppf * bf / casing_product.metal_area_in2
         tag = "tension-derated"
     yp = casing_product.grade.min_yield_psi
@@ -517,8 +517,9 @@ def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
 # Axial loads
 # ---------------------------------------------------------------------------
 def buoyancy_factor(mud_ppg: float) -> float:
-    """Buoyancy factor for steel in mud, ``1 - rho_mud / rho_steel``."""
-    _v.non_negative("mud_ppg", mud_ppg)
+    """Buoyancy factor for hanging steel, valid for 0 <= mud_ppg < 65.4."""
+    mud_ppg = _v.in_range("mud_ppg", mud_ppg, 0.0, STEEL_DENSITY_PPG,
+                          high_inclusive=False)
     return 1.0 - mud_ppg / STEEL_DENSITY_PPG
 
 
