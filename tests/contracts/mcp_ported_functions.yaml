@@ -303,3 +303,11 @@ functions:
     output: z
     expected: 65.06172035169753
     source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
+
+  - path: digitalmodel.structural.stress.plane_stress.plane_stress_state
+    tool: plane_stress_state
+    tool_file: mcp-server/tools/plane-stress-state.js
+    parameters: [sigma_x_mpa, sigma_y_mpa, tau_xy_mpa, angle_deg, allowable_mpa]
+    output: sigma_1_mpa
+    expected: 100.0
+    source: hand, aceengineer-website#649 check case 2; sigma_x 80, sigma_y 20 and tau_xy 40 MPa give c = 50 and R = sqrt(30^2 + 40^2) = 50, so sigma_1 = 100 MPa (Lord et al., Strength of Materials, Sec. 12.3; aceengineer-website#657 tests/parity/mcp-parity/plane_stress_state.json, digitalmodel 93ef1b3b)
