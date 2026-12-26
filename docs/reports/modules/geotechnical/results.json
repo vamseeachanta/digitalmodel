@@ -1014,6 +1014,54 @@
         "water_depth_m": 10.0
       }
     },
+    "lateral_soil_springs": {
+      "clay": {
+        "depth_m": 5.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 8000.0,
+        "empirical_j_one": 0.5,
+        "strain_at_half_strength_one": 0.01,
+        "undrained_strength_pa": 20000.0
+      },
+      "clay_cyclic": {
+        "ratios": [
+          1.0,
+          3.0,
+          9.0,
+          15.0,
+          20.0
+        ],
+        "tail_displacement_m": 1.0,
+        "tail_factor_one": 1.0
+      },
+      "clay_static": {
+        "ratios": [
+          1.0,
+          8.0
+        ],
+        "tail_displacement_m": 0.5,
+        "tail_factor_one": 1.0
+      },
+      "sand": {
+        "c1_one": 3.0,
+        "c2_one": 3.5,
+        "c3_one": 60.0,
+        "depth_m": 1.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 10000.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      },
+      "sand_curve": {
+        "fractions": [
+          0.5,
+          1.0
+        ],
+        "tail_displacement_m": 0.05,
+        "tail_factor_one": 1.0,
+        "target_resistance_fraction_one": 0.9
+      },
+      "tributary_length_m": 2.0
+    },
     "layers": [
       [
         10.0,
@@ -1348,6 +1396,186 @@
       "tributary_length_m": 2.0
     },
     "wall_m": 0.025
+  },
+  "lateral_soil_springs": {
+    "clay_cyclic": [
+      {
+        "displacement_m": -1.0,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.5,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.375,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.225,
+        "force_n": -189000.0
+      },
+      {
+        "displacement_m": -0.07500000000000001,
+        "force_n": -216000.0
+      },
+      {
+        "displacement_m": -0.025,
+        "force_n": -150000.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "force_n": 150000.0
+      },
+      {
+        "displacement_m": 0.07500000000000001,
+        "force_n": 216000.0
+      },
+      {
+        "displacement_m": 0.225,
+        "force_n": 189000.0
+      },
+      {
+        "displacement_m": 0.375,
+        "force_n": 162000.0
+      },
+      {
+        "displacement_m": 0.5,
+        "force_n": 162000.0
+      },
+      {
+        "displacement_m": 1.0,
+        "force_n": 162000.0
+      }
+    ],
+    "clay_static": [
+      {
+        "displacement_m": -0.5,
+        "force_n": -300000.0
+      },
+      {
+        "displacement_m": -0.2,
+        "force_n": -300000.0
+      },
+      {
+        "displacement_m": -0.025,
+        "force_n": -150000.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "force_n": 150000.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 300000.0
+      },
+      {
+        "displacement_m": 0.5,
+        "force_n": 300000.0
+      }
+    ],
+    "clay_transition_depth_m": 6.666666666666667,
+    "clay_ultimate_pressure_pa": 150000.0,
+    "fraction_at_ratio_27": 1.5,
+    "inputs": {
+      "clay": {
+        "depth_m": 5.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 8000.0,
+        "empirical_j_one": 0.5,
+        "strain_at_half_strength_one": 0.01,
+        "undrained_strength_pa": 20000.0
+      },
+      "clay_cyclic": {
+        "ratios": [
+          1.0,
+          3.0,
+          9.0,
+          15.0,
+          20.0
+        ],
+        "tail_displacement_m": 1.0,
+        "tail_factor_one": 1.0
+      },
+      "clay_static": {
+        "ratios": [
+          1.0,
+          8.0
+        ],
+        "tail_displacement_m": 0.5,
+        "tail_factor_one": 1.0
+      },
+      "sand": {
+        "c1_one": 3.0,
+        "c2_one": 3.5,
+        "c3_one": 60.0,
+        "depth_m": 1.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 10000.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      },
+      "sand_curve": {
+        "fractions": [
+          0.5,
+          1.0
+        ],
+        "tail_displacement_m": 0.05,
+        "tail_factor_one": 1.0,
+        "target_resistance_fraction_one": 0.9
+      },
+      "tributary_length_m": 2.0
+    },
+    "refusals": {
+      "SpringPoint displacement 10**400": "ValueError: quantities must be finite",
+      "clay ratios 2.0": "ValueError: positive_displacement_ratios_one must be a list or tuple, got float",
+      "clay_spring_curve on a SandPoint": "ValueError: point must be a ClayPoint, got SandPoint",
+      "sand fractions None": "ValueError: displacement_fractions_one must be a list or tuple, got NoneType",
+      "sand target fraction 1.0": "ValueError: resistance fraction must be less than one",
+      "sand_spring_curve on a ClayPoint": "ValueError: point must be a SandPoint, got ClayPoint",
+      "static clay ratio 9 (beyond y/yc 8)": "ValueError: clay knots exceed the local model range",
+      "symmetric_spring_points positive_points None": "ValueError: positive_points must be a list or tuple, got NoneType",
+      "symmetric_spring_points with (y, F) tuples": "ValueError: positive_points must hold SpringPoint values",
+      "tail at the last knot": "ValueError: tail displacement must exceed the last knot",
+      "tail displacement 10**400": "ValueError: quantities must be finite"
+    },
+    "sand_static": [
+      {
+        "displacement_m": -0.05,
+        "force_n": -257400.0
+      },
+      {
+        "displacement_m": -0.02105273870104005,
+        "force_n": -257400.0
+      },
+      {
+        "displacement_m": -0.010526369350520025,
+        "force_n": -179261.6557941519
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.010526369350520025,
+        "force_n": 179261.6557941519
+      },
+      {
+        "displacement_m": 0.02105273870104005,
+        "force_n": 257400.0
+      },
+      {
+        "displacement_m": 0.05,
+        "force_n": 257400.0
+      }
+    ]
   },
   "legacy_scour": {
     "inputs": {
