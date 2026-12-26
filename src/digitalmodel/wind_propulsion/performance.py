@@ -41,6 +41,7 @@ from digitalmodel.wind_propulsion.aero import (
     Rig,
     fold_angle,
     sail_forces_true_wind,
+    side_sign,
 )
 from digitalmodel.wind_propulsion.sources import Source
 
@@ -361,7 +362,9 @@ def unit_coefficient_table(
 
     For any rig: ``X/A = CL * thrust_per_cl + CD * thrust_per_cd`` and
     ``Y/A = CL * side_per_cl + CD * side_per_cd`` [N/m^2]. No coefficient
-    is built in, so the table holds for every polar.
+    is built in, so the table holds for every polar. ``awa_deg`` is folded
+    to [0, 180]; the side columns carry ``side_sign`` of the input angle,
+    as ``sail_forces`` does.
     """
     if not math.isfinite(rho) or rho <= 0:
         raise ValueError(f"rho must be finite and > 0, got {rho}")
@@ -374,14 +377,15 @@ def unit_coefficient_table(
         q = 0.5 * rho * s * s
         for a in awa_deg:
             r = math.radians(fold_angle(a))
+            sign = side_sign(a)
             rows.append({
                 "aws_mps": float(s),
                 "awa_deg": float(fold_angle(a)),
                 "q_pa": q,
                 "thrust_per_cl_n_m2": q * math.sin(r),
                 "thrust_per_cd_n_m2": -q * math.cos(r),
-                "side_per_cl_n_m2": q * math.cos(r),
-                "side_per_cd_n_m2": q * math.sin(r),
+                "side_per_cl_n_m2": sign * q * math.cos(r),
+                "side_per_cd_n_m2": sign * q * math.sin(r),
             })
     return rows
 
