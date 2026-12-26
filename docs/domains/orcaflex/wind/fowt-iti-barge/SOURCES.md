@@ -16,6 +16,8 @@
 
 2. The same commit, folder `glue-codes/openfast/5MW_Baseline/HydroData`: WAMIT `Barge.hst`, `Barge.1` and `Barge.3`, with the HydroDyn input above. `generator_data.yml` holds their hydrostatic, radiation and wave-excitation values (headings 0 to 180 deg in 30 deg steps) and the strip-theory member. It is written by `scripts/fowt/extract_wamit_platform_generator_data.py iti_barge`, which refuses any file whose SHA-256 differs from the pinned digest. Retrieved on 2026-12-26 under the Apache License 2.0.
 
+3. The same commit and the six files of item 1 other than the `.fst`: `system.yml` holds the rigid whole-system mass, centre of gravity and inertia (platform, tower, nacelle and rotor, aggregated as for OC3-Hywind), the centre of buoyancy of the HydroDyn member, the eight MAP fairleads and anchors, and the nominal hull length. It is written by `scripts/fowt/extract_iti_barge_system_data.py`, which refuses any file whose SHA-256 differs from the pinned digest. Retrieved on 2026-12-26 under the Apache License 2.0. `digitalmodel.floating_wind.iti_barge_orcaflex_spec.build_iti_barge_spec` joins `basis.yml`, `system.yml` and `generator_data.yml` into an OrcaFlex generator spec; its still-water check settles the barge 0.127 m down under 2054.8 kN of mooring vertical load (256.8 kN per line), in line with the catenary solve under Vertical balance below.
+
 ## Not established
 
 - Comparison of the system mass with the definition report. The system mass in `basis.yml` is the sum of the ElastoDyn masses (`mass_components`); the blade mass depends on the integration rule by 0.41 % (see `../nrel5mw-rotor/blade_mass.yml`), and mooring line mass is excluded.
@@ -24,5 +26,6 @@
 - Minimum breaking load.
 - Fairlead pretension.
 - Report values, because the definition report was not read for this file.
-- OrcaFlex builder: none exists for this platform; `generator_data.yml` is its hydrodynamic input.
+- The centre of buoyancy in `system.yml` (z = -2 m) is the centroid of the member cylinder (6400 m^3), not of PtfmVol0 (6000 m^3).
+- Member drag in the OrcaFlex spec: the HydroDyn member drag (SimplCd 1.0, SimplAxCd 1.0) is not modelled.
 - Why the WAMIT waterplane stiffness (C33 / (rho g) = 1600 m^2) times the 4 m draft (6400 m^3) differs from PtfmVol0 (6000 m^3). The definition report was not read; no explanation is taken from it.

@@ -30,6 +30,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
+        "f109_peak_load_coefficients",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -40,6 +41,10 @@ DATABASES = frozenset(
 CONSISTENCY_REL_TOL = 1e-6
 # ITTC 7.5-02-01-03 (2011) tables held in data/seawater_properties (#7314).
 SEAWATER_TABLES = ("Table 3", "Table 4")
+# DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
+F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
+# M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
+F109_PEAK_COEFFICIENT_M_ROWS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 2.0, 5.0, 10.0)
 # Mooring chain coefficient forms (#7303): breaking and proof loads are
 # c d^2 (44 - 0.08 d); mass in air and axial stiffness are c d^2 (d in mm).
 MOORING_CHAIN_FORMULAS = {
@@ -143,6 +148,12 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
+    elif database == "f109_peak_load_coefficients":
+        expected = F109_PEAK_COEFFICIENT_TABLES[row["coefficient"]]
+        if citation["table"] != expected:
+            raise CatalogueValidationError(
+                f"{row['coefficient']} citation table must be {expected}"
+            )
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
@@ -784,6 +795,41 @@ def load_marine_growth(
             if not lower["thickness_mm"] < upper["thickness_mm"]:
                 raise CatalogueValidationError("a lower zone must be thinner than the one above")
     return rows
+
+
+def load_f109_peak_load_coefficients(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> dict[str, dict[str, Any]]:
+    """Load DNV-RP-F109 (2010) Tables 3-9 (C_Y*) and 3-10 (C_Z*) (#7297).
+
+    Returns one grid per coefficient: ``{"C_Y": {"table", "citation", "k_star",
+    "m_star", "values"}, "C_Z": {...}}``, where ``values[i][j]`` belongs to
+    ``m_star[i]`` and ``k_star[j]``. Each table must hold every M* row of the
+    standard once, in order. The first K* column is K* = 2.5 in Table 3-9 and
+    K* <= 2.5 in Table 3-10; the last column is K* >= 140 in both.
+    """
+    rows = load_database(
+        "f109_peak_load_coefficients", directory, allow_synthetic=allow_synthetic
+    )
+    k_star = json.loads((Path(directory) / "data.json").read_text(encoding="utf-8"))[
+        "k_star_columns"
+    ]
+    tables: dict[str, dict[str, Any]] = {}
+    for coefficient, table in F109_PEAK_COEFFICIENT_TABLES.items():
+        own = [row for row in rows if row["coefficient"] == coefficient]
+        m_star = [row["m_star"] for row in own]
+        if m_star != list(F109_PEAK_COEFFICIENT_M_ROWS):
+            raise CatalogueValidationError(
+                f"{table} must hold the M* rows {list(F109_PEAK_COEFFICIENT_M_ROWS)} once, in order"
+            )
+        tables[coefficient] = {
+            "table": table,
+            "citation": own[0]["citation"],
+            "k_star": list(k_star),
+            "m_star": m_star,
+            "values": [list(row["values"]) for row in own],
+        }
+    return tables
 
 
 def load_riser_buoyancy(
