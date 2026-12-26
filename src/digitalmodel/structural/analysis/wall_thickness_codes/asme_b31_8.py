@@ -14,7 +14,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeGeometry,
     PipeMaterial,
 )
-from .base import register_code
+from .base import pressure_difference, register_code, validate_section
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +51,7 @@ class AsmeB318Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        validate_section(geometry, material)
         results = {}
         results["burst"] = self._check_burst(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)
@@ -97,7 +98,7 @@ class AsmeB318Strategy:
 
         p_d = 2 * S * t * F * E_j * T_factor / D
 
-        p_net = loads.internal_pressure - loads.external_pressure
+        p_net = pressure_difference(loads)
 
         if p_d <= 0:
             utilisation = float("inf") if p_net > 0 else 0.0

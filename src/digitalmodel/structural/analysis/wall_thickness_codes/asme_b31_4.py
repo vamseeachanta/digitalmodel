@@ -14,7 +14,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeGeometry,
     PipeMaterial,
 )
-from .base import register_code
+from .base import register_code, validate_section
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +46,7 @@ class AsmeB314Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        validate_section(geometry, material)
         results: Dict[str, Tuple[float, Dict[str, float]]] = {}
         results["burst"] = self._check_burst(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)

@@ -14,7 +14,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeGeometry,
     PipeMaterial,
 )
-from .base import register_code
+from .base import pressure_difference, register_code, validate_section
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +41,7 @@ class ApiRp2rdStrategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        validate_section(geometry, material)
         results = {}
         results["burst"] = self._check_burst(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)
@@ -81,7 +82,7 @@ class ApiRp2rdStrategy:
         f_d = self.C_A  # Operating: C_f=1.0, so f_d = C_a = 2/3
         p_b_design = f_d * p_b
 
-        p_net = loads.internal_pressure - loads.external_pressure
+        p_net = pressure_difference(loads)
 
         if p_b_design <= 0:
             utilisation = float("inf") if p_net > 0 else 0.0
@@ -154,7 +155,7 @@ class ApiRp2rdStrategy:
         d_i = D - 2 * t
         smys = material.smys
 
-        p_net = loads.internal_pressure - loads.external_pressure
+        p_net = pressure_difference(loads)
         sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
 
         sigma_allow = 0.6 * smys

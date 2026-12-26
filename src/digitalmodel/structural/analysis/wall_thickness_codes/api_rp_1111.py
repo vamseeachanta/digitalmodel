@@ -16,7 +16,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeGeometry,
     PipeMaterial,
 )
-from .base import register_code
+from .base import pressure_difference, register_code, validate_section
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +127,7 @@ class ApiRp1111Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        validate_section(geometry, material)
         # A section with no remaining wall carries no pressure (#4277 item 18).
         geometry.validate_remaining_wall()
         results = {}
@@ -173,7 +174,7 @@ class ApiRp1111Strategy:
         f_d = zone_factors["f_d"] * zone_factors["design_to_test"]
         p_b_design = f_d * p_b
 
-        p_net = loads.internal_pressure - loads.external_pressure
+        p_net = pressure_difference(loads)
 
         if p_b_design <= 0:
             utilisation = float("inf") if p_net > 0 else 0.0
