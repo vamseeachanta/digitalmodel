@@ -1,0 +1,1 @@
+- `production_engineering.gas_compressor`: centrifugal (polytropic) and reciprocating (adiabatic) stage power with Hall-Yarborough z and the linear pseudo-critical pair `gas_pvt.pseudo_critical_linear`, with three golden cases from the legacy workbooks (#7837).

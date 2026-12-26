@@ -293,12 +293,15 @@ def compare_b31_wall_thickness(case: B31WallCase) -> B31Comparison:
         if case.smts_pa is not None and case.smys_pa > case.smts_pa:
             raise ValueError("smys_pa: SMYS must not exceed SMTS")
     steps = (
-        (case.b31_1, _b31_1),
-        (case.b31_3, _b31_3),
-        (case.b31_4, _b31_4),
-        (case.b31_8, _b31_8),
+        ("b31_1", case.b31_1, PowerPiping, _b31_1),
+        ("b31_3", case.b31_3, ProcessPiping, _b31_3),
+        ("b31_4", case.b31_4, LiquidPipeline, _b31_4),
+        ("b31_8", case.b31_8, GasPipeline, _b31_8),
     )
-    results = tuple(fn(case, block) for block, fn in steps if block is not None)
+    for name, block, kind, _ in steps:
+        if block is not None and not isinstance(block, kind):
+            raise ValueError(f"{name} must be a {kind.__name__} or None, not {type(block).__name__}")
+    results = tuple(fn(case, block) for _, block, _, fn in steps if block is not None)
     if not results:
         raise ValueError("supply at least one code block")
     governing = max(results, key=lambda r: r.nominal_thickness_m)

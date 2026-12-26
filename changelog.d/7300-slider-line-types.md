@@ -1,0 +1,1 @@
+- The pipelay installation catalogue holds the tensioner slider line types of the E02 and E03 S-lay rows (`slider_line_types`, from the Orcina example `05_line_types.yml`), returned by `pipelay_cases.slider_line_types` and checked by the loader against the slider sections (#7300).

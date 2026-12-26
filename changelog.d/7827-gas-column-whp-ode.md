@@ -1,0 +1,1 @@
+- `well.gas_column.shut_in_wellhead_pressure_ode`: RK4 integration of `dp/dh = -rho/144` as an independent check of the stepwise wellhead pressure (#7827).

@@ -10,7 +10,9 @@ from enum import Enum
 from typing import Any, Optional
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from digitalmodel.common import validate
 
 
 # ---------------------------------------------------------------------------
@@ -79,6 +81,12 @@ class SweepConfig(BaseModel):
     )
 
 
+# Fewest samples over the 4 LOA (-2 to +2 LOA) passing window: the step is
+# then at most 4 LOA / 100 = LOA/25, and the sampled peaks stay within 0.4 %
+# of a 4000-sample reference for the test case (#6744 round 3).
+MIN_STAGGER_N_POINTS = 100
+
+
 class PassingShipSweepConfig(BaseModel):
     """Configuration for parametric passing ship force sweeps."""
 
@@ -91,10 +99,21 @@ class PassingShipSweepConfig(BaseModel):
     water_depths_m: list[float] = Field(
         ..., description="Water depths to evaluate [m]"
     )
-    stagger_n_points: int = Field(
-        50, ge=10, description="Points along track for time history"
+    stagger_n_points: Optional[int] = Field(
+        None,
+        description=(
+            "Samples over the -2 to +2 LOA track of each time history, a whole "
+            "number of at least 100 so that the step is at most LOA/25; None "
+            "keeps the 1 s time step (#6744). Each peak is the largest sampled "
+            "value, so a coarser count would under-read it (-27 % sway at 11 "
+            "samples for 200 m hulls 60 m apart at 3 m/s)"
+        ),
     )
-    parallel: bool = True
+    parallel: bool = Field(
+        False,
+        strict=True,
+        description="Must be False: scenarios run in series (#6744)",
+    )
     accept_placeholder_depth_factor: bool = Field(
         False,
         strict=True,
@@ -103,6 +122,31 @@ class PassingShipSweepConfig(BaseModel):
             "calculator (#4979 PS-04); a finite depth is refused otherwise"
         ),
     )
+
+    @field_validator("stagger_n_points", mode="before")
+    @classmethod
+    def _whole_sample_count(cls, value: object) -> Optional[int]:
+        if value is None:
+            return None
+        try:
+            count = validate.finite("stagger_n_points", value)
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
+        if count < MIN_STAGGER_N_POINTS or count != int(count):
+            raise ValueError(
+                "stagger_n_points must be a whole number of at least "
+                f"{MIN_STAGGER_N_POINTS} (step at most LOA/25), got {value!r}"
+            )
+        return int(count)
+
+    @field_validator("parallel")
+    @classmethod
+    def _serial_only(cls, value: bool) -> bool:
+        if value:
+            raise ValueError(
+                "parallel=True is not implemented; scenarios run in series (#6744)"
+            )
+        return value
 
 
 # ---------------------------------------------------------------------------

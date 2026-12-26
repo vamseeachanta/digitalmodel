@@ -1,0 +1,1 @@
+- Free-span input catalogue `data/free_span` (DNV-RP-F105 (2006) Table 2-1 and Table 2-2 factors), loader `load_free_span`, and solver-neutral case generator `free_span.span_cases` with a 36-case worked matrix screened by the existing F105 engine (#7298).

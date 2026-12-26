@@ -87,14 +87,16 @@ class IndustryStandards:
     damaged 1.25 are the ABS dynamic-analysis line factors (Guide for Position
     Mooring Systems, April 2022, Section 3/7.7, Table 3; see
     ``citations.registry``). DNV-OS-E301 uses partial factors on pretension and
-    environmental tension instead (#4252, #4253). ``transient`` 1.35 has no
-    established source and is an assumed placeholder.
+    environmental tension instead (#4252, #4253). ``transient`` 1.05 is the
+    same table's DEC one-broken-line transient row, dynamic analysis (1.18
+    quasi-static); the earlier 1.35 had no source. All three were checked
+    against the publisher copy, page 36, on 26 Dec 2026 (#4253).
     """
     standard: str = "DNV-OS-E301"  # Primary standard name only; see docstring
     safety_factors: Dict[str, float] = field(default_factory=lambda: {
         'intact': 1.67,
         'damaged': 1.25,
-        'transient': 1.35,
+        'transient': 1.05,
     })
     tension_limits: Dict[str, float] = field(default_factory=lambda: {
         'chain': 0.95,  # 95% of MBL

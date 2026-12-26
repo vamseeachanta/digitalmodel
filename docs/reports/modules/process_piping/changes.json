@@ -3,5 +3,105 @@
     "change": "Initial module report for #7112: public API inventory of the hydraulics and pump-suction core, a synthetic worked example checked against hand calculations, fix F1 (ZeroDivisionError at an underflowing Hazen-Williams flow), NOT_EVALUATED limits.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Adds pressure.py: the B31.3 304.1.2(a) eq. (3a) wall thickness with corrosion allowance and mill tolerance, the 304.1.2(b) refusal and the 345.4.2 eq. (24) hydrostatic test target with its elastic yield screen, two synthetic walls checked against hand calculations (H6, H7). The review found no defect.",
+    "date": "2026-12-25",
+    "revision": "B"
+  },
+  {
+    "change": "Adds line_sizing.py: the ASHRAE water velocity bound, continuity and Darcy-Weisbach head loss with Swamee-Jain friction, smallest-NPS selection, the API RP 14E eq. (2.14) two-phase erosional velocity and the horizontal isothermal gas outlet, checked against hand calculations (H8 to H12). Fix F2: size_line refuses a bare string schedule, which iterated as single characters and reported no candidate without a reason.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds reverse_osmosis.py: recovery, the concentrate salt balance, ideal van 't Hoff osmotic pressures, the mid-stage and exit driving pressures and the flux of one synthetic stage, checked against hand calculations (H13). Fix F3: an integer too large for a float raised OverflowError, not ValueError. Fix F4: finite inputs that overflow returned inf osmotic pressures with driving pressures of exactly 0.0, or an inf flux with feasible=True; both are now refused.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds b31_wall_thickness.py: one synthetic pipe compared under B31.1, B31.3, B31.4 and B31.8, checked against hand calculations (H14), with the tie rule for the governing code. Fix F5: an integer too large for a float raised OverflowError in every scalar check of _basis, so in every module of the package; it is now ValueError. Fix F6: a code block of the wrong type, such as a tuple for b31_4, raised AttributeError; it is now refused with ValueError naming the block.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds flange_rating.py and bolting.py: a synthetic two-class rating table worked by hand through interpolation, class selection and the shell test with its 25 psi round-up (H15), and one bolted joint through bolt load, torque, the PCC-1 Appendix O gasket stresses and the BPVC VIII-1 Appendix 2 Wm1 and Wm2 screens, with the 8-bolt tightening passes (H16). Fix F7: a rating-table class key of 150.5, True or -150 was truncated or kept, so a typing error relabelled a rating; it is now refused. Fix F8: a temperature or table value of 10**400 raised OverflowError; it is now ValueError. Fix F9: a class row that is not a mapping raised AttributeError; it is now ValueError. The review of bolting.py found no defect.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds the Hardy Cross network solver solve_network on the published EPANET Example Network 1 pipe loops (eleven Hazen-Williams pipes, three loops), with the pump, tank and tank pipe replaced by a fixed-head node; flows and heads are compared with an EPANET 2.2 solution of the same network (H17). The review found no defect in solve_network.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "F1 completed after the second reading: the guard on the Hazen-Williams equivalent Darcy factor now tests the divisor (L/D) x V^2/(2g) as well as the velocity head, and needs it finite. A pipe shorter than its diameter no longer raises ZeroDivisionError, a subnormal divisor gives NaN instead of a wrong factor, and an overflowing divisor gives NaN instead of 0.0. Flows of NumPy timedelta64 or NaT, and integers too large for a float, now raise ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Fix F10: network_system_curve built a curve from an empty pipe list, a non-Pipe item, a source or sink that no pipe connects, an unhashable node, fluid=None or an unknown friction method, and the error came only from head(), for some inputs as TypeError or AttributeError. Each is now refused with ValueError when the curve is built. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Fix F11: npsh_available, check_suction and total_dynamic_head raised OverflowError for an integer too large for a float (an elevation, height or pressure of 10**400), a velocity of 1e200 or an infinite NPSHa, and returned inf heads for a subnormal density. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "J"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit c0011916 (the merge of #7950), which holds the bound bytes. Revision J named branch commit 6452089, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "K"
+  },
+  {
+    "change": "Fix F12: check_bolt_up raised OverflowError for a bolt count of 10**400 and returned an infinite gasket stress or Appendix 2 load Wm1 for finite inputs that overflow (a subnormal gasket area, 1e300 Pa over 10**10 bolts, a 1e300 Pa pressure with m = 1e11), judging the infinite value against its limit. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "L"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 8b7b8cac (the merge of #7975), which holds the bound bytes. Revision L named branch commit 931a135e, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "M"
+  },
+  {
+    "change": "Fix F13: evaluate_line returned an infinite or NaN pressure drop for finite inputs that overflow (L = 1e308 m, K = 1e308, dz = 1e308 m, Q = 1e-308 m3/s), a NaN gas outlet velocity for a density of 1e-308 kg/m3 and an infinite erosional velocity for C = 1e308, and size_line could select such a candidate. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "N"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit d88b06c4 (the merge of #8026), which holds the bound bytes. Revision N named branch commit 5dbc986f, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-25",
+    "revision": "O"
+  },
+  {
+    "change": "Fix F14: hydrotest_pressure returned a NaN yield pressure limit for finite inputs that overflow (D = 1e200 m, wall 1e199 m), and min() passed over the NaN, so the full 1.5P target was reported as not reduced for yield. An underflowing inner radius squared raised ZeroDivisionError, a subnormal one lost precision, and St/S = 138e6/1e-320 returned an infinite required pressure. pressure_thickness raised ZeroDivisionError when S*E underflowed. Each is now refused with ValueError. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "P"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit a1d934d7 (the merge of #8053), which holds the bound bytes. Revision P named branch commit 817d97a9, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "Q"
+  },
+  {
+    "change": "Adds pipe_flexibility.py: one synthetic NPS 6 run between anchors 30 m apart, worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every bound byte. The review found three defects, left open here (F15 to F17): a subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a string or bool leg list is accepted. No earlier reported value changes.",
+    "date": "2026-12-26",
+    "revision": "R"
+  },
+  {
+    "change": "Fix F15 to F17: guided_cantilever_leg raised ZeroDivisionError for a leg of 1e-200 m, whose square underflowed to 0.0, and OverflowError for a leg of 1e300 m, whose cube overflowed; a subnormal square lost precision. screen_flexibility iterated the string \"6\" into one 6 m leg and read [True] as a 1 m leg. Each is now refused with ValueError. Binds branch commit 4580f74a, which holds the new pipe_flexibility.py. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "S"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit ade6f5f5 (the merge of #8171), which holds the bound bytes. Revision S named branch commit 4580f74a, which the squash merge dropped, so the ancestry test failed on main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "T"
+  },
+  {
+    "change": "The general NOT_EVALUATED list still named the Net1 loop check of the network solver, which H17 has made since revision G. It now names the network solver against published loop results, since Net1 publishes inputs only and is checked against an EPANET 2.2 run. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "U"
   }
 ]
