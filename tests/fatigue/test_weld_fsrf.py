@@ -96,3 +96,21 @@ def test_result_states_that_quality_level_is_not_derived():
     assert "not established" in d["quality_level_status"]
     assert d["weld_type"] == "full penetration butt"
     assert d["factor_basis"] == BASIS
+
+
+@pytest.mark.parametrize("curve_id", ["DNV-RP-C203:D:air", "BS7608:F:air", "JIS-B8266:A:air"])
+@pytest.mark.parametrize("as_record", [False, True])
+def test_library_design_curves_are_refused(curve_id, as_record):
+    # A welded-joint curve already holds the weld notch: K on top of class D
+    # (m = 3) would divide life by 2**3 = 8 a second time. No library curve is
+    # recorded as a Division 2 smooth-bar curve, so none may carry the factor.
+    from digitalmodel.fatigue.sn_library import get_library_curve
+
+    curve = get_library_curve(curve_id) if as_record else curve_id
+    with pytest.raises(WeldFactorInputError, match="smooth-bar"):
+        _life(100.0, 2.0, notch=False, curve=curve)
+
+
+def test_unknown_curve_id_string_is_refused():
+    with pytest.raises(WeldFactorInputError, match="SNCurveRecord"):
+        _life(100.0, 2.0, notch=False, curve="TEST:smooth-bar:m3.5")

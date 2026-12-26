@@ -1,0 +1,1 @@
+- Flexible riser catalogue: the A02 steep-S and pliant-S rows hold the mid-water arch chain (`arch_moorings`: two 32 m tethers, four 7.38 m bridles, 2" chain line type) and the Arch drag areas, drag and added-mass coefficients, inertia and centres, read from the held models (#7291).

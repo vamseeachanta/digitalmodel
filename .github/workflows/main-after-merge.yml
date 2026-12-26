@@ -112,6 +112,26 @@ jobs:
             --selection reports/fast-gate/selection.json \
             --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
+      # Issue #8157: docs/audits/capability-report-inventory.* store no discovery
+      # counts, so report pull requests stop editing them. Each merge builds the
+      # full inventory from the tree here; a rejected build (stale source digest)
+      # fails the run and files the main-red issue.
+      - name: Build the capability report inventory
+        if: ${{ !cancelled() }}
+        run: |
+          uv run --no-project python scripts/reporting/capability_report_inventory.py --root . \
+            --observations docs/audits/capability-report-inventory.json \
+            --with-discovery --out-dir "$RUNNER_TEMP/capability-report-inventory"
+
+      - name: Upload the capability report inventory
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: capability-report-inventory
+          path: ${{ runner.temp }}/capability-report-inventory/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload selection and results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

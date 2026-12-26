@@ -7,17 +7,24 @@ from __future__ import annotations
 
 from copy import deepcopy
 import math
+import numbers
 from typing import Any
 
 
 def _number(value: Any, name: str, minimum: float | None = None) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    # numbers.Real admits NumPy integers and floats (F51); NumPy booleans are
+    # not registered as numbers and Python booleans are refused explicitly.
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number")
-    if not math.isfinite(value):
+    try:
+        number = float(value)
+    except OverflowError:  # an integer too large for a float (F49)
+        raise ValueError(f"{name} must be a finite number") from None
+    if not math.isfinite(number):
         raise ValueError(f"{name} must be a finite number")
-    if minimum is not None and value < minimum:
+    if minimum is not None and number < minimum:
         raise ValueError(f"{name} must be at least {minimum}")
-    return float(value)
+    return number
 
 
 def _line(value: Any, name: str, *, increasing_x: bool = True) -> list[list[float]]:
@@ -85,6 +92,8 @@ def _strength(layer: dict[str, Any]) -> None:
 
 
 def _layer(layer: dict[str, Any]) -> None:
+    if not isinstance(layer, dict):  # F50
+        raise ValueError("each layer must be a mapping")
     allowed = {"top_boundary_m", "unit_weight_kn_m3", "gamma_kn_m3",
                "saturated_unit_weight_kn_m3", "c_kpa", "phi_deg", "su_kpa",
                "Su_kpa", "su_gradient_kpa_per_m", "reference_elevation_m",
@@ -169,12 +178,17 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
     ground = _line(data.get("ground_surface_m"), "ground_surface_m")
     data["ground_surface_m"] = ground
     bottom = _number(data.get("bottom_elevation_m"), "bottom_elevation_m")
+    data["bottom_elevation_m"] = bottom  # the checked float, not the raw input (F51)
     data["seismic_coefficient"] = _number(
         data.get("seismic_coefficient", 0), "seismic_coefficient", 0
     )
-    if _number(data.get("water_unit_weight_kn_m3"), "water_unit_weight_kn_m3", 0) == 0:
+    water_weight = _number(data.get("water_unit_weight_kn_m3"), "water_unit_weight_kn_m3", 0)
+    if water_weight == 0:
         raise ValueError("water_unit_weight_kn_m3 must be positive")
+    data["water_unit_weight_kn_m3"] = water_weight
     layers = data.get("layers", [])
+    if not isinstance(layers, (list, tuple)):  # F50
+        raise ValueError("layers must be a sequence of mappings")
     if not 1 <= len(layers) <= 15:
         raise ValueError("one to fifteen layers are supported")
     previous = ground
@@ -195,10 +209,12 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("water table must span the ground surface")
         data["water_table_m"] = water
     circles = data.get("circles", [])
+    if not isinstance(circles, (list, tuple)):  # F50
+        raise ValueError("circles must be a sequence of mappings")
     if not 1 <= len(circles) <= 10:
         raise ValueError("one to ten starting circles are required")
     for circle in circles:
-        if set(circle) != {"x_m", "y_m", "radius_m"}:
+        if not isinstance(circle, dict) or set(circle) != {"x_m", "y_m", "radius_m"}:
             raise ValueError("circle needs x_m, y_m and radius_m")
         for key, value in circle.items():
             _number(value, key)
