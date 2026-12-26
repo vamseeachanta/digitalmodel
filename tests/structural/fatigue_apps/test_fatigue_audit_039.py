@@ -146,7 +146,7 @@ def cli_case(tmp_path, monkeypatch):
             f"Wind Speed (m/s),Hs (m),Tp (s),Occurrence (%)\n{condition}\n", encoding="utf-8")
         monkeypatch.setattr(sys, "argv", [
             "prog", "-d", ".", "-o", "out", "--conditions", "conditions.csv",
-            "--configs", "fsts_l015", "--struts", "1", *options])
+            "--configs", "fsts_l015", "--struts", "1", "--stress-table", str(table), *options])
         args = cli.parse_arguments()
         return cli.validate_inputs(args) and cli.run_analysis(args)
 
