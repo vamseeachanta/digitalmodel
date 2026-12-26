@@ -33,6 +33,7 @@ from __future__ import annotations
 import itertools
 import math
 import warnings
+from numbers import Integral
 from typing import Mapping, Optional, Sequence
 
 from digitalmodel.cathodic_protection import _kernels as kernel
@@ -53,6 +54,7 @@ from digitalmodel.cathodic_protection.coating import (
     CoatingCategory,
     coating_breakdown_factors,
 )
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
 from digitalmodel.lookup.table import Table, _bracket, lookup, sweep
 
@@ -159,6 +161,18 @@ AXES: dict[str, list] = {
 }
 
 
+def _coordinate(name: str, value: float) -> float:
+    """Check physical inputs before the sweep or interpolation casts them."""
+    try:
+        if name == "temperature_c":
+            return finite(name, value)
+        if name == "depth_m":
+            return non_negative(name, value)
+        return positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _factors(cat: str, life: float, depth: float, edition: str) -> tuple:
     """``(f_ci, f_cm, f_cf)`` for one coating column."""
     if cat == "IV":
@@ -187,10 +201,15 @@ def b401_cell(
     ``edition`` applies to bare steel and categories I to III; category IV
     always uses :data:`EDITION_IV`.
     """
-    if anode not in ANODES:
+    if not isinstance(anode, str) or anode not in ANODES:
         raise ValueError(f"anode must be one of {TABLES}, got {anode!r}")
-    area, life, depth, temp = (float(v) for v in (area_m2, design_life_years, depth_m,
-                                                  temperature_c))
+    if not isinstance(edition, str):
+        raise ValueError("edition must be a B401 edition string")
+    area = _coordinate("area_m2", area_m2)
+    life = _coordinate("design_life_years", design_life_years)
+    depth = _coordinate("depth_m", depth_m)
+    temp = _coordinate("temperature_c", temperature_c)
+    resistivity_ohm_m = _coordinate("resistivity_ohm_m", resistivity_ohm_m)
     climate = climate_from_temperature(temp)
     band = depth_band(depth)
     dens = {ph: design_current_density(climate, band, ph, edition).value
@@ -220,7 +239,15 @@ def b401_cell(
         )
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
-            res = design_cp_system(params, edition=EDITION_IV if cat == "IV" else edition)
+            try:
+                res = design_cp_system(params, edition=EDITION_IV if cat == "IV" else edition)
+            except OverflowError as exc:
+                raise ValueError("area_m2, design_life_years or resistivity_ohm_m "
+                                 "exceeds the sizing range") from exc
+        # All three demands are positive for every coating in these tables.
+        if min(res.number_of_anodes_mass, res.number_of_anodes_initial,
+               res.number_of_anodes_final) == 0:
+            raise ValueError("area_m2 or design_life_years underflows the sizing calculation")
         u = res.utilization_factor
         row.update({
             f"f_ci_{cat}": f_ci,
@@ -250,6 +277,9 @@ def b401_cell(
     row["R_final_ohm"] = res.final_anode_resistance_ohm
     row["I_anode_initial_A"] = res.anode_current_output_A
     row["I_anode_final_A"] = res.final_anode_current_output_A
+    if min(row["R_initial_ohm"], row["R_final_ohm"],
+           row["I_anode_initial_A"], row["I_anode_final_A"]) == 0:
+        raise ValueError("resistivity_ohm_m gives zero resistance or output at report precision")
     return row
 
 
@@ -277,9 +307,22 @@ def build_table(
     Refinement inserts midpoints where a breakdown cap or the governing case
     flips between neighbours, up to ``max_cells``.
     """
-    if anode not in ANODES:
+    if not isinstance(anode, str) or anode not in ANODES:
         raise ValueError(f"anode must be one of {TABLES}, got {anode!r}")
-    g = {a: list(grid[a]) if grid and a in grid else list(v) for a, v in AXES.items()}
+    if not isinstance(refine, bool):
+        raise ValueError("refine must be boolean")
+    if isinstance(max_cells, bool) or not isinstance(max_cells, Integral) or max_cells < 1:
+        raise ValueError("max_cells must be a positive integer")
+    if grid is None:
+        grid = {}
+    if not isinstance(grid, Mapping) or set(grid) - AXES.keys():
+        raise ValueError(f"grid must map known axes {tuple(AXES)} to values")
+    g = {}
+    for a, default in AXES.items():
+        values = grid.get(a, default)
+        if isinstance(values, (str, bytes, Mapping)) or not hasattr(values, "__iter__"):
+            raise ValueError(f"{a} must contain numeric coordinates")
+        g[a] = [_coordinate(a, v) for v in values]
     table = sweep(
         b401_cell,
         g,
@@ -316,6 +359,8 @@ def edition_check(table: Table, editions: Sequence[str] = ("2005", "2017", "2021
     factors are the same in every supported edition, so bare and I to III
     must give the same outputs. Category IV is 2021 only and is not compared.
     """
+    if not isinstance(editions, Sequence) or isinstance(editions, str) or not editions:
+        raise ValueError("editions must be a nonempty sequence of edition strings")
     anode = table.fixed["anode"]
     cols = [f"{k}_{c}" for c in CATEGORIES if c != "IV" for k in _EDITION_COLUMNS]
     diffs: list = []
@@ -353,7 +398,7 @@ def lookup_anodes(table: Table, outputs: Optional[Sequence[str]] = None, **point
 
     * NaN or infinite inputs are refused; an unknown output column raises
       ``KeyError``.
-    * Numeric columns are interpolated. Label columns (:data:`LABELS`) are
+    * Numeric columns are interpolated. Boolean flags and labels (:data:`LABELS`) are
       returned as the label of the contributing corners when they agree and
       ``None`` when they differ.
     * The result is untrusted (``flag_boundary`` lists ``climate`` or
@@ -364,9 +409,12 @@ def lookup_anodes(table: Table, outputs: Optional[Sequence[str]] = None, **point
     * An interpolated count is not a design count, even when trusted and
       rounded up; for the count call :func:`b401_cell`.
     """
-    for k, v in point.items():
-        if not math.isfinite(float(v)):
-            raise ValueError(f"{k} must be finite, got {v!r}")
+    for k in table.inputs:
+        if k in point:
+            point[k] = _coordinate(k, point[k])
+    if outputs is not None and (not isinstance(outputs, Sequence)
+                                or isinstance(outputs, str) or not outputs):
+        raise ValueError("outputs must be a nonempty sequence of column names")
     known = set(table.outputs) | set(table.flags) | set(LABELS)
     # Text columns are flags of the table (lookup.table, #6527); the labels
     # stay default columns of the result.
@@ -375,8 +423,11 @@ def lookup_anodes(table: Table, outputs: Optional[Sequence[str]] = None, **point
     unknown = [c for c in wanted if c not in known]
     if unknown:
         raise KeyError(f"unknown output columns {unknown}")
-    numeric = [c for c in wanted if c not in LABELS]
+    numeric = [c for c in wanted if c in table.outputs and c not in LABELS]
     res = lookup(table, point, numeric)
+    for col in wanted:
+        if col in table.flags:
+            res.values[col] = res.flags.get(col)
     rows = _contributing(table, point)
     own = {
         "climate": climate_from_temperature(float(point["temperature_c"])).value,
@@ -423,6 +474,8 @@ def invariants(with_axes: bool = True) -> list:
     never fall with more area or a longer life, nor with warmer water
     (every B401 density column falls or holds from Arctic to Tropical).
     """
+    if not isinstance(with_axes, bool):
+        raise ValueError("with_axes must be boolean")
     out: list = [NoNaN([f"{k}_{c}" for c in CATEGORIES for k in ("mass", "n", "I_cm", "I_cf")])]
     for c in CATEGORIES:
         out += [

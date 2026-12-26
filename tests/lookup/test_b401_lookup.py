@@ -204,7 +204,11 @@ def test_summary_matches_a_base_rebuild():
     doc = json.loads(SUMMARY.read_text(encoding="utf-8"))
     assert doc["violations_total"] == 0
     assert all(h["match"] for h in doc["hand_checks"]) and len(doc["hand_checks"]) == 6
-    assert doc["deckhand"]["all_counts_match"] and doc["deckhand"]["all_currents_match"]
+    assert doc["deckhand"]["all_currents_match"]
+    assert not doc["deckhand"]["all_counts_match"]
+    mismatches = [c for c in doc["deckhand"]["cells"] if not c["counts_and_governing_match"]]
+    assert [(c["table"], c["category"]) for c in mismatches] == [("flush_mount", "III")]
+    assert mismatches[0]["tool_initial_count_one_over_whole_ratio"]
     base = b401.build_table("stand_off", refine=False)
     assert doc["tables"]["stand_off"]["base"]["cells"] == len(base)
     assert doc["tables"]["stand_off"]["base"]["axes"] == {k: len(v) for k, v in base.axes.items()}
@@ -297,3 +301,98 @@ def test_exact_whole_number_ratios_give_that_count():
     f = b401.b401_cell(100, 1, 100, 12, anode="flush_mount")
     assert (f["n_bare"], f["n_mass_bare"], f["n_initial_bare"], f["n_final_bare"]) == (
         14, 2, 14, 12)
+
+
+NODE = dict(area_m2=1000, design_life_years=25, depth_m=100, temperature_c=7)
+ONE = {k: [v] for k, v in NODE.items()}
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), "1", "", None, [], math.nan, math.inf])
+@pytest.mark.parametrize("axis", NODE)
+def test_numeric_inputs_are_checked_before_conversion(edges, axis, bad):
+    point = {**NODE, axis: bad}
+    with pytest.raises(ValueError, match=axis):
+        b401.b401_cell(**point)
+    with pytest.raises(ValueError, match=axis):
+        b401.lookup_anodes(edges, **point)
+    with pytest.raises(ValueError, match=axis):
+        b401.build_table(grid={**ONE, axis: [bad]})
+
+
+@pytest.mark.parametrize("bad", [True, "0.3", None, math.inf, 0, -1, 1e308, 1e100, 1e-100])
+def test_resistivity_requires_a_positive_number(bad):
+    with pytest.raises(ValueError, match="resistivity_ohm_m"):
+        b401.b401_cell(**NODE, resistivity_ohm_m=bad)
+
+
+@pytest.mark.parametrize("axis", ["area_m2", "design_life_years"])
+@pytest.mark.parametrize("bad", [0, -1])
+def test_invalid_physical_inputs_are_not_clamped(edges, axis, bad):
+    with pytest.raises(ValueError, match=axis):
+        b401.lookup_anodes(edges, **{**NODE, axis: bad})
+
+
+@pytest.mark.parametrize("kw", [
+    {"grid": {**ONE, "depth": [30]}}, {"grid": {**ONE, "depth_m": "30"}},
+    {"max_cells": math.nan}, {"max_cells": True}, {"max_cells": 1.5}, {"refine": "False"},
+])
+def test_bad_sweep_inputs_do_not_silently_change_the_table(kw):
+    with pytest.raises(ValueError):
+        b401.build_all(**{"grid": ONE, **kw})
+
+
+def test_missing_edition_does_not_select_another_standard(edges):
+    with pytest.raises(ValueError, match="edition"):
+        b401.b401_cell(**NODE, edition=None)
+    for editions in ([], [None], "2010"):
+        with pytest.raises(ValueError, match="edition"):
+            b401.edition_check(edges, editions)
+
+
+def test_fixed_anode_and_boolean_flags(edges):
+    r = b401.lookup_anodes(edges, ["gov_initial_bare"], anode="stand_off", **NODE)
+    assert r.values["gov_initial_bare"] is True
+    with pytest.raises(ValueError, match="anode"):
+        b401.lookup_anodes(edges, anode="bracelet", **NODE)
+
+
+def test_mixed_flag_is_not_a_fractional_boolean():
+    t = b401.build_table(grid={**ONE, "design_life_years": [25, 100]}, refine=False)
+    mixed = b401.lookup_anodes(t, ["gov_initial_bare"], **{**NODE, "design_life_years": 50})
+    assert mixed.values == {"gov_initial_bare": None}
+    assert "gov_initial_bare" in mixed.flag_boundary and not mixed.trusted
+
+
+def test_bad_options_cannot_silently_omit_checks_or_outputs(edges):
+    with pytest.raises(ValueError, match="with_axes"):
+        b401.invariants(with_axes=None)
+    for bad in ("", {}, []):
+        with pytest.raises(ValueError, match="outputs"):
+            b401.lookup_anodes(edges, bad, **NODE)
+
+
+def test_positive_area_cannot_underflow_to_zero_demand():
+    with pytest.raises(ValueError, match="area_m2"):
+        b401.b401_cell(**{**NODE, "area_m2": math.ulp(0.0)})
+
+
+def test_published_trusted_sample_counts_match_summary():
+    doc = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    counts = [str(doc["tables"][name]["timing"]["trusted_points"]) for name in b401.TABLES]
+    readme = SUMMARY.with_name("README.md").read_text(encoding="utf-8")
+    assert f"{counts[0]}, {counts[1]} and {counts[2]} were trusted" in readme
+
+
+def test_readme_interpolation_example():
+    # The 16 contributing nodes from the refined stand-off table.
+    grid = dict(area_m2=[10**3.25, 10**3.5], design_life_years=[26.25, 27.5],
+                depth_m=[30.0000005, 100], temperature_c=[7, 12 - 1e-8])
+    table = b401.build_table(grid=grid, refine=False)
+    point = dict(area_m2=2500, design_life_years=27, depth_m=80, temperature_c=9)
+    result = b401.lookup_anodes(table, ["mass_III", "n_III", "governing_III"], **point)
+    assert not result.trusted and result.values["governing_III"] == "final"
+    assert result.values["mass_III"] == pytest.approx(3365.300, abs=0.0005)
+    assert result.values["n_III"] == pytest.approx(30.2565, abs=0.00005)
+    assert b401.b401_cell(**point)["n_III"] == 30
+    readme = SUMMARY.with_name("README.md").read_text(encoding="utf-8")
+    assert json.dumps(result.flag_boundary) in readme

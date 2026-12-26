@@ -109,8 +109,6 @@ def _deckhand(tables):
         output = c["one_anode"]["initial_current_output_a"]
         overcount = (demand / output).is_integer() and by_case["initial_current"] == \
             demand / output + 1
-        if overcount:
-            by_case["initial_current"] -= 1
         counts_match = (
             row[f"n_{cat}"] == c["number_of_anodes"]
             and row[f"n_mass_{cat}"] == by_case["mass"]

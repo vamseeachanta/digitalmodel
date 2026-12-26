@@ -13,9 +13,8 @@ ratio (see "Other checks").
 | `flush_mount` | 25 kg, L 1.0 m, width 0.2 m, thickness 0.05 m, u 0.85 | 98,368 | 29 x 53 x 8 x 8 | 0 |
 | `bracelet` | 45 kg, L 0.5 m, outer r 0.20 m, inner r 0.17 m, u 0.80 | 99,264 | 33 x 47 x 8 x 8 | 0 |
 
-Built by `python scripts/lookup/build_b401_table.py` (263 s for the refined
-tables, 7 min 42 s for the whole script with the checks); the numbers above
-are in `summary.json`.
+Run `python scripts/lookup/build_b401_table.py` to rebuild the tables.
+`summary.json` records the results and build times.
 
 ## What each cell is
 
@@ -99,10 +98,10 @@ declared direction: the tables are not monotone in depth.
   within 1e-12 relative of a whole number is that number. `math.ceil` gave 512
   for `102,200 kg / 200 kg = 511`, because binary arithmetic gives
   511.00000000000006. A ratio more than 1e-12 above still rounds up.
-- **Unusual inputs.** NaN, infinite, zero area, zero life and negative depth
-  are refused with `ValueError`; NumPy integer and float32 inputs give the
-  float result. `lookup_anodes` refuses NaN and infinite coordinates
-  (`ValueError`), a missing axis and an unknown column (`KeyError`).
+- **Inputs.** The cell, grid and lookup require finite real numbers. Area,
+  life and resistivity are positive and depth is nonnegative. Boolean and
+  text inputs raise `ValueError`. NumPy numeric scalars are supported.
+  A missing coordinate or an unknown output raises `KeyError`.
 
 ## Hand checks
 
@@ -142,7 +141,7 @@ so long flush, u = 0.85. `I_cm = 3.85 A`, `M = 3.85 x 40 x 8760 / (2000 x 0.85) 
 793.553 kg`, `N_mass = ceil(31.74) = 32`. Fresh `R = rho / (L + w) = 0.3 / 1.2 =
 0.25 ohm`, `I_a = 1.0 A`; `I_ci = 1.1 A`, `N_initial = 2`. Depleted semi-cylinder:
 `V = 25 x 0.15 / 2750 = 0.00136364 m3`, `r_f = sqrt(2V / (pi x 0.9)) = 0.0310576 m`,
-width `0.0621152 m`, `R_f = 0.3 / (0.9 + 0.0621153) = 0.311813 ohm`,
+width `0.0621152 m`, `R_f = 0.3 / (0.9 + 0.0621152) = 0.311813 ohm`,
 `I_af = 0.801763 A`; `I_cf = 11.05 A`, `N_final = ceil(13.78) = 14`.
 **N = 32, mass governs.**
 
@@ -178,9 +177,9 @@ r.values, r.trusted, r.flag_boundary
 b401.b401_cell(2500, 27, 80, 9)["n_III"]                # the count: call the cell
 ```
 
-This point is untrusted in the refined stand-off table: `flag_boundary` is
-`["gov_initial_bare"]`, because the bare column's governing case changes over
-the cell (`trusted` covers every flag of the row). The interpolated `mass_III`
+The bare column's governing case changes over this cell, so the refined
+stand-off table returns `trusted=False` and
+`flag_boundary = ["gov_initial_bare", "governing_bare"]`. The interpolated `mass_III`
 is 3,365.300 kg against 3,363.840 kg direct, and the interpolated `n_III` is
 30.2565 against a direct count of 30: rounding it up would give 31.
 
@@ -191,7 +190,7 @@ Columns per coating `c` in bare, I, II, III, IV: `f_ci_c`, `f_cm_c`, `f_cf_c`,
 `R_final_ohm`, `I_anode_initial_A`, `I_anode_final_A`.
 
 - **Mass** interpolates closely: in a sample of 1,000 random points per table
-  (seed 401), 811, 931 and 953 were trusted (stand-off, flush-mounted,
+  (seed 401), 811, 933 and 953 were trusted (stand-off, flush-mounted,
   bracelet); the largest relative error of a trusted lookup in this sample was
   about 1.12 % (median 0.07 to 0.43 %), because the mass is quadratic in life
   through `f_cm`. This is a sample statistic, not a bound.
@@ -204,25 +203,27 @@ Columns per coating `c` in bare, I, II, III, IV: `f_ci_c`, `f_cm_c`, `f_cf_c`,
   `climate` or `depth_band` to `r.flag_boundary` and `trusted` is False. A point
   on a grid node takes only that node. `trusted` is also False outside the grid
   and where a cap or governing flag differs over the cell.
-- **Labels.** `climate`, `depth_band` and `governing_c` are returned as the
-  label shared by the contributing corners (`None` where they differ), never
-  interpolated. An unknown column raises `KeyError`.
+- **Labels and flags.** `climate`, `depth_band`, `governing_c` and requested
+  boolean flags retain their shared value or return `None` where corners differ.
 - **Flags** `cf_capped_c`, `cm_capped_c` (breakdown factor at 1),
   `gov_initial_c`, `gov_final_c` (which case governs) mark regime changes.
 
 ## Sources
 
-Values were read in DNV's own PDFs on rules.dnv.com: DNV-RP-B401 January 2005
+The original calculation cites DNV-RP-B401 January 2005
 (amended April 2008) and October 2010 (amended April 2011), Tables 10-1, 10-2,
-10-4, 10-6 and 10-8 and Sec. 6.4 and 7.7; and DNV-RP-F103 October 2010, which
-gives the same `f_cm = a + 0.5 b t_f` and the 8,760 h/yr mass equation. Both
-B401 prints give the same densities, `a` and `b`, 2,000 Ah/kg and the
-utilisation factors that the module holds.
+10-4, 10-6, 10-7 and 10-8 and Sec. 6.4, 7.7 to 7.9. It also cites
+DNV-RP-F103 October 2010 for mean breakdown and the mass equation.
+The independent check used the edition datasets in
+`tests/fixtures/test_vectors/cathodic_protection/datasets/dnv-rp-b401/`.
+The 2005, 2017 and 2021 datasets agree on the densities and category I to III
+coefficients. The 2021 Table 8-4 dataset supports the category IV inputs.
+Direct confirmation of the cited clauses against the original publications
+is not established because the source PDFs were unavailable for this check.
 
 Assumed (not confirmed from two public sources):
 
-- the category IV constants (a = 0.02, b = 0.008 and 0.005) and the 2021
-  values in general: the 2021 edition is sold by subscription and was not read;
+- the category IV constants (a = 0.02, b = 0.008 and 0.005) and other 2021 values,
 - the alloy density 2,750 kg/m3, which B401 does not tabulate.
 
 The 2010 Sec. 6.4.5 allows a lower `f_cm` when the design life exceeds the

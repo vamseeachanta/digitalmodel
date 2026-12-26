@@ -13,8 +13,8 @@
  "cells_base_total": 25920,
  "violations_total": 0,
  "build_seconds": {
-  "base": 19.904540634714067,
-  "refined": 263.14209708198905
+  "base": 20.808902017000037,
+  "refined": 281.194939628
  },
  "tables": {
   "stand_off": {
@@ -69,8 +69,8 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 71201062,
-     "meta": 3845,
-     "parquet": 3470750
+     "meta": 3840,
+     "parquet": 3470796
     }
    },
    "flag_counts": {
@@ -128,12 +128,12 @@
     ],
     "cells": 8640,
     "differences": 0,
-    "seconds": 18.48279303777963
+    "seconds": 17.418736428000102
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 275.2986289560795,
-    "direct_call_us": 643.1981511414051,
+    "lookup_us": 877.4924650000457,
+    "direct_call_us": 991.2612509999691,
     "trusted_points": 811,
     "rel_error_mass_median": 0.0006721313704641812,
     "rel_error_mass_p99": 0.009734392981540453,
@@ -196,8 +196,8 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 72476554,
-     "meta": 3858,
-     "parquet": 3702682
+     "meta": 3859,
+     "parquet": 3702718
     }
    },
    "flag_counts": {
@@ -255,12 +255,12 @@
     ],
     "cells": 8640,
     "differences": 0,
-    "seconds": 17.258820557035506
+    "seconds": 15.744138318999944
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 397.1303077414632,
-    "direct_call_us": 593.2113211601973,
+    "lookup_us": 607.21095100007,
+    "direct_call_us": 505.1913690000447,
     "trusted_points": 933,
     "rel_error_mass_median": 0.0037967409914572876,
     "rel_error_mass_p99": 0.011123598840779462,
@@ -323,7 +323,7 @@
     "file_bytes": {
      "csv": 72651770,
      "meta": 3826,
-     "parquet": 3648222
+     "parquet": 3648258
     }
    },
    "flag_counts": {
@@ -381,12 +381,12 @@
     ],
     "cells": 8640,
     "differences": 0,
-    "seconds": 16.65985754970461
+    "seconds": 15.531274523999969
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 249.49564412236214,
-    "direct_call_us": 578.5483447834849,
+    "lookup_us": 534.322164999935,
+    "direct_call_us": 407.5523889999886,
     "trusted_points": 953,
     "rel_error_mass_median": 0.004335533948468782,
     "rel_error_mass_p99": 0.011123501857382641,
@@ -584,7 +584,7 @@
     "tool_mass_kg": 15149.65,
     "table_mass_kg": 15149.647,
     "mass_abs_diff_kg": 0.002999999998792191,
-    "counts_and_governing_match": true,
+    "counts_and_governing_match": false,
     "tool_initial_count_one_over_whole_ratio": true,
     "currents_match": true,
     "resistances_match": true
@@ -628,7 +628,7 @@
     "resistances_match": true
    }
   ],
-  "all_counts_match": true,
+  "all_counts_match": false,
   "tool_overcounts": [
    [
     "flush_mount",
