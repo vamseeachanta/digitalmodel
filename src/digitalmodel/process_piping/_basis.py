@@ -124,12 +124,20 @@ def as_python(value: object) -> object:
     return value
 
 
+def _isfinite(name: str, value: float) -> bool:
+    """math.isfinite, with an integer too large for a float refused as ValueError (#7112, F5)."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        raise ValueError(f"{name} is too large for a float") from None
+
+
 def positive(**values: float) -> None:
     """Reject missing, Boolean, nonnumeric, nonfinite and nonpositive inputs."""
     for name, value in values.items():
         if (
             not is_real(value)
-            or not math.isfinite(value)
+            or not _isfinite(name, value)
             or value <= 0
         ):
             raise ValueError(f"{name} must be a finite positive number")
@@ -140,7 +148,7 @@ def nonnegative(**values: float) -> None:
     for name, value in values.items():
         if (
             not is_real(value)
-            or not math.isfinite(value)
+            or not _isfinite(name, value)
             or value < 0
         ):
             raise ValueError(f"{name} must be a finite nonnegative number")

@@ -15,6 +15,7 @@ import pytest
 from digitalmodel.infrastructure.input_provenance import (
     bounded_leaves,
     check_closed_fields,
+    check_module_closure,
     check_stable_closure,
     descendant_closure,
     load_bounded_json,
@@ -632,3 +633,91 @@ def test_invalid_ids_refuse_in_package_pins_and_references(key):
 def test_container_types_and_empty_inventories_refuse(args):
     with pytest.raises(ValueError):
         verify_retained_package(*args)
+
+
+# Runtime module inventories: parent packages and executable entrypoints.
+# Every expected count below is enumerated by hand from the literal sets.
+
+_MODULES = frozenset({"solver", "solver.io", "solver.io.yaml_in", "solver.run"})
+
+
+def test_inventory_with_parents_and_entrypoints_closes():
+    """Four modules; entrypoints 'solver.run:main' and 'solver.io' = 2."""
+    assert check_module_closure(
+        _MODULES, entrypoints={"solver.run:main", "solver.io"}) == {
+        "parent_modules": "CLOSED", "entrypoints": "RESOLVED",
+        "module_count": 4, "entrypoint_count": 2,
+        "attributes": "NOT_EVALUATED", "module_origins": "NOT_EVALUATED",
+        "bytecode_identity": "NOT_EVALUATED"}
+
+
+@pytest.mark.parametrize("missing", ["solver", "solver.io"])
+def test_omitted_parent_module_refuses(missing):
+    with pytest.raises(ValueError, match=f"Parent module not inventoried: {missing}$"):
+        check_module_closure(_MODULES - {missing}, entrypoints={"solver.run:main"})
+
+
+@pytest.mark.parametrize("entry", ["solver.cli:main", "solver.cli", "other",
+                                   "solver.run.main:go"])
+def test_entrypoint_outside_inventory_refuses(entry):
+    with pytest.raises(ValueError, match="Entrypoint module not inventoried"):
+        check_module_closure(_MODULES, entrypoints={entry})
+
+
+def test_single_top_level_module_with_dotted_attribute_closes():
+    """First and last element of a one-module inventory are the same module."""
+    receipt = check_module_closure({"tool"}, entrypoints={"tool:App.main"})
+    assert receipt["module_count"] == 1 and receipt["entrypoint_count"] == 1
+
+
+@pytest.mark.parametrize("bad", [
+    "", " ", "solver.", ".solver", "solver..io", "solver io", "1solver",
+    "solver-io", "solver:", ":main", "solver:main:x", "solver:main.",
+    "solver.run:1x", "solver\n", "\u00b2",
+])
+def test_malformed_names_refuse_as_entrypoints(bad):
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES, entrypoints={bad})
+
+
+@pytest.mark.parametrize("bad", ["", "solver.", "a b", "solver:main", "1x"])
+def test_malformed_module_names_refuse(bad):
+    with pytest.raises(ValueError, match="Invalid module name"):
+        check_module_closure(_MODULES | {bad}, entrypoints={"solver.run:main"})
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.int32(1), 1.0,
+                                 float("nan"), None, 1j, b"solver"])
+def test_non_text_names_refuse_in_both_roles(bad):
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES | {bad}, entrypoints={"solver.run:main"})
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES, entrypoints={bad})
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"modules": ["solver"], "entrypoints": {"solver"}},
+    {"modules": {"solver"}, "entrypoints": ["solver"]},
+    {"modules": "solver", "entrypoints": {"solver"}},
+    {"modules": {"solver": b""}, "entrypoints": {"solver"}},
+    {"modules": frozenset(), "entrypoints": {"solver"}},
+    {"modules": {"solver"}, "entrypoints": set()},
+])
+def test_containers_must_be_nonempty_sets(kwargs):
+    modules = kwargs.pop("modules")
+    with pytest.raises(ValueError, match="nonempty set"):
+        check_module_closure(modules, **kwargs)
+
+
+def test_malformed_name_refuses_before_any_missing_parent():
+    """'a.b' lacks parent 'a', but the malformed '1x' is reported first."""
+    with pytest.raises(ValueError, match="Invalid module name: '1x'"):
+        check_module_closure({"a.b", "1x"}, entrypoints={"a.b"})
+    with pytest.raises(ValueError, match="Invalid entrypoint attribute name"):
+        check_module_closure({"a.b"}, entrypoints={"a.b", "x:"})
+
+
+@pytest.mark.parametrize("bad", ["solver.class", "class", "solver.run:None"])
+def test_keyword_segments_refuse(bad):
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES, entrypoints={bad})

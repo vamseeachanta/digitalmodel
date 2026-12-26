@@ -104,6 +104,9 @@ def main():
     print("\nCalculating maximum allowable tensions:")
     for moment in moment_range:
         tension_pos, tension_neg = analyzer.calculate_maximum_tension(moment)
+        if tension_pos < tension_neg:
+            print(f"  Moment {moment/1e3:.0f} kN⋅m → No admissible axial force")
+            continue
         print(f"  Moment: {moment/1e3:.0f} kN⋅m → "
               f"Tension: +{tension_pos/1e3:.0f} kN, {tension_neg/1e3:.0f} kN")
 
@@ -210,7 +213,7 @@ def main():
     ax2.set_title('Safety Factor vs Internal Pressure')
     ax2.grid(True, alpha=0.3)
     ax2.legend()
-    ax2.set_ylim(0, max(safety_factors) * 1.1)
+    ax2.set_ylim(bottom=0)  # At zero pressure the safety factor is infinite.
 
     plt.tight_layout()
     output_dir = Path(__file__).resolve().parents[3] / "stress"

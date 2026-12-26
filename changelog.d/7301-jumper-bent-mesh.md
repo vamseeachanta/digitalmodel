@@ -1,0 +1,1 @@
+- `subsea.jumper_tools.jumper_cases.mesh_bent_centreline`: the rigid jumper FE mesh can follow tangent-arc bends of the caller's bend radius instead of sharp corners; `expand_cases(..., elements_per_bend=n)` uses it (#7301).

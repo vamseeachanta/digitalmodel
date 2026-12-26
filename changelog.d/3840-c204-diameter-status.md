@@ -1,0 +1,1 @@
+- `technical_safety.impact_absorption` dent results now carry `diameter_status` ("assumed") and `diameter_basis`: DNV-RP-C204 (October 2010) Sec. 1.6, page 8, defines D in Eq. (3.6) only as the diameter of circular sections, so the outer-diameter reading is not established (#3840).

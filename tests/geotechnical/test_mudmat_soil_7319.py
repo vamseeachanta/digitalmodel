@@ -41,9 +41,6 @@ def test_mudmat_soil_gives_the_mudmat_input_dict_with_provenance():
 
 
 def test_profiles_without_the_needed_values_are_refused_with_the_gap_named():
-    with pytest.raises(MudmatSoilError, match="total_unit_weight_n_per_m3"):
-        mudmat_soil("gom_generic_nc_clay", water_unit_weight_kn_m3=GAMMA_W,
-                    water_unit_weight_source=GAMMA_W_SOURCE)
     with pytest.raises(MudmatSoilError, match="friction_angle_deg"):
         mudmat_soil("oysand_sandy_silt", water_unit_weight_kn_m3=GAMMA_W,
                     water_unit_weight_source=GAMMA_W_SOURCE)

@@ -14,7 +14,7 @@
       "not_established": {
         "su_above_2_m": "row P11 covers 2-5 m; no row gives su between the mudline and 2 m",
         "su_below_5_m": "no row gives su below 5 m; su is taken as constant over the zone of influence",
-        "su_gradient": "the mudmat calculator uses a constant su; su increasing with depth is not implemented"
+        "su_gradient": "no row gives an su gradient for Unit II; the profile is evaluated with one constant su"
       }
     },
     {
@@ -26,8 +26,7 @@
         "su_gradient_pa_per_m": "P31"
       },
       "not_established": {
-        "total_unit_weight_n_per_m3": "source S03 rows give no unit weight for this profile",
-        "su_pa": "the mudmat calculator uses a constant su; su increasing with depth is not implemented"
+        "total_unit_weight_n_per_m3": "source S03 rows give no unit weight for this profile; the linear-su form (skirted base) does not use it"
       }
     },
     {

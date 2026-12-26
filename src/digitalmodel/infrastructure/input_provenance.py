@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import keyword
 import math
 import re
 from collections.abc import Iterator
@@ -428,3 +429,58 @@ def check_stable_closure(samples: list, *, seeds: set | frozenset,
     return {"closure": "STABLE", "process_count": len(first),
             "sample_count": len(samples),
             "continuous_observation": "NOT_EVALUATED"}
+
+
+def _dotted(name: Any, role: str) -> tuple[str, ...]:
+    # Names are identifiers, not quantities: only plain str is admitted, so
+    # bool, NumPy scalars, floats, NaN, None, complex and bytes refuse.
+    parts = name.split(".") if type(name) is str else None
+    if not parts or any(not part.isidentifier() or keyword.iskeyword(part)
+                        for part in parts):
+        raise ValueError(f"Invalid {role} name: {name!r}")
+    return tuple(parts)
+
+
+def _name_set(values: Any, name: str) -> frozenset:
+    if type(values) not in (set, frozenset) or not values:
+        raise ValueError(f"{name} must be a nonempty set")
+    return frozenset(values)
+
+
+def check_module_closure(modules: set | frozenset, *,
+                         entrypoints: set | frozenset) -> dict:
+    """Refuse a runtime module inventory missing a parent or an entrypoint.
+
+    Accepted domain: ``modules`` and ``entrypoints`` are nonempty ``set`` or
+    ``frozenset`` of plain ``str``. A module name is dotted Python identifiers
+    (no keywords); an entrypoint is ``module`` or ``module:attr.path``. Every
+    parent package of an inventoried module (``a`` and ``a.b`` for ``a.b.c``)
+    and every entrypoint module must be inventoried, since importing a module
+    first executes its parents. Whether an attribute exists, where a module
+    was loaded from and which bytecode ran are not inspected: the receipt
+    marks them NOT_EVALUATED. The caller supplies the observed inventory.
+    """
+    modules = _name_set(modules, "Module inventory")
+    entrypoints = _name_set(entrypoints, "Entrypoints")
+    parsed = [_dotted(module, "module") for module in modules]
+    targets = []
+    for entry in entrypoints:
+        pieces = entry.split(":") if type(entry) is str else None
+        if not pieces or len(pieces) > 2:
+            raise ValueError(f"Invalid entrypoint name: {entry!r}")
+        _dotted(pieces[0], "entrypoint")
+        if len(pieces) == 2:
+            _dotted(pieces[1], "entrypoint attribute")
+        targets.append(pieces[0])
+    for parts in sorted(parsed):
+        for end in range(1, len(parts)):
+            parent = ".".join(parts[:end])
+            if parent not in modules:
+                raise ValueError(f"Parent module not inventoried: {parent}")
+    for target in sorted(targets):
+        if target not in modules:
+            raise ValueError(f"Entrypoint module not inventoried: {target}")
+    return {"parent_modules": "CLOSED", "entrypoints": "RESOLVED",
+            "module_count": len(modules), "entrypoint_count": len(entrypoints),
+            "attributes": "NOT_EVALUATED", "module_origins": "NOT_EVALUATED",
+            "bytecode_identity": "NOT_EVALUATED"}

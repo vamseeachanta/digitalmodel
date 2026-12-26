@@ -72,12 +72,12 @@ def test_non_si_geometry_requires_explicit_conversion():
 
 
 def test_negative_derived_bore_is_rejected():
-    """OD=4 m and t=3 m implies ID=-2 m, not a physical annulus."""
-    layer = make_layer(
-        outer_diameter=(4, "m"), thickness=(3, "m"), density=(10, "kg/m^3")
-    )
-    with pytest.raises(ValueError, match="diameters"):
-        calculate_annular_layer(layer)
+    """OD=4 m and t=3 m implies ID=-2 m, not a physical annulus.
+
+    Since #7866 the schema refuses the layer before any calculation.
+    """
+    with pytest.raises(ValueError, match="inner diameter must be non-negative"):
+        make_layer(outer_diameter=(4, "m"), thickness=(3, "m"), density=(10, "kg/m^3"))
 
 
 def test_solid_layer_area_and_mass():
@@ -102,8 +102,12 @@ def test_solid_layer_area_and_mass():
     ],
 )
 def test_every_supplied_dimension_requires_metres(dimensions):
-    """No calculation may mix or silently relabel length units."""
-    with pytest.raises(ValueError, match="metres"):
+    """No calculation may mix or silently relabel length units.
+
+    A mixed pair is refused by the schema since #7866; a non-metre pair by the
+    calculation.
+    """
+    with pytest.raises(ValueError, match="metres|same length unit"):
         calculate_annular_layer(make_layer(**dimensions, density=(10, "kg/m^3")))
 
 
