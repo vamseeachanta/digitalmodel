@@ -48,10 +48,12 @@ _MATERIAL_FACTOR_K = {
     460: 0.62,   # HT47
 }
 
-# IACS UR S11A partial safety factors (hull-girder ultimate check).
+# IACS UR S11A (June 2015) partial safety factors: S11A.5.2 load side and
+# S11A.5.4 resistance side, M_U / (gamma_M * gamma_DB) (#6254).
 _GAMMA_S = 1.0   # still-water
 _GAMMA_W = 1.2   # wave
-_GAMMA_R = 1.1   # resistance (capacity)
+_GAMMA_M = 1.05  # material / capacity uncertainty
+_GAMMA_DB = {"hogging": 1.15, "sagging": 1.0}  # double bottom
 
 # kN·m per (MPa * m^3): sigma[MPa]=1e6 Pa; M[N·m]=sigma*Z; /1e3 -> kN·m.
 _KNM_PER_MPA_M3 = 1.0e3
@@ -467,25 +469,41 @@ class UltimateStrengthCheck:
     passes: bool
     gamma_s: float
     gamma_w: float
-    gamma_r: float
+    gamma_r: float                  # gamma_M * gamma_DB unless supplied
     code_reference: str = CODE_REFERENCE
+    condition: str = "hogging"
 
 
 def ultimate_strength_check(
     msw_kn_m: float, mwv_kn_m: float, ultimate_moment_kn_m: float,
     *, gamma_s: float = _GAMMA_S, gamma_w: float = _GAMMA_W,
-    gamma_r: float = _GAMMA_R,
+    gamma_r: float | None = None, condition: str = "hogging",
+    gamma_m: float = _GAMMA_M, gamma_db: float | None = None,
 ) -> UltimateStrengthCheck:
     """IACS UR S11A check: ``gamma_S*M_sw + gamma_W*M_wv <= M_U / gamma_R``.
 
-    Moments are magnitudes for the governing (hogging or sagging) condition.
+    Moments are magnitudes for the governing ``condition`` ("hogging" or
+    "sagging"). ``gamma_R = gamma_M * gamma_DB`` (S11A.5.4): 1.05 x 1.15
+    hogging, 1.05 x 1.0 sagging; pass ``gamma_db`` for an agreed lower
+    hogging value, or ``gamma_r`` alone for a total resistance factor.
     Partial safety factors shall be finite and >= 1.0 (NA-10: a zero or
     negative factor removes or reverses the load term).
     """
+    if not isinstance(condition, str) or condition not in _GAMMA_DB:
+        raise ValueError(f"condition must be 'hogging' or 'sagging', got {condition!r}")
+    if gamma_r is not None and gamma_db is not None:
+        raise ValueError("give gamma_r or gamma_db, not both")
+    if gamma_db is None:
+        gamma_db = _GAMMA_DB[condition]
     for name, value in (("gamma_s", gamma_s), ("gamma_w", gamma_w),
+                        ("gamma_m", gamma_m), ("gamma_db", gamma_db),
                         ("gamma_r", gamma_r)):
+        if value is None:
+            continue
         if isinstance(value, bool) or not isfinite(value) or value < 1.0:
             raise ValueError(f"{name} must be finite and >= 1.0, got {value}")
+    if gamma_r is None:
+        gamma_r = gamma_m * gamma_db
     for name, value in (("msw_kn_m", msw_kn_m), ("mwv_kn_m", mwv_kn_m),
                         ("ultimate_moment_kn_m", ultimate_moment_kn_m)):
         if isinstance(value, bool) or not isfinite(value):
@@ -498,7 +516,7 @@ def ultimate_strength_check(
         factored_capacity_kn_m=factored_cap,
         utilization=design / factored_cap if factored_cap > 0 else float("inf"),
         passes=bool(within_limit(design, factored_cap)),
-        gamma_s=gamma_s, gamma_w=gamma_w, gamma_r=gamma_r,
+        gamma_s=gamma_s, gamma_w=gamma_w, gamma_r=gamma_r, condition=condition,
     )
 
 

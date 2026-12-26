@@ -17,7 +17,9 @@ midship section against yield and a simplified hull-girder ultimate capacity.
 | `ultimate_strength_check(M_sw, M_wv, M_U)` | S11A: γ_S·M_sw + γ_W·M_wv ≤ M_U/γ_R | utilisation |
 
 Material factor k: 1.00 (235) / 0.78 (315) / 0.72 (355) / 0.68 (390) / 0.62
-(460). S11A partial factors: γ_S = 1.0, γ_W = 1.2, γ_R = 1.1 (overridable).
+(460). S11A partial factors: γ_S = 1.0, γ_W = 1.2, γ_R = γ_M·γ_DB with
+γ_M = 1.05 and γ_DB = 1.15 hogging, 1.0 sagging (S11A.5.4; was 1.1 until
+#6254; overridable).
 Units: moments kN·m (matching `loading_computer.max_bending_kn_m`), Z in m³,
 stress MPa.
 

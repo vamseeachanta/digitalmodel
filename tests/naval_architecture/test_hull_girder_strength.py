@@ -224,10 +224,11 @@ def test_ultimate_moment_and_check():
 
     chk = ultimate_strength_check(
         msw_kn_m=1.0e6, mwv_kn_m=2.0e6, ultimate_moment_kn_m=m_u)
-    # design = 1.0*1e6 + 1.2*2e6 = 3.4e6; factored cap = 1e7/1.1 = 9.09e6.
+    # design = 1.0*1e6 + 1.2*2e6 = 3.4e6; hogging factored cap
+    # = 1e7/(1.05*1.15) = 8.28e6 (S11A.5.4).
     assert math.isclose(chk.design_moment_kn_m, 3.4e6, rel_tol=1e-9)
-    assert math.isclose(chk.factored_capacity_kn_m, 1.0e7 / 1.1, rel_tol=1e-9)
-    assert math.isclose(chk.utilization, 3.4e6 / (1.0e7 / 1.1), rel_tol=1e-9)
+    assert math.isclose(chk.factored_capacity_kn_m, 1.0e7 / 1.2075, rel_tol=1e-9)
+    assert math.isclose(chk.utilization, 3.4e6 / (1.0e7 / 1.2075), rel_tol=1e-9)
     assert chk.passes is True
     assert chk.gamma_w == 1.2
 
@@ -236,6 +237,57 @@ def test_ultimate_check_uses_magnitudes_for_sagging():
     # Negative (sagging) moments enter as magnitudes.
     chk = ultimate_strength_check(-1.0e6, -2.0e6, -1.0e7)
     assert chk.design_moment_kn_m == pytest.approx(3.4e6)
+
+
+# Issue 6254: IACS UR S11A (June 2015) S11A.5.4 divides M_U by gamma_M x gamma_DB,
+# gamma_M 1.05, gamma_DB 1.15 hogging and 1.0 sagging. Issue example, kN m:
+# demand 1.0 x 250,000 + 1.2 x 500,000 = 850,000; hogging limit
+# 1,000,000 / (1.05 x 1.15) = 828,157 (fails); sagging 1,000,000 / 1.05 = 952,381.
+def test_s11a_hogging_resistance_factor_6254():
+    chk = ultimate_strength_check(250_000.0, 500_000.0, 1_000_000.0)
+    assert chk.design_moment_kn_m == pytest.approx(850_000.0, rel=1e-12)
+    assert chk.factored_capacity_kn_m == pytest.approx(
+        1_000_000.0 / 1.2075, rel=1e-12)
+    assert chk.gamma_r == pytest.approx(1.2075, rel=1e-12)
+    assert chk.passes is False
+
+
+def test_s11a_sagging_resistance_factor_6254():
+    chk = ultimate_strength_check(
+        250_000.0, 500_000.0, 1_000_000.0, condition="sagging")
+    assert chk.factored_capacity_kn_m == pytest.approx(
+        1_000_000.0 / 1.05, rel=1e-12)
+    assert chk.condition == "sagging"
+    assert chk.passes is True
+
+
+def test_s11a_agreed_double_bottom_factor_6254():
+    # A lower hogging gamma_DB agreed by the class society (here 1.0).
+    chk = ultimate_strength_check(
+        250_000.0, 500_000.0, 1_000_000.0, gamma_db=1.0)
+    assert chk.gamma_r == pytest.approx(1.05, rel=1e-12)
+    assert chk.passes is True
+
+
+def test_s11a_numpy_integer_moments_6254():
+    np = pytest.importorskip("numpy")
+    chk = ultimate_strength_check(
+        np.int32(250_000), np.int32(500_000), np.int64(1_000_000))
+    assert chk.factored_capacity_kn_m == pytest.approx(
+        1_000_000.0 / 1.2075, rel=1e-12)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"condition": "hog"},
+    {"condition": None},
+    {"gamma_db": float("nan")},
+    {"gamma_db": 0.9},
+    {"gamma_m": float("nan")},
+    {"gamma_r": 1.1, "gamma_db": 1.15},
+])
+def test_s11a_refuses_bad_factors_6254(kwargs):
+    with pytest.raises(ValueError):
+        ultimate_strength_check(250_000.0, 500_000.0, 1_000_000.0, **kwargs)
 
 
 # --- integration: compression-flange ultimate stress via panel solver --------
