@@ -49,6 +49,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |
 | 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |
 | 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |
+| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -92,6 +93,7 @@ Table 1. Register revision history.
 | Vessels | `data/vessels/processed/crane_summary.csv` | csv | 11 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
+| Vessels | `data/floating_hosts/data.json` | json | 9 | floating host records | populated | citation_ids per row resolved in sources.yml | none |
 | Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
@@ -182,7 +184,7 @@ Table 2. Computed counts and detected provenance mechanisms for the covered inpu
 `data/drilling_rigs/README.md` is excluded as metadata.
 Documentation under `data/vessels/` is excluded: `data/vessels/COVERAGE.md`, `data/vessels/README.md`, `data/vessels/SCHEMA.yaml`, `data/vessels/SOURCES_INVENTORY.md`, `data/vessels/processed/PROVENANCE_REPORT.md`.
 Launch scripts in `config/pipe/` (`.bat`) and the `docs/` and `basis/` folders of `src/digitalmodel/fatigue/` (documentation pages) are excluded.
-Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/c203_sn_tables.py` `LATER_EDITION_REPORTED`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`, `CROSS_CHECK_PATHS`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`.
+Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/c203_sn_tables.py` `LATER_EDITION_REPORTED`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`, `CROSS_CHECK_PATHS`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`; `src/digitalmodel/fatigue/fatigue_margin.py` `METHOD_REFERENCES_MARGIN`, `METHOD_REFERENCES_RAINFLOW`.
 Any other file or literal table under a covered root stops generation.
 
 ## Uncounted catalogues
