@@ -10,6 +10,25 @@
     "total_l": 3300.0,
     "warnings_F5": []
   },
+  "criteria_library": {
+    "area_flow_lpm": 1950.0,
+    "boolean_rate_refused_F9": true,
+    "duplicate_key_refused_F8": true,
+    "keys": [
+      "deck",
+      "spill"
+    ],
+    "null_notes_F10": [
+      "[VERIFY AGAINST SOURCE before use in a deliverable]",
+      ""
+    ],
+    "pick_discharge_time_min": 10.0,
+    "pick_rate_lpm_per_m2": 6.5,
+    "quoted_rate_refused_F9": true,
+    "shipped_entries": 8,
+    "shipped_verify_flagged": 5,
+    "solution_volume_l": 19500.0
+  },
   "darcy_weisbach_headloss_m": 1.343871583202,
   "demand": {
     "design_solution_flow_lpm": 3400.0,
@@ -41,6 +60,20 @@
         6.5,
         10.0
       ]
+    },
+    "criteria_library": {
+      "area_m2": 300.0,
+      "pick": "deck",
+      "rows": {
+        "deck": [
+          6.5,
+          10.0
+        ],
+        "spill": [
+          4.1,
+          15.0
+        ]
+      }
     },
     "darcy_run": {
       "diameter_mm": 200.0,

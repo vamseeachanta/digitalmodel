@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the foam_system module report (#7993).
 
-Expected values are the hand calculations H1 to H6 of the report, section 5,
+Expected values are the hand calculations H1 to H7 of the report, section 5,
 never builder output.
 """
 import copy
@@ -93,6 +93,15 @@ def assert_hand_values(data):
     assert p["independent_set"] == ["FP-A", "FP-B"]
     assert p["meets_requirement_n2"] is True and p["shortfall_n2"] == 0
     assert p["meets_requirement_n3"] is False and p["shortfall_n3"] == 1
+    # H7: synthetic library row deck, 6.5 L/min/m2 for 10 min over 300 m2; F8 to F10.
+    lib = data["criteria_library"]
+    assert lib["keys"] == ["deck", "spill"]
+    assert lib["pick_rate_lpm_per_m2"] == 6.5 and lib["pick_discharge_time_min"] == 10.0
+    assert lib["area_flow_lpm"] == pytest.approx(300 * 6.5, **EXACT)
+    assert lib["solution_volume_l"] == pytest.approx(300 * 6.5 * 10, **EXACT)
+    assert lib["duplicate_key_refused_F8"] is True
+    assert lib["boolean_rate_refused_F9"] is True and lib["quoted_rate_refused_F9"] is True
+    assert lib["null_notes_F10"] == ["[VERIFY AGAINST SOURCE before use in a deliverable]", ""]
 
 
 def test_public_functions_match_hand_values(tmp_path):
