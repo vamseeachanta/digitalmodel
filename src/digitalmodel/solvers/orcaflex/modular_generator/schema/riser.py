@@ -55,6 +55,8 @@ class RiserLineType(BaseModel):
         drag_coefficient: Drag coefficient or table name. Default 1.2.
         added_mass_coefficient: Added mass coefficient Ca. Default 1.0.
         contact_diameter: Contact diameter for clash detection (m). Optional.
+        drag_diameter: Normal and axial drag diameter (m). Optional; None
+            writes the OrcaFlex default, the OD.
     """
 
     name: str = Field(..., min_length=1, description="Line type identifier")
@@ -83,6 +85,10 @@ class RiserLineType(BaseModel):
     drag_coefficient: float | str = Field(default=1.2, description="Cd or table name")
     added_mass_coefficient: float = Field(default=1.0, ge=0, description="Ca")
     axial_drag_coefficient: float = Field(default=0.008, ge=0, description="Axial Cd")
+    drag_diameter: float | None = Field(
+        default=None, gt=0,
+        description="Normal and axial drag diameter (m); None: OrcaFlex default, the OD",
+    )
 
     # Seabed friction (#3989); defaults reproduce the former hard-coded output.
     # The 0.5 default is uncited and unqualified for design use; see

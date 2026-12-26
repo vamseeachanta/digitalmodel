@@ -587,6 +587,8 @@
       0.0,
       -8.0
     ],
+    "coupled_6dof_basis": "blocks uncoupled",
+    "coupled_6dof_cross_terms": [],
     "coupled_periods_s": {
       "roll": 23.853159,
       "sway": 66.254462,
