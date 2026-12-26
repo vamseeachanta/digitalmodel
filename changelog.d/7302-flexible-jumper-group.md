@@ -1,0 +1,1 @@
+- `to_modular_group_spec` writes the three A03 flexible jumpers on the one tower can in one OrcaFlex modular-generator spec, so every jumper load reaches the lumped can (`riser_database.flexible_jumper_cases`, #7302).
