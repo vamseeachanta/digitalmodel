@@ -551,20 +551,20 @@ class ResponsePSDCalculator:
         Parameters
         ----------
         input_frequency : np.ndarray
-            Input frequency array
+            Nonempty array of distinct input frequencies
         input_psd : np.ndarray
             Input power spectral density
         transfer_function : callable or np.ndarray
-            Callable complex H(f), evaluated on the response grid, or an
-            array of the power gain |H(f)|^2 with one value per entry of
-            ``input_frequency``. An array always belongs to the input grid,
-            also when its length equals that of ``response_frequency``; it
-            is interpolated linearly onto the response grid and taken as
-            zero outside the input band, as the input PSD is.
+            A callable H(f) returns a finite real or complex scalar or one
+            value per response frequency. An array gives the power gain
+            |H(f)|^2 at each input frequency, even when the input and
+            response grids have equal lengths. Both the input PSD and
+            the array gain are interpolated linearly onto the response
+            grid and taken as zero outside the input band.
         response_frequency : np.ndarray, optional
             Desired response frequency array
 
-        Accepted inputs: one-dimensional arrays of finite real numbers;
+        Array inputs must be one-dimensional and contain finite real numbers.
         ``input_psd`` and an array gain are also non-negative, and
         ``input_psd`` has one value per input frequency. Booleans, complex,
         masked, NaN, None, time and text entries raise ``ValueError``.
@@ -580,6 +580,9 @@ class ResponsePSDCalculator:
         input_psd = non_negative_values("input_psd", input_psd)
         if input_frequency.ndim != 1 or input_psd.shape != input_frequency.shape:
             raise ValueError("input_frequency and input_psd must be matching one-dimensional arrays")
+        if not input_frequency.size or np.unique(input_frequency).size != input_frequency.size:
+            raise ValueError("input_frequency must contain distinct frequencies and cannot be empty")
+
         # Use input frequency if response frequency not specified
         if response_frequency is None:
             freq_response = input_frequency.copy()
@@ -598,8 +601,22 @@ class ResponsePSDCalculator:
         # Calculate transfer function values
         if callable(transfer_function):
             H_values = transfer_function(freq_response)
-            # Assume transfer function returns complex values
-            H_squared = np.abs(H_values) ** 2
+            # Preserve booleans in mixed sequences until validation. Taking
+            # abs of the whole list first would coerce them to numbers.
+            if isinstance(H_values, (list, tuple)):
+                H_values = [
+                    np.abs(h) if isinstance(h, (complex, np.complexfloating)) else h
+                    for h in H_values
+                ]
+            elif np.iscomplexobj(H_values):
+                H_values = np.abs(H_values)
+            amplitude = finite_values("transfer_function result", H_values)
+            if amplitude.ndim and amplitude.shape != freq_response.shape:
+                raise ValueError("transfer_function must return a scalar or one value per response frequency")
+            with np.errstate(over="ignore"):
+                H_squared = amplitude ** 2
+            if not np.all(np.isfinite(H_squared)):
+                raise ValueError("transfer_function power gain must be finite")
         else:
             # An array is a power gain |H(f)|^2: real and nonnegative.
             try:
@@ -629,7 +646,10 @@ class ResponsePSDCalculator:
                 H_squared = tf_interp(freq_response)
 
         # Calculate response PSD
-        psd_response = psd_input_interp * H_squared
+        with np.errstate(over="ignore", invalid="ignore"):
+            psd_response = psd_input_interp * H_squared
+        if not np.all(np.isfinite(psd_response)):
+            raise ValueError("input_psd and transfer_function must give a finite response PSD")
 
         # Store calculation for reference
         self.last_calculation = {

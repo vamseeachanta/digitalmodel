@@ -83,3 +83,44 @@ def test_negative_psd_and_mismatched_psd_length_are_rejected():
         _response(FREQ, np.array([1.0, -1.0, 1.0]), np.ones(3))
     with pytest.raises(ValueError, match="input_psd"):
         _response(FREQ, np.ones(2), np.ones(3))
+
+
+@pytest.mark.parametrize("grid", [None, [0, 0, 1]])
+def test_duplicate_input_frequencies_have_no_unique_gain(grid):
+    with pytest.raises(ValueError, match="input_frequency"):
+        _response([0, 0, 1], [2, 4, 6], [1, 2, 3], grid)
+
+
+def test_empty_input_grid_names_the_argument():
+    with pytest.raises(ValueError, match="input_frequency"):
+        _response([], [], [])
+
+
+def test_response_product_must_fit_in_a_float():
+    with pytest.raises(ValueError, match="response PSD"):
+        _response([0], [2], [1e308])
+
+
+@pytest.mark.parametrize("bad", [
+    np.nan, np.inf, None, True, "2", [], [1, False, 2], [1j, True, 2j], [1, 2], np.ones((3, 1)),
+    np.ma.array([1j, 2j, 3j], mask=[False, True, False]), [1j, complex(1, np.nan), 2j],
+    1e308, [complex(1.7e308, 1.7e308)] * 3,
+])
+def test_invalid_callable_response_is_rejected(bad):
+    with pytest.raises(ValueError, match="transfer_function"):
+        _response(FREQ, np.ones(3), lambda f: bad)
+
+
+def test_integer_callable_is_squared_without_wrapping():
+    # Unit input PSD times |2**40| squared gives 2**80 at each frequency.
+    _, psd = _response(FREQ, np.ones(3), lambda f: np.full(f.shape, 2**40))
+    np.testing.assert_array_equal(psd, [float(2**80)] * 3)
+
+
+def test_gain_and_psd_interpolate_separately_and_include_band_edges():
+    # At 0.5 Hz, linear interpolation gives PSD 1.5 and gain 1.5.
+    # The callable returns H on the response grid, including a phase shift.
+    grid = [-1, 0, 0.5, 1, 2]
+    for transfer in ([1, 2], lambda f: 1j * np.sqrt(1 + f)):
+        _, psd = _response([0, 1], [1, 2], transfer, grid)
+        np.testing.assert_allclose(psd, [0, 1, 2.25, 4, 0], rtol=1e-12)
