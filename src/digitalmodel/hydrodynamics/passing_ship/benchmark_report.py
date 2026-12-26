@@ -17,7 +17,6 @@ from digitalmodel.common.limits import display_round, within_limit
 from .analysis import AnalysisResult
 from .response_report import response_sections
 from .calculator import PassingShipCalculator
-from .configuration import VesselConfig, EnvironmentalConfig, CalculationConfig
 
 
 def _tq(value, unit, source="benchmark_report"):
@@ -209,7 +208,7 @@ def _test_rows(vessel, checks, sway_word, err_text):
         ("Velocity", "Sway ratio at twice the speed",
          "PASS" if np.isclose(checks["vel_ratio"], 4) else "FAIL", f"{checks['vel_ratio']:.3f}", "4"),
         ("Separation", "Sway reduction at twice the distance",
-         "PASS" if checks["sep_drop"] > 50 else "FAIL", f"{checks['sep_drop']:.2f}%", "> 50%"),
+         "PASS" if np.isfinite(checks["sep_drop"]) and not within_limit(checks["sep_drop"], 50) else "FAIL", f"{checks['sep_drop']:.2f}%", "> 50%"),
     ]
     return "".join("<tr>" + "".join(f"<td>{v}</td>" for v in row) + "</tr>" for row in rows)
 
@@ -284,13 +283,25 @@ def generate_benchmark_report(
     yw_d, yw_l = _single_plot(xn, yaw, "Yaw (kN\u00b7m)", rv=0, rl="MathCAD ref (~0)")
     pk = lambda v: f"{max(abs(x) for x in v):.2f}"
     mv, pv = calc.moored_vessel, calc.passing_vessel
+    from ..wang_passing_ship import WangVessel, wang_forces_scalar
+
+    settings = calc.calculation_config
+    offset = 0.3 * l1
+    yaw_sample = calc.calculate_forces(
+        settings.lateral_separation, offset, settings.passing_velocity
+    )["yaw"] / 1000
+    yaw_image = wang_forces_scalar(
+        offset, settings.lateral_separation, WangVessel(l1, mv.midship_area),
+        WangVessel(pv.length, pv.midship_area), settings.passing_velocity,
+        calc.environment.water_density, calc.environment.water_depth,
+    )[2] / 1000
     _ft = lambda v: _tq(v, 'ft').to('m').magnitude
     moored_rows = [("Length (LBP)","950 ft",f"{_ft(950):.2f} m"),
         ("Midship Area","3,192 ft&sup2;",f"{mv.midship_area:.2f} m&sup2;"),
         ("Beam","105 ft",f"{_ft(105):.2f} m"),("Draft","38 ft",f"{_ft(38):.2f} m"),
         ("C<sub>b</sub>","0.800","0.800")]
     pass_rows = [("Length (LBP)","475 ft",f"{_ft(475):.2f} m"),
-        ("Midship Area","6,413 ft&sup2;",f"{pv.midship_area:.2f} m&sup2;"),
+        ("Midship Area","6,412 ft&sup2;",f"{pv.midship_area:.2f} m&sup2;"),
         ("Beam","100 ft",f"{_ft(100):.2f} m"),("Draft","70 ft",f"{_ft(70):.2f} m"),
         ("C<sub>b</sub>","0.916","0.916")]
     surge_dof = _dof_block("Surge","plot_surge","#27ae60","PASS",
@@ -362,7 +373,9 @@ def generate_benchmark_report(
 <table><thead><tr><th>Category</th><th>Test</th><th>Status</th><th>Result</th><th>Expected</th></tr></thead>
 <tbody>{_test_rows(mv, chk, sway_word, err_text)}</tbody></table></div>
 <div class="section" id="validation"><h2>Formulation Validation Summary</h2>
-<p>This comparison covers abeam values only. The finite-depth factor does not implement the Wang image sum. Offsets and peak loads are unverified.</p>
+<p>The MathCAD comparison covers abeam values only. At +0.3L the placeholder gives
+{yaw_sample:.2f} kN·m yaw against {yaw_image:.2f} kN·m from the Wang image sum.
+The abeam checks cannot qualify peak loads.</p>
 <h3>Per-DOF Accuracy</h3>
 <table><thead><tr><th>DOF</th><th>Status</th><th>Key Metric</th><th>Notes</th></tr></thead><tbody>
 <tr><td>Surge</td><td class="sp">PASS</td><td>~0 N at abeam</td><td>Zero by antisymmetry; corrected kernel</td></tr>

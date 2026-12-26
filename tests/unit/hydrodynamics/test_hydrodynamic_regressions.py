@@ -212,7 +212,7 @@ def test_tow_screen(depth, density):
 def test_tow_advice(discharge):
     data = json.loads(
         (
-            Path(__file__).resolve().parents[2]
+            Path(__file__).resolve().parents[3]
             / "examples/hydrodynamics/river_currents/basis.json"
         ).read_text()
     )

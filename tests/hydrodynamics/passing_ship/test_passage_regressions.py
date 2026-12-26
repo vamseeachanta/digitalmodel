@@ -24,12 +24,12 @@ from digitalmodel.hydrodynamics.passing_ship.analysis import (
     wind_force,
 )
 from digitalmodel.hydrodynamics.passing_ship.mooring_response import solve_response
-from tests.hydrodynamics.passing_ship.test_mooring_response import (  # noqa: F401
-    history,
-    settings,
-    vessel,
-)
-from tests.hydrodynamics.passing_ship.test_response_analysis import spec  # noqa: F401
+from tests.hydrodynamics.passing_ship import test_mooring_response, test_response_analysis
+
+history = test_mooring_response.history
+vessel = test_mooring_response.vessel
+settings = test_mooring_response.settings
+spec = test_response_analysis.spec
 
 CONFIG = """
 moored_vessel: &ship {length: 200, beam: 30, draft: 10, block_coefficient: 0.8}
@@ -101,7 +101,7 @@ def test_report():
     html = benchmark_report.generate_benchmark_report()
     assert "All formulation defects" not in html and "0.04% error" not in html
     assert "image sum" in html and "1/&pi;" in html
-    assert "52.27% error" in html
+    assert "52.27% error" in html and "31474.52" in html
     assert "-4A/L" in html and "-4.096512" in html
 
 
