@@ -193,6 +193,38 @@ class TestNHPPInputGuard:
         with pytest.raises(ValueError, match="life_years"):
             expected_demand_per_well(self._two_bands(), np.float32("nan"))
 
+    @pytest.mark.parametrize("bad", [True, np.bool_(False), "10", np.complex128(1 + 2j)])
+    @pytest.mark.parametrize(
+        "field", ["life_years", "age_min_yr", "age_max_yr", "rate_per_well_year"]
+    )
+    def test_refuses_non_real_inputs(self, field, bad):
+        band = AgeBandRate(0, 20, 0.1)
+        if field != "life_years":
+            band = replace(band, **{field: bad})
+        itype = InterventionType("x", [band], 1.0, "modu")
+        with pytest.raises(TypeError, match=field):
+            expected_demand_per_well(itype, bad if field == "life_years" else 10)
+
+    @pytest.mark.parametrize(
+        "curve",
+        [
+            [],
+            [AgeBandRate(-1, 10, 0.1)],
+            [AgeBandRate(5, 5, 0.1)],
+            [AgeBandRate(10, 5, 0.1)],
+            [AgeBandRate(0, 10, -1)],
+            [AgeBandRate(0, 10, 0.1), AgeBandRate(5, 20, 0.2)],
+        ],
+    )
+    def test_refuses_invalid_demand_curve(self, curve):
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(InterventionType("x", curve, 1.0, "modu"), 10)
+
+    def test_refuses_overflowing_event_count(self):
+        itype = InterventionType("x", [AgeBandRate(0, 10, 1e308)], 1.0, "modu")
+        with pytest.raises(ValueError, match="demand"):
+            expected_demand_per_well(itype, 10)
+
     def test_docstring_states_finite_bands_as_input_requirement(self):
         # After-merge read of #6223: a +inf upper bound with a finite life
         # has a finite integral (it is clipped), so the docstring must not call
@@ -234,6 +266,7 @@ class TestNHPPInputGuard:
             "a NaN or +inf upper bound was clipped to the field life",
             "a -inf upper bound gave the band 0 years",
             "a NaN, +inf or -inf rate returned NaN, +inf or -inf",
+            "With zero overlap, all three returned NaN",
         ):
             assert claim in text, claim
 
@@ -276,11 +309,19 @@ class TestNHPPInputGuard:
 
     @pytest.mark.parametrize(
         "lo, hi, rate",
-        [(0.0, 20.0, float("nan")), (15.0, 20.0, float("inf")), (15.0, 20.0, float("-inf"))],
+        [
+            (0.0, 20.0, math.nan),
+            (15.0, 20.0, math.nan),
+            (15.0, 20.0, math.inf),
+            (15.0, 20.0, -math.inf),
+        ],
     )
     def test_old_nan_results_match_release_note(self, lo, hi, rate):
         # NaN rate gave NaN; an infinite rate times zero overlap gave NaN.
         assert math.isnan(self._old_demand_6020(lo, hi, rate, 10.0))
+        itype = InterventionType("x", [AgeBandRate(lo, hi, rate)], 1.0, "modu")
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(itype, 10.0)
 
 
 class TestCircularityGuard:
