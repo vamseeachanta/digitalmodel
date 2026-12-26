@@ -35,3 +35,87 @@ For an external isothermal plate, the two plate functions return length-average 
 The equations follow *Fundamentals of Heat and Mass Transfer*, 7th ed., chapters 3, 7 and 8. The mixed-plate correlation and its range are given in section 7.2.3, Eq. 7.38 and Table 7.7.
 
 Eleven closed-form vectors for these relations are in `tests/fixtures/test_vectors/thermal/closed_form_thermal.yaml`. Their outputs were evaluated with Python `math` outside digitalmodel, and `tests/thermal/test_closed_form_thermal_vectors_161.py` checks the engine against them at a relative tolerance of 1e-12 (issue 161).
+
+## Die-edge screen v1 (#8060)
+
+Compare a single die on a single substrate with the perfect bond in
+`package_warpage_screen(..., die_layers=1)`. A compliant interface reduces bow
+but can still carry high shear. Check peak shear against the supplied shear
+limit and the larger substrate bow against the supplied warpage limit.
+Both margins are limit minus demand. Either negative margin governs.
+Screening result. Verify with a qualified engineer before use.
+
+### 1. Assumed shear transfer model
+
+Take a centred strip of unit width along the diagonal. Use uniaxial moduli,
+uniform temperature change from the stress-free state and a thin interface
+with shear stiffness per area K (shear modulus divided by bond thickness).
+The interface permits slip, holds the layers together and adds negligible
+centroid spacing. The assumed linear range is at most 1% free thermal strain
+in either layer and at most 0.1 for the perfect-bond curvature magnitude times
+the die half diagonal. The screen rejects cases outside these bounds.
+
+For layer thicknesses h and moduli E, the centroid spacing d is half the
+total thickness. The summed flexural rigidity D is Σ(E h³/12). Opposing
+axial forces of magnitude N form a couple Nd. Common bending therefore
+adds d²/D to the axial compliance per unit width C = Σ(1/(E h)) + d²/D.
+Let Δ be (die CTE − substrate CTE) times the temperature change, with CTE
+in 1/K. The fully transferred force is N∞ = Δ/C and curvature κ∞ = N∞ d/D.
+
+With distance x from the centre and half diagonals a (die) and b (substrate),
+slip gradient is Δ − CN and force gradient is −K times slip. Symmetry sets
+N′(0) = 0 and the free edge sets N(a) = 0. Solving N″ = KC(N − N∞)
+with β = √(KC) and z = βa gives the following checks.
+
+- N(x) = N∞ [1 − cosh(βx)/cosh(z)]. The transfer length is 1/β.
+- The maximum shear magnitude is |N′(a)| = |N∞| β tanh(z).
+- Integrating curvature N(x)d/D twice gives the small-slope die rise
+  |κ∞| a² [1/2 − (1 − sech(z))/z²]. Add |κ∞| a(b − a) [1 − tanh(z)/z]
+  for the straight substrate extension.
+
+The perfect-bond check uses the circular arc and tangent from
+[the public footprint example](https://github.com/vamseeachanta/digitalmodel/pull/8401).
+The equal-layer coefficient |κ∞|h_total/|Δ| = 3/2 follows from
+[Timoshenko, JOSA 11 (1925), pp. 233–255](https://doi.org/10.1364/JOSA.11.000233),
+the bimetal curvature equation. For the hyperbolic functions see the online
+[NIST DLMF §4.28(i)](https://dlmf.nist.gov/4.28#i) and
+[§4.33](https://dlmf.nist.gov/4.33). The finite-bond extension is assumed.
+A published shear measurement for this case is not established. The model
+omits peel, corner concentrations, plasticity and temperature-dependent
+properties. JEDEC JESD22-B112 edition, clause and size limits are not
+established here. Both criteria come from the caller.
+
+### 2. Worked checks
+
+All inputs below are synthetic and assumed. A 6 × 8 mm die on a 12 × 16 mm
+substrate has a = 5 mm and b = 10 mm. Both layers are 0.500 mm thick with
+E = 100,000 MPa. Cooling by 200 K with CTEs of 3 and 17 ppm/K gives
+Δ = −0.0028. In mm and N, D = 2,083.333 N mm, C = 0.000160 mm/N,
+|N∞| = 17.5 N/mm and |κ∞| = 0.0042/mm.
+
+At K = 250 MPa/mm, β = 0.2/mm and z = 1. Peak shear is
+3.5 tanh(1) = 2.66558 MPa. The die rises 105 × (0.5 − 0.351946) =
+15.546 µm. The extension adds 105 × (1 − 0.761594) = 25.033 µm.
+The perfect bond gives an edge sine of 0.021 and a total rise of
+105/(1 + √(1 − 0.021²)) + 105/√(1 − 0.021²) = 157.529 µm.
+A 100 µm limit is exceeded by 57.529 µm despite the 40.578 µm compliant bow.
+
+At a 200 µm bow limit, increasing K fourfold to 1,000 MPa/mm doubles β.
+Peak shear becomes 7 tanh(2) = 6.74819 MPa and exceeds 3 MPa by 3.74819 MPa.
+
+```pycon
+>>> from digitalmodel.thermal.package_thermal import package_die_edge_screen
+>>> layers = (6, 8), (12, 16), (3, 17), (100, 100), (0.5, 0.5), -200
+>>> for stiffness, limit in [(250, 100), (250, 200), (1000, 200)]:
+...     r = package_die_edge_screen(*layers, interface_shear_stiffness_mpa_per_mm=stiffness,
+...                                 edge_shear_limit_mpa=3, warpage_limit_um=limit)
+...     print(r["status"], round(r["edge_shear_margin_mpa"], 3), round(r["warpage_margin_um"], 3))
+exceeds limit 0.334 -57.529
+within caller limits 0.334 42.471
+exceeds limit -3.748 42.471
+
+```
+
+Run `python -m pytest tests/thermal/test_package_die_edge_8060.py` for the
+hand checks and an unequal-layer finite-difference solution (relative
+tolerance 1e-6 on peak shear and substrate bow).
