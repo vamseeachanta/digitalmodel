@@ -3,8 +3,9 @@
 Shared by ``upheaval_buckling.py`` (``pipeline.required_download``) and the
 buried pipe cover screen (``cover_screen.py``), so a demand given to one is read
 the same way by the other. The input is ``{value: ..., unit: N/m}`` or
-``unit: lbf/in``. The demand itself is not calculated here: DNV-RP-F110
-(October 2007) Sec. 8.3 derives it from the pipe configuration.
+``unit: lbf/in``. The caller supplies an assumed total download including
+submerged pipe weight. Add that weight to a soil-only requirement before
+entry. DNV-RP-F110 (October 2007) App. B.2 treats soil resistance separately.
 
 Pure Python: no pandas or plotting imports, so a Deckhand tool can use it.
 """

@@ -138,7 +138,8 @@ def buried_pipe_cover_screen(
 
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
-    not both.
+    not both. Both inputs assume total download including submerged pipe
+    weight. Add that weight to a soil resistance requirement before entry.
 
     ``uplift_friction_angle_deg`` (and ``uplift_roughness`` for the KP model)
     adds the DNV-RP-F110 (October 2007) App. B.3 sand uplift resistance, with
@@ -304,6 +305,8 @@ def buried_pipe_cover_screen(
                                    allow_zero=True)
         available = w_sub + overburden
         download = {"available_n_per_m": available, "required_n_per_m": req,
+                    "basis": "assumed total download including submerged pipe weight. "
+                             "Do not enter soil resistance alone.",
                     "margin_n_per_m": available - req,
                     "status": "pass" if available >= req else "fail"}
         if req_from_input is not None:

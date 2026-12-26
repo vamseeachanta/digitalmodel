@@ -193,3 +193,21 @@ def test_changelog_does_not_call_frame_mass_steel(oc4):
     assert [s["id"] for s in grout] == [5]
     assert "steel mass" not in fragment.replace("not a steel mass", "")
     assert "grouted connection" in fragment
+
+
+def test_subdyn_released_rotations_cannot_be_exported_as_clamped():
+    # OpenFAST v4.0.5 SubDyn reaction table, translations fixed, rotations free.
+    released = MINI_SUBDYN.replace('1           1           1        ""', '0 0 0 ""')
+    with pytest.raises(ValueError, match="clamped"):
+        parse_subdyn_frame(released)
+
+
+@pytest.mark.parametrize("ends", [(1, 2), (2, 1)])
+def test_frame_mass_refuses_tapered_members(ends):
+    frame = parse_subdyn_frame(MINI_SUBDYN)
+    section = frame["cross_sections"][0]
+    section["wall_thickness_m"] = 0.03
+    frame["cross_sections"].append(dict(section, id=2, outer_diameter_m=2.0))
+    frame["members"][0].update(section_1=ends[0], section_2=ends[1])
+    with pytest.raises(ValueError, match="taper"):
+        frame_summary(frame)

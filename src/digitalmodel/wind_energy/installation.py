@@ -79,15 +79,17 @@ def _workable_run(ok: np.ndarray) -> np.ndarray:
 def simulate_operation(hs, op: Operation, start_hour: int = 0, wind=None) -> dict:
     """Elapsed hours for ``op.units`` sequential weather-limited operations.
 
-    ``wind`` (optional, m/s at the working height) is checked against
-    ``op.wind_limit_ms``. Missing records count as not workable.
+    A wind limit requires one wind speed (m/s at the working height) per
+    wave record. Missing and negative speeds count as unworkable.
     """
     hs = np.asarray(hs, dtype=float)
     n = hs.size
     ok = np.isfinite(hs) & (hs >= 0) & within_limit_each(hs, op.hs_limit_m)
-    if op.wind_limit_ms is not None and wind is not None:
+    if op.wind_limit_ms is not None:
         w = np.asarray(wind, dtype=float)
-        ok &= np.isfinite(w) & within_limit_each(w, op.wind_limit_ms)
+        if wind is None or w.shape != hs.shape:
+            raise ValueError("wind must have one speed per wave record when wind_limit_ms is set")
+        ok &= np.isfinite(w) & (w >= 0) & within_limit_each(w, op.wind_limit_ms)
     run = _workable_run(np.concatenate([ok] * 3))  # campaigns may run into later years
     t = start_hour
     waiting = 0

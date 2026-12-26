@@ -141,11 +141,9 @@ class UpheavalBuckling:
     def get_cover_check(self, available_download, required_download):
         """Compare the available download with the demand, both in N/m.
 
-        The demand is not calculated here. DNV-RP-F110 (October 2007) Sec. 8.3
-        derives it from the pipe configuration with the uplift resistance factor
-        (Eq. 21, 22) and the load effect factor (Eq. 26 to 28). Without a demand
-        the check is reported as not evaluated. The available download is
-        unfactored.
+        Demand is an assumed total download including submerged pipe weight.
+        Add that weight to any soil resistance requirement before entry.
+        Available download is unfactored. Missing demand leaves the check unevaluated.
         """
         if required_download is None:
             return None, None, "Not evaluated: required_download not given"

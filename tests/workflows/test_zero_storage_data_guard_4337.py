@@ -315,3 +315,37 @@ def test_guard_module_is_collected_by_standard_configuration(pytestconfig):
     # recursed again since #4982.)
     benchmark = REPO_ROOT / "tests/marine_ops/artificial_lift/dynacard/benchmark"
     assert any(fnmatch_ex(pattern, benchmark) for pattern in norecursedirs)
+
+
+def test_recursive_metocean_run_preserves_caller_directories(tmp_path):
+    # Collect a disposable copy recursively, with a local stream in place of the provider.
+    workflows = tmp_path / "tests/workflows"
+    integration = workflows / "integration"
+    integration.mkdir(parents=True)
+    shutil.copyfile(TEST_FILE.with_name("test_metocean_streaming.py"),
+                    integration / "test_metocean_streaming.py")
+    config = Path("tests/fixtures/data_procurement/metocean_example_config.yml")
+    (tmp_path / config).parent.mkdir(parents=True)
+    shutil.copyfile(REPO_ROOT / config, tmp_path / config)
+    (workflows / "conftest.py").write_text(
+        "import pytest\n"
+        "@pytest.fixture(autouse=True)\n"
+        "def local_stream(monkeypatch):\n"
+        "    from digitalmodel.data_systems.data_procurement.metocean import MetoceanClient\n"
+        "    monkeypatch.setattr(MetoceanClient, 'query_metocean', lambda *args: iter([{}]))\n"
+    )
+    sentinels = [tmp_path / name / "sentinel" for name in ("cache", "data", "metocean_data")]
+    for path in sentinels:
+        path.parent.mkdir()
+        path.write_bytes(b"preserve")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-c", str(REPO_ROOT / "pytest.ini"),
+         "-o", "addopts=", "--rootdir", str(tmp_path), "--basetemp", str(tmp_path / "scratch"),
+         str(workflows), "-k", "zero_storage_architecture"],
+        cwd=tmp_path, capture_output=True, text=True, timeout=120,
+        env={**_isolated_env(), "PYTEST_ADDOPTS": "", "PYTHONPATH": str(REPO_ROOT / "src"),
+             "RUN_LIVE_METOCEAN": "1", "DIGITALMODEL_NETWORK_TESTS": "1"},
+    )
+    assert result.returncode == 0 and "1 passed" in result.stdout, result.stdout + result.stderr
+    for path in sentinels:
+        assert path.is_file() and path.read_bytes() == b"preserve"

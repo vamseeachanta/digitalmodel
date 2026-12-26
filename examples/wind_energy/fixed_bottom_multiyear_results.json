@@ -288,12 +288,12 @@
   "total_loss_pct": 13.57
  },
  "foundation": {
-  "diameter_m": 9.1,
+  "diameter_m": 9.3,
   "wall_mm": 102.0,
-  "f1_hz": 0.1731,
-  "mass_t": 2035.9488,
+  "f1_hz": 0.176,
+  "mass_t": 2102.0258,
   "passes": true,
-  "strength_wall_mm": 101.9924,
+  "strength_wall_mm": 101.3416,
   "governs": "strength",
   "load": {
    "governing_case": "E-3 extreme gust + 1-year wave",
@@ -302,43 +302,47 @@
      "thrust_kn": 3452.2319057129675,
      "moment_wind_knm": 635210.670651186,
      "wave": {
-      "base_shear_kn": 9684.265077068683,
+      "base_shear_kn": 10054.100598810684,
       "shear_phase_deg": 315.0,
-      "mudline_moment_knm": 213890.85363871924,
-      "phase_deg": 325.0,
-      "inertia_amplitude_kn": 8111.0068560979125,
+      "mudline_moment_knm": 221490.56876194006,
+      "phase_deg": 322.5,
+      "inertia_amplitude_kn": 8471.452517617538,
       "wave_height_m": 21.03102,
       "period_s": 18.505,
       "wavelength_m": 315.2943665934509,
       "ursell_number": 53.19318656099629,
-      "stretching": "wheeler"
+      "stretching": "wheeler",
+      "breaking_height_m": 26.52,
+      "exceeds_breaking_limit": false
      },
      "wave_capped": false,
-     "moment_design_knm": 1146287.0577913723
+     "moment_design_knm": 1156546.6732077203
     },
     "E-3 extreme gust + 1-year wave": {
      "thrust_kn": 7663.023354315883,
      "moment_wind_knm": 1409996.2971941223,
      "wave": {
-      "base_shear_kn": 8354.378962294042,
+      "base_shear_kn": 8698.870829008316,
       "shear_phase_deg": 305.0,
-      "mudline_moment_knm": 175781.09697497566,
+      "mudline_moment_knm": 182661.94786528498,
       "phase_deg": 315.0,
-      "inertia_amplitude_kn": 7590.428212013841,
+      "inertia_amplitude_kn": 7927.739838873045,
       "wave_height_m": 18.01596,
       "period_s": 16.654,
       "wavelength_m": 278.977764040215,
       "ursell_number": 35.67465945606937,
-      "stretching": "wheeler"
+      "stretching": "wheeler",
+      "breaking_height_m": 26.52,
+      "exceeds_breaking_limit": false
      },
      "wave_capped": false,
-     "moment_design_knm": 2140799.4821282825
+     "moment_design_knm": 2150088.6308302
     }
    },
-   "moment_design_knm": 2140799.4821282825
+   "moment_design_knm": 2150088.6308302
   },
-  "pile_length_m": 89.95,
-  "embedment_m": 40.95,
+  "pile_length_m": 90.85,
+  "embedment_m": 41.85,
   "band_hz": [
    0.1386,
    0.225
@@ -359,399 +363,399 @@
  "foundation_trials": [
   {
    "diameter_m": 5.0,
-   "wall_mm": 315.0,
-   "f1_hz": 0.15184733473325537,
-   "mass_t": 2602.230245047225,
+   "wall_mm": 402.0,
+   "f1_hz": 0.16438286506833202,
+   "mass_t": 3259.271891734384,
    "passes": true,
-   "strength_wall_mm": 314.71744105759177,
+   "strength_wall_mm": 401.4973076263968,
    "governs": "strength"
   },
   {
    "diameter_m": 5.1,
-   "wall_mm": 303.0,
-   "f1_hz": 0.1525169237991878,
-   "mass_t": 2579.067297672594,
+   "wall_mm": 380.0,
+   "f1_hz": 0.16412633957982056,
+   "mass_t": 3182.555038253119,
    "passes": true,
-   "strength_wall_mm": 302.89358100698985,
+   "strength_wall_mm": 379.52960860768667,
    "governs": "strength"
   },
   {
    "diameter_m": 5.2,
-   "wall_mm": 292.0,
-   "f1_hz": 0.15322173034616784,
-   "mass_t": 2558.8539646227214,
+   "wall_mm": 360.0,
+   "f1_hz": 0.16397967322053067,
+   "mass_t": 3111.0426002547065,
    "passes": true,
-   "strength_wall_mm": 291.74925189843105,
+   "strength_wall_mm": 359.77346100437035,
    "governs": "strength"
   },
   {
    "diameter_m": 5.3,
-   "wall_mm": 282.0,
-   "f1_hz": 0.15397910231060025,
-   "mass_t": 2542.312020251694,
+   "wall_mm": 342.0,
+   "f1_hz": 0.16386760004809758,
+   "mass_t": 3046.363435441985,
    "passes": true,
-   "strength_wall_mm": 281.2270822657066,
+   "strength_wall_mm": 341.87920304343413,
    "governs": "strength"
   },
   {
    "diameter_m": 5.4,
-   "wall_mm": 272.0,
-   "f1_hz": 0.1546334234070863,
-   "mass_t": 2521.3923139559392,
+   "wall_mm": 326.0,
+   "f1_hz": 0.16393930808556542,
+   "mass_t": 2990.140305194416,
    "passes": true,
-   "strength_wall_mm": 271.281514078264,
+   "strength_wall_mm": 325.5796174844563,
    "governs": "strength"
   },
   {
    "diameter_m": 5.5,
-   "wall_mm": 262.0,
-   "f1_hz": 0.15515594362073548,
-   "mass_t": 2496.021601073535,
+   "wall_mm": 311.0,
+   "f1_hz": 0.1639449677945488,
+   "mass_t": 2935.1183245155394,
    "passes": true,
-   "strength_wall_mm": 261.87108761550456,
+   "strength_wall_mm": 310.6595249463071,
    "governs": "strength"
   },
   {
    "diameter_m": 5.6,
-   "wall_mm": 253.0,
-   "f1_hz": 0.1557400492730515,
-   "mass_t": 2475.4498932371675,
+   "wall_mm": 297.0,
+   "f1_hz": 0.163937305055207,
+   "mass_t": 2882.0500009236457,
    "passes": true,
-   "strength_wall_mm": 252.95800670867985,
+   "strength_wall_mm": 296.9431265947828,
    "governs": "strength"
   },
   {
    "diameter_m": 5.7,
-   "wall_mm": 245.0,
-   "f1_hz": 0.15647381173858496,
-   "mass_t": 2460.425281090064,
+   "wall_mm": 285.0,
+   "f1_hz": 0.16422846056627552,
+   "mass_t": 2841.140182700214,
    "passes": true,
-   "strength_wall_mm": 244.51479589881782,
+   "strength_wall_mm": 284.2946457633424,
    "governs": "strength"
   },
   {
    "diameter_m": 5.8,
-   "wall_mm": 237.0,
-   "f1_hz": 0.15705355918058495,
-   "mass_t": 2441.838137368478,
+   "wall_mm": 273.0,
+   "f1_hz": 0.16428511917979097,
+   "mass_t": 2794.5480288079643,
    "passes": true,
-   "strength_wall_mm": 236.5029436258598,
+   "strength_wall_mm": 272.5825172423595,
    "governs": "strength"
   },
   {
    "diameter_m": 5.9,
-   "wall_mm": 229.0,
-   "f1_hz": 0.15759491341841791,
-   "mass_t": 2419.6309317197697,
+   "wall_mm": 262.0,
+   "f1_hz": 0.16450127099352096,
+   "mass_t": 2752.202347633558,
    "passes": true,
-   "strength_wall_mm": 228.89319122583206,
+   "strength_wall_mm": 261.70361202178594,
    "governs": "strength"
   },
   {
    "diameter_m": 6.0,
-   "wall_mm": 222.0,
-   "f1_hz": 0.1581975856843007,
-   "mass_t": 2404.161475393626,
+   "wall_mm": 252.0,
+   "f1_hz": 0.16468264952782993,
+   "mass_t": 2714.8786484785146,
    "passes": true,
-   "strength_wall_mm": 221.65901688179062,
+   "strength_wall_mm": 251.57047371514983,
    "governs": "strength"
   },
   {
    "diameter_m": 6.1,
-   "wall_mm": 215.0,
-   "f1_hz": 0.1587748342329076,
-   "mass_t": 2385.5138715329254,
+   "wall_mm": 243.0,
+   "f1_hz": 0.1650585400942582,
+   "mass_t": 2683.357375410964,
    "passes": true,
-   "strength_wall_mm": 214.7760517896715,
+   "strength_wall_mm": 242.10801420188454,
    "governs": "strength"
   },
   {
    "diameter_m": 6.2,
-   "wall_mm": 209.0,
-   "f1_hz": 0.15944524005823177,
-   "mass_t": 2374.605530469037,
+   "wall_mm": 234.0,
+   "f1_hz": 0.16522957139493682,
+   "mass_t": 2647.554907463362,
    "passes": true,
-   "strength_wall_mm": 208.22436023844205,
+   "strength_wall_mm": 233.25447095603823,
    "governs": "strength"
   },
   {
    "diameter_m": 6.3,
-   "wall_mm": 202.0,
-   "f1_hz": 0.15984983766692792,
-   "mass_t": 2349.733653192726,
+   "wall_mm": 225.0,
+   "f1_hz": 0.1653894639892305,
+   "mass_t": 2607.405923714485,
    "passes": true,
-   "strength_wall_mm": 201.9845148616539,
+   "strength_wall_mm": 224.95475756650407,
    "governs": "strength"
   },
   {
    "diameter_m": 6.4,
-   "wall_mm": 197.0,
-   "f1_hz": 0.16060070871689033,
-   "mass_t": 2344.591216997531,
+   "wall_mm": 218.0,
+   "f1_hz": 0.16578984989864365,
+   "mass_t": 2585.7386126071005,
    "passes": true,
-   "strength_wall_mm": 196.0335426899447,
+   "strength_wall_mm": 217.15448257185832,
    "governs": "strength"
   },
   {
    "diameter_m": 6.5,
-   "wall_mm": 191.0,
-   "f1_hz": 0.16111419907989,
-   "mass_t": 2325.4005471263063,
+   "wall_mm": 210.0,
+   "f1_hz": 0.1659905608736536,
+   "mass_t": 2549.0233620375593,
    "passes": true,
-   "strength_wall_mm": 190.35384494033116,
+   "strength_wall_mm": 209.81020951997075,
    "governs": "strength"
   },
   {
    "diameter_m": 6.6,
-   "wall_mm": 185.0,
-   "f1_hz": 0.16144452502618317,
-   "mass_t": 2303.3644035223656,
+   "wall_mm": 203.0,
+   "f1_hz": 0.16620649638686416,
+   "mass_t": 2520.3836313829597,
    "passes": true,
-   "strength_wall_mm": 184.92914406119405,
+   "strength_wall_mm": 202.88354477334858,
    "governs": "strength"
   },
   {
    "diameter_m": 6.7,
-   "wall_mm": 180.0,
-   "f1_hz": 0.1620042751212465,
-   "mass_t": 2290.8178025578763,
+   "wall_mm": 197.0,
+   "f1_hz": 0.166624027497975,
+   "mass_t": 2500.635710205072,
    "passes": true,
-   "strength_wall_mm": 179.7443664136777,
+   "strength_wall_mm": 196.34040170764376,
    "governs": "strength"
   },
   {
    "diameter_m": 6.8,
-   "wall_mm": 175.0,
-   "f1_hz": 0.1625344801267811,
-   "mass_t": 2275.917569464702,
+   "wall_mm": 191.0,
+   "f1_hz": 0.16702629597023866,
+   "mass_t": 2478.002363660691,
    "passes": true,
-   "strength_wall_mm": 174.78775407031287,
+   "strength_wall_mm": 190.15303982816923,
    "governs": "strength"
   },
   {
    "diameter_m": 6.9,
-   "wall_mm": 171.0,
-   "f1_hz": 0.16323785712821562,
-   "mass_t": 2271.5772178059347,
+   "wall_mm": 185.0,
+   "f1_hz": 0.1672703214258553,
+   "mass_t": 2452.441243018017,
    "passes": true,
-   "strength_wall_mm": 170.04715630094336,
+   "strength_wall_mm": 184.29515042397958,
    "governs": "strength"
   },
   {
    "diameter_m": 7.0,
-   "wall_mm": 166.0,
-   "f1_hz": 0.1636511976609469,
-   "mass_t": 2252.156014677074,
+   "wall_mm": 179.0,
+   "f1_hz": 0.16752782579753858,
+   "mass_t": 2423.909999545244,
    "passes": true,
-   "strength_wall_mm": 165.50733259443825,
+   "strength_wall_mm": 178.73852249276422,
    "governs": "strength"
   },
   {
    "diameter_m": 7.1,
-   "wall_mm": 162.0,
-   "f1_hz": 0.16423097800702058,
-   "mass_t": 2243.8080024244296,
+   "wall_mm": 174.0,
+   "f1_hz": 0.16789830351010868,
+   "mass_t": 2405.8476266986763,
    "passes": true,
-   "strength_wall_mm": 161.15707806248665,
+   "strength_wall_mm": 173.461179024335,
    "governs": "strength"
   },
   {
    "diameter_m": 7.2,
-   "wall_mm": 157.0,
-   "f1_hz": 0.16450789783132508,
-   "mass_t": 2219.735742301237,
+   "wall_mm": 169.0,
+   "f1_hz": 0.16830090840951786,
+   "mass_t": 2385.325971847441,
    "passes": true,
-   "strength_wall_mm": 156.98595940384536,
+   "strength_wall_mm": 168.44325950489613,
    "governs": "strength"
   },
   {
    "diameter_m": 7.3,
-   "wall_mm": 153.0,
-   "f1_hz": 0.1649602728327483,
-   "mass_t": 2207.2596596695876,
+   "wall_mm": 164.0,
+   "f1_hz": 0.16853005801662083,
+   "mass_t": 2362.3100773119822,
    "passes": true,
-   "strength_wall_mm": 152.9842519839304,
+   "strength_wall_mm": 163.66676469512242,
    "governs": "strength"
   },
   {
    "diameter_m": 7.4,
-   "wall_mm": 150.0,
-   "f1_hz": 0.16576597978704638,
-   "mass_t": 2207.235285473758,
+   "wall_mm": 160.0,
+   "f1_hz": 0.1690942340276289,
+   "mass_t": 2351.1368778784386,
    "passes": true,
-   "strength_wall_mm": 149.1428828216741,
+   "strength_wall_mm": 159.11533838346915,
    "governs": "strength"
   },
   {
    "diameter_m": 7.5,
-   "wall_mm": 146.0,
-   "f1_hz": 0.16612700655202384,
-   "mass_t": 2191.109153761229,
+   "wall_mm": 155.0,
+   "f1_hz": 0.16920819074375196,
+   "mass_t": 2323.3306949049397,
    "passes": true,
-   "strength_wall_mm": 145.45734342753107,
+   "strength_wall_mm": 154.77858848523684,
    "governs": "strength"
   },
   {
    "diameter_m": 7.6,
-   "wall_mm": 142.0,
-   "f1_hz": 0.16636423720369017,
-   "mass_t": 2172.969242685184,
+   "wall_mm": 151.0,
+   "f1_hz": 0.16952185161362002,
+   "mass_t": 2307.904198915856,
    "passes": true,
-   "strength_wall_mm": 141.91614340530884,
+   "strength_wall_mm": 150.6387888654217,
    "governs": "strength"
   },
   {
    "diameter_m": 7.7,
-   "wall_mm": 139.0,
-   "f1_hz": 0.1670804775811103,
-   "mass_t": 2168.1010165013286,
+   "wall_mm": 147.0,
+   "f1_hz": 0.16996900529073908,
+   "mass_t": 2290.4577976460764,
    "passes": true,
-   "strength_wall_mm": 138.51136524770288,
+   "strength_wall_mm": 146.68292358543323,
    "governs": "strength"
   },
   {
    "diameter_m": 7.8,
-   "wall_mm": 136.0,
-   "f1_hz": 0.1675750546091597,
-   "mass_t": 2161.7722103757883,
+   "wall_mm": 143.0,
+   "f1_hz": 0.17015933758575327,
+   "mass_t": 2270.9637912961853,
    "passes": true,
-   "strength_wall_mm": 135.23607454200558,
+   "strength_wall_mm": 142.89958154525718,
    "governs": "strength"
   },
   {
    "diameter_m": 7.9,
-   "wall_mm": 133.0,
-   "f1_hz": 0.16818072426499336,
-   "mass_t": 2153.9622492171684,
+   "wall_mm": 140.0,
+   "f1_hz": 0.17083351836532693,
+   "mass_t": 2265.285255964876,
    "passes": true,
-   "strength_wall_mm": 132.0837723423904,
+   "strength_wall_mm": 139.2782757736888,
    "governs": "strength"
   },
   {
    "diameter_m": 8.0,
-   "wall_mm": 130.0,
-   "f1_hz": 0.16860306289080496,
-   "mass_t": 2144.650557934075,
+   "wall_mm": 136.0,
+   "f1_hz": 0.1709318013506048,
+   "mass_t": 2241.923908037069,
    "passes": true,
-   "strength_wall_mm": 129.04836274680002,
+   "strength_wall_mm": 135.80935025677522,
    "governs": "strength"
   },
   {
    "diameter_m": 8.1,
-   "wall_mm": 127.0,
-   "f1_hz": 0.1691189727812829,
-   "mass_t": 2133.816561435114,
+   "wall_mm": 133.0,
+   "f1_hz": 0.17151277381589977,
+   "mass_t": 2232.94514703544,
    "passes": true,
-   "strength_wall_mm": 126.12412325644668,
+   "strength_wall_mm": 132.48389803736106,
    "governs": "strength"
   },
   {
    "diameter_m": 8.2,
-   "wall_mm": 124.0,
-   "f1_hz": 0.16944614496511298,
-   "mass_t": 2121.4396846288896,
+   "wall_mm": 130.0,
+   "f1_hz": 0.17189117563359227,
+   "mass_t": 2222.437621970482,
    "passes": true,
-   "strength_wall_mm": 123.3080179439172,
+   "strength_wall_mm": 129.29627400930156,
    "governs": "strength"
   },
   {
    "diameter_m": 8.3,
-   "wall_mm": 121.0,
-   "f1_hz": 0.16968553232020883,
-   "mass_t": 2107.499352424008,
+   "wall_mm": 127.0,
+   "f1_hz": 0.17218383229060918,
+   "mass_t": 2210.3807577508014,
    "passes": true,
-   "strength_wall_mm": 120.59395707839407,
+   "strength_wall_mm": 126.2376815377646,
    "governs": "strength"
   },
   {
    "diameter_m": 8.4,
-   "wall_mm": 118.0,
-   "f1_hz": 0.17005557782195513,
-   "mass_t": 2091.9749897290753,
+   "wall_mm": 124.0,
+   "f1_hz": 0.17262921709072385,
+   "mass_t": 2196.753979285003,
    "passes": true,
-   "strength_wall_mm": 117.97579231111587,
+   "strength_wall_mm": 123.2995336097824,
    "governs": "strength"
   },
   {
    "diameter_m": 8.5,
-   "wall_mm": 116.0,
-   "f1_hz": 0.17067135597611804,
-   "mass_t": 2092.6385617045876,
+   "wall_mm": 121.0,
+   "f1_hz": 0.17285642938233883,
+   "mass_t": 2181.5367114816922,
    "passes": true,
-   "strength_wall_mm": 115.44904821556122,
+   "strength_wall_mm": 120.47528162502985,
    "governs": "strength"
   },
   {
    "diameter_m": 8.6,
-   "wall_mm": 114.0,
-   "f1_hz": 0.1714122836876076,
-   "mass_t": 2092.3146772621776,
+   "wall_mm": 118.0,
+   "f1_hz": 0.17320724539037943,
+   "mass_t": 2164.7083792494755,
    "passes": true,
-   "strength_wall_mm": 113.00950767220732,
+   "strength_wall_mm": 117.75883755089467,
    "governs": "strength"
   },
   {
    "diameter_m": 8.7,
-   "wall_mm": 111.0,
-   "f1_hz": 0.17149317576973858,
-   "mass_t": 2072.5615056504435,
+   "wall_mm": 116.0,
+   "f1_hz": 0.1737819472075898,
+   "mass_t": 2164.6592634014337,
    "passes": true,
-   "strength_wall_mm": 110.65319417437978,
+   "strength_wall_mm": 115.14453383162859,
    "governs": "strength"
   },
   {
    "diameter_m": 8.8,
-   "wall_mm": 109.0,
-   "f1_hz": 0.1720139632877434,
-   "mass_t": 2069.9006417587984,
+   "wall_mm": 113.0,
+   "f1_hz": 0.17388488621881976,
+   "mass_t": 2144.872674220966,
    "passes": true,
-   "strength_wall_mm": 108.37635553255873,
+   "strength_wall_mm": 112.62708747375427,
    "governs": "strength"
   },
   {
    "diameter_m": 8.9,
-   "wall_mm": 107.0,
-   "f1_hz": 0.17263813969961028,
-   "mass_t": 2066.209262466163,
+   "wall_mm": 111.0,
+   "f1_hz": 0.1745510619348556,
+   "mass_t": 2142.475658810457,
    "passes": true,
-   "strength_wall_mm": 106.17544885221668,
+   "strength_wall_mm": 110.20156780099022,
    "governs": "strength"
   },
   {
    "diameter_m": 9.0,
-   "wall_mm": 105.0,
-   "f1_hz": 0.17308560750401747,
-   "mass_t": 2061.4737842170534,
+   "wall_mm": 108.0,
+   "f1_hz": 0.17455349615994298,
+   "mass_t": 2119.657900950098,
    "passes": true,
-   "strength_wall_mm": 104.04826717506673,
+   "strength_wall_mm": 107.86460163113088,
    "governs": "strength"
   },
   {
    "diameter_m": 9.1,
-   "wall_mm": 102.0,
-   "f1_hz": 0.1730893479670705,
-   "mass_t": 2035.9488259683205,
+   "wall_mm": 106.0,
+   "f1_hz": 0.17510226736733245,
+   "mass_t": 2114.8493962933617,
    "passes": true,
-   "strength_wall_mm": 101.99236377840074,
+   "strength_wall_mm": 105.61262536576521,
    "governs": "strength"
   },
   {
    "diameter_m": 9.2,
-   "wall_mm": 101.0,
-   "f1_hz": 0.17402302876839298,
-   "mass_t": 2048.8161966274747,
+   "wall_mm": 104.0,
+   "f1_hz": 0.17555410061008647,
+   "mass_t": 2108.976550519038,
    "passes": true,
-   "strength_wall_mm": 100.00282082643656,
+   "strength_wall_mm": 103.43953751412371,
    "governs": "strength"
   },
   {
    "diameter_m": 9.3,
-   "wall_mm": 100.0,
-   "f1_hz": 0.17499726837046028,
-   "mass_t": 2061.257687802881,
+   "wall_mm": 102.0,
+   "f1_hz": 0.17603678089096722,
+   "mass_t": 2102.0257800716427,
    "passes": true,
-   "strength_wall_mm": 98.07680624304636,
-   "governs": "API minimum wall"
+   "strength_wall_mm": 101.34155718908477,
+   "governs": "strength"
   },
   {
    "diameter_m": 9.4,
@@ -759,7 +763,7 @@
    "f1_hz": 0.17694710236583797,
    "mass_t": 2114.6959252982074,
    "passes": true,
-   "strength_wall_mm": 96.21163757496417,
+   "strength_wall_mm": 99.31513601405406,
    "governs": "API minimum wall"
   },
   {
@@ -768,7 +772,7 @@
    "f1_hz": 0.17874369982953242,
    "mass_t": 2169.0083045405468,
    "passes": true,
-   "strength_wall_mm": 94.4047726009734,
+   "strength_wall_mm": 97.35694053186883,
    "governs": "API minimum wall"
   },
   {
@@ -777,7 +781,7 @@
    "f1_hz": 0.18077331855691384,
    "mass_t": 2224.201417549472,
    "passes": true,
-   "strength_wall_mm": 92.65380062177877,
+   "strength_wall_mm": 95.46383620077314,
    "governs": "API minimum wall"
   },
   {
@@ -786,7 +790,7 @@
    "f1_hz": 0.1825935036231905,
    "mass_t": 2280.2818563445544,
    "passes": true,
-   "strength_wall_mm": 90.95643437474413,
+   "strength_wall_mm": 93.6328728108835,
    "governs": "API minimum wall"
   },
   {
@@ -795,7 +799,7 @@
    "f1_hz": 0.18460243734095344,
    "mass_t": 2337.256212945369,
    "passes": true,
-   "strength_wall_mm": 89.31050252277682,
+   "strength_wall_mm": 91.8612711745217,
    "governs": "API minimum wall"
   },
   {
@@ -804,7 +808,7 @@
    "f1_hz": 0.18638355582770763,
    "mass_t": 2395.131079371488,
    "passes": true,
-   "strength_wall_mm": 87.71394267122291,
+   "strength_wall_mm": 90.1464109610215,
    "governs": "API minimum wall"
   },
   {
@@ -813,7 +817,7 @@
    "f1_hz": 0.18803656260940646,
    "mass_t": 2453.913047642484,
    "passes": true,
-   "strength_wall_mm": 86.16655045046544,
+   "strength_wall_mm": 88.48767829745974,
    "governs": "API minimum wall"
   },
   {
@@ -822,7 +826,7 @@
    "f1_hz": 0.19010982211924365,
    "mass_t": 2513.60870977793,
    "passes": true,
-   "strength_wall_mm": 84.66533789415912,
+   "strength_wall_mm": 86.88153199252824,
    "governs": "API minimum wall"
   },
   {
@@ -831,7 +835,7 @@
    "f1_hz": 0.1917110993388736,
    "mass_t": 2574.2246577973992,
    "passes": true,
-   "strength_wall_mm": 83.20785424269873,
+   "strength_wall_mm": 85.32505608215146,
    "governs": "API minimum wall"
   },
   {
@@ -840,7 +844,7 @@
    "f1_hz": 0.19377886692881727,
    "mass_t": 2635.7674837204654,
    "passes": true,
-   "strength_wall_mm": 81.79241356893355,
+   "strength_wall_mm": 83.81616523449776,
    "governs": "API minimum wall"
   },
   {
@@ -849,7 +853,7 @@
    "f1_hz": 0.1953324641019445,
    "mass_t": 2698.2437795667,
    "passes": true,
-   "strength_wall_mm": 80.41741049312613,
+   "strength_wall_mm": 82.35288562489362,
    "governs": "API minimum wall"
   },
   {
@@ -858,7 +862,7 @@
    "f1_hz": 0.19693554666456345,
    "mass_t": 2761.6601373556778,
    "passes": true,
-   "strength_wall_mm": 79.08131560667087,
+   "strength_wall_mm": 80.93334764524762,
    "governs": "API minimum wall"
   },
   {
@@ -867,7 +871,7 @@
    "f1_hz": 0.19889769018998446,
    "mass_t": 2826.02314910697,
    "passes": true,
-   "strength_wall_mm": 77.78267119637752,
+   "strength_wall_mm": 79.5557791794419,
    "governs": "API minimum wall"
   },
   {
@@ -876,7 +880,7 @@
    "f1_hz": 0.20045908893711786,
    "mass_t": 2891.3394068401512,
    "passes": true,
-   "strength_wall_mm": 76.52008724696543,
+   "strength_wall_mm": 78.21849939369763,
    "governs": "API minimum wall"
   },
   {
@@ -885,7 +889,7 @@
    "f1_hz": 0.20204070992160825,
    "mass_t": 2957.615502574793,
    "passes": true,
-   "strength_wall_mm": 75.29223770126664,
+   "strength_wall_mm": 76.91991299615975,
    "governs": "API minimum wall"
   },
   {
@@ -894,7 +898,7 @@
    "f1_hz": 0.20393748182307844,
    "mass_t": 3024.858028330469,
    "passes": true,
-   "strength_wall_mm": 74.09785695932153,
+   "strength_wall_mm": 75.65850492458904,
    "governs": "API minimum wall"
   },
   {
@@ -903,7 +907,7 @@
    "f1_hz": 0.2054817973597442,
    "mass_t": 3093.073576126753,
    "passes": true,
-   "strength_wall_mm": 72.93573659908112,
+   "strength_wall_mm": 74.43283542512535,
    "governs": "API minimum wall"
   },
   {
@@ -912,7 +916,7 @@
    "f1_hz": 0.20736852471823614,
    "mass_t": 3162.268737983216,
    "passes": true,
-   "strength_wall_mm": 71.80481083660345,
+   "strength_wall_mm": 73.24163331857835,
    "governs": "API minimum wall"
   },
   {
@@ -921,7 +925,7 @@
    "f1_hz": 0.20870550685137865,
    "mass_t": 3232.4501059194326,
    "passes": true,
-   "strength_wall_mm": 70.70568612853857,
+   "strength_wall_mm": 72.08536164617297,
    "governs": "API minimum wall"
   },
   {
@@ -930,7 +934,7 @@
    "f1_hz": 0.21018864831395584,
    "mass_t": 3303.6242719549764,
    "passes": true,
-   "strength_wall_mm": 69.63547641820091,
+   "strength_wall_mm": 70.9608787029854,
    "governs": "API minimum wall"
   },
   {
@@ -939,7 +943,7 @@
    "f1_hz": 0.21205014572173872,
    "mass_t": 3375.7978281094183,
    "passes": true,
-   "strength_wall_mm": 68.59317398281394,
+   "strength_wall_mm": 69.86700468355878,
    "governs": "API minimum wall"
   },
   {
@@ -948,7 +952,7 @@
    "f1_hz": 0.21350298553770913,
    "mass_t": 3448.9773664023323,
    "passes": true,
-   "strength_wall_mm": 67.57781466059096,
+   "strength_wall_mm": 68.80261523507869,
    "governs": "API minimum wall"
   },
   {
@@ -957,7 +961,7 @@
    "f1_hz": 0.2153587103617975,
    "mass_t": 3523.1694788532923,
    "passes": true,
-   "strength_wall_mm": 66.58847560946816,
+   "strength_wall_mm": 67.76663828690221,
    "governs": "API minimum wall"
   },
   {
@@ -966,7 +970,7 @@
    "f1_hz": 0.21678532034940945,
    "mass_t": 3598.3807574818693,
    "passes": true,
-   "strength_wall_mm": 65.62427319926326,
+   "strength_wall_mm": 66.75805109441946,
    "governs": "API minimum wall"
   },
   {
@@ -975,7 +979,7 @@
    "f1_hz": 0.21811654891358925,
    "mass_t": 3674.6177943076386,
    "passes": true,
-   "strength_wall_mm": 64.68436102825687,
+   "strength_wall_mm": 65.77587748048774,
    "governs": "API minimum wall"
   },
   {
@@ -984,7 +988,7 @@
    "f1_hz": 0.2198018084368636,
    "mass_t": 3751.887181350171,
    "passes": true,
-   "strength_wall_mm": 63.767928055872154,
+   "strength_wall_mm": 64.81918525915198,
    "governs": "API minimum wall"
   },
   {
@@ -993,7 +997,7 @@
    "f1_hz": 0.22133407897154794,
    "mass_t": 3830.195510629041,
    "passes": true,
-   "strength_wall_mm": 62.874196843749,
+   "strength_wall_mm": 63.887083827735225,
    "governs": "API minimum wall"
   },
   {
@@ -1002,7 +1006,7 @@
    "f1_hz": 0.22244482045848427,
    "mass_t": 3909.5493741638215,
    "passes": true,
-   "strength_wall_mm": 62.00242189807993,
+   "strength_wall_mm": 62.97872191456211,
    "governs": "API minimum wall"
   },
   {
@@ -1011,7 +1015,7 @@
    "f1_hz": 0.22452779379704504,
    "mass_t": 3989.955363974085,
    "passes": true,
-   "strength_wall_mm": 61.15188810659864,
+   "strength_wall_mm": 62.0932854706977,
    "governs": "API minimum wall"
   },
   {
@@ -1020,7 +1024,7 @@
    "f1_hz": 0.22559649574570217,
    "mass_t": 4071.4200720794033,
    "passes": false,
-   "strength_wall_mm": 60.32190926409297,
+   "strength_wall_mm": 61.229995695054384,
    "governs": "API minimum wall"
   },
   {
@@ -1029,7 +1033,7 @@
    "f1_hz": 0.22681473771592398,
    "mass_t": 4153.950090499352,
    "passes": false,
-   "strength_wall_mm": 59.511826680757956,
+   "strength_wall_mm": 60.38810718311982,
    "governs": "API minimum wall"
   },
   {
@@ -1038,7 +1042,7 @@
    "f1_hz": 0.22872870775088613,
    "mass_t": 4237.552011253502,
    "passes": false,
-   "strength_wall_mm": 58.72100786811063,
+   "strength_wall_mm": 59.566906190364755,
    "governs": "API minimum wall"
   },
   {
@@ -1047,7 +1051,7 @@
    "f1_hz": 0.22991813113064014,
    "mass_t": 4322.232426361427,
    "passes": false,
-   "strength_wall_mm": 57.94927144322935,
+   "strength_wall_mm": 58.76615207452485,
    "governs": "API minimum wall"
   },
   {
@@ -1056,7 +1060,7 @@
    "f1_hz": 0.2318405503028615,
    "mass_t": 4407.997927842701,
    "passes": false,
-   "strength_wall_mm": 57.19659504166899,
+   "strength_wall_mm": 57.9857562552748,
    "governs": "API minimum wall"
   },
   {
@@ -1065,7 +1069,7 @@
    "f1_hz": 0.2330065444201148,
    "mass_t": 4494.855107716896,
    "passes": false,
-   "strength_wall_mm": 56.46140798673474,
+   "strength_wall_mm": 57.224056510501775,
    "governs": "API minimum wall"
   },
   {
@@ -1074,7 +1078,7 @@
    "f1_hz": 0.23425861935355238,
    "mass_t": 4582.8105580035835,
    "passes": false,
-   "strength_wall_mm": 55.74317135481388,
+   "strength_wall_mm": 56.48045103274413,
    "governs": "API minimum wall"
   },
   {
@@ -1083,7 +1087,7 @@
    "f1_hz": 0.23607918523820676,
    "mass_t": 4671.87087072234,
    "passes": false,
-   "strength_wall_mm": 55.04136684079686,
+   "strength_wall_mm": 55.754362422948844,
    "governs": "API minimum wall"
   },
   {
@@ -1092,7 +1096,7 @@
    "f1_hz": 0.2369732133154276,
    "mass_t": 4762.042637892735,
    "passes": false,
-   "strength_wall_mm": 54.355495818232555,
+   "strength_wall_mm": 55.04523649216608,
    "governs": "API minimum wall"
   },
   {
@@ -1101,7 +1105,7 @@
    "f1_hz": 0.2384183445440351,
    "mass_t": 4853.332451534344,
    "passes": false,
-   "strength_wall_mm": 53.68507844910032,
+   "strength_wall_mm": 54.352541132493215,
    "governs": "API minimum wall"
   },
   {
@@ -1110,7 +1114,7 @@
    "f1_hz": 0.24000242277828418,
    "mass_t": 4945.746903666738,
    "passes": false,
-   "strength_wall_mm": 53.02965284022683,
+   "strength_wall_mm": 53.67576525266671,
    "governs": "API minimum wall"
   },
   {
@@ -1119,7 +1123,7 @@
    "f1_hz": 0.24144231348453474,
    "mass_t": 5039.292586309491,
    "passes": false,
-   "strength_wall_mm": 52.38877424357505,
+   "strength_wall_mm": 53.01441777402971,
    "governs": "API minimum wall"
   },
   {
@@ -1128,7 +1132,7 @@
    "f1_hz": 0.2422562890101696,
    "mass_t": 5133.976091482175,
    "passes": false,
-   "strength_wall_mm": 51.76201429781663,
+   "strength_wall_mm": 52.36802668292562,
    "governs": "API minimum wall"
   },
   {
@@ -1137,7 +1141,7 @@
    "f1_hz": 0.2440752114214518,
    "mass_t": 5229.804011204366,
    "passes": false,
-   "strength_wall_mm": 51.14896030876922,
+   "strength_wall_mm": 51.736138135861864,
    "governs": "API minimum wall"
   },
   {
@@ -1146,7 +1150,7 @@
    "f1_hz": 0.24524267351833104,
    "mass_t": 5326.782937495635,
    "passes": false,
-   "strength_wall_mm": 50.549214566439126,
+   "strength_wall_mm": 51.118315614074206,
    "governs": "API minimum wall"
   },
   {
@@ -1155,7 +1159,7 @@
    "f1_hz": 0.2470720051309116,
    "mass_t": 5424.919462375554,
    "passes": false,
-   "strength_wall_mm": 49.96239369655586,
+   "strength_wall_mm": 50.514139124318014,
    "governs": "API minimum wall"
   },
   {
@@ -1164,7 +1168,7 @@
    "f1_hz": 0.24780933279578943,
    "mass_t": 5524.220177863697,
    "passes": false,
-   "strength_wall_mm": 49.388128044621716,
+   "strength_wall_mm": 49.92320444301335,
    "governs": "API minimum wall"
   },
   {
@@ -1173,7 +1177,7 @@
    "f1_hz": 0.2492289876099567,
    "mass_t": 5624.691675979638,
    "passes": false,
-   "strength_wall_mm": 48.82606109062634,
+   "strength_wall_mm": 49.34512240100908,
    "governs": "API minimum wall"
   }
  ],
@@ -1272,8 +1276,8 @@
    },
    {
     "line": "Monopiles",
-    "usd": 287624891.66765356,
-    "usd_per_kw": 479.37481944608925,
+    "usd": 296959790.71977353,
+    "usd_per_kw": 494.93298453295586,
     "basis": "bottom-up",
     "group": "foundation"
    },
@@ -1328,55 +1332,683 @@
    },
    {
     "line": "Contingency",
-    "usd": 254861831.9676067,
-    "usd_per_kw": 424.76971994601115,
+    "usd": 255958682.6062308,
+    "usd_per_kw": 426.597804343718,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Financing",
-    "usd": 118429412.98239426,
-    "usd_per_kw": 197.3823549706571,
+    "usd": 118939098.47064003,
+    "usd_per_kw": 198.23183078440005,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Insurance",
-    "usd": 27112960.847617734,
-    "usd_per_kw": 45.18826807936289,
+    "usd": 27229647.085769236,
+    "usd_per_kw": 45.38274514294873,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Commissioning",
-    "usd": 27112960.847617734,
-    "usd_per_kw": 45.18826807936289,
+    "usd": 27229647.085769236,
+    "usd_per_kw": 45.38274514294873,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Decommissioning",
-    "usd": 71578216.63771082,
-    "usd_per_kw": 119.29702772951804,
+    "usd": 71886268.30643079,
+    "usd_per_kw": 119.81044717738465,
     "basis": "fraction of hard cost",
     "group": "soft"
    }
   ],
-  "total_usd": 2668132251.092366,
-  "total_usd_per_kw": 4446.887085153944,
+  "total_usd": 2679615110.416379,
+  "total_usd_per_kw": 4466.025184027299,
   "groups_usd_per_kw": {
    "turbine": 1770.0,
-   "foundation": 568.6522867794226,
+   "foundation": 584.2104518662892,
    "electrical": 690.478937597911,
    "installation": 295.9302219716979,
    "development": 290.0,
-   "soft": 831.8256388049119
+   "soft": 835.4055725914001
   },
-  "bottom_up_share": 0.28942975652472086
+  "bottom_up_share": 0.2916731450809338,
+  "input_evidence": [
+   {
+    "input": "site.anemometer_height_m",
+    "status": "public source cited",
+    "source": "https://www.ndbc.noaa.gov/station_page.php?station=44008",
+    "locator": "Station 44008, anemometer height above sea level. Historical height not established."
+   },
+   {
+    "input": "site.shear.alpha",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 64, fixed-bottom shear exponent"
+   },
+   {
+    "input": "site.long_term_factor",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "site.air_density_kg_m3",
+    "status": "public source cited",
+    "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
+    "locator": "Table 6, air density in the worked example"
+   },
+   {
+    "input": "site.water_depth_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 64, fixed-bottom water depth"
+   },
+   {
+    "input": "site.export_route_km",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 36, fixed-bottom export cable length. Surveyed length not established."
+   },
+   {
+    "input": "farm.rows",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "farm.columns",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "farm.spacing_x_d",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/tests/data/library/project/config/complete_project.yaml",
+    "locator": "Line 46, example grid turbine spacing in rotor diameters"
+   },
+   {
+    "input": "farm.spacing_y_d",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/tests/data/library/project/config/complete_project.yaml",
+    "locator": "Line 44, example grid row spacing in rotor diameters"
+   },
+   {
+    "input": "farm.rotation_deg",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "farm.wake_k.jensen",
+    "status": "public source cited",
+    "source": "https://wasp.dtu.dk/software/wasp/wake-effect-model",
+    "locator": "Wake effect decay constant, offshore lower limit"
+   },
+   {
+    "input": "farm.wake_k.gaussian",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "farm.direction_sigma_deg",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "farm.turbines_per_string",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/_cables.py",
+    "locator": "Lines 86 and 121\u2013160 with library/cables/XLPE_630mm_66kV.yaml at 60 Hz. Floor of 71.155 MW divided by 15 MW."
+   },
+   {
+    "input": "farm.routing_factor",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "losses.availability",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "losses.electrical",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "losses.environmental_and_curtailment",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "foundation.hs_50yr_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 6-2, 50-year extreme, significant wave height"
+   },
+   {
+    "input": "foundation.tp_50yr_s",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 6-2, 50-year extreme, peak period"
+   },
+   {
+    "input": "foundation.hs_1yr_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 6-2, 1-year extreme, significant wave height"
+   },
+   {
+    "input": "foundation.tp_1yr_s",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 6-2, 1-year extreme, peak period"
+   },
+   {
+    "input": "foundation.tp_mass_t",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Section 4, paragraph after Table 4-1, additional transition piece mass"
+   },
+   {
+    "input": "foundation.i_ref",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy12osti/47773.pdf",
+    "locator": "Table 4, turbulence class B intensity at 15 m/s. Class B only, as in IEA 15 MW Table ES-1."
+   },
+   {
+    "input": "foundation.length_scale_m",
+    "status": "public source cited",
+    "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
+    "locator": "Table 6, turbulence integral length scale"
+   },
+   {
+    "input": "foundation.structure.rotor_rpm_min",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table ES-1, minimum rotor speed"
+   },
+   {
+    "input": "foundation.structure.rotor_rpm_max",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table ES-1, maximum rotor speed"
+   },
+   {
+    "input": "foundation.structure.rna_mass_t",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table ES-1, rotor nacelle assembly mass"
+   },
+   {
+    "input": "foundation.structure.tower_mass_t",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table ES-1, tower mass"
+   },
+   {
+    "input": "foundation.structure.tower_base_diameter_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 4-2, tower start diameter"
+   },
+   {
+    "input": "foundation.structure.tower_top_diameter_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 4-2, tower top diameter"
+   },
+   {
+    "input": "foundation.structure.tower_top_elevation_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 4-2, tower top elevation"
+   },
+   {
+    "input": "foundation.structure.interface_elevation_m",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table 4-2, tower start elevation"
+   },
+   {
+    "input": "foundation.structure.embedment_over_d",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Table ES-1, embedment depth divided by base diameter (45 m / 10 m)"
+   },
+   {
+    "input": "foundation.structure.fixity_depth_over_d",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "foundation.structure.fy_mpa",
+    "status": "public source cited",
+    "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+    "locator": "Section 2.4.1, yield strength in the monopile example"
+   },
+   {
+    "input": "foundation.structure.gamma_m",
+    "status": "public source cited",
+    "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+    "locator": "Section 2.4.1, material factor in Eq. 9"
+   },
+   {
+    "input": "foundation.structure.gamma_f",
+    "status": "public source cited",
+    "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
+    "locator": "Section 3.3, ultimate environmental load factor applied to wind and wave moments"
+   },
+   {
+    "input": "foundation.structure.cd",
+    "status": "public source cited",
+    "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+    "locator": "Morison load example, drag coefficient before the wave force equation"
+   },
+   {
+    "input": "foundation.structure.cm",
+    "status": "public source cited",
+    "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+    "locator": "Morison load example, inertia coefficient before the wave force equation"
+   },
+   {
+    "input": "foundation.structure.freq_margin",
+    "status": "public source cited",
+    "source": "https://onlinelibrary.wiley.com/doi/full/10.1002/we.2711",
+    "locator": "Structural target frequency discussion, ten percent separation from 1P and 3P"
+   },
+   {
+    "input": "electrical.export_circuit_mw",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/_cables.py",
+    "locator": "Lines 86 and 121\u2013160 with library/cables/XLPE_1000mm_220kV.yaml at 60 Hz. Round 293.645 MW to whole MW."
+   },
+   {
+    "input": "installation.start_month",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[0].hs_limit_m",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+    "locator": "Transport max_waveheight used as the operation limit"
+   },
+   {
+    "input": "installation.operations[0].wind_limit_ms",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+    "locator": "Crane max_windspeed used as the operation limit"
+   },
+   {
+    "input": "installation.operations[0].steps_hours[0]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 31 and 33, monopile and transition piece release (3 + 2 h)"
+   },
+   {
+    "input": "installation.operations[0].steps_hours[1]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 72\u201373, positioning plus ROV survey (2 + 1 h)"
+   },
+   {
+    "input": "installation.operations[0].steps_hours[2]",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[0].steps_hours[3]",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[0].steps_hours[4]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 74, crane re-equipment"
+   },
+   {
+    "input": "installation.operations[0].steps_hours[5]",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[0].port_transit_hours_per_unit",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[1].hs_limit_m",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml",
+    "locator": "Transport max_waveheight used as the operation limit"
+   },
+   {
+    "input": "installation.operations[1].wind_limit_ms",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml",
+    "locator": "Crane max_windspeed used as the operation limit"
+   },
+   {
+    "input": "installation.operations[1].steps_hours[0]",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[1].steps_hours[1]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 72, site positioning"
+   },
+   {
+    "input": "installation.operations[1].steps_hours[2]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 56\u201357, tower section release and attachment (3 + 6 h)"
+   },
+   {
+    "input": "installation.operations[1].steps_hours[3]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 59\u201360, nacelle release and attachment (3 + 6 h)"
+   },
+   {
+    "input": "installation.operations[1].steps_hours[4]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Process times, line 62\u201363, three blades at 1 + 3.5 h each, rounded up to whole hours"
+   },
+   {
+    "input": "installation.operations[1].port_transit_hours_per_unit",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[2].hs_limit_m",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml",
+    "locator": "Transport max_waveheight used as the operation limit"
+   },
+   {
+    "input": "installation.operations[2].steps_hours[0]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[2].steps_hours[1]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[2].steps_hours[2]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[2].steps_hours[3]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[2].lay_km_per_h",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Line 17, simultaneous cable lay and burial speed"
+   },
+   {
+    "input": "installation.operations[2].lay_chunk_hours",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[2].port_transit_hours_per_unit",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[3].hs_limit_m",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml",
+    "locator": "Transport max_waveheight used as the operation limit"
+   },
+   {
+    "input": "installation.operations[3].steps_hours[0]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[3].steps_hours[1]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[3].steps_hours[2]",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+   },
+   {
+    "input": "installation.operations[3].lay_km_per_h",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+    "locator": "Line 17, simultaneous cable lay and burial speed"
+   },
+   {
+    "input": "installation.operations[3].lay_chunk_hours",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "installation.operations[3].port_transit_hours_per_unit",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "rates.rate_year_factor",
+    "status": "public source cited",
+    "source": "https://www.bls.gov/cpi/tables/supplemental-files/historical-cpi-u-202412.pdf",
+    "locator": "BLS all-items CPI-U, US city annual averages for 2023 / 2024 (304.702 / 313.689), rounded to five decimals"
+   },
+   {
+    "input": "rates.turbine_usd_per_kw",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 37, fixed-bottom turbine"
+   },
+   {
+    "input": "rates.monopile_usd_per_t",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+    "locator": "Line 3, monopile_steel_cost"
+   },
+   {
+    "input": "rates.tp_usd_per_t",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+    "locator": "Line 4, tp_steel_cost"
+   },
+   {
+    "input": "rates.array_usd_per_km",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/cables/XLPE_630mm_66kV.yaml",
+    "locator": "Line 4, cost_per_km"
+   },
+   {
+    "input": "rates.export_usd_per_km",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/cables/XLPE_1000mm_220kV.yaml",
+    "locator": "Line 4, cost_per_km"
+   },
+   {
+    "input": "rates.day_rate_usd.heavy_lift_vessel",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+    "locator": "vessel_specs.day_rate"
+   },
+   {
+    "input": "rates.day_rate_usd.wind_turbine_installation_vessel",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml",
+    "locator": "vessel_specs.day_rate"
+   },
+   {
+    "input": "rates.day_rate_usd.cable_lay_vessel",
+    "status": "public source cited",
+    "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml",
+    "locator": "vessel_specs.day_rate"
+   },
+   {
+    "input": "rates.mobilisation_days",
+    "status": "not established",
+    "gap": "An exact-value public citation and case applicability are not established."
+   },
+   {
+    "input": "rates.scour_usd_per_kw",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 37, fixed-bottom scour protection"
+   },
+   {
+    "input": "rates.substation_usd_per_kw",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 37, fixed-bottom offshore substation"
+   },
+   {
+    "input": "rates.development_usd_per_kw",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 37, fixed-bottom project development"
+   },
+   {
+    "input": "rates.lease_usd_per_kw",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 37, fixed-bottom lease"
+   },
+   {
+    "input": "rates.contingency_fraction",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 65, sponsor contingency divided by turbine plus balance of system, rounded to four decimals"
+   },
+   {
+    "input": "rates.financing_fraction",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 65, construction finance divided by turbine plus balance of system, rounded to four decimals"
+   },
+   {
+    "input": "rates.insurance_fraction",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 65, construction insurance divided by turbine plus balance of system, rounded to four decimals"
+   },
+   {
+    "input": "rates.commissioning_fraction",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 65, commissioning divided by turbine plus balance of system, rounded to four decimals"
+   },
+   {
+    "input": "rates.decommissioning_fraction",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 65, decommissioning bond divided by turbine plus balance of system, rounded to four decimals"
+   },
+   {
+    "input": "finance.fcr_real",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 42, real offshore fixed charge rate as a fraction"
+   },
+   {
+    "input": "finance.wacc_real",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 42, real offshore weighted average cost of capital as a fraction"
+   },
+   {
+    "input": "finance.life_years",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 66, fixed-bottom project design life"
+   },
+   {
+    "input": "finance.opex_usd_per_kw_yr",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 66, fixed-bottom total operating expenditure"
+   },
+   {
+    "input": "quantities.capacity_kw",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 64, representative wind plant capacity of 600 MW converted to kW"
+   },
+   {
+    "input": "quantities.n_turbines",
+    "status": "public source cited",
+    "source": "https://energyinnovation.org/wp-content/uploads/2035-Offshore-Wind-Technical-Report-2.pdf",
+    "locator": "PDF p. 16, hourly generation example, 600 MW with 15 MW turbines. Grid axes are transposed in this case."
+   },
+   {
+    "input": "quantities.monopile_mass_t",
+    "status": "not established",
+    "gap": "Upstream assumptions and case validation are not established."
+   },
+   {
+    "input": "quantities.tp_mass_t",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+    "locator": "Section 4, paragraph after Table 4-1, additional transition piece mass"
+   },
+   {
+    "input": "quantities.array_km",
+    "status": "not established",
+    "gap": "Upstream assumptions and case validation are not established."
+   },
+   {
+    "input": "quantities.export_km",
+    "status": "public source cited",
+    "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+    "locator": "Slide 36, fixed-bottom export cable length. Surveyed length not established."
+   },
+   {
+    "input": "quantities.export_circuits",
+    "status": "not established",
+    "gap": "Upstream assumptions and case validation are not established."
+   },
+   {
+    "input": "quantities.vessel_days.heavy_lift_vessel",
+    "status": "not established",
+    "gap": "Upstream assumptions and case validation are not established."
+   },
+   {
+    "input": "quantities.vessel_days.wind_turbine_installation_vessel",
+    "status": "not established",
+    "gap": "Upstream assumptions and case validation are not established."
+   },
+   {
+    "input": "quantities.vessel_days.cable_lay_vessel",
+    "status": "not established",
+    "gap": "Upstream assumptions and case validation are not established."
+   }
+  ],
+  "bottom_up_share_note": "Share classified by calculation method; evidence completeness and site applicability are not established by this share. See input_evidence."
  },
  "lcoe": {
-  "fcr_usd_per_mwh": 104.1,
-  "dcf_crosscheck_usd_per_mwh": 100.4,
+  "fcr_usd_per_mwh": 104.4,
+  "dcf_crosscheck_usd_per_mwh": 100.7,
   "opex_usd_per_kw_yr": 135,
   "fcr_real": 0.0676
  },
@@ -1396,11 +2028,11 @@
    "max_minus_min": 0.1137
   },
   "lcoe_fcr_spread_usd_per_mwh": {
-   "mean": 105.3,
+   "mean": 105.6,
    "std": 8.6,
-   "min": 93.2,
-   "max": 118.4,
-   "max_minus_min": 25.2
+   "min": 93.5,
+   "max": 118.8,
+   "max_minus_min": 25.3
   },
   "note": "Spread over calendar years (std with n - 1). Capital cost, foundation and installation are those of the case year; only the wind of the energy calculation changes.",
   "years": [
@@ -1411,7 +2043,7 @@
     "mean_speed_hub_ms": 8.44,
     "gross_cf": 0.5035,
     "net_cf": 0.428,
-    "lcoe_fcr_usd_per_mwh": 116.2
+    "lcoe_fcr_usd_per_mwh": 116.5
    },
    {
     "year": 1985,
@@ -1420,7 +2052,7 @@
     "mean_speed_hub_ms": 8.984,
     "gross_cf": 0.5266,
     "net_cf": 0.4515,
-    "lcoe_fcr_usd_per_mwh": 110.1
+    "lcoe_fcr_usd_per_mwh": 110.5
    },
    {
     "year": 1986,
@@ -1429,7 +2061,7 @@
     "mean_speed_hub_ms": 8.54,
     "gross_cf": 0.4899,
     "net_cf": 0.42,
-    "lcoe_fcr_usd_per_mwh": 118.4
+    "lcoe_fcr_usd_per_mwh": 118.8
    },
    {
     "year": 1987,
@@ -1438,7 +2070,7 @@
     "mean_speed_hub_ms": 9.524,
     "gross_cf": 0.5337,
     "net_cf": 0.46,
-    "lcoe_fcr_usd_per_mwh": 108.1
+    "lcoe_fcr_usd_per_mwh": 108.4
    },
    {
     "year": 1988,
@@ -1447,7 +2079,7 @@
     "mean_speed_hub_ms": 10.25,
     "gross_cf": 0.6126,
     "net_cf": 0.5337,
-    "lcoe_fcr_usd_per_mwh": 93.2
+    "lcoe_fcr_usd_per_mwh": 93.5
    },
    {
     "year": 1989,
@@ -1456,7 +2088,7 @@
     "mean_speed_hub_ms": 10.36,
     "gross_cf": 0.6103,
     "net_cf": 0.5303,
-    "lcoe_fcr_usd_per_mwh": 93.8
+    "lcoe_fcr_usd_per_mwh": 94.0
    },
    {
     "year": 1990,
@@ -1465,7 +2097,7 @@
     "mean_speed_hub_ms": 10.219,
     "gross_cf": 0.6126,
     "net_cf": 0.5327,
-    "lcoe_fcr_usd_per_mwh": 93.3
+    "lcoe_fcr_usd_per_mwh": 93.6
    },
    {
     "year": 1991,
@@ -1474,7 +2106,7 @@
     "mean_speed_hub_ms": 9.963,
     "gross_cf": 0.5986,
     "net_cf": 0.5171,
-    "lcoe_fcr_usd_per_mwh": 96.2
+    "lcoe_fcr_usd_per_mwh": 96.4
    },
    {
     "year": 1992,
@@ -1483,7 +2115,7 @@
     "mean_speed_hub_ms": 10.36,
     "gross_cf": 0.6035,
     "net_cf": 0.5217,
-    "lcoe_fcr_usd_per_mwh": 95.3
+    "lcoe_fcr_usd_per_mwh": 95.6
    },
    {
     "year": 1994,
@@ -1492,7 +2124,7 @@
     "mean_speed_hub_ms": 9.087,
     "gross_cf": 0.5155,
     "net_cf": 0.4439,
-    "lcoe_fcr_usd_per_mwh": 112.0
+    "lcoe_fcr_usd_per_mwh": 112.3
    },
    {
     "year": 1995,
@@ -1501,7 +2133,7 @@
     "mean_speed_hub_ms": 8.663,
     "gross_cf": 0.5102,
     "net_cf": 0.4392,
-    "lcoe_fcr_usd_per_mwh": 113.2
+    "lcoe_fcr_usd_per_mwh": 113.6
    },
    {
     "year": 1998,
@@ -1510,7 +2142,7 @@
     "mean_speed_hub_ms": 8.522,
     "gross_cf": 0.4978,
     "net_cf": 0.4285,
-    "lcoe_fcr_usd_per_mwh": 116.1
+    "lcoe_fcr_usd_per_mwh": 116.4
    },
    {
     "year": 1999,
@@ -1519,7 +2151,7 @@
     "mean_speed_hub_ms": 9.501,
     "gross_cf": 0.547,
     "net_cf": 0.4732,
-    "lcoe_fcr_usd_per_mwh": 105.1
+    "lcoe_fcr_usd_per_mwh": 105.4
    },
    {
     "year": 2000,
@@ -1528,7 +2160,7 @@
     "mean_speed_hub_ms": 9.844,
     "gross_cf": 0.5675,
     "net_cf": 0.4936,
-    "lcoe_fcr_usd_per_mwh": 100.7
+    "lcoe_fcr_usd_per_mwh": 101.0
    },
    {
     "year": 2002,
@@ -1537,7 +2169,7 @@
     "mean_speed_hub_ms": 9.924,
     "gross_cf": 0.5821,
     "net_cf": 0.5055,
-    "lcoe_fcr_usd_per_mwh": 98.4
+    "lcoe_fcr_usd_per_mwh": 98.7
    },
    {
     "year": 2003,
@@ -1546,7 +2178,7 @@
     "mean_speed_hub_ms": 9.479,
     "gross_cf": 0.5379,
     "net_cf": 0.4655,
-    "lcoe_fcr_usd_per_mwh": 106.8
+    "lcoe_fcr_usd_per_mwh": 107.1
    },
    {
     "year": 2004,
@@ -1555,7 +2187,7 @@
     "mean_speed_hub_ms": 9.324,
     "gross_cf": 0.5212,
     "net_cf": 0.4509,
-    "lcoe_fcr_usd_per_mwh": 110.3
+    "lcoe_fcr_usd_per_mwh": 110.6
    },
    {
     "year": 2008,
@@ -1564,7 +2196,7 @@
     "mean_speed_hub_ms": 9.509,
     "gross_cf": 0.5275,
     "net_cf": 0.4573,
-    "lcoe_fcr_usd_per_mwh": 108.7
+    "lcoe_fcr_usd_per_mwh": 109.1
    }
   ]
  }

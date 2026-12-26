@@ -6,11 +6,13 @@ and ``Rig`` returned or carried NaN forces and angles without an error.
 """
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.wind_propulsion.aero import (
-    AngleCoefficients, Rig, force_from_coefficient, heel_angle_deg, sail_forces,
+    AngleCoefficients, Rig, RotorCoefficients, force_from_coefficient, heel_angle_deg, sail_forces,
 )
+from digitalmodel.wind_propulsion.performance import thrust_per_m2_table
 from digitalmodel.wind_propulsion.sources import Source
 
 NAN, INF = math.nan, math.inf
@@ -67,3 +69,23 @@ def test_valid_case_still_gives_the_hand_value():
     assert f.side_force_n == pytest.approx(612.5, rel=1e-12)
     assert heel_angle_deg(f.heel_moment_nm, 1000.0, 2.0) == pytest.approx(
         math.degrees(math.asin(612.5 * 15.0 / (1.0e6 * 9.80665 * 2.0))), rel=1e-12)
+
+
+def test_numpy_wind_table_and_rig_count():
+    rows = thrust_per_m2_table(_rig(), np.array([10]), np.array([90], dtype=np.float32))
+    assert rows[0]["thrust_n_per_m2"] == pytest.approx(61.25)
+    rig = _rig(count=np.int64(2), area_m2=np.int8(100))
+    assert sail_forces(rig, np.float32(10), 90).thrust_n == pytest.approx(12_250)
+
+
+@pytest.mark.parametrize("value", [NAN, INF, -INF])
+def test_rig_requires_finite_operating_limit(value):
+    with pytest.raises(ValueError, match="max_aws_mps"):
+        _rig(max_aws_mps=value)
+
+
+@pytest.mark.parametrize("value", [NAN, INF, -INF])
+def test_rotor_requires_finite_spin(value):
+    rotor = RotorCoefficients((0, 4), (0, 10), (0, 1), SRC, cp=(0, 0.2))
+    with pytest.raises(ValueError, match="spin_ratio"):
+        _rig(rig_type="rotor_sail", coefficients=rotor, spin_ratio=value)

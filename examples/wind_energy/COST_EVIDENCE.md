@@ -1,8 +1,8 @@
 # Fixed-bottom wind farm cost evidence
 
-The `components` case builds **77.909%** of capital cost from physical
-quantities. That is 46.293 percentage points above `quantities` (31.616%)
-and 48.966 points above `reference` (28.943%). All three runs use the same
+The `components` case builds **77.922%** of capital cost from physical
+quantities. That is 46.111 percentage points above `quantities` (31.811%)
+and 48.755 points above `reference` (29.167%). All three runs use the same
 600 MW farm, energy calculation and installation campaign. The two earlier
 cost bases remain available unchanged.
 
@@ -13,9 +13,9 @@ soft cost fractions apply to the revised subtotal.
 
 | Previous allowance | Previous share | Quantity used in `components` | Rate basis |
 |---|---:|---|---|
-| Turbine | 36.422% | 40,680 t of rotor-nacelle assemblies and 34,400 t of towers | Separate rates per tonne from a 12 MW benchmark |
-| Substation topside design | 6.434% | 475,874.62 engineering hours | Professional services compensation per hour |
-| Development and lease | 5.967% | 112.896 km² for the lease | Lease rate per km². Development remains an allowance. |
+| Turbine | 36.279% | 40,680 t of rotor-nacelle assemblies and 34,400 t of towers | Separate rates per tonne from a 12 MW benchmark |
+| Substation topside design | 6.409% | 475,874.62 engineering hours | Professional services compensation per hour |
+| Development and lease | 5.944% | 112.896 km² for the lease | Lease rate per km². Development remains an allowance. |
 
 The higher turbine estimate largely offsets the lower design and lease
 estimates. Total capital cost rises 0.026% from `quantities`. The share

@@ -219,6 +219,11 @@ def _coatings(pipe: dict[str, Any]) -> list[dict[str, Any]]:
     return layers
 
 
+def _check_submerged(depth: float, crown: float) -> None:
+    if validate.positive("water_depth_m", depth) < crown and not math.isclose(depth, crown, rel_tol=1e-15):
+        raise ValueError("water_depth_m must reach the crown for a fully submerged span")
+
+
 def expand_cases(
     *,
     pipes: list[dict[str, Any]],
@@ -283,6 +288,8 @@ def expand_cases(
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
         coatings = _coatings(pipe)
         outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
+        if water_depth_m is not None:
+            _check_submerged(water_depth_m, gap + outer_diameter)
         if state is not None:
             case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
             # Kinematics at the centre of the coated pipe (gap + outer diameter / 2).
@@ -680,10 +687,8 @@ BRIDGE_KEYS = ("torsional_stiffness_kn_m2", "poisson_ratio", "drag_coefficient",
 MODULAR_BRIDGE_GAPS = (
     "static equilibrium is not run (no OrcaFlex licence); the unstretched length sets "
     "the axial-strain force EA strain = S, before sag under self-weight adds tension",
-    "the solver's effective tension adds the external-pressure and Poisson term "
-    "(1 - 2 nu) po ao on the outer coated area (no bore), which the length does not "
-    "offset; the model's effective axial force differs from S by it (predicted_statics "
-    "reports the term)",
+    "before sag, effective tension differs from S by the external-pressure and Poisson "
+    "term (1 - 2 nu) po ao on the outer coated area (no bore). Sag adds strain force.",
     f"{NOT_ESTABLISHED}: shoulder soil stiffness; the span ends are pinned anchors "
     "(pinned-pinned only) and the shoulders are not modelled",
     "contents are folded into the line mass (no bore, no internal pressure); the "
@@ -705,6 +710,7 @@ def _bridge(bridge: Any) -> dict[str, float]:
         if isinstance(value, bool) or not isinstance(value, (int, float)) \
                 or not math.isfinite(value) or value < 0:
             raise ValueError(f"{key} must be a finite non-negative number")
+    validate.in_range("poisson_ratio", bridge["poisson_ratio"], 0.0, 0.5)
     if bridge["segment_length_m"] <= 0:
         raise ValueError("segment_length_m must be positive")
     return {k: float(bridge[k]) for k in BRIDGE_KEYS}
@@ -744,6 +750,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
     od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
     d_out = g.get("outer_diameter_m", od)
+    _check_submerged(depth, g["seabed_gap_m"] + d_out)
     d_in = od - 2 * wt
     e = m["e_modulus_pa"]
     ea = e * math.pi / 4 * (od**2 - d_in**2)
@@ -845,8 +852,8 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     mode shape, so the sag lies along their resultant. The deflection is the sine
     series ``v = sum b_n sin(n pi x / L)`` over odd ``n`` with
     ``b_n = 4 q / (n pi) / (EI a^4 + T a^2)``, ``a = n pi / L``, the solution
-    of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial force ``T`` solves
-    ``T = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
+    of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial-strain force is
+    ``EA eps = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
     ``s = 1/2 int v'^2 dx``. ``T`` in the beam-column is the effective tension
     ``Te = EA eps + (1 - 2 nu) po ao``: Orcina, OrcaFlex help, "Line theory:
     Calculation stage 1 tension forces", ``Te = Tw + (po ao - pi ai)`` and
@@ -874,8 +881,10 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
     load = math.hypot(weight, drag)
     gap = pos_a[2] - d_out / 2
     depth = spec["environment"]["water"]["depth"]
+    _check_submerged(depth, pos_a[2] + d_out / 2)
+    nu = validate.in_range("poisson_ratio", lt["poisson_ratio"], 0.0, 0.5)
     p_o = rho_w * GRAVITY_M_S2 * (depth - pos_a[2])
-    term = (1.0 - 2.0 * lt["poisson_ratio"]) * p_o * math.pi / 4 * d_out**2
+    term = (1.0 - 2.0 * nu) * p_o * math.pi / 4 * d_out**2
 
     n = np.arange(1, 2 * _SERIES_TERMS, 2, dtype=float)
     a = n * math.pi / span

@@ -298,3 +298,13 @@ def test_f109_liquefied_backfill_minimum_ratio():
     assert flot["f109_status"] == "pass"
     assert flot["basis"] == f"{F109} Sec. 3.3"
     assert screen(pipe_specific_gravity=1.5)["liquefied_backfill"]["f109_status"] == "fail"
+
+
+def test_total_download_includes_pipe_weight():
+    # Synthetic soil requirement of 8000 N/m plus the submerged pipe.
+    result = screen(required_download={"value": 8000 + 1500, "unit": "N/m"})
+    download = result["download"]
+    assert download["status"] == "fail"
+    assert download["margin_n_per_m"] == pytest.approx(7091.427 - 8000, abs=0.001)
+    assert "assumed total download" in download["basis"]
+    assert "soil resistance" in download["basis"]

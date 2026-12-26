@@ -197,11 +197,11 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert "(computed, not hand-checked)" not in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
-def test_sources_match_the_reviewed_revision_except_the_f5_correction():
+def test_sources_match_the_reviewed_revision_except_documented_corrections():
     # Provenance: the manifest binds the corrected bytes. Revision C reviews the
     # main commit that holds fixes F1 and F4; every bound source is
-    # byte-identical there except the two files of fix F5 and the source
-    # re-read of revision D.
+    # byte-identical there except the F1 follow-up, fix F5 and the
+    # source re-read of revision D.
     import hashlib
     import subprocess
 
@@ -212,7 +212,9 @@ def test_sources_match_the_reviewed_revision_except_the_f5_correction():
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
-    corrected = {"src/digitalmodel/wind_propulsion/performance.py",
+    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py",
+                 "src/digitalmodel/wind_propulsion/performance.py",
                  "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
                  # revision D: source re-read of the Appendix 2 matrix, F2 and the open top bin
                  "src/digitalmodel/wind_propulsion/sources.py",

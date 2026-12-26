@@ -1,18 +1,18 @@
 {
   "cost_basis": "components",
-  "reference_bottom_up_share": 0.28942975652472086,
-  "quantities_bottom_up_share": 0.3161611711148823,
-  "bottom_up_share": 0.7790920969740396,
-  "increase_percentage_points": 48.96623404493187,
-  "increase_over_quantities_percentage_points": 46.29309258591573,
-  "capital_change_from_quantities_pct": 0.026354927907967785,
+  "reference_bottom_up_share": 0.2916731450809338,
+  "quantities_bottom_up_share": 0.3181098678945689,
+  "bottom_up_share": 0.7792248435475058,
+  "increase_percentage_points": 48.755169846657196,
+  "increase_over_quantities_percentage_points": 46.11149756529368,
+  "capital_change_from_quantities_pct": 0.026251546786326685,
   "quantities_allowance_shares": {
-    "Turbine": 0.36421750437614164,
-    "Substation topside design": 0.0643404759314739,
-    "Development and lease": 0.059674054389311344,
-    "Scour protection": 0.005144315033561323,
-    "Substation ancillary systems": 0.0025220343921439478,
-    "Substation land assembly": 0.0008824819952308388
+    "Turbine": 0.36278880708465844,
+    "Substation topside design": 0.06408809085225184,
+    "Development and lease": 0.05943997404211918,
+    "Scour protection": 0.005124135693286136,
+    "Substation ancillary systems": 0.002512141337412118,
+    "Substation land assembly": 0.0008790203284487093
   },
   "component_quantities": {
     "rna_t": 40680.0,

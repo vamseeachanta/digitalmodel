@@ -290,7 +290,11 @@ def installation_comparison(campaign: list[dict], cost: dict, r: dict, ref: dict
     """
     kw = cost["total_usd"] / cost["total_usd_per_kw"]
     f = r.get("rate_year_factor", 1.0)
-    days = {c["operation"]: c["vessel_days"] for c in campaign}
+    days: dict[str, dict[str, float]] = {}
+    for entry in campaign:
+        totals = days.setdefault(entry["operation"], {})
+        for vessel, duration in entry["vessel_days"].items():
+            totals[vessel] = totals.get(vessel, 0.0) + duration
 
     def vessel_cost(op: str) -> float:
         return sum(n * r["day_rate_usd"][v] for v, n in days[op].items()) * f / kw

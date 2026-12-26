@@ -14,7 +14,7 @@ in 10 steps", Soil Dyn. Earthq. Eng. 92, 126-152:
 2. Load combinations (Table 1): E-2 = ETM with the 50-year maximum wave;
    E-3 = EOG with the 1-year maximum wave. Wind and wave collinear, peaks
    added, factored by ``gamma_f``.
-3. Strength. Thin wall bending check M / (pi D^2 t / 4) <= fy / gamma_m, with
+3. Strength. Annular bending check M / Z <= fy / gamma_m, with
    the API minimum wall t >= 6.35 mm + D / 100 (Eq. 1).
 4. Stiffness. First fore-aft natural frequency of tower plus pile, fixed at an
    effective fixity depth below the mudline, by Rayleigh's method with the
@@ -202,14 +202,16 @@ def first_mode(inp: SupportInputs, pile_d_m: float, pile_t_m, n: int = 400) -> d
 def design_moment(inp: SupportInputs, diameter_m: float) -> dict:
     """Governing factored mudline moment (kN m) over the load cases."""
     h = inp.water_depth_m
+    gamma_f = _v.positive("gamma_f", inp.gamma_f)
     arm = inp.hub_height_m + h
     cases = {}
     for name, (thrust, hs, tp) in inp.load_cases.items():
+        thrust = _v.finite(f"{name} thrust", thrust)
         H, capped = design_wave(hs, h)
         wave = morison_pile_load(H, tp, h, diameter_m, inp.cd, inp.cm, RHO_SEAWATER)
         m_wind = thrust * arm
         cases[name] = {"thrust_kn": thrust, "moment_wind_knm": m_wind, "wave": wave, "wave_capped": capped,
-                       "moment_design_knm": inp.gamma_f * (m_wind + wave["mudline_moment_knm"])}
+                       "moment_design_knm": gamma_f * (m_wind + wave["mudline_moment_knm"])}
     gov = max(cases, key=lambda k: cases[k]["moment_design_knm"])
     return {"governing_case": gov, "cases": cases, "moment_design_knm": cases[gov]["moment_design_knm"]}
 
@@ -223,11 +225,17 @@ def size_monopile(inp: SupportInputs, diameters=None) -> dict:
     f1p = inp.rotor_rpm_max / 60.0
     f3p = 3.0 * inp.rotor_rpm_min / 60.0
     f_lo, f_hi = f1p * (1 + inp.freq_margin), f3p * (1 - inp.freq_margin)
-    sigma_a = inp.fy_mpa * 1e6 / inp.gamma_m
+    _v.positive("embedment_over_d", inp.embedment_over_d)
+    sigma_a = _v.positive("fy_mpa", inp.fy_mpa) * 1e6 / _v.positive("gamma_m", inp.gamma_m)
     best, trials = None, []
     for D in diameters:
         dm = design_moment(inp, D)
-        t_req = 4.0 * dm["moment_design_knm"] * 1e3 / (np.pi * D**2 * sigma_a)  # m
+        # Invert Z = pi (D^4 - d^4) / (32 D) for the largest permissible bore d.
+        z_req = dm["moment_design_knm"] * 1e3 / sigma_a
+        bore_fourth = D**4 - 32 * D * z_req / np.pi
+        if bore_fourth <= 0:
+            continue  # even a solid section would be needed or insufficient
+        t_req = (D - bore_fourth**0.25) / 2
         t_min = api_min_wall_mm(D) / 1000.0
         t = np.ceil(max(t_req, t_min) * 1000.0) / 1000.0  # next millimetre
         governs = "strength" if t_req >= t_min else "API minimum wall"
@@ -236,7 +244,9 @@ def size_monopile(inp: SupportInputs, diameters=None) -> dict:
             t += 0.001
             f1 = first_frequency_hz(inp, D, t)
             governs = "frequency"
-        ok = within_limit(f_lo, f1) and within_limit(f1, f_hi)
+        z = np.pi * (D**4 - (D - 2 * t)**4) / (32 * D)
+        ok = (2 * t < D and within_limit(z_req, z)
+              and within_limit(f_lo, f1) and within_limit(f1, f_hi))
         L = inp.embedment_over_d * D + h + inp.interface_elevation_m
         mass_t = STEEL_RHO * np.pi * (D - t) * t * L / 1000.0
         row = {"diameter_m": round(float(D), 2), "wall_mm": round(t * 1000.0, 3), "f1_hz": f1,
