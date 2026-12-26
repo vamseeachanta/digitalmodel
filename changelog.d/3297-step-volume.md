@@ -1,0 +1,1 @@
+- Added `digitalmodel.cad.step_volume`, which fills STEP solids with gmsh tetrahedra and writes them as a CalculiX/Abaqus C3D4 mesh input (#3297).

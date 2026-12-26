@@ -218,13 +218,14 @@ def test_ps05_exports_carry_calculator_forces_not_zeros(tmp_path):
     )
     surge, sway = (float(v) for v in forc.split()[1:3])
     assert surge == pytest.approx(result["surge"], rel=1e-6)
-    assert sway == pytest.approx(result["sway"], rel=1e-6)
+    # AQWA and OrcaFlex vessel axes have +y port (#6245).
+    assert sway == pytest.approx(-result["sway"], rel=1e-6)
 
     orca = tmp_path / "forces.json"
     exporter.to_orcaflex_format(orca)
     histories = json.loads(orca.read_text())["TimeHistories"]
-    assert histories["SwayForce"][0] == pytest.approx(result["sway"])
-    assert histories["YawMoment"][0] == pytest.approx(result["yaw"])
+    assert histories["SwayForce"][0] == pytest.approx(-result["sway"])
+    assert histories["YawMoment"][0] == pytest.approx(-result["yaw"])
 
 
 def test_ps05_missing_force_component_raises(tmp_path):

@@ -298,6 +298,12 @@ def holiday_detection_voltage(
 
 OVERPROTECTION_THRESHOLD_V: float = -1.200  # V vs CSE — hydrogen embrittlement risk
 
+#: Basis of ``soil_resistivity_correction`` (#4276 U5).
+SOIL_RESISTIVITY_CORRECTION_BASIS: str = (
+    "project assumption: k = (50 / rho)^0.3; not from ISO 15589-1:2015 "
+    "or NACE SP0169"
+)
+
 
 class CriteriaResult(BaseModel):
     """Result of protection potential criteria check."""
@@ -347,6 +353,10 @@ class PipelineDesignResult(BaseModel):
     soil_resistivity_correction_factor: float = Field(
         ..., description="Soil resistivity correction factor applied"
     )
+    soil_resistivity_correction_basis: str = Field(
+        default=SOIL_RESISTIVITY_CORRECTION_BASIS,
+        description="Source of the soil resistivity correction factor",
+    )
     protection_criteria: CriteriaResult = Field(
         ..., description="Protection criteria assessment"
     )
@@ -375,6 +385,9 @@ def calculate_pipeline_current_demand(
     """Calculate pipeline current demand [A] with soil correction.
 
     I = pi * D * L * f_c * i_c * k_soil / 1000
+
+    ``k_soil`` is the project-assumption factor of
+    :func:`soil_resistivity_correction`, not an ISO 15589-1 rule.
 
     Parameters
     ----------
@@ -455,30 +468,41 @@ def soil_resistivity_correction(
     resistivity_ohm_m: float,
     reference_ohm_m: float = 50.0,
 ) -> float:
-    """Soil resistivity correction factor per ISO 15589-1 guidance.
+    """Soil resistivity correction factor, a project assumption.
 
-    Low resistivity (< reference) → higher corrosion activity → higher demand.
-    High resistivity (> reference) → lower corrosion activity → lower demand.
+    The power law and its constants (exponent 0.3, reference 50 ohm-m) are a
+    project assumption: no clause of ISO 15589-1:2015 or NACE SP0169 has been
+    found that scales the current density with soil resistivity, and the
+    repository review disputes the former ISO 15589-1 attribution (#4276 U5).
+    See ``SOIL_RESISTIVITY_CORRECTION_BASIS``.
 
-    Uses a logarithmic correction model:
+    Low resistivity (< reference) gives a factor above 1 (higher demand);
+    high resistivity (> reference) gives a factor below 1.
+
         k = (reference / resistivity) ^ 0.3
 
     Parameters
     ----------
     resistivity_ohm_m : float
-        Measured soil resistivity [ohm-m].
+        Soil resistivity [ohm-m]; a finite, positive real scalar.
     reference_ohm_m : float
-        Reference resistivity for correction factor = 1.0 (default 50 ohm-m).
+        Resistivity at which k = 1 [ohm-m] (default 50); a finite, positive
+        real scalar.
 
     Returns
     -------
     float
         Correction factor (>1 for low resistivity, <1 for high).
+
+    Raises
+    ------
+    TypeError, ValueError
+        If either input is not a finite, positive real scalar (booleans,
+        None, complex, text, masked and time values included).
     """
-    _v.positive("resistivity_ohm_m", resistivity_ohm_m)
-    if resistivity_ohm_m <= 0:
-        return 1.0
-    return float((reference_ohm_m / resistivity_ohm_m) ** 0.3)
+    rho = _v.positive("resistivity_ohm_m", resistivity_ohm_m)
+    rho_ref = _v.positive("reference_ohm_m", reference_ohm_m)
+    return float((rho_ref / rho) ** 0.3)
 
 
 def check_potential_criteria(
@@ -607,6 +631,7 @@ def design_pipeline_cp(
         number_of_anodes=n_anodes,
         anode_spacing_m=round(spacing, 2),
         soil_resistivity_correction_factor=round(k_soil, 4),
+        soil_resistivity_correction_basis=SOIL_RESISTIVITY_CORRECTION_BASIS,
         protection_criteria=criteria,
         design_life_years=input_params.design_life_years,
         required_charge_Ah=(

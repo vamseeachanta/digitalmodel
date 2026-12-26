@@ -1,0 +1,1 @@
+- Count the on-bottom stability safety-factor catalogue (`data/on_bottom_stability/`, #7297) as a row of the riser input-database register.

@@ -63,3 +63,17 @@ def test_report_with_missing_freeboard_column_not_labelled_icll():
     for c in names:
         assert c["status"] == "NOT_EVALUATED"
         assert not _claims_icll(c)
+
+
+def test_agent_pack_describes_freeboard_check_as_module_screen():
+    from pathlib import Path
+
+    import digitalmodel.naval_architecture as pkg
+
+    pack = Path(pkg.__file__).parent / "docs" / "agent-pack.md"
+    rows = [r for r in pack.read_text(encoding="utf-8").splitlines()
+            if "`check_min_freeboard`" in r]
+    assert rows, "agent pack should list check_min_freeboard"
+    for row in rows:
+        assert "simplified Type B" not in row
+        assert "MODULE-SCREEN" in row

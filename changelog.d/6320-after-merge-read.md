@@ -1,0 +1,1 @@
+- Field well distances keep running when a well has a blank location (that well's departure is NaN); `solve_y_for_X` refuses a non-integer `n_neighbors` instead of truncating it; `max_distance_for_spatial_sets` refuses points with no coordinates and pairs coincident points off the diagonal; `dnv_system_pressure_test` now refuses an array `p_d` (TypeError), since #6521 (#6320).
