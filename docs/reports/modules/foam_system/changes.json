@@ -18,5 +18,10 @@
     "change": "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional to 4000, turbulent above) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Works pump_redundancy on a synthetic four-system set against hand calculation H6 and fixes F7: common-mode identifiers that differ only in case or spacing (gen-1, Gen-1) were judged independent, so two systems on one generator were both counted (3 instead of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D's reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No earlier reported value changes.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

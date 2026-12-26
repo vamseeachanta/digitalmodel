@@ -3,5 +3,10 @@
     "change": "Compare bending stress and port flow with supplied limits and identify the missing design evidence.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]
