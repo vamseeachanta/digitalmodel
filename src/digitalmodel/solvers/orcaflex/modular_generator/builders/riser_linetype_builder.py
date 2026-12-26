@@ -105,8 +105,8 @@ class RiserLineTypeBuilder(BaseBuilder):
         line_type_def["Ce"] = 0
         line_type_def["Cd"] = cd_values
         line_type_def["Cl"] = 0
-        line_type_def["NormalDragLiftDiameter"] = None
-        line_type_def["AxialDragLiftDiameter"] = None
+        line_type_def["NormalDragLiftDiameter"] = lt.drag_diameter
+        line_type_def["AxialDragLiftDiameter"] = lt.drag_diameter
 
         # Stress calculation diameters
         line_type_def["StressOD"] = lt.stress_od
