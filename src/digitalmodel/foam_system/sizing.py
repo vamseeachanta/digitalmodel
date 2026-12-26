@@ -427,6 +427,11 @@ def hazen_williams_headloss_m(
     return 10.67 * length_m * q_m3s**1.852 / (c_factor**1.852 * d_m**4.87)
 
 
+def _reynolds(flow_lpm: float, diameter_mm: float, viscosity: float) -> float:
+    # Use 4Q/(pi D nu) directly so rounding velocity cannot shift a regime limit.
+    return 4.0 * (flow_lpm / 60000.0) / (math.pi * diameter_mm / 1000.0 * viscosity)
+
+
 def darcy_weisbach_headloss_m(
     flow_lpm: float,
     length_m: float,
@@ -453,8 +458,8 @@ def darcy_weisbach_headloss_m(
         return 0.0
     d_m = diameter_mm / 1000.0
     velocity = pipe_velocity_m_s(flow_lpm, diameter_mm)
-    reynolds = velocity * d_m / kinematic_viscosity_m2_s
-    if reynolds < 2300.0:
+    reynolds = _reynolds(flow_lpm, diameter_mm, kinematic_viscosity_m2_s)
+    if reynolds < LAMINAR_LIMIT_RE:
         friction = 64.0 / reynolds
     else:
         rel_rough = (roughness_mm / 1000.0) / d_m
@@ -485,8 +490,7 @@ def darcy_weisbach_regime(
         raise ValueError("diameter_mm and kinematic_viscosity_m2_s must be > 0")
     if flow_lpm == 0.0:
         return "no flow"
-    reynolds = (pipe_velocity_m_s(flow_lpm, diameter_mm) * (diameter_mm / 1000.0)
-                / kinematic_viscosity_m2_s)
+    reynolds = _reynolds(flow_lpm, diameter_mm, kinematic_viscosity_m2_s)
     if reynolds < LAMINAR_LIMIT_RE:
         return "laminar"
     if reynolds < TURBULENT_LIMIT_RE:
@@ -682,11 +686,13 @@ def solve_tree_network(
             regime=darcy_weisbach_regime(flow, run.diameter_mm, kinematic_viscosity_m2_s),
         )
     warnings = tuple(
-        f"run {r.from_node}->{r.to_node}: Re in the transition range "
-        f"{LAMINAR_LIMIT_RE:.0f} to {TURBULENT_LIMIT_RE:.0f}; the turbulent Swamee-Jain "
-        "factor is used, no transition correlation is held"
-        for r in (run_results[run.to_node] for run in runs)
-        if method == "darcy_weisbach" and r.regime == "transitional"
+        f"run {run.from_node}->{run.to_node}: Re in the transition range "
+        f"{LAMINAR_LIMIT_RE:.0f} ≤ Re < {TURBULENT_LIMIT_RE:.0f}. "
+        + ("No friction factor applied at zero effective length."
+           if run.length_m + run.equivalent_length_m == 0
+           else "The turbulent Swamee-Jain factor is used without a transition correlation.")
+        for run in runs
+        if method == "darcy_weisbach" and run_results[run.to_node].regime == "transitional"
     )
 
     bar_to_m = BAR_TO_PA / (density_kg_m3 * G_M_S2)

@@ -1,0 +1,1 @@
+- Foam sizing checks the smallest alternative fire against the proportioner minimum, rejects missing hydraulic nodes and corrects Darcy regime limits and zero-length warnings. Geotechnical checks reject complex anchor inputs, preserve zero layer properties and reflect unsigned spring forces correctly. The anchor example identifies the hard soil group and its assumed coefficients.

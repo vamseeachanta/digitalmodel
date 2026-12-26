@@ -70,9 +70,11 @@ Units: SI (m2, L/min, min, m, mm, bar).
 from __future__ import annotations
 
 import csv
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.foam_system.sizing import (
     Citation,
     FoamCriterion,
@@ -137,6 +139,20 @@ def router(cfg: dict) -> dict:
             concentrate.injection_rate_lpm,
             concentrate.concentration_percent,
         )
+        # The design flow bounds the maximum, but the smallest fire governs the minimum.
+        if policy == "max":
+            smallest = min(areas, key=lambda area: area.solution_flow_lpm)
+            flow = smallest.solution_flow_lpm + demand.hose_flow_lpm
+            minimum = proportioner.min_solution_flow_lpm
+            if flow < demand.design_solution_flow_lpm and not within_limit(minimum, flow):
+                message = (
+                    f"{smallest.name} solution flow {flow:g} L/min below "
+                    f"proportioner minimum {minimum:g} L/min"
+                )
+                prop_result = replace(
+                    prop_result, solution_flow_ok=False, ok=False,
+                    messages=(*prop_result.messages, message),
+                )
 
     hyd_result: HydraulicsResult | None = None
     hyd_cfg = settings.get("hydraulics")
@@ -369,20 +385,27 @@ def _hose_stream(item: dict[str, Any], index: int) -> HoseStream:
     )
 
 
+def _node(item: dict, key: str, label: str) -> str:
+    value = item.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"foam_system_sizing hydraulics.{label}.{key} requires a nonblank node")
+    return value
+
+
 def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
     pump_cfg = hyd_cfg.get("pump")
     if not isinstance(pump_cfg, dict):
         raise ValueError("foam_system_sizing hydraulics.pump is required")
     pump = Pump(
-        node=str(pump_cfg.get("node", "PUMP")),
+        node=_node(pump_cfg, "node", "pump"),
         rated_flow_lpm=_req_float(pump_cfg, "rated_flow_lpm", "hydraulics.pump.rated_flow_lpm"),
         rated_head_m=_req_float(pump_cfg, "rated_head_m", "hydraulics.pump.rated_head_m"),
         elevation_m=float(pump_cfg.get("elevation_m", 0.0)),
     )
     runs = [
         PipeRun(
-            from_node=str(item.get("from", "")),
-            to_node=str(item.get("to", "")),
+            from_node=_node(item, "from", f"runs[{i}]"),
+            to_node=_node(item, "to", f"runs[{i}]"),
             length_m=_req_float(item, "length_m", f"hydraulics.runs[{i}].length_m"),
             diameter_mm=_req_float(item, "diameter_mm", f"hydraulics.runs[{i}].diameter_mm"),
             equivalent_length_m=float(item.get("equivalent_length_m", 0.0)),
@@ -391,7 +414,7 @@ def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
     ]
     terminals = [
         Terminal(
-            node=str(item.get("node", "")),
+            node=_node(item, "node", f"terminals[{i}]"),
             flow_lpm=_req_float(item, "flow_lpm", f"hydraulics.terminals[{i}].flow_lpm"),
             required_pressure_bar=_req_float(
                 item, "required_pressure_bar",

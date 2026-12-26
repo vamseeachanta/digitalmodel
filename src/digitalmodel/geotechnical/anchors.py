@@ -89,7 +89,10 @@ def _finite(name: str, value, requirement: str = "finite") -> float:
     refused with ``ValueError`` instead of the ``OverflowError`` of ``float()``.
     Text and other non-numbers keep the ``TypeError`` of ``math.isfinite``.
     """
-    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+    kind = getattr(getattr(value, "dtype", None), "kind", None)
+    if isinstance(value, complex) or kind == "c":
+        raise ValueError(f"{name} must be real")
+    if isinstance(value, bool) or kind == "b":
         raise ValueError(f"{name} must be a number, not a boolean, got {bool(value)}")
     try:
         out = float(value) if math.isfinite(value) else math.nan

@@ -5,6 +5,7 @@ The soil points are synthetic; no site data, soil table or published case is use
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.lateral_soil_response import ClayPoint, SandPoint
@@ -145,3 +146,9 @@ def test_integer_too_large_for_a_float_is_value_error(call):
     # F45: OverflowError ("int too large to convert to float") before.
     with pytest.raises(ValueError, match="finite"):
         call()
+
+
+def test_reflection_of_unsigned_force():
+    curve = symmetric_spring_points([SpringPoint(0.01, np.uint16(100))],
+                                    tail_displacement_m=0.1, tail_factor_one=1.2)
+    assert pairs(curve) == [(-0.1, -120), (-0.01, -100), (0, 0), (0.01, 100), (0.1, 120)]

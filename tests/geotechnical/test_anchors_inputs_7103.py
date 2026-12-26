@@ -2,10 +2,11 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """anchors worked by hand, and finding F38 (#7103, revision T).
 
-Drag anchor, NAVFAC SP-2209-OCN Eq. 7-2 and Table 7.5-1 (H = m W^b, kips):
+Drag anchor, H = m W^b in kips. NAVFAC SP-2209-OCN Eq. 7-2, Table 7.5-1
+and coefficient pairs are assumed pending publisher verification.
   stevpris_mk3 of 10 kips (44.482 kN) in soft clay, (m, b) = (22.7, 0.92):
   H = 22.7 x 10^0.92 = 188.810 kips = 839.870 kN
-  the same anchor in stiff clay, (m, b) = (24.1, 0.94):
+  the hard group (sand or very stiff to hard clay, API key stiff_clay), (m, b) = (24.1, 0.94):
   H = 24.1 x 10^0.94 = 209.902 kips = 933.692 kN
 Suction caisson in uniform clay (synthetic, not a site or a published case):
   D 5 m, L 10 m, s_u 10 kPa, alpha 0.65, N_c 9, t 0.04 m, D_i 4.92 m
@@ -98,3 +99,9 @@ def test_text_keeps_type_error():
         A.suction_anchor_capacity("5", 10.0, 10.0)
     with pytest.raises(TypeError):
         A.drag_anchor_capacity("10", "soft_clay", "boss")
+
+
+@pytest.mark.parametrize("imaginary", [1, math.nan])
+def test_fos_rejects_complex_capacity(imaginary):
+    with pytest.raises(ValueError, match="capacity_kn"):
+        A.check_anchor_fos(np.complex128(complex(3, imaginary)), 1, 1)
