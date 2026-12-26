@@ -466,6 +466,25 @@ def calculate():
             "economics": calculate_economics(), "workflow": calculate_workflow()}
 
 
+def annuity_factor(annual_rate, months):
+    """End-of-month annuity a_n = (1 - (1 + i)^(-n/12)) / r with r = (1 + i)^(1/12) - 1.
+
+    Domain: ``annual_rate`` is a real, finite rate above 0 (per year, as a fraction);
+    ``months`` is a real, finite whole number of at least 1 (int, NumPy integer or an
+    integral float). Booleans, None, text, complex, masked, timedelta and datetime
+    values raise TypeError; NaN, infinities, zero, negatives and fractional months
+    raise ValueError (digitalmodel.common.validate).
+    """
+    from digitalmodel.common import validate
+
+    i = validate.positive("annual_rate", annual_rate)
+    n = validate.positive("months", months)
+    if not n.is_integer():
+        raise ValueError(f"months must be a whole number, got {months!r}")
+    r = (1.0 + i) ** (1.0 / 12.0) - 1.0
+    return (1.0 - (1.0 + i) ** (-n / 12.0)) / r
+
+
 def _econ_well(fields):
     from digitalmodel.production_engineering.marginal_well_economics import (
         MarginalWellInput, WellCosts)
@@ -904,6 +923,10 @@ def render(data):
     rc0, rc1, rc2 = rc["cases"]
     ec = data["economics"]
     ek, es, ep = ec["cases"]
+    econ_rate = ek["fields"]["discount_rate_per_yr"]
+    econ_r = (1.0 + econ_rate) ** (1.0 / 12.0) - 1.0
+    econ_a12 = annuity_factor(econ_rate, 12)
+    econ_a360 = annuity_factor(econ_rate, 360)
     wf = data["workflow"]
     def keep_cell(r):
         return f"{r['npv_keep_usd']:,.2f}" if r["keep_offered"] else "not offered"
@@ -1089,7 +1112,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p><b>Reconciliation (revision I).</b> No flag: the revision H dead-oil record (12 h, no rate endpoints, static 1000 psi, flowing 200 psi, separator 100 psi) scores 25 + 15 + 20 (drawdown 0.800 ≥ 0.05) + 15 (100 &lt; 160 psi) + 10 = {rc0['qc_score']:.0f}, {esc(rc0['qc_confidence'])}; 12 h ≥ 2 × 4 h, water cut 0, ratio 100 / 200 = {rc0['separator_ratio']:.3f} ≤ 0.528, no nonlinearity flag; divergence {rc0['divergence']:.4f} &lt; 0.20; confidence {esc(rc0['confidence'])} and the single no-flag line. Choke only: separator 120 psi, still below 160 psi, so the score stays {rc1['qc_score']:.0f}; ratio 120 / 200 = {rc1['separator_ratio']:.3f} &gt; 0.528 gives choke_near_critical; the divergence does not use the separator pressure and stays {rc1['divergence']:.4f}; confidence {esc(rc1['confidence'])} (F28) and the choke line alone (F27). Divergence: the revision H 500 scf/bbl record scores {rc2['qc_score']:.0f}, {esc(rc2['qc_confidence'])}, with no nonlinearity flag; divergence {rc2['divergence']:.4f} ≥ 0.20, so {esc(rc2['qc_confidence'])} becomes {esc(rc2['confidence'])} and the divergence line is the only recommendation [H, S].</p>
 <table><thead><tr><th>Case</th><th>QC score</th><th>Nonlinearity flags</th><th>Divergence</th><th>Confidence</th><th>Recommendations from the API</th></tr></thead><tbody>{rc_rows}</tbody></table>
 <p class="caption">Table 4k. <code>ReconciliationWorkflow.run</code> for the three synthetic tests; the record fields are in results.json.</p>
-<p><b>Marginal well economics (revision J).</b> Monthly rate r = 1.1<sup>1/12</sup> − 1 = 0.0079741; over n months the end-of-month annuity is a<sub>n</sub> = (1 − 1.1<sup>−n/12</sup>) / r, so a<sub>12</sub> = 11.4004 and a<sub>360</sub> = 118.2186. Well 1: 3 × 30.4375 = 91.3125 bbl a month at 70 × 0.875 = 61.25 USD/bbl gives 5592.89 USD, less 300 USD opex, {ek['month1_net_cash_usd']:,.2f} USD a month with no decline, so no economic limit in 12 months; keep = 5292.89 × 11.4004 − 30 000 / 1.1 = {ek['npv_keep_usd']:,.2f} USD; shut in with no idle cost = −30 000 / 1.1 = {ek['npv_shut_in_usd']:,.2f} USD; keep. Well 2: 0.5 × 30.4375 × 61.25 = 932.15 USD against 1000 USD opex gives {es['month1_net_cash_usd']:,.2f} USD in month 1, so keep is not offered; shut in = −200 × 11.4004 − 30 000 / 1.1 = {es['npv_shut_in_usd']:,.2f} USD, above −30 000 USD; shut in. Well 3: shut in = −500 × 118.2186 − 30 000 × 1.1<sup>−30</sup> = {ep['npv_shut_in_usd']:,.2f} USD, below −30 000 USD; plug now. Breakeven of well 1: 300 / (91.3125 × 0.875) = 3.7548 USD/bbl; the API gives {ec['breakeven_usd_per_bbl']:.4f} USD/bbl [H, S].</p>
+<p><b>Marginal well economics (revision J).</b> Monthly rate r = 1.1<sup>1/12</sup> − 1 = {econ_r:.7f}; over n months the end-of-month annuity is a<sub>n</sub> = (1 − 1.1<sup>−n/12</sup>) / r, so a<sub>12</sub> = {econ_a12:.6f} and a<sub>360</sub> = {econ_a360:.6f}. Well 1: 3 × 30.4375 = 91.3125 bbl a month at 70 × 0.875 = 61.25 USD/bbl gives 5592.89 USD, less 300 USD opex, {ek['month1_net_cash_usd']:,.2f} USD a month with no decline, so no economic limit in 12 months; keep = {ek['month1_net_cash_usd']:.6f} × {econ_a12:.6f} − 30 000 / 1.1 = {ek['npv_keep_usd']:,.2f} USD; shut in with no idle cost = −30 000 / 1.1 = {ek['npv_shut_in_usd']:,.2f} USD; keep. Well 2: 0.5 × 30.4375 × 61.25 = 932.15 USD against 1000 USD opex gives {es['month1_net_cash_usd']:,.2f} USD in month 1, so keep is not offered; shut in = −200 × {econ_a12:.6f} − 30 000 / 1.1 = {es['npv_shut_in_usd']:,.2f} USD, above −30 000 USD; shut in. Well 3: shut in = −500 × {econ_a360:.6f} − 30 000 × 1.1<sup>−30</sup> = {ep['npv_shut_in_usd']:,.2f} USD, below −30 000 USD; plug now. Breakeven of well 1: 300 / (91.3125 × 0.875) = 3.7548 USD/bbl; the API gives {ec['breakeven_usd_per_bbl']:.4f} USD/bbl [H, S].</p>
 <table><thead><tr><th>Well</th><th>Month-1 net cash [USD]</th><th>NPV keep [USD]</th><th>NPV shut in [USD]</th><th>NPV plug now [USD]</th><th>Decision</th><th>Rationale from the API</th></tr></thead><tbody>{ec_rows}</tbody></table>
 <p class="caption">Table 4l. <code>evaluate_well</code> for the three synthetic wells; the inputs are in results.json.</p>
 <table><thead><tr><th>Invalid input (well 1 otherwise)</th><th>Refusal from the public API</th></tr></thead><tbody>{ec_refusal_rows}</tbody></table>

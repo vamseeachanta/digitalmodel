@@ -3,12 +3,15 @@
 
 """Hand-calculation oracle and delivery-integrity checks for the report (#7109)."""
 
+import datetime
 import hashlib
 import importlib.util
 import json
 import math
+import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -620,3 +623,69 @@ def test_report_records_revision_j_and_f29_to_f33():
                    "<b>F33, fixed (revision J).</b>", "Table 3h.", "Table 3i.",
                    "Table 4l.", "Table 4m.", "<td>J</td>"):
         assert marker in page
+
+
+# Follow-up to #7682: the section 5 hand lines must replay to the cents they state.
+def _economics_paragraph():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    start = page.index("<b>Marginal well economics (revision J).</b> Monthly rate")
+    return page[start:page.index("</p>", start)]
+
+
+def test_printed_annuity_factors_match_closed_form():
+    text = _economics_paragraph()
+    a12 = float(re.search(r"a<sub>12</sub> = ([0-9]+\.[0-9]+)", text)[1])
+    a360 = float(re.search(r"a<sub>360</sub> = ([0-9]+\.[0-9]+)", text)[1])
+    assert a12 == pytest.approx(annuity(12), abs=5e-7)
+    assert a360 == pytest.approx(annuity(360), abs=5e-7)
+
+
+def test_printed_economics_lines_replay_to_the_stated_cent():
+    text = _economics_paragraph()
+    num = r"([−-]?[0-9][0-9,]*\.[0-9]+)"
+    keep = re.search(rf"keep = {num} × {num} − 30 000 / 1\.1 = {num} USD", text)
+    shut = re.search(rf"shut in = −200 × {num} − 30 000 / 1\.1 = {num} USD", text)
+    plug = re.search(rf"shut in = −500 × {num} − 30 000 × 1\.1<sup>−30</sup> = {num} USD", text)
+    assert keep and shut and plug
+
+    def value(s):
+        return float(s.replace(",", "").replace("−", "-"))
+
+    replay = [
+        (value(keep[1]) * value(keep[2]) - 30000.0 / 1.1, value(keep[3])),
+        (-200.0 * value(shut[1]) - 30000.0 / 1.1, value(shut[2])),
+        (-500.0 * value(plug[1]) - 30000.0 * 1.1 ** -30, value(plug[2])),
+    ]
+    for computed, stated in replay:
+        assert round(computed, 2) == stated
+
+
+def test_annuity_factor_matches_closed_form():
+    factor = builder().annuity_factor
+    assert factor(0.10, 12) == pytest.approx(annuity(12), rel=1e-14)
+    assert factor(0.10, 360) == pytest.approx(annuity(360), rel=1e-14)
+    assert factor(0.10, 1) == pytest.approx(1.0 / 1.1 ** (1.0 / 12.0), rel=1e-14)
+    assert factor(np.float64(0.10), np.int64(12)) == pytest.approx(annuity(12), rel=1e-14)
+    assert factor(0.10, 12.0) == pytest.approx(annuity(12), rel=1e-14)
+
+
+@pytest.mark.parametrize("rate, months", [
+    (0.0, 12), (-0.1, 12), (math.nan, 12), (math.inf, 12), (0.10, 0), (0.10, -12),
+    (0.10, 12.5), (0.10, math.nan), (0.10, math.inf),
+])
+def test_annuity_factor_refuses_out_of_domain_values(rate, months):
+    with pytest.raises(ValueError):
+        builder().annuity_factor(rate, months)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), None, "12", "", np.timedelta64(12, "D"),
+    np.datetime64("2026-12-26"), datetime.timedelta(days=12), datetime.datetime(2026, 12, 26),
+    complex(12, 0), np.complex128(12), np.ma.masked,
+])
+def test_annuity_factor_refuses_non_real_values(bad):
+    factor = builder().annuity_factor
+    with pytest.raises(TypeError):
+        factor(bad, 12)
+    with pytest.raises(TypeError):
+        factor(0.10, bad)
