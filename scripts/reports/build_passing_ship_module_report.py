@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/hydrodynamics/passing_ship"
-REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
+REVIEWED_REVISION = "9214d48ff95ec232cb6961cfd25c1c4002540b34"
 CROSS_CHECK = "docs/domains/passing_ship/wang_benchmark/REPORT.md"
 WANG_PORT = "src/digitalmodel/hydrodynamics/wang_passing_ship.py"
 SLICE = "docs/reports/modules/passing_ship/build_worked_example.py"
@@ -41,6 +41,9 @@ CHANGES = [{
               "1e-6 by default instead of a fixed 1e-4. Yaw at stagger 40 m changes from "
               "393514.8771 to 393514.8767 N m in deep water and from 393515.1122 to "
               "393515.1118 N m with the placeholder depth factor; no other load changed.",
+}, {
+    "revision": "E", "date": "2026-12-26",
+    "change": "Corrected deep-water force coefficients and the yaw integral. The finite-depth placeholder remains unqualified.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -71,11 +74,11 @@ FUNCTIONS = {
     ("formulations.py", "s2_function"): ("x [m], L [m].", "S1 times 2x/L [-]. Not used by the force path. NOT_EVALUATED."),
     ("formulations.py", "ds1_dx"): ("x [m], L [m].", "Slope -8x/L^2 [1/m]. Evaluated (worked-example slice)."),
     ("formulations.py", "ds2_dx"): ("x [m], L [m].", "Product-rule slope of S2 [1/m]. NOT_EVALUATED."),
-    ("formulations.py", "f_kernel"): ("Hull stations xi, eta [m], stagger x [m], separation y [m], L1, L2 [m].", "S1'(xi) S1'(eta) y / r^3 [1/m^4]; sway and yaw integrand. Evaluated through the force integrals."),
+    ("formulations.py", "f_kernel"): ("Hull stations xi, eta [m], stagger x [m], separation y [m], L1, L2 [m].", "S1'(xi) S1'(eta) y / r^3 [1/m^4]; sway integrand. Evaluated through the force integrals."),
     ("formulations.py", "g_kernel"): ("As f_kernel.", "S1'(xi) S1'(eta) (x+xi-eta) / r^3 [1/m^4]; surge integrand. Evaluated through the surge integral."),
-    ("formulations.py", "calculate_surge_force_infinite"): ("U [m/s], y, x [m], rho [kg/m^3], L1, L2 [m], A1, A2 [m^2] (or legacy L, B, T, Cb).", "Surge force [N] = (2/3) rho U^2 A1 A2 times the double integral of g_kernel. Evaluated."),
-    ("formulations.py", "calculate_sway_force_infinite"): ("As surge.", "Sway force [N], same prefactor with f_kernel. Evaluated against a closed form."),
-    ("formulations.py", "calculate_yaw_moment_infinite"): ("As surge.", "Yaw moment [N m], integrand eta times f_kernel. Evaluated against quadrature; differs from Wang (F2)."),
+    ("formulations.py", "calculate_surge_force_infinite"): ("U [m/s], y, x [m], rho [kg/m^3], L1, L2 [m], A1, A2 [m^2] (or legacy L, B, T, Cb).", "Surge force [N] = rho U^2/(2 pi) A1 A2 times the double integral of g_kernel. Evaluated."),
+    ("formulations.py", "calculate_sway_force_infinite"): ("As surge.", "Sway force [N], twice the surge prefactor with f_kernel. Evaluated against a closed form."),
+    ("formulations.py", "calculate_yaw_moment_infinite"): ("As surge.", "Yaw moment [N m], uses the derivative of eta times the sectional area. Checked by quadrature."),
     ("formulations.py", "require_placeholder_accepted"): ("Acceptance flag, name of the setting.", "None; raises NotImplementedError unless the flag is True (F3). NOT_EVALUATED."),
     ("formulations.py", "finite_depth_correction"): ("Depth h, draft T, length L, separation y [m], mode.", "Multiplicative factor [-]. Uncited placeholder (F3). NOT_EVALUATED."),
     ("formulations.py", "calculate_forces_with_depth"): ("Legacy L, B, T, Cb dict; U, y, x dict; depth [m]; rho.", "(surge N, sway N, yaw N m) with the placeholder factor. NOT_EVALUATED."),
@@ -94,8 +97,8 @@ FUNCTIONS = {
     ("workflow.py", "router"): ("Engine config dict with passing_ship section.", "Single-scenario forces and a CSV. NOT_EVALUATED here; a finite depth is refused unless the placeholder is accepted, and the returned label then says so (F3)."),
 }
 FINDINGS = [
-    ("F1", "Force prefactor differs from Wang (1975) as given by Varyani et al. (2003). The calculator uses (2/3) rho U^2 where the reference uses rho U^2/(2 pi) for surge and rho U^2/pi for sway. Calculator/reference = 4 pi/3 (surge) and 2 pi/3 (sway); see section 7.", "Open. Changes every output; needs an owner decision. Tracked by the strict xfail of #4672."),
-    ("F2", "The yaw integrand is x S1'(x) where the reference uses x S1'(x) + S1(x). No constant ratio applies.", "Open, with F1."),
+    ("F1", "The common force prefactor overstated surge and sway.", "Fixed. Deep-water coefficients follow Varyani et al. (2003), Eqs. 2.4 and 2.5."),
+    ("F2", "Yaw omitted the sectional-area term.", "Fixed. The moment uses the full product derivative in Eq. 2.6."),
     ("F3", "finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.", "Open. Since #5002 the result reports placeholder_unqualified and a depth at or below the draft raises. A finite depth is now refused unless the caller sets accept_placeholder_depth_factor; a qualified formulation inside this package is not established."),
     ("F4", "calculate_forces(velocity=None) substituted 5.0 m/s and ignored CalculationConfig.passing_velocity (PS-01).", "Fixed by #5002: the configured speed is used, and a missing speed raises."),
     ("F5", "The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).", "Fixed by #5002: an integral that does not converge raises, as do overlapping hulls, a negative speed and non-finite input."),
@@ -258,10 +261,10 @@ def render(data):
     ratio_rows = "".join(
         f"<tr><td>{name}</td><td>{calc / ref:.6f}</td><td>{expected}</td><td>{basis}</td></tr>"
         for name, calc, ref, expected, basis in (
-            ("Sway, abeam", deep0["sway_n"], wang0["sway_n"], f"2&pi;/3 = {2 * math.pi / 3:.6f}", "[H, R]"),
-            ("Sway, stagger 40 m", deep1["sway_n"], wang1["sway_n"], f"2&pi;/3 = {2 * math.pi / 3:.6f}", "[H, R]"),
-            ("Surge, stagger 40 m", deep1["surge_n"], wang1["surge_n"], f"4&pi;/3 = {4 * math.pi / 3:.6f}", "[H, R]"),
-            ("Yaw, stagger 40 m", deep1["yaw_nm"], wang1["yaw_nm"], "no constant ratio (F2)", "[R]"),
+            ("Sway, abeam", deep0["sway_n"], wang0["sway_n"], "1", "[H, R]"),
+            ("Sway, stagger 40 m", deep1["sway_n"], wang1["sway_n"], "1", "[H, R]"),
+            ("Surge, stagger 40 m", deep1["surge_n"], wang1["surge_n"], "1", "[H, R]"),
+            ("Yaw, stagger 40 m", deep1["yaw_nm"], wang1["yaw_nm"], "1", "[R]"),
         )
     )
     numbers = "".join(
@@ -288,7 +291,7 @@ def render(data):
 <rect x="250" y="35" width="{deep0['sway_n'] * scale:.1f}" height="35" fill="var(--brand)"/>
 <rect x="250" y="100" width="{wang0['sway_n'] * scale:.1f}" height="35" fill="var(--panel-2)" stroke="currentColor"/>
 <text x="15" y="60">Calculator {kn(deep0['sway_n'])} kN</text><text x="15" y="125">Wang port {kn(wang0['sway_n'])} kN</text>
-<text x="250" y="175">Ratio = {deep0['sway_n'] / wang0['sway_n']:.4f} = 2&#960;/3 [H, S, R]</text></svg>'''
+<text x="250" y="175">Ratio = {deep0['sway_n'] / wang0['sway_n']:.4f} [H, S, R]</text></svg>'''
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -302,8 +305,8 @@ p.caption {{ font-size: 0.9em; margin-top: 0.3em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the generic hulls of the repository cross-check at 48 m separation and 4 m/s, the calculator returns an abeam sway force of {deep0['sway_n']:.2f} N. The closed-form hand integral derived in section 5 gives (2/3)ρU²A1A2/1875 m² = 53739.52 N; the two agree within the 1e-6 relative oracle tolerance [H, S]. Surge and yaw are zero at abeam, as antisymmetry requires, and sway scales exactly with U² [H, S].</p>
-<p>The calculator does not reproduce Wang (1975) as given by Varyani et al. (2003) and ported in this repository. Its sway is 2π/3 = 2.094 times the reference and its surge 4π/3 = 4.189 times; the yaw integrand differs and its finite-depth factor is a placeholder (findings F1 to F3) [H, R]. The calculated loads are therefore not a qualified Wang prediction. The review fixed two defects: the result-cache key and the lbf·ft moment mapping (F6, F7).</p>
+<p>For the generic hulls of the repository cross-check at 48 m separation and 4 m/s, the calculator returns an abeam sway force of {deep0['sway_n']:.2f} N. The closed-form hand integral derived in section 5 gives ρU²A1A2/(1875π m²) = 25658.73 N; the two agree within the 1e-6 relative oracle tolerance [H, S]. Surge and yaw are zero at abeam, as antisymmetry requires, and sway scales exactly with U² [H, S].</p>
+<p>Deep-water surge, sway and yaw agree with the Wang reference port for these hulls [R]. The finite-depth placeholder misses the reference image sum at 12 m (F3). Physical validation is not established.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history; <a href="changes.json">changes.json</a> holds the same rows.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -325,9 +328,9 @@ p.caption {{ font-size: 0.9em; margin-top: 0.3em; }}
 <pre>{escape(json_text(data['inputs']))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>With S(x) = A(1 − (2x/L)²) on each hull, the code evaluates, over the moored hull η ∈ [−L1/2, L1/2] and the passing hull ξ ∈ [−L2/2, L2/2], with d = x + ξ − η and r² = d² + y²:</p>
-<pre>F_y = (2/3) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) y / r³ dη dξ
-F_x = (2/3) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) d / r³ dη dξ
-M_z = (2/3) ρ U² A1 A2 ∬ η S1'(ξ) S1'(η) y / r³ dη dξ</pre>
+<pre>F_y = (1/π) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) y / r³ dη dξ
+F_x = 1/(2π) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) d / r³ dη dξ
+M_z = (1/π) ρ U² A1 A2 ∬ S1'(ξ) [η S1'(η) + S1(η)] y / r³ dη dξ</pre>
 <p>Here S1' = −8x/L² is the slope of the unit shape, so S1'(ξ)S1'(η) = 4ξη/(a²b²) with a = L1/2 and b = L2/2. SciPy <code>dblquad</code> evaluates the integrals with absolute and relative tolerance 1e-6, the default of <code>CalculationConfig.integration_tolerance</code> [S]. The reference port evaluates Wang's form with ρU²/(2π) for surge, ρU²/π for sway and x S' + S in the yaw integrand [R]. Finite depth multiplies the deep loads by <code>finite_depth_correction</code> [S].</p>
 <table><thead><tr><th>Public function / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public functions and calculator methods, bound to the source by the builder.</p>
@@ -338,18 +341,18 @@ M_z = (2/3) ρ U² A1 A2 ∬ η S1'(ξ) S1'(η) y / r³ dη dξ</pre>
 <pre>J = ∬ ξ η K(ξ − η) dη dξ = (2/(3y)) [R₊ (a² − ab + b² + y²) − R₋ (a² + ab + b² + y²)],   R± = √((a ± b)² + y²)
 I0 = 4 J / (a² b²)</pre>
 <p>With a = 80 m, b = 60 m and y = 48 m: R₊ = √(140² + 48²) = 148 m and R₋ = √(20² + 48²) = 52 m. Then a² − ab + b² + y² = 7504 m², a² + ab + b² + y² = 17104 m², and J = (2/144)(148 × 7504 − 52 × 17104) = (2/144)(221184) = 3072 m². So I0 = 4 × 3072/(6400 × 3600) = 1/1875 m⁻².</p>
-<p>[H] Abeam sway: F_y = (2/3) × 1025 × 4² × 128 × 72 / 1875 = 53739.52 N. The reference form replaces 2/3 with 1/π: F_y,ref = 1025 × 16 × 9216/(1875π) = 25658.73 N. The ratio is (2/3)π = 2π/3 for any geometry, and for surge (2/3)(2π) = 4π/3. Abeam surge and yaw are zero: at x = 0 both integrands change sign under (ξ, η) → (−ξ, −η).</p>
+<p>[H] Abeam sway equals 1025 × 16 × 9216/(1875π) = 25658.73 N. Abeam surge and yaw vanish because their integrands change sign under (ξ, η) → (−ξ, −η).</p>
 <p>[H] At stagger 40 m the same by-parts expression, evaluated at the shifted arguments, keeps asinh terms; the test evaluates it directly. For surge and yaw at stagger the test uses an independent 96 × 96 Gauss–Legendre product rule [N].</p>
 <p>[H] Far field, y ≫ L: expanding K = y⁻²(1 − (3/2)d²/y² + (15/8)d⁴/y⁴ − …), using ∫S1' dx = 0, ∫x S1' dx = −2L/3 and ∫x³ S1' dx = −L³/10 gives I ≈ (4/3) L1 L2 y⁻⁴ [1 − (3/8)(L1² + L2²)/y²]. At y = 1600 m (L/y = 0.1), the neglected terms are of order (L/y)⁴ = 1e-4.</p>
 <figure>{figure}<figcaption>Generated bar diagram of the abeam sway force; bar lengths are proportional to computed forces, not dimensions [H, S, R].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
-<p>The dedicated test derives every expected value above without importing the package or the builder: areas, I0 = 1/1875 m⁻², abeam sway and zero surge and yaw, exact U² scaling, the general closed form at 40 m stagger and across the separation sweep, the far-field series at 1600 m within 1e-3 relative, Gauss–Legendre surge and yaw at 40 m, and the calculator/reference ratios 2π/3 and 4π/3. The force tolerance is 1e-6 relative; this bounds quadrature and the 10-significant-digit encoding, not an engineering acceptance limit [T].</p>
+<p>The dedicated test derives every expected value above without importing the package or the builder: areas, I0 = 1/1875 m⁻², abeam sway and zero surge and yaw, exact U² scaling, the general closed form at 40 m stagger and across the separation sweep, the far-field series at 1600 m within 1e-3 relative, Gauss–Legendre surge and yaw at 40 m, and the calculator/reference ratios of one. The force tolerance is 1e-6 relative; this bounds quadrature and the 10-significant-digit encoding, not an engineering acceptance limit [T].</p>
 <p>Separate checks compare API replay, two clean external rebuilds and committed bytes, and verify manifest digests by independent readback. Negative controls change a result and coherently regenerate HTML and hashes: internal agreement passes the integrity check but fails the hand oracle [T]. These are regression and freshness checks, not physical validation.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Stagger [m]</th><th>Path</th><th>Surge [kN]</th><th>Sway [kN]</th><th>Yaw [kN m]</th><th>Basis</th></tr></thead><tbody>{station_rows}</tbody></table>
 <p class="caption">Table 4. Loads at 48 m separation and 4 m/s. Display is rounded; <a href="results.json">results.json</a> holds 10 significant digits, rounded to 1e-6 absolute.</p>
 <table><thead><tr><th>Quantity</th><th>Calculator / reference</th><th>Hand-derived ratio</th><th>Basis</th></tr></thead><tbody>{ratio_rows}</tbody></table>
-<p class="caption">Table 5. Calculator against the Wang reference port, deep water (finding F1 and F2). The values reproduce the peak biases of REPORT.md (+109.440% sway, +318.879% surge).</p>
+<p class="caption">Table 5. Deep-water calculator loads divided by the Wang reference loads.</p>
 <table><thead><tr><th>Separation [m]</th><th>Calculator abeam sway [N]</th><th>Basis</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Abeam sway against separation; each value matches the closed form of section 5, and the 1600 m value the far-field series.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>{numbers}</tbody></table>
@@ -357,13 +360,13 @@ I0 = 4 J / (a² b²)</pre>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
 <table><thead><tr><th>ID</th><th>Finding</th><th>Status</th></tr></thead><tbody>{findings}</tbody></table>
 <p class="caption">Table 8. Code-review findings; PS identifiers are those of audit #4979.</p>
-<ul><li>Agreement with Wang (1975) is not established; F1 and F2 give fixed and varying discrepancies against the published form as ported in this repository [R].</li>
+<ul><li>Agreement with the reference port covers the sampled deep-water cases [R].</li>
 <li>Finite-depth loads are NOT_EVALUATED: the placeholder factor has no cited source (F3).</li>
 <li>Physical validation is NOT_EVALUATED. No measured passing-ship series is compared; the perpendicular-passage experiment named in REPORT.md is not modelled by this calculator.</li>
 <li>Mooring response, wind, current, export, CLI, benchmark page and plotting are NOT_EVALUATED in this report. The non-public reference behind <code>generate_benchmark_report</code> is not cited here.</li>
 <li>Slender-body assumptions apply: parabolic sectional area, parallel tracks, no free surface, no hull-shape data. Mooring or operability acceptance is not assessed.</li></ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Resolve F1 and F2 by owner decision: either adopt Wang's prefactors and yaw integrand, which turns the strict xfail of #4672 into a pass, or document the calculator as a different model. Replace the finite-depth placeholder with the image sum already in the reference port, or remove it (F3). Then rebuild this report; the manifest test fails on any change to the bound sources.</p>
+<p>The finite-depth placeholder remains unqualified. A depth-dependent prediction needs the image sum and a physical comparison (F3).</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Hand derivations in section 5: areas, by-parts closed form, antisymmetry, U² scaling and the far-field series. Expected values are recomputed independently in the dedicated test.</li>
@@ -385,8 +388,8 @@ The [module report](index.html) inventories the public API of
 `src/digitalmodel/hydrodynamics/passing_ship`, checks the deep-water force
 integrals against a closed-form hand integral, an independent quadrature and the
 repository's Wang reference port, and records the review findings. The calculator
-does not reproduce Wang (1975): sway is 2 pi/3 and surge 4 pi/3 times the
-reference, and the yaw integrand differs. Finite-depth loads and physical
+matches the reference in the deep-water comparison.
+Finite-depth qualification and physical
 validation are `NOT_EVALUATED`.
 
 ## Rebuild

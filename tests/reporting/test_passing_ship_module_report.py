@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_passing_ship_module_report.py"
 REPORT = ROOT / "docs/reports/modules/passing_ship"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
+REVISION = "9214d48ff95ec232cb6961cfd25c1c4002540b34"
 TOL = 1e-6  # quadrature (about 1e-11 here) and 10-digit encoding; not a design limit
 
 # Generic cross-check hulls (docs/domains/passing_ship/wang_benchmark/REPORT.md).
@@ -77,12 +77,14 @@ def gauss_legendre(x, y, kind, n=96):
     slopes = (-8 * xi / L2**2) * (-8 * eta / L1**2)
     d = x + xi - eta
     r3 = (d**2 + y**2) ** 1.5
-    kernel = {"surge": d / r3, "yaw": eta * y / r3}[kind]
-    return float(np.sum(weight * slopes * kernel))
+    if kind == "surge":
+        return float(np.sum(weight * slopes * d / (2 * r3)))
+    moment_slope = (-8 * xi / L2**2) * (1 - 12 * eta**2 / L1**2)
+    return float(np.sum(weight * moment_slope * y / r3))
 
 
 def calc_force(integral, speed=U):
-    return 2 / 3 * RHO * speed**2 * A1 * A2 * integral
+    return 1 / math.pi * RHO * speed**2 * A1 * A2 * integral
 
 
 def test_closed_form_matches_hand_arithmetic():
@@ -102,8 +104,8 @@ def assert_hand_values(data):
     close(data["areas_m2"]["passing"], 72, rel=1e-12)
     abeam, staggered = data["stations"]
     deep = abeam["calculator_deep"]
-    sway0 = 2 / 3 * RHO * U**2 * 128 * 72 / 1875  # 53739.52 N
-    close(sway0, 53739.52, rel=1e-14)
+    sway0 = 1 / math.pi * RHO * U**2 * 128 * 72 / 1875  # 25658.730742157313 N
+    close(sway0, 25658.730742157313, rel=1e-14)
     close(deep["sway_n"], sway0)
     assert abs(deep["surge_n"]) <= 1e-9 * sway0
     assert abs(deep["yaw_nm"]) <= 1e-9 * sway0 * L1
@@ -114,8 +116,9 @@ def assert_hand_values(data):
     close(deep40["sway_n"], calc_force(sway_integral(40.0, Y)))
     close(deep40["surge_n"], calc_force(gauss_legendre(40.0, Y, "surge")))
     close(deep40["yaw_nm"], calc_force(gauss_legendre(40.0, Y, "yaw")))
-    close(deep40["sway_n"] / wang40["sway_n"], 2 * math.pi / 3)
-    close(deep40["surge_n"] / wang40["surge_n"], 4 * math.pi / 3)
+    close(deep40["sway_n"] / wang40["sway_n"], 1.0)
+    close(deep40["surge_n"] / wang40["surge_n"], 1.0)
+    close(deep40["yaw_nm"] / wang40["yaw_nm"], 1.0)
     for row in data["separation_sweep"]:
         close(row["sway_n"], calc_force(sway_integral(0.0, float(row["separation_m"]))))
     far = data["separation_sweep"][-1]
@@ -186,7 +189,7 @@ def test_tampered_result_is_detected(tmp_path, monkeypatch, factor):
     damaged = json.loads((destination / "results.json").read_text())
     with pytest.raises(AssertionError):
         assert_hand_values(damaged)
-    damaged["stations"][0]["calculator_deep"]["sway_n"] = 53739.52
+    damaged["stations"][0]["calculator_deep"]["sway_n"] = 25658.730742157313
     damaged["speed_doubling_sway_ratio"] = 2.0
     (destination / "results.json").write_text(json.dumps(damaged))
     with pytest.raises(AssertionError):
@@ -230,8 +233,8 @@ def test_report_links_and_required_sections():
             assert (REPORT / filename).resolve().is_file(), target
         elif anchor:
             assert anchor in parsed.ids, target
-    for term in ("NOT_EVALUATED", "1/1875", "2π/3", "4π/3", "PS-09", "PS-11",
-                 REVISION, "changes-panel", 'class="hs-doc"', "53739.52"):
+    for term in ("NOT_EVALUATED", "1/1875", "1/π", "1/(2π)", "PS-09", "PS-11",
+                 REVISION, "changes-panel", 'class="hs-doc"', "25658.73"):
         assert term in page
     assert "/home/" not in page and "/Users/" not in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
