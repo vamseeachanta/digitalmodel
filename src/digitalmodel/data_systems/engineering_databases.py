@@ -30,7 +30,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
-        "f109_peak_load_coefficients",
+        "f109_peak_load_coefficients", "f109_soil_friction",
         "slwr_design_bases",
     }
 )
@@ -155,6 +155,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['coefficient']} citation table must be {expected}"
             )
+    elif database == "f109_soil_friction":
+        pass  # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
@@ -485,12 +487,27 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
     cannot confirm is ``null`` with a ``gaps`` entry, not corrected.
     """
     parts = [row["pipe"], *(row["buoys"] or [])]
-    if any(part["id_m"] >= part["od_m"] for part in parts):
+    if any(part["id_m"] is not None and part["od_m"] is not None
+           and part["id_m"] >= part["od_m"] for part in parts):
         raise CatalogueValidationError("ID must be less than OD")
     for key in ("current_speed_range_m_s", "current_direction_range_deg"):
+        if row[key] is None:  # not studied; the row's gaps say so
+            continue
         low, high = row[key]
         if low > high:
             raise CatalogueValidationError(f"{key} range must be given low to high")
+    wave = row.get("lazy_wave")
+    if wave is not None:
+        # The hog bend (sag elevation plus arch height) must lie below the sea surface.
+        if wave["sag_bend_elevation_m"] + wave["arch_height_m"] >= row["water_depth_m"]:
+            raise CatalogueValidationError("hog bend elevation must be below the water depth")
+        # A lazy wave needs a net-buoyant section: negative apparent mass ratio.
+        if wave["apparent_mass_ratio"] >= 0:
+            raise CatalogueValidationError("apparent mass ratio must be negative for a lazy wave")
+    for key, values in (row.get("design_space") or {}).items():
+        if any(b <= a for a, b in zip(values, values[1:])) and \
+                any(b >= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"design_space {key} must be strictly monotonic")
 
 
 def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
@@ -708,8 +725,29 @@ def load_free_span(
 def load_on_bottom_stability(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load the validated on-bottom stability safety factor catalogue (#7297)."""
-    return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    """Load the validated on-bottom stability safety factor catalogue (#7297).
+
+    Each (table, soil, safety class) cell appears once, and within each table
+    and soil the factors present must increase strictly from safety class low
+    to normal to high, as in DNV-RP-F109 (2010) Tables 3-5 to 3-8.
+    """
+    rows = load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    cells: dict[tuple[str, str], dict[str, float]] = {}
+    for row in rows:
+        by_class = cells.setdefault((row["table"], row["soil"]), {})
+        if row["safety_class"] in by_class:
+            raise CatalogueValidationError(
+                f"duplicate gamma_SC cell: Table {row['table']}, {row['soil']}, "
+                f"safety class {row['safety_class']}"
+            )
+        by_class[row["safety_class"]] = row["value"]
+    for (table, soil), by_class in cells.items():
+        values = [by_class[c] for c in ("low", "normal", "high") if c in by_class]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(
+                f"gamma_SC for Table {table}, {soil} must increase low < normal < high"
+            )
+    return rows
 
 
 def load_seabed_roughness(
@@ -728,6 +766,20 @@ def load_seabed_roughness(
     seabeds = [row["seabed"] for row in rows]
     if len(set(seabeds)) != len(seabeds):
         raise CatalogueValidationError("duplicate seabed class")
+    return rows
+
+
+def load_f109_soil_friction(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the DNV-RP-F109 (2010) Sec. 3.4.6 soil friction catalogue (#7297).
+
+    One row per soil and pipe coating; a duplicate is refused.
+    """
+    rows = load_database("f109_soil_friction", directory, allow_synthetic=allow_synthetic)
+    keys = [(row["soil"], row["pipe_coating"]) for row in rows]
+    if len(set(keys)) != len(keys):
+        raise CatalogueValidationError("duplicate soil and pipe coating")
     return rows
 
 

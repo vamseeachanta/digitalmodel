@@ -676,3 +676,9 @@ exclusions:
     line_sha256:
       - 4025d4adc110c82b7a78f639cae31df4954ac3faa5c03d5c7d8757e76e51184a
     token_sha256: 3dde85333f66d050b1477e8e00945e201f2d7de0ac9e8f060dd652539635bb68
+  - path: data/drilling_rigs/udw_rig_riser_systems.yml
+    reason: The riser and tensioner rows of the same public rig fleet catalog cite the same contractor specification sheets.
+    token_sha256: befb056d46346478e6bcd5d23039b6ca966b8fca708e8ff4cdf3155f6d907be5
+    line_sha256:
+      - 6173a3fbcf022a059597379ed4b60e4279c5be3e8a274c212674f37223f22bde
+      - afc58beedfcc9f46e2db44af447bca5001e7cd0d3a5e44185c8939dec11021e3

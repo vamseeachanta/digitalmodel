@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "891e094334b19b1b4af29a30deb4ee651da8125c4ff22a5306b50766959e630c",
+    "changes.json": "f5c5bf1814e18ac19b8650973fd3d1a183a406811067c77fd0ab7440235bd567",
+    "index.html": "12760da5b167aa2935d29557c2fca2e9659fd1b25eec8fc5026fdc5afb8ea9a5",
+    "results.json": "f6bb75f380de92982e3ddf661dc2949285123c1a262a4cbe7ef887de774effbf"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "data/riser_database/manifest.yaml": "4bb19e26f2928bf2f6c175f2f5b4791bbbb27a61ca963e5b79fa7d96b1b4d1ed",
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_riser_database_module_report.py": "20cc63acaa7a1d51e3ca918c0291619faaed4180eea620b695acc4c95ea2ec4d",
+    "src/digitalmodel/riser_database/__init__.py": "7c3119b2b3c38306e8087025d6f2e81b925dc9befe1b2277a0233e43e21dc508",
+    "src/digitalmodel/riser_database/code_check_getters.py": "065dc869b8c1a8a7f19cc25ade9ae2cfef6184b03e9302b23d3816d6da7df673",
+    "src/digitalmodel/riser_database/getters.py": "1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9",
+    "src/digitalmodel/riser_database/loader.py": "94a7e3483be981dfb38719a1c279911dc5abacbf0b12d0267edfffc5729d2849",
+    "tests/reporting/test_riser_database_module_report.py": "4fece926e428fd67798318ef603fcdf0f4c67ce5ddd38cbf47e37391caa60bb7"
+  }
+}
