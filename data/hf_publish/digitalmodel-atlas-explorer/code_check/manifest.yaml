@@ -1,4 +1,4 @@
-atlas_id: 0260ed6d68ca
+atlas_id: fbb25687b5c7
 basename: code_check
 physics: utilization_threshold
 response: utilisation
@@ -44,12 +44,12 @@ axes:
   - 552000000.0
 validation:
   metric: max_rel_error
-  max_rel_error: 0.06073249884098285
+  max_rel_error: 0.0302493257131887
   threshold: 0.1
   passes: true
 provenance:
   basename: code_check
-  code_version: 90eac4e4
+  code_version: c0ba15e06
   standards:
   - id: API-RP-2RD
     edition: '2013'
@@ -57,5 +57,6 @@ provenance:
     design_factor: 0.67
     smts_ratio: 1.185
   workflow_id: api-rp-2rd-riser
-  content_fingerprint: 0260ed6d68ca35ce448e25a16960337bcc99759aea45e180f0109db37cc04dc3
+  content_fingerprint: fbb25687b5c7fa8487f38eaca60408b396671e1db8e42aabaa437213d39d7790
   input_template_sha256: 8bcbf9e1f6a8bb06c79791b3184a19936c43bafd739397a262edff5469b8da38
+  content_fingerprint_scheme: ast-v2

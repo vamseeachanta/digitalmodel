@@ -62,10 +62,10 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 Rows: 2700; response: `utilisation`.
 Columns: outer_diameter, wall_thickness, effective_tension_kN, bending_moment_kNm, smys, utilisation.
 Standards declared by source: API-RP-2RD (2013).
-Interpolation validation: PASS; max_rel_error = 0.06073249884098285 (threshold 0.1) (a surrogate check, not independent physical validation).
+Interpolation validation: PASS; max_rel_error = 0.0302493257131887 (threshold 0.1) (a surrogate check, not independent physical validation).
 
-- Source SHA-256 `code_check/grid.parquet`: `0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5`
-- Source SHA-256 `code_check/manifest.yaml`: `7c415316f13c1e5147a2214f8e84ac57d1f6c0108b3972674a9978384a4934c9`
+- Source SHA-256 `code_check/grid.parquet`: `307e6e96f4a5dfe9b9e230a0be6fad62fce7a1bdd65a7872b4fcc9851d090731`
+- Source SHA-256 `code_check/manifest.yaml`: `8abd13fc1b78b1762ff90cec1daa0b331b5be0e73ec41cd083e43dd01ab3c7b2`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
