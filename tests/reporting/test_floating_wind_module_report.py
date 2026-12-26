@@ -824,3 +824,37 @@ def test_report_records_revision_t():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("[H27]", "<td>T</td>", "Revision T adds"):
         assert marker in text
+
+
+def assert_revision_u(data):
+    """H28: natural periods of the spread on the synthetic hull, from the closed forms."""
+    nat = data["natural"]["periods_s"]
+    assert nat["surge"] == pytest.approx(65.335495, rel=1e-6)
+    assert nat["heave"] == pytest.approx(49.811293, rel=1e-6)
+    assert nat["pitch"] == pytest.approx(24.052641, rel=1e-6)
+    assert nat["yaw"] == pytest.approx(125.128545, rel=1e-6)
+    # F40: heave and pitch are distinct modes on the stiff hull.
+    f40 = data["natural"]["f40_periods_s"]
+    assert f40["pitch"] < 10.0 < f40["heave"]
+    assert data["natural"]["f39_zero_iterations"].startswith("ValueError: iterations")
+
+
+def test_committed_revision_u_matches_hand_values():
+    assert_revision_u(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_u():
+    assert_revision_u(builder().calculate())
+
+
+def test_wrong_revision_u_value_fails_oracle():
+    data = builder().calculate()
+    data["natural"]["periods_s"]["pitch"] = data["natural"]["periods_s"]["heave"]  # F40 label
+    with pytest.raises(AssertionError):
+        assert_revision_u(data)
+
+
+def test_report_records_revision_u():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H28]", "<td>U</td>", "Revision U adds", "<b>F40, fixed (revision U).</b>"):
+        assert marker in text
