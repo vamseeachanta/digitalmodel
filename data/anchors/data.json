@@ -34,13 +34,13 @@
     {
       "id": "vertically_loaded_plate",
       "anchor_class": "vertically loaded plate anchor",
-      "quantity": "holding capacity and keying loss",
-      "status": "not established",
+      "quantity": "static resistance Rs = eta Nc sc su A in one clay layer with linear strength, or with su,mean of Eqs. (3.7)-(3.8) in two-layer clay (plate_anchor_static_resistance_layered); no cyclic factor and no partial factor",
+      "status": "implemented",
       "source_id": "dnv_rp_e302",
-      "locator": "not read",
-      "implementation": null,
+      "locator": "Sec. 3.2.1 Eq. (3.2), Sec. 3.2.2 Eq. (3.4), Sec. 3.2.3, Sec. 3.2.4 Eqs. (3.5)-(3.8)",
+      "implementation": "digitalmodel.geotechnical.plate_anchors.plate_anchor_static_resistance",
       "anchor_models": [],
-      "gap": "DNV-RP-E302 could not be opened from this run (network policy refuses dnv.com); no bearing factor is written"
+      "gap": "cyclic loading factor Ucy (Sec. 3.2.5) and design resistance (Sec. 3.3) not implemented; su,mean for a plate exactly on the layer boundary or with Zone I above the seabed is not established; keying distance not implemented (Appendix I2 Eq. (I-2) gives a tentative dz_k = (0.60 +/- 0.20) WF for push-in anchors with a keying flap); the April 2017 edition was not read"
     },
     {
       "id": "dynamically_installed",

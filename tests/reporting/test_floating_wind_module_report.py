@@ -900,7 +900,10 @@ def test_revision_letters_are_unique_and_f1_completion_is_revision_w():
     """Each revision letter is used once, in order; the F1 completion is W (#7765)."""
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     letters = [c["revision"] for c in changes]
-    assert letters == [chr(ord("A") + k) for k in range(len(letters))]
+    # After Z the letters run on as AA, AB, ... (revision AA, #7105).
+    expected = [chr(ord("A") + k) if k < 26 else "A" + chr(ord("A") + k - 26)
+                for k in range(len(letters))]
+    assert letters == expected
     by_letter = {c["revision"]: c["change"] for c in changes}
     assert by_letter["W"].startswith("Completes F1.")
     assert by_letter["U"].startswith("Adds the natural periods")
@@ -942,10 +945,73 @@ def test_report_records_revision_y_coupled_lateral_periods():
         assert nfq["coupled_periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
     assert nfq["coupled_periods_s"]["yaw"] == pytest.approx(nfq["yaw_coupled_s"], rel=1e-6)
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "Y"
-    assert changes[-1]["change"].startswith("Solves the coupled sway-roll-yaw")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["Y"].startswith("Solves the coupled sway-roll-yaw")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>Y</td>" in text
     assert "still not solved by the module" not in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision Y solves the coupled sway-roll-yaw modes" in readme
+
+
+def test_report_records_revision_z_six_dof_coupling():
+    """Revision Z: the full 6x6 coupling; the H29 hull has no cross-block term (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    assert nfq["coupled_6dof_basis"] == "blocks uncoupled"
+    assert nfq["coupled_6dof_cross_terms"] == []
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["Z"].startswith("Adds the full 6x6 coupling")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>Z</td>" in text
+    assert "full 6x6 coupling of surge-heave-pitch with sway-roll-yaw is not solved" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision Z adds the full 6x6 coupling" in readme
+
+
+def test_report_records_revision_aa_flexible_body():
+    """Revision AA: fowt_flexible_body against H30, and the F42 and F43 refusals (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    fb = data["flexible_body"]
+    assert fb["mass_kg"] == 8.0
+    assert fb["centre_m"] == pytest.approx([3.0, 3.0, 0.0], abs=1e-9)
+    assert fb["inertia_kg_m2"] == [[25.0, -24.0, 0.0], [-24.0, 25.0, 0.0], [0.0, 0.0, 49.0]]
+    tw = data["inputs"]["flexible_body"]["tower"]
+    s = math.sin(math.radians(tw["hull_angle_deg"]))
+    q, p = tw["mass_per_length_kg_per_m"] * 9.80665 * s, tw["rna_mass_kg"] * 9.80665 * s
+    length, ei = tw["length_m"], tw["ei_n_m2"]
+    delta = q * length ** 4 / (8 * ei) + p * length ** 3 / (3 * ei)
+    theta = q * length ** 3 / (6 * ei) + p * length ** 2 / (2 * ei)
+    assert fb["pitched"]["top_displacement_x"] == pytest.approx(delta, rel=1e-3)
+    assert fb["pitched"]["top_rotation_about_y"] == pytest.approx(theta, rel=1e-3)
+    assert fb["rolled"]["top_displacement_y"] == pytest.approx(-delta, rel=1e-3)
+    assert fb["rolled"]["top_rotation_about_x"] == pytest.approx(theta, rel=1e-3)
+    for key in ("f42_nan_mass", "f42_no_parts", "f43_negative_steps", "f43_boolean_rotation"):
+        assert fb[key].startswith("ValueError: "), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AA"].startswith("Adds fowt_flexible_body")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AA</td>" in text
+    assert "F43, fixed (revision AA)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AA adds `fowt_flexible_body`" in readme
+
+
+def test_report_records_revision_ab_platform_builder():
+    """Revision AB: the F44 refusal of an unknown builder in platform_cases (#7105, #8323)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    pb = data["platform_builder"]
+    assert pb["builders"] == ["iea15", "oc4"]
+    assert pb["known_builds"] == {"iea15": "built", "oc4": "built"}
+    for key in ("f44_orcaflex_on_oc4", "f44_upper_case_iea15"):
+        assert pb[key].startswith("ValueError: case builder must be one of"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AB"
+    assert changes[-1]["change"].startswith("Records F44")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AB</td>" in text
+    assert "F44, fixed (revision AB)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AB records F44" in readme
