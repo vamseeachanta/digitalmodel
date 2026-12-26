@@ -7,6 +7,8 @@
 | Step | Screen | Existing module | Gap |
 |---|---|---|---|
 | 1. Dock lift and submergence | Dock-plus-ship GM and freeboard at each ballast step | `naval_architecture/floating_dock_screen.py` (new, transverse, box geometry) | Trim and longitudinal lift, keel-block load distribution, hull form outside the parallel midbody |
+| 1. Dock lift and submergence | Critical instant: keel-block upthrust, virtual loss of GM, dock GM at the critical draught | `naval_architecture/docking_critical_instant.py` (new; see [docking-critical-instant.md](docking-critical-instant.md)) | Distribution of P along the keel, block crushing, KM from ship tables |
+| 2. Section float-out and float-in | Block reaction and GM of a section on the blocks, lift-off draught | `naval_architecture/docking_critical_instant.py` (`section_on_blocks`, box section) | Hull form of the section, trimmed landing of a non-box section |
 | 1. Dock lift and submergence | Dock longitudinal bending (hog and sag) | `naval_architecture/barge_longitudinal_strength.py` (ABS steel barge rules, 2024, 3-2-1) treats a barge, not a dock with a concentrated ship load | Load and buoyancy curves along the dock; no floating-dock rule is in the repository |
 | 2. Section float-out and float-in | Barge stability with the block on deck, ballast sequence | `naval_architecture/stability.py`, `trim_ballast.py`, `ballast_transfer_screen.py` | Load-out and float-off margins as a sequence |
 | 2. Section float-out and float-in | Towing and weather window | `tug/towline.py`, `tug/bollard_pull.py`, `tug/jackup_wet_tow.py` (`weather_window`) | none for a screening level |
