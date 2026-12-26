@@ -193,7 +193,9 @@ def interconnection_queue_screen(
     withdrawal shares and study durations. Headroom requires a nonempty
     sample and uses ``active_mw_any_type``, the reported active MW across
     all resource types in the same ISO and place. Any incomplete active
-    request there leaves headroom not established.
+    request there leaves headroom not established. For a county selection,
+    an active request without a county in the same ISO and state also
+    leaves headroom not established. Only confirmed matches enter the totals.
     """
     region = _text("iso", iso).lower()
     place = _text("state_or_county", state_or_county).lower()
@@ -224,6 +226,15 @@ def interconnection_queue_screen(
     active_mw_any_type = _v.finite("active_mw_any_type", sum(e["mw"] for e in nearby_active))
     incomplete = any(not e["mw_complete"] for e in nearby_active)
 
+    # A state match already includes every county. For county matches, use
+    # all represented states, even when the resource filter excludes a row.
+    county_states = {e["state"] for e in nearby if e["state"] != place}
+    missing_county = bool(county_states) and any(
+        e["iso"] == region and e["state"] in county_states
+        and e["status"] == "active" and e["county"] is None
+        for e in entries
+    )
+
     warnings: list[str] = []
     if not matched:
         warnings.append("no queue entry matches the ISO, place and resource type given")
@@ -234,9 +245,14 @@ def interconnection_queue_screen(
 
     if incomplete:
         warnings.append("active MW across all resource types is incomplete because a component capacity is unknown")
+    if missing_county:
+        warnings.append("an active request in the same ISO and state has no county and may affect headroom")
     if headroom is None:
         remaining = None
         flag = f"{NOT_ESTABLISHED}: no headroom_mw given"
+    elif missing_county and matched:
+        remaining = None
+        flag = f"{NOT_ESTABLISHED}: missing county for an active request"
     elif not matched or incomplete:
         remaining = None
         reason = "no matching entries" if not matched else "incomplete active MW"

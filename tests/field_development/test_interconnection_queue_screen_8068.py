@@ -88,6 +88,48 @@ def test_headroom_counts_other_active_types_in_the_same_county():
         assert out["active_mw_any_type"] == 400
 
 
+@pytest.mark.parametrize("same_type", [True, False])
+def test_missing_county_leaves_county_headroom_unknown(same_type):
+    # Synthetic PR #8641 review case. Kings has 500 - 100 = 400 MW left
+    # if storage is elsewhere, or 500 - 100 - 400 = 0 MW if it is in Kings.
+    solar = dict(ENTRIES[3], iso="NYISO", state="NY", county="Kings", mw=100)
+    storage = dict(solar, resource_type="storage", mw=400)
+    del storage["county"]
+
+    def screen(place, other):
+        return _screen(iso="NYISO", state_or_county=place, queue_entries=[solar, other],
+                       headroom_mw=500, mw_requested=50, same_resource_type_only=same_type)
+
+    unknown = screen("kings", storage)
+    assert unknown["matched_entries"] == unknown["nearby_entries_any_type"] == 1
+    assert unknown["active_mw"] == unknown["active_mw_any_type"] == 100
+    assert unknown["remaining_headroom_mw"] is None
+    assert unknown["headroom_flag"] == "not established: missing county for an active request"
+    assert any("county" in warning for warning in unknown["warnings"])
+
+    elsewhere = screen("Kings", dict(storage, county="Queens"))
+    assert elsewhere["remaining_headroom_mw"] == 400
+    assert elsewhere["headroom_flag"] == "within headroom"
+
+    statewide = screen("NY", storage)
+    local = screen("Kings", dict(storage, county="Kings"))
+    for out in (statewide, local):
+        assert out["active_mw_any_type"] == 500
+        assert out["remaining_headroom_mw"] == 0
+        assert out["headroom_flag"] == "exceeds headroom"
+
+
+@pytest.mark.parametrize("other", [
+    {"iso": "ISO-B"}, {"state": "OK"}, {"status": "withdrawn"}, {"status": "operational"},
+])
+def test_unrelated_missing_county_does_not_block_headroom(other):
+    entries = [ENTRIES[3], dict(ENTRIES[1], county=None, **other)]
+    out = _screen(state_or_county="Alpha", queue_entries=entries, headroom_mw=500)
+    assert out["remaining_headroom_mw"] == 350  # 500 - 150 MW in Alpha
+    assert out["headroom_flag"] == "within headroom"
+    assert not any("county" in warning for warning in out["warnings"])
+
+
 def test_other_types_alone_do_not_establish_a_matching_sample():
     out = _screen(resource_type="wind", headroom_mw=500)
     assert out["matched_entries"] == 0
