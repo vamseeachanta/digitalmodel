@@ -53,7 +53,7 @@ def test_source_puts_the_cap_at_the_top_of_the_stack(anchor):
     # The child buoys named for the top cap sit at local z = 29.975 m. Laying
     # the cylinders from the stack base (z = 0) in OrcaFlex order, last listed
     # first, that z falls in the 0.05 m cap (ID 0), the first cylinder listed.
-    source = next(b for b in yaml.safe_load(Path(F07_BUOYS).read_text())["6DBuoys"]
+    source = next(b for b in yaml.safe_load(Path(F07_BUOYS).read_text(encoding="utf-8"))["6DBuoys"]
                   if b["Name"] == "Suction anchor")
     assert [float(v) for v in source["StackBaseCentre"]] == [0.0, 0.0, 0.0]
     assert [float(v) for v in source["InitialAttitude"]] == [0.0, 0.0, 0.0]
