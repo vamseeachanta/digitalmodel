@@ -43,6 +43,7 @@ INPUTS = (
      "joint records"),
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
+    ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
