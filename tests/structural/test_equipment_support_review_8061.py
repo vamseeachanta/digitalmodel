@@ -3,12 +3,16 @@
 Hand checks by statics of a rigid pad and by ACI 318-19 7.3.1.1 scope.
 """
 
+import datetime
+
 import numpy as np
 import pytest
 
+from digitalmodel.structural import equipment_support as es
 from digitalmodel.structural.equipment_support import (
     PSF_TO_KPA,
     equipment_pad_bearing_check,
+    presumptive_soil_values,
     rack_floor_load_screen,
 )
 
@@ -30,7 +34,7 @@ def test_bearing_envelope_includes_reduced_dead_load_combination():
     b = r["bearing"]
     e = 60.0 / 46.0
     assert b["q_max_kpa"] == pytest.approx(2 * 46.0 / (3 * 2.0 * (1.5 - e)), rel=1e-9)
-    assert b["combination"].startswith("ASCE 7-16 12.4.2.3 (8)")
+    assert b["combination"].startswith("ASCE 7-16 2.4.5, reduced D")
     assert b["vertical_kn"] == pytest.approx(46.0)
     assert b["utilisation"] == pytest.approx(b["q_max_kpa"] / (1500.0 * PSF_TO_KPA))
     assert "bearing" in r["failed_checks"]
@@ -108,3 +112,62 @@ def test_values_on_limits_count_as_on_them():
                                     force_height_m=0.1 * 3)
     assert r["overturning"]["ratio"] == pytest.approx(1.0)
     assert "overturning" not in r["failed_checks"]
+
+
+# Round 2 of the second reader.
+
+
+def test_seismic_combinations_cite_asce_7_16_2_4_5():
+    r = _class5_pad()
+    names = {r["bearing"]["combination"], r["overturning"]["combination"]}
+    assert "ASCE 7-16 2.4.5, reduced D: (0.6 - 0.14 SDS) D + 0.7 Eh" in names
+    assert all("12.4.2.3" not in n for n in names)
+    assert "2.4.5" in es.EDITION_BASIS["load_combinations"]
+    assert "12.4.2.3" not in es.EDITION_BASIS["load_combinations"]
+
+
+def test_wind_partial_contact_can_be_governed_by_d_plus_0p6w():
+    # L = 3, B = 2, D = 100 kN, M = 0.6 x (55 / 1.2) x 2 = 55 kN m.
+    # D + 0.6 W: e = 0.55 m > L / 6 = 0.5, q = 200 / (6 x 0.95) = 35.088 kPa.
+    # 0.6 D + 0.6 W: e = 0.9167 m, q = 120 / (6 x 0.5833) = 34.286 kPa.
+    r = equipment_pad_bearing_check(100.0, (3.0, 2.0), soil_allowable_bearing_kpa=35.0,
+                                    lateral_force_kn=55.0 / 1.2, lateral_load="wind",
+                                    force_height_m=2.0)
+    b = r["bearing"]
+    assert b["combination"] == "ASCE 7-16 2.4.1 (5): D + 0.6 W"
+    assert b["full_contact"] is False
+    assert b["q_max_kpa"] == pytest.approx(200.0 / 5.7, rel=1e-9)
+    assert "can give the higher peak" in es.__doc__
+    assert "gives the higher peak" not in es.__doc__.replace("can give the higher peak", "")
+
+
+def test_partition_scope_marked_assumed():
+    assert "assumed" in rack_floor_load_screen.__doc__
+
+
+def test_numpy_integer_inputs_accepted():
+    a = _class5_pad(equipment_weight_kn=np.int32(100), pad_dims_m=(np.int32(3), np.int64(2)),
+                    soil_class=np.int32(5), sds=np.int16(1), force_height_m=np.int32(6))
+    b = _class5_pad()
+    assert a["bearing"]["q_max_kpa"] == pytest.approx(b["bearing"]["q_max_kpa"], rel=1e-12)
+    assert presumptive_soil_values(np.int32(5))["soil_class"] == 5
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(5), np.bool_(True), True, 5.5, 0, 6,
+                                 float("nan"), None, "5", 5 + 0j, np.ma.masked])
+def test_soil_class_refused(bad):
+    with pytest.raises(ValueError):
+        presumptive_soil_values(bad)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(100), np.bool_(True), np.ma.masked,
+                                 np.ma.array(100.0, mask=True), datetime.timedelta(1),
+                                 100 + 0j, "100", None, float("nan")])
+def test_pad_numeric_inputs_refused(bad):
+    with pytest.raises((TypeError, ValueError)):
+        _class5_pad(equipment_weight_kn=bad)
+    with pytest.raises((TypeError, ValueError)):
+        _class5_pad(pad_dims_m=(3.0, bad))
+    with pytest.raises((TypeError, ValueError)):
+        _class5_pad(sds=bad)
+

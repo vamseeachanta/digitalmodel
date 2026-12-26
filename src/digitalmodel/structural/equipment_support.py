@@ -13,11 +13,15 @@ Method and locators (values and clause numbers only)
   ``Rp`` are user inputs from Table 13.5-1 or 13.6-1 (not held here); ``Ip`` is
   1.0 or 1.5 (13.1.3). Cross-check of the bounds: STRUCTURE Magazine, June
   2017, "Seismic Design of Nonbuilding Structures and Nonstructural Components".
-- Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2), carried in
-  the ASD combinations of 12.4.2.3: combination 5 ``(1.0 + 0.14 SDS) D + 0.7 Eh``
-  and combination 8 ``(0.6 - 0.14 SDS) D + 0.7 Eh``. Bearing takes the worst of
-  D, 5 and 8 (at partial contact the reduced dead load gives the higher peak);
-  overturning, sliding and anchor uplift use 8. Redundancy factor 1.0 (13.3.1).
+- Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2) and
+  ``Eh`` (12.4.2.1), carried in the ASD combinations with seismic load effects
+  of ASCE 7-16 2.4.5 (7-16 moved them out of 12.4.2.3, where ASCE 7-10 held
+  them): ``1.0 D + 0.7 Ev + 0.7 Eh = (1.0 + 0.14 SDS) D + 0.7 Eh`` (increased
+  dead load) and ``0.6 D - 0.7 Ev + 0.7 Eh = (0.6 - 0.14 SDS) D + 0.7 Eh``
+  (reduced dead load). Item numbers within 2.4.5 are not cited (not read).
+  Bearing takes the worst of D and both combinations (at partial contact the
+  reduced dead load can give the higher peak); overturning, sliding and anchor
+  uplift use the reduced dead load one. Redundancy factor 1.0 (13.3.1).
 - Wind: ASD combinations 5 ``D + 0.6 W`` and 7 ``0.6 D + 0.6 W`` of ASCE 7-16
   2.4.1, used the same way. The nominal wind force ``W`` on the
   equipment is a user input: wind pressure from a wind speed (ASCE 7-16
@@ -82,6 +86,8 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 __all__ = [
     "PSF_TO_KPA",
     "IBC_TABLE_1806_2",
@@ -115,7 +121,7 @@ IBC_TABLE_1806_2 = {
 
 EDITION_BASIS = {
     "seismic_force": "ASCE 7-16 Eq. 13.3-1 to 13.3-3, 13.3.1",
-    "load_combinations": "ASCE 7-16 2.4.1 (ASD) and 12.4.2.3",
+    "load_combinations": "ASCE 7-16 2.4.1 and 2.4.5 (ASD), Ev and Eh per 12.4.2",
     "soil": "IBC 2021 Table 1806.2 and 1806.3.2",
 }
 
@@ -127,16 +133,16 @@ SCREENING_NOTICE = (
 
 
 def _num(name: str, value: Any, *, positive: bool = False, nonneg: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError(f"{name} must be a number")
-    v = float(value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite")
-    if positive and v <= 0:
-        raise ValueError(f"{name} must be > 0")
-    if nonneg and v < 0:
-        raise ValueError(f"{name} must be >= 0")
-    return v
+    """Real finite scalar (Python or NumPy int or float) by digitalmodel.common.validate.
+
+    Refused: bool and NumPy bool, None, text, complex, masked values,
+    datetime, timedelta and np.timedelta64 (TypeError); NaN and inf (ValueError).
+    """
+    if positive:
+        return validate.positive(name, value)
+    if nonneg:
+        return validate.non_negative(name, value)
+    return validate.finite(name, value)
 
 
 def _over(value: float, limit: float) -> bool:
@@ -146,8 +152,14 @@ def _over(value: float, limit: float) -> bool:
 
 def presumptive_soil_values(soil_class: int) -> dict:
     """IBC 2021 Table 1806.2 row for ``soil_class`` (1 to 5), with kPa values."""
-    if isinstance(soil_class, bool) or soil_class not in IBC_TABLE_1806_2:
-        raise ValueError("soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)")
+    message = "soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)"
+    try:
+        number = validate.in_range("soil_class", soil_class, 1, 5)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if number != int(number):
+        raise ValueError(message)
+    soil_class = int(number)
     row = dict(IBC_TABLE_1806_2[soil_class])
     row["soil_class"] = soil_class
     row["vertical_kpa"] = row["vertical_psf"] * PSF_TO_KPA
@@ -260,8 +272,8 @@ def equipment_pad_bearing_check(
             raise ValueError("sds is needed for lateral_load='seismic'")
         s = _num("sds", sds, nonneg=True)
         k_bear, k_stab, k_h = 1.0 + 0.14 * s, 0.6 - 0.14 * s, 0.7
-        combos = {"bearing": "ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
-                  "stability": "ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh"}
+        combos = {"bearing": "ASCE 7-16 2.4.5, increased D: (1.0 + 0.14 SDS) D + 0.7 Eh",
+                  "stability": "ASCE 7-16 2.4.5, reduced D: (0.6 - 0.14 SDS) D + 0.7 Eh"}
     else:
         k_bear, k_stab, k_h = 1.0, 0.6, 0.6
         combos = {"bearing": "ASCE 7-16 2.4.1 (5): D + 0.6 W",
@@ -272,7 +284,8 @@ def equipment_pad_bearing_check(
     m_lat = h_f * lever
 
     # Bearing: worst of gravity alone (D), the lateral combination and the
-    # stability combination (reduced dead load gives the higher peak at partial contact).
+    # stability combination (at partial contact the reduced dead load can give
+    # the higher peak, so the maximum of the three is taken).
     gravity = _pressure(dead, we * ecc if ecc >= 0 else -we * ecc, length, width)
     p_b = k_bear * dead
     m_b = m_lat + k_bear * we * ecc
@@ -393,8 +406,9 @@ def rack_floor_load_screen(
     load of the floor and its concentrated load); none are held here.
     ``supports_partitions`` (bool or NumPy bool) is True when the slab supports
     or is attached to partitions or other construction likely to be damaged by
-    large deflections: Table 7.3.1.1 does not cover it (7.3.1.1), so the
-    computed deflection of 7.3.2 is flagged as needed. ``detailed_analysis_needed``
+    large deflections: Table 7.3.1.1 is taken not to cover it (7.3.1.1 scope,
+    assumed: the clause text was not read), so the computed deflection of 7.3.2
+    is flagged as needed. ``detailed_analysis_needed``
     is True when a check fails, None when none fails but one is not established,
     and False otherwise.
     """
@@ -436,7 +450,7 @@ def rack_floor_load_screen(
         thick = _num("slab_thickness_m", slab_thickness_m, positive=True)
         deflection_needed = _over(h_min, thick)
     if partitions:
-        deflection_needed = True  # outside the scope of Table 7.3.1.1
+        deflection_needed = True  # outside the scope of Table 7.3.1.1 (assumed)
 
     u_util = uniform / allow
     detailed = (
@@ -586,9 +600,9 @@ def equipment_support_load_screen(
         combos += [("ASCE 7-16 2.4.1 (5): D + 0.6 W", 1.0, 0.6 * wind["force_kn"]),
                    ("ASCE 7-16 2.4.1 (7): 0.6 D + 0.6 W", 0.6, 0.6 * wind["force_kn"])]
     if seismic is not None:
-        combos += [("ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
+        combos += [("ASCE 7-16 2.4.5, increased D: (1.0 + 0.14 SDS) D + 0.7 Eh",
                     1.0 + 0.14 * s, 0.7 * seismic["fp_kn"]),
-                   ("ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh",
+                   ("ASCE 7-16 2.4.5, reduced D: (0.6 - 0.14 SDS) D + 0.7 Eh",
                     0.6 - 0.14 * s, 0.7 * seismic["fp_kn"])]
 
     rows = []
