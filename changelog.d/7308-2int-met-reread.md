@@ -1,0 +1,1 @@
+- `data/regional_metocean`: API Bulletin 2INT-MET (May 2007) Tables 4.5.1-1A and 4.5.2-1A were re-read from the scanned bulletin on 2026-12-26, and all 56 held Gulf of Mexico values match. The water-depth limits (waves 1000 m, currents 150 m) and the 26N bound are now re-read, not assumed. The API RP 2SK longitude cross-check stays assumed (#7308).
