@@ -835,11 +835,10 @@ class TestCriticalPlaneAnalysis:
         k = 0.5
         eq_stress = cpa.calculate_equivalent_stress(history, {"k": k})
 
-        # sigma_max = 50, sigma_min = 50 => sigma_n_max = 50
-        # tau_max = 20
-        # findley_param = 20 + 0.5*50 = 45
-        # eq_stress = 2 * 45 = 90
-        assert pytest.approx(eq_stress, rel=1e-6) == 90.0
+        # Constant stress: tau_a = 0 on every plane (#5433 D7).
+        # sigma_n,max = 25 + sqrt(25^2 + 20^2) = 57.016 (largest principal)
+        # eq_stress = 2 * 0.5 * 57.016 = 57.016 (1 degree plane grid: 57.013)
+        assert pytest.approx(eq_stress, rel=1e-4) == 25.0 + np.sqrt(25.0**2 + 20.0**2)
 
 
 # ===========================================================================

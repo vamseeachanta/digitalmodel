@@ -28,8 +28,9 @@ import math
 from typing import List, Optional, Tuple, Union
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import finite, non_negative, positive
 
 
 # ---------------------------------------------------------------------------
@@ -39,7 +40,8 @@ from digitalmodel.common.inputs import require_inputs
 class StressState(BaseModel):
     """Cyclic stress state at a point.
 
-    All values are stress **ranges** (peak-to-peak) in MPa.
+    All values are stress **ranges** (peak-to-peak) in MPa, each a finite
+    real number; NaN, infinity, booleans, text and None are refused.
 
     Attributes
     ----------
@@ -56,6 +58,12 @@ class StressState(BaseModel):
     tau_xy: float = 0.0
     tau_xz: float = 0.0
     tau_yz: float = 0.0
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _finite_real(cls, value, info):
+        """Refuse NaN, infinity, booleans, text, None, complex and time values."""
+        return finite(info.field_name, value)
 
 
 class MultiaxialResult(BaseModel):
@@ -210,6 +218,28 @@ def principal_stress_range(state: StressState) -> MultiaxialResult:
 # Critical plane approach — Findley criterion
 # ---------------------------------------------------------------------------
 
+def findley_history_range(
+    history: np.ndarray, k_findley: float, n_angles: int = 180
+) -> Tuple[float, float]:
+    """Findley parameter of an in-plane stress history, as a range.
+
+    ``history`` has rows (sigma_x, sigma_y, tau_xy) in MPa, one per time step,
+    already checked as finite. Planes normal to the xy-plane at
+    ``180 i / n_angles`` degrees are searched for the largest
+    ``tau_a + k sigma_n,max``, with tau_a half the shear range on the plane and
+    sigma_n,max the largest normal stress on it (Findley 1959). Returns
+    (2 x that maximum, plane angle in degrees); the first angle wins a tie.
+    """
+    theta = np.pi * np.arange(n_angles) / n_angles
+    cos2, sin2 = np.cos(2.0 * theta), np.sin(2.0 * theta)
+    sx, sy, txy = (history[:, [j]] for j in range(3))
+    sigma_n = (sx + sy) / 2.0 + (sx - sy) / 2.0 * cos2 + txy * sin2
+    tau = -(sx - sy) / 2.0 * sin2 + txy * cos2
+    param = (tau.max(axis=0) - tau.min(axis=0)) / 2.0 + k_findley * sigma_n.max(axis=0)
+    best = int(np.argmax(param))
+    return 2.0 * float(param[best]), math.degrees(theta[best])
+
+
 def findley_critical_plane(
     state: StressState,
     k_findley: float = 0.3,
@@ -243,7 +273,12 @@ def findley_critical_plane(
 
     Notes
     -----
-    The maximum normal stress is taken as the amplitude (R = -1).
+    The maximum normal stress on a plane is the absolute value of its
+    amplitude (R = -1), so reversing every component changes nothing.
+    ``k_findley`` must be finite and non-negative, ``n_angles`` a positive
+    integer and ``normalise_uniaxial`` a boolean. The plane search is
+    ``findley_history_range``, shared with
+    ``structural.fatigue.damage_accumulation.CriticalPlaneAnalysis``.
     Only planes normal to the xy-plane are searched, so an out-of-plane stress
     component is refused.
 
@@ -251,37 +286,20 @@ def findley_critical_plane(
     -------
     MultiaxialResult
     """
+    k_findley = non_negative("k_findley", k_findley)
+    if isinstance(n_angles, (bool, np.bool_)) or not isinstance(n_angles, (int, np.integer)):
+        raise TypeError(f"n_angles must be an integer, got {n_angles!r}")
+    positive("n_angles", n_angles)
+    if not isinstance(normalise_uniaxial, (bool, np.bool_)):
+        raise TypeError(f"normalise_uniaxial must be a boolean, got {normalise_uniaxial!r}")
     if not _is_plane_stress(state):
         raise ValueError(
             "findley_critical_plane searches in-plane angles only; sigma_z, "
             "tau_xz and tau_yz must be zero"
         )
-    sx = state.sigma_x / 2.0  # amplitude = range/2
-    sy = state.sigma_y / 2.0
-    txy = state.tau_xy / 2.0
-
-    best_damage = -1.0
-    best_angle = 0.0
-
-    for i in range(n_angles):
-        theta = math.pi * i / n_angles
-        cos2 = math.cos(2.0 * theta)
-        sin2 = math.sin(2.0 * theta)
-
-        # Normal stress on plane at angle θ
-        sigma_n = (sx + sy) / 2.0 + (sx - sy) / 2.0 * cos2 + txy * sin2
-        # Shear stress on plane
-        tau_plane = -(sx - sy) / 2.0 * sin2 + txy * cos2
-
-        damage_param = abs(tau_plane) + k_findley * sigma_n
-
-        if damage_param > best_damage:
-            best_damage = damage_param
-            best_angle = math.degrees(theta)
-
-    # The equivalent stress range is 2× the critical damage parameter
-    # (converting amplitude back to range)
-    eq = 2.0 * best_damage
+    # R = -1: the history runs between +range/2 and -range/2.
+    peak = np.array([[state.sigma_x, state.sigma_y, state.tau_xy]]) / 2.0
+    eq, best_angle = findley_history_range(np.vstack([peak, -peak]), k_findley, int(n_angles))
     if normalise_uniaxial:
         eq /= 0.5 * (k_findley + math.sqrt(1.0 + k_findley**2))
 
