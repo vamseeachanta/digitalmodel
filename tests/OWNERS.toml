@@ -1597,6 +1597,7 @@ tests = [
   "tests/geotechnical/test_soft_clay_example.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/gis/test_blender_export.py",
   "tests/gis/test_blender_point_script_contract.py",
@@ -4062,6 +4063,7 @@ tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/bemrosetta/test_cli.py",
   "tests/hydrodynamics/bemrosetta/test_converters.py",
@@ -4267,6 +4269,7 @@ tests = [
   "tests/data_systems/test_solver_reference_export.py",
   "tests/data_systems/test_vessel_specs.py",
   "tests/data_systems/test_vessel_specs_review.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
 ]
 
 [sources."src/digitalmodel/data_systems/data_procurement/"]
@@ -4657,6 +4660,7 @@ tests = [
   "tests/geotechnical/test_slope_workflow.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/test_geotechnical_anchors.py",
   "tests/test_geotechnical_piles.py",
@@ -9184,6 +9188,7 @@ tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
@@ -9535,6 +9540,7 @@ tests = [
 [sources."src/digitalmodel/structural/stress/"]
 tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
 ]
 
 [sources."src/digitalmodel/structural/structural_analysis/"]

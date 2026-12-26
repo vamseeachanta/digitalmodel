@@ -1,0 +1,1 @@
+- Screen successive sand and clay pairs for capacity loss (#7321). The assumed Hu extension flags two losses at Site 1 and gives a static depth 0.254 m short of the published range.
