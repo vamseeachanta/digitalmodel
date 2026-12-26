@@ -53,6 +53,11 @@ def test_unconverged_and_oscillating_ladders():
     assert study.observed_order is None
     assert study.extrapolated_kt is None
     assert study.status == "NUMERICALLY_CONVERGED"  # by the change limit only
+    # Differences that grow under refinement (3 + 0.025 / h) have no
+    # positive order: no order and no extrapolation (Codex review, #8432).
+    study = MeshStudy((2.5, 1.25, 0.625), (3.01, 3.02, 3.04))
+    assert study.observed_order is None
+    assert study.extrapolated_kt is None
     # Two meshes give a change but no order.
     study = MeshStudy((2.5, 1.25), (2.90, 2.95))
     assert study.observed_order is None

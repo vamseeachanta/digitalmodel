@@ -1,10 +1,11 @@
 """Gross-section tension benchmark for the FEMChain quarter plate."""
 
 from dataclasses import dataclass
-from math import isclose, isfinite, log
+from math import isclose, isfinite
 from pathlib import Path
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.verification import GridConvergenceError, observed_order
 from digitalmodel.solvers.calculix import FEMChain
 
 from ..schema import EvidenceStatus
@@ -73,9 +74,11 @@ class MeshStudy:
 
     ``observed_order`` and ``extrapolated_kt`` follow the constant-ratio
     Richardson form of Celik et al. (2008), J. Fluids Eng. 130(7) 078001,
-    Eqs. 3 and 4 with r21 = r32: p = ln|e32 / e21| / ln r and
+    Eqs. 3 and 4 with r21 = r32: p = ln(e32 / e21) / ln r (via
+    ``digitalmodel.verification.observed_order``) and
     Kt_ext = (r^p Kt1 - Kt2) / (r^p - 1), with mesh 1 the finest. They are
-    None for fewer than three meshes or for differences that change sign.
+    None for fewer than three meshes, for differences that change sign, and
+    for differences that grow under refinement (p <= 0).
     """
 
     rim_sizes_mm: tuple[float, ...]
@@ -109,9 +112,13 @@ class MeshStudy:
             return None
         kt3, kt2, kt1 = self.kt[-3:]
         e21, e32 = kt2 - kt1, kt3 - kt2
-        if e21 == 0 or e32 / e21 <= 0:
+        if e21 == 0:
             return None
-        return abs(log(abs(e32 / e21))) / log(self.refinement_ratio)
+        r = self.refinement_ratio
+        try:
+            return observed_order(e32 / e21, r, r)
+        except GridConvergenceError:
+            return None  # oscillating, divergent or zero-order triplet
 
     @property
     def extrapolated_kt(self) -> float | None:
