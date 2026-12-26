@@ -13876,12 +13876,12 @@
       }
     },
     {
-      "manifest": "atlases/fpso_mooring_full/b9c9a279574b/manifest.yaml",
+      "manifest": "atlases/fpso_mooring_full/939433b6bf45/manifest.yaml",
       "workflow_id": "fpso-mooring-full",
-      "recorded_code_version": "6734c9d310",
+      "recorded_code_version": "f1c19ff69",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "b9c9a279574ba7af40e78876c7de70570b58bd0e0ac2014013b04ad1157ddcf2",
+      "content_fingerprint": "939433b6bf4550cfd392d2a20dbf07cc74b8462d2d7bfde4f7dca7296a56d40b",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -13943,13 +13943,156 @@
         "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
         "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "3036eb840e1b59ef6d867d0cce77445d6542fb812ae0d1b8107acd2721674f37",
         "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
-        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "e8b24dc30577818952e8e3b7370e42f09f405f96d51fdfe8efabe8b7fe531ae4"
+        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "217db40d790c29373531b146ca603e934ea434c0ca75b94dc1e45d08e6c136eb"
       },
       "artifacts": {
-        "atlases/fpso_mooring_full/b9c9a279574b/manifest.yaml": "3220080c4ddb9d20c357a6050b0c233cb85a01571fd49d5b33321e5b7fa93ae9",
-        "atlases/fpso_mooring_full/b9c9a279574b/grid.parquet": "ee7a068e4baf7f12a858cce48a6d48d1131e121eb601300362787e4982993537",
-        "atlases/fpso_mooring_full/b9c9a279574b/surrogate.json": "4ead706dd75ea8d7d5d80d4cdfdb20080b2236443d0806939469b519375fb465",
-        "atlases/fpso_mooring_full/b9c9a279574b/validation.json": "07499c2407ed5c61fd811ff72f105f0db3b3b0bd2674ed89d61c97c86340d526"
+        "atlases/fpso_mooring_full/939433b6bf45/manifest.yaml": "6274925d1c153de343186f8f3ceda5bb1fffb9839d045c521591a18be4d51b5c",
+        "atlases/fpso_mooring_full/939433b6bf45/grid.parquet": "259e14126b898657b505538b16d5828e34f1769616d85d8bc34612b7869370ec",
+        "atlases/fpso_mooring_full/939433b6bf45/surrogate.json": "9e01332d78706cb129a95b77224451e7cf7ba6295c75f31819692fe3b3a8ede6",
+        "atlases/fpso_mooring_full/939433b6bf45/validation.json": "cf79855c8153b264d5ecb284bd1547ef115efd0dc69037102b1c07919fc26e6a"
+      }
+    },
+    {
+      "manifest": "atlases/mudmat_bearing_capacity/78cf1ac5d0b9/manifest.yaml",
+      "workflow_id": "mudmat-bearing-capacity",
+      "recorded_code_version": "baa617ad8",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "78cf1ac5d0b95bc9adeb8bd632945e523504fd61331bcae5795306c9cc9ea018",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "vertical_load_kN",
+              "scale": "linear",
+              "grid": [
+                1500,
+                2000,
+                2500,
+                3000,
+                3500
+              ]
+            },
+            {
+              "name": "undrained_shear_strength_kpa",
+              "scale": "linear",
+              "grid": [
+                12,
+                16,
+                20,
+                24,
+                28
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-C212",
+            "edition": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/mudmat-bearing-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/mudmat.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/mudmat-bearing-capacity.yaml": "45209609655c9ee3b60f26c4530c869a0544db87ae26a14ee3e3b2d1dfaeea7f",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
+        "src/digitalmodel/geotechnical/mudmat.py": "fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/mudmat_bearing_capacity/78cf1ac5d0b9/manifest.yaml": "d8bdd59dc5fcdbcff276de26000afe14c2077b3e8fd26fcaaa0cb296719502e3",
+        "atlases/mudmat_bearing_capacity/78cf1ac5d0b9/grid.parquet": "017dc2fef297f01d11f8dfe192a479fdc05894796a139542ed1a51890943e54a",
+        "atlases/mudmat_bearing_capacity/78cf1ac5d0b9/surrogate.json": "f02ca6c5a130a81035a8206a0bb412831506bb45e176fb6c7f116a445dbbfc03",
+        "atlases/mudmat_bearing_capacity/78cf1ac5d0b9/validation.json": "d0bedceb2f34b6d25222c6743e192dc44ab6d56869a445e571c2b69ac70b1c9f"
+      }
+    },
+    {
+      "manifest": "atlases/fpso_mooring_full/70b01d6fe57c/manifest.yaml",
+      "workflow_id": "fpso-mooring-full",
+      "recorded_code_version": "62b85bbfba",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "70b01d6fe57cc0d39300ebaecd93f7efafcca55d7e12e8abcf6905fe48d8af05",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "max_line_tension_N",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                3.0,
+                4.0,
+                5.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                9.0,
+                11.0,
+                13.0
+              ]
+            },
+            {
+              "name": "water_depth_m",
+              "scale": "linear",
+              "grid": [
+                500.0,
+                1000.0,
+                1500.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/fpso-mooring-full/input.yml",
+        "response_sources": [
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
+          "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
+          "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py",
+          "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/fpso-mooring-full.yaml": "81c3eda7239d0565b6cbf00a9c0b2d5585a3a7ae220be35cc79dfd6913b42b1b",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/fpso-mooring-full/input.yml": "ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py": "cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py": "e2158006c1b0f9d6617b411ec42f5d8b0bc6fb19900c08e728668fc5c8fb2bdd",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py": "4d604c2181ebfe0434f756651fd31ba4271340061c69dbc0a67652ddcdbc03b1",
+        "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
+        "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "3036eb840e1b59ef6d867d0cce77445d6542fb812ae0d1b8107acd2721674f37",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
+        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "c6d0c0b0127f416ebb4d614b0ede1669f15f6381d7aced4b0c626291823e690a"
+      },
+      "artifacts": {
+        "atlases/fpso_mooring_full/70b01d6fe57c/manifest.yaml": "3e6b9f1284d6d185dc27a89c6e4847cb449ee0b1dade5379c9f3a9883be7d206",
+        "atlases/fpso_mooring_full/70b01d6fe57c/grid.parquet": "cf5bf4618de76b1ae27205ab43ced46305500db8d5eb5517c97098b297a515ee",
+        "atlases/fpso_mooring_full/70b01d6fe57c/surrogate.json": "4e9d0a368c97554b8997405281a7348a5fb2478b4b237a5bd9a49b2f78d7df18",
+        "atlases/fpso_mooring_full/70b01d6fe57c/validation.json": "807f0b4cea7b14c6466a0e4a83c82b71cac1a795cdc1254308561fa212f85d09"
       }
     }
   ]

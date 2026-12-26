@@ -1,4 +1,4 @@
-# Offshore Pipeline Installation Design Code
+# Offshore Pipeline Installation Analysis: Feasibility Scope
 
 ## Introduction
 
@@ -14,11 +14,11 @@ Scope:
 a/ Basecase method:
 
 - The idea is to perform hand calculations for rigid pipeline for varying DAFs (~1.1 to 1.5 factors)
-- We can also add typical vessels, installation capabilities (and historical installations) from installation contractors (going through brochures).
-- Ideally historical installations in offshore Mexico (similar Gulf of Mexico weather) if we can get our hands on it.
-b/ Alternatively, I have OrcaFlex license and can perform  installation analysis with 3-4 weeks of budget (if required).
+- Typical vessels, installation capabilities (and historical installations) from installation contractor brochures can be added.
+- Historical installations in offshore Mexico (weather similar to the Gulf of Mexico) are preferred, where records are available.
+b/ Alternatively, an OrcaFlex installation analysis with 3-4 weeks of budget (if required; needs an OrcaFlex licence).
 
-I prefer the basecase method above as it will give us a more generic method to address for all jobs. Anyways, we can use combination of literature survey and analysis software and beef up our outcomes into a document for future projects.
+The basecase method above is preferred: it gives a generic method for all jobs. A combination of literature survey and analysis software can build the outcomes into a document for future projects.
 
 Outlined the typical installation behavior for both Rigid and power cables. For the feasibility study, the following aspects may be considered:
 

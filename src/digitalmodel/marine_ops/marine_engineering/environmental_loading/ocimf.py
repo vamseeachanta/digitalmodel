@@ -54,6 +54,7 @@ import seaborn as sns
 import warnings
 from digitalmodel.common import validate
 
+
 # Optional plotly for interactive 3D charts
 try:
     import plotly.graph_objects as go
@@ -106,6 +107,14 @@ class OCIMFCoefficients:
         }
 
 
+def _checked(check, name, value):
+    """Apply a ``common.validate`` check; a boolean or text value raises ValueError."""
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
 @dataclass
 class EnvironmentalConditions:
     """Environmental conditions for force calculation."""
@@ -115,6 +124,13 @@ class EnvironmentalConditions:
     current_direction: float  # Current direction in degrees (relative to vessel)
     air_density: float = 1.225  # kg/m³ (standard at sea level)
     water_density: float = 1025.0  # kg/m³ (seawater)
+
+    def __post_init__(self):
+        """Refuse booleans, text, non-finite values, negative speeds and densities <= 0."""
+        for name, check in (("wind_speed", validate.non_negative), ("current_speed", validate.non_negative),
+                            ("wind_direction", validate.finite), ("current_direction", validate.finite),
+                            ("air_density", validate.positive), ("water_density", validate.positive)):
+            setattr(self, name, _checked(check, name, getattr(self, name)))
 
 
 @dataclass
@@ -129,7 +145,18 @@ class VesselGeometry:
     lateral_area_current: Optional[float] = None  # Projected lateral area for current (m²)
 
     def __post_init__(self):
-        """Calculate projected areas if not provided."""
+        """Check the dimensions and supplied areas; estimate the missing areas.
+
+        Each dimension and supplied area must be a positive finite number.
+        The wind-area estimates assume a 10 m freeboard; that value has no
+        stated source, so supply the wind areas for a real vessel.
+        """
+        for name in ("loa", "beam", "draft"):
+            setattr(self, name, _checked(validate.positive, name, getattr(self, name)))
+        for name in ("frontal_area_wind", "lateral_area_wind",
+                     "frontal_area_current", "lateral_area_current"):
+            if getattr(self, name) is not None:
+                setattr(self, name, _checked(validate.positive, name, getattr(self, name)))
         if self.frontal_area_wind is None:
             # Simplified estimate: beam × (0.8 × freeboard + above water structures)
             freeboard = 10.0  # Assumed average freeboard
