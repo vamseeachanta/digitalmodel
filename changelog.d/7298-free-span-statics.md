@@ -1,0 +1,1 @@
+- Free-span writer: `span_cases.predicted_statics` gives the closed-form sag, axial force and midspan moment of a written pinned-pinned span spec, with seabed contact flagged (#7298).

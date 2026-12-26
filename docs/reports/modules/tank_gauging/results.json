@@ -1,0 +1,114 @@
+{
+  "breadth_sweep": [
+    {
+      "breadth_m": 2.0,
+      "free_surface_moment_kg_m": 5566.470203012443,
+      "gm_loss_m": 0.00027832351015062213
+    },
+    {
+      "breadth_m": 4.0,
+      "free_surface_moment_kg_m": 44531.76162409954,
+      "gm_loss_m": 0.002226588081204977
+    },
+    {
+      "breadth_m": 6.0,
+      "free_surface_moment_kg_m": 150294.69548133595,
+      "gm_loss_m": 0.007514734774066797
+    },
+    {
+      "breadth_m": 8.0,
+      "free_surface_moment_kg_m": 356254.09299279633,
+      "gm_loss_m": 0.017812704649639816
+    },
+    {
+      "breadth_m": 10.0,
+      "free_surface_moment_kg_m": 695808.7753765554,
+      "gm_loss_m": 0.03479043876882777
+    }
+  ],
+  "finding_f1_string_volume_mass_kg": 2000.0,
+  "inputs": {
+    "breadth_m": 8.0,
+    "displacement_kg": 20000000.0,
+    "expansion_coefficient_per_c": 0.0009,
+    "gauge_x_m": 4.0,
+    "gauge_y_m": 3.0,
+    "height_m": 5.0,
+    "length_m": 10.0,
+    "list_correction_m": -0.0375,
+    "list_deg": 1.0,
+    "reference_density_kg_m3": 850.0,
+    "reference_temperature_c": 15.0,
+    "sounding_m": 2.35,
+    "sweep_breadth_m": [
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0
+    ],
+    "table_depths_m": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0
+    ],
+    "temperature_c": 35.0,
+    "trim_correction_m": -0.05,
+    "trim_deg": 0.5
+  },
+  "refusals": [
+    {
+      "case": "sounding above the reference height (5.100 m in a 5 m tank)",
+      "raised": "ValueError"
+    },
+    {
+      "case": "volume query past the last calibration row (401 m³)",
+      "raised": "ValueError"
+    },
+    {
+      "case": "correction at an attitude other than the qualified one (trim 1.0 deg)",
+      "raised": "ValueError"
+    },
+    {
+      "case": "ullage table with volume rising with ullage",
+      "raised": "ValueError"
+    },
+    {
+      "case": "surface slope of 90 deg",
+      "raised": "ValueError"
+    },
+    {
+      "case": "boolean density",
+      "raised": "ValueError"
+    },
+    {
+      "case": "fill state not stated as slack, empty or pressed_full",
+      "raised": "ValueError"
+    },
+    {
+      "case": "negative free-surface moment",
+      "raised": "ValueError"
+    }
+  ],
+  "worked": {
+    "centre_sounding_m": 2.262727334052312,
+    "centre_volume_m3": 181.01818672418494,
+    "corrected_depth_m": 2.2625,
+    "corrected_volume_m3": 181.0,
+    "density_kg_m3": 834.9705304518664,
+    "empty_fsm_kg_m": 0.0,
+    "free_surface_moment_kg_m": 356254.09299279633,
+    "gm_loss_m": 0.017812704649639816,
+    "inverse_sounding_m": 2.35,
+    "inverse_ullage_m": 2.65,
+    "mass_kg": 156974.45972495087,
+    "pressed_full_fsm_kg_m": 0.0,
+    "sounding_from_ullage_m": 2.35,
+    "ullage_m": 2.65,
+    "ullage_table_volume_m3": 188.0,
+    "volume_m3": 188.0
+  }
+}

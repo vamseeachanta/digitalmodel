@@ -1,0 +1,1 @@
+- motion_forecast: the IRF time-domain path accepts a directionally spread sea (one IRF per heading, superposed) and matches the frequency-domain path (#1358).

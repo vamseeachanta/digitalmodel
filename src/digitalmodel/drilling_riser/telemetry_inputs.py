@@ -168,16 +168,14 @@ def snapshot_to_offset_pct(
 ) -> float:
     """Measured vessel offset → envelope ``offset_pct`` (% of water depth).
 
-    Exact inverse of :func:`watch_circle_radius_m`. Raises ``ValueError`` on a
-    non-positive water depth or a negative offset (radial excursion is >= 0).
+    Exact inverse of :func:`watch_circle_radius_m`. ``water_depth_m`` is a finite
+    positive real scalar and the offset a finite non-negative one (radial excursion);
+    NumPy scalars are accepted. NaN, infinity or a negative value raises ``ValueError``;
+    None, a boolean or text raises ``TypeError``.
     """
-    if water_depth_m <= 0:
-        raise ValueError(f"water_depth_m must be > 0, got {water_depth_m}")
-    if snapshot.vessel_offset_m < 0:
-        raise ValueError(
-            f"vessel_offset_m must be >= 0 (radial excursion), got {snapshot.vessel_offset_m}"
-        )
-    return 100.0 * snapshot.vessel_offset_m / water_depth_m
+    water_depth_m = _v.positive("water_depth_m", water_depth_m)
+    offset_m = _v.non_negative("vessel_offset_m", snapshot.vessel_offset_m)  # radial excursion
+    return 100.0 * offset_m / water_depth_m
 
 
 def snapshot_to_tension_n(snapshot: TelemetrySnapshot) -> Optional[float]:

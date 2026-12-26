@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader
 from digitalmodel.workflows.installation_added_mass_bracket import read_pinned, named_body, expected_change, code_hashes
 from digitalmodel.workflows.installation_seastates import (
@@ -164,7 +165,7 @@ def materialize_bracket_case(api, study, case_id, output, *, manifest_sha256, ex
         dependencies=dict(master_sha256=manifest['master_sha256'], change_sha256=row['change_sha256'],
             manifest_sha256=sha256(manifest_raw).hexdigest(), extraction_request_sha256=extraction_request_sha256),
         extraction_source=os.path.relpath(request_path, output).replace('\\', '/'),
-        generator_sha256=sha256(Path(__file__).read_bytes()).hexdigest(), request='request.yml')
+        generator_sha256=source_text_sha256(__file__), request='request.yml')
     _json(output/'generation.json', receipt)
     (output/'.incomplete').unlink()
     return receipt

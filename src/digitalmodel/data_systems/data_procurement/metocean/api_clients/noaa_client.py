@@ -20,11 +20,34 @@ Critical: Text file streaming with date-based queries - NO file storage!
 """
 
 import logging
+import math
+
+import numpy as np
 from typing import Dict, Any, Iterator
 from datetime import datetime
 from ...common.base_client import BaseAPIClient
 
 logger = logging.getLogger(__name__)
+
+# Mean Earth radius (IUGG), km
+EARTH_RADIUS_KM = 6371.0088
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in km between two points given in degrees.
+
+    Raises ValueError for a non-finite coordinate: NaN would otherwise pass
+    the clamp as 1.0 and return pi*R (half the circumference) as if valid.
+    """
+    if not all(math.isfinite(v) for v in (lat1, lon1, lat2, lon2)):
+        raise ValueError(
+            f"coordinates must be finite, got ({lat1}, {lon1}, {lat2}, {lon2})"
+        )
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = phi2 - phi1
+    dlam = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * math.asin(min(math.sqrt(a), 1.0))
 
 
 class NOAAClient(BaseAPIClient):
@@ -234,19 +257,44 @@ class NOAAClient(BaseAPIClient):
             '42040': {'lat': 29.2, 'lon': -88.2, 'name': 'Mississippi Canyon'},
         }
 
-        # Find nearest buoy (simple distance calculation)
+        try:
+            raw_lat = location['lat']
+            raw_lon = location['lon']
+        except KeyError as exc:
+            raise ValueError("location needs 'lat' and 'lon' keys") from exc
+        for name, raw in (('lat', raw_lat), ('lon', raw_lon)):
+            if raw is None or isinstance(raw, (bool, np.bool_, complex)):
+                raise ValueError(f"location {name} must be a number, got {raw!r}")
+            # float() reads a 0-d or 1-element bool array, an object array or
+            # a pandas boolean cell/Series as 1.0, and a NumPy complex as its
+            # real part; only a single int/uint/float element is a number.
+            dtype = getattr(raw, 'dtype', None)
+            if dtype is not None and not isinstance(raw, str) and (
+                np.size(raw) != 1 or getattr(dtype, 'kind', None) not in ('i', 'u', 'f')
+            ):
+                raise ValueError(f"location {name} must be a number, got {raw!r}")
+        lat = float(raw_lat)
+        lon = float(raw_lon)
+        if not (math.isfinite(lat) and math.isfinite(lon)):
+            raise ValueError(
+                f"location lat/lon must be finite, got ({lat}, {lon})"
+            )
+        if abs(lat) > 90.0:
+            raise ValueError(f"location lat must be within [-90, 90], got {lat}")
+
+        # Rank by great-circle (haversine) distance: a degree of longitude
+        # shrinks with cos(latitude), so planar degree distance misranks.
         min_distance = float('inf')
         nearest_id = None
 
         for buoy_id, buoy_info in major_buoys.items():
-            distance = ((location['lat'] - buoy_info['lat']) ** 2 +
-                       (location['lon'] - buoy_info['lon']) ** 2) ** 0.5
+            distance = _haversine_km(lat, lon, buoy_info['lat'], buoy_info['lon'])
 
             if distance < min_distance:
                 min_distance = distance
                 nearest_id = buoy_id
 
-        logger.info(f"Nearest buoy to ({location['lat']}, {location['lon']}): "
+        logger.info(f"Nearest buoy to ({lat}, {lon}): "
                    f"{nearest_id} ({major_buoys[nearest_id]['name']})")
 
         return nearest_id

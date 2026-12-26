@@ -23,8 +23,11 @@ deliberately disjoint from any documented project calculation.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import math
+from dataclasses import dataclass
 from typing import Iterable, Mapping, Optional
+
+import numpy as np
 
 from digitalmodel.drilling_riser.adapter import (
     KIPS_TO_KN,
@@ -51,6 +54,11 @@ class StackupItem:
     count: int
 
     def __post_init__(self) -> None:
+        # An integer count (NumPy integers accepted); NaN, floats, booleans and text are refused.
+        # np.timedelta64 subclasses np.signedinteger, so it (and NaT) is refused by name here.
+        if (isinstance(self.count, (bool, np.bool_, np.timedelta64))
+                or not isinstance(self.count, (int, np.integer))):
+            raise TypeError(f"count must be an integer, got {self.count!r}")
         if self.count < 1:
             raise ValueError(f"count must be >= 1, got {self.count}")
 
@@ -186,6 +194,21 @@ class RiserStackupModel:
 # -- API RP 16Q minimum top tension chain ---------------------------------------------
 
 
+def _whole_count(name: str, value: object) -> int:
+    """A count of units or wires: an integer, or a float with no fraction.
+
+    Truncation would read 1.5 failed units as 1 and understate the tension
+    (#7102); booleans, NaN, infinity and text are refused as well.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    if not math.isfinite(value) or value != int(value):
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    return int(value)
+
+
 def tensioner_system_factor(
     n_units: int | float, n_fail: int | float, efficiency: float
 ) -> float:
@@ -200,8 +223,8 @@ def tensioner_system_factor(
     Rf. This implementation splits them — ``efficiency`` here (the Rf in this
     N/(Rf(N-n)) expression) and ``fleet_angle_factor`` in
     :func:`minimum_top_tension_16q` — so a rig can vary them independently."""
-    n = int(n_units)
-    f = int(n_fail)
+    n = _whole_count("n_units", n_units)
+    f = _whole_count("n_fail", n_fail)
     if n < 1:
         raise ValueError(f"n_units must be >= 1, got {n_units}")
     if not 0 <= f < n:
@@ -230,8 +253,11 @@ def minimum_top_tension_16q(
 
     Example (synthetic): ``minimum_top_tension_16q(1000.0, n_units=8,
     n_fail=1, efficiency=0.9, fleet_angle_factor=1.02)``.
+    ``fleet_angle_factor`` is a finite real scalar >= 1.0 (NumPy accepted); NaN,
+    infinity, None, booleans and text are refused.
     """
     _v.non_negative("t_srmin_kn", t_srmin_kn)
+    fleet_angle_factor = _v.finite("fleet_angle_factor", fleet_angle_factor)
     if fleet_angle_factor < 1.0:
         raise ValueError(
             f"fleet_angle_factor must be >= 1.0, got {fleet_angle_factor}"
@@ -286,7 +312,15 @@ def check_rig_capability(
     system rating x surviving / installed units, which assumes equal units.
     Any other basis (``unconfirmed``, empty or absent) yields
     ``INSUFFICIENT_DATA``: a per-unit and a system reading of one number
-    differ by the unit count."""
+    differ by the unit count.
+
+    ``min_top_tension_kn`` must be finite and non-negative and ``n_fail`` a
+    whole number of at least zero: a negative ``n_fail`` counted more
+    surviving units than are installed and read PASS (#7102)."""
+    _v.non_negative("min_top_tension_kn", min_top_tension_kn)
+    n_fail = _whole_count("n_fail", n_fail)
+    if n_fail < 0:
+        raise ValueError(f"n_fail must be >= 0, got {n_fail}")
     n_units = _unit_count(rig)
     capacity_kips = rig.tensioner_capacity_kips
     basis = getattr(rig, "tensioner_capacity_basis", "") or ""
@@ -312,7 +346,7 @@ def check_rig_capability(
                 f"{basis or 'not stated'!s}; per-unit or system rating not established"
             ),
         )
-    surviving = n_units - int(n_fail)
+    surviving = n_units - n_fail
     if surviving < 1:
         return RigCapabilityCheck(
             min_top_tension_kn=min_top_tension_kn,

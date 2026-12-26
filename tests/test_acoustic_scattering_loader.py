@@ -6,7 +6,7 @@
 Tests for AcousticScatteringLoader in digitalmodel.nde.well_acoustic.
 
 The Well acoustic scattering datasets (CC BY 4.0, Polymathic AI):
-  - acoustic_scattering          (basic variant)
+  - acoustic_scattering_discontinuous (basic variant)
   - acoustic_scattering_maze     (maze variant)
   - acoustic_scattering_inclusions (inclusions variant)
 
@@ -36,14 +36,15 @@ def _make_mock_well_module() -> types.ModuleType:
         """Minimal stub for WellDataset."""
 
         DATASET_NAME_MAP = {
-            "acoustic_scattering": "acoustic_scattering",
+            "acoustic_scattering_discontinuous": "acoustic_scattering_discontinuous",
             "acoustic_scattering_maze": "acoustic_scattering_maze",
             "acoustic_scattering_inclusions": "acoustic_scattering_inclusions",
         }
 
-        def __init__(self, dataset_name: str, split: str = "train", **kwargs):
-            self.dataset_name = dataset_name
-            self.split = split
+        def __init__(self, well_base_path=None, well_dataset_name=None,
+                     well_split_name=None):
+            self.dataset_name = well_dataset_name
+            self.split = well_split_name
 
         def __iter__(self):
             for i in range(20):
@@ -189,7 +190,7 @@ class TestAllVariants:
         loader = loader_class(variant=variant)
         result = loader.stream_sample(n_steps=1)
         expected_names = {
-            "basic": "acoustic_scattering",
+            "basic": "acoustic_scattering_discontinuous",
             "maze": "acoustic_scattering_maze",
             "inclusions": "acoustic_scattering_inclusions",
         }
