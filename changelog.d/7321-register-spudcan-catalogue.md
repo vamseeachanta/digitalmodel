@@ -1,0 +1,1 @@
+- Count the spudcan penetration catalogue (`data/spudcan_penetration/`, #7321) as a Soil row of the riser input-database register.

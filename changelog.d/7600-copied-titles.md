@@ -1,0 +1,1 @@
+- docs: two pages that carried the title of the page they were copied from are retitled (autocad LISP tutorial 2, pipeline installation feasibility scope), part of #7600.

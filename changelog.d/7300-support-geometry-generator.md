@@ -1,0 +1,1 @@
+- The modular generator writes U, V and flat support-type geometry from `equipment.support_types`; `pipelay_cases.support_type_blocks` and `slay_stinger` give each pipelay row's types in that form (part of #7300).

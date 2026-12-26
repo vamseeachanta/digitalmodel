@@ -1,0 +1,160 @@
+description: Rigid whole-system mass properties, centre of buoyancy and mooring geometry of the NREL 5
+  MW turbine on the OC3-Hywind spar, read or derived from the OpenFAST regression-test inputs.
+reference_commit: dd5feaaaa500ba7283140107806300d551cff0a7
+retrieved: '2026-12-25'
+extraction: scripts/fowt/extract_oc3_system_data.py
+source_sha256:
+  glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_ElastoDyn.dat: bdc48c95b6f756aaadcd53960a01f0f4eb61a7050979f9b607d15597de5d4c02
+  glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_ElastoDyn_Tower.dat: 1fdf3f5a047e439a37e042ef739d410946c51c50485863971404cd348722cd85
+  glue-codes/openfast/5MW_Baseline/NRELOffshrBsline5MW_Blade.dat: 615b5352843f118e85c02616f8a0ae401e34c1df07d6dd3ed6f77bdd3d4198b5
+  glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat: 833f81437077c99f0a2f7de1fc8d821919803086e601a83e0167798dc8326f11
+  glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_MAP.dat: 504383bc34f40c4655f6499153797a23f1b9ff107279edeb4fe400091f200422
+system:
+  mass:
+    value: 8065654.492717916
+    unit: kg
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  center_of_gravity:
+    value:
+    - -0.017673706351773927
+    - 0.0
+    - -78.01329334061859
+    unit: m
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  inertia_cg:
+    value:
+    - - 18938238741.069958
+      - 0.0
+      - 24270834.08215508
+    - - 0.0
+      - 18923132221.11402
+      - 0.0
+    - - 24270834.08215508
+      - 0.0
+      - 189343013.88698635
+    unit: kg m^2
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  components:
+  - name: platform including ballast
+    mass: 7466330.0
+    centre:
+    - 0.0
+    - 0.0
+    - -89.9155
+    inertia:
+    - - 4229230000.0
+      - 0
+      - 0
+    - - 0
+      - 4229230000.0
+      - 0
+    - - 0
+      - 0
+      - 164230000.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_ElastoDyn.dat;
+      PtfmMass, PtfmCMxt, PtfmCMyt, PtfmCMzt, PtfmRIner, PtfmPIner, PtfmYIner; products of inertia not
+      given; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: tower
+    mass: 249718.00279999996
+    centre:
+    - 0.0
+    - 0.0
+    - 43.23885702850096
+    inertia:
+    - - 121693146.71091993
+      - 0
+      - 0
+    - - 0
+      - 121693146.71091993
+      - 0
+    - - 0
+      - 0
+      - 0.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_ElastoDyn_Tower.dat;
+      AdjTwMa x HtFract,TMassDen integrated between TowerBsHt and TowerHt; torsional inertia neglected;
+      commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: nacelle
+    mass: 240000.0
+    centre:
+    - 1.9
+    - 0.0
+    - 89.35
+    inertia:
+    - - 1741490.0
+      - 0
+      - 0
+    - - 0
+      - 1741490.0
+      - 0
+    - - 0
+      - 0
+      - 1741490.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_ElastoDyn.dat;
+      NacMass,NacCMxn,NacCMzn,NacYIner; Izz about the nacelle centre from NacYIner by the parallel-axis
+      theorem; Ixx and Iyy are not given and are assumed equal to Izz; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: rotor (hub and three blades)
+    mass: 109606.48991791577
+    centre:
+    - -5.460899345352782
+    - 0.0
+    - 90.04032678537449
+    inertia:
+    - - 38478043.84292657
+      - 0
+      - 0
+    - - 0
+      - 19239021.921463285
+      - 0
+    - - 0
+      - 0
+      - 19239021.921463285
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_ElastoDyn.dat;
+      HubMass,HubIner,OverHang,Twr2Shft,ShftTilt,PreCone,TipRad,HubRad; blade BMassDen x AdjBlMs integrated;
+      transverse inertia taken as half the polar inertia (three-blade rotor); tilt rotation of the tensor
+      neglected; commit dd5feaaaa500ba7283140107806300d551cff0a7
+center_of_buoyancy:
+  value:
+  - 0.0
+  - 0.0
+  - -62.06565518896409
+  unit: m
+  source: 'OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat;
+    derived: centroid of the member frusta below SWL (MEMBER JOINTS, CYLINDRICAL MEMBER CROSS-SECTION
+    PROPERTIES and MEMBERS tables); frusta volume 8029.2092 m^3; commit dd5feaaaa500ba7283140107806300d551cff0a7'
+fairleads:
+  value:
+  - - 5.2
+    - 0.0
+    - -70.0
+  - - -2.5999999999999988
+    - 4.503332099679081
+    - -70.0
+  - - -2.6000000000000023
+    - -4.5033320996790795
+    - -70.0
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_MAP.dat;
+    node 2 (Vessel) of line 1, rotated about z by 'repeat' to azimuths 0, 120, 240 degree; commit dd5feaaaa500ba7283140107806300d551cff0a7
+anchors:
+  value:
+  - - 853.87
+    - 0.0
+    - -320.0
+  - - -426.93499999999983
+    - 739.4731115294187
+    - -320.0
+  - - -426.9350000000004
+    - -739.4731115294184
+    - -320.0
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_MAP.dat;
+    node 1 (fix) of line 1 at 'depth' (WtrDpth 320 m), rotated to azimuths 0, 120, 240 degree; commit
+    dd5feaaaa500ba7283140107806300d551cff0a7
+hull_length:
+  value: 9.4
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_OC3Spar_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_OC3Hywind_HydroDyn.dat;
+    largest member diameter (PropD of set 1), used as the nominal VesselType length; commit dd5feaaaa500ba7283140107806300d551cff0a7

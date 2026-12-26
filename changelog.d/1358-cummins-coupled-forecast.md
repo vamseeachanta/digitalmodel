@@ -1,0 +1,1 @@
+- `motion_forecast.cummins.cummins_forecast_coupled`: wave excitation from several excitation-force RAOs drives the coupled Cummins equation (#1358).
