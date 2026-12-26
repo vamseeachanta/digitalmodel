@@ -24,6 +24,7 @@ if str(ROOT / "src") not in sys.path:
 import numpy as np
 import yaml
 
+from digitalmodel.naval_architecture.hull_girder_strength import S11_EDITION
 from digitalmodel.naval_architecture.hull_girder_screening import (
     DEFAULT_CLOSURE_TOLERANCE,
     AllowableCurve,
@@ -292,8 +293,8 @@ def _references(basis: dict, version: str) -> str:
         '<code>test_sagging_barge_matches_hand_calc</code>, analytical load case and '
         'comparison tolerances. This is an internal numerical comparison, not external validation.</p>'
         '<p id="i3">[I3] <code>examples/workflows/hull-girder-report-pack/screening_input.yml</code>, '
-        'synthetic loading fixture. The legacy wave implementation cites Rev.7, 2010; '
-        'equivalence to the catalogue edition is not established and wave results are excluded.</p>'
+        f'synthetic loading fixture. The wave model cites {S11_EDITION} S11.2.2.1-S11.2.2.2. '
+        'This report evaluates still-water demand only.</p>'
     )
 
 
