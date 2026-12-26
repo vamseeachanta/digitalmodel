@@ -44,6 +44,7 @@ INPUTS = (
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),
+    ("Pipeline lateral buckling", "data/lateral_buckling/data.json", "records", "mode constant rows"),
     ("Rigid jumpers and spools", "data/rigid_jumpers/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
@@ -595,7 +596,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
              "| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |",
              "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
-             "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |", "",
+             "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
+             "| 35 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

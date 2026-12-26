@@ -60,6 +60,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |
 | 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |
 | 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |
+| 35 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -87,6 +88,7 @@ Table 1. Register revision history.
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline free spans | `data/free_span/data.json` | json | 8 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline lateral buckling | `data/f110_friction_bounds/data.json` | json | 6 | friction bound pairs | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline lateral buckling | `data/lateral_buckling/data.json` | json | 20 | mode constant rows | populated | citation_id per row resolved in sources.yml | none |
 | Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |

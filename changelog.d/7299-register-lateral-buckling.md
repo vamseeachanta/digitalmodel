@@ -1,0 +1,1 @@
+- Count the Hobbs (1984) Table 1 lateral buckling mode constants (`data/lateral_buckling/`, #7299) as a register row.

@@ -1142,6 +1142,25 @@ def test_f110_friction_bounds_are_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7299: the Hobbs (1984) Table 1 lateral mode constants are a register row of their own.
+def test_lateral_buckling_mode_constants_are_registered_and_recounted(builder):
+    path = "data/lateral_buckling/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/lateral_buckling/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline lateral buckling"
+    # Table 1: lateral modes 1 to 4, constants k1 to k5 for each mode.
+    assert {(r["mode"], r["coefficient"]) for r in records} == {
+        (str(m), f"k{k}") for m in range(1, 5) for k in range(1, 6)}
+    assert row["count"] == len(records) == 20
+    assert row["unit"] == "mode constant rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
 def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     path = "data/steel_lazy_wave_risers/data.json"
