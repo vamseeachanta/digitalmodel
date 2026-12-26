@@ -188,3 +188,23 @@ def test_slip_load_does_not_depend_on_overpull_with_drag():
     te_top, _ = _ivp(100, 0.25, 40.0, 0.0, -1.0, 1.0)
     assert loads[0] == pytest.approx(te_top, rel=1e-8)
     assert loads[1] == pytest.approx(loads[0], rel=1e-10)
+
+
+def test_inclined_flag_and_rotating_mode_share_the_curved_ledger():
+    base = {"inclination_deg": 40.0, "friction_factor": 0.25,
+            "build_rate_deg_per_30m": 0.25, "turn_rate_deg_per_30m": 1.0}
+    flagged = _screen({**base, "inclined_axial_ledger": True}, torque_lbf_ft=40000.0)
+    rotating = _screen({**base, "axial": "rotating"}, torque_lbf_ft=40000.0)
+    assert flagged["wall_contact"]["axial"] == "rotating"
+    assert rotating["axial_ledger"] == "inclined"
+    assert rotating["sections"] == flagged["sections"]
+    assert rotating["axial_stretch_upper_bound_m"] == flagged["axial_stretch_upper_bound_m"]
+    assert rotating["sections"][-1]["true_vertical_depth_bottom_m"] == flagged["true_vertical_depth_m"]
+
+
+@pytest.mark.parametrize("flag, axial", [(True, "vertical"), (False, "rotating"),
+                                        (False, "pick_up"), (False, "slack_off")])
+def test_contradictory_axial_settings_are_refused(flag, axial):
+    with pytest.raises(ValueError, match="axial.*conflicts with inclined_axial_ledger"):
+        _screen({"inclination_deg": 30.0, "friction_factor": 0.25,
+                 "inclined_axial_ledger": flag, "axial": axial})

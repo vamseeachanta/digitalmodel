@@ -35,6 +35,7 @@ paths = [
     "tests/riser_database/test_hybrid_riser_tower_offset_7295.py",
     "tests/riser_database/test_landing_string_bridge_7294.py",
     "tests/riser_database/test_landing_string_build_7294.py",
+    "tests/riser_database/test_landing_string_inclined_ledger_7294.py",
     "tests/riser_database/test_landing_string_dogleg_7294.py",
     "tests/riser_database/test_landing_string_drag_7294.py",
     "tests/riser_database/test_landing_string_joints_7294.py",
@@ -141,6 +142,7 @@ paths = [
     "tests/floating_wind/test_iti_barge_generator_data_7307.py",
     "tests/floating_wind/test_mit_nrel_tlp_generator_data_7307.py",
     "tests/floating_wind/test_oc3_orcaflex_spec_7307.py",
+    "tests/floating_wind/test_iti_barge_orcaflex_spec_7307.py",
     "tests/floating_wind/test_qualification.py",
     "tests/floating_wind/test_qualification_inputs_7105.py",
     "tests/floating_wind/test_fowt_static_checks_inputs_7105.py",
@@ -460,6 +462,7 @@ reason = "No automatic domain command selects tests/fire_safety; its sibling foa
 paths = [
     "tests/fire_safety/test_foam_concentrate_scenario_7993.py",
     "tests/fire_safety/test_foam_sizing_input_checks.py",
+    "tests/fire_safety/test_foam_transition_flag_7993.py",
 ]
 
 [[divergence]]

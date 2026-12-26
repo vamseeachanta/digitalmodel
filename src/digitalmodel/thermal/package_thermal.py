@@ -41,9 +41,13 @@ Warpage (thin-layer beam theory):
   biaxially bent plate; the choice is the caller's.
 * The warpage over a span is the sagitta of a circular arc of that curvature,
   R - sqrt(R^2 - (L/2)^2), over the die diagonal and the substrate diagonal.
-  It assumes every layer covers the span; a die smaller than its substrate
-  bends the substrate only under its footprint, and that case is not
-  established here.
+  By default every layer covers the span. With ``die_layers=n`` the top n
+  layers cover only the die: the full stack bends under the die diagonal, and
+  beyond it only the lower layers remain, with their own stack curvature (zero
+  for one layer, which then runs straight along the tangent at the die edge).
+  Deflection and slope are continuous at the edge. It is a strip along the
+  diagonal from the same beam theory; the curvature is assumed uniform up to
+  the die edge, so the short edge zone where shear builds up is neglected.
 * Warpage limits by package size (JEDEC JESD22-B112 and related documents)
   are not built in: the values are not established in this module. A caller
   limit ``warpage_limit_um`` is compared when given.
@@ -55,6 +59,7 @@ import math
 from numbers import Real
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common import validate as _v
 from digitalmodel.thermal.cold_plate import spreading_resistance
 from digitalmodel.thermal.lumped_network import plane_wall_resistance
 
@@ -236,6 +241,10 @@ def stack_curvature(
 
     Layers are listed bottom to top. Positive curvature: strain grows upward,
     so the top layer is on the convex side. Thin-layer beam theory, free ends.
+
+    Accepted domain: lists or tuples of equal length (two or more layers); CTEs
+    and ``delta_t_c`` finite real scalars; moduli and thicknesses finite and
+    positive. Other types raise TypeError and other values ValueError.
     """
     n = len(layer_cte_ppm_per_k) if isinstance(layer_cte_ppm_per_k, (list, tuple)) else -1
     if n < 2:
@@ -244,10 +253,10 @@ def stack_curvature(
                        ("layer_thicknesses_mm", layer_thicknesses_mm)):
         if not isinstance(seq, (list, tuple)) or len(seq) != n:
             raise ValueError(f"{label} must be a list of {n} values")
-    dt = _real("delta_t_c", delta_t_c)
-    alpha = [_real(f"layer_cte_ppm_per_k[{i}]", a) * 1e-6 for i, a in enumerate(layer_cte_ppm_per_k)]
-    e = [_positive(f"layer_moduli_gpa[{i}]", x) * 1e9 for i, x in enumerate(layer_moduli_gpa)]
-    t = [_positive(f"layer_thicknesses_mm[{i}]", x) * MM for i, x in enumerate(layer_thicknesses_mm)]
+    dt = _v.finite("delta_t_c", delta_t_c)
+    alpha = [_v.finite(f"layer_cte_ppm_per_k[{i}]", a) * 1e-6 for i, a in enumerate(layer_cte_ppm_per_k)]
+    e = [_v.positive(f"layer_moduli_gpa[{i}]", x) * 1e9 for i, x in enumerate(layer_moduli_gpa)]
+    t = [_v.positive(f"layer_thicknesses_mm[{i}]", x) * MM for i, x in enumerate(layer_thicknesses_mm)]
     # Strain eps(z) = eps0 + kappa z from the bottom face; per unit width:
     #   sum E_i int (eps - alpha_i dT) dz = 0 and sum E_i int (eps - alpha_i dT) z dz = 0.
     a11 = a12 = a22 = b1 = b2 = 0.0
@@ -262,6 +271,8 @@ def stack_curvature(
         b2 += ei * ai * dt * s2
         z0 = z1
     det = a11 * a22 - a12 * a12
+    if not 0.0 < det < math.inf:
+        raise ValueError("layer moduli and thicknesses take the solve outside the float range")
     eps0 = (b1 * a22 - b2 * a12) / det
     kappa = (a11 * b2 - a12 * b1) / det
     h = z0
@@ -279,10 +290,30 @@ def _sagitta_um(kappa: float, span_m: float) -> float:
     return (radius - math.sqrt(radius * radius - half * half)) * 1e6
 
 
+def _stepped_warpage_um(kappa_in: float, kappa_out: float, inner_m: float, span_m: float) -> float:
+    """Peak-to-valley deflection of a strip, curvature kappa_in inside ``inner_m`` and kappa_out beyond.
+
+    From the centre, sin(phi) grows by kappa dx, and an arc between slopes
+    phi0 and phi1 rises dx (sin phi0 + sin phi1) / (cos phi0 + cos phi1).
+    """
+    w = s0 = 0.0
+    levels = [0.0]
+    for kappa, dx in ((kappa_in, inner_m / 2.0), (kappa_out, (span_m - inner_m) / 2.0)):
+        s1 = s0 + kappa * dx
+        if not abs(s1) < 1.0:
+            raise ValueError("the span exceeds the arc diameter; curvature too large for a sagitta")
+        if s0 * s1 < 0:  # the slope changes sign: a turning point inside this part
+            levels.append(w + -s0 / kappa * s0 / (math.sqrt(1.0 - s0 * s0) + 1.0))
+        w += dx * (s0 + s1) / (math.sqrt(1.0 - s0 * s0) + math.sqrt(1.0 - s1 * s1))
+        levels.append(w)
+        s0 = s1
+    return (max(levels) - min(levels)) * 1e6
+
+
 def _dims(name: str, dims: Any) -> tuple[float, float]:
     if not isinstance(dims, (list, tuple)) or len(dims) != 2:
         raise ValueError(f"{name} must be (length, width) in mm")
-    return _positive(f"{name}[0]", dims[0]), _positive(f"{name}[1]", dims[1])
+    return _v.positive(f"{name}[0]", dims[0]), _v.positive(f"{name}[1]", dims[1])
 
 
 def package_warpage_screen(
@@ -293,21 +324,43 @@ def package_warpage_screen(
     layer_thicknesses_mm: Sequence[float],
     reflow_delta_t_c: float,
     warpage_limit_um: float | None = None,
+    die_layers: int | None = None,
 ) -> dict[str, Any]:
     """Stack curvature, warpage over the die and substrate diagonals, CTE-mismatch strain.
 
     ``reflow_delta_t_c`` is the temperature change from the stress-free state
     (negative on cooling from reflow). Layers bottom to top; see the module notes.
+    ``die_layers`` is the number of top layers that cover only the die (1 to one
+    fewer than the layers); None treats every layer as covering the substrate.
+
+    Accepted domain: dimensions, moduli, thicknesses and the limit finite and
+    positive, CTEs and temperature change finite; with ``die_layers`` the die
+    must fit in the substrate. Other types raise TypeError, other values ValueError.
     """
     die = _dims("die_dims_mm", die_dims_mm)
     sub = _dims("substrate_dims_mm", substrate_dims_mm)
     k = stack_curvature(layer_cte_ppm_per_k, layer_moduli_gpa, layer_thicknesses_mm,
                         reflow_delta_t_c)
     kappa = k["curvature_1_m"]
-    warpage = {}
-    for key, (a, b) in (("die", die), ("substrate", sub)):
-        diag = math.hypot(a, b)
-        warpage[key] = {"diagonal_mm": diag, "warpage_um": _sagitta_um(kappa, diag * MM)}
+    d_die, d_sub = math.hypot(*die), math.hypot(*sub)
+    footprint = None
+    if die_layers is not None:
+        n = len(layer_cte_ppm_per_k)
+        count = _v.finite("die_layers", die_layers)
+        if count != int(count) or not 1 <= count <= n - 1:
+            raise ValueError(f"die_layers must be a whole number from 1 to {n - 1}, got {die_layers!r}")
+        if any(d > s for d, s in zip(sorted(die), sorted(sub))):
+            raise ValueError("die_dims_mm must fit in substrate_dims_mm when die_layers is given")
+        lower = n - int(count)
+        outside = 0.0 if lower == 1 else stack_curvature(
+            layer_cte_ppm_per_k[:lower], layer_moduli_gpa[:lower], layer_thicknesses_mm[:lower],
+            reflow_delta_t_c)["curvature_1_m"]
+        w_sub = _stepped_warpage_um(kappa, outside, d_die * MM, d_sub * MM)
+        footprint = {"die_layers": int(count), "curvature_outside_die_1_m": outside}
+    else:
+        w_sub = _sagitta_um(kappa, d_sub * MM)
+    warpage = {"die": {"diagonal_mm": d_die, "warpage_um": _sagitta_um(kappa, d_die * MM)},
+               "substrate": {"diagonal_mm": d_sub, "warpage_um": w_sub}}
     ctes = [float(x) for x in layer_cte_ppm_per_k]
     mismatch = (max(ctes) - min(ctes)) * 1e-6 * abs(float(reflow_delta_t_c))
     if warpage_limit_um is None:
@@ -315,7 +368,7 @@ def package_warpage_screen(
                                  "gap": "JEDEC JESD22-B112 limit by package size is not built in; "
                                         "pass warpage_limit_um"}
     else:
-        lim = _positive("warpage_limit_um", warpage_limit_um)
+        lim = _v.positive("warpage_limit_um", warpage_limit_um)
         governing = warpage["substrate"]["warpage_um"]
         limit = {"status": "within limit" if governing <= lim else "exceeds limit",
                  "limit_um": lim, "governing_warpage_um": governing,
@@ -329,6 +382,7 @@ def package_warpage_screen(
         "mid_plane_strain": k["mid_plane_strain"],
         "total_thickness_mm": k["total_thickness_mm"],
         "warpage": warpage,
+        "die_footprint": footprint,
         "cte_mismatch_strain": mismatch,
         "limit": limit,
         "references": [
@@ -338,7 +392,8 @@ def package_warpage_screen(
         ],
         "not_established": [
             "JEDEC JESD22-B112 warpage limits by package size",
-            "die smaller than substrate (local bending under the footprint)",
+            "die smaller than substrate (local bending under the footprint)" if footprint is None
+            else "shear build-up zone at the die edge",
             "temperature-dependent CTE and modulus, viscoelastic mould compound",
         ],
         "review": {},
