@@ -96,3 +96,28 @@ def test_water_depth_message_keeps_a_value_that_contains_the_separator():
     """A text value holding ", got " is quoted whole, not cut at its last ", got "."""
     message = _direct({"WaterDepth": "a, got b"}).errors[0].message
     assert message == "WaterDepth must be numeric, finite and positive, got 'a, got b'"
+
+
+@pytest.mark.parametrize("value", [
+    pytest.param("9" * 5000, id="oversize-integer"),
+    "2026-02-30", "!!int wrong", "!!float ''", "!!bool wrong", "!!null wrong",
+])
+@pytest.mark.parametrize("template", [
+    "Environment:\n  WaterDepth: {}\n", "WaterDepth: {}\n", "Environment:\n  <<: {{WaterDepth: {}}}\n",
+])
+def test_invalid_depth_scalar_returns_one_error(tmp_path, template, value):
+    result, errors = _depth_errors(tmp_path, template.format(value), False)
+    assert not result.valid
+    assert len(errors) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "WaterDepth: .nan\nWaterDepth: 10\n",
+    "WaterDepth: !!float ''\nWaterDepth: 10\n",
+    "Environment:\n  WaterDepth: -1\n  WaterDepth: 10\n",
+    "Environment: {WaterDepth: false}\nEnvironment: {WaterDepth: 10}\n",
+])
+def test_later_assignment_cannot_hide_invalid_depth(tmp_path, text):
+    result, errors = _depth_errors(tmp_path, text, False)
+    assert not result.valid
+    assert len(errors) == 1
