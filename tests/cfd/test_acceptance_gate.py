@@ -722,3 +722,65 @@ def test_an_out_of_range_query_never_reports_a_passing_baseline():
     assert check["status"] == "fail"
     assert check["baseline"]["status"] == "withheld"
     assert "error_pct" not in check["baseline"]
+
+
+@pytest.mark.parametrize("k", [1, 0.01, 1e-300, math.nextafter(2, 0)])
+def test_case_cannot_lower_the_coverage_factor(k):
+    # At the gate minimum the fixture needs 2 * (1.25 / 3) = 5/6, above 0.5.
+    _, _, val, _ = _fixture()
+    rec = _gate(validation={"q": dict(val, k=k, required_abs=0.5)})
+    assert rec["verdict"] == "rejected"
+    assert "coverage factor" in rec["checks"]["validation"]["quantities"]["q"]["reason"]
+    for kind in (ag.EXPERIMENT, ag.NUMERICAL_BENCHMARK):
+        result = ag.validation_check(10, 10, 1.25 / 3, 0, 0, k=k, reference_kind=kind)
+        assert result["status"] == "fail"
+
+
+def test_coverage_and_accuracy_limits_are_inclusive():
+    _, _, val, _ = _fixture()
+    assert _gate(validation={"q": dict(val, k=2, required_abs=0.5)})["verdict"] == "rejected"
+    for k in (2, 3):
+        limit = k * 1.25 / 3
+        assert _gate(validation={"q": dict(val, k=k, required_abs=limit)})["verdict"] == "accepted"
+        below = math.nextafter(limit, 0)
+        assert _gate(validation={"q": dict(val, k=k, required_abs=below)})["verdict"] == "rejected"
+    r = ag.validation_check(1.3, 1, .1, 0, 0, k=3, required_abs=.6, reference_kind=ag.EXPERIMENT)
+    assert r["status"] == "pass"
+    assert r["model_error_interval"] == [0, .6]
+
+
+@pytest.mark.parametrize("s,u", [(1, 1e-200), (1e-200, .5)])
+def test_no_margin_for_a_small_positive_error_or_uncertainty(s, u):
+    # One term fills the entire allowance. The other is positive in both cases.
+    r = ag.validation_check(s, 0, u, 0, 0, required_abs=1, reference_kind=ag.EXPERIMENT)
+    assert r["status"] == "fail"
+
+
+@pytest.mark.parametrize("fs", [1e-300, 1, math.nextafter(1.25, 0)])
+def test_grid_cannot_reduce_the_three_mesh_safety_factor(fs):
+    # Celik et al. (2008), eq. 7. For r = p = 2 and a unit change, u_num >= 1.25 / 3.
+    r = ag.grid_check([1, 2, 4], [10, 11, 15], fs=fs)
+    assert r["status"] == "fail"
+    assert r["u_num"] is None
+
+
+def test_binary_text_cannot_supply_mesh_sizes():
+    _, grid, _, _ = _fixture()
+    rec = _gate(grid={"q": dict(grid, h=bytearray([1, 2, 4]))})
+    assert rec["verdict"] == "rejected"
+    json.dumps(rec, allow_nan=False)
+
+
+def test_binary_text_cannot_supply_numeric_bounds():
+    # The two character codes 65 and 90 would allow x = 80.
+    guard = ag.RangeGuard("q", {"x": b"AZ"})
+    result = guard.check({"x": 80})
+    assert result["status"] == "fail"
+    json.dumps(result, allow_nan=False)
+
+
+def test_baseline_kind_must_be_a_string():
+    np = pytest.importorskip("numpy")
+    _, _, _, sur = _fixture()
+    rec = _gate(surrogate=dict(sur, baseline_kind=np.array([ag.STRONG_BASELINE])))
+    assert rec["verdict"] == "rejected"

@@ -25,7 +25,7 @@ of them is missing or fails:
    error E = S - D and u_val = sqrt(u_num^2 + u_input^2 + u_D^2), per quantity, with
    S the fine-grid value that u_num belongs to. Every reference states its kind.
    Against an **experiment** this is a validation: the model error is estimated to
-   lie in E +/- k u_val (k = 2 by default), assuming independent error sources; it is
+   lie in E +/- k u_val (minimum and default k = 2), assuming independent error sources; it is
    an estimate, not a guaranteed bound. Against a **numerical benchmark** (another
    calculation, which can share the same modelling error) it is a code-to-code
    verification only, and no model-error or physical-validation claim is made. Every
@@ -79,6 +79,8 @@ LEVELS = ("fine", "medium", "coarse")
 
 #: Celik et al. (2008) refinement ratio guidance.
 CELIK_MIN_RATIO = 1.3
+#: Local policy. A case may increase the default coverage, never reduce it.
+MIN_COVERAGE_FACTOR = 2.0
 #: A recorded balance may differ from the one recomputed from its rounded terms by this much
 #: (percentage points). Local choice: six significant figures on each term give < 1e-3.
 RECORD_TOLERANCE_PCT_POINTS = 5e-3
@@ -134,7 +136,7 @@ def _percent(value: float, reference: float) -> float:
 
 def _three_finite(seq) -> list[float] | None:
     """Three finite reals as floats, or None for a missing, short, long or non-finite column."""
-    if seq is None or isinstance(seq, (str, bytes, Mapping, Set)):
+    if seq is None or isinstance(seq, (str, bytes, bytearray, Mapping, Set)):
         return None
     try:
         vals = list(seq)
@@ -156,8 +158,8 @@ def _num(x):
 
 def _as_record(seq):
     """A JSON-friendly copy of an input column for the record (NumPy scalars become floats)."""
-    if seq is None or isinstance(seq, (str, bytes)):
-        return seq
+    if seq is None or isinstance(seq, (str, bytes, bytearray)):
+        return _num(seq)
     try:
         return [_num(v) for v in seq]
     except TypeError:
@@ -246,8 +248,8 @@ def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0
     """Three-mesh GCI of one quantity; ``h`` and ``f`` ordered fine, medium, coarse.
 
     ``u_num`` is the absolute fine-grid GCI (Celik et al. 2008, eq. 7, Fs = 1.25) with
-    the order capped at ``formal_order`` (the larger of the observed-order and
-    capped-order GCIs). Taking the GCI itself as u_num, with no division by an
+    the order capped at ``formal_order``. The gate requires fs >= 1.25.
+    Taking the GCI itself as u_num, with no division by an
     expansion factor, is a local, conservative choice. A missing, short or
     non-finite column fails, and so does a GCI that is not finite (a fine-grid
     value of 0 makes the relative GCI undefined).
@@ -257,8 +259,8 @@ def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0
            "r21": None, "r32": None, "warnings": []}
     if not (_finite(formal_order) and formal_order > 0):
         return {**out, "status": FAIL, "reason": f"formal order must be finite and > 0; got {formal_order!r}"}
-    if not (_finite(fs) and fs > 0):
-        return {**out, "status": FAIL, "reason": "GCI safety factor must be finite and > 0"}
+    if not (_finite(fs) and fs >= FS_THREE_MESH):
+        return {**out, "status": FAIL, "reason": f"GCI safety factor must be finite and >= {FS_THREE_MESH}"}
     fs = float(fs)
     hh, ff = _three_finite(h), _three_finite(f)
     if hh is None or ff is None:
@@ -277,7 +279,8 @@ def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0
     if denominator <= 0:
         return {**out, "status": FAIL, "reason": "capped GCI denominator is zero"}
     capped = 100 * fs * (g.e21_pct / 100) / denominator
-    u_num = max(g.gci_fine_pct, capped) / 100 * abs(g.f[0])
+    # Use the absolute correction directly. A percentage round trip can move an inclusive limit by one ulp.
+    u_num = fs * abs(g.f[1] - g.f[0]) / denominator
     if g.f[0] == 0 or not all(math.isfinite(x) for x in (g.f_ext, g.gci_fine_pct, capped, u_num)):
         return {**out, "status": FAIL,
                 "reason": f"GCI not finite (fine-grid value {g.f[0]:.6g}; the relative GCI divides by it), "
@@ -296,7 +299,8 @@ def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0
 # --------------------------------------------------------------------------- 3. V&V 20 comparison
 
 def validation_check(S: float, D: float, u_num: float | None, u_input: float | None, u_D: float | None,
-                     k: float = 2.0, required_abs: float | None = None, reference_kind: str | None = None) -> dict:
+                     k: float = MIN_COVERAGE_FACTOR, required_abs: float | None = None,
+                     reference_kind: str | None = None) -> dict:
     """ASME V&V 20 comparison of one quantity.
 
     E = S - D; u_val = sqrt(u_num^2 + u_input^2 + u_D^2), assuming the three error
@@ -310,6 +314,7 @@ def validation_check(S: float, D: float, u_num: float | None, u_input: float | N
       ``benchmark_difference_interval``; no model-error claim is made, because two
       solutions can share the same physical modelling error. Status :data:`VERIFIED`.
 
+    The gate requires finite k >= 2 for both reference kinds.
     With ``required_abs`` (None, or finite and >= 0) the check fails when the bound
     |E| + k u_val exceeds it.
     """
@@ -326,21 +331,20 @@ def validation_check(S: float, D: float, u_num: float | None, u_input: float | N
     for name, val in (("u_num", u_num), ("u_input", u_input), ("u_D", u_D)):
         if not _finite(val) or val < 0:
             return {**out, "status": FAIL, "reason": f"{name} must be stated, finite and >= 0; got {val!r}"}
-    if not (_finite(k) and k > 0):
-        return {**out, "status": FAIL, "reason": f"coverage factor k must be finite and > 0; got {k!r}"}
+    if not (_finite(k) and k >= MIN_COVERAGE_FACTOR):
+        return {**out, "status": FAIL,
+                "reason": f"coverage factor k must be finite and >= {MIN_COVERAGE_FACTOR:g}; got {k!r}"}
     if required_abs is not None and not (_finite(required_abs) and required_abs >= 0):
         return {**out, "status": FAIL,
                 "reason": f"required_abs must be None (no requirement) or finite and >= 0; got {required_abs!r}"}
     S, D, k = float(S), float(D), float(k)  # plain floats: a NumPy k would make the flags np.bool_
     E = float(_decimal(S) - _decimal(D))
     u_val = math.hypot(u_num, u_input, u_D)
-    width = k * u_val
+    width = float(_decimal(k) * _decimal(u_val))
     interval = [E - width, E + width]
     pct = _percent(S, D) if D else None
     if not all(map(math.isfinite, interval)) or (pct is not None and not math.isfinite(pct)):
         return {**out, "status": FAIL, "reason": "comparison error or interval is not finite"}
-    if width == 0 and u_val > 0:
-        return {**out, "status": FAIL, "reason": "expanded uncertainty underflowed"}
     resolved = abs(E) > width
     experiment = reference_kind == EXPERIMENT
     res = {**out, "S": S, "D": D, "E": E, "E_pct_of_D": pct, "u_val": u_val,
@@ -350,9 +354,11 @@ def validation_check(S: float, D: float, u_num: float | None, u_input: float | N
            "benchmark_difference_resolved": None if experiment else resolved}
     if required_abs is not None:
         res["required_abs"] = float(required_abs)
-        if _decimal(abs(E)) + _decimal(width) > _decimal(required_abs):
+        # Subtract the larger term first so even a tiny positive excess at the limit is detected.
+        smaller, larger = sorted((_decimal(abs(E)), _decimal(width)))
+        if smaller > _decimal(required_abs) - larger:
             return {**res, "status": FAIL,
-                    "reason": f"|E| + {k:g} u_val = {abs(E) + k * u_val:.7g} exceeds the required {required_abs}"}
+                    "reason": f"|E| + {k:g} u_val = {abs(E) + width:.7g} exceeds the required {required_abs}"}
     if experiment:
         word = "resolved" if resolved else "not resolved above the validation uncertainty"
         return {**res, "status": PASS,
@@ -420,7 +426,7 @@ class RangeGuard:
         outside = {}
         for key, rng in ranges.items():
             try:
-                lo, hi = (None, None) if isinstance(rng, (Mapping, Set)) else rng
+                lo, hi = (None, None) if isinstance(rng, (str, bytes, bytearray, Mapping, Set)) else rng
             except (TypeError, ValueError):
                 lo = hi = None
             v = query.get(key)
@@ -456,7 +462,7 @@ def baseline_check(value: float, solver_value: float, tolerance_pct: float, base
     """
     out = {"value": _num(value), "baseline": _num(solver_value), "baseline_kind": _num(baseline_kind),
            "tolerance_pct": _num(tolerance_pct)}
-    if baseline_kind != STRONG_BASELINE:
+    if not isinstance(baseline_kind, str) or baseline_kind != STRONG_BASELINE:
         return {**out, "status": FAIL, "reason": f"weak baseline {baseline_kind!r}; need the {STRONG_BASELINE}"}
     if not (_finite(tolerance_pct) and tolerance_pct >= 0):
         return {**out, "status": FAIL, "reason": f"tolerance_pct must be finite and >= 0; got {tolerance_pct!r}"}
@@ -521,7 +527,7 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     ``grid``: ``{quantity: {"h": [fine, medium, coarse], "f": [...], "runs": [fine run,
     medium run, coarse run]}}``; each mesh names its own run, which must pass check 1.
     ``validation``: ``{quantity: {"D", "u_input", "u_D", "reference_kind", optional
-    "S", "k" (default 2), "required_abs", "basis"}}``. S is the fine-grid value of the same quantity,
+    "S", "k" (minimum and default 2), "required_abs", "basis"}}``. S is the fine-grid value of the same quantity,
     the value u_num belongs to; an explicit S that differs from it fails.
     ``diagnostics``: grid quantities reported but excluded from the verdict; every
     other grid quantity must have a validation entry.
@@ -600,7 +606,7 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
             S = fine if fine is not None else v.get("S")
             per[q] = {"basis": v.get("basis"),
                       **validation_check(S, v.get("D"), u_num, v.get("u_input"), v.get("u_D"),
-                                         k=v.get("k", 2.0), required_abs=v.get("required_abs"),
+                                         k=v.get("k", MIN_COVERAGE_FACTOR), required_abs=v.get("required_abs"),
                                          reference_kind=v.get("reference_kind"))}
         missing = [q for q in gq if q not in validation and q not in diag]
         states = {v["status"] for v in per.values()}
