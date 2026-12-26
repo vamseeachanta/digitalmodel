@@ -4,7 +4,7 @@
 """Durable workflow for synthetic mooring-rope service-life screening.
 
 All numeric scalar inputs accept a finite Python or NumPy real scalar (int,
-float, Decimal, NumPy int or float, or a zero-dimensional numeric array, read by
+float, Decimal, Fraction, NumPy int or float, or a zero-dimensional numeric array, read by
 digitalmodel.common.validate.finite) or a numeric string convertible by float(),
 subject to each field's positive or nonnegative constraint. Booleans (Python
 and NumPy), bytes, complex values, arrays with one or more dimensions, masked

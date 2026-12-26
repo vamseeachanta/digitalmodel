@@ -84,9 +84,9 @@ def test_example_line_one_matches_the_hand_calculation(tmp_path):
     result = _run(_example(), tmp_path)[MODULE]
     line = {item["line_id"]: item for item in result["lines"]}["polyester-01"]
     assert damage == pytest.approx(1.9173e-6, rel=1e-4)
-    assert line["total_damage"] == pytest.approx(damage, rel=1e-12)
-    assert line["fatigue_life_years"] == pytest.approx(25.0 / damage, rel=1e-12)
-    assert line["fatigue_margin"] == pytest.approx(25.0 / damage / 1500.0, rel=1e-12)
-    assert line["creep_margin"] == pytest.approx(100.0 * 10**0.6 / 75.0, rel=1e-12)
-    assert line["compression_margin"] == pytest.approx(1500.0 / 18000.0 / 0.05, rel=1e-12)
+    assert line["total_damage"] == pytest.approx(damage, rel=1e-12, abs=0.0)
+    assert line["fatigue_life_years"] == pytest.approx(25.0 / damage, rel=1e-12, abs=0.0)
+    assert line["fatigue_margin"] == pytest.approx(25.0 / damage / 1500.0, rel=1e-12, abs=0.0)
+    assert line["creep_margin"] == pytest.approx(100.0 * 10**0.6 / 75.0, rel=1e-12, abs=0.0)
+    assert line["compression_margin"] == pytest.approx(1500.0 / 18000.0 / 0.05, rel=1e-12, abs=0.0)
     assert line["passes"] is True
