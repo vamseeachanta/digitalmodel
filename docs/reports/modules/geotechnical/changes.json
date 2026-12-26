@@ -118,5 +118,10 @@
     "change": "Adds the rest of lateral_soil_response worked by hand: sand_coefficients_one on synthetic cubic fits at 20, 30 and 40 deg (C3 22, 46 and 90), linear_property_at_depth inside a 1,000 to 3,000 Pa layer (2,000 Pa at 5 m) and extrapolated to 12 m (3,400 Pa), and the chain to sand pu (gamma' 9,400 N/m3 at 2 m, pu 131,600 N/m). Fix F46: None, a list or an integer too large for a float as a layer value raised TypeError or OverflowError. Fix F47: a fit of the wrong class raised AttributeError. Fix F48: a falling layer extrapolated below zero returned a negative property; each is now ValueError.",
     "date": "2026-12-26",
     "revision": "X"
+  },
+  {
+    "change": "Adds slope_profile (validate_profile, the SI preflight before the optional xslope solver) on the synthetic two-layer profile of the preflight example: canonical names, defaults and layer thicknesses of 12, 12, 2 and 2 m at the ground vertices and 8 m below, by hand. Fix F49: an integer too large for a float raised OverflowError. Fix F50: layers or circles of None, or a layer or circle that is not a mapping, raised TypeError or AttributeError; each is now ValueError. Fix F51: a NumPy integer was refused while a NumPy float was accepted; both are now read as numbers and a NumPy boolean is still refused.",
+    "date": "2026-12-26",
+    "revision": "Y"
   }
 ]
