@@ -241,7 +241,13 @@ def test_factors_accept_numpy_scalars(factor_name):
         0.5, 12, 5.0)
 
 
-@pytest.mark.parametrize("fixity", ["0.7", np.True_, [0.7]])
+@pytest.mark.parametrize("fixity", [
+    "0.7", np.True_, [0.7],
+    # np.timedelta64 subclasses np.signedinteger, so numbers.Real let it in
+    # as C = 1 (#7206 after-merge follow-up).
+    np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 0.7 + 0j,
+    np.ma.masked, np.array(True),
+])
 def test_general_fixity_refuses_non_numbers(fixity):
     geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
     with pytest.raises(ValueError, match="fixity"):

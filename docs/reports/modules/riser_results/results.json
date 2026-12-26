@@ -1,0 +1,708 @@
+{
+  "dynamic_fatigue": {
+    "aggregation": "one sea only; sum seas at identical station/fibre before taking a maximum",
+    "analysis_type": "dynamic",
+    "annual_hours_basis": 8760,
+    "case_id": "SYN-SCR-1",
+    "damage_basis": "air-equivalent benchmark damage",
+    "damage_per_year": 3.37041e-05,
+    "data_basis": "synthetic",
+    "duration_s": 3600.0,
+    "hot_spots": [
+      {
+        "arc_length_m": 0.0,
+        "cycles_per_year": 262.8,
+        "damage_per_year": 4.2130125e-06,
+        "fibre_deg": 0.0,
+        "name": "hang_off",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 15.0
+          },
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 25.0
+          }
+        ],
+        "scf": 1.2,
+        "stress_range_MPa": 25.0
+      },
+      {
+        "arc_length_m": 0.0,
+        "cycles_per_year": 262.8,
+        "damage_per_year": 4.2130125e-06,
+        "fibre_deg": 180.0,
+        "name": "hang_off",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 15.0
+          },
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 25.0
+          }
+        ],
+        "scf": 1.2,
+        "stress_range_MPa": 25.0
+      },
+      {
+        "arc_length_m": 20.0,
+        "cycles_per_year": 262.8,
+        "damage_per_year": 3.37041e-05,
+        "fibre_deg": 0.0,
+        "name": "touchdown",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 30.0
+          },
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 50.0
+          }
+        ],
+        "scf": 1.2,
+        "stress_range_MPa": 50.0
+      },
+      {
+        "arc_length_m": 20.0,
+        "cycles_per_year": 262.8,
+        "damage_per_year": 3.37041e-05,
+        "fibre_deg": 180.0,
+        "name": "touchdown",
+        "range_histogram": [
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 30.0
+          },
+          {
+            "cycles": 1.0,
+            "stress_range_MPa": 50.0
+          }
+        ],
+        "scf": 1.2,
+        "stress_range_MPa": 50.0
+      }
+    ],
+    "life_basis": "reciprocal benchmark annual damage; service life not established",
+    "life_years": 29669.98080352242,
+    "limitations": "screening sensitivity: three sea states, not a full fatigue analysis",
+    "load_case": {
+      "current": {
+        "speed_m_s": 0
+      },
+      "id": "synthetic-extreme",
+      "offset": 0,
+      "wave": {
+        "toward_deg": 180
+      }
+    },
+    "qualification_status": "not qualified",
+    "rainflow_source": "src/digitalmodel/structural/rainflow_cycles.py",
+    "regions_not_evaluated": [
+      "buoyancy_transitions",
+      "hog",
+      "sag"
+    ],
+    "run": {
+      "date": "2026-12-25T00:00:00Z",
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "result_file": "synthetic.sim"
+    },
+    "sea_state": {
+      "Hs_m": 2.0,
+      "Tp_s": 7.0,
+      "direction_deg": 180,
+      "id": "S1",
+      "occurrence": 0.015
+    },
+    "sn_curve": {
+      "log_a": 12.010299956639813,
+      "m": 3.0,
+      "name": "FAT80 single-slope screening benchmark",
+      "source": "https://strathprints.strath.ac.uk/52862/ section 3.2.1 / Figure 16",
+      "thickness_basis": "not qualified; factor unity assumed",
+      "thickness_correction": 1.0
+    },
+    "stress_geometry": {
+      "checked_wall_m": 0.0194,
+      "outside_diameter_m": 0.2731
+    }
+  },
+  "dynamic_strength": {
+    "analysis_type": "dynamic",
+    "arc_length_m": [
+      0.0,
+      10.0,
+      20.0,
+      30.0
+    ],
+    "bending_moment_kNm": [
+      0.0,
+      200.0,
+      400.0,
+      0.0
+    ],
+    "case_id": "SYN-SCR-1",
+    "data_basis": "synthetic",
+    "effective_tension_kN": [
+      3000.0,
+      2500.0,
+      2000.0,
+      500.0
+    ],
+    "envelopes": {
+      "bending_moment_kNm": {
+        "max": [
+          0.0,
+          200.0,
+          400.0,
+          0.0
+        ],
+        "min": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "static": [
+          0.0,
+          100.0,
+          200.0,
+          0.0
+        ]
+      },
+      "effective_tension_kN": {
+        "max": [
+          3000.0,
+          2500.0,
+          2000.0,
+          500.0
+        ],
+        "min": [
+          1000.0,
+          500.0,
+          -100.0,
+          0.0
+        ],
+        "static": [
+          2000.0,
+          1500.0,
+          1000.0,
+          500.0
+        ]
+      },
+      "von_mises_stress_MPa": {
+        "max": [
+          120.0,
+          150.0,
+          180.0,
+          0.0
+        ],
+        "min": [
+          80.0,
+          90.0,
+          100.0,
+          0.0
+        ],
+        "static": [
+          90.0,
+          100.0,
+          120.0,
+          0.0
+        ]
+      }
+    },
+    "hang_off_tension_kN": {
+      "dynamic_max": 3000.0,
+      "static": 2000.0
+    },
+    "load_case": {
+      "current": {
+        "speed_m_s": 0
+      },
+      "id": "synthetic-extreme",
+      "offset": 0,
+      "wave": {
+        "toward_deg": 180
+      }
+    },
+    "max_utilisation": {
+      "arc_length_m": 20.0,
+      "location": "touchdown",
+      "value": 0.5
+    },
+    "qualification_status": "not qualified",
+    "run": {
+      "date": "2026-12-25T00:00:00Z",
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "result_file": "synthetic.sim"
+    },
+    "software": {
+      "name": "synthetic",
+      "version": "report"
+    },
+    "stress_geometry": {
+      "checked_wall_m": 0.0194,
+      "outside_diameter_m": 0.2731
+    },
+    "top_angle_basis": "absolute from vertical; flex-joint excursion not evaluated",
+    "top_angle_deg": {
+      "dynamic_max": 12.0,
+      "dynamic_min": 8.0,
+      "static": 10.0
+    },
+    "touchdown": {
+      "arc_length_m": 20.0,
+      "dynamic_arc_max_m": 20.0,
+      "dynamic_arc_min_m": 20.0,
+      "earlier_contacts_m": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "fibre_deg": 0.0,
+      "stress_range_MPa": 50.0,
+      "utilisation": 0.5
+    },
+    "utilisation_method": {
+      "allowable_MPa": 360.0,
+      "basic_factor": 0.6666666666666666,
+      "basis": "native pressure/membrane/bending equivalent stress on checked section; screening only",
+      "design_case_factor": 1.2,
+      "design_case_factor_source": "docs/domains/risers/results-exchange/basis-v1.md#strength-screening-inputs",
+      "design_case_factor_status": "assumed, based on previous experience",
+      "load_condition": "extreme",
+      "name": "API RP 2RD legacy WSD equivalent stress / allowable",
+      "smys_MPa": 450,
+      "source": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:ApiRp2rdStrategy"
+    },
+    "von_mises_stress_MPa": [
+      120.0,
+      150.0,
+      180.0,
+      0.0
+    ],
+    "von_mises_utilisation": [
+      0.3333333333333333,
+      0.4166666666666667,
+      0.5,
+      0.0
+    ]
+  },
+  "inputs": {
+    "case_row": {
+      "case_id": "SYN-SCR-1",
+      "checked_wall_mm": "19.4000",
+      "fatigue_seas": "S1;S2",
+      "fatigue_stationary_seconds": "3600",
+      "outside_diameter_mm": "273.100",
+      "wall_thickness_mm": "25.600"
+    },
+    "dynamic_options": {
+      "analysis_type": "dynamic",
+      "design_case_factor": 1.2,
+      "fibres_deg": [
+        0,
+        180
+      ],
+      "load_case": {
+        "current": {
+          "speed_m_s": 0
+        },
+        "id": "synthetic-extreme",
+        "offset": 0,
+        "wave": {
+          "toward_deg": 180
+        }
+      },
+      "load_condition": "extreme",
+      "period_s": [
+        150,
+        3750
+      ],
+      "scf": 1.2,
+      "sea_state": {
+        "Hs_m": 2.0,
+        "Tp_s": 7.0,
+        "direction_deg": 180,
+        "id": "S1",
+        "occurrence": 0.015
+      },
+      "smys_MPa": 450
+    },
+    "dynamic_snapshot": {
+      "arc_length": [
+        0,
+        10,
+        20,
+        30
+      ],
+      "data_basis": "synthetic",
+      "earlier_contacts": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "hang_off_tension": {
+        "history": [
+          1800,
+          2600,
+          2000,
+          3000,
+          2200
+        ],
+        "static": 2000
+      },
+      "profiles": {
+        "bending_moment": {
+          "max": [
+            0,
+            200,
+            400,
+            0
+          ],
+          "min": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "static": [
+            0,
+            100,
+            200,
+            0
+          ]
+        },
+        "effective_tension": {
+          "max": [
+            3000,
+            2500,
+            2000,
+            500
+          ],
+          "min": [
+            1000,
+            500,
+            -100,
+            0
+          ],
+          "static": [
+            2000,
+            1500,
+            1000,
+            500
+          ]
+        },
+        "von_mises_stress": {
+          "max": [
+            120000,
+            150000,
+            180000,
+            0
+          ],
+          "min": [
+            80000,
+            90000,
+            100000,
+            0
+          ],
+          "static": [
+            90000,
+            100000,
+            120000,
+            0
+          ]
+        }
+      },
+      "software": {
+        "name": "synthetic",
+        "version": "report"
+      },
+      "stress_geometry": {
+        "checked_wall_m": 0.0194,
+        "outside_diameter_m": 0.2731
+      },
+      "stress_histories": [
+        {
+          "arc_length": 0,
+          "fibre_deg": 0,
+          "name": "hang_off",
+          "stress": [
+            0,
+            20000,
+            5000,
+            25000,
+            0
+          ]
+        },
+        {
+          "arc_length": 0,
+          "fibre_deg": 180,
+          "name": "hang_off",
+          "stress": [
+            0,
+            -20000,
+            -5000,
+            -25000,
+            0
+          ]
+        },
+        {
+          "arc_length": 20,
+          "fibre_deg": 0,
+          "name": "touchdown",
+          "stress": [
+            0,
+            40000,
+            10000,
+            50000,
+            0
+          ]
+        },
+        {
+          "arc_length": 20,
+          "fibre_deg": 180,
+          "name": "touchdown",
+          "stress": [
+            0,
+            -40000,
+            -10000,
+            -50000,
+            0
+          ]
+        }
+      ],
+      "times_s": [
+        150,
+        1050,
+        1950,
+        2850,
+        3750
+      ],
+      "top_angle": {
+        "history": [
+          8,
+          12,
+          10,
+          11,
+          9
+        ],
+        "static": 10
+      },
+      "touchdown_arc_length": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "units": {
+        "angle": "deg",
+        "force": "kN",
+        "length": "m",
+        "moment": "kN.m",
+        "stress": "kPa"
+      }
+    },
+    "run": {
+      "date": "2026-12-25T00:00:00Z",
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "result_file": "synthetic.sim"
+    },
+    "static_options": {
+      "analysis_type": "static",
+      "design_case_factor": 1.0,
+      "load_case": {
+        "current": {
+          "speed_m_s": 0
+        },
+        "id": "synthetic-functional",
+        "offset": 0,
+        "wave": null
+      },
+      "load_condition": "functional",
+      "smys_MPa": 450
+    }
+  },
+  "rainflow_touchdown_MPa": [
+    [
+      30.0,
+      1.0
+    ],
+    [
+      50.0,
+      0.5
+    ],
+    [
+      50.0,
+      0.5
+    ]
+  ],
+  "refusals": [
+    {
+      "check": "utilisation at 20 m raised from 0.5 to 0.4 without the stress",
+      "message": "utilisation: inconsistent equivalent stress / allowable",
+      "refused": true
+    },
+    {
+      "check": "peak moved to the 10 m station",
+      "message": "max_utilisation: inconsistent station",
+      "refused": true
+    },
+    {
+      "check": "allowable set to zero",
+      "message": "allowable_MPa: must be positive",
+      "refused": true
+    },
+    {
+      "check": "touchdown placed between stations (15 m)",
+      "message": "touchdown: inconsistent station or utilisation",
+      "refused": true
+    },
+    {
+      "check": "boolean offset",
+      "message": "offset: expected a number",
+      "refused": true
+    },
+    {
+      "check": "integer beyond float range as offset (F1)",
+      "message": "offset: invalid numeric value",
+      "refused": true
+    }
+  ],
+  "static_strength": {
+    "analysis_type": "static",
+    "arc_length_m": [
+      0.0,
+      10.0,
+      20.0,
+      30.0
+    ],
+    "bending_moment_kNm": [
+      0.0,
+      100.0,
+      200.0,
+      0.0
+    ],
+    "case_id": "SYN-SCR-1",
+    "data_basis": "synthetic",
+    "effective_tension_kN": [
+      2000.0,
+      1500.0,
+      1000.0,
+      500.0
+    ],
+    "envelopes": {
+      "bending_moment_kNm": {
+        "max": null,
+        "min": null,
+        "static": [
+          0.0,
+          100.0,
+          200.0,
+          0.0
+        ]
+      },
+      "effective_tension_kN": {
+        "max": null,
+        "min": null,
+        "static": [
+          2000.0,
+          1500.0,
+          1000.0,
+          500.0
+        ]
+      },
+      "von_mises_stress_MPa": {
+        "max": null,
+        "min": null,
+        "static": [
+          90.0,
+          100.0,
+          120.0,
+          0.0
+        ]
+      }
+    },
+    "hang_off_tension_kN": {
+      "dynamic_max": null,
+      "static": 2000.0
+    },
+    "load_case": {
+      "current": {
+        "speed_m_s": 0
+      },
+      "id": "synthetic-functional",
+      "offset": 0,
+      "wave": null
+    },
+    "max_utilisation": {
+      "arc_length_m": 20.0,
+      "location": "touchdown",
+      "value": 0.4
+    },
+    "qualification_status": "not qualified",
+    "run": {
+      "date": "2026-12-25T00:00:00Z",
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "result_file": "synthetic.sim"
+    },
+    "software": {
+      "name": "synthetic",
+      "version": "report"
+    },
+    "stress_geometry": {
+      "checked_wall_m": 0.0194,
+      "outside_diameter_m": 0.2731
+    },
+    "top_angle_basis": "absolute from vertical; flex-joint excursion not evaluated",
+    "top_angle_deg": {
+      "dynamic_max": null,
+      "dynamic_min": null,
+      "static": 10.0
+    },
+    "touchdown": {
+      "arc_length_m": 20.0,
+      "dynamic_arc_max_m": null,
+      "dynamic_arc_min_m": null,
+      "earlier_contacts_m": [
+        []
+      ],
+      "fibre_deg": null,
+      "stress_range_MPa": null,
+      "utilisation": 0.4
+    },
+    "utilisation_method": {
+      "allowable_MPa": 300.0,
+      "basic_factor": 0.6666666666666666,
+      "basis": "native pressure/membrane/bending equivalent stress on checked section; screening only",
+      "design_case_factor": 1.0,
+      "design_case_factor_source": "docs/domains/risers/results-exchange/basis-v1.md#strength-screening-inputs",
+      "design_case_factor_status": "assumed, based on previous experience",
+      "load_condition": "functional",
+      "name": "API RP 2RD legacy WSD equivalent stress / allowable",
+      "smys_MPa": 450,
+      "source": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:ApiRp2rdStrategy"
+    },
+    "von_mises_stress_MPa": [
+      90.0,
+      100.0,
+      120.0,
+      0.0
+    ],
+    "von_mises_utilisation": [
+      0.3,
+      0.3333333333333333,
+      0.4,
+      0.0
+    ]
+  }
+}

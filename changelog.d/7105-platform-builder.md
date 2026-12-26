@@ -1,0 +1,1 @@
+- floating_wind `platform_cases.to_modular_spec` now refuses a case builder other than "iea15", "oc4" or None, instead of sending any other name to the OC4 builder (F44), part of #7105.

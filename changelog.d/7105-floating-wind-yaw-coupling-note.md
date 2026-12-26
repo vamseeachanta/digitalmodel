@@ -1,0 +1,1 @@
+- `floating_wind.fowt_static_checks.natural_periods` now returns `yaw_coupling`: the yaw column of M + A and K at the yaw frequency and a note when a term couples yaw to another degree of freedom (F41, report revision X, #7105).

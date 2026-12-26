@@ -323,7 +323,8 @@ EXPECTED = {
     "annular_clearance_mm": 38.0,
     "burst_pressure_mpa": 54.36033051522511,
     "collapse_pressure_mpa": 35.89315133393918,
-    "flexjoint_utilisation": -0.125,
+    # F20 (#7102): a signed angle enters as its magnitude; main gave -0.125.
+    "flexjoint_utilisation": 0.5,
     "gumbel_quantile_degenerate": 10.0,
     "half_cycle_histogram_negative": [0, 1],
     "hydrodynamic_od_m_zero": 0.001,

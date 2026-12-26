@@ -19,6 +19,7 @@ from digitalmodel.ansys.cylinder_results import (
     parse_e24,
 )
 from digitalmodel.ansys.cylinder_results_native_listings import normalize_presol
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 D = Decimal
 COMPONENTS = ("SX", "SY", "SZ", "SXY", "SYZ", "SXZ")
@@ -173,13 +174,37 @@ def _not_evaluated(reason):
     return {"status": "NOT_EVALUATED", "reason": reason}
 
 
-def _check(value, limit):
+def _check(value, limit, unit, reference=None):
+    """Evaluate value <= limit with the shared operator and keep its record.
+
+    With a reference, the operator is absolute_residual |value - reference|;
+    without one it is signed_value on a demand that is already nonnegative.
+    """
+    outcome = Criterion(
+        operator="signed_value" if reference is None else "absolute_residual",
+        comparator="<=",
+        response_unit=unit,
+        limit=Quantity(limit.value, unit),
+        source=limit.reference,
+    ).evaluate(
+        Quantity(value, unit),
+        None if reference is None else Quantity(reference, unit),
+    )
+    metric = outcome.metric
     return {
-        "status": "PASS" if value <= limit.value else "NON_PASS",
-        "demand": value,
+        "status": "PASS" if outcome.status == "PASS" else "NON_PASS",
+        "demand": D(metric.numerator) / D(metric.denominator),
         "limit": limit.value,
         "reference": limit.reference,
+        "criterion": outcome.to_record(),
     }
+
+
+def _residual_check(components, limit, unit):
+    """Largest |component - 0| of a resultant that must vanish."""
+    governing = max(components, key=abs)
+    # Zero is the equilibrium origin of the residual, not an engineering limit.
+    return _check(governing, limit, unit, reference=D(0))
 
 
 def _balance(equilibrium, result_set):
@@ -212,8 +237,10 @@ def _balance(equilibrium, result_set):
         for i in range(3):
             force[i] += row.force[i]
             moment[i] += cross[i] + row.couple[i]
-    fc = _check(max(map(abs, force)), eq.force_limit)
-    mc = _check(max(map(abs, moment)), eq.moment_limit)
+    # Units are N and N mm: Wrench is declared in N, mm and N mm, and the
+    # result set's length unit is checked as mm above.
+    fc = _residual_check(force, eq.force_limit, "N")
+    mc = _residual_check(moment, eq.moment_limit, "N mm")
     return {
         "status": "PASS" if fc["status"] == mc["status"] == "PASS" else "NON_PASS",
         "force": tuple(force),
@@ -413,7 +440,9 @@ def audit_tensors(
         elif measure not in limits:
             criteria[measure] = _not_evaluated("Cited allowable not supplied")
         else:
-            criteria[measure] = _check(result[measure], limits[measure])
+            criteria[measure] = _check(
+                result[measure], limits[measure], result_set.stress_unit
+            )
     return result
 
 

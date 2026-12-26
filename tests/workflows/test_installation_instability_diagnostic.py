@@ -10,6 +10,13 @@ from digitalmodel.workflows import installation_instability_diagnostic as diag
 PNG = object()
 
 
+class General(NS):
+    """Records the order of General data writes."""
+    def __setattr__(self, name, value):
+        self.__dict__.setdefault('writes', []).append(name)
+        super().__setattr__(name, value)
+
+
 class Line(NS):
     def TimeHistory(self, variable, period=None, objectExtra=None):
         self.model.calls.append((self.name, variable, period, objectExtra))
@@ -19,7 +26,8 @@ class Line(NS):
 
 class Model:
     def __init__(self, state, stop, raise_run=False):
-        self.general = NS(ImplicitConstantTimeStep=0.05, StageDuration=[80.0, 600.0])
+        self.general = General(DynamicsSolutionMethod='Implicit time domain', ImplicitUseVariableTimeStep='No',
+                               ImplicitConstantTimeStep=0.05, StageDuration=[80.0, 600.0])
         self.state_name, self.raise_run = state, raise_run
         self.samples = int(stop / 0.5) + 1
         self.simulationTimeStatus = NS(CurrentTime=stop)
@@ -46,9 +54,11 @@ class Model:
 @pytest.fixture
 def fake(monkeypatch, tmp_path):
     made, kwargs = [], []
-    def factory(state='SimulationStoppedUnstable', stop=4.0, raise_run=False):
+    def factory(state='SimulationStoppedUnstable', stop=4.0, raise_run=False, general=None):
         def model(**kw):
-            kwargs.append(kw); made.append(Model(state, stop, raise_run)); return made[-1]
+            kwargs.append(kw); made.append(Model(state, stop, raise_run))
+            vars(made[-1].general).update(general or {}, writes=[])
+            return made[-1]
         return NS(Model=model, oeEndA='A', oeEndB='B', pnWholeSimulation='whole', BitmapFileFormat=NS(PNG=PNG),
                   SpecifiedPeriod=lambda start, end: ('period', start, end))
     monkeypatch.setattr(diag, '_state', lambda model: model.state_name)
@@ -160,3 +170,65 @@ def test_extract_setup_failure_recorded(fake, tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         diag.extract_histories(sim, tmp_path / 'e', cpus=[60], api=factory())
     assert 'corrupt' in json.loads((tmp_path / 'e' / 'histories.json').read_text())['stage_errors']['setup']
+
+
+# Orcina, OrcaFlex online help (unversioned, accessed 2026-10-19), General data: Implicit integration: the
+# constant time step is read only by the implicit time-domain method with "Use variable time step" off (#2132).
+IMPLICIT = 'Implicit time domain'
+
+
+@pytest.mark.parametrize('variable', ['Yes', 'No'])
+def test_time_step_override_selects_the_constant_step_mode_first(fake, tmp_path, variable):
+    factory, made, _, model = fake
+    api = factory(general={'ImplicitUseVariableTimeStep': variable})
+    record = diag.run_case(model, tmp_path / variable, cpus=[60], api=api, time_step=15 * 0.002)
+    general = made[0].general
+    assert general.writes == ['ImplicitUseVariableTimeStep', 'ImplicitConstantTimeStep']
+    # 15 x 0.002 = 0.030000000000000002 s, written and recorded unrounded
+    assert general.ImplicitConstantTimeStep == record['time_step_s'] == 15 * 0.002
+    assert general.ImplicitUseVariableTimeStep == record['implicit_variable_time_step'] == 'No'
+    assert not hasattr(general, 'ImplicitVariableMaxTimeStep')
+
+
+@pytest.mark.parametrize('method', ['Explicit time domain', 'Frequency domain'])
+def test_time_step_override_refused_when_the_method_ignores_it(fake, tmp_path, method):
+    factory, made, _, model = fake
+    with pytest.raises(ValueError, match='no effect'):
+        diag.run_case(model, tmp_path / 'm', cpus=[60], api=factory(general={'DynamicsSolutionMethod': method}),
+                      time_step=0.025)
+    assert made[0].general.writes == [] and made[0].general.ImplicitConstantTimeStep == 0.05
+    assert 'no effect' in json.loads((tmp_path / 'm' / 'diagnostic.json').read_text())['stage_errors']['setup']
+
+
+@pytest.mark.parametrize('variable,method,expected', [('No', IMPLICIT, 0.05), (False, IMPLICIT, 0.05),
+                                                      ('Yes', IMPLICIT, None), (True, IMPLICIT, None),
+                                                      ('No', 'Explicit time domain', None),
+                                                      ('No', 'Frequency domain', None)])
+def test_unchanged_model_records_only_an_active_constant_step(fake, tmp_path, variable, method, expected):
+    factory, made, _, model = fake
+    api = factory(general={'ImplicitUseVariableTimeStep': variable, 'DynamicsSolutionMethod': method})
+    record = diag.run_case(model, tmp_path / 'u', cpus=[60], api=api)
+    assert record['time_step_s'] == expected and made[0].general.writes == []
+    assert record['dynamics_solution_method'] == method and record['implicit_variable_time_step'] == variable
+
+
+@pytest.mark.parametrize('name,value', [
+    ('time_step', True), ('time_step', np.bool_(True)), ('time_step', '0.1'), ('time_step', 0.1j),
+    ('time_step', float('inf')), ('time_step', np.ma.masked), ('view_size', 0.0), ('view_size', -1.0),
+    ('view_size', float('nan')), ('view_size', True), ('view_size', None), ('view_size', '60'),
+    ('cpus', [True]), ('cpus', [-1]), ('cpus', [1.0]), ('cpus', ['1']), ('cpus', [None]), ('cpus', [60, np.nan])])
+def test_malformed_inputs_refused_before_output(fake, tmp_path, name, value):
+    factory, made, _, model = fake
+    kwargs = dict(cpus=[60], time_step=0.025, view_size=60.0)
+    kwargs[name] = value
+    with pytest.raises((TypeError, ValueError)):
+        diag.run_case(model, tmp_path / 'bad', api=factory(), **kwargs)
+    assert not (tmp_path / 'bad').exists() and not made
+
+
+def test_numpy_scalar_inputs_accepted(fake, tmp_path):
+    factory, made, _, model = fake
+    record = diag.run_case(model, tmp_path / 'np', cpus=[np.int32(0), np.int64(60)], api=factory(),
+                           time_step=np.float32(0.025), view_size=np.int32(60))
+    assert record['cpu_affinity'] == [0, 60] and record['time_step_s'] == float(np.float32(0.025))
+    assert made[0].defaultViewParameters.ViewSize == 60.0
