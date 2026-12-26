@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="221c4fb96941da10be9db1043af0b54fb11c802f",
+    reviewed_revision="d493c58fccc5ea7426aa43c1f2572864dab2b35d",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -32,7 +32,13 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
               "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
               "which the squash merge dropped, so the reviewed-revision test failed on main "
-              "(#8189). No reported value changes."}],
+              "(#8189). No reported value changes."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "Fixes F5 (#8198): the instrument bubble is drawn from the parsed tag, letter "
+              "block on top and loop number alone below, both upper case, so a (SIS) suffix "
+              "is no longer drawn on the loop line. Section 2 now says the package loads NumPy "
+              "on import. Rebinds the reviewed source revision to branch commit d493c58f, "
+              "which holds the new sheet.py and __init__.py bytes."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F5 and open findings F3 and F4. All inputs\n"
