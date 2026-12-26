@@ -1,0 +1,1 @@
+- OrcaFlex admission refuses a G2 or G5 PASS evidence record that lacks its own checks, each with a criterion, a disposition and PASS status (#2520).

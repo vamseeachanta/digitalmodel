@@ -23,6 +23,9 @@ from typing import Any
 
 # AQG r0 sections 4–9, as mapped in docs/agent-pack.md section 5, C01–C14.
 REQUIRED_GATES = ("G0", "G1", "G2", "G3", "G4", "G5")
+# Gates whose PASS rests on independent checks that keep their own record
+# (issue 2520): G2 independent statics checks, G5 report traceability.
+CHECKED_GATES = ("G2", "G5")
 
 
 class AdmissionRefused(ValueError):
@@ -101,6 +104,10 @@ class AdmissionContext:
                 )
             ):
                 raise AdmissionRefused("B3", f"{name} is unqualified or unexplained")
+            if name in CHECKED_GATES and gate.get("status") == "PASS" and not _checks(gate):
+                raise AdmissionRefused(
+                    "B3", f"{name} PASS lacks its own checks, each with criterion, "
+                          "disposition and PASS status")
 
         if (not _text(expected_version) or record.get("program") != "OrcaFlex"
                 or record.get("program_version") != expected_version):
@@ -172,6 +179,16 @@ def record_payload(record: Mapping[str, Any]) -> bytes:
         {key: value for key, value in record.items() if key != "signature"},
         sort_keys=True, separators=(",", ":"), allow_nan=False,
     ).encode("utf-8")
+
+
+def _checks(gate: Mapping[str, Any]) -> bool:
+    """True for a nonempty list of PASS checks, each with criterion and disposition text."""
+    checks = gate.get("checks")
+    return isinstance(checks, list) and bool(checks) and all(
+        isinstance(item, Mapping) and item.get("status") == "PASS"
+        and _text(item.get("criterion")) and _text(item.get("disposition"))
+        for item in checks
+    )
 
 
 def _text(value: Any) -> bool:
