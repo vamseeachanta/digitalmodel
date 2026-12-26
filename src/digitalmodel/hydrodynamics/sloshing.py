@@ -112,6 +112,12 @@ def _require_finite_positive(**values: float) -> None:
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
+def _require_n_modes(n_modes: int) -> None:
+    """Raise ValueError unless ``n_modes`` is an integer >= 1 (bool refused; #6296)."""
+    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
+        raise ValueError(f"n_modes must be an integer >= 1, got {n_modes!r}")
+
+
 def _period_from_omega_sq(omega_sq: float) -> float:
     """Return 2*pi/sqrt(omega_sq); raise ValueError if omega_sq is not finite and > 0.
 
@@ -138,6 +144,7 @@ def rectangular_tank_periods(
     if length <= 0 or fill_depth <= 0:
         raise ValueError("length and fill_depth must be positive")
     _require_finite_positive(length=length, fill_depth=fill_depth, g=g)
+    _require_n_modes(n_modes)
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:
@@ -237,6 +244,7 @@ def oval_tank_periods(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
             f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
         )
+    _require_n_modes(n_modes)
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
     periods: List[float] = []
     n = 1
