@@ -1,0 +1,1 @@
+- Count the anchor method register (`data/anchors/`, #7320) as a Soil row of the riser input-database register: 4 method rows (drag embedment, suction caisson installation, plate anchor, and dynamically installed anchors, not established). An implemented method without a resolved source_id, or whose source has no locator for it, stops generation.
