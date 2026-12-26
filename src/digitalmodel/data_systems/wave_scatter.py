@@ -77,6 +77,15 @@ mostly absent. The largest hourly Hs is 5.60 m
 on 2023-12-16T02 UTC; one DPD of 23.53 s (2019-07-20T23 UTC) puts the row on
 the 1 to 30 s period edges. ``build_ndbc_42001_multiyear_record`` rebuilds it.
 
+A shelf-edge Gulf of Mexico row, ``ndbc-42040-2019-2023`` (#7308), comes from
+the historical stdmet files of buoy 42040 (Luke Offshore Test Platform, 63 nm
+south of Dauphin Island, AL, 192 m water depth), 2019 to 2023, built by the
+same script and rule. 36,567 of the 43,824 hours hold both Hs and Tp. The
+files hold no records between 2020-09-15 01:50 and 2021-04-16 15:50 UTC; the
+2020 file stops while Hs is 5.67 m, so that storm's peak is not counted. The
+largest hourly Hs is 8.27 m on 2021-08-29T13 UTC.
+``build_ndbc_42040_multiyear_record`` rebuilds it.
+
 An earlier 44008 row, ``ndbc-44008-2015-2018``, comes from the historical
 stdmet files 44008h2015 to 44008h2018, built by the same script and rule. The
 station has no 2014 file, so 2015 starts the run of files that joins the
@@ -147,6 +156,10 @@ NDBC_42002_2019_2023_MWD = (
 NDBC_42001_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42001_2019_2023_hourly.csv"
 NDBC_42001_2019_2023_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_42001_2019_2023_hourly_mwd.csv"
+)
+NDBC_42040_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42040_2019_2023_hourly.csv"
+NDBC_42040_2019_2023_MWD = (
+    _ROOT / "data" / DATABASE / "series" / "ndbc_42040_2019_2023_hourly_mwd.csv"
 )
 
 # Bin widths of the catalogue rows. They are a counting choice of this
@@ -623,10 +636,54 @@ def build_ndbc_42001_multiyear_record(
     }
 
 
+def build_ndbc_42040_multiyear_record(
+    path: str | Path = NDBC_42040_2019_2023,
+    direction_path: str | Path = NDBC_42040_2019_2023_MWD,
+) -> dict[str, Any]:
+    """Catalogue row of NDBC station 42040 (Luke Offshore Test Platform), 2019-2023.
+
+    The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    the yearly historical stdmet files 42040h2019 to 42040h2023 (the used
+    record nearest each top of hour within 30 minutes). Hs reaches 8.27 m and
+    DPD 14.81 s, inside the 12 m and 18 s outer edges of the one-year row.
+    Position and water depth are those of the NDBC station page as read on
+    26 Dec 2026. The direction table counts the MWD of the same chosen records
+    (``--mwd`` extract of the same script).
+    """
+    rows = read_hourly(path)
+    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    return {
+        "id": "ndbc-42040-2019-2023",
+        "status": "cited",
+        "citation_id": "ndbc-42040-stdmet-2019-2023",
+        "station": {"publisher_id": "42040", "latitude_deg": 29.207, "longitude_deg": -88.237,
+                    "water_depth_m": 192.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_S),
+        "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
+        "wave_direction": direction,
+        "not_established": [
+            "a gap-free five-year scatter: the files hold no records between"
+            " 2020-09-15 01:50 and 2021-04-16 15:50 UTC (5,126 hours without Hs and Tp)",
+            "hurricane extremes and return-period values: the 2020 file stops at"
+            " 2020-09-15 01:50 UTC while Hs is 5.67 m, so that storm's peak is not"
+            " counted; the largest hourly Hs, 8.27 m on 2021-08-29, is a measured"
+            " value, not a design extreme",
+            "deployment positions during 2019-2023: the stdmet files hold no position;"
+            " the station-page position of 26 Dec 2026 is used",
+            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
+            " only; no spectral directional data are counted",
+        ],
+    }
+
+
 RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
                    build_dotwa_cape_naturaliste_record, build_ndbc_44008_multiyear_record,
                    build_ndbc_42002_multiyear_record, build_ndbc_44008_2015_2018_record,
-                   build_ndbc_42001_multiyear_record)
+                   build_ndbc_42001_multiyear_record, build_ndbc_42040_multiyear_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
