@@ -123,3 +123,14 @@ def test_register_lists_the_plate_method():
     assert plate["status"] == "implemented"
     assert plate["implementation"] == "digitalmodel.geotechnical.plate_anchors.plate_anchor_static_resistance"
     assert "Eq. (3.4)" in plate["locator"] and "keying" in plate["gap"]
+
+
+def test_keying_text_cites_appendix_i():
+    # Appendix I2 Eq. (I-2) gives a tentative keying distance; the text must not say the RP has none.
+    import digitalmodel.geotechnical.plate_anchors as module
+
+    gap = load_anchor_methods()["vertically_loaded_plate"]["gap"]
+    note = [n for n in plate_anchor_static_resistance(**BASE).notes if "keying" in n]
+    for text in (gap, note[0], module.__doc__):
+        assert "Eq. (I-2)" in text and "(0.60 +/- 0.20) WF" in text
+        assert "no formula" not in text and "keying loss not established" not in text

@@ -10,8 +10,12 @@ strength profile of Eq. (3.6): su(z) = su,0 + k * z. Units: m, kPa, kN.
 
 Not covered: the cyclic loading factor Ucy (Sec. 3.2.5), so this is the static
 resistance, not RC; the layered-clay su,mean of Eqs. (3.5), (3.7) and (3.8); the
-design resistance of Sec. 3.3; and keying loss, for which Sec. 5.2 asks for
-geotechnical analysis and testing and gives no formula.
+design resistance of Sec. 3.3; and the keying distance. Sec. 5.1 refers keying
+to Appendix I, whose Sec. I2 Eq. (I-2) gives a tentative keying distance
+dz_k = (0.60 +/- 0.20) WF for push-in plate anchors with a keying flap (it may
+double without a flap and is less for drag-in anchors), added to the calculated
+depth by Eq. (I-1). That is not implemented here: z is taken as the final,
+as-keyed plate depth.
 """
 
 from __future__ import annotations
@@ -47,7 +51,8 @@ class PlateAnchorResult:
         "static resistance: cyclic loading factor Ucy (Sec. 3.2.5) not applied",
         "no partial safety factor applied (Sec. 3.3)",
         "single clay layer with linear strength; layered su,mean (Eqs. 3.7-3.8) not applied",
-        "keying loss not established: Sec. 5.2 gives no formula",
+        "keying distance not implemented: Appendix I2 Eq. (I-2) gives a tentative "
+        "dz_k = (0.60 +/- 0.20) WF for push-in anchors with a keying flap; z is the as-keyed depth",
     ])
 
 

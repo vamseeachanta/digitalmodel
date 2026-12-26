@@ -29,7 +29,7 @@
       "locator": "Sec. 3.2.1 Eq. (3.2), Sec. 3.2.2 Eq. (3.4), Sec. 3.2.3, Sec. 3.2.4 Eq. (3.6)",
       "implementation": "digitalmodel.geotechnical.plate_anchors.plate_anchor_static_resistance",
       "anchor_models": [],
-      "gap": "cyclic loading factor Ucy (Sec. 3.2.5), layered-clay su,mean (Eqs. 3.7-3.8) and design resistance (Sec. 3.3) not implemented; keying loss not established (Sec. 5.2 gives no formula)"
+      "gap": "cyclic loading factor Ucy (Sec. 3.2.5), layered-clay su,mean (Eqs. 3.7-3.8) and design resistance (Sec. 3.3) not implemented; keying distance not implemented (Appendix I2 Eq. (I-2) gives a tentative dz_k = (0.60 +/- 0.20) WF for push-in anchors with a keying flap); the April 2017 edition was not read"
     },
     {
       "id": "dynamically_installed",
