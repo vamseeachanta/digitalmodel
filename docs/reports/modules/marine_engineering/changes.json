@@ -18,5 +18,10 @@
     "change": "Adds calm_buoy_fatigue: a synthetic constant-amplitude tension history on 84 mm studless chain worked by hand (H6), and probes of the input refusals F3 to F5 fixed by #8289. Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value changes. F2 stays open for the other sub-packages.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 66be9cfc (the merge of #8632), which holds the bound bytes. The previous revision named 019a6d2c, a commit of that pull request that the squash merge left off main. No reported value changes. F2 stays open.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]
