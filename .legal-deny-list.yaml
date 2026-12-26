@@ -666,3 +666,13 @@ exclusions:
     line_sha256:
       - 1478ac7426c4b3dce175e371a41e71ee047d3f6b72318d72521f02abfdbca739
       - 2a6b66c46e3fcdaad1fa7e539d0fb042f576b7d1321b32afc60bb0bf8acbe440
+  - path: docs/registry/workflows/mooring-fatigue@2.yaml
+    reason: The workflow registry names a pinned row <id>@<version>.yaml (workflow_registry.row_path); the file name is not an e-mail address.
+    rule: foreign-domain-email
+    line_sha256:
+      - 12b64741c9d12f4b4c0ca262cdd16527a16e3678b846c4095f1b4722b375e3cb
+  - path: docs/domains/sensitivity-index.md
+    reason: Link to a published article on the public website; the slug names a public well incident.
+    line_sha256:
+      - 4025d4adc110c82b7a78f639cae31df4954ac3faa5c03d5c7d8757e76e51184a
+    token_sha256: 3dde85333f66d050b1477e8e00945e201f2d7de0ac9e8f060dd652539635bb68

@@ -24,8 +24,9 @@ def test_method_register_names_source_locators_and_gaps():
     assert drag["locator"] == "Section 7.5.2, Equation 7-2, Table 7.5-1"
     assert drag["source_id"] == "navfac_sp2209"
     assert set(drag["anchor_models"]) == set(DRAG_ANCHOR_POWER_LAW)
-    for mid in ("vertically_loaded_plate", "dynamically_installed"):
-        assert methods[mid]["status"] == "not established" and methods[mid]["gap"]
+    assert methods["vertically_loaded_plate"]["status"] == "implemented"
+    assert methods["dynamically_installed"]["status"] == "not established"
+    assert methods["dynamically_installed"]["gap"]
 
 
 def test_worked_matrix_count_and_spot_value():

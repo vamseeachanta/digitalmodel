@@ -158,8 +158,16 @@ ID, resolves to a package entry. A pin without retained bytes refuses as not
 retained, separately from a digest mismatch. Its receipt marks
 <code>reproducibility</code> as <code>NOT_EVALUATED</code>: the case is not
 rerun. No builder uses it yet.</p>
+<p><code>check_module_closure</code> refuses a runtime module inventory unless
+every parent package of each inventoried module and the module of every
+executable entrypoint (<code>module</code> or <code>module:attr</code>) are
+inventoried; malformed or keyword names refuse first. Its receipt marks
+<code>attributes</code>, <code>module_origins</code> and
+<code>bytecode_identity</code> as <code>NOT_EVALUATED</code>. No collector
+uses it yet.</p>
 <p>Later adapters will apply builder-specific rights
-declarations, independent required-payload sets, runtime parent/entrypoint inventories and post-call import evidence.
+declarations, independent required-payload sets and post-call import and
+bytecode-origin evidence.
 Builders will be migrated individually with their existing physics and criteria
 preserved. This helper does not establish continuous process observation.</p>
 

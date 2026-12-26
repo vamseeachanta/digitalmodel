@@ -3,7 +3,9 @@
 """Cited spudcan case catalogue, solver-neutral case specs and their screen.
 
 The catalogue in ``data/spudcan_penetration/`` holds published sand-over-clay
-field profiles (Hossain et al. 2019, Sites 2 and 3) with a citation per row.
+field profiles (Hossain et al. 2019, Sites 2 to 5; Site 5 also on its
+weighted-average clay strength) and the four-layer Site 1 profile
+(``profile_type`` ``layered``), with a citation per row.
 ``expand_cases`` turns rows and parameter ranges into solver-neutral case
 specs (geometry, materials, environment, soil, load case, method, sources).
 ``evaluate_case`` runs the existing Hu et al. (2015) equations 4-14 screen in
@@ -13,8 +15,14 @@ Limits: water depth is recorded but does not enter the screen, which uses
 effective stresses only (buoyancy, dynamics, cyclic loading and scour are
 excluded). The post-peak and mobilisation branches are the illustrative
 connections documented in the spudcan module. Site 2 is a documented false
-negative of this formulation and stays one. No solver writer exists for
-spudcans yet; the neutral spec is the interface for one.
+negative of this formulation and stays one, as are Site 4 (stiff clay beyond
+the Hu calibration, one leg of three punched through) and Site 5 on its
+statistical-average clay strength; Site 5 on the weighted-average strength
+flags the observed punch-through. At its published preload the
+Site 3 screen agrees with the field record (no punch-through). The Hu two-layer
+screen does not cover a layered row: its case specs carry every layer, and
+``evaluate_case`` refuses them. No solver writer exists for spudcans yet; the
+neutral spec is the interface for one.
 """
 
 from __future__ import annotations
@@ -57,8 +65,10 @@ def load_spudcan_cases(directory: str | Path, *,
                        allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated catalogue rows, each with its resolved ``citation``.
 
-    Checks the schema, unit table, row citations, the synthetic opt-in and the
-    Hu calibration bounds of every row (through ``SandOverClay.validate``).
+    Checks the schema, unit table, row citations, the synthetic opt-in, that
+    an observed final penetration range is [low, high] with low <= high (equal
+    within ``rel_tol=1e-9`` counts as equal), and the Hu calibration bounds of
+    every row (through ``SandOverClay.validate``).
 
     Raises:
         CatalogueValidationError: files, schema, citations or values fail.
@@ -104,8 +114,15 @@ def load_spudcan_cases(directory: str | Path, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
+        observed = row["published"]["observed_final_penetration_m"]
+        if observed is not None and observed[0] > observed[1] and not math.isclose(
+                observed[0], observed[1], rel_tol=1e-9):
+            raise CatalogueValidationError(f"{row['id']}: observed penetration range is reversed")
         try:
-            profile_from_row(row).validate()
+            if row["profile_type"] == "layered":
+                _check_layers(row["soil"]["layers"])
+            else:
+                profile_from_row(row).validate()
         except ValueError as exc:
             raise CatalogueValidationError(f"{row['id']}: {exc}") from None
         result.append({**row, "citation": citation})
@@ -114,8 +131,21 @@ def load_spudcan_cases(directory: str | Path, *,
     return result
 
 
+def _check_layers(layers: list[dict[str, Any]]) -> None:
+    """Require contiguous layers of positive thickness from the mudline."""
+    top = 0.0
+    for index, layer in enumerate(layers):
+        if not math.isclose(layer["top_m"], top, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(f"layer {index} does not start where the layer above ends")
+        if layer["bottom_m"] <= layer["top_m"]:
+            raise ValueError(f"layer {index} has no thickness")
+        top = layer["bottom_m"]
+
+
 def profile_from_row(row: dict[str, Any]) -> SandOverClay:
-    """Build the screen profile of a row with the method's stated assumptions."""
+    """Build the screen profile of a sand-over-clay row with the method's assumptions."""
+    if row["profile_type"] != "sand_over_clay":
+        raise ValueError(f"{row['id']}: the Hu et al. (2015) two-layer screen needs sand_over_clay")
     soil, spudcan = row["soil"], row["spudcan"]
     assumed = METHOD["assumptions"]
     return SandOverClay(
@@ -164,27 +194,33 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
         if preload is None:
             raise ValueError(f"{row['id']} has no published preload")
         soil, spudcan = row["soil"], row["spudcan"]
+        if row["profile_type"] == "layered":
+            materials: dict[str, Any] = {"basis": "per layer, see soil.layers"}
+            layers = [dict(layer) for layer in soil["layers"]]
+        else:
+            materials = {
+                "sand": {"submerged_weight_kn_m3": soil["sand_submerged_weight_kn_m3"],
+                         "relative_density": soil["relative_density"]},
+                "clay": {"submerged_weight_kn_m3": soil["clay_submerged_weight_kn_m3"]},
+            }
+            layers = [
+                {"type": "sand", "top_m": 0.0, "bottom_m": soil["sand_thickness_m"]},
+                {"type": "clay", "top_m": soil["sand_thickness_m"], "bottom_m": None,
+                 "su_top_kpa": soil["interface_su_kpa"],
+                 "su_gradient_kpa_m": soil["clay_gradient_kpa_m"]},
+            ]
         for depth in depths:
             for factor in factors:
                 cases.append({
                     "case_id": f"{row['id']}_wd{_tag(depth)}_pf{_tag(factor)}",
                     "geometry": {"type": "spudcan", **spudcan,
                                  "base_cone_angle_deg": METHOD["assumptions"]["base_cone_angle_deg"]},
-                    "materials": {
-                        "sand": {"submerged_weight_kn_m3": soil["sand_submerged_weight_kn_m3"],
-                                 "relative_density": soil["relative_density"]},
-                        "clay": {"submerged_weight_kn_m3": soil["clay_submerged_weight_kn_m3"]},
-                    },
+                    "materials": json.loads(json.dumps(materials)),
                     "environment": {"water_depth_m": depth},
                     "soil": {
                         "profile_type": row["profile_type"],
                         "su_datum": soil["su_datum"],
-                        "layers": [
-                            {"type": "sand", "top_m": 0.0, "bottom_m": soil["sand_thickness_m"]},
-                            {"type": "clay", "top_m": soil["sand_thickness_m"], "bottom_m": None,
-                             "su_top_kpa": soil["interface_su_kpa"],
-                             "su_gradient_kpa_m": soil["clay_gradient_kpa_m"]},
-                        ],
+                        "layers": json.loads(json.dumps(layers)),
                     },
                     "load_case": {"type": "vertical_preload",
                                   "preload_kn": factor * preload, "preload_factor": factor},
@@ -221,6 +257,9 @@ def evaluate_case(spec: dict[str, Any]) -> dict[str, Any]:
     """
     if spec["method"]["name"] != METHOD["name"]:
         raise ValueError("unsupported method")
+    if spec["soil"]["profile_type"] != "sand_over_clay":
+        raise ValueError("the Hu et al. (2015) two-layer screen does not cover a "
+                         f"{spec['soil']['profile_type']} profile; not evaluated")
     profile = _profile_from_spec(spec)
     profile.validate()
     screen = punch_through_screen(profile, spec["load_case"]["preload_kn"])

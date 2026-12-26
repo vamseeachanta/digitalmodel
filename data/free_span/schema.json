@@ -58,7 +58,9 @@
               "gamma_on_IL",
               "gamma_on_CF",
               "gamma_k",
-              "gamma_s"
+              "gamma_s",
+              "eta",
+              "gamma_f"
             ]
           },
           "symbol": {
@@ -73,11 +75,64 @@
               "high"
             ]
           },
+          "span_type": {
+            "enum": [
+              "very_well_defined",
+              "well_defined",
+              "not_well_defined"
+            ]
+          },
           "value": {
             "type": "number",
-            "minimum": 1.0
+            "exclusiveMinimum": 0
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "const": "eta"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 1.0
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "factor": {
+                  "const": "gamma_f"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "span_type"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "span_type"
+                ]
+              }
+            }
+          }
+        ]
       }
     }
   },

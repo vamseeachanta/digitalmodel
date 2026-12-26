@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import replace
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -447,7 +449,9 @@ def test_ooip_lower_bound_needs_ooip_and_a_bool():
 # BSEE OGOR-A 1996-2025 (ogora<year>delimit), field code MC778: oil summed over
 # all rows, distinct API_WELL_NUMBER over all rows (the unit counted for Mars).
 # OOIP: BSEE 2024 Sands Atlas, 15 of 15 MC778 sands report OIP. Wet-tree subsea
-# wells to a semisubmersible, Upper Miocene turbidites (Oil & Gas Journal).
+# wells to a semisubmersible, middle and lower Miocene turbidites (BSEE 2024
+# atlas chronozones MMM, MML, MLM; Loveland, AAPG 2017). Mars is Upper Miocene
+# and Pliocene (MUU, MLU, PL): "Miocene" pairs the two by epoch only.
 THUNDER_HORSE = FieldRecord("Thunder Horse", SUB, "Miocene", 401_174_667, 39, UNIT,
                             ooip_bbl=1_526_757_061)
 
@@ -462,6 +466,18 @@ def test_thunder_horse_separates_miocene_architecture():
     # 401,174,667 / 1,526,757,061
     assert out.rows[1].recovery_factor == pytest.approx(0.262763, abs=5e-7)
     assert not any("confounded" in c for c in out.caveats)
+
+
+def test_docstring_states_the_miocene_pairing_is_by_epoch():
+    """The module text shall not call the Mars/Thunder Horse ratio separable
+    without the epoch qualifier: the two fields share no atlas chronozone."""
+    from digitalmodel.well_access import recovery_comparison as rc
+
+    doc = " ".join(rc.__doc__.split())
+    assert "makes the Miocene ratio separable" not in doc
+    assert "middle and lower Miocene" in doc
+    assert "Upper Miocene and Pliocene" in doc
+    assert "level of the epoch only" in doc
 
 
 def test_play_with_one_architecture_stays_confounded():
@@ -536,3 +552,230 @@ def test_scope_text_is_normalised_and_unstated_scope_is_none():
     out = compare_recovery([replace(JULIA_FIELD, production_scope=" Field ")])
     assert out.production_scope == "field"
     assert compare_recovery([JULIA]).production_scope is None
+
+
+# --- Follow-up to #7010: a shared play whose subsea oil per well is zero ---
+
+DRY_P = FieldRecord("D", AccessClass.DRY_TREE_SPAR, "P", 300.0, 3, UNIT, 10, 1000.0)
+WET_P0 = FieldRecord("W", SUB, "P", 0.0, 2, UNIT, 10, 500.0)
+
+
+@pytest.mark.parametrize("dry_oil", [300.0, 0.0, np.int64(0)])
+def test_zero_subsea_oil_still_holds_both_architectures(dry_oil):
+    out = compare_recovery([replace(DRY_P, cumulative_oil_bbl=dry_oil), WET_P0])
+    assert out.architecture_effect_separable is True
+    assert out.within_play_dry_to_subsea_ratio == {}
+    assert not any("confounded" in c for c in out.caveats)
+    assert any("P: subsea oil per well is zero, ratio undefined" in c for c in out.caveats)
+
+
+def test_zero_dry_oil_gives_zero_ratio():
+    out = compare_recovery([replace(DRY_P, cumulative_oil_bbl=0.0), replace(WET_P0, cumulative_oil_bbl=100.0)])
+    # pooled per well: 0/3 = 0 vs 100/2 = 50, ratio 0.0
+    assert out.within_play_dry_to_subsea_ratio == {"P": 0.0}
+    assert out.caveats == ()
+
+
+def test_zero_subsea_play_next_to_single_architecture_play():
+    out = compare_recovery([DRY_P, WET_P0, replace(STONES, producing_years=10)])
+    assert out.architecture_effect_separable is True
+    confounded = [c for c in out.caveats if "confounded" in c]
+    assert len(confounded) == 1
+    assert "Lower Tertiary" in confounded[0] and " P" not in confounded[0]
+
+
+def test_recovery_table_names_undefined_ratio():
+    text = recovery_table(compare_recovery([DRY_P, WET_P0]))
+    assert "no play holds both" not in text
+    assert "Within-play dry/subsea ratio of oil per well: P: undefined (subsea oil per well is zero)\n" in text
+
+
+def test_recovery_table_lists_defined_and_undefined_ratios():
+    other = [replace(DRY_P, name="D2", play="Q"), replace(WET_P0, name="W2", play="Q", cumulative_oil_bbl=100.0)]
+    text = recovery_table(compare_recovery([DRY_P, WET_P0, *other]))
+    # play Q: 300/3 = 100 vs 100/2 = 50, ratio 2.00
+    assert ("Within-play dry/subsea ratio of oil per well: P: undefined (subsea oil "
+            "per well is zero), Q: 2.00\n") in text
+
+
+def test_zero_d_array_producing_years_is_read_as_its_value():
+    out = compare_recovery([replace(DRY_P, producing_years=np.array(10.0)),
+                            replace(WET_P0, cumulative_oil_bbl=100.0, producing_years=np.int32(10))])
+    assert [r.cum_per_well_year_bbl for r in out.rows] == [pytest.approx(10.0), pytest.approx(5.0)]
+    assert out.caveats == ()
+
+
+def test_generator_and_object_array_inputs():
+    pair = [DRY_P, replace(WET_P0, cumulative_oil_bbl=100.0)]
+    for fields in ((f for f in pair), np.array(pair, dtype=object)):
+        assert compare_recovery(fields).within_play_dry_to_subsea_ratio == {"P": pytest.approx(2.0)}
+
+
+@pytest.mark.parametrize("bad", [[JULIA, "Julia"], [None], "ab", [(1, 2)]])
+def test_refuses_items_that_are_not_field_records(bad):
+    with pytest.raises(TypeError, match="FieldRecord"):
+        compare_recovery(bad)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("producing_years", 5e-324),  # 300/3 / 5e-324 overflows to inf
+    ("well_count", 2**53 + 1),  # stored as 2**53 by float
+    ("well_count", np.int64(2**53 + 1)),
+    ("well_count", np.uint64(2**53 + 1)),
+    ("well_count", np.array(2**53 + 1)),  # 0-d array, unwrapped by positive()
+    ("well_count", np.array(2**53 + 1, dtype=np.uint64)),
+    ("well_count", Fraction(2**53 + 1)),
+    ("well_count", Decimal(2**53 + 1)),
+    ("well_count", Fraction(3) + Fraction(1, 10**20)),  # float() reads it as 3.0
+    ("well_count", Decimal("3.0000000000000001")),
+])
+def test_refuses_values_that_lose_meaning_in_float(field, bad):
+    with pytest.raises(ValueError):
+        compare_recovery([replace(DRY_P, **{field: bad})])
+
+
+@pytest.mark.parametrize("field", ["cumulative_oil_bbl", "well_count", "producing_years", "ooip_bbl"])
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "D"), np.datetime64("2020-01-01"),
+                                 np.float64("nan"), np.array(np.nan), np.array([1.0]), [], dt.date(2020, 1, 1)])
+def test_refuses_more_bad_numbers(field, bad):
+    with pytest.raises((TypeError, ValueError)):
+        compare_recovery([replace(JULIA, **{field: bad})])
+
+
+def test_accepts_numpy_integer_types():
+    out = compare_recovery([replace(DRY_P, cumulative_oil_bbl=np.int64(300), well_count=np.uint8(3),
+                                    producing_years=np.int16(10), ooip_bbl=np.int32(1000)),
+                            replace(WET_P0, cumulative_oil_bbl=np.uint32(100))])
+    assert out.within_play_dry_to_subsea_ratio == {"P": pytest.approx(2.0)}
+    assert out.rows[0].recovery_factor == pytest.approx(0.3)
+
+
+def test_recovery_table_prints_zero_ratio():
+    out = compare_recovery([replace(DRY_P, cumulative_oil_bbl=0.0), replace(WET_P0, cumulative_oil_bbl=100.0)])
+    assert "Within-play dry/subsea ratio of oil per well: P: 0.00" in recovery_table(out)
+
+
+def test_recovery_table_refuses_bad_undefined_plays():
+    out = compare_recovery([DRY_P, replace(WET_P0, cumulative_oil_bbl=100.0)])
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, undefined_ratio_plays=("P",)))
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, within_play_dry_to_subsea_ratio={}, undefined_ratio_plays=["P"]))
+
+
+def test_refuses_ratio_that_overflows():
+    # pooled subsea 5e-324 bbl per well: 100 / 5e-324 overflows to inf
+    with pytest.raises(ValueError, match="ratio"):
+        compare_recovery([DRY_P, replace(WET_P0, cumulative_oil_bbl=5e-324, well_count=1)])
+
+
+@pytest.mark.parametrize("count", [2**53, np.int64(2**53), np.array(2**53), float(2**53),
+                                   Fraction(3), Decimal(3), np.array(3, dtype=np.int32),
+                                   np.int32(3)])
+def test_accepts_whole_counts_exact_in_float(count):
+    row = compare_recovery([replace(DRY_P, well_count=count)]).rows[0]
+    assert row.well_count == int(count)
+
+
+def test_zero_subsea_play_is_separable_and_listed():
+    out = compare_recovery([DRY_P, WET_P0])
+    assert out.architecture_effect_separable is True
+    assert out.undefined_ratio_plays == ("P",)
+
+
+def test_recovery_table_prints_negative_zero_ratio_as_zero():
+    out = compare_recovery([DRY_P, replace(WET_P0, cumulative_oil_bbl=100.0)])
+    text = recovery_table(replace(out, within_play_dry_to_subsea_ratio={"P": -0.0}))
+    assert "Within-play dry/subsea ratio of oil per well: P: 0.00\n" in text
+    assert "-0.00" not in text
+
+
+# --- After-merge read of #7127: zero oil in a mixed play, negative zero ---
+
+def _mixed(dry_cum, wet_cum, **kw):
+    return compare_recovery([
+        FieldRecord("D", AccessClass.DRY_TREE_TLP, "P", dry_cum, 3, UNIT, **kw),
+        FieldRecord("W", SUB, "P", wet_cum, 2, UNIT, **kw),
+    ])
+
+
+def test_zero_dry_oil_in_mixed_play_prints_zero_ratio():
+    out = _mixed(0.0, 1e6)
+    # pooled per well: 0/3 = 0 vs 1e6/2 = 5e5, ratio 0
+    assert out.within_play_dry_to_subsea_ratio == {"P": 0.0}
+    text = recovery_table(out)
+    assert "Within-play dry/subsea ratio of oil per well: P: 0.00\n" in text
+
+
+def test_zero_subsea_oil_in_mixed_play_is_undefined_not_confounded():
+    out = _mixed(1e6, 0.0)
+    assert out.within_play_dry_to_subsea_ratio == {}
+    assert not any("confounded" in c for c in out.caveats)
+    text = recovery_table(out)
+    assert ("Within-play dry/subsea ratio of oil per well: "
+            "P: undefined (subsea oil per well is zero)\n") in text
+    assert "no play holds both" not in text
+
+
+def test_zero_subsea_oil_keeps_caveat_for_single_architecture_play():
+    out = compare_recovery([
+        FieldRecord("D", AccessClass.DRY_TREE_TLP, "P", 1e6, 3, UNIT),
+        FieldRecord("W", SUB, "P", 0.0, 2, UNIT),
+        FieldRecord("X", SUB, "Q", 1e6, 2, UNIT),
+    ])
+    confounded = [c for c in out.caveats if "confounded" in c]
+    assert len(confounded) == 1 and "in Q:" in confounded[0]
+    text = recovery_table(out)
+    assert "P: undefined (subsea oil per well is zero)\n" in text
+
+
+def test_negative_zero_prints_without_minus_sign():
+    out = _mixed(-0.0, 1e6, producing_years=10, ooip_bbl=1e7)
+    text = recovery_table(out)
+    assert "| D | dry_tree_tlp | P | 0.00 | 3 | 0.00 | 0.00 | 0.0% |" in text
+    assert "P: 0.00\n" in text
+    assert "-0.0" not in text
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("within_play_dry_to_subsea_ratio", None), ("within_play_dry_to_subsea_ratio", [("P", 1.0)]),
+    ("within_play_dry_to_subsea_ratio", {"P": float("nan")}),
+    ("within_play_dry_to_subsea_ratio", {"P": -1.0}),
+    ("within_play_dry_to_subsea_ratio", {"P": True}),
+    ("within_play_dry_to_subsea_ratio", {"P": np.bool_(True)}),
+    ("within_play_dry_to_subsea_ratio", {"P": np.timedelta64(1, "D")}),
+    ("within_play_dry_to_subsea_ratio", {"P": 1 + 0j}),
+    ("within_play_dry_to_subsea_ratio", {"P": None}),
+    ("within_play_dry_to_subsea_ratio", {"P": "1.0"}),
+    ("within_play_dry_to_subsea_ratio", {"P": np.ma.masked}),
+    ("within_play_dry_to_subsea_ratio", {3: 1.0}),
+    ("caveats", None), ("caveats", "one caveat"), ("caveats", ["a"]),
+    ("rows", ()), ("rows", None), ("rows", []),
+])
+def test_recovery_table_refuses_bad_comparison_parts(field, bad):
+    out = compare_recovery([JULIA])
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, **{field: bad}))
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("cumulative_oil_bbl", np.timedelta64(5, "D")), ("well_count", np.timedelta64(5, "D")),
+    ("cum_per_well_bbl", None), ("cum_per_well_bbl", dt.datetime(2020, 1, 1)),
+    ("recovery_factor", np.bool_(True)), ("recovery_factor", 0.1 + 0j),
+    ("cum_per_well_year_bbl", dt.timedelta(days=1)), ("well_count", np.float64("nan")),
+])
+def test_recovery_table_refuses_unusual_row_values(field, bad):
+    out = compare_recovery([JULIA])
+    row = replace(out.rows[0], **{field: bad})
+    with pytest.raises((TypeError, ValueError)):
+        recovery_table(replace(out, rows=(row,)))
+
+
+def test_recovery_table_accepts_numpy_integer_and_float_values():
+    out = compare_recovery([replace(JULIA, cumulative_oil_bbl=np.int64(75_200_000),
+                                    well_count=np.int64(8))])
+    row = replace(out.rows[0], cum_per_well_bbl=np.float32(9.4e6))
+    text = recovery_table(replace(out, rows=(row,), within_play_dry_to_subsea_ratio={"P": np.int32(2)}))
+    # 75,200,000 / 1e6 = 75.20; 9.4e6 / 1e6 = 9.40
+    assert "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |" in text
+    assert "P: 2.00\n" in text

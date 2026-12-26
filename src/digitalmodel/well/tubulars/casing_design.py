@@ -36,6 +36,7 @@ the nearest 10 psi).
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -48,6 +49,7 @@ from digitalmodel.well.tubulars.design_envelope import (
 )
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common import validate as _v
+from digitalmodel.well.gas_column import shut_in_wellhead_pressure
 
 SOURCE_REFERENCE = (
     "Hansen (Devon Energy), EPA Hydraulic Fracturing Technical Workshop, "
@@ -131,6 +133,31 @@ def shut_in_tubing_pressure(reservoir_pressure_psi: float,
     _v.non_negative("reservoir_depth_ft", reservoir_depth_ft)
     _v.non_negative("gas_gradient_psi_ft", gas_gradient_psi_ft)
     return reservoir_pressure_psi - gas_gradient_psi_ft * reservoir_depth_ft
+
+
+def gas_column_gradient_psi_ft(
+    reservoir_pressure_psia: float,
+    reservoir_depth_ft: float,
+    bottom_temperature_f: float,
+    surface_temperature_f: float,
+    composition: Mapping[str, float],
+    step_ft: float = 100.0,
+) -> float:
+    """Average gradient of a real-gas column, ``(p_bh - WHP) / TVD``, psi/ft.
+
+    Replaces ``DEFAULT_GAS_GRADIENT_PSI_FT`` in ``shut_in_tubing_pressure``,
+    ``tubing_leak_internal_profile`` and ``ProductionCasingWell``: with this
+    gradient the shut-in tubing pressure equals the stepwise wellhead
+    pressure of ``digitalmodel.well.gas_column`` (Kay, Wichert-Aziz,
+    Hall-Yarborough, linear temperature; issue #7827). The pressure is
+    absolute (psia), because Z depends on it. ``reservoir_depth_ft`` must be
+    positive: a zero-height column has no gradient.
+    """
+    _v.positive("reservoir_depth_ft", reservoir_depth_ft)
+    whp = shut_in_wellhead_pressure(
+        reservoir_pressure_psia, bottom_temperature_f, surface_temperature_f,
+        reservoir_depth_ft, composition, step_ft)
+    return (reservoir_pressure_psia - whp) / reservoir_depth_ft
 
 
 def tubing_leak_internal_profile(

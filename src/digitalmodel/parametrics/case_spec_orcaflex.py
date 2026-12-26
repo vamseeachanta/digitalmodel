@@ -13,9 +13,14 @@ water depth is required.
 
 Covered structures (``structure.type``): ``riser`` (``Riser``: vessel, line
 types, lines, with per-line ``buoyancy_zone`` and ``clump_attachments`` and
-structure-level ``clump_types``) and ``mooring`` (``MooringSystem`` plus the host vessel under
+structure-level ``clump_types``, ``buoys``, ``links``, ``tensioners``,
+``end_stiffness_tables`` and ``drag_tables``) and ``mooring`` (``MooringSystem`` plus the host vessel under
 ``generic``). ``analysis.solver`` must be ``orcaflex``. Wave and current
 headings are passed unchanged as the generator's ``direction`` (degrees).
+``environment.kinematic_viscosity_m2_s`` and
+``environment.reynolds_number_calculation`` go to the generator's
+``Environment.raw_properties`` overlay as ``KinematicViscosity`` and
+``ReynoldsNumberCalculation``.
 """
 
 from __future__ import annotations
@@ -42,8 +47,10 @@ _VESSEL = {
 }
 _END = {
     "type": None, "name": None, "position": "m", "azimuth": "deg", "declination": "deg",
-    "gamma": "deg", "bending_stiffness": "kn_m_rad",
+    "gamma": "deg", "bending_stiffness": "kn_m_rad", "bending_stiffness_table": None,
 }
+_END_STIFFNESS_TABLE = {"name": None, "angle": "deg", "moment": "kn_m"}
+_DRAG_TABLE = {"name": None, "reynolds_number": None, "drag_coefficient": None}
 _SECTION = {"line_type": None, "length": "m", "segment_length": "m"}
 _CONTENTS = {"density": "te_m3", "pressure": "kpa"}
 _RISER_LINE = {
@@ -57,6 +64,23 @@ _CLUMP_ATTACHMENTS = {"clump_type": None, "start_arc_length": "m", "end_arc_leng
 _CLUMP_TYPE = {
     "name": None, "mass": "te", "volume": "m3", "height": "m", "drag_area": "m2",
     "drag_coefficient": None, "added_mass_coefficient": None,
+}
+_BUOY = {
+    "name": None, "connection": None, "position": "m", "attitude": "deg", "mass": "te",
+    "moments_of_inertia": "te_m2", "centre_of_mass": "m", "volume": "m3", "height": "m",
+    "centre_of_volume": "m", "drag_area": "m2", "drag_coefficient": None,
+    "added_mass_coefficient": None,
+}
+_LINK_CONNECTION = {"object_name": None, "x": "m", "y": "m", "z": "m", "z_relative_to": None}
+# Link stiffness unit depends on the link type (RiserLink.stiffness): tether EA in kN,
+# spring/damper stiffness in kN/m.
+_LINK_STIFFNESS = {"tether": "kn", "spring_damper": "kn_m"}
+_LINK = {"name": None, "link_type": None, "connections": None, "unstretched_length": "m",
+         "release_stage": None}
+_TENSIONER = {
+    "name": None, "line": None, "count": None, "total_tension": "kn", "stiffness": "kn_m",
+    "damping": "kn_s_m", "radius": "m", "vessel_z": "m", "start_angle": "deg",
+    "arc_length": "m",
 }
 _SEGMENT = {
     "type": None, "diameter": "m", "length": "m", "grade": None, "breaking_load": "kn",
@@ -80,6 +104,10 @@ _CURRENT = {"surface_speed_m_s": "speed", "heading_deg": "direction", "profile":
 _WIND = {"speed_m_s": "speed", "heading_deg": "direction"}
 _SEABED = {"slope_deg": "slope", "normal_stiffness_kn_m_m2": "normal",
            "shear_stiffness_kn_m_m2": "shear"}
+# Neutral environment keys written to Environment.raw_properties, which the
+# generator overlays from a whitelist of mode-independent OrcaFlex properties.
+_ENV_RAW = {"kinematic_viscosity_m2_s": "KinematicViscosity",
+            "reynolds_number_calculation": "ReynoldsNumberCalculation"}
 _SPECTRAL = {"jonswap", "pierson_moskowitz", "pierson-moskowitz", "torsethaugen", "ochi-hubble"}
 
 
@@ -116,7 +144,8 @@ def _items(obj: Any, where: str) -> list[Any]:
 
 
 def _environment(env: dict[str, Any]) -> dict[str, Any]:
-    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind"}
+    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind",
+             *_ENV_RAW}
     unknown = sorted(set(env) - known)
     if unknown:
         raise CaseSpecError(f"environment.{unknown[0]}: unknown key; expected one of {sorted(known)}")
@@ -152,7 +181,27 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
         out["current"] = _rename(env["current"], _CURRENT, "environment.current")
     if "wind" in env:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
+    raw = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
+    if raw:
+        out["raw_properties"] = raw
     return out
+
+
+def _link(link: Any, where: str) -> dict[str, Any]:
+    if not isinstance(link, dict):
+        raise CaseSpecError(f"{where}: expected a mapping")
+    if "link_type" not in link:
+        raise CaseSpecError(f"{where}.link_type is required (it sets the stiffness unit); "
+                            f"one of {sorted(_LINK_STIFFNESS)}")
+    unit = _LINK_STIFFNESS.get(link["link_type"])
+    if unit is None:
+        raise CaseSpecError(f"{where}.link_type {link['link_type']!r}: expected one of "
+                            f"{sorted(_LINK_STIFFNESS)}")
+    mapped = _map(link, {**_LINK, "stiffness": unit}, where)
+    mapped["connections"] = [_map(c, _LINK_CONNECTION, f"{where}.connections.{j}")
+                             for j, c in enumerate(_items(mapped.get("connections"),
+                                                          f"{where}.connections"))]
+    return mapped
 
 
 def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
@@ -185,6 +234,22 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
         riser["clump_types"] = [_map(ct, _CLUMP_TYPE, f"structure.clump_types.{i}")
                                 for i, ct in enumerate(_items(structure["clump_types"],
                                                               "structure.clump_types"))]
+    for key, table in (("buoys", _BUOY), ("tensioners", _TENSIONER)):
+        if key in structure:
+            riser[key] = [_map(item, table, f"structure.{key}.{i}")
+                          for i, item in enumerate(_items(structure[key], f"structure.{key}"))]
+    if "end_stiffness_tables" in structure:
+        riser["end_stiffness_tables"] = [
+            _map(t, _END_STIFFNESS_TABLE, f"structure.end_stiffness_tables.{i}")
+            for i, t in enumerate(_items(structure["end_stiffness_tables"],
+                                         "structure.end_stiffness_tables"))]
+    if "drag_tables" in structure:
+        riser["drag_tables"] = [
+            _map(t, _DRAG_TABLE, f"structure.drag_tables.{i}")
+            for i, t in enumerate(_items(structure["drag_tables"], "structure.drag_tables"))]
+    if "links" in structure:
+        riser["links"] = [_link(link, f"structure.links.{i}")
+                          for i, link in enumerate(_items(structure["links"], "structure.links"))]
     return riser
 
 
@@ -231,7 +296,9 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
     if kind not in ("riser", "mooring"):
         raise CaseSpecError(f"structure.type {kind!r} has no modular_generator bridge yet; "
                             "covered: riser, mooring")
-    allowed = {"type", "vessel", "lines"} | ({"clump_types"} if kind == "riser" else set())
+    riser_keys = {"clump_types", "buoys", "links", "tensioners", "end_stiffness_tables",
+                  "drag_tables"}
+    allowed = {"type", "vessel", "lines"} | (riser_keys if kind == "riser" else set())
     extra = sorted(set(case["structure"]) - allowed)
     if extra:
         raise CaseSpecError(f"structure.{extra[0]}: unknown key for a {kind} bridge")
