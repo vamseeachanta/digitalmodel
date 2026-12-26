@@ -10,7 +10,7 @@ Usage::
 
 Exit status is 0 when the run completes, whatever the pass count: a failing
 case is a finding to report, not a broken benchmark. ``--strict`` exits 1 when
-any scored case fails.
+any scored case fails or no case was scored. Unknown ids are errors.
 
 Case format (the hydrodynamics benchmark format; see cases.yaml):
 
@@ -27,8 +27,8 @@ Case format (the hydrodynamics benchmark format; see cases.yaml):
   by ``.``; a step is an attribute, a mapping key or an integer index. An
   empty path is the result itself.
 * ``expected``: output name -> expected value (number, string, bool or null).
-  Added here: ``raises: ExceptionName`` expects the call (including building
-  its inputs) to raise that exception or a subclass of it; the output is the
+  Added here: ``raises: ExceptionName`` expects the target call
+  to raise that exception or a subclass of it; the output is the
   name of the exception raised, or ``returned <value>`` when none was.
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
   name overrides it for that output.
@@ -43,6 +43,9 @@ import argparse
 import importlib
 import math
 import sys
+from fractions import Fraction
+from functools import partial
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Any, Callable
 
@@ -66,6 +69,10 @@ def _resolve(target: str) -> Any:
     return obj
 
 
+def _number(value: Any) -> bool:
+    return isinstance(value, Real) and not isinstance(value, bool)
+
+
 def _build(value: Any) -> Any:
     if isinstance(value, dict):
         if "new" in value:
@@ -77,13 +84,23 @@ def _build(value: Any) -> Any:
         if "attr" in value:
             return getattr(_build(value["of"]), value["attr"])
         if "array" in value:
-            return np.asarray(value["array"], dtype=float)
+            items = np.asarray(value["array"], dtype=object)
+            if not all(_number(item) for item in items.flat):
+                raise ValueError("array needs numeric elements")
+            return items.astype(float)
         if "linspace" in value:
             start, stop, num = value["linspace"]
-            return np.linspace(float(start), float(stop), int(num))
+            if not (_number(start) and _number(stop)):
+                raise ValueError("linspace needs numeric endpoints")
+            return np.linspace(start, stop, _build({"np_int": num}))
         if "np_int" in value:
-            return np.int64(value["np_int"])
+            n = value["np_int"]
+            if isinstance(n, bool) or not isinstance(n, Integral):
+                raise ValueError("np_int needs an integer")
+            return np.int64(n)
         if "np_float" in value:
+            if not _number(value["np_float"]):
+                raise ValueError("np_float needs a number")
             return np.float64(value["np_float"])
         return {k: _build(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -129,21 +146,24 @@ def adapter(name: str, units: dict[str, str]):
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
-    if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
-        return actual == expected, None
-    if actual is None or isinstance(actual, (str, bool)):
+    if isinstance(actual, np.generic):
+        actual = actual.item()
+    if isinstance(expected, np.generic):
+        expected = expected.item()
+    if isinstance(expected, (bool, str)) or expected is None:
+        return isinstance(actual, type(expected)) and actual == expected, None
+    if not (_number(actual) and _number(expected)):
         return False, None
-    actual = float(actual)
-    if not math.isfinite(actual):
+    if not all(_number(t) and 0 <= t < math.inf for t in tol.values()):
+        return False, None
+    if not (abs(actual) < math.inf and abs(expected) < math.inf):
         return False, math.inf
-    error = actual - expected
-    rel = abs(error) / abs(expected) if expected else (math.inf if error else 0.0)
-    limit_ok = False
-    if "abs" in tol and abs(error) <= tol["abs"]:
-        limit_ok = True
-    if "rel" in tol and rel <= tol["rel"]:
-        limit_ok = True
-    return limit_ok, rel
+    # A float subtraction can erase a unit above 2**53 or overflow near 1e308.
+    reference = Fraction(expected)
+    error = abs(Fraction(actual) - reference)
+    rel = error / abs(reference) if reference else (math.inf if error else 0.0)
+    ok = error <= tol.get("abs", -1) or rel <= tol.get("rel", -1)
+    return ok, float(rel) if rel <= sys.float_info.max else math.inf
 
 
 def _tolerance_for(case: dict, name: str) -> dict:
@@ -151,6 +171,19 @@ def _tolerance_for(case: dict, name: str) -> dict:
     if name in tol and isinstance(tol[name], dict):
         return tol[name]
     return {k: v for k, v in tol.items() if k in ("rel", "abs")}
+
+
+def _input_keys(spec: Any) -> set[str]:
+    """Include keyword arguments of nested constructors and bound instances."""
+    keys = set()
+    if isinstance(spec, dict):
+        keys.update(spec.get("kwargs", {}))
+        for item in spec.values():
+            keys.update(_input_keys(item))
+    elif isinstance(spec, list):
+        for item in spec:
+            keys.update(_input_keys(item))
+    return keys
 
 
 def _check_units(case: dict) -> None:
@@ -163,8 +196,8 @@ def _check_units(case: dict) -> None:
             if key in units and key in declared and units[key] != declared[key]:
                 raise ValueError(f"unit of {key!r} is {units[key]!r}; adapter takes {declared[key]!r}")
     else:
-        keys |= set(case.get("kwargs", {}))
-    missing = sorted(k for k in keys if k not in units)
+        keys |= _input_keys(case)
+    missing = sorted(k for k in keys if not isinstance(units.get(k), str) or not units[k].strip())
     if missing:
         raise ValueError(f"units missing for {missing}")
 
@@ -185,27 +218,33 @@ def _no_numeric_strings(value: Any, where: str) -> None:
             _no_numeric_strings(item, f"{where}[{index}]")
 
 
-def _call(case: dict) -> Any:
+def _prepare_call(case: dict) -> Callable[[], Any]:
+    """Resolve and build before catching exceptions from the target API."""
     target = case["call"]
-    if "instance" in case:
-        _module, _, attr = target.partition(":")
-        _cls, _, member = attr.rpartition(".")
-        obj = getattr(_build(case["instance"]), member)
-        return obj(*[_build(v) for v in case.get("args", [])],
-                   **{k: _build(v) for k, v in case.get("kwargs", {}).items()}) \
-            if callable(obj) else obj
     func = _resolve(target)
-    return func(*[_build(v) for v in case.get("args", [])],
-                **{k: _build(v) for k, v in case.get("kwargs", {}).items()})
+    if "instance" in case:
+        instance = _build(case["instance"])
+        func = getattr(instance, target.rsplit(".", 1)[-1])
+        if not callable(func):
+            return lambda: func
+    return partial(func, *[_build(v) for v in case.get("args", [])],
+                   **{k: _build(v) for k, v in case.get("kwargs", {}).items()})
+
+
+def _call(case: dict) -> Any:
+    return _prepare_call(case)()
 
 
 def _raised(case: dict) -> str:
     """Name of the expected exception if the call raised it (or a subclass), else what happened."""
     wanted = case["expected"]["raises"]
+    if not isinstance(wanted, str) or not wanted.isidentifier():
+        raise ValueError("raises needs an exception class name")
+    invoke = _prepare_call(case)
     try:
-        result = _call(case)
+        result = invoke()
     except Exception as exc:  # the refusal under test
-        names = [cls.__name__ for cls in type(exc).__mro__]
+        names = [cls.__name__ for cls in type(exc).__mro__ if issubclass(cls, BaseException)]
         return wanted if wanted in names else type(exc).__name__
     value = _extract(result, "")
     plain = isinstance(value, (int, float, str, bool, type(None)))
@@ -214,6 +253,10 @@ def _raised(case: dict) -> str:
 
 def run_case(case: dict) -> dict:
     """Run one case; return its outputs, comparison rows and verdict."""
+    if not case["expected"]:
+        raise ValueError("expected must include at least one output")
+    if not isinstance(case.get("assumed", False), bool):
+        raise ValueError("assumed must be a boolean")
     _check_units(case)
     for key in ("args", "kwargs", "inputs", "expected", "instance"):
         _no_numeric_strings(case.get(key), key)
@@ -254,7 +297,7 @@ def run(cases: list[dict]) -> list[dict]:
             results.append(run_case(case))
         except Exception as exc:  # a crash is a failing case, reported with its error
             results.append({"id": case["id"], "passes": False, "rows": [],
-                            "scored": not case.get("assumed", False),
+                            "scored": case.get("assumed") is not True,
                             "error": f"{type(exc).__name__}: {exc}"})
     return results
 
@@ -293,11 +336,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
-        cases = [c for c in cases if c["id"] in set(args.id)]
+        wanted = set(args.id)
+        missing = wanted.difference(c["id"] for c in cases)
+        if missing:
+            print(f"Unknown case ids: {sorted(missing)}", file=sys.stderr)
+            return 2
+        cases = [c for c in cases if c["id"] in wanted]
     results = run(cases)
     passed = report(results)
     scored = sum(r["scored"] for r in results)
-    return 1 if args.strict and passed < scored else 0
+    return 1 if args.strict and (not scored or passed < scored) else 0
 
 
 if __name__ == "__main__":

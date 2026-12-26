@@ -30,17 +30,7 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "dgd-riser-margin-air-gap-not-seawater":
-        "#6345: the air gap is counted as seawater; the well is reported dead at 15.87 ppg, "
-        "the closed form needs 15.896 ppg",
-    "dgd-bhp-dual-gradient-with-air-gap":
-        "#6345: dual-gradient BHP includes 0.052 x 8.55 x 75 = 33.3 psi of seawater in the air gap",
-    "dgd-nan-water-depth-refused":
-        "#6346: DualGradientScreen accepts a NaN water depth",
-    "dgd-nan-step-refused":
-        "#6346: casing_design with a NaN step gives one string and no violation",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
@@ -107,14 +97,10 @@ def test_runner_prints_pass_count():
 
 
 def test_known_gaps_match_open_issues():
-    """Only #6345 and #6346 are open; the fixed gaps (#6299, #6340-#6344) are scored as passes.
-
-    Whichever of this benchmark and the #6345/#6346 fix lands second drops these entries.
-    """
-    issues = {reason.split(":")[0] for reason in KNOWN_GAPS.values()}
-    assert issues == {"#6345", "#6346"}
-    scored = sum(1 for c in CASES if not c.get("assumed"))
-    assert (scored, scored - len(KNOWN_GAPS)) == (68, 64)
+    """#6402 closed the last four discrepancies (#6345 and #6346)."""
+    assert not KNOWN_GAPS
+    assert ASSUMED == {"stability-mogi-coulomb-vertical", "swab-surge-open-pipe"}
+    assert len(CASES) - len(ASSUMED) == 68
 
 
 def test_unusual_inputs_are_covered():
@@ -210,3 +196,73 @@ def test_bowers_int64_hand_calculation_carries_full_precision():
     assert math.isclose(stated, exact, rel_tol=1e-12), (stated, exact)
     pp = 18 - stated / (0.052 * 12000)
     assert math.isclose(pp, case["expected"]["pp"], rel_tol=case["tolerance"]["rel"])
+
+
+@pytest.mark.parametrize("actual, expected, tol", [
+    (1, True, {}), (0, False, {}), (np.bool_(True), 1, {"abs": 0}),
+    (2**53 + 1, 2**53, {"abs": 0}),
+    (2**53 + 1, float(2**53), {"abs": 0}),
+    (float(2**53), 2**53 + 1, {"rel": 0}),
+    (1, 0, {"rel": math.inf}), (2, 1, {"abs": True}),
+    (1, 1, {"abs": -1, "rel": 0}), (1, 1, {"rel": math.nan, "abs": 0}),
+])
+def test_invalid_comparison_cannot_pass(actual, expected, tol):
+    assert not run._within(actual, expected, tol)[0]
+
+
+@pytest.mark.parametrize("key, expected, edge", [("abs", 0, 0.125), ("rel", 1, 1.125)])
+def test_inclusive_tolerance_boundary(key, expected, edge):
+    assert run._within(edge, expected, {key: 0.125})[0]
+    assert not run._within(math.nextafter(edge, math.inf), expected, {key: 0.125})[0]
+
+
+@pytest.mark.parametrize("spec", [
+    {"np_int": True}, {"np_int": 1.9}, {"np_float": None}, {"np_float": False},
+    {"array": [None]}, {"array": [True]}, {"linspace": [False, 1, 2]},
+    {"linspace": [0, 1, 2.5]},
+])
+def test_numeric_specs_do_not_coerce_invalid_inputs(spec):
+    with pytest.raises((ValueError, TypeError)):
+        run._build(spec)
+
+
+@pytest.mark.parametrize("changes", [
+    {"expected": {}},
+    {"expected": {"raises": "ValueError"}, "call": "bad-target"},
+    {"expected": {"raises": "ValueError"}, "args": [{"np_int": "bad"}]},
+    {"expected": {"raises": "object"}, "args": ["bad"]},
+    {"assumed": "false"},
+    {"units": {"v": ""}},
+])
+def test_invalid_case_is_a_scored_failure(changes):
+    case = {"id": "bad", "call": "builtins:float", "args": [1],
+            "expected": {"v": 1}, "units": {"v": "-", "raises": "-"}}
+    result, = run.run([{**case, **changes}])
+    assert result["scored"] and not result["passes"]
+
+
+@pytest.mark.parametrize("ids", [
+    ["missing"], [CASES[0]["id"], "missing"], ["swab-surge-open-pipe"],
+])
+def test_strict_requires_all_requested_ids_and_a_score(ids):
+    assert run.main(["--strict", *(arg for name in ids for arg in ("--id", name))]) != 0
+
+
+def test_constructor_units_are_required():
+    case = next(c for c in CASES if c["id"] == "dgd-bhp-conventional")
+    units = {k: v for k, v in case["units"].items() if k != "pore_top_ppg"}
+    with pytest.raises(ValueError, match="pore_top_ppg"):
+        run._check_units({**case, "units": units})
+
+
+def test_breakout_uses_problem_6_1_tensile_strength():
+    case = next(c for c in CASES if c["id"].endswith("notes-problem-6-1"))
+    inputs = case["args"][0]["kwargs"]
+    assert inputs["tensile_strength_psi"] == 800
+    assert "Problem 6.1" in case["hand_calculation"]
+    assert 3 * inputs["shmin_psi"] - inputs["shmax_psi"] - inputs["pore_pressure_psi"] + 800 == 4320
+
+
+def test_very_large_relative_error_on_limit():
+    assert run._within(1e308, -1e308, {"rel": 2}) == (True, 2)
+    assert not run._within(1e308, -1e308, {"rel": math.nextafter(2, 0)})[0]
