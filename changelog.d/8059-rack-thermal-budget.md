@@ -1,0 +1,1 @@
+- Add a rack thermal budget and loss-of-cooling transient screen for liquid plus air cooling (part of #8059).
