@@ -1037,8 +1037,8 @@ def test_report_records_revision_ac_mass_basis_disposition():
     assert above["deviation"] < 0.0
     assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-3]["revision"] == "AC"
-    assert changes[-3]["change"].startswith("Fixes F45")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AC"].startswith("Fixes F45")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AC</td>" in text
     assert "F45, fixed (revision AC)" in text
@@ -1055,14 +1055,14 @@ def test_report_records_revision_ad_numpy_boolean_reliability():
         assert data[key].startswith(
             f"ValidationError: Value error, {field} must be a real scalar"), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-2]["revision"] == "AD"
-    assert changes[-2]["change"].startswith("Completes F7")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AD"].startswith("Completes F7")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AD</td>" in text
     assert "Revision AD checks all three coefficients" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AD completes F7" in readme
-    assert "zero-dimensional numeric arrays" in changes[-2]["change"]
+    assert "zero-dimensional numeric arrays" in by_letter["AD"]
     # Packaged case per kW. Discount 25 years of escalating OPEX and flat energy.
     annuity = (1 - 1.06**-25) / 0.06
     opex_factor = (1 - (1.03 / 1.06)**25) / 0.03
@@ -1070,6 +1070,37 @@ def test_report_records_revision_ad_numpy_boolean_reliability():
         cost = 7854 + 140 * (1 - reduction * fraction) * opex_factor + 250 / 1.06**25
         energy = 4.38 * (1 + 0.033 * reduction / 0.967) * annuity
         assert f"${cost / energy:.2f}/MWh" in text
+
+
+def test_report_records_revision_af_oc3_member_drag():
+    """Revision AF: OC3 member drag against a closed-form hand integral (H31), F46 and F47."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    oc3 = data["oc3_spec"]
+    # H31: 0.5 rho Cd int D dz and 0.5 rho Cd int D |z|^3 dz over the three members,
+    # 9.4 m from z = -120 to -12 m, a linear taper to 6.5 m at -4 m, 6.5 m to the surface.
+    k = 0.5 * 1.025 * 0.6
+    area = 9.4 * 108.0 + 8.0 * (9.4 + 6.5) / 2.0 + 6.5 * 4.0
+    # taper D(s) = 5.05 + 0.3625 s for s = -z in [4, 12]
+    taper = 5.05 * (12.0**4 - 4.0**4) / 4.0 + 0.3625 * (12.0**5 - 4.0**5) / 5.0
+    inertia = 9.4 * (120.0**4 - 12.0**4) / 4.0 + taper + 6.5 * 4.0**4 / 4.0
+    assert oc3["water_density_te_m3"] == 1.025 and oc3["cd"] == 0.6
+    assert oc3["quadratic_damping"] == pytest.approx(
+        [k * area, k * area, 0.0, k * inertia, k * inertia, 0.0], rel=1e-12, abs=0.0)
+    assert oc3["linear_damping"] == [100.0, 100.0, 130.0, 0.0, 0.0, 13000.0]
+    for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
+        assert oc3[key].startswith("ValueError: "), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AF"
+    assert changes[-1]["change"].startswith("Adds the OC3 spar builder")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AF</td>" in text
+    assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
+    assert "[H31]" in text
+    assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-1]["change"]
+    assert "Morison.f90" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AF adds the OC3 spar builder" in readme
 
 
 OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
@@ -1113,7 +1144,7 @@ def test_report_states_tradespace_sea_state():
         assert "Tp 14 s" in part
     assert "<td>AE</td>" in text
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AE"
+    assert {c["revision"]: c["change"] for c in changes}["AE"].startswith("States the sea state")
     assert "Revision AE states" in (REPORT / "README.md").read_text(encoding="utf-8")
 
 
