@@ -69,6 +69,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |
 | 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |
 | 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |
+| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |
 
 Table 1. Register revision history.
 
@@ -107,7 +108,7 @@ Table 1. Register revision history.
 | Soil | `data/spudcan_penetration/data.json` | json | 6 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
-| Soil | `data/anchors/data.json` | json | 4 | anchor method rows | populated | source_id per established row resolved in sources.yml | none |
+| Soil | `data/anchors/data.json` | json | 4 | anchor method rows | populated | source_id and locator per cited row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
 | Soil | `data/pipe_soil/data.json` | json | 3 | seabed profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
 | Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
