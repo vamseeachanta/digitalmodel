@@ -102,7 +102,7 @@ rows:
       The value is a von Mises equivalent stress, which is non-negative, against a
       positive upper limit; the signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/calculix/elbow_response.py
-    line: 118
+    line: 119
     operator: "drop > tol (relative post-peak drop, (peak - last) / peak)"
     class: signed-by-design
     reason: >-

@@ -288,3 +288,11 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_calculix_elbow_row_cites_the_drop_comparison(register):
+    """The elbow row cites the line that holds its operator, not the line above (#8230)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/calculix/elbow_response.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "drop > tol" in line, (row["line"], line)
