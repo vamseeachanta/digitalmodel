@@ -207,6 +207,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_mooring_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_survey_qa_module_report.py": (
+        "writes docs/reports/modules/survey_qa/index.html outside docs/api. "
+        "tests/reporting/test_survey_qa_module_report.py checks the roll fit, "
+        "source digests and byte reproduction."
+    ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "

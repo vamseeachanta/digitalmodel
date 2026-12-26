@@ -1,0 +1,44 @@
+{
+  "boolean_depth_probe_deg": 26.56505117708,
+  "corrected_swaths": {
+    "across_track_m": [
+      -5.0,
+      5.0,
+      15.0
+    ],
+    "forward_depth_m": [
+      20.25,
+      20.625,
+      20.25
+    ],
+    "reverse_depth_m": [
+      20.0,
+      20.0,
+      20.0
+    ]
+  },
+  "fit": {
+    "fit_rmse_m": 0.1767766952966,
+    "roll_deg": 2.862405226112,
+    "sample_count": 3,
+    "vertical_offset_m": 0.375
+  },
+  "survey_acceptance": "NOT_EVALUATED",
+  "synthetic_swaths": {
+    "across_track_m": [
+      -5.0,
+      5.0,
+      15.0
+    ],
+    "forward_depth_m": [
+      20.0,
+      20.875,
+      21.0
+    ],
+    "reverse_depth_m": [
+      20.25,
+      19.75,
+      19.25
+    ]
+  }
+}
