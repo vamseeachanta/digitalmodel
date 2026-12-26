@@ -426,9 +426,9 @@ def build_dotwa_cape_naturaliste_record(
         {"publisher_id": "CAPE-NATURALISTE-02", "latitude_deg": -33.5347,
          "longitude_deg": 114.7645, "water_depth_m": 50.0},
         [
-            "years before 2011 and after 2020 are not counted: the 2004-2010 files name"
-            " another instrument (Datawell Waverider FL), and 2021 lies outside the"
-            " ten-year window",
+            "years before 2011 and after 2020 are not counted: the files up to 2010-02-10"
+            " name another instrument (Datawell Waverider FL), and the 2010-02-11 to"
+            " 2010-12-31 MK III file and 2021 lie outside the ten-year calendar window",
             "wave direction distribution: the source files hold no direction variable",
             "zero-period samples: 32 samples with WPPE 0.0 (flag 1 in the source) are"
             " skipped by the extract; whether they mark calm seas or a processing"

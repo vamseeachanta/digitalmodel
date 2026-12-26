@@ -1,0 +1,1 @@
+- `compute_splashzone_envelope` now refuses a zero or negative submerged weight and two periods that report under the same 0.1 s key, and the `installation_pamphlet.calculations` docstring names the splash-zone calculation made there (#7992).

@@ -2608,7 +2608,7 @@
    ],
    "wave_direction": null,
    "not_established": [
-    "years before 2011 and after 2020 are not counted: the 2004-2010 files name another instrument (Datawell Waverider FL), and 2021 lies outside the ten-year window",
+    "years before 2011 and after 2020 are not counted: the files up to 2010-02-10 name another instrument (Datawell Waverider FL), and the 2010-02-11 to 2010-12-31 MK III file and 2021 lie outside the ten-year calendar window",
     "wave direction distribution: the source files hold no direction variable",
     "zero-period samples: 32 samples with WPPE 0.0 (flag 1 in the source) are skipped by the extract; whether they mark calm seas or a processing fault is not stated in the source files",
     "deep-water conditions: the buoy lies in 50 m water depth off Cape Naturaliste, south-west Western Australia"
