@@ -102,6 +102,22 @@ def _finite(value: _Scalar, name: str, *, minimum: float = 0.0) -> _Scalar:
     return normalized
 
 
+def _array(value: object, name: str) -> tuple:
+    """Copy an iterable of ordinates to a tuple; a number, text or None is refused."""
+    if value is None or isinstance(value, (str, bytes, Real, complex)):
+        raise ValueError(f"{name} must be an array of numbers")
+    try:
+        return tuple(value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be an array of numbers") from error
+
+
+def _require(value: object, kind: type, name: str) -> None:
+    """Refuse an object of the wrong class with ValueError, not AttributeError."""
+    if not isinstance(value, kind):
+        raise ValueError(f"{name} must be a {kind.__name__}")
+
+
 def _axis(values: tuple[_Scalar, ...]) -> None:
     if len(values) < 2:
         raise ValueError("displacement_m requires at least two points")
@@ -126,10 +142,11 @@ class ForceCurve:
     def __post_init__(self) -> None:
         """Validate the displacement axis and its force ordinates."""
         object.__setattr__(self, "displacement_m", tuple(
-            _finite(value, "displacement_m") for value in self.displacement_m
+            _finite(value, "displacement_m")
+            for value in _array(self.displacement_m, "displacement_m")
         ))
         object.__setattr__(self, "force_n", tuple(
-            _finite(value, "force_n") for value in self.force_n
+            _finite(value, "force_n") for value in _array(self.force_n, "force_n")
         ))
         object.__setattr__(self, "depth_m", _finite(self.depth_m, "depth_m"))
         _axis(self.displacement_m)
@@ -167,7 +184,9 @@ def interpolate_force(curve: ForceCurve, displacement_m: _Scalar) -> _Scalar:
     intervals return the stored ratio. Computed integral results remain integers;
     exactly representable non-integral results return floats. Other interior
     results retain their exact ratio as a Fraction, preserving segment direction.
+    A curve that is not a ForceCurve raises ValueError.
     """
+    _require(curve, ForceCurve, "curve")
     return _linear(displacement_m, curve.displacement_m, curve.force_n)
 
 
@@ -189,6 +208,7 @@ class SpringGeometry:
 
 
 def _pressure_force_product(pressure_pa: _Scalar, geometry: SpringGeometry) -> Fraction:
+    _require(geometry, SpringGeometry, "geometry")
     _finite(pressure_pa, "pressure_pa")
     return (_exact_fraction(pressure_pa) * Fraction(geometry.diameter_m)
             * Fraction(geometry.tributary_length_m))
@@ -244,6 +264,7 @@ def pressure_from_force(force_n: _Scalar, geometry: SpringGeometry) -> int | flo
     Integral pressures remain integers; non-integral pressures round once to float.
     """
     _finite(force_n, "force_n")
+    _require(geometry, SpringGeometry, "geometry")
     area = Fraction(geometry.diameter_m) * Fraction(geometry.tributary_length_m)
     return _rounded_result(_exact_fraction(force_n) / area, "computed pressure_pa")
 
@@ -300,10 +321,11 @@ class PressureCurve:
     def __post_init__(self) -> None:
         """Validate the displacement axis and its pressure ordinates."""
         object.__setattr__(self, "displacement_m", tuple(
-            _finite(value, "displacement_m") for value in self.displacement_m
+            _finite(value, "displacement_m")
+            for value in _array(self.displacement_m, "displacement_m")
         ))
         object.__setattr__(self, "pressure_pa", tuple(
-            _finite(value, "pressure_pa") for value in self.pressure_pa
+            _finite(value, "pressure_pa") for value in _array(self.pressure_pa, "pressure_pa")
         ))
         object.__setattr__(self, "depth_m", _finite(self.depth_m, "depth_m"))
         _axis(self.displacement_m)
@@ -323,8 +345,11 @@ def interpolate_depth(
     Flat intervals retain the stored pressure ratio. Integral results remain
     integers; exactly representable non-integral results return floats. Other
     interior results retain their exact ratio as a Fraction, preserving segment
-    direction.
+    direction. A sequence that is not of PressureCurve objects raises ValueError.
     """
+    curves = _array(curves, "curves")
+    for curve in curves:
+        _require(curve, PressureCurve, "each of curves")
     if not curves:
         raise ValueError("at least one pressure curve is required")
     depths = tuple(curve.depth_m for curve in curves)
@@ -374,6 +399,8 @@ def symmetric_spring_points(
     it scales the exact force product before the final result conversion.
     Integral forces remain integers; non-integral forces round once to float.
     """
+    _require(curve, PressureCurve, "curve")
+    _require(geometry, SpringGeometry, "geometry")
     _finite(sensitivity_ratio, "sensitivity_ratio", minimum=-1.0)
     if curve.displacement_m[0] != 0 or curve.pressure_pa[0] != 0:
         raise ValueError("a symmetric spring requires an explicit (0, 0) origin")

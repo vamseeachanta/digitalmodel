@@ -185,3 +185,47 @@ def test_modular_generator_writes_the_riser(rows, tmp_path):
     text = (tmp_path / "includes" / "07_riser_lines.yml").read_text()
     assert "buoyed" in text and "362.712" in text
     assert lines
+
+
+def test_flex_joint_stiffness_table_equals_the_example(rows):
+    from digitalmodel.riser_database.slwr_cases import source_flex_joint_stiffness
+
+    row = rows[0]
+    table = row["flex_joint_stiffness"]
+    angles, moments = source_flex_joint_stiffness(ROOT / row["source_dir"])
+    assert table["end"] == "A"
+    assert table["angle_deg"] == angles
+    assert table["moment_n_m"] == pytest.approx(moments, rel=2e-6)
+    # A05 02_var_data.yml "Flexjoint Stiffness": 20.301771 kip.ft at 1 deg and
+    # 140.313621 kip.ft at 15 deg; 1 kip.ft = 4448.2216152605 N x 0.3048 m.
+    assert table["moment_n_m"][angles.index(1.0)] == pytest.approx(20.301771 * 4448.2216152605 * 0.3048, rel=2e-6)
+    assert table["moment_n_m"][-1] == pytest.approx(140.313621 * 4448.2216152605 * 0.3048, rel=2e-6)
+    assert (angles[0], table["moment_n_m"][0]) == (0.0, 0.0)
+    assert not any("flex-joint rotational stiffness" in gap for gap in row["gaps"])
+
+
+def test_neutral_spec_carries_the_end_a_stiffness_table(rows):
+    case = expand_cases(rows, water_depths_m=[rows[0]["water_depth_m"]],
+                        waves=[{"name": "cited", "height_m": 7.62, "period_s": 18.0}],
+                        contents=[{"name": "cited", "density_kg_m3": None}])[0]
+    end_a = case["geometry"]["end_a_bending_stiffness"]
+    assert end_a["angle_deg"] == rows[0]["flex_joint_stiffness"]["angle_deg"]
+    assert end_a["moment_n_m"] == rows[0]["flex_joint_stiffness"]["moment_n_m"]
+    # The modular-generator bridge still writes End A pinned and says so.
+    spec = to_modular_spec(case)
+    assert spec["riser"]["lines"][0]["end_a"].get("bending_stiffness", 0) == 0
+    assert any("bridge pins End A" in gap for gap in case["sources"]["gaps"])
+
+
+@pytest.mark.parametrize("change", [
+    lambda t: t["moment_n_m"].pop(),
+    lambda t: t["moment_n_m"].__setitem__(0, 1.0),
+    lambda t: t["angle_deg"].__setitem__(2, t["angle_deg"][1]),
+])
+def test_bad_flex_joint_stiffness_table_is_refused(tmp_path, change):
+    target = _copy_catalogue(tmp_path)
+    data = json.loads((target / "data.json").read_text())
+    change(data["records"][0]["flex_joint_stiffness"])
+    (target / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="flex-joint stiffness"):
+        load_slwr_rows(target)

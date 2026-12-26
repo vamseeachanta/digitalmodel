@@ -82,6 +82,9 @@ def test_clay_small_load_matches_independent_collocation():
     # check uses a head load that keeps v_bar near 1e-5 and a conic sampled
     # from 1e-8 of v_pu. Tolerances are solver bookkeeping for that scale.
     spec = clay_case(0.5)
+    # The comparator carries the distributed lateral load only; the four
+    # components together are checked in test_pisa_beam_terms_7317.py.
+    spec["soil"]["pisa_components"] = "distributed_load"
     spec["numerics"] |= {
         "pisa_normalized_displacements": [1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 0.01, 0.1, 1.0],
         "displacement_tolerance_m": 1e-12, "force_tolerance_kn": 1e-6,
@@ -125,7 +128,8 @@ def test_sand_case_solves_with_equilibrium_and_names_its_scope():
     result = run_lateral_pile_case(sand_case())
     assert result["head_displacement_m"] > 0
     assert abs(result["force_balance_kn"]) < 1e-2
-    assert "distributed moment" in result["not_established"]
+    assert result["pisa_components"] == "all"
+    assert "OpenPile 1.0.3" in result["not_established"]
 
 
 @pytest.mark.parametrize("change, message", [

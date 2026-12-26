@@ -1,0 +1,1 @@
+- `oilfield_weight_buildup` refuses NaN, infinite and negative lengths, densities, areas and counts, which returned NaN, inf or negative weights (part of #7102).

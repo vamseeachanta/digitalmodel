@@ -15,11 +15,6 @@ from .base import BaseBuilder
 from .registry import BuilderRegistry
 
 
-def _orcaflex_stiffness(value: float) -> float | str:
-    """End bending stiffness in OrcaFlex form: ``Infinity`` for a fixed end."""
-    return "Infinity" if math.isinf(value) and value > 0 else value
-
-
 @BuilderRegistry.register("07_riser_lines.yml", order=92)
 class RiserLinesBuilder(BaseBuilder):
     """Builds the Lines section for riser models.
@@ -230,17 +225,34 @@ class RiserLinesBuilder(BaseBuilder):
         # End B connection (typically anchor)
         conn_b = self._format_connection(end_b)
 
-        # Connection stiffness based on end bending stiffness; an infinite
-        # stiffness (fixed end) is written as OrcaFlex "Infinity".
+        # Connection stiffness: the constant end bending stiffness, or the
+        # name of a Bendingconnectionstiffness variable-data table
+        # (02_var_data.yml), as the A05 "Flexjoint Stiffness" End A.
         stiffness = [
-            [_orcaflex_stiffness(end_a.bending_stiffness), None, None],
-            [_orcaflex_stiffness(end_b.bending_stiffness), None, None],
+            [self._end_stiffness(end_a), None, None],
+            [self._end_stiffness(end_b), None, None],
         ]
 
         return {
             "connections": [conn_a, conn_b],
             "stiffness": stiffness,
         }
+
+    @staticmethod
+    def _end_stiffness(end_conn) -> float | str:
+        """Constant stiffness, table name, or ``Infinity`` for a fixed end.
+
+        OrcaFlex writes a fixed end's stiffness as the string ``Infinity``
+        (public Orcina example "A02 Steep S", ``includes/07_lines.yml``,
+        Arch ends of ``Umb upper`` and ``Umb lower``, #7296); YAML would
+        otherwise emit ``math.inf`` as ``.inf``.
+        """
+        table = end_conn.bending_stiffness_table
+        if table is not None:
+            return table
+        if math.isinf(end_conn.bending_stiffness):
+            return "Infinity"
+        return end_conn.bending_stiffness
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.
@@ -262,12 +274,12 @@ class RiserLinesBuilder(BaseBuilder):
             conn_type = "Fixed"
         elif end_conn.type == ConnectionType.FREE:
             conn_type = "Free"
-        elif end_conn.type == ConnectionType.BUOY:
-            conn_type = end_conn.name  # Use buoy name
+        elif end_conn.type in (ConnectionType.BUOY, ConnectionType.LINE):
+            conn_type = end_conn.name  # Use buoy or line name
         else:
             conn_type = "Fixed"
 
-        return [
+        row = [
             conn_type,
             end_conn.position[0],  # X
             end_conn.position[1],  # Y
@@ -277,6 +289,10 @@ class RiserLinesBuilder(BaseBuilder):
             end_conn.gamma,
             None,  # ReleaseStage
         ]
+        if end_conn.type == ConnectionType.LINE:
+            # ConnectionzRelativeTo: the connected line's end (#7296)
+            row.append(end_conn.z_relative_to)
+        return row
 
     def _build_clump_attachments(self, clump_config) -> list[list]:
         """Build attachment list in OrcaFlex multi-column format.

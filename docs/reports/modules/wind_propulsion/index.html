@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind-assisted propulsion module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Wind-assisted propulsion module analysis</h1><p>Apparent wind, Circ.896 height correction, sail and rotor forces and steady heel</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The <code>aero</code> functions of <code>wind_propulsion</code> reproduce independent hand values for a synthetic two-unit wing sail and a synthetic rotor. The 10 m/s true wind becomes 11.298310 m/s at 30 m by the 1/9 power law [H1]. The apparent wind is 12.792646 m/s at 62.029334° [H2]. The wing gives thrust 118687.896 N and side force 97077.821 N [H3], and the CFx route returns the same thrust [H4]. The rotor results are in [H5] and the steady heel of 0.472657° in [H6]. Fix F1: NaN and infinite inputs passed the sign checks of <code>sail_forces</code>, <code>force_from_coefficient</code>, <code>heel_angle_deg</code> and <code>Rig</code> and gave NaN forces and angles; they now raise <code>ValueError</code>. The polars are synthetic, so no rig is assessed. <code>performance</code> is left to revision B; real rig polars and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7994, covering aero and sources: API inventory, the Circ.896 power-law height correction, the apparent-wind triangle, wing-sail and rotor forces, the CFx route and the steady heel angle worked by hand on synthetic polars; fix F1 (NaN and infinite inputs passed the sign checks), open findings F2 to F4. performance is inventoried and left to revision B.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>6e933119c18db4719451f29476911795ead7cbc6</code> with the correction F1 of this report. The package is a concept-design screen of wind-assisted propulsion after IMO MEPC.1/Circ.896 [S]. Every lift and drag polar is a caller input carrying a <code>Source</code>; the package holds only the Circ.896 values listed in <code>REFERENCES</code>. This revision covers <code>aero</code> and <code>sources</code>; <code>performance</code> and the data files [D] are inventoried.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/wind_propulsion/aero.py">aero</a></td><td><code>fold_angle(angle_deg) [line 82]<br>ApparentWind [line 89]<br>apparent_wind(ship_speed_mps, tws_mps, twa_deg) [line 94]<br>wind_at_height(v10_mps, z_m, alpha, z_cap_m) [line 109]<br>AngleCoefficients [line 126]<br>AngleCoefficients.at(awa_deg) [line 146]<br>RotorCoefficients [line 152]<br>RotorCoefficients.at(spin_ratio) [line 169]<br>Rig [line 177]<br>SailForces [line 216]<br>SailForces.cfx() [line 232]<br>SailForces.thrust_per_m2() [line 239]<br>sail_forces(rig, aws_mps, awa_deg, rho) [line 243]<br>sail_forces_true_wind(rig, ship_speed_mps, tws10_mps, twa_deg, rho, height_correction) [line 269]<br>force_from_coefficient(coefficient, aws_mps, area_m2, rho) [line 284]<br>heel_angle_deg(heel_moment_nm, displacement_t, gm_m, g) [line 294]</code></td><td>ship speed m/s, true wind m/s at 10 m, angle deg, rig area m², caller CL/CD polar → apparent wind m/s and deg, lift, drag, thrust, side force N, heel moment N m, rotor power W, heel deg</td></tr><tr><td><a href="../../../../src/digitalmodel/wind_propulsion/performance.py">performance</a></td><td><code>HullResistance [line 55]<br>HullResistance.at(v_mps) [line 70]<br>SpeedEstimate [line 83]<br>SpeedEstimate.speed_kn() [line 92]<br>speed_estimate(rig, resistance, tws10_mps, twa_deg, propeller_thrust_kn, rho, tol_mps) [line 96]<br>WindBin [line 139]<br>BinSaving [line 152]<br>RouteSaving [line 164]<br>route_saving(rig, wind_rose, ship_speed_mps, resistance, eta_d, hours, sfoc_g_per_kwh, rho, count_drag_penalty, switch_off_when_negative) [line 176]<br>WindMatrixCell [line 232]<br>load_circ896_wind_matrix() [line 238]<br>ForceCell [line 260]<br>force_matrix(rig, v_ref_kn, cells, rho, resistance_kn) [line 268]<br>AvailableEffectivePower [line 293]<br>available_effective_power(cells, v_ref_kn, eta_d) [line 301]<br>thrust_per_m2_table(rig, aws_mps, awa_deg, rho) [line 331]<br>unit_coefficient_table(aws_mps, awa_deg, rho) [line 357]<br>write_table_csv(rows, path, header_lines) [line 389]</code></td><td>rig forces, caller hull resistance curve, wind bins → speed estimate, route saving, Circ.896 available effective power (revision B)</td></tr><tr><td><a href="../../../../src/digitalmodel/wind_propulsion/sources.py">sources</a></td><td><code>Source [line 23]<br>Source.cite() [line 39]</code></td><td>document and locator text → Source records; REFERENCES of the Circ.896 values</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All rig inputs are synthetic; the constant polars are not a published rig.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Ship speed; true wind at 10 m; true wind angle</td><td>6 m/s; 10 m/s; 90° (beam)</td><td>Synthetic</td></tr><tr><td>Wing sail</td><td>2 units × 500 m², z_ref 30 m, heel lever 25 m, CL 1.5 and CD 0.3 at every angle, stowed above 25 m/s</td><td>Synthetic polar</td></tr><tr><td>Rotor</td><td>30 m × 5 m (150 m²), z_ref 20 m, lever 20 m, spin ratio 2; table SR 0 and 4: CL 0 and 10, CD 0.5 and 0.9, CP 0 and 0.2; AWS 10 m/s at 90°</td><td>Synthetic polar</td></tr><tr><td>Heel</td><td>Δ 20 000 t, GM 1.5 m, g 9.80665 m/s²</td><td>Synthetic</td></tr><tr><td>Air density; height exponent; cap</td><td>1.225 kg/m³; 1/9; 300 m</td><td>[S] paras 2.4.3.1.6.2 and 2.4.3.1.3</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs and the Circ.896 values used.</p>
+<h2 id="s4">4. Method</h2>
+<p>[A] U(z) = U10 (min(z, 300)/10)^(1/9). With heading along +x and angles from the bow: u = V + U cos TWA, v = U sin TWA, AWS = √(u² + v²), AWA = atan2(v, u). With q = ½ ρ AWS²: L = q A CL, D = q A CD, X = L sin AWA − D cos AWA, Y = L cos AWA + D sin AWA, M = Y z_lever. CFx = CL sin AWA − CD cos AWA and F = CFx q A [S para 2.4.3.1.6]. Rotor: A = height × diameter, P = CP q AWS A. Steady heel φ = asin(M/(Δ g GM)), valid while GZ is linear in heel.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] 3^(1/9) = 1.129831; U(30) = 11.298310 m/s. At 400 m the 300 m cap applies: 30^(1/9) = 1.459233, U = 14.592328 m/s.</p><p>[H2] u = 6 m/s (cos 90° = 0), v = 11.298310 m/s; AWS = √(36 + 127.651801) = 12.792646 m/s; AWA = atan2(11.298310, 6) = 62.029334°.</p><p>[H3] q = 0.6125 × 12.792646² = 100.237 Pa; A = 1000 m²; L = 1.5 q A and D = 0.3 q A. sin AWA = 11.298310/12.792646 and cos AWA = 6/12.792646, so X = q A (1.5 × 11.298310 − 0.3 × 6)/12.792646 = 118 687.896 N and Y = q A (1.5 × 6 + 0.3 × 11.298310)/12.792646 = 97 077.821 N; M = 25 Y.</p><p>[H4] CFx = (1.5 × 11.298310 − 0.3 × 6)/12.792646; CFx q A must equal X; X/A gives the thrust per m².</p><p>[H5] Spin ratio 2 is the mid-point of the table: CL 5, CD 0.7, CP 0.1. q = 0.6125 × 100 = 61.25 Pa, A = 150 m². At AWA 90° X = L = 61.25 × 150 × 5 = 45 937.5 N, Y = D = 6431.25 N, P = 0.1 × 61.25 × 10 × 150 = 9187.5 W.</p><p>[H6] φ = asin(25 Y/(20 000 000 × 9.80665 × 1.5)) = 0.472657°.</p><p>Above 25 m/s the wing is stowed: thrust 0 and <code>operating</code> false [S para 2.4.4.2].</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H6 at relative 1e-12. A negative control regenerates a consistent report with a wrong thrust and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision (21 failed, 1 passed).</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>True wind at 30 m from 10 m/s at 10 m</td><td>11.298310</td><td>m/s</td><td>[A, H1]</td></tr><tr><td>True wind at 400 m (held at 300 m)</td><td>14.592328</td><td>m/s</td><td>[A, H1]</td></tr><tr><td>Apparent wind speed</td><td>12.792646</td><td>m/s</td><td>[A, H2]</td></tr><tr><td>Apparent wind angle</td><td>62.029334</td><td>deg</td><td>[A, H2]</td></tr><tr><td>Wing lift, two units</td><td>150355.092</td><td>N</td><td>[A, H3]</td></tr><tr><td>Wing drag, two units</td><td>30071.018</td><td>N</td><td>[A, H3]</td></tr><tr><td>Wing thrust X</td><td>118687.896</td><td>N</td><td>[A, H3]</td></tr><tr><td>Wing side force Y</td><td>97077.821</td><td>N</td><td>[A, H3]</td></tr><tr><td>Heel moment Y × 25 m</td><td>2426945.5</td><td>N m</td><td>[A, H3]</td></tr><tr><td>CFx</td><td>1.184076</td><td>dimensionless</td><td>[A, H4]</td></tr><tr><td>Thrust per m² of sail</td><td>118.6879</td><td>N/m²</td><td>[A, H4]</td></tr><tr><td>Rotor CL, CD at spin ratio 2</td><td>5.000, 0.700</td><td>dimensionless</td><td>[A, H5]</td></tr><tr><td>Rotor thrust at AWA 90°</td><td>45937.500</td><td>N</td><td>[A, H5]</td></tr><tr><td>Rotor drive power</td><td>9187.500</td><td>W</td><td>[A, H5]</td></tr><tr><td>Steady heel, Δ 20 000 t, GM 1.5 m</td><td>0.472657</td><td>deg</td><td>[A, H6]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (corrected). The sign checks <code>aws_mps &lt; 0</code>, <code>rho &lt;= 0</code>, <code>area_m2 &lt;= 0</code> and <code>displacement_t &lt;= 0</code> are false for NaN, so <code>sail_forces</code> returned NaN forces for a NaN wind or angle, <code>force_from_coefficient</code> a NaN force, <code>heel_angle_deg</code> a NaN or zero heel for a NaN or infinite displacement, and <code>Rig</code> held a NaN area or heel lever. Each now raises <code>ValueError</code>; <code>Rig.count</code> refuses <code>True</code>. Tests [T] fail on the reviewed revision.</p><p>F2 (open). <code>sail_forces</code> applies the stowage limit to the apparent wind at <code>z_ref</code>; Circ.896 para 2.4.4.2 is cited for it, but whether the limit is stated on apparent or true wind is not established here.</p><p>F3 (open). <code>REFERENCES</code> entries still marked <code>to verify</code>: <code>ittc_wind_assisted_power_prediction</code>. The ITTC 7.5-04-01-01.1 clause behind the 1/9 exponent is also noted as to verify.</p><p>F4 (open). <code>apparent_wind</code> folds the true wind angle to [0, 180]; the side of the side force is therefore lost, and the heel moment carries no sign for port or starboard wind.</p><p>NOT_EVALUATED: real rig polars (none is built in), rig-rig and hull-rig interaction, wind gradient across the rig height, the <code>performance</code> module (revision B), and physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>Revision B should work <code>performance</code> by hand: the speed estimate against a caller resistance curve, the route saving and the Circ.896 para 2.3.1 available effective power with the Appendix 2 wind matrix [D]. The F3 locators should be read in their documents.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[A] <a href="../../../../src/digitalmodel/wind_propulsion/aero.py">src/digitalmodel/wind_propulsion/aero.py</a>: apparent wind, height correction, forces and heel.</li><li>[P] <a href="../../../../src/digitalmodel/wind_propulsion/performance.py">src/digitalmodel/wind_propulsion/performance.py</a>: speed, route saving and available power (inventoried).</li><li>[R] <a href="../../../../src/digitalmodel/wind_propulsion/sources.py">src/digitalmodel/wind_propulsion/sources.py</a>: Source records and REFERENCES.</li><li>[D] <a href="../../../../src/digitalmodel/wind_propulsion/data/README.md">src/digitalmodel/wind_propulsion/data/README.md</a>: data files and their sources.</li><li>[S] IMO MEPC.1/Circ.896 (14 December 2021), Annex part 2: paras 2.3.1, 2.4.2, 2.4.3.1.3, 2.4.3.1.6, 2.4.4.2, as recorded in [R]; values only.</li><li>[T] <a href="../../../../tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py">tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py</a>: tests of fix F1.</li><li>[Q] <a href="../../../../tests/reporting/test_wind_propulsion_module_report.py">tests/reporting/test_wind_propulsion_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H6]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/wind_propulsion/__init__.py">src/digitalmodel/wind_propulsion/__init__.py</a>; SHA-256: <code>a20bff7fa95270028d93bff3201ae8c90a538d2968bc6dea4a2ee2d99db463aa</code></li><li><a href="../../../../src/digitalmodel/wind_propulsion/aero.py">src/digitalmodel/wind_propulsion/aero.py</a>; SHA-256: <code>aa0a8558697d1fcccb6d76388c79048fa2f899346d0a79dd79df4c1dada60f6a</code></li><li><a href="../../../../src/digitalmodel/wind_propulsion/performance.py">src/digitalmodel/wind_propulsion/performance.py</a>; SHA-256: <code>83e10a6ee56a1331cea9f863d0e6e1e59a3f6df58ae80fe6aa5fe631e87fa5ec</code></li><li><a href="../../../../src/digitalmodel/wind_propulsion/sources.py">src/digitalmodel/wind_propulsion/sources.py</a>; SHA-256: <code>28b2133e169d2632a2680bbd1de7e50765c006d2d0d349ee86033de2d6338689</code></li><li><a href="../../../../src/digitalmodel/wind_propulsion/data/README.md">src/digitalmodel/wind_propulsion/data/README.md</a>; SHA-256: <code>2dd6b5a13a8e1c41d0e1af286fa1686aebf215627901e413c16d2b9166ae2fc2</code></li><li><a href="../../../../tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py">tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py</a>; SHA-256: <code>1580f7e9a0e0477b11c5a35b77f6dcac46168898d54bbad5cdbef9fdfe48502f</code></li><li><a href="../../../../tests/reporting/test_wind_propulsion_module_report.py">tests/reporting/test_wind_propulsion_module_report.py</a>; SHA-256: <code>69ea583fe9d30c243aafbaefcaf7cbad62efcf06f6b5541754051fb759d304e7</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;apparent_wind&quot;: {
+    &quot;awa_deg&quot;: 62.02933405653,
+    &quot;aws_mps&quot;: 12.79264635253,
+    &quot;tws_at_zref_mps&quot;: 11.2983096391
+  },
+  &quot;f1_refused&quot;: [
+    &quot;sail_forces aws = nan&quot;,
+    &quot;sail_forces rho = inf&quot;,
+    &quot;heel_angle_deg displacement = nan&quot;,
+    &quot;Rig area = nan&quot;
+  ],
+  &quot;heel_deg&quot;: 0.472656521711,
+  &quot;inputs&quot;: {
+    &quot;heel&quot;: {
+      &quot;displacement_t&quot;: 20000.0,
+      &quot;gm_m&quot;: 1.5
+    },
+    &quot;heights_m&quot;: [
+      10.0,
+      30.0,
+      400.0
+    ],
+    &quot;refused&quot;: [
+      [
+        &quot;sail_forces aws&quot;,
+        &quot;nan&quot;
+      ],
+      [
+        &quot;sail_forces rho&quot;,
+        &quot;inf&quot;
+      ],
+      [
+        &quot;heel_angle_deg displacement&quot;,
+        &quot;nan&quot;
+      ],
+      [
+        &quot;Rig area&quot;,
+        &quot;nan&quot;
+      ]
+    ],
+    &quot;rotor&quot;: {
+      &quot;awa_deg&quot;: 90.0,
+      &quot;aws_mps&quot;: 10.0,
+      &quot;diameter_m&quot;: 5.0,
+      &quot;heel_lever_m&quot;: 20.0,
+      &quot;height_m&quot;: 30.0,
+      &quot;spin_ratio&quot;: 2.0,
+      &quot;table_cd&quot;: [
+        0.5,
+        0.9
+      ],
+      &quot;table_cl&quot;: [
+        0.0,
+        10.0
+      ],
+      &quot;table_cp&quot;: [
+        0.0,
+        0.2
+      ],
+      &quot;table_spin_ratio&quot;: [
+        0.0,
+        4.0
+      ],
+      &quot;z_ref_m&quot;: 20.0
+    },
+    &quot;ship_speed_mps&quot;: 6.0,
+    &quot;stow_aws_mps&quot;: 26.0,
+    &quot;twa_deg&quot;: 90.0,
+    &quot;tws10_mps&quot;: 10.0,
+    &quot;wing&quot;: {
+      &quot;area_m2&quot;: 500.0,
+      &quot;cd&quot;: 0.3,
+      &quot;cl&quot;: 1.5,
+      &quot;count&quot;: 2,
+      &quot;heel_lever_m&quot;: 25.0,
+      &quot;max_aws_mps&quot;: 25.0,
+      &quot;z_ref_m&quot;: 30.0
+    }
+  },
+  &quot;reference_keys&quot;: [
+    &quot;air_density_1p225&quot;,
+    &quot;available_effective_power&quot;,
+    &quot;bin_centre_speed&quot;,
+    &quot;eta_d_default_0p7&quot;,
+    &quot;force_from_cfx&quot;,
+    &quot;global_wind_probability_matrix&quot;,
+    &quot;height_power_law_alpha_1_9_cap_300m&quot;,
+    &quot;ittc_wind_assisted_power_prediction&quot;,
+    &quot;knot_factor_0p5144&quot;,
+    &quot;limit_force_to_resistance&quot;,
+    &quot;operational_limit_zero_force&quot;,
+    &quot;secondary_effects_ignored&quot;,
+    &quot;side_force_and_list_documented&quot;,
+    &quot;wind_angle_5deg_72_sectors&quot;,
+    &quot;wind_speed_at_10m&quot;
+  ],
+  &quot;rotor&quot;: {
+    &quot;area_m2&quot;: 150.0,
+    &quot;cd&quot;: 0.7,
+    &quot;cl&quot;: 5.0,
+    &quot;drive_power_w&quot;: 9187.5,
+    &quot;side_force_n&quot;: 6431.25,
+    &quot;thrust_n&quot;: 45937.5
+  },
+  &quot;stowed&quot;: {
+    &quot;notes&quot;: [
+      &quot;above max_aws_mps: rig stowed, force zero (Circ.896 2.4.4.2)&quot;
+    ],
+    &quot;operating&quot;: false,
+    &quot;thrust_n&quot;: 0.0
+  },
+  &quot;to_verify&quot;: [
+    &quot;ittc_wind_assisted_power_prediction&quot;
+  ],
+  &quot;wind_at_height_mps&quot;: {
+    &quot;10&quot;: 10.0,
+    &quot;30&quot;: 11.2983096391,
+    &quot;400&quot;: 14.59232802961
+  },
+  &quot;wing&quot;: {
+    &quot;cfx&quot;: 1.184075916837,
+    &quot;drag_n&quot;: 30071.01837879,
+    &quot;heel_moment_nm&quot;: 2426945.516095,
+    &quot;lift_n&quot;: 150355.091894,
+    &quot;side_force_n&quot;: 97077.82064379,
+    &quot;thrust_from_cfx_n&quot;: 118687.8955237,
+    &quot;thrust_n&quot;: 118687.8955237,
+    &quot;thrust_per_m2&quot;: 118.6878955237,
+    &quot;total_area_m2&quot;: 1000.0
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7994, covering aero and sources: API inventory, the Circ.896 power-law height correction, the apparent-wind triangle, wing-sail and rotor forces, the CFx route and the steady heel angle worked by hand on synthetic polars; fix F1 (NaN and infinite inputs passed the sign checks), open findings F2 to F4. performance is inventoried and left to revision B.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "apparent_wind": {
+    "awa_deg": 62.02933405653,
+    "aws_mps": 12.79264635253,
+    "tws_at_zref_mps": 11.2983096391
+  },
+  "f1_refused": [
+    "sail_forces aws = nan",
+    "sail_forces rho = inf",
+    "heel_angle_deg displacement = nan",
+    "Rig area = nan"
+  ],
+  "heel_deg": 0.472656521711,
+  "inputs": {
+    "heel": {
+      "displacement_t": 20000.0,
+      "gm_m": 1.5
+    },
+    "heights_m": [
+      10.0,
+      30.0,
+      400.0
+    ],
+    "refused": [
+      [
+        "sail_forces aws",
+        "nan"
+      ],
+      [
+        "sail_forces rho",
+        "inf"
+      ],
+      [
+        "heel_angle_deg displacement",
+        "nan"
+      ],
+      [
+        "Rig area",
+        "nan"
+      ]
+    ],
+    "rotor": {
+      "awa_deg": 90.0,
+      "aws_mps": 10.0,
+      "diameter_m": 5.0,
+      "heel_lever_m": 20.0,
+      "height_m": 30.0,
+      "spin_ratio": 2.0,
+      "table_cd": [
+        0.5,
+        0.9
+      ],
+      "table_cl": [
+        0.0,
+        10.0
+      ],
+      "table_cp": [
+        0.0,
+        0.2
+      ],
+      "table_spin_ratio": [
+        0.0,
+        4.0
+      ],
+      "z_ref_m": 20.0
+    },
+    "ship_speed_mps": 6.0,
+    "stow_aws_mps": 26.0,
+    "twa_deg": 90.0,
+    "tws10_mps": 10.0,
+    "wing": {
+      "area_m2": 500.0,
+      "cd": 0.3,
+      "cl": 1.5,
+      "count": 2,
+      "heel_lever_m": 25.0,
+      "max_aws_mps": 25.0,
+      "z_ref_m": 30.0
+    }
+  },
+  "reference_keys": [
+    "air_density_1p225",
+    "available_effective_power",
+    "bin_centre_speed",
+    "eta_d_default_0p7",
+    "force_from_cfx",
+    "global_wind_probability_matrix",
+    "height_power_law_alpha_1_9_cap_300m",
+    "ittc_wind_assisted_power_prediction",
+    "knot_factor_0p5144",
+    "limit_force_to_resistance",
+    "operational_limit_zero_force",
+    "secondary_effects_ignored",
+    "side_force_and_list_documented",
+    "wind_angle_5deg_72_sectors",
+    "wind_speed_at_10m"
+  ],
+  "rotor": {
+    "area_m2": 150.0,
+    "cd": 0.7,
+    "cl": 5.0,
+    "drive_power_w": 9187.5,
+    "side_force_n": 6431.25,
+    "thrust_n": 45937.5
+  },
+  "stowed": {
+    "notes": [
+      "above max_aws_mps: rig stowed, force zero (Circ.896 2.4.4.2)"
+    ],
+    "operating": false,
+    "thrust_n": 0.0
+  },
+  "to_verify": [
+    "ittc_wind_assisted_power_prediction"
+  ],
+  "wind_at_height_mps": {
+    "10": 10.0,
+    "30": 11.2983096391,
+    "400": 14.59232802961
+  },
+  "wing": {
+    "cfx": 1.184075916837,
+    "drag_n": 30071.01837879,
+    "heel_moment_nm": 2426945.516095,
+    "lift_n": 150355.091894,
+    "side_force_n": 97077.82064379,
+    "thrust_from_cfx_n": 118687.8955237,
+    "thrust_n": 118687.8955237,
+    "thrust_per_m2": 118.6878955237,
+    "total_area_m2": 1000.0
+  }
+}
+</script>
+</main></body></html>

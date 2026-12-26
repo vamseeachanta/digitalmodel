@@ -18,5 +18,25 @@
     "change": "Adds tm_csv.py: the CSR plate read from a one-row CSV with its SHA-256 provenance, the imported element screening as the inline one, and four refusals with their row and field. Finding F6, fixed in this revision: an element ID with surrounding whitespace was accepted, so 'plate' and ' plate' were screened as two elements; the reader and assess() now refuse it. No status of a valid input changes.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Adds the worked global check of screen.global_screen: a three-member section (bottom and deck strakes, one neutral-axis web) worked by hand at gross offered 11.000 mm and at two measured lower bounds. At 8.800 mm every member passes the local thickness screen, but both moduli fall to 0.800 of gross and the web area to 0.0088 m2 against the required 0.0095 m2, so the global check is RENEW; at 10.300 mm it is ACCEPT. The percentage-family and incomplete-section refusals are shown. The review found no status-changing defect; finding F7 records that the 0.9D deck-zone test rejects a vertical member reaching the deck unless it is zoned deck.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds workflow.py: the router run on the revision A CSR plate writes hull-wastage.json, equal to the assess() result, and hull-wastage.html with eleven sections; an element ID with markup is written escaped; a second issue into the same folder and elements given together with elements_csv are refused, and the first issue's files are left unchanged. The review found no status-changing defect; finding F8 records that the HTML revision row carries the run date and is always revision 0, so the analysis bytes differ from day to day.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds the stiffened-panel path of buckling.py: the revision C plate field with one 150 mm flat-bar stiffener whose web is a second CSR element (lower bound 8.800 mm), worked by hand through the plate field, the DNV-RP-C201 Sec. 7.7.1 column check and the Sec. 7.5.2 tripping check. At 50 MPa the column mode governs at 0.669 (ACCEPT); at 90 MPa it governs at 1.204 (RENEW). A fully consumed web, a span shorter than the spacing and a flat bar with a flange are shown. The review found no status-changing defect; the tripping length is fixed at the panel span.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "Fixes finding F9 (after-merge read of the revision E report): the method text says a fully consumed member gives RENEW, but global_screen built the member at its 0 mm lower bound first and raised ValueError, so a reading at or below its uncertainty crashed the global check. The check now reports RENEW with the consumed members before any section property. Every number of the check now passes digitalmodel.common.validate, which also refuses an np.timedelta64 reading that screen.number accepted. The revision E section with every member read at 0.200 mm is shown. No status of an input that was accepted before changes.",
+    "date": "2026-12-25",
+    "revision": "H"
   }
 ]
