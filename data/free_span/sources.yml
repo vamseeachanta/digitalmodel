@@ -15,7 +15,7 @@ citations:
     catalogue_number: "DNV-RP-F105"
     revision: "February 2006 (day not stated; the date field gives the month)"
     date: "2006-02-01"
-    page: "Sec. 2.3.3 and 2.3.4 (in-line and cross-flow screening)"
+    page: "p. 18 (Sec. 2.6.1; applied in Sec. 2.3.3 and 2.3.4, in-line and cross-flow screening)"
     table: "Table 2-1"
     source_class: "standard_values"
     reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in src/digitalmodel/subsea/pipeline/free_span/models.py (gamma_IL, gamma_CF) and span_allowable_length.py."
