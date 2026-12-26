@@ -617,9 +617,10 @@ def test_extreme_uniform_weight_scale(c):
 
 # Fourth read of #7090: skewed weights stopped SLSQP early with a feasible, costly
 # result. Fifth read: the relative stop that fixed it raised on ordinary inputs.
-# Each thrust component is now divided by the square root of its weight, so SLSQP
-# sees a plain sum of squares; weight ratios past 1e6 are refused, as the solve can
-# raise or end measurably above an independent QP solver there (PR body).
+# SLSQP now works on the balance written in variables whose cost is a plain sum of
+# squares (the square-root-of-weight scaling of the fifth read was cut in the sixth);
+# weight ratios past 1e6 are refused, as the solve can raise or end measurably above
+# an independent QP solver there (PR body).
 
 def _skewed():
     return [Thruster("A", 20.0, 5.0, 1000.0), Thruster("B", 20.0, -10.0, 1000.0),
@@ -740,8 +741,9 @@ def test_spread_weights_ratio_1e6_solved():
 
 # Sixth read of #7090: with weights (1, 1, 1, 1, 1e6) and a small demand, round 5's
 # sqrt-weight scaling left SLSQP a cost near its absolute ftol (1e-14), and it stopped
-# at the start, up to 34 % above the least cost. SLSQP now works in whitened variables
-# divided by the square root of the start's cost, so the cost it sees is about 1.
+# at the start, up to 34 % above the least cost. SLSQP now works in variables in which
+# the cost is cost0 + |v|^2 exactly, divided by the square root of the start's cost,
+# so the cost it sees is at most 1 and has no linear term to cancel (seventh read).
 
 def _read6_one():
     return [Thruster("T0", -2.0, 6.0, 2000.0, forbidden_zones_deg=((207.0, 343.0),)),
@@ -802,7 +804,8 @@ def test_small_demand_penalised_thruster_thrust():
       Thruster("T3", -27.0, 12.0, 600.0, forbidden_zones_deg=((126.0, 168.0),)), Thruster("P", -16.0, 4.0, 100.0)],
      (90.0, -300.0, 840.0), _PENALISED, 39161.5037418),
     # Weights spread over 1e6: Clarabel 219941.04009 (weights divided by the largest;
-    # with other scalings it stalled). Round 5 and main raised here.
+    # with other scalings it stalled). On numpy 1.26.4 and scipy 1.15.3 main raises
+    # here and round 5 returns 219941.039932; whether round 5 raises depends on the platform.
     ([Thruster("T0", -23.0, -5.0, 600.0, forbidden_zones_deg=((84.0, 138.0),)),
       Thruster("T1", -2.0, 2.0, 600.0, forbidden_zones_deg=((350.0, 479.0),)),
       Thruster("T2", 13.0, -1.0, 300.0, forbidden_zones_deg=((62.0, 146.0),)),
@@ -811,6 +814,32 @@ def test_small_demand_penalised_thruster_thrust():
      219941.04009),
 ])
 def test_skewed_weights_both_directions_least_cost(ts, demand, weights, cost):
+    a = allocate_thrust(ts, demand, weights=weights)
+    assert a.feasible
+    assert a.cost == pytest.approx(cost, rel=1e-8)
+
+
+# Seventh read of #7090: one thruster penalised 1e6 and a demand under 1 kN. The
+# whitened SLSQP of the sixth read left out the cost of the balance's least-norm point,
+# so its objective started near -3.19e4 (A) and -11.7 (B) and the line search failed
+# ("Positive directional derivative"): RuntimeError where main solved. Least cost from
+# the second reader's exact solver, matched by a Lawson-Hanson least-distance solve.
+@pytest.mark.parametrize("ts, demand, weights, cost", [
+    ([Thruster("T0", 39.0, 9.0, 100.0),
+      Thruster("T1", -49.0, 10.0, 2000.0, forbidden_zones_deg=((45.0, 116.0),)),
+      Thruster("T2", 15.0, 6.0, 100.0, forbidden_zones_deg=((278.0, 54.0),)),
+      Thruster("T3", -29.0, -6.0, 1000.0),
+      Thruster("T4", 19.0, 11.0, 300.0, forbidden_zones_deg=((318.0, 16.0),))],
+     (0.023749774130433745, -0.0033867206822264465, 0.4635669532874105),
+     (1.0, 1.0, 1.0, 1.0, 1e6), 0.000226041981),
+    ([Thruster("T0", 19.0, -3.0, 2000.0, forbidden_zones_deg=((165.0, 295.0),)),
+      Thruster("T1", -24.0, -3.0, 1000.0, forbidden_zones_deg=((259.0, 15.0),)),
+      Thruster("T2", 42.0, 8.0, 1000.0, forbidden_zones_deg=((276.0, 45.0),)),
+      Thruster("T3", 29.0, 7.0, 300.0, forbidden_zones_deg=((3.0, 32.0),))],
+     (0.0028162980162377937, -0.016045170152105565, 0.13084194895167187),
+     (1.0, 1.0, 1e6, 1.0), 0.000148454481),
+])
+def test_small_demand_one_penalised_solves(ts, demand, weights, cost):
     a = allocate_thrust(ts, demand, weights=weights)
     assert a.feasible
     assert a.cost == pytest.approx(cost, rel=1e-8)

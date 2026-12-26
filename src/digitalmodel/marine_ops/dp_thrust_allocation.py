@@ -25,9 +25,9 @@ turning rate and on thrust magnitude rate are not modelled.
 Each combination uses the constraints of ``dp_capability`` (rate rows
 added). A thruster with zero change is held at its previous thrust and leaves
 the program. The balance is solved through its null space, a linear program
-finds a feasible start and SLSQP the least cost from it, in variables scaled
-so that the cost is about 1 with an identity Hessian (cost weights within a
-ratio of 1e6, as checked against an independent QP solver); if either fails, the
+finds a feasible start and SLSQP the least cost from it, in variables in
+which the cost is a plain sum of squares, at most 1 at the start (cost weights
+within a ratio of 1e6, as checked against independent QP solvers); if either fails, the
 limits are widened by a small fraction of ``_LIMIT_RTOL`` and the solve is
 repeated; if SLSQP fails in the last pass, Frank-Wolfe steps find the least
 cost within a stated duality gap. The result is checked against the balance
@@ -130,10 +130,12 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     held thrusters, fixed thruster lines and a fully determined layout leave
     no equality rows for SLSQP. The first pass then solves the limits as
     given: a linear program finds a feasible start and SLSQP the least cost
-    from it. SLSQP works in variables whitened by the Cholesky factor of the
-    cost's Hessian and divided by the square root of the start's cost, so its
-    absolute ``ftol`` meets a cost of about 1 with an identity Hessian,
-    whatever the weights and the size of the demand (#7090 reads 4 to 6).
+    from it. SLSQP works on the balance written as z = zw + M v, with zw
+    its least-cost solution and M'WM = I, so the cost is exactly
+    cost(zw) + |v|^2 with no linear term; v is divided by the square root of
+    the start's cost, so the objective SLSQP sees is at most 1 at the start
+    and its absolute ``ftol`` is relative to the cost (#7090 reads 4 to 7).
+    When zw meets every limit it is the result.
     If the linear program finds none, or SLSQP fails, the next pass
     widens every limit by the next ``_RELAX`` margin and starts from the
     first feasible start found. A limit that is just met (a rate limit a
@@ -181,13 +183,24 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
         return z0 if np.max(-b_y, initial=0.0) <= _LIMIT_RTOL else None
     w_y = basis.T * cost_w  # cost in y: (z0 + N y)' W (z0 + N y)
     hess, grad0 = w_y @ basis, w_y @ z0
-    # SLSQP works in t = sigma u with y = pre t: the cost's quadratic part is |t|^2
-    # whatever the weights (pre from the Cholesky factor of hess), and sigma, the
-    # square root of the start's cost, makes the cost about 1 whatever the demand
-    # and weight scale, so SLSQP's absolute ftol neither stops it early nor fails
-    # its line search (#7090 reads 4 to 6). The linear programs stay in y.
-    pre = np.linalg.inv(np.linalg.cholesky(hess)).T
-    grad_t, a_t = pre.T @ grad0, a_y @ pre
+    # SLSQP works on the same balance written as z = zw + M v, zw its least-cost
+    # solution and M'WM = I (from the SVD of a_eq W^-1/2), so the cost is exactly
+    # cost_w0 + |v|^2: no linear term, nothing to cancel, whatever the weights.
+    # With v = sigma u, sigma the square root of the start's cost, SLSQP sees
+    # |u|^2 <= 1 and its absolute ftol is relative to that cost; each limit row
+    # is divided by its length in v (#7090 reads 4 to 6). The linear programs
+    # and Frank-Wolfe stay in y.
+    root = 1.0 / np.sqrt(cost_w)
+    a_w = a_eq * root
+    zw = root * (np.linalg.pinv(a_w) @ b_eq)
+    m_w = root[:, None] * np.linalg.svd(a_w)[2][rank:].T
+    a_v, b_v = a_ub @ m_w, b_ub - a_ub @ zw
+    if np.max(-b_v, initial=0.0) <= 0.0 and np.all(np.abs(a_eq @ zw - b_eq) <= eq_tol):
+        return zw  # the least cost of the balance meets every limit
+    length = np.linalg.norm(a_v, axis=1)
+    length = np.where(length > 0.0, length, 1.0)
+    a_v, b_v = a_v / length[:, None], b_v / length
+    cost_w0 = float(zw @ (cost_w * zw))
     start = None
     message = ""
     for margin in (0.0, *_RELAX):
@@ -199,24 +212,23 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
                 message = f"feasibility check: {lp.message}"
             continue
         if start is None:
-            start = lp.x
-            z_start = z0 + basis @ start
-            sigma = math.sqrt(float(z_start @ (cost_w * z_start)))
-            sigma = sigma if sigma > 1e-100 else 1.0  # a start at zero cost: keep b_y / sigma finite
-            u_start = np.linalg.solve(pre, start) / sigma
+            v_start = m_w.T @ (cost_w * (z0 + basis @ lp.x - zw))
+            sigma = math.sqrt(cost_w0 + float(v_start @ v_start))
+            sigma = sigma if sigma > 1e-100 else 1.0  # a start at zero cost: keep b_v / sigma finite
+            start = v_start / sigma
         constraints = []
-        if b_y.size:
+        if b_v.size:
             constraints.append({"type": "ineq",
-                                "fun": lambda u, m=margin: (b_y + m) / sigma - a_t @ u,
-                                "jac": lambda u: -a_t})
-        res = minimize(lambda u: float(u @ u + 2.0 * grad_t @ u / sigma), u_start,
-                       jac=lambda u: 2.0 * (u + grad_t / sigma), method="SLSQP",
+                                "fun": lambda u, m=margin: (b_v + m / length) / sigma - a_v @ u,
+                                "jac": lambda u: -a_v})
+        res = minimize(lambda u: float(u @ u), start, jac=lambda u: 2.0 * u, method="SLSQP",
                        constraints=constraints, options={"ftol": 1e-14, "maxiter": 500})
-        y_qp = sigma * (pre @ res.x)
-        if res.success and np.max(a_y @ y_qp - b_y, initial=0.0) <= _LIMIT_RTOL:
-            return z0 + basis @ y_qp
+        z_qp = zw + m_w @ (sigma * res.x)
+        if res.success and np.max(a_ub @ z_qp - b_ub, initial=0.0) <= _LIMIT_RTOL:
+            return z_qp
         message = res.message
         if margin == _RELAX[-1]:
+            y_qp = basis.T @ (z_qp - z0)
             y = _frank_wolfe(lp.x, y_qp, a_y, b_y + margin, hess, grad0, float(z0 @ (cost_w * z0)))
             if y is not None and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
                 return z0 + basis @ y
