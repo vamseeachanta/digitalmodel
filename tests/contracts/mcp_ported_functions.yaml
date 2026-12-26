@@ -557,6 +557,14 @@ functions:
     expected: 4.199999999999999
     source: website parity, package_warpage_screen "Two equal layers heated 200 K (the tool example)" (aceengineer-website#644 and #665, tests/parity/mcp-parity/package_warpage_screen.json first case, digitalmodel e1df6a02); by hand, Timoshenko (1925) bimetal curvature with equal thickness and modulus (m = n = 1), kappa = 6 x (1 + m)^2 x d_alpha x dT / (h [3 (1 + m)^2 + (1 + m n)(m^2 + 1 / (m n))]) = 24 x 14e-6 x 200 / (1e-3 x 16) = 4.2 1/m over h = 1 mm; the call also checks the CTE-mismatch strain 14e-6 x 200 = 0.0028 and the arc sagitta over the 50 mm substrate diagonal, R - sqrt(R^2 - 0.025^2) with R = 1 / 4.2 m (synthetic inputs, no package data; digitalmodel#8060)
 
+  - path: digitalmodel.power.protection.fault_current.fault_current_point_to_point
+    tool: fault_current_point_to_point
+    tool_file: mcp-server/tools/fault-current-point-to-point.js
+    parameters: [transformer_kva, transformer_percent_z, secondary_volts_ll, primary_volts_ll, primary_short_circuit_a, transformer_percent_r, transformer_percent_x, equipment_rating_a]
+    output: fault_current_a
+    expected: 26834.87976313344
+    source: website parity, fault_current_point_to_point "IAEI Magazine July/August 2018 worked example (the tool example)" (aceengineer-website#634, tests/parity/mcp-parity/fault_current_point_to_point.json first case, digitalmodel 68b0170c); by hand, 1500 kVA at 480 V gives FLA = 1500e3 / (sqrt(3) x 480) = 1804.22 A; the 13200 V source at 6740 A is sqrt(3) x 13.2 x 6740 = 154097 kVA, so %Zs = 100 x 1500 / 154097 = 0.9734 %; total 5.75 + 0.9734 = 6.7234 % and I = 1804.22 x 100 / 6.7234 = 26835 A; the call also checks the infinite-bus value 1804.22 x 100 / 5.75 = 31378 A and that X/R is not established without %R and %X (digitalmodel#8056)
+
   - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
     tool: spudcan_clay_crust_punch_through
     tool_file: mcp-server/tools/spudcan-clay-crust-punch-through.js
