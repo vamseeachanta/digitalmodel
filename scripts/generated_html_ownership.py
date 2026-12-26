@@ -105,6 +105,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_well_barriers_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_seismic_module_report.py": (
+        "renders the seismic analysis under docs/reports/modules/seismic, "
+        "not docs/api; tests/reporting/test_seismic_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_signal_processing_module_report.py": (
         "renders the signal-processing core rainflow and spectral analysis under "
         "docs/reports/modules/signal_processing, not docs/api; "
