@@ -1573,6 +1573,7 @@ tests = [
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
   "tests/geotechnical/test_layered_spudcan.py",
+  "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_mudmat_closed_form_invariants.py",
   "tests/geotechnical/test_mudmat_eccentricity.py",
   "tests/geotechnical/test_mudmat_nonfinite_inputs.py",
@@ -4057,6 +4058,7 @@ tests = [
   "tests/field_development/test_timeline_benchmarks.py",
   "tests/field_development/test_visualization.py",
   "tests/field_development/test_workflow.py",
+  "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
@@ -4632,6 +4634,7 @@ tests = [
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
   "tests/geotechnical/test_layered_spudcan.py",
+  "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_mudmat_closed_form_invariants.py",
   "tests/geotechnical/test_mudmat_eccentricity.py",
   "tests/geotechnical/test_mudmat_nonfinite_inputs.py",
@@ -9176,6 +9179,7 @@ tests = [
   "tests/drilling_riser/test_riser_stackup_workflow.py",
   "tests/drilling_riser/test_tsj_workflow.py",
   "tests/fatigue/",
+  "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
@@ -9524,6 +9528,11 @@ tests = [
 [sources."src/digitalmodel/structural/plate_capacity/"]
 tests = [
   "tests/structural/plate_capacity/",
+]
+
+[sources."src/digitalmodel/structural/stress/"]
+tests = [
+  "tests/geotechnical/test_liquefaction_hand_values.py",
 ]
 
 [sources."src/digitalmodel/structural/structural_analysis/"]
