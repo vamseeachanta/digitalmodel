@@ -272,3 +272,43 @@ def test_pedestal_accepts_numpy_integers_and_no_load():
     assert patch.pedestal_load == (0.0,) * 6
     mesh = build_mesh(patch, per_bay=2)
     assert mesh.n_pedestal > 0 and not any(any(v) for v in mesh.nodal_f.values())
+
+
+# After-merge read of #6869, note 3: a girder within np.isclose's 0.01 mm of
+# x = length put its own nodes into the x1 support set.
+@pytest.mark.parametrize("gx", [999.98, 999.995, 999.9975, np.float64(999.995)])
+def test_support_sets_hold_only_edge_plane_nodes(gx):
+    # per_bay 2 (250 mm): the x1 plane holds 9 plate nodes (y half-steps
+    # 0..1000 by 125) and 2 stiffener web nodes below y = 500 (z -100, -200),
+    # 11 in all, as without a girder. A girder at 999.98 has its mid-side
+    # line at 999.99 mm, which np.isclose(x, 1000) also took.
+    mesh = build_mesh(_patch(girder_x=(gx,), girder_h=400.0, girder_t=12.0), per_bay=2)
+    x1 = mesh.edge_nodes["x1"]
+    assert len(x1) == 11 and all(mesh.nodes[n, 0] == 1000.0 for n in x1)
+
+
+def test_y_support_sets_hold_girder_web_ends():
+    # Documented choice (note 2): y0/y1 hold every node on the plane. Girder at
+    # 500, depth 400, per_bay 2: y = 1000 has 9 plate nodes (x half-steps by
+    # 125) and girder web nodes at z -200, -400 (corners) and -100, -300
+    # (mid-sides on the edge), 13 in all; y1 = n_bays * bay_spacing for
+    # NumPy integer input too.
+    mesh = build_mesh(_patch(n_bays=np.int64(2), girder_x=(np.int32(500),),
+                             girder_h=np.int64(400), girder_t=12.0, supports={"y1": (3,)}),
+                      per_bay=2)
+    y1 = mesh.edge_nodes["y1"]
+    assert len(y1) == 13 and all(mesh.nodes[n, 1] == 1000.0 for n in y1)
+    assert sorted({mesh.nodes[n, 2] for n in y1 if mesh.nodes[n, 0] == 500.0}) == [
+        -400.0, -300.0, -200.0, -100.0, 0.0]
+
+
+@pytest.mark.parametrize("kw", [
+    # One ulp from an edge or another girder: the mid-side x rounds onto a
+    # corner, so two nodes would share one coordinate.
+    dict(girder_x=(np.nextafter(1000.0, 0.0),)),
+    dict(girder_x=(np.nextafter(0.0, 1.0),)),
+    dict(girder_x=(500.0, np.nextafter(500.0, 1000.0))),
+])
+def test_refuses_girder_planes_that_collapse_nodes(kw):
+    with pytest.raises(ValueError, match="coincide"):
+        build_mesh(_patch(girder_h=400.0, girder_t=12.0, **kw), per_bay=2)

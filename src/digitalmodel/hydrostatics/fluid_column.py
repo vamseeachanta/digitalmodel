@@ -54,8 +54,9 @@ __all__ = [
 
 ArrayLike = Union[float, "object"]  # float or numpy ndarray (numpy not required)
 
-# Standard gravity (m/s^2)
-G_STANDARD = 9.81
+# Standard gravity g_n, exact (CODATA 2022; NIST SP 811 B.8), m/s^2.
+# PA_PER_PSI uses the same value, so column and psi results agree (#6179).
+G_STANDARD = 9.80665
 
 # Unit conversion constants, from the exact definitions (NIST Handbook 44 App. C):
 # 1 lb = 0.45359237 kg, 1 US gal = 231 in^3, 1 in = 0.0254 m.
@@ -118,7 +119,7 @@ def hydrostatic_pressure(
         Vertical column height in metres, positive downward from the top;
         use the elevation difference rather than an absolute datum.
     gravity : float
-        Gravitational acceleration in m/s^2 (default 9.81).
+        Gravitational acceleration in m/s^2 (default G_STANDARD = 9.80665).
 
     Returns
     -------
@@ -156,7 +157,7 @@ def seabed_pressure(
         Pressure at the top in Pa, using the intended absolute or gauge
         reference (default zero returns the column pressure rise).
     gravity : float
-        Gravitational acceleration in m/s^2 (default 9.81).
+        Gravitational acceleration in m/s^2 (default G_STANDARD = 9.80665).
 
     Returns
     -------

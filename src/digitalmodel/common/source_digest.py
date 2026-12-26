@@ -15,6 +15,17 @@ from hashlib import sha256
 from pathlib import Path
 
 
+def text_sha256(raw: bytes) -> str:
+    """Return the hex SHA-256 of ``raw`` with CRLF pairs replaced by LF.
+
+    For bytes already read, so the digest binds to the same bytes the caller
+    uses. ``raw`` must be ``bytes``; any other type raises ``TypeError``.
+    """
+    if type(raw) is not bytes:
+        raise TypeError(f"raw must be bytes, got {type(raw).__name__}")
+    return sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def source_text_sha256(path: str | os.PathLike[str]) -> str:
     """Return the hex SHA-256 of ``path`` with CRLF pairs replaced by LF.
 
@@ -23,4 +34,4 @@ def source_text_sha256(path: str | os.PathLike[str]) -> str:
     """
     if isinstance(path, (bytes, bytearray)) or not isinstance(path, (str, os.PathLike)):
         raise TypeError(f"path must be str or os.PathLike, got {type(path).__name__}")
-    return sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    return text_sha256(Path(path).read_bytes())

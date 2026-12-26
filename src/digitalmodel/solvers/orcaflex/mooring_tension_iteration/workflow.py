@@ -16,6 +16,7 @@ NaN, None, complex values and text are refused.
 The result is written to ``cfg["mooring_tension_iteration"]["result"]``.
 """
 
+import math
 import os
 from collections.abc import Mapping
 
@@ -67,7 +68,10 @@ def router(cfg):
             "target_tension_kN": float(targets[name]),
             "final_tension_kN": float(final),
             "final_length_m": float(lengths[name]),
-            "converged": bool(analyzer.line_converged(final, targets[name])),
+            # A line with no final tension (NaN) has not converged.
+            "converged": bool(
+                math.isfinite(final) and analyzer.line_converged(final, targets[name])
+            ),
         })
     cfg["mooring_tension_iteration"]["result"] = {
         "method": config.method,

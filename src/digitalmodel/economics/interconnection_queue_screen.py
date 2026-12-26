@@ -1,0 +1,184 @@
+# Copyright (c) 2026 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Interconnection queue screen from caller-supplied queue records.
+
+The caller passes the queue entries it has read from a public ISO, RTO or FERC
+queue export (one mapping per request). The screen selects the entries in the
+same ``iso`` whose ``state`` or ``county`` equals ``state_or_county`` (case
+ignored) and, by default, of the same ``resource_type``. Over that selection::
+
+    active MW              = sum(mw) over status "active"
+    withdrawal (exited)    = withdrawn / (withdrawn + operational)
+    withdrawal (matched)   = withdrawn / matched entries
+    study duration [days]  = agreement_date - queue_date, per entry with both
+    median study duration  = median of those durations
+
+With the caller's ``headroom_mw`` (hosting or transfer capacity at the point of
+interconnection, from the caller's own study)::
+
+    remaining headroom = headroom_mw - active MW
+    flag               = "within headroom" if mw_requested <= remaining
+
+These are this screen's definitions. They are not the definitions of any
+published queue statistic, and the results are not comparable with a
+published completion or withdrawal rate unless the caller's selection and
+status mapping match that publication.
+
+**No queue data is built in.** ``queue_basis`` (source file) and
+``retrieval_date`` are returned as given and read ``not established`` when
+the caller names none. Without ``headroom_mw`` the flag is not established.
+
+Hand-check (the test pins it): two solar entries in one state reach an
+agreement 366 and 730 days after entering the queue; the median is 548 days.
+One of the two entries that have left the queue withdrew: 0.5.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from statistics import median
+from typing import Any, Mapping, Sequence
+
+from digitalmodel.common import validate as _v
+
+NOT_ESTABLISHED = "not established"
+
+STATUSES = ("active", "withdrawn", "operational")
+
+SCREENING_NOTICE = (
+    "Screening summary of the caller's own queue records. It is not a "
+    "system impact study, a cost allocation or a queue position forecast."
+)
+
+
+def _text(name: str, value: object, *, optional: bool = False) -> str | None:
+    if value is None and optional:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise TypeError(f"{name} must be non-empty text, got {value!r}")
+    return value.strip()
+
+
+def _iso_date(name: str, value: object) -> date:
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be an ISO date text YYYY-MM-DD, got {value!r}")
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}") from exc
+
+
+def _entry(index: int, raw: object) -> dict[str, Any]:
+    if not isinstance(raw, Mapping):
+        raise TypeError(f"queue_entries[{index}] must be a mapping, got {type(raw).__name__}")
+    where = f"queue_entries[{index}]"
+    for key in ("iso", "state", "resource_type", "mw", "status", "queue_date"):
+        if key not in raw:
+            raise ValueError(f"{where} has no {key!r}")
+    status = _text(f"{where}.status", raw["status"]).lower()
+    if status not in STATUSES:
+        raise ValueError(f"{where}.status must be one of {STATUSES}, got {raw['status']!r}")
+    queued = _iso_date(f"{where}.queue_date", raw["queue_date"])
+    agreement = None
+    if raw.get("agreement_date") is not None:
+        agreement = _iso_date(f"{where}.agreement_date", raw["agreement_date"])
+        if agreement < queued:
+            raise ValueError(f"{where}.agreement_date {agreement} is before its queue_date {queued}")
+    county = _text(f"{where}.county", raw.get("county"), optional=True)
+    return {
+        "iso": _text(f"{where}.iso", raw["iso"]).lower(),
+        "state": _text(f"{where}.state", raw["state"]).lower(),
+        "county": None if county is None else county.lower(),
+        "resource_type": _text(f"{where}.resource_type", raw["resource_type"]).lower(),
+        "mw": _v.non_negative(f"{where}.mw", raw["mw"]),
+        "status": status,
+        "queue_date": queued,
+        "agreement_date": agreement,
+    }
+
+
+def interconnection_queue_screen(
+    iso: str,
+    state_or_county: str,
+    mw_requested: float,
+    resource_type: str,
+    *,
+    queue_entries: Sequence[Mapping[str, Any]],
+    same_resource_type_only: bool = True,
+    headroom_mw: float | None = None,
+    queue_basis: str | None = None,
+    retrieval_date: str | None = None,
+) -> dict[str, Any]:
+    """Nearby queue entries, median study duration, withdrawal share and headroom flag.
+
+    Each entry needs ``iso``, ``state``, ``resource_type``, ``mw`` (>= 0),
+    ``status`` (``active``, ``withdrawn`` or ``operational``) and ``queue_date``
+    (YYYY-MM-DD); ``county`` and ``agreement_date`` are optional.
+    """
+    region = _text("iso", iso).lower()
+    place = _text("state_or_county", state_or_county).lower()
+    kind = _text("resource_type", resource_type).lower()
+    requested = _v.positive("mw_requested", mw_requested)
+    if not isinstance(same_resource_type_only, bool):
+        raise TypeError(f"same_resource_type_only must be True or False, got {same_resource_type_only!r}")
+    headroom = None if headroom_mw is None else _v.non_negative("headroom_mw", headroom_mw)
+    source = _text("queue_basis", queue_basis, optional=True) or NOT_ESTABLISHED
+    retrieved = NOT_ESTABLISHED
+    if retrieval_date is not None:
+        retrieved = _iso_date("retrieval_date", retrieval_date).isoformat()
+    if isinstance(queue_entries, (str, bytes)) or not isinstance(queue_entries, Sequence):
+        raise TypeError("queue_entries must be a list of mappings")
+    entries = [_entry(i, raw) for i, raw in enumerate(queue_entries)]
+
+    nearby = [e for e in entries if e["iso"] == region and place in (e["state"], e["county"])]
+    matched = [e for e in nearby if e["resource_type"] == kind] if same_resource_type_only else nearby
+    withdrawn = sum(e["status"] == "withdrawn" for e in matched)
+    exited = withdrawn + sum(e["status"] == "operational" for e in matched)
+    active_mw = sum(e["mw"] for e in matched if e["status"] == "active")
+    durations = [
+        (e["agreement_date"] - e["queue_date"]).days for e in matched if e["agreement_date"] is not None
+    ]
+
+    warnings: list[str] = []
+    if not matched:
+        warnings.append("no queue entry matches the ISO, place and resource type given")
+    elif not durations:
+        warnings.append("no matched entry has an agreement_date: study duration is not established")
+    if 0 < len(durations) < 5:
+        warnings.append(f"median study duration rests on {len(durations)} entries")
+
+    if headroom is None:
+        remaining = None
+        flag = f"{NOT_ESTABLISHED}: no headroom_mw given"
+    else:
+        remaining = headroom - active_mw
+        flag = "within headroom" if requested <= remaining else "exceeds headroom"
+
+    return {
+        "iso": iso.strip(),
+        "state_or_county": state_or_county.strip(),
+        "resource_type": resource_type.strip(),
+        "mw_requested": requested,
+        "nearby_entries_any_type": len(nearby),
+        "matched_entries": len(matched),
+        "active_entries": sum(e["status"] == "active" for e in matched),
+        "active_mw": active_mw,
+        "withdrawn_entries": withdrawn,
+        "withdrawal_share_of_exited": withdrawn / exited if exited else None,
+        "withdrawal_share_of_matched": withdrawn / len(matched) if matched else None,
+        "study_durations_days": sorted(durations),
+        "median_study_duration_days": float(median(durations)) if durations else None,
+        "headroom_mw": headroom,
+        "remaining_headroom_mw": remaining,
+        "headroom_flag": flag,
+        "queue_basis": source,
+        "retrieval_date": retrieved,
+        "method": (
+            "Selection by ISO and state or county; withdrawal share of exited entries is "
+            "withdrawn / (withdrawn + operational); study duration is agreement_date - queue_date; "
+            "remaining headroom is headroom_mw less active MW. This screen's definitions, not a "
+            "published statistic's."
+        ),
+        "warnings": warnings,
+        "notice": SCREENING_NOTICE,
+    }

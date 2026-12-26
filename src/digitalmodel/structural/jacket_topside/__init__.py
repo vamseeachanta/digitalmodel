@@ -14,6 +14,8 @@ from .member_checks import (
     axial_tension_uc,
     axial_compression_uc,
     bending_uc,
+    beam_shear_uc,
+    torsional_shear_uc,
     combined_axial_bending_uc,
     member_checks,
 )
@@ -37,6 +39,8 @@ __all__ = [
     "axial_tension_uc",
     "axial_compression_uc",
     "bending_uc",
+    "beam_shear_uc",
+    "torsional_shear_uc",
     "combined_axial_bending_uc",
     "member_checks",
     # Joint checks

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader, orcaflex_dump
 from digitalmodel.workflows.structure_hydrodynamic_candidate import (
     _calculate, _citations, _hydro_fields,
@@ -177,7 +178,7 @@ def prepare_sensitivity(receipt, receipt_sha256, output_dir, *, wiki_root):
               'analysis_executed': False, 'acceptance_established': False,
               'receipt_file': os.path.relpath(Path(receipt).resolve(), output).replace('\\', '/'),
               'receipt_sha256': receipt_sha256, 'master_sha256': _digest(output / 'master.yml'),
-              'generator_sha256': _digest(__file__), 'body_name': data['body_name'],
+              'generator_sha256': source_text_sha256(__file__), 'body_name': data['body_name'],
               'inherited_wave_trains': model.get('Environment', {}).get('WaveTrains', []),
               'finite_height_factors_xyz': factors, 'plate_coefficients_xyz': coefficients,
               'units': {'added_mass': 'kg', 'ca': 'dimensionless', 'cd': 'dimensionless'},

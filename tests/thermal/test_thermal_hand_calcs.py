@@ -73,6 +73,13 @@ class TestDatacenter:
         assert hi == pytest.approx(50.0)
         assert lo == 100.0
 
+    @pytest.mark.parametrize("inlets", [[float("nan")] * 4, [20.0, float("nan"), 30.0],
+                                        [20.0, float("inf")]])
+    def test_rci_refuses_non_finite_inlets(self, inlets):
+        # Before #7116 four NaN readings scored (100.0, 100.0): a missing sensor read as compliant.
+        with pytest.raises(ValueError, match="finite"):
+            datacenter.rci(inlets)
+
     def test_rti_and_return(self):
         d = datacenter.RowDesign(10, 40.0, 0.0, 15.0, 20.0, 1.1)
         assert d.return_c == pytest.approx(20 + 15 / 1.1)
