@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="43cfc47c6193cf3e39c86eb610853b93b6d722e3",
+    reviewed_revision="033f3bfd7fd4088145b7ae2afb5b8446d3c543dc",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
