@@ -29,12 +29,20 @@ Method
 * Parallel branches between one supply and one return header share one
   pressure drop: each branch flow solves dp_i(Q_i) = dp, and dp is found so
   that the branch flows sum to the total (nested bisection; dp_i is monotone in
-  Q_i). Header and CDU losses are not modelled: the loop pressure drop is the
-  branch pressure drop. dp_i jumps up at Re = 2300 (64/Re to Colebrook), so a
+  Q_i). dp_i jumps up at Re = 2300 (64/Re to Colebrook), so a
   branch can sit on the jump with no flow giving the shared drop. The branch
   drops of the final split are checked against dp: when one differs by more
   than SPLIT_REL_TOL of dp, the split is not established, the loop pressure
   drop is returned as None and the residual is reported.
+* Series losses, when the caller states them: ``series_segments`` (supply and
+  return headers, CDU piping) carry the total flow by the same Darcy-Weisbach
+  and Colebrook form, with ``series_k_factors`` as for one branch; each of
+  ``rated_losses`` (CDU, quick disconnects) is the caller's pressure drop at a
+  rated flow, scaled with the square of the flow, dp = dp_rated (Q / Q_rated)^2
+  (a fixed hydraulic resistance; stated in ``assumptions``). The loop pressure
+  drop is the branch drop plus both. Without them, header, CDU and
+  quick-disconnect losses are not established and the loop drop is the branch
+  drop alone. No series or rated value is built in.
 * Pump operating point: the tabulated pump curve (L/min, kPa; linear between
   points, pressure not rising with flow) intersected with the system curve of
   the same branches, a closed loop without static head.
@@ -48,7 +56,8 @@ Method
   when given, else for the loop supply temperature with that stated. Lower
   limits and dew point are not checked.
 
-Not established by this module: glycol properties, header and CDU losses, pump
+Not established by this module: glycol properties, header, CDU and
+quick-disconnect losses not stated by the caller, pump
 efficiency and power (see ``liquid_cooling.pump_power``), and any heat picked
 up from or lost to the room.
 """
@@ -293,6 +302,37 @@ def _split(total_q: float, branches, rho: float, mu: float) -> tuple[list[float]
     return [q * scale for q in flows], dp
 
 
+def _rated_losses(losses: Any) -> list[dict[str, Any]]:
+    """Validate rated losses into dicts of name, pressure drop (kPa), rated flow (L/min), source."""
+    if isinstance(losses, (str, bytes, Mapping)) or not isinstance(losses, Sequence):
+        raise ValueError("rated_losses must be a sequence of mappings")
+    out = []
+    for i, x in enumerate(losses):
+        if not isinstance(x, Mapping):
+            raise ValueError(f"rated_losses[{i}] must be a mapping")
+        name, source = x.get("name"), x.get("source")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"rated_losses[{i}] needs a non-empty name")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError(f"rated_losses[{i}] needs a non-empty source")
+        out.append({"name": name, "source": source,
+                    "rated_pressure_drop_kpa": _nonnegative(f"rated_losses[{i}] pressure_drop_kpa",
+                                                            x.get("pressure_drop_kpa")),
+                    "rated_flow_lpm": _positive(f"rated_losses[{i}] rated_flow_lpm",
+                                                x.get("rated_flow_lpm"))})
+    return out
+
+
+def _series_dp(q: float, series, rated, rho: float, mu: float) -> float:
+    """Pressure drop (Pa) of the series segments and rated losses at total flow q (m3/s)."""
+    if q <= 0:
+        return 0.0
+    q_lpm = q * 60000.0
+    pipe = _branch_dp(q, series, rho, mu) if series else 0.0
+    return math.fsum([pipe] + [x["rated_pressure_drop_kpa"] * 1000.0 * (q_lpm / x["rated_flow_lpm"]) ** 2
+                               for x in rated])
+
+
 def _pump_curve(curve: Any) -> list[tuple[float, float]]:
     if isinstance(curve, (str, bytes, Mapping)) or not isinstance(curve, Sequence) or len(curve) < 2:
         raise ValueError("pump_curve must hold at least two (flow_lpm, pressure_kpa) points")
@@ -330,6 +370,9 @@ def liquid_cooling_loop_screen(
     chip_power_w: float | None = None,
     junction_limit_c: float | None = None,
     facility_supply_temp_c: float | None = None,
+    series_segments: Sequence[Mapping[str, float]] | None = None,
+    series_k_factors: float | Sequence[float] = 0.0,
+    rated_losses: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Screen a direct-to-chip technology cooling loop (see the module docstring).
 
@@ -348,6 +391,14 @@ def liquid_cooling_loop_screen(
         chip_power_w: Power of the hottest chip on one cold plate, W.
         junction_limit_c: Allowed junction temperature, degC.
         facility_supply_temp_c: Facility water supply to the CDU, degC.
+        series_segments: Segments in series with the branches that carry the
+            total flow (supply and return headers, CDU piping), each with
+            ``length_m``, ``diameter_m`` and ``roughness_m``.
+        series_k_factors: Minor-loss K of the series segments, as one entry of
+            ``k_factors``; only with ``series_segments``.
+        rated_losses: Component losses in series (CDU, quick disconnects), each
+            a mapping with ``name``, ``pressure_drop_kpa`` at ``rated_flow_lpm``
+            and ``source``; scaled with the square of the flow.
     """
     load_w = _positive("it_load_kw", it_load_kw) * 1000.0
     t_sup = _real("supply_temp_c", supply_temp_c)
@@ -362,14 +413,35 @@ def liquid_cooling_loop_screen(
     p_chip = None if chip_power_w is None else _positive("chip_power_w", chip_power_w)
     t_lim = None if junction_limit_c is None else _real("junction_limit_c", junction_limit_c)
     t_fac = None if facility_supply_temp_c is None else _real("facility_supply_temp_c", facility_supply_temp_c)
+    if series_segments is None:
+        if not (isinstance(series_k_factors, (int, float)) and not isinstance(series_k_factors, bool)
+                and series_k_factors == 0):
+            raise ValueError("series_k_factors needs series_segments")
+        series = []
+    else:
+        series = _branches([series_segments], [series_k_factors])[0]
+    rated = [] if rated_losses is None else _rated_losses(rated_losses)
+    has_series = series_segments is not None or rated_losses is not None
 
     flow = coolant_flow(load_w, t_sup, t_ret, cp, rho)
     q = flow.volume_flow_m3_s
     flows, dp = _split(q, branches, rho, mu)
+    dp_series = _series_dp(q, series, rated, rho, mu)
     flags: list[str] = []
-    not_established: list[str] = [
-        "header, CDU and quick-disconnect pressure losses (not modelled)",
-    ]
+    assumptions: list[str] = []
+    if not has_series:
+        not_established: list[str] = [
+            "header, CDU and quick-disconnect pressure losses (not modelled)",
+        ]
+    else:
+        not_established = []
+        if series_segments is None:
+            not_established.append("header and CDU piping losses (no series_segments given)")
+        if rated_losses is None or not rated:
+            not_established.append("CDU and quick-disconnect losses (no rated_losses given)")
+        if rated:
+            assumptions.append("rated losses scale with the square of the flow, "
+                               "dp = dp_rated (Q / Q_rated)^2 (fixed hydraulic resistance)")
     branch_rows = []
     for i, (qi, b) in enumerate(zip(flows, branches)):
         segs = []
@@ -408,7 +480,8 @@ def liquid_cooling_loop_screen(
     else:
         def gap(q_lpm: float) -> float:
             qq = q_lpm / 60000.0
-            sys_kpa = 0.0 if qq <= 0 else _split(qq, branches, rho, mu)[1] / 1000.0
+            sys_kpa = (0.0 if qq <= 0 else
+                       (_split(qq, branches, rho, mu)[1] + _series_dp(qq, series, rated, rho, mu)) / 1000.0)
             return _interp(pts, q_lpm) - sys_kpa
 
         lo, hi = pts[0][0], pts[-1][0]
@@ -455,15 +528,24 @@ def liquid_cooling_loop_screen(
             flags.append("loop supply is not above the facility supply: no CDU approach")
     class_t, basis = (t_fac, "facility_supply_temp_c") if t_fac is not None else (t_sup, "supply_temp_c")
 
-    return {
+    hydraulics = {"loop_pressure_drop_kpa": (dp + dp_series) / 1000.0 if split_ok else None,
+                  "branches": branch_rows, "flow_imbalance_ratio": imbalance,
+                  "split_established": split_ok, "split_max_residual_kpa": residual_kpa}
+    if has_series:
+        q_lpm = flow.volume_flow_lpm
+        hydraulics["branch_pressure_drop_kpa"] = dp / 1000.0 if split_ok else None
+        hydraulics["series_pressure_drop_kpa"] = (_branch_dp(q, series, rho, mu) / 1000.0
+                                                  if series else 0.0)
+        hydraulics["rated_losses"] = [
+            {**x, "pressure_drop_kpa": x["rated_pressure_drop_kpa"] * (q_lpm / x["rated_flow_lpm"]) ** 2}
+            for x in rated]
+    result = {
         "inputs": {"it_load_kw": load_w / 1000.0, "supply_temp_c": t_sup, "target_dt_c": dt,
                    "branches": len(branches)},
         "coolant": props,
         "flow": {"mass_flow_kg_s": flow.mass_flow_kg_s, "total_lpm": flow.volume_flow_lpm,
                  "total_gpm": q / US_GALLON_M3 * 60.0},
-        "hydraulics": {"loop_pressure_drop_kpa": dp / 1000.0 if split_ok else None,
-                       "branches": branch_rows, "flow_imbalance_ratio": imbalance,
-                       "split_established": split_ok, "split_max_residual_kpa": residual_kpa},
+        "hydraulics": hydraulics,
         "pump": pump,
         "temperatures": {"supply_temp_c": t_sup, "return_temp_c": t_ret,
                          "approach_temp_k": approach, "junction_temp_c": t_j,
@@ -479,3 +561,7 @@ def liquid_cooling_loop_screen(
                        "Darcy-Weisbach with minor losses; K values are caller supplied",
                        ASHRAE_SOURCE],
     }
+    if has_series:
+        result["assumptions"] = assumptions
+        result["references"] += [f"{x['name']}: {x['source']}" for x in rated]
+    return result
