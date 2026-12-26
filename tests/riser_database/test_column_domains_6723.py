@@ -182,3 +182,40 @@ def test_map_limitation_names_every_domain_check():
     for phrase in ("positive values (zero refused)", "whole counts of at least 1",
                    "(0, 90] deg", "wall thinner than the radius", "finite only"):
         assert phrase in limitation, phrase
+
+
+_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four"}
+
+
+def _functions_with_continue() -> list[str]:
+    import ast
+
+    names = []
+    pkg = _REPO / "src" / "digitalmodel" / "riser_database"
+    for path in sorted(pkg.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                n = sum(isinstance(x, ast.Continue) for x in ast.walk(fn))
+                names += [f"{path.name}::{fn.name}"] * n
+    return names
+
+
+def test_agent_pack_continue_sentence_matches_the_package():
+    """Second read s1 point 1: the pack counts and names every package ``continue``."""
+    text = _PACK.read_text(encoding="utf-8")
+    sites = _functions_with_continue()
+    assert f"The package has {_COUNT_WORDS[len(sites)]} `continue` statement" in text
+    for site in sites:
+        assert f"`{site}`" in text, site
+    assert "The only package `continue`" not in text
+
+
+def test_agent_pack_s25_cites_only_manifest_code():
+    """Second read s1 point 2: S25 (duplicate manifest keys) cites the manifest parser."""
+    s25 = _pack_row(_PACK.read_text(encoding="utf-8"), "S25")
+    assert "COLUMN_UNITS" not in s25 and "_check_row_domains" not in s25
+    assert s25.endswith(
+        "| #6723; [src/digitalmodel/riser_database/loader.py:L73-L95] (main cbf060eea) "
+        "[src/digitalmodel/riser_database/loader.py:L331-L342] (main cbf060eea) |"
+    )
