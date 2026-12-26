@@ -745,6 +745,69 @@ def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
     return eta
 
 
+def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
+                      current_m_s: Iterable[float], heading_deg: float = 0.0,
+                      stretching: str = "wheeler") -> dict[str, Any]:
+    """Linear wave of absolute period ``period_s`` on a uniform current (#7305).
+
+    ``period_s`` is the period seen at a fixed point; ``current_m_s`` the
+    uniform current [x, y, z] in the parent axes (z must be 0) and
+    ``heading_deg`` the wave direction as in :func:`airy_surface_elevation`.
+    The in-line current V = c_x cos(beta) + c_y sin(beta) Doppler-shifts the
+    wave: k solves (omega - k V)^2 = g k tanh(k d), omega = 2 pi / T, and the
+    intrinsic period is T_app = 2 pi / (omega - k V), the period in the frame
+    moving with the current, by
+    :func:`digitalmodel.wave_loads.theory.apparent_period` (register row
+    ``api2a.current.doppler`` in ``wave_loads/data/wave_basis_register.yml``,
+    API RP 2A-WSD Sec. 2.3.1b(1), clause status: to verify; DNV-RP-C205,
+    October 2010, Sec. 6.1.2.3 prefers a wave/current interaction theory
+    where one is available). The current component across the heading does
+    not shift the wave.
+
+    ``wave`` is the :class:`~digitalmodel.wave_loads.theory.AiryWave` of
+    period T_app, so its k is the Doppler k and its particle velocities use
+    sigma = 2 pi / T_app. Its phase runs at sigma; the fixed-point phase
+    k x - omega t at absolute time t is reached by passing
+    ``time_s = time_factor * t`` (time_factor = T_app / T) to
+    :func:`airy_surface_elevation` and :func:`assembly_wave_kinematics`.
+    ``current_m_s`` is returned for :func:`assembly_wave_drag`, which adds it
+    to the wave velocity. The kinematics' acceleration is the intrinsic-frame
+    sigma^2 term, not the fixed-point local derivative omega sigma; that and
+    a sheared current profile are listed in ``not_established``.
+    """
+    from digitalmodel.wave_loads.theory import AiryWave, apparent_period
+
+    current = _three_finite(current_m_s, "current_m_s")
+    if current[2] != 0.0:
+        raise ValueError("current_m_s must be horizontal: a vertical current component "
+                         f"{current[2]} m/s is not a Doppler shift")
+    heading = _finite_number(heading_deg, "heading_deg")
+    beta = math.radians(heading)
+    inline = current[0] * math.cos(beta) + current[1] * math.sin(beta)
+    if abs(inline) < 1e-15:
+        inline = 0.0
+    intrinsic, k, _ = apparent_period(period_s, depth_m, inline)
+    wave = AiryWave(height=height_m, period=intrinsic, depth=depth_m, stretching=stretching)
+    return {
+        "wave": wave,
+        "absolute_period_s": float(period_s),
+        "intrinsic_period_s": intrinsic,
+        "wave_number_rad_m": k,
+        "inline_current_m_s": inline,
+        "current_m_s": current,
+        "heading_deg": heading,
+        "time_factor": intrinsic / float(period_s),
+        "method": "Doppler shift (omega - k V)^2 = g k tanh(k d) on a uniform in-line "
+                  "current; wave_loads.theory.apparent_period",
+        "not_established": [
+            "fixed-point local acceleration (omega sigma): the kinematics give the "
+            "intrinsic-frame sigma^2 term",
+            "sheared current profile in the shift: only a uniform current is taken",
+            "API RP 2A-WSD Sec. 2.3.1b(1) sub-clause and figure: to verify",
+        ],
+    }
+
+
 def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: float = 0.0,
                              time_s: float = 0.0) -> dict[str, Any]:
     """Linear wave particle velocity and acceleration at the lumped parts (#7305).
@@ -998,8 +1061,9 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     the still-water z of its load point (not stretched), between the two
     points that bracket it; a part outside the profile is refused, not
     extrapolated. The current used at each part is returned in
-    ``current_by_part_m_s``. Wave-current interaction is not modelled: the
-    profile is added to the wave velocity as given.
+    ``current_by_part_m_s``. Wave-current interaction is not modelled here:
+    the profile is added to the wave velocity as given. For a uniform current,
+    build the wave with :func:`doppler_airy_wave` to Doppler-shift it.
     """
     current = _three_finite(current_m_s, "current_m_s")
     profile = None
@@ -1044,7 +1108,7 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         "not_established": [
             "fluid inertia load from the wave acceleration: see assembly_wave_inertia",
             "wave-current interaction: the current (uniform or profile) is added to the wave "
-            "velocity as given",
+            "velocity as given; a uniform current's Doppler shift is in doppler_airy_wave",
             "slam at the surface crossing, shielding between parts and the spar parts",
         ],
     }

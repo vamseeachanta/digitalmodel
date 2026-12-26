@@ -1,0 +1,152 @@
+{
+  "dry_tree": {
+    "events": {
+      "light_well_intervention": [
+        40.0,
+        40.0,
+        0.0
+      ],
+      "workover": [
+        6.0,
+        6.0,
+        0.0
+      ]
+    },
+    "pools": {
+      "lwi_vessel": {
+        "available_days": 1200.0,
+        "demand_days": 320.0,
+        "mobilisation_days": 0.0,
+        "rho": 0.2667,
+        "wait_days": 0.0
+      },
+      "modu": {
+        "available_days": 600.0,
+        "demand_days": 270.0,
+        "mobilisation_days": 0.0,
+        "rho": 0.45,
+        "wait_days": 0.0
+      }
+    },
+    "uptime": {
+      "f_deferred": 0.0,
+      "f_intervention": 0.008082,
+      "field_uptime": 0.9423
+    }
+  },
+  "f1_deferred_misspelt_key": 0.0,
+  "f1_deferred_multiplier_1p5": 0.0,
+  "f1_deferred_nan_multiplier": 0.0,
+  "f2_negative_duration_demand_days": -192.0,
+  "f3_dry_tree_mob_days_shared_pools": 580.0,
+  "inputs": {
+    "calibration": {
+      "base_rates": {
+        "light_well_intervention": {
+          "age_curve": [
+            {
+              "age_max_yr": 10,
+              "age_min_yr": 0,
+              "rate_per_well_year": 0.15
+            },
+            {
+              "age_max_yr": 30,
+              "age_min_yr": 10,
+              "rate_per_well_year": 0.25
+            }
+          ],
+          "duration_days": 8.0,
+          "resource_class": "lwi_vessel"
+        },
+        "workover": {
+          "age_curve": [
+            {
+              "age_max_yr": 30,
+              "age_min_yr": 0,
+              "rate_per_well_year": 0.03
+            }
+          ],
+          "duration_days": 45.0,
+          "resource_class": "modu"
+        }
+      }
+    },
+    "deferred_loss_per_event_days": 90.0,
+    "multipliers": {
+      "dry_tree_tlp": {
+        "light_well_intervention": 1.0,
+        "workover": 1.0
+      },
+      "subsea_hub_spoke": {
+        "light_well_intervention": 0.6,
+        "workover": 0.5
+      }
+    },
+    "pools_dry_tree": [
+      {
+        "available_days_per_year": 60.0,
+        "resource_class": "lwi_vessel"
+      },
+      {
+        "available_days_per_year": 30.0,
+        "resource_class": "modu"
+      }
+    ],
+    "pools_subsea": [
+      {
+        "available_days_per_year": 60.0,
+        "batch_campaign": true,
+        "mobilisation_lead_days": 20.0,
+        "resource_class": "lwi_vessel"
+      },
+      {
+        "available_days_per_year": 30.0,
+        "mobilisation_lead_days": 30.0,
+        "resource_class": "modu"
+      }
+    ],
+    "program": {
+      "facility_availability": 0.95,
+      "field_life_years": 20,
+      "n_wells": 10
+    }
+  },
+  "lwi_demand_per_well": 4.0,
+  "subsea": {
+    "events": {
+      "light_well_intervention": [
+        40.0,
+        24.0,
+        16.0
+      ],
+      "workover": [
+        6.0,
+        3.0,
+        3.0
+      ]
+    },
+    "pools": {
+      "lwi_vessel": {
+        "available_days": 1200.0,
+        "demand_days": 592.0,
+        "mobilisation_days": 400.0,
+        "rho": 0.4933,
+        "wait_days": 0.0
+      },
+      "modu": {
+        "available_days": 600.0,
+        "demand_days": 225.0,
+        "mobilisation_days": 90.0,
+        "rho": 0.375,
+        "wait_days": 0.0
+      }
+    },
+    "uptime": {
+      "f_deferred": 0.023425,
+      "f_intervention": 0.004479,
+      "field_uptime": 0.9235
+    }
+  },
+  "uptime_delta": 0.0188,
+  "workover_demand_per_well": 0.6
+}
