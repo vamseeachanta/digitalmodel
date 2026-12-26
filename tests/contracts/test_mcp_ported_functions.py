@@ -373,6 +373,14 @@ def _buried_pipe_cover_screen(fn):
     )
 
 
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
+
 def _tolerance_stackup_1d(fn):
     # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
     chain = [
@@ -381,6 +389,18 @@ def _tolerance_stackup_1d(fn):
         {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
     ]
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
+
+
+def _generator_sizing_screen(fn):
+    # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
+    result = fn(
+        [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
+        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
+    )
+    assert (result["units_running"], result["units_total"]) == (3, 4)
+    assert math.isclose(result["voltage_dip_pct"], 100.0 * 165.0 / 3915.0, rel_tol=REL_TOL)
+    return result
 
 
 CALLS = {
