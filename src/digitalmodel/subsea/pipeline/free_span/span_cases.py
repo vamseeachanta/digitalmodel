@@ -3,11 +3,13 @@
 """Free-span screening case generator, DNV-RP-F105 (February 2006).
 
 ``factors_from_catalogue`` reads the cited screening and safety factors of
-``data/free_span`` (Table 2-1 and Table 2-2). ``expand_cases`` turns pipe
+``data/free_span`` (Table 2-1 and Table 2-2); ``fatigue_criteria_from_catalogue``
+reads the fatigue criteria eta (Table 2-2) and gamma_f by free-span type
+(Table 2-3). ``expand_cases`` turns pipe
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.8) and the allowable span by
+:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -22,8 +24,11 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
-region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k.
+region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
+classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
+for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
+the screening factors; eta and gamma_f are read on request and not yet applied
+to a fatigue damage sum here.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -57,6 +62,7 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
@@ -81,6 +87,8 @@ WAVE_METHOD = (
     "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+# DNV-RP-F105 (2006) Table 2-3 rows, the free-span types of its guidance note.
+SPAN_TYPES = ("very_well_defined", "well_defined", "not_well_defined")
 _SOIL_GAP = (
     f"{NOT_ESTABLISHED}: F105 dynamic soil stiffness at the span shoulders was not "
     "read from the standard in this slice; the boundary condition is a caller choice"
@@ -98,35 +106,76 @@ def factors_from_catalogue(
     rows = load_free_span(directory)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
-        if row["safety_class"] not in ("all", safety_class):
+        if row["factor"] not in FACTORS or row["safety_class"] not in ("all", safety_class):
             continue
-        citation = row["citation"]
-        source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
-        if row["safety_class"] != "all":
-            source += f", safety class {row['safety_class']}"
-        result[row["factor"]] = {"value": row["value"], "source": source}
+        result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
     missing = [name for name in FACTORS if name not in result]
     if missing:
         raise ValueError(
             f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
-            "in data/free_span (the catalogue holds safety class normal only)"
+            "in data/free_span (the catalogue holds safety classes low, normal and high)"
+        )
+    return result
+
+
+def _row_source(row: dict[str, Any]) -> str:
+    citation = row["citation"]
+    source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
+    if row["safety_class"] != "all":
+        source += f", safety class {row['safety_class']}"
+    if "span_type" in row:
+        source += f", span type {row['span_type']}"
+    return source
+
+
+def fatigue_criteria_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, dict[str, Any]]:
+    """Return eta and gamma_f, each with its value and source, for one span.
+
+    eta is the allowable fatigue damage of DNV-RP-F105 (2006) Table 2-2 for the
+    safety class; gamma_f is the Table 2-3 safety factor on the natural
+    frequency (fn / gamma_f) for the class and free-span type, one of
+    ``SPAN_TYPES``. Raises ValueError naming the gap when the catalogue holds
+    no value for the class or span type.
+    """
+    rows = load_free_span(directory)
+    result: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if row["safety_class"] != safety_class:
+            continue
+        if row["factor"] == "eta" or (
+            row["factor"] == "gamma_f" and row.get("span_type") == span_type
+        ):
+            result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
+    missing = [name for name in ("eta", "gamma_f") if name not in result]
+    if missing:
+        raise ValueError(
+            f"{', '.join(missing)} for safety class {safety_class!r} and span type "
+            f"{span_type!r}: {NOT_ESTABLISHED} in data/free_span (the catalogue holds "
+            f"safety classes low, normal and high and span types {', '.join(SPAN_TYPES)})"
         )
     return result
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
+    """Return a non-empty 1-D sequence of finite reals as floats.
+
+    Accepted domain: Python or NumPy real numbers (NumPy integer and float
+    types included), each greater than zero when ``positive`` and at least
+    zero otherwise. ``digitalmodel.common.validate`` refuses booleans,
+    masked entries, NaN, infinities, None, time values, complex values and
+    text; a scalar where a sequence is due, and an empty sequence, are
+    refused here.
+    """
+    numbers = validate.non_negative_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    if numbers.size == 0:
         raise ValueError(f"{name} must not be empty")
-    out = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (positive and value == 0):
-            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
-        out.append(float(value))
-    return out
+    if positive:
+        return [validate.positive(name, value) for value in numbers]
+    return [validate.non_negative(name, value) for value in numbers]
 
 
 _COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
@@ -200,13 +249,14 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    _numbers("densities", [steel_density_kgm3, content_density_kgm3, water_density_kgm3],
-             positive=True)
+    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # is a valid case, as in the engine; steel and water must be positive.
+    steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
+    content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
+    water_density_kgm3 = validate.positive("water_density_kgm3", water_density_kgm3)
     if water_depth_m is not None:
-        _numbers("water_depth_m", [water_depth_m], positive=True)
-    if isinstance(effective_axial_force_n, bool) or not isinstance(
-            effective_axial_force_n, (int, float)) or not math.isfinite(effective_axial_force_n):
-        raise ValueError("effective_axial_force_n must be a finite number")
+        water_depth_m = validate.positive("water_depth_m", water_depth_m)
+    effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
     factors = factors_from_catalogue(safety_class, catalogue)
     states = _sea_states(sea_states, water_depth_m)
@@ -246,7 +296,8 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in FACTORS}},
-            "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
+            "method": f"{STANDARD} Sec. 2.3 screening, "
+                      "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
     return cases
 
@@ -283,10 +334,11 @@ def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "probability" in state:
         value = state["probability"]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
-            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
-        out["probability"] = float(value)
+        try:
+            out["probability"] = validate.in_range(
+                f"sea_states[{index}] probability", value, 0.0, 1.0)
+        except TypeError as exc:
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]") from exc
     if "hours" in state:
         value = state["hours"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:

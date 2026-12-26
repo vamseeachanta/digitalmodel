@@ -1,0 +1,1 @@
+- Count the pipe-soil seabed profiles (`data/pipe_soil/`, #7322) as a Soil row of the riser input-database register; a parameter id without a source locator stops generation.

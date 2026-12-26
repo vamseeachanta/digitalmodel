@@ -1,0 +1,146 @@
+{
+  "concentrate": {
+    "area_l": 1170.0,
+    "base_l": 1650.0,
+    "concentrate_area_F5": "drill floor",
+    "hose_l": 480.0,
+    "injection_lpm": 102.0,
+    "reserve_l": 1650.0,
+    "total_hose_list_defaulted_F4_l": 3300.0,
+    "total_l": 3300.0,
+    "warnings_F5": []
+  },
+  "darcy_weisbach_headloss_m": 1.343871583202,
+  "demand": {
+    "design_solution_flow_lpm": 3400.0,
+    "governing_area": "drill floor",
+    "governing_area_flow_lpm": 2600.0,
+    "hose_flow_lpm": 800.0,
+    "sum_policy_design_flow_lpm": 5350.0
+  },
+  "inputs": {
+    "areas": [
+      [
+        "helideck",
+        300.0,
+        "helideck"
+      ],
+      [
+        "drill floor",
+        400.0,
+        "drill_floor"
+      ]
+    ],
+    "concentration_percent": 3.0,
+    "criteria": {
+      "drill_floor": [
+        6.5,
+        15.0
+      ],
+      "helideck": [
+        6.5,
+        10.0
+      ]
+    },
+    "darcy_run": {
+      "diameter_mm": 200.0,
+      "flow_lpm": 3400.0,
+      "kinematic_viscosity_m2_s": 1e-06,
+      "length_m": 100.0,
+      "roughness_mm": 0.045
+    },
+    "hazen_williams_c": 120.0,
+    "hose": {
+      "count": 2,
+      "duration_min": 20.0,
+      "flow_lpm": 400.0
+    },
+    "proportioner": {
+      "max": 4000.0,
+      "max_concentrate": 150.0,
+      "min": 500.0,
+      "rated_percent": 3.0
+    },
+    "pump": {
+      "node": "PUMP",
+      "rated_flow_lpm": 3600.0,
+      "rated_head_m": 120.0
+    },
+    "reserve_percent": 100.0,
+    "runs": [
+      [
+        "PUMP",
+        "J1",
+        100.0,
+        200.0
+      ],
+      [
+        "J1",
+        "HELIDECK",
+        50.0,
+        150.0
+      ],
+      [
+        "J1",
+        "HOSE",
+        60.0,
+        100.0
+      ]
+    ],
+    "terminals": [
+      [
+        "HELIDECK",
+        1950.0,
+        7.0,
+        25.0
+      ],
+      [
+        "HOSE",
+        1450.0,
+        5.0,
+        10.0
+      ]
+    ]
+  },
+  "network": {
+    "flow_margin_lpm": 200.0,
+    "flow_ok": true,
+    "governing_terminal": "HELIDECK",
+    "head_margin_m": 20.38819749325,
+    "head_margin_percent": 16.99016457771,
+    "head_ok": true,
+    "runs": {
+      "HELIDECK": {
+        "flow_lpm": 1950.0,
+        "headloss_m": 1.35810800487,
+        "velocity_m_s": 1.83912378684
+      },
+      "HOSE": {
+        "flow_lpm": 1450.0,
+        "headloss_m": 6.782494129824,
+        "velocity_m_s": 3.076995566443
+      },
+      "J1": {
+        "flow_lpm": 3400.0,
+        "headloss_m": 1.873559593424,
+        "velocity_m_s": 1.803756021708
+      }
+    },
+    "terminals": {
+      "HELIDECK": {
+        "friction_m": 3.231667598294,
+        "pressure_head_m": 71.38013490845,
+        "required_pump_head_m": 99.61180250675
+      },
+      "HOSE": {
+        "friction_m": 8.656053723248,
+        "pressure_head_m": 50.9858106489,
+        "required_pump_head_m": 69.64186437214
+      }
+    }
+  },
+  "proportioner": {
+    "ok": true,
+    "utilization_percent": 85.0
+  }
+}
