@@ -322,6 +322,16 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_code_checks_module_report.py": (
+        "renders the code_checks analysis under docs/reports/modules/code_checks, "
+        "not docs/api; tests/reporting/test_code_checks_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_code_sensitivity_module_report.py": (
+        "renders the code_sensitivity analysis under docs/reports/modules/code_sensitivity, "
+        "not docs/api; tests/reporting/test_code_sensitivity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_module_report.py": (
         "renders the field_development analysis under "
         "docs/reports/modules/field_development, not docs/api; "
@@ -365,9 +375,9 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
-    "scripts/reports/build_code_checks_module_report.py": (
-        "renders the code_checks analysis under docs/reports/modules/code_checks, "
-        "not docs/api; tests/reporting/test_code_checks_module_report.py verifies "
+    "scripts/reports/build_power_module_report.py": (
+        "renders the power analysis under docs/reports/modules/power, "
+        "not docs/api; tests/reporting/test_power_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (
