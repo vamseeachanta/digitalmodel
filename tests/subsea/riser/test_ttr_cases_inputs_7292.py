@@ -15,11 +15,12 @@ import copy
 import datetime
 import json
 import math
+import re
 
 import numpy as np
 import pytest
 
-from digitalmodel.parametrics.case_spec import full_factorial, latin_hypercube
+from digitalmodel.parametrics.case_spec import CaseSpecError, full_factorial, latin_hypercube
 from digitalmodel.subsea.riser import ttr_cases
 
 G = 9.80665
@@ -181,8 +182,17 @@ def test_inner_strings_accept_tuples_lists_arrays_and_empty():
                                   "environment.water_depth_m", "load_case.tension_factor"])
 @pytest.mark.parametrize("bad", [True, None, "1000", math.nan, math.inf], ids=repr)
 def test_values_varied_into_a_spec_are_checked_at_run_time(path, bad):
-    (case,) = full_factorial(_case(), {path: [bad]})
-    with pytest.raises(ERR, match=path.rsplit(".", 1)[1]):
+    # full_factorial refuses these at expansion, naming the axis (#7347 after-merge read).
+    with pytest.raises(CaseSpecError, match=re.escape(path)):
+        full_factorial(_case(), {path: [bad]})
+    # The run-time check still refuses the same value set into a case by hand.
+    (case,) = full_factorial(_case(), {path: [1.0]})
+    *parents, key = path.split(".")
+    node = case
+    for part in parents:
+        node = node[part]
+    node[key] = bad
+    with pytest.raises(ERR, match=key):
         ttr_cases.run_ttr_case(case)
 
 
