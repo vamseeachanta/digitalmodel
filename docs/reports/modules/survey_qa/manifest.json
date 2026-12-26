@@ -1,0 +1,24 @@
+{
+  "artifacts": {
+    "README.md": "43091defe83ec656f3275f3dade06152371f5949cf7b84c6ac6a5f22159d64c9",
+    "changes.json": "cf7ce2005cb5b0167475823a4592244b070f0812cf2a62c589e1f5d6258e870d",
+    "index.html": "fa1f12a303d66ab1bbd28f8219b872fcb95519744f593d64c30a76aed5f8029a",
+    "results.json": "cfe856298189f05cc482985c17196de96423ec556ef1e07386e20a2a02fdea22"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_survey_qa_module_report.py",
+  "generator_sha256": "f1ec58297cd76bf08765dc367fb0d4cc1bb54eb0e43c69e747b07f7bf37fa20a",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "df44b175633c5dba1d584c8cc4b9e700e49a73d2",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/subsea/survey_qa/patch_test_example.md": "52324e2bf4da5cffa041fecc7dbfe81733033c807e0284625eecdff900043625",
+    "src/digitalmodel/subsea/survey_qa/__init__.py": "5feab687cc3bed56fe9dcb21fa4585c4be1c00d2f6522f0c26c020ae1cc74907",
+    "src/digitalmodel/subsea/survey_qa/patch_test.py": "82323456528d332026429508585b250e34ae3c16fb379c8a26d39e1087a36d17",
+    "tests/reporting/test_survey_qa_module_report.py": "a14fa2e1974c44598eb7625390a22d54ba2fb19c61de15f86a9aef645eac931c",
+    "tests/subsea/survey_qa/test_patch_test.py": "e1fdab1f600945bfd7e2020b23067bb3b38636f3ad9c53e497e5ffd38235ad35"
+  }
+}
