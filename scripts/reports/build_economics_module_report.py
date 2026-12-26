@@ -130,6 +130,42 @@ def inventory_rows():
         f"<td>{html.escape(INVENTORY[n][1])} [S]</td></tr>" for n in names)
 
 
+# Scope of every module in PACKAGE; package_modules() refuses a package whose
+# module files differ from these keys, so the scope text cannot go stale.
+MODULE_SCOPE = {
+    "energy_tech_screen": "#8068",
+    "interconnection_queue_screen": "#8068",
+    "lng_export_economics": "later",
+    "lng_terminal_cost": "later",
+    "pipeline_cost_model": "A",
+    "ppa_vs_grid_screen": "#8068",
+}
+NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven",
+                "eight", "nine", "ten", "eleven", "twelve")
+
+
+def package_modules():
+    """Bind the scope text to the module files of PACKAGE (not __init__.py)."""
+    names = sorted(p.stem for p in (ROOT / PACKAGE).glob("*.py") if p.name != "__init__.py")
+    if set(names) != set(MODULE_SCOPE):
+        raise ValueError("Package module list has drifted from MODULE_SCOPE")
+    return names
+
+
+def count_word(n):
+    return NUMBER_WORDS[n] if 0 <= n < len(NUMBER_WORDS) else str(n)
+
+
+def scope_text():
+    """Section 2 scope sentence and the count of modules not reviewed here."""
+    names = package_modules()
+    def listed(scope):
+        codes = [f"<code>{html.escape(n)}</code>" for n in names if MODULE_SCOPE[n] == scope]
+        return ", ".join(codes[:-1]) + " and " + codes[-1] if len(codes) > 1 else "".join(codes)
+    later, screens = listed("later"), listed("#8068")
+    return count_word(len(names)), later, screens, count_word(len(names) - 1)
+
+
 def money(value):
     return "NOT_EVALUATED" if value is None else f"{value:,.3f}"
 
@@ -154,6 +190,7 @@ def render(data):
     breakdown = "".join(
         f"<tr><td>{esc(k)}</td><td>{money(v)}</td><td>{hand[k]}</td><td>{c['category_status'][k]}</td></tr>"
         for k, v in c["breakdown"].items())
+    n_modules, later, screens, n_other = scope_text()
     sweep = "".join(
         f"<tr><td>{1000 * r['wall_thickness_m']:.3f}</td><td>{r['steel_mass_kg']:,.3f}</td>"
         f"<td>{r['total_cost']:,.3f}</td></tr>" for r in data["sweep"])
@@ -174,7 +211,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds five modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. <code>lng_export_economics</code> and <code>lng_terminal_cost</code> are left for later revisions; <code>energy_tech_screen</code> and <code>ppa_vs_grid_screen</code> are under issue #8068 and are not reviewed here.</p>
+<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. {later} are left for later revisions; {screens} are under issue #8068 and are not reviewed here.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic [H]. They are not a project, a quotation or a market rate.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -214,7 +251,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, fixed.</b> <code>tie_in_ends</code> was read only with <code>tie_in_cost_per_end</code>. A count of 4, or of −1, without the per-end cost was dropped. A count other than the default 2 is now refused without the per-end cost [S, T].</li>
 <li><b>F3, open.</b> <code>capex_sensitivity</code> passes case keys through; a misspelt key such as <code>vesel_day_rate</code> raises TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use [S].</li>
 <li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
-<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other four modules of the package.</li>
+<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} modules of the package.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>F3 is recommended to raise ValueError naming the unknown key. Later revisions should cover <code>lng_terminal_cost</code> and <code>lng_export_economics</code>; any rate used in a project estimate needs a cited, dated source.</p>

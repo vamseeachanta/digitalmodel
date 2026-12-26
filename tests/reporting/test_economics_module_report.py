@@ -102,3 +102,24 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_scope_text_names_every_package_module():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py")
+                     if p.name != "__init__.py")
+    assert len(modules) == 6
+    assert "holds six modules." in text
+    assert "the other five modules of the package" in text
+    for name in modules:
+        assert f"<code>{name}</code>" in text, name
+    assert ("<code>energy_tech_screen</code>, <code>interconnection_queue_screen</code> "
+            "and <code>ppa_vs_grid_screen</code> are under issue #8068") in text
+
+
+def test_module_list_drift_refuses_build(tmp_path, monkeypatch):
+    module = builder()
+    monkeypatch.delitem(module.MODULE_SCOPE, "interconnection_queue_screen")
+    with pytest.raises(ValueError, match="drifted"):
+        module.build(tmp_path)
+    assert not any(tmp_path.iterdir())
