@@ -18,11 +18,15 @@ of kPa and m:
 * q_b0.1 = (0.12 + 0.38 Are) qp, with qp the average qc within 1.5 D above
   and below the tip (the paper's rule for relatively homogeneous sand);
   Q_base = q_b0.1 pi D^2 / 4, compression only.
+* ``qp_method="filtered"`` takes qp as the qc profile filtered at the tip by
+  the Boulanger and DeJong (2018) model with z' = z / D (pp. 467-468 of the
+  paper): see :func:`boulanger_dejong_filtered_qc`.
 
 The shaft integral uses the trapezoidal rule over the CPT depths, with qc and
 s_v interpolated linearly at the tip. The paper limits the method to clean
 siliceous sand, conventionally driven piles and a set-up of about 2 weeks; it
-holds no data for D > 3 m. Not established here: filtered qp in layered sand,
+holds no data for D > 3 m. Not established here: the filter parameters of
+Bittar et al. (2020) for qp (the Boulanger and DeJong baseline set is used),
 measured filling ratios in place of the PLR expression, and the ICP-05, UWA-05,
 Fugro-05 and NGI-05 methods.
 """
@@ -43,6 +47,11 @@ DELTA_F_DEG = 29.0  # constant-volume interface friction angle, Table 4
 LIMITS = ("clean siliceous sand, driven piles, set-up of about 2 weeks; no data for D > 3 m",
           "qp is the mean qc within 1.5 D of the tip; filtered qp for layered sand not established",
           "tension: no base resistance; pile and plug weight not added")
+FILTERED_LIMIT = ("qp is the Boulanger and DeJong (2018) filtered qc at the tip with d = D and "
+                  "their baseline parameters; the parameters of Bittar et al. (2020) are not "
+                  "established")
+BD_SOURCE = ("Boulanger and DeJong (2018), Inverse filtering procedure to correct cone penetration "
+             "data for thin-layer and transition effects, Proc. CPT'18, pp. 25-44, Eqs. (3)-(8)")
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz  # NumPy 2 renamed trapz
 
 
@@ -107,18 +116,69 @@ def _mean_qc(depth: np.ndarray, qc: np.ndarray, top: float, bottom: float) -> fl
     return float(_trapezoid(q, z) / (bottom - top))
 
 
+def boulanger_dejong_filtered_qc(depth_m, qc_kpa, *, tip_depth_m: float, diameter_m: float,
+                                 z50_ref: float = 4.0, m_z: float = 3.0, m_50: float = 0.5,
+                                 m_q: float = 2.0) -> float:
+    """qc at ``tip_depth_m`` filtered by the Boulanger and DeJong (2018) model, kPa.
+
+    Eqs. (3)-(8): q_m = sum(q_t w_c) over the samples with
+    w_c = w1 w2 / sum(w1 w2), z' = (z - z_tip) / d,
+    w1 = C1 / (1 + (|z'| / z'50)^m_z) (C1 = 1 below the tip, 1 + z'/8 for
+    -4 <= z' < 0, 0.5 above that), z'50 = 1 + 2 (C2 z'50,ref - 1)
+    (1 - 1 / (1 + (q_tip / q_z)^m_50)) (C2 = 1 below the tip, 0.8 above) and
+    w2 = (2 / (1 + (q_z / q_tip)^m_q))^0.5. The window is -30 <= z' <= 30,
+    cut at the sounding limits (p. 29). Defaults are the paper's baseline
+    set. |z'| in w1 is read from the symmetric decay of its Figure 3; q_tip
+    is interpolated linearly when the tip falls between samples.
+
+    Domain: depth finite, strictly increasing and evenly spaced (the paper
+    sums samples of a uniform interval); qc finite and > 0, one per depth;
+    the tip inside the sounding; d > 0; parameters finite and > 0.
+    """
+    depth = finite_values("depth_m", depth_m)
+    qc = finite_values("qc_kpa", qc_kpa)
+    if depth.ndim != 1 or depth.size < 2 or qc.shape != depth.shape:
+        raise ValueError("depth_m and qc_kpa must be 1-D with one value per depth")
+    step = np.diff(depth)
+    if np.any(step <= 0) or not np.allclose(step, step[0], rtol=1e-6, atol=0.0):
+        raise ValueError("depth_m must strictly increase at an even interval")
+    if np.any(qc <= 0):
+        raise ValueError("qc_kpa must be greater than 0 for the filter ratios")
+    tip = in_range("tip_depth_m", tip_depth_m, float(depth[0]), float(depth[-1]))
+    d = positive("diameter_m", diameter_m)
+    z50_ref, m_z, m_50, m_q = (positive(name, value) for name, value in (
+        ("z50_ref", z50_ref), ("m_z", m_z), ("m_50", m_50), ("m_q", m_q)))
+    q_tip = float(np.interp(tip, depth, qc))
+    z = (depth - tip) / d
+    keep = np.abs(z) <= 30.0
+    z, q = z[keep], qc[keep]
+    below = z >= 0.0
+    c1 = np.where(below, 1.0, np.where(z >= -4.0, 1.0 + z / 8.0, 0.5))
+    c2 = np.where(below, 1.0, 0.8)
+    z50 = 1.0 + 2.0 * (c2 * z50_ref - 1.0) * (1.0 - 1.0 / (1.0 + (q_tip / q) ** m_50))
+    w1 = c1 / (1.0 + (np.abs(z) / z50) ** m_z)
+    w2 = np.sqrt(2.0 / (1.0 + (q / q_tip) ** m_q))
+    w = w1 * w2
+    return float(np.sum(q * w) / np.sum(w))
+
+
 def unified_axial_capacity(depth_m, qc_kpa, sigma_v_kpa, *, outer_diameter_m: float,
                            inner_diameter_m: float, penetration_m: float,
                            load_direction: str = "compression",
-                           plug_length_ratio: float | None = None) -> UnifiedCptCapacity:
+                           plug_length_ratio: float | None = None,
+                           qp_method: str = "mean_1.5d") -> UnifiedCptCapacity:
     """Static axial capacity (kN) of a driven pile from a CPT profile.
 
     Domain: depth (m below the mudline) finite, strictly increasing, first
     point 0, last point at or below L + 1.5 D; qc and s_v (kPa) finite, >= 0,
     one per depth; D > 0; 0 <= Di < D (0 closed-ended); L > 0;
     ``load_direction`` "compression" or "tension"; PLR as in
-    :func:`effective_area_ratio`.
+    :func:`effective_area_ratio`; ``qp_method`` "mean_1.5d" (mean qc within
+    1.5 D of the tip) or "filtered" (:func:`boulanger_dejong_filtered_qc`
+    with d = D; needs evenly spaced depths and qc > 0).
     """
+    if not isinstance(qp_method, str) or qp_method not in ("mean_1.5d", "filtered"):
+        raise ValueError(f"qp_method must be 'mean_1.5d' or 'filtered', not {qp_method!r}")
     if not isinstance(load_direction, str) or load_direction not in ("compression", "tension"):
         raise ValueError(f"load_direction must be 'compression' or 'tension', not {load_direction!r}")
     depth = finite_values("depth_m", depth_m)
@@ -141,6 +201,13 @@ def unified_axial_capacity(depth_m, qc_kpa, sigma_v_kpa, *, outer_diameter_m: fl
     tau = unified_shaft_friction_kpa(np.interp(shaft_z, depth, qc), np.interp(shaft_z, depth, sigma_v),
                                      length - shaft_z, diameter, are, tension=tension)
     shaft = math.pi * diameter * float(_trapezoid(tau, shaft_z))
-    qp = _mean_qc(depth, qc, max(0.0, length - 1.5 * diameter), bottom)
+    if qp_method == "filtered":
+        qp = boulanger_dejong_filtered_qc(depth, qc, tip_depth_m=length, diameter_m=diameter)
+        limits = (LIMITS[0], FILTERED_LIMIT, LIMITS[2])
+        source = f"{SOURCE}; qp filter: {BD_SOURCE}"
+    else:
+        qp = _mean_qc(depth, qc, max(0.0, length - 1.5 * diameter), bottom)
+        limits, source = LIMITS, SOURCE
     base = 0.0 if tension else (0.12 + 0.38 * are) * qp * math.pi * diameter ** 2 / 4.0
-    return UnifiedCptCapacity(load_direction, shaft, base, shaft + base, plr, are, qp)
+    return UnifiedCptCapacity(load_direction, shaft, base, shaft + base, plr, are, qp,
+                              source, limits)
