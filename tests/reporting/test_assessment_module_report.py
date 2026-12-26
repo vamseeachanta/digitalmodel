@@ -124,3 +124,11 @@ def test_rendered_hand_steps_match_independent_values():
         "3600/17 060 = 0.211 in",
     ):
         assert text in section, text
+
+
+def test_rendered_f2_ratio_matches_independent_value():
+    # F2: UG-27(c)(1) with R = OD/2 against R = Ro - t, (3600/16910)/(3600/17060) - 1.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    ratio = (17060.0 / 16910.0 - 1.0) * 100.0
+    assert f"{ratio:.1f} %" == "0.9 %"
+    assert "this gives 0.9 % more thickness than R = OD/2 − t" in page
