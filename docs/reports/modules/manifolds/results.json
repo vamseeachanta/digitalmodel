@@ -1,0 +1,282 @@
+{
+  "balance": {
+    "balanced": false,
+    "n_infeasible": 2,
+    "p_header": 100.0,
+    "wells": [
+      {
+        "back_pressured": false,
+        "choke_over_ranged": true,
+        "dp_choke": 50.0,
+        "feasible": false,
+        "p_arrival": 150.0,
+        "well_id": "W1"
+      },
+      {
+        "back_pressured": false,
+        "choke_over_ranged": false,
+        "dp_choke": 25.0,
+        "feasible": true,
+        "p_arrival": 125.0,
+        "well_id": "W2"
+      },
+      {
+        "back_pressured": false,
+        "choke_over_ranged": false,
+        "dp_choke": 15.0,
+        "feasible": true,
+        "p_arrival": 115.0,
+        "well_id": "W3"
+      },
+      {
+        "back_pressured": true,
+        "choke_over_ranged": false,
+        "dp_choke": -3.0,
+        "feasible": false,
+        "p_arrival": 97.0,
+        "well_id": "W4"
+      }
+    ]
+  },
+  "catalog_selected": [
+    "SYNTHETIC-G6"
+  ],
+  "chemical": {
+    "delivery": {
+      "available_pressure": 20000000.0,
+      "flow_rate": 5e-05,
+      "flow_regime": "laminar",
+      "friction_drop": 15661927.639526203,
+      "friction_factor": 0.12767432544188917,
+      "is_feasible": true,
+      "required_pressure": 5851927.639526203,
+      "reynolds": 501.2754113130563,
+      "static_pressure": 9810000.0,
+      "utilisation": 0.29259638197631016,
+      "velocity": 0.3947050482779971
+    },
+    "hydraulically_feasible": false,
+    "node_pressure_pa": 14148072.360473797,
+    "wells": [
+      {
+        "delivered_fraction": 0.0008333333333333335,
+        "dose_ratio": 0.8333333333333335,
+        "pressure_deficit_pa": 0,
+        "rate_m3_s": 8.333333333333335e-06,
+        "restriction_pa_s2_m6": 2.9932241990822656e+16
+      },
+      {
+        "delivered_fraction": 0.0008333333333333335,
+        "dose_ratio": 0.8333333333333335,
+        "pressure_deficit_pa": 0,
+        "rate_m3_s": 1.666666666666667e-05,
+        "restriction_pa_s2_m6": 6733060497705664.0
+      },
+      {
+        "delivered_fraction": 0.0008333333333333334,
+        "dose_ratio": 0.8333333333333334,
+        "pressure_deficit_pa": 976927.6395262033,
+        "rate_m3_s": 2.5e-05,
+        "restriction_pa_s2_m6": null
+      }
+    ]
+  },
+  "flow": {
+    "gor": 0.5,
+    "n_wells": 4,
+    "q_gas": 1400.0,
+    "q_liquid": 4800.0,
+    "q_oil": 2800.0,
+    "q_total": 6200.0,
+    "q_water": 2000.0,
+    "water_cut": 0.4166666666666667,
+    "within_capacity": true
+  },
+  "header_operating": {
+    "external_utilisation": 0.0,
+    "hoop_utilisation": 0.436798720472441,
+    "passed": true
+  },
+  "header_shut_in": {
+    "external_utilisation": 0.3,
+    "hoop_utilisation": 0.0,
+    "passed": true
+  },
+  "inputs": {
+    "balance_wells": [
+      {
+        "dp_choke_max": 40.0,
+        "dp_jumper": 10.0,
+        "p_tree": 160.0,
+        "well_id": "W1"
+      },
+      {
+        "dp_choke_max": 40.0,
+        "dp_jumper": 15.0,
+        "p_tree": 140.0,
+        "well_id": "W2"
+      },
+      {
+        "dp_choke_max": 40.0,
+        "dp_jumper": 5.0,
+        "p_tree": 120.0,
+        "well_id": "W3"
+      },
+      {
+        "dp_choke_max": 40.0,
+        "dp_jumper": 8.0,
+        "p_tree": 105.0,
+        "well_id": "W4"
+      }
+    ],
+    "catalog": [
+      {
+        "dry_mass_kg": 120000.0,
+        "footprint_m": [
+          12.0,
+          8.0
+        ],
+        "header_bore_m": 0.2223,
+        "key": "SYNTHETIC-G4",
+        "kind": "gathering",
+        "rating_pa": 34500000.0,
+        "slots": 4,
+        "source": "https://example.org/SYNTHETIC-G4",
+        "tie_in": "vertical",
+        "wet_mass_kg": 104000.0
+      },
+      {
+        "dry_mass_kg": 180000.0,
+        "footprint_m": [
+          15.0,
+          9.0
+        ],
+        "header_bore_m": 0.2223,
+        "key": "SYNTHETIC-G6",
+        "kind": "gathering",
+        "rating_pa": 69000000.0,
+        "slots": 6,
+        "source": "https://example.org/SYNTHETIC-G6",
+        "tie_in": "horizontal",
+        "wet_mass_kg": 156000.0
+      },
+      {
+        "dry_mass_kg": 300000.0,
+        "footprint_m": [
+          20.0,
+          16.0
+        ],
+        "header_bore_m": 0.2223,
+        "key": "SYNTHETIC-T4",
+        "kind": "template",
+        "rating_pa": 69000000.0,
+        "slots": 4,
+        "source": "https://example.org/SYNTHETIC-T4",
+        "tie_in": "vertical",
+        "wet_mass_kg": 260000.0
+      }
+    ],
+    "catalog_query": {
+      "kind": "gathering",
+      "pressure_pa": 50000000.0,
+      "slots": 4
+    },
+    "chemical": {
+      "available_pressure_pa": 20000000.0,
+      "demands": [
+        {
+          "backpressure_pa": 12000000.0,
+          "branch_resistance_pa_s2_m6": 1000000000000000.0,
+          "target_fraction": 0.001,
+          "water_rate_m3_s": 0.01
+        },
+        {
+          "backpressure_pa": 12000000.0,
+          "branch_resistance_pa_s2_m6": 1000000000000000.0,
+          "target_fraction": 0.001,
+          "water_rate_m3_s": 0.02
+        },
+        {
+          "backpressure_pa": 14500000.0,
+          "branch_resistance_pa_s2_m6": 1000000000000000.0,
+          "target_fraction": 0.001,
+          "water_rate_m3_s": 0.03
+        }
+      ],
+      "fluid_density_kg_m3": 1000.0,
+      "fluid_viscosity_pa_s": 0.01,
+      "total_rate_m3_s": 5e-05,
+      "tube_inner_diameter_m": 0.0127,
+      "tube_length_m": 20000.0,
+      "vertical_drop_m": 1000.0
+    },
+    "flow_capacity": 6500.0,
+    "flow_wells": [
+      {
+        "q_gas": 500.0,
+        "q_oil": 1000.0,
+        "q_water": 200.0
+      },
+      {
+        "q_gas": 400.0,
+        "q_oil": 800.0,
+        "q_water": 400.0
+      },
+      {
+        "q_gas": 300.0,
+        "q_oil": 600.0,
+        "q_water": 600.0
+      },
+      {
+        "q_gas": 200.0,
+        "q_oil": 400.0,
+        "q_water": 800.0
+      }
+    ],
+    "header_operating": {
+      "allowable_hoop_pa": 240000000.0,
+      "collapse_capacity_pa": 50000000.0,
+      "external_pressure_pa": 15000000.0,
+      "internal_pressure_pa": 34500000.0,
+      "outer_diameter_m": 0.2731,
+      "wall_thickness_m": 0.0254
+    },
+    "header_shut_in": {
+      "allowable_hoop_pa": 240000000.0,
+      "collapse_capacity_pa": 50000000.0,
+      "external_pressure_pa": 15000000.0,
+      "internal_pressure_pa": 0.0,
+      "outer_diameter_m": 0.2731,
+      "wall_thickness_m": 0.0254
+    },
+    "load_case": {
+      "absorbed_energy_capacity_j": 50000.0,
+      "dropped_mass_kg": 1000.0,
+      "impact_velocity_m_s": 5.0,
+      "installation_capacity_n": 2000000.0,
+      "installation_force_n": 800000.0,
+      "trawl_capacity_n": 500000.0,
+      "trawl_force_n": 200000.0
+    },
+    "mudmat": {
+      "area_m2": 40.0,
+      "bearing_capacity_pa": 60000.0,
+      "settlement_limit_m": 0.05,
+      "subgrade_modulus_pa_m": 2000000.0,
+      "vertical_load_n": 1200000.0
+    },
+    "p_header": 100.0
+  },
+  "load_case": {
+    "impact_utilisation": 0.25,
+    "installation_utilisation": 0.4,
+    "passed": true,
+    "trawl_utilisation": 0.4
+  },
+  "mudmat": {
+    "bearing_utilisation": 0.5,
+    "passed": true,
+    "settlement_limit_m": 0.05,
+    "settlement_m": 0.015
+  }
+}

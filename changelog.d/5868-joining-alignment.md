@@ -1,0 +1,1 @@
+- Added a joining-alignment screen for two floating hull parts (keel step and face opening from draught, trim and heel at the joint) (#5868).

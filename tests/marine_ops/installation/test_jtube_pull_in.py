@@ -209,6 +209,58 @@ def test_numpy_scalar_inputs_match_plain_floats():
     assert result["components_kn"]["straight_friction"] == pytest.approx(5.0)
 
 
+# A NumPy duration subclasses np.signedinteger, so numbers.Real admits it.
+# Before the follow-up to #5943 a 10 ns duration was read as 10 kN, and other
+# units or NaT raised TypeError instead of ValueError.
+_DURATIONS = [
+    np.timedelta64(5, "ns"),
+    np.timedelta64(5),
+    np.timedelta64(5, "h"),
+    np.timedelta64("NaT"),
+    # Two datetime64[ns] stamps 10 ns apart: the reviewer's repro type.
+    np.datetime64("2026-12-24T10:00:00.000000010", "ns")
+    - np.datetime64("2026-12-24T10:00", "ns"),
+    np.datetime64("2026-12-24T10:00", "ns"),
+    np.datetime64("NaT"),
+]
+
+
+@pytest.mark.parametrize("value", _DURATIONS, ids=repr)
+@pytest.mark.parametrize("field", ["back_tension_kn", "straight_length", "line_length"])
+def test_refuses_numpy_time_values_with_value_error(value, field):
+    if field == "back_tension_kn":
+        kwargs = {"back_tension_kn": Declared(value, "x")}
+    elif field == "straight_length":
+        kwargs = {"path": [Straight(value, 0.0)]}
+    else:
+        kwargs = {"line": [LineSection("p", value, 1.0, PRODUCT)]}
+    with pytest.raises(ValueError, match="must be a real number"):
+        _call(**kwargs)
+
+
+@pytest.mark.parametrize("value", [10**400, -(10**400)], ids=["+10**400", "-10**400"])
+def test_int_too_large_for_float_is_value_error(value):
+    with pytest.raises(ValueError, match="must be finite"):
+        _call(back_tension_kn=Declared(value, "x"))
+
+
+@pytest.mark.parametrize(
+    "kind", [np.int8, np.uint8, np.int64, np.uint64, np.float16, np.float64, np.longdouble]
+)
+def test_numpy_integer_and_float_kinds_still_accepted(kind):
+    """Horizontal 10 m straight, w = 1 kN/m, mu = 0.5, T_back = 5 kN:
+    T_top = 5 + 0.5 * 1 * |cos 0| * 10 = 10 kN by hand, for every kind."""
+    result = jtube_pull_in(
+        [Straight(kind(10), 0.0)],
+        [LineSection("product", kind(10), kind(1), PRODUCT)],
+        friction=Declared(0.5, "test input"),
+        back_tension_kn=Declared(kind(5), "test input"),
+        radial_clearance_m=Declared(0.125, "test input"),
+    )
+    assert result["top_tension_kn"] == pytest.approx(10.0)
+    assert type(result["top_tension_kn"]) is float
+
+
 def test_line_sections_split_path_and_only_product_arcs_are_checked():
     line = [
         LineSection("product", 12.0, 1.0, PRODUCT),

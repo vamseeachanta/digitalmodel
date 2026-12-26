@@ -21,7 +21,7 @@ loader refuses a table whose fingerprint drifted.
 
 **Licensing rule:** no DNV/API clause text, table content, or S-N parameter
 values in this public repo. Values come through `CitedValue` getters resolving
-against the **private** wiki (`.claude/rules/codes-standards-data-routing.md`
+against the **private** wiki (workspace-hub `.claude/rules/codes-standards-data-routing.md`
 kept outside this repository). The schema tests enforce exact column allowlists plus
 content-shape tripwires (clause-locator regex for `section`; length and
 numeric-token-density caps on free text) so values cannot ride free-text
@@ -49,7 +49,8 @@ from digitalmodel.riser_database import (
     get_tension_weight_factor, get_buoyancy_tension_factor, riser_citations,
 )
 
-get_riser_dff().value                  # 10.0 — DNV-OS-F201 (allowable damage = 1/DFF)
+get_riser_dff().value                  # 10.0 — DNV-OS-F201 High safety class (allowable damage = 1/DFF)
+get_riser_dff(safety_class="normal")   # 6.0 (Low 3.0, High 10.0); the note names the class
 get_riser_scf().value                  # 1.0  — DNV-RP-C203 methodology (neutral default)
 get_tension_weight_factor().value      # 1.05 — API RP 16Q (1st Ed. 1993) §3.3, f_wt
 get_buoyancy_tension_factor().value    # 0.96 — API RP 16Q (1st Ed. 1993) §3.3, f_bt
@@ -73,7 +74,9 @@ the riser literals (`touchdown.py` `dff=10.0`, `scf=1.0`; `stackup.py`
 `F_WT_DEFAULT=1.05`, `F_BT_DEFAULT=0.96`) so the #1246 wiring has day-one
 parity. `riser_fatigue/workflow.py` resolves DFF through `resolve_dff()`:
 an explicit `dff` in settings wins; an absent `dff` resolves the cited
-DNV-OS-F201 default in-context and **raises** standalone (never a silent
+DNV-OS-F201 value in-context, by `safety_class` (low 3.0, normal 6.0, high 10.0)
+when given and otherwise the High-class 10.0, the largest of the three, so its
+allowable damage 1/DFF is the smallest (#2742), and **raises** standalone (never a silent
 default on a pass/fail input).
 
 Getter provenance discipline: a getter only cites a standard the code actually
@@ -283,7 +286,7 @@ The engine's own `envelope.CurrentProfile` gains **dormant** depth fields
 (depth/speed/direction/`current_type` incl. loop) — the sweep still uses surface
 current; depth-integrated drag is a deferred engine edit. CI runs fully offline
 against a synthetic NDBC-format fixture; the live provider path is opt-in
-(`RUN_LIVE_METOCEAN=1`) and guarded by `tests/metocean/netskip.skip_on_network_error`
+(`RUN_LIVE_METOCEAN=1`) and guarded by `skip_on_network_error` in `tests/metocean/netskip.py`
 (catches `requests.RequestException` — the retry-exhausted `RetryError`, not just
 `HTTPError` — and skips, never errors). Public-provider data only; the CMEMS
 client is a follow-up (#1365). No client-derived archive tables are read.

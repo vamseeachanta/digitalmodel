@@ -117,6 +117,8 @@ def zero_crossing(xs: list[float], ys: list[float]) -> float | None:
 
 
 def _ratio(demand: float, allowable: float, unit: str, **kw) -> CheckValue:
+    if not (math.isfinite(allowable) and allowable > 0.0):
+        raise NotEvaluated(f"allowable must be positive and finite, got {allowable!r} {unit}")
     return CheckValue(demand=demand, allowable=allowable, unit=unit, u=abs(demand) / allowable, **kw)
 
 

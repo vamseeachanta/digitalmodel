@@ -1,0 +1,1 @@
+- ROM 3.1-99 beam wind and current coefficients for the tug push-alongside screen (Tables 4.1 to 4.3, holding factor 1.25 of 5.7.3 a), with the force spread against UFC 4-159-03 for one ship (part of #7718).

@@ -10,7 +10,7 @@
 | 1. Dock lift and submergence | Dock longitudinal bending (hog and sag) | `naval_architecture/barge_longitudinal_strength.py` (ABS steel barge rules, 2024, 3-2-1) treats a barge, not a dock with a concentrated ship load | Load and buoyancy curves along the dock; no floating-dock rule is in the repository |
 | 2. Section float-out and float-in | Barge stability with the block on deck, ballast sequence | `naval_architecture/stability.py`, `trim_ballast.py`, `ballast_transfer_screen.py` | Load-out and float-off margins as a sequence |
 | 2. Section float-out and float-in | Towing and weather window | `tug/towline.py`, `tug/bollard_pull.py`, `tug/jackup_wet_tow.py` (`weather_window`) | none for a screening level |
-| 3. Joining | Draught, trim and heel match of the two floating parts | none | Alignment tolerance stack |
+| 3. Joining | Draught, trim and heel match of the two floating parts | `naval_architecture/joining_alignment.py` (new, rigid bodies in calm water) | Hull deflection of either part, sway and surge offset, a published yard tolerance |
 | 3. Joining | Longitudinal strength of the lengthened hull | `naval_architecture/hull_girder_strength.py` (IACS UR S11, S11A) with a new section modulus from the caller | Section modulus of the new midbody section |
 
 Table 1. Conversion steps against existing modules.
@@ -42,4 +42,4 @@ The example uses invented generic dimensions, not a published case. A comparison
 
 ## Next step
 
-Before a module decision, the screen needs two things: a published dock lift with stated dimensions and stage GM values, and the GM criterion of a named floating-dock rule set with its edition and clause. Steps 1 (longitudinal) and 3 (alignment) are the remaining new work.
+Before a module decision, the screen needs two things: a published dock lift with stated dimensions and stage GM values, and the GM criterion of a named floating-dock rule set with its edition and clause. Step 1 (longitudinal) is the remaining new work. For step 3, `joining_alignment.screen_joint_alignment` returns the keel step at the centreline and both bilges and the face opening from the trim mismatch; the alignment tolerance is a caller input, because no yard or class tolerance is established in a public source here.

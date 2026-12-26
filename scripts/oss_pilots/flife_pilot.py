@@ -10,7 +10,7 @@ the test environment only:
 
     uv run --no-project --python 3.12 --no-sources \
         --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' \
-        --with-editable '.[test]' --with FLife==3.0.1 \
+        --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with FLife==3.0.1 \
         python scripts/oss_pilots/flife_pilot.py
 
 Conventions compared:
@@ -68,6 +68,21 @@ def _flife():
     import FLife  # optional; ImportError reaches the caller
 
     return FLife
+
+
+def _installed_version() -> str | None:
+    """Installed FLife distribution version, or None when it is absent."""
+    from importlib import metadata
+
+    try:
+        return metadata.version("FLife")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def flife_versions() -> dict[str, str | None]:
+    """Version the pinned numbers were produced with, and the one installed."""
+    return {"tested": FLIFE_VERSION_TESTED, "installed": _installed_version()}
 
 
 def sn_curve(detail: str = DETAIL) -> tuple[float, float]:
@@ -212,7 +227,7 @@ def run() -> dict:
                 flife_over_time_domain=val / mean,
             ))
     return {
-        "flife_version_tested": FLIFE_VERSION_TESTED,
+        "flife_version": flife_versions(),
         "sn_curve": {"detail": DETAIL, "m": m, "log_a": log_a},
         "time_domain": td,
         "rows": [asdict(r) for r in rows],
@@ -223,7 +238,11 @@ def run() -> dict:
 def main() -> int:
     try:
         _flife()
-    except ImportError:
+    except ModuleNotFoundError as exc:
+        # Skip only for an absent FLife package; a missing FLife dependency
+        # or a broken import inside FLife is raised so it surfaces.
+        if exc.name != "FLife":
+            raise
         print("FLife is not installed; pilot skipped.", file=sys.stderr)
         return 0
     print(json.dumps(run(), indent=2))

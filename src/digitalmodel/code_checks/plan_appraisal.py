@@ -3,15 +3,19 @@
 Recomputes unity checks from a structured appraisal packet, compares them with
 the utilisation ratios a submitter declared, and reports the governing failure
 mode. Slice 1 covers rigid-pipeline pressure containment and external-pressure
-collapse through :mod:`digitalmodel.code_checks.dnv_os_f101`. Other codes are
-rejected (fail closed) until their slices land.
+collapse through :mod:`digitalmodel.code_checks.dnv_os_f101`. A packet with
+code ``API-RP-2A-WSD`` goes to :mod:`.plan_appraisal_members` (tubular member
+checks) and ``DNVGL-ST-N001`` to :mod:`.plan_appraisal_lifting` (padeye
+lift points). Other codes are rejected (fail closed) until their slices land.
 
 Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 
     {"code": "DNV-ST-F101",
      "pipe": {"diameter", "t", "SMYS", "Fu", "E",
               optional "ovality", "poisson_ratio", "alpha_fab"},
-     "load_cases": [{"name", "internal_pressure", "external_pressure",
+     "load_cases": [{"name", "internal_pressure" (p_li, the local incidental
+                     pressure of Eq. 5.6, not the design pressure),
+                     "external_pressure",
                      optional "min_internal_pressure" (p_min for collapse,
                      default 0, must not exceed internal_pressure),
                      optional "resistance_factors": {check_name: gamma_m *
@@ -22,20 +26,25 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 Check names are ``pressure_containment`` and ``collapse``. Each check takes its
 own resistance factor because the code's factors differ between the two
 (e.g. gamma_m * gamma_SC, medium class: containment 1.15 x 1.138, collapse
-1.15 x 1.14). A case is a factored code check only when both its factors are
-tabulated values (CODE_FACTORS) of one safety class, in one of their exact
-numeric forms (literal, binary64 product, binary32); the tabulated value is
-then used. Any other case is an unfactored screen, never a code pass; its
-utilisation uses the supplied factor or 1.0. Utilisation is computed exactly;
-pressure differences, the unity check and the governing case use exact
-values and only the reported demand and ratio are rounded. Pressures and
-submitted ratios are kept exact from input (integers, NumPy integers and
-fractions too); a value float cannot hold exactly is rejected. Resistance
-factors and the tolerance are kept exact the same way: a factor matches a class
-only when its exact value equals a supported form, and an unmatched factor
-enters the ratio exactly. The submission comparison uses the exact ratio and
-the exact tolerance. Capacities are the
-characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
+1.15 x 1.14). A case is a factored code check only when both of its factors
+are the tabulated gamma_m * gamma_SC of one safety class (``CODE_FACTORS``,
+DNV-OS-F101 Oct 2013 Table 5-2 p.68 and Table 5-3 p.69); the tabulated value
+is then used. Matching requires an exact literal, binary64 product or
+supported binary32 form. Any other factor (1.0, a rounded value, one copied from the
+other check, or two classes in one case) is applied as given and the case is
+an unfactored screen, never a code pass. One safety class per case is an
+assumption of this tool, not a rule of the code: Table 5-3 footnote 4 lets
+parts of a pipeline in location class 1 take resistance safety class medium
+for pressure containment while the other checks stay high (containment
+1.15 x 1.138 = 1.3087 with collapse 1.15 x 1.26 = 1.449). The tool does not
+assess that pair; it reports it as a screen (``code_pass`` None). A check without a factor is computed
+with 1.0 and is also a screen. The reported ovality is the value the collapse
+solver used, max(input, 0.005) (Eq. 5.14); the input is reported beside it.
+NumPy time values (timedelta64, datetime64, NaT) are refused as numbers.
+Pressures, supplied factors, submitted ratios and tolerance stay exact
+through subtraction, utilisation, unity checks, ranking and comparison.
+Only reported values are rounded. Capacities are the characteristic
+resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
 
@@ -67,19 +76,16 @@ _PIPE_KEYS = {"diameter", "t", "SMYS", "Fu", "E", "ovality", "poisson_ratio",
 _CASE_KEYS = {"name", "internal_pressure", "external_pressure",
               "min_internal_pressure", "resistance_factors", "submitted"}  # fmt: skip
 FACTORED, SCREEN = "factored code check", "unfactored screen"
-# ULS gamma_m * gamma_SC per check and safety class, gamma_m = 1.15, from the
-# ST resistance-factor table (Karamanos 2023, sec. 8.3.1, Table 8.2):
-# containment low 1.15 x 1.046 = 1.2029, medium 1.15 x 1.138 = 1.3087,
-# high 1.15 x 1.308 = 1.5042; collapse low 1.15 x 1.04 = 1.196, medium
-# 1.15 x 1.14 = 1.311, high 1.15 x 1.26 = 1.449. A case is a code check only
-# when both its factors are tabulated values of one class; any other factor
-# (copied from the other check, rounded, between classes, or conservative) is
-# a screen: its own utilisation and passes are kept, and code_pass is None.
+# DNV-ST-F101 factors per Karamanos (2023), sec. 8.3.1, Table 8.2.
+# DNV-OS-F101 (Oct 2013): gamma_m = 1.15 for SLS/ULS/ALS (Table 5-2, p.68);
+# gamma_SC low/medium/high (Table 5-3, p.69): pressure containment
+# 1.046/1.138/1.308, other checks 1.04/1.14/1.26.
 GAMMA_M = 1.15
-_GAMMA_SC = {
+GAMMA_SC = {
     "pressure_containment": {"low": 1.046, "medium": 1.138, "high": 1.308},
     "collapse": {"low": 1.04, "medium": 1.14, "high": 1.26},
 }
+# gamma_m * gamma_SC, written out: 1.2029/1.3087/1.5042 and 1.196/1.311/1.449.
 CODE_FACTORS = {
     "pressure_containment": {"low": 1.2029, "medium": 1.3087, "high": 1.5042},
     "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
@@ -102,7 +108,7 @@ def _representations(literal: float, gamma_sc: float) -> frozenset[float]:
 
 
 FACTOR_REPRESENTATIONS = {
-    check: {cls: _representations(value, _GAMMA_SC[check][cls])
+    check: {cls: _representations(value, GAMMA_SC[check][cls])
             for cls, value in values.items()}
     for check, values in CODE_FACTORS.items()
 }  # fmt: skip
@@ -149,6 +155,10 @@ def _exact(value: Any, name: str, *, positive: bool = False,
     """Validate ``value`` and return it exactly. Integers (Python or NumPy) and
     fractions are kept exact, so 2**53 + 29 is not rounded to 2**53 + 28;
     a value float cannot hold exactly is rejected, not rounded."""
+    # np.timedelta64 subclasses np.signedinteger, so it passes the Real test
+    # and float() returns its raw count: refuse time values (kinds m and M).
+    if getattr(getattr(value, "dtype", None), "kind", None) in ("m", "M"):
+        raise ValueError(f"{name} must be a number, not a time value: {value!r}")
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
     try:
@@ -237,6 +247,14 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     if not isinstance(packet, dict):
         raise ValueError("packet must be a mapping")
     code = str(packet.get("code", "")).strip().upper()
+    if code == "API-RP-2A-WSD":  # tubular members, plan_appraisal_members (#5945)
+        from digitalmodel.code_checks.plan_appraisal_members import run_member_appraisal
+
+        return run_member_appraisal(packet)
+    if code == "DNVGL-ST-N001":  # padeye lift points, plan_appraisal_lifting (#5825)
+        from digitalmodel.code_checks.plan_appraisal_lifting import run_lifting_appraisal
+
+        return run_lifting_appraisal(packet)
     if code not in SUPPORTED_CODES:
         raise ValueError(
             f"unsupported code {packet.get('code')!r}; supported: {SUPPORTED_CODES}"
@@ -253,7 +271,7 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     e = _field(pipe, "E", "pipe", positive=True)
     ovality_input = _number(pipe.get("ovality", MINIMUM_OVALITY), "pipe.ovality",
                             minimum=0.0)  # fmt: skip
-    # The solver floors ovality at the code minimum; report the value it used.
+    # collapse_pressure floors f0 at 0.005 (Eq. 5.14): report the value used.
     ovality = max(ovality_input, MINIMUM_OVALITY)
     nu = _number(pipe.get("poisson_ratio", 0.3), "pipe.poisson_ratio")
     alpha_fab = _number(pipe.get("alpha_fab", 1.0), "pipe.alpha_fab", positive=True)
@@ -297,10 +315,11 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                              f"got {capacity!r}")  # fmt: skip
     rows, exact_ratios = [], []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
-        # One load case is one location and condition, so one safety class.
+        # Tool assumption, not a code rule: one safety class per load case.
+        # Table 5-3 footnote 4 (high containment taken as medium in location
+        # class 1) is not assessed and falls to a screen.
         classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
         safety_class = classes.pop() if len(classes) == 1 else None
-        # Subtract exactly: a rounded difference can hide an exceedance.
         for check, demand, capacity in (
             ("pressure_containment", max(p_i - p_e, Fraction(0)), p_b),
             ("collapse", max(p_e - p_min, Fraction(0)), p_c),
@@ -324,8 +343,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         # Physical result: recomputed utilisations against the unity limit.
         "passes": passes,
         "basis": FACTORED if factored else SCREEN,
-        # A code pass needs tabulated factors of one class on every check;
-        # otherwise None (screen only).
+        # A code pass needs the tabulated factors of one safety class on every
+        # check; otherwise None (screen only).
         "code_pass": passes if factored else None,
         # Comparison result, kept apart from the physical result.
         "submitted_checks": len(compared),
@@ -337,12 +356,18 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             "equations": "dnv_os_f101 characteristic resistances: Pb with "
             "fcb = min(fy, fu/1.15); Pc from the collapse cubic",
             "edition_references": "DNV-OS-F101 (2013), also for DNV-ST-F101 input",
-            "factor_source": "ULS gamma_m x gamma_SC from the DNV-ST-F101 "
-            "resistance-factor table (Karamanos 2023, sec. 8.3.1, Table 8.2), "
-            "not from the OS (2013) text",
+            "factor_source": "gamma_m x gamma_SC, DNV-OS-F101 (Oct 2013) "
+            "Table 5-2 (p.68) and Table 5-3 (p.69). DNV-ST-F101 ULS factors "
+            "per Karamanos (2023), sec. 8.3.1, Table 8.2",
             "clauses_verified": False,
             "assumptions": {
                 "fy": "SMYS used unadjusted (no derating, no alpha_U)",
+                "safety_class": "tool assumption: one safety class per load "
+                "case; the Table 5-3 footnote 4 pair (containment 1.3087 with "
+                "collapse 1.449, location class 1) is not assessed and is "
+                "reported as a screen",
+                "internal_pressure": "p_li, local incidental pressure (Eq. 5.6); "
+                "a design pressure under-reads containment by gamma_inc",
                 "ovality": ovality,
                 "ovality_input": ovality_input,
                 "alpha_fab": alpha_fab,

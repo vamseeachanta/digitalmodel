@@ -39,8 +39,8 @@ to be physically consistent:
   pKH ~ 1.47 in molal/bar);
 * with temperature, pressure, and ionic-strength trends that reproduce the
   well-known qualitative behaviors (calcite SI rises with temperature and
-  with pressure drop; barite solubility increases with temperature below
-  ~150 degC; gypsum→anhydrite stability crossover near ~40 degC;
+  with pressure drop; barite solubility increases with temperature up to
+  ~100 degC, then falls; gypsum→anhydrite stability crossover near ~40 degC;
   salting-in at moderate ionic strength).
 
 Calibrate/override the coefficients (``coefficients=`` argument) against a
@@ -52,6 +52,9 @@ Other engineering assumptions (documented, deliberate)
 * Concentrations are entered in mg/L and converted to mol/L; mol/L is used
   interchangeably with molality (dilute-solution assumption — at very high
   TDS this adds error that the conditional constants partially absorb).
+  Halite is the exception: it matters only near saturation (~26 wt %),
+  where mol/L is 12 % below mol/kg, so its IAP uses molality from the
+  solution density (given, or estimated from TDS).
 * Brine mixing is ideal-volumetric: species concentrations mix linearly
   with volume fraction; hydrogen-ion concentration (not pH) mixes linearly.
   No precipitation/re-equilibration during mixing is modeled — the sweep
@@ -69,10 +72,12 @@ strength mol/L.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
+
+from digitalmodel.common.validate import finite, in_range, positive, real
 
 __all__ = [
     "BrineComposition",
@@ -118,6 +123,26 @@ SCALE_FAMILIES: Tuple[str, ...] = (
 )
 
 
+def _exact_bounds(
+    name: str, value: object, low: int, high: Optional[int] = None
+) -> None:
+    """Refuse a non-finite ``value`` or one outside ``[low, high]``.
+
+    The shared helpers compare a float copy, but the brine keeps the value
+    as given: ``Fraction(2**54 + 1, 2**54)`` rounds to 1.0 and a tiny
+    negative Fraction or Decimal rounds to -0.0, so both passed the float
+    check while the out-of-range value was kept.  The bounds are therefore
+    compared on the original scalar (exact for int, Fraction, Decimal and
+    NumPy scalars, including long double), after the finiteness check.
+    The bounds are ints so that a Decimal compare never signals
+    ``decimal.FloatOperation`` when a caller traps it.
+    """
+    finite(name, value)
+    if value < low or (high is not None and value > high):
+        span = f"in [{low}, {high}]" if high is not None else f">= {low}"
+        raise ValueError(f"{name} must be {span}, got {value!r}")
+
+
 @dataclass
 class BrineComposition:
     """Produced-water ion composition (all concentrations in mg/L).
@@ -142,17 +167,84 @@ class BrineComposition:
     tds: Optional[float] = None
     ph: Optional[float] = None
     co2_mole_fraction_gas: Optional[float] = None
+    density_g_ml: Optional[float] = None
 
     def __post_init__(self) -> None:
+        # NaN is refused, not passed through: a NaN SI means "family not
+        # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            if getattr(self, name) < 0:
-                raise ValueError(f"{name} concentration must be >= 0 mg/L")
-        if self.tds is not None and self.tds < 0:
-            raise ValueError("tds must be >= 0 mg/L")
-        if self.co2_mole_fraction_gas is not None and not (
-            0.0 <= self.co2_mole_fraction_gas <= 1.0
-        ):
-            raise ValueError("co2_mole_fraction_gas must be in [0, 1]")
+            _exact_bounds(f"{name} concentration (mg/L)", getattr(self, name), 0)
+        if self.tds is not None:
+            _exact_bounds("tds (mg/L)", self.tds, 0)
+        if self.ph is not None:
+            finite("ph", self.ph)
+        if self.co2_mole_fraction_gas is not None:
+            _exact_bounds("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0, 1)
+        # Density: None or NaN means "estimate from TDS".  A given value must
+        # be a finite real (bool, inf, text, complex, timedelta refused) and
+        # leave a water mass in (0, 1.05] kg/L: a litre of solution cannot
+        # hold more water than about 1.0 kg, so 1198.4 (kg/m3 typed as g/mL)
+        # is refused instead of scoring a saturated brine as far from scale.
+        if self.density_g_ml is not None:
+            density = real("density_g_ml", self.density_g_ml)
+            if not math.isnan(density):
+                finite("density_g_ml", density)
+                in_range(
+                    "density_g_ml water mass (kg/L)",
+                    density - float(self.tds_mg_l) / 1.0e6,
+                    0, _MAX_WATER_KG_PER_L, low_inclusive=False,
+                )
+
+    @property
+    def solution_density_g_ml(self) -> float:
+        """Solution density: the given value, else estimated from TDS.
+
+        The estimate solves the McCain brine-density correlation at standard
+        conditions, as published by Tomaszewska and Pajak (2012), eq. 3,
+        citing McCain (1991):
+        ``rho [lb/ft3] = 62.368 + 0.438603 S + 1.60074e-3 S^2``
+        (S = wt % solids), together with ``S = TDS / (10 * rho)`` for TDS in
+        g/L, i.e. ``S = TDS / (10000 * rho)`` for TDS in mg/L and rho in
+        g/mL.  Each iterate is converted from lb/ft3 to g/mL with
+        0.45359237 / 0.3048**3 / 1000 (NIST SP 811, B.8; 1 lb/ft3 =
+        16.01846 kg/m3), so pure water reads 0.99903952 g/mL.  NaN counts as
+        not given.  Raises ValueError if the iteration does not converge.
+        """
+        if _given(self.density_g_ml):
+            return float(self.density_g_ml)
+        tds = float(self.tds_mg_l)
+        rho = 1.0
+        for _ in range(_DENSITY_MAX_ITER):
+            s_wt = tds / (1.0e4 * rho)
+            new = (
+                62.368 + 0.438603 * s_wt + 1.60074e-3 * s_wt**2
+            ) * _LB_FT3_TO_G_ML
+            if not math.isfinite(new) or new <= 0.0:
+                break
+            if abs(new - rho) < 1e-12:
+                return new
+            rho = new
+        raise ValueError(
+            f"brine density estimate did not converge for TDS {tds:g} mg/L; "
+            "give density_g_ml"
+        )
+
+    def water_kg_per_l(self) -> float:
+        """Mass of water per litre of solution: density minus TDS (kg/L).
+
+        Raises ValueError if the result is not finite and positive.
+        """
+        water = self.solution_density_g_ml - self.tds_mg_l / 1.0e6
+        if not (math.isfinite(water) and water > 0.0):
+            raise ValueError(
+                f"water mass {water:g} kg/L is not positive; density "
+                "estimate is nonphysical for this TDS"
+            )
+        return water
+
+    def molality(self, ion: str) -> float:
+        """Concentration of ``ion`` in mol/kg water (from mg/L and density)."""
+        return self.molarity(ion) / self.water_kg_per_l()
 
     def molarity(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/L (from mg/L)."""
@@ -171,6 +263,17 @@ class BrineComposition:
         return 0.5 * sum(
             self.molarity(name) * z * z for name, (_mw, z) in ION_PROPERTIES.items()
         )
+
+
+_LB_FT3_TO_G_ML = 0.45359237 / 0.3048**3 / 1000.0
+_DENSITY_MAX_ITER = 200
+#: Upper bound on water mass per litre of solution (kg/L); pure water is
+#: at most 0.99997 kg/L (4 degC), so 1.05 only catches unit mistakes.
+_MAX_WATER_KG_PER_L = 1.05
+
+
+def _given(x: Optional[float]) -> bool:
+    return x is not None and not math.isnan(x)
 
 
 def ionic_strength(brine: BrineComposition) -> float:
@@ -206,6 +309,8 @@ class CorrelationCoefficients:
     def value(self, t_f: float, p_psia: float, i_molar: float) -> float:
         if i_molar < 0:
             raise ValueError("ionic strength must be >= 0")
+        # Python floats: NumPy integer inputs would wrap around in t_f**3.
+        t_f = float(t_f)
         return (
             self.a0
             + self.a_t * t_f
@@ -223,22 +328,40 @@ class CorrelationCoefficients:
 #: standard 25 degC thermodynamic constants; they are NOT the coefficient
 #: values printed in the 1994 paper.  Override via ``coefficients=``.
 DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
-    # SI = log10(mCa * mHCO3) + pH - K(T,P,I); K ~ (pK2 - pKsp,calcite)
-    # plus activity absorption.  Anchor K(77F, 14.7 psia, I=0) ~ 1.85.
+    # Carbonate constants (issue #6047).  T terms are a cubic least-squares
+    # fit (I = 0, 14.7 psia, 1 degC grid, 77-302 degF) to the mean of the
+    # analytical log K expressions in the USGS PHREEQC databases wateq4f.dat,
+    # phreeqc.dat and llnl.dat (usgs-coupled/phreeqc3 commit c58ac3f, 21 Dec
+    # 2026), all without a pressure correction.  PHREEQC's gas standard
+    # state is 1 atm, so the gas constants add log10(101325 / 6894.757)
+    # = 1.167198 to move fCO2 to psia.  Max residual 0.0025 log units; the
+    # tests recompute the targets from the transcribed expressions.
+    #
+    # SI = log10(mCa * mHCO3) + pH - K(T,P,I); K = log K(CaCO3 + H+ =
+    # Ca+2 + HCO3-) = log Ksp,calcite + pK2.  Database mean
+    # K = 1.852 / 1.349 / 0.815 / 0.138 at 25 / 60 / 100 / 150 degC.
     "calcite_ph": CorrelationCoefficients(
-        a0=2.274, a_t=-5.5e-3, a_p=3.5e-5, a_sqrt_i=2.55, a_i=-1.0
+        a0=2.548, a_t=-9.93e-3, a_t2=1.256e-5, a_t3=-2.03e-8, a_p=3.5e-5,
+        a_sqrt_i=2.55, a_i=-1.0,
     ),
     # SI = log10(mCa * mHCO3^2 / fCO2[psia]) + K(T,P,I);
-    # K ~ (pKH + pK1 + pKsp,calcite - pK2) + psia/bar offset.
-    # Anchor K(77F, I=0) ~ 5.97 (bar basis) + 1.161 = 6.538 (psia basis).
+    # K = pKH + pK1 + pKsp,calcite - pK2 + 1.167198 (atm -> psia).
+    # Database mean K = 7.138 / 7.888 / 8.738 / 9.842 at 25 / 60 / 100 /
+    # 150 degC.
     "calcite_co2": CorrelationCoefficients(
-        a0=6.538, a_t=7.7e-3, a_p=-3.5e-5, a_sqrt_i=-3.05, a_i=1.2
+        a0=6.188, a_t=1.28e-2, a_t2=-6.698e-6, a_t3=1.455e-8, a_p=-3.5e-5,
+        a_sqrt_i=-3.05, a_i=1.2,
     ),
     # In-situ pH estimate from the gas CO2 fraction:
-    # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); anchor ~ (pKH + pK1) at 77F
-    # = 7.82 (bar basis) + 1.161 = 8.981 (psia basis).
+    # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); K = pKH + pK1 + 1.167198.
+    # Database mean K = 8.990 / 9.237 / 9.553 / 9.980 at 25 / 60 / 100 /
+    # 150 degC.  The T coefficients are the exact sums of the calcite_ph and
+    # calcite_co2 ones, so K_ph_from_co2 = K_calcite_ph + K_calcite_co2 at
+    # I = 0 (substituting this pH into the measured-pH route gives the
+    # gas-CO2 route); the a_p terms of those two cancel.
     "ph_from_co2": CorrelationCoefficients(
-        a0=8.796, a_t=2.4e-3, a_sqrt_i=-0.51, a_i=0.3
+        a0=8.736, a_t=2.87e-3, a_t2=5.862e-6, a_t3=-5.75e-9, a_sqrt_i=-0.51,
+        a_i=0.3,
     ),
     # Sulfates & halite: SI = log10(m_cation * m_anion) + pKsp_cond(T,P,I).
     # Gypsum CaSO4.2H2O — pKsp(77F) ~ 4.58, solubility max near ~104F.
@@ -255,17 +378,21 @@ DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
     "anhydrite": CorrelationCoefficients(
         a0=3.744, a_t=8.0e-3, a_p=-4.0e-5, a_sqrt_i=-4.0, a_i=1.7
     ),
-    # Barite BaSO4 — pKsp(77F) ~ 9.98; solubility increases with T below
-    # ~300F (SI falls with T at low T), increases with P.
+    # Barite BaSO4 — solubility maximum (pKsp minimum) near 210F / 100C,
+    # increases with P.  T terms least-squares fitted (I = 0, 14.7 psia) to
+    # the mean of the USGS PHREEQC databases (wateq4f, phreeqc, llnl):
+    # pKsp = 9.956 / 9.617 / 9.523 / 9.731 at 25 / 60 / 100 / 150 degC;
+    # residuals < 0.02 (issue #6046).  Fitted range 77-302 degF.
     "barite": CorrelationCoefficients(
-        a0=10.785, a_t=-1.2e-2, a_t2=2.0e-5, a_p=-5.0e-5, a_sqrt_i=-4.0, a_i=1.7
+        a0=10.618, a_t=-1.0597e-2, a_t2=2.541e-5, a_p=-5.0e-5, a_sqrt_i=-4.0,
+        a_i=1.7,
     ),
     # Celestite SrSO4 — pKsp(77F) ~ 6.63, mildly retrograde above ambient.
     "celestite": CorrelationCoefficients(
         a0=6.399, a_t=3.0e-3, a_p=-4.0e-5, a_sqrt_i=-4.0, a_i=1.7
     ),
-    # Halite NaCl — conditional constant anchored so a saturated NaCl brine
-    # (~6.1 mol/L Na and Cl at 77F) sits at SI ~ 0; solubility nearly flat,
+    # Halite NaCl — molal constant (IAP in mol/kg water) anchored so a
+    # saturated NaCl brine (6.153 mol/kg Na and Cl at 77F) sits at SI ~ 0; solubility nearly flat,
     # slightly increasing with T.  (Framework form; halite is scored on the
     # same conditional-solubility basis, not from an Oddo–Tomson table.)
     "halite": CorrelationCoefficients(a0=-1.561, a_t=-2.0e-4),
@@ -318,12 +445,17 @@ def _sulfate_type_result(
     coeff: CorrelationCoefficients,
     anion: str = "so4",
     label: str = "sulfate",
+    molal: bool = False,
 ) -> ScaleIndexResult:
-    m_cat = brine.molarity(cation)
-    m_an = brine.molarity(anion)
+    conc = brine.molality if molal else brine.molarity
+    m_cat = conc(cation)
+    m_an = conc(anion)
     log_iap = _log10_or_nan(m_cat * m_an)
     pk = coeff.value(t_f, p_psia, i_molar)
     si = log_iap + pk
+    details = {"ionic_strength_mol_l": i_molar}
+    if molal:
+        details["water_kg_per_l"] = brine.water_kg_per_l()
     basis = (
         f"{_BASIS_PREFIX}: {label} conditional-solubility form "
         f"SI = log10([{cation.upper()}][{anion.upper()}]) + pKsp_cond(T,P,I); "
@@ -335,7 +467,7 @@ def _sulfate_type_result(
         log10_iap=log_iap,
         pk_cond=pk,
         basis=basis,
-        details={"ionic_strength_mol_l": i_molar},
+        details=details,
     )
 
 
@@ -401,8 +533,8 @@ def saturation_indices(
     :data:`SCALE_FAMILIES`.  ``SI > 0`` means supersaturated (scaling
     tendency); families whose ions are absent return ``si = nan``.
     """
-    if p_psia <= 0:
-        raise ValueError("p_psia must be > 0")
+    finite("t_f", t_f)
+    positive("p_psia", p_psia)
     coeffs = dict(DEFAULT_COEFFICIENTS)
     if coefficients:
         coeffs.update(coefficients)
@@ -430,7 +562,8 @@ def saturation_indices(
         i_molar,
         coeffs["halite"],
         anion="cl",
-        label="halite",
+        label="halite (molal basis)",
+        molal=True,
     )
     return results
 
@@ -485,32 +618,46 @@ def mix_brines(
     linearly with volume fraction; hydrogen-ion concentration (10**-pH)
     mixes linearly (an approximation — no carbonate re-speciation); the gas
     CO2 mole fraction mixes linearly when both brines define it, else it is
-    dropped.  No precipitation during mixing is modeled.
+    dropped.  At every interior fraction the solution density is the
+    volume-weighted mean of the two stream densities (each the given value,
+    else its own estimate), so solids and water mass are both conserved.  At
+    fraction 0 or 1 the result is a copy of the selected stream (its own,
+    possibly unset, density) and the zero-weight stream enters no arithmetic.
+    Each stream with a nonzero weight must have a finite, positive water
+    mass, else ValueError.  No precipitation during mixing is modeled.
     """
     if not 0.0 <= fraction_b <= 1.0:
         raise ValueError("fraction_b must be in [0, 1]")
+    # Pure endpoints: return the selected stream unchanged, so that a
+    # nonfinite value in the unused stream (0 x inf = nan) cannot leak in.
+    if fraction_b == 0.0 or fraction_b == 1.0:
+        chosen = brine_a if fraction_b == 0.0 else brine_b
+        chosen.water_kg_per_l()
+        return replace(chosen)
     fa, fb = 1.0 - fraction_b, fraction_b
     kwargs: dict[str, float] = {
         name: fa * getattr(brine_a, name) + fb * getattr(brine_b, name)
         for name in ION_PROPERTIES
     }
     kwargs["tds"] = fa * brine_a.tds_mg_l + fb * brine_b.tds_mg_l
+    # Every stream that contributes must hold real water; otherwise a
+    # negative water mass would be hidden inside a positive mixed total.
+    brine_a.water_kg_per_l()
+    brine_b.water_kg_per_l()
+    # Volume-weight the two stream densities (ideal volumes, mass conserved).
+    # Estimating from the mixed TDS instead would not conserve water, because
+    # the correlation is nonlinear in TDS.
+    kwargs["density_g_ml"] = (
+        fa * brine_a.solution_density_g_ml + fb * brine_b.solution_density_g_ml
+    )
 
     if brine_a.ph is not None and brine_b.ph is not None:
         h_mix = fa * 10.0 ** (-brine_a.ph) + fb * 10.0 ** (-brine_b.ph)
         kwargs["ph"] = -math.log10(h_mix)
-    elif fraction_b == 0.0:
-        kwargs["ph"] = brine_a.ph
-    elif fraction_b == 1.0:
-        kwargs["ph"] = brine_b.ph
 
     ya, yb = brine_a.co2_mole_fraction_gas, brine_b.co2_mole_fraction_gas
     if ya is not None and yb is not None:
         kwargs["co2_mole_fraction_gas"] = fa * ya + fb * yb
-    elif fraction_b == 0.0:
-        kwargs["co2_mole_fraction_gas"] = ya
-    elif fraction_b == 1.0:
-        kwargs["co2_mole_fraction_gas"] = yb
 
     return BrineComposition(**kwargs)
 

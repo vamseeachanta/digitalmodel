@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.openfoam.near_wall_acceptance import (
@@ -694,3 +695,52 @@ def test_force_row_reader_agrees_with_the_kcs_parser_on_the_window(
     assert len(rows) == force.samples
     assert rows[0].iteration == force.first_iteration
     assert rows[-1].iteration == force.last_iteration
+
+
+# Issue #5971: a non-finite level value is not a grid-convergence result.
+_NAN_CELLS = (1_000_000_000, 125_000_000, 15_625_000)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        (1.0, float("nan"), 0.9),
+        (float("nan"), 1.0, 0.9),
+        (1.0, 0.95, float("inf")),
+        (np.float32("nan"), 0.95, 0.9),
+    ],
+)
+def test_three_level_study_refuses_a_non_finite_value(values) -> None:
+    levels = [
+        GridLevel(name=f"L{i}", cells=np.int32(c) if i == 2 else c, value=v)
+        for i, (c, v) in enumerate(zip(_NAN_CELLS, values))
+    ]
+    result = grid_uncertainty(levels)
+    assert result["estimable"] is False
+    assert result["classification"] == "non_finite_input"
+    assert result["u_g"] is None
+    assert result["observed_order"] is None
+    assert "non-finite" in result["note"]
+
+
+def test_two_level_study_refuses_a_nan_value() -> None:
+    levels = [
+        GridLevel(name="fine", cells=1_539_965, value=float("nan")),
+        GridLevel(name="coarse", cells=546_978, value=3.5e-3),
+    ]
+    result = grid_uncertainty(levels)
+    assert result["estimable"] is False
+    assert result["classification"] == "non_finite_input"
+    assert result["u_g"] is None
+
+
+def test_finite_numpy_values_still_classify_monotonic() -> None:
+    levels = [
+        GridLevel(name=lv.name, cells=np.int32(lv.cells),
+                  value=np.float64(lv.value))
+        for lv in _levels_from_h_squared(3.0e-3, 1.0e-4,
+                                         cells_fine=8_000_000, r=2.0)
+    ]
+    result = grid_uncertainty(levels)
+    assert result["classification"] == "monotonic"
+    assert result["estimable"] is True

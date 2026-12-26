@@ -1,0 +1,1 @@
+- `hp_modu_supply.plot_crossover` draws HP-MODU supply against demand by pressure class with the crossover year and shortfall marked; demand within a relative 1e-9 of supply no longer counts as a crossover (#892).

@@ -1,0 +1,1 @@
+- Added a licence-free writer, `slay_layout_svg.render_svg`, that draws plan and elevation SVG panels of a declared S-lay layout; it shows declared inputs only and does not compute the suspended configuration (#2431).

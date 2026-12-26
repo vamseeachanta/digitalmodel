@@ -33,15 +33,16 @@ def test_river_tow_worked_example():
         water_density_kg_m3=1000,
     )
     assert loads.current_n == (-120_000, 0)
-    assert loads.wind_n == (-6_100, 0)
+    # Default air 1.222 kg/m3: 0.5 x 1.222 x 10^2 x 100 = 6,110 N.
+    assert loads.wind_n == (-6_110, 0)
     pull = check_bollard_pull(
         continuous_bp_n=EQUIPMENT.continuous_bp_n,
         efficiency=EQUIPMENT.efficiency,
         required_pull_n=loads.resultant_n,
     )
     assert pull.adequate
-    assert pull.required_bp_n == 157_625
-    assert pull.margin_n == 33_900
+    assert pull.required_bp_n == pytest.approx(157_637.5)
+    assert pull.margin_n == pytest.approx(33_890)
 
     # 100 m cannot span 140 m. 200 m sags too far. 70° is outside the
     # normal range. Of the remaining angles, 60° uses the shortest legs.
@@ -60,10 +61,10 @@ def test_river_tow_worked_example():
     assert best.towline.length_m == 150
     assert best.apex_angle_deg == 60
     assert best.total_length_m == pytest.approx(174)
-    assert best.towline.span_m == pytest.approx(149.648487)
-    assert best.towline.sag_m == pytest.approx(4.445076)
+    assert best.towline.span_m == pytest.approx(149.648542)
+    assert best.towline.sag_m == pytest.approx(4.444726)
     # Each support carries 15 kN of line weight.
-    design = 1.3 * math.hypot(126_100, 15_000)
+    design = 1.3 * math.hypot(126_110, 15_000)
     assert best.design_line_tension_n == pytest.approx(design)
     assert best.design_leg_tension_n == pytest.approx(design / math.sqrt(3))
     assert best.line_safety_factor == pytest.approx(650_000 / design)
@@ -86,7 +87,7 @@ def test_river_tow_worked_example():
         required_pull_n=stronger_current.resultant_n,
     )
     assert not overload.adequate
-    assert overload.margin_n == -33_600
+    assert overload.margin_n == pytest.approx(-33_610)
 
 
 def test_axial_drag_agrees_with_existing_hull_load_model():

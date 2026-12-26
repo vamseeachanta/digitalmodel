@@ -303,8 +303,8 @@ def test_edition_label_names_the_verified_edition():
 
 
 def test_catalog_count_unchanged():
-    # 222 since API RP 2A WJ was added (#4265).
-    assert get_catalog().total_count == 222
+    # 222 since API RP 2A WJ was added (#4265); 224 with X and X' (#6021).
+    assert get_catalog().total_count == 224
 
 
 def _non_dnv_bilinear():

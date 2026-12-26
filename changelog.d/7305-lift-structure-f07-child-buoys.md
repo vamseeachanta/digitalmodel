@@ -1,0 +1,1 @@
+- Subsea lift structure catalogue holds the F07 suction anchor's two lumped child buoys (trapped water, top-cap axial added mass) as cited inputs, carried into the neutral cases (part of #7305).
