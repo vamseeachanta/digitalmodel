@@ -47,7 +47,7 @@ def test_rendering_is_deterministic():
 
 def test_step_pixels_match_hand_worked_mapping():
     # Hydrodynamic D steps 4, 4, 8 m over elevations 15-10-5-0 m.
-    # vmax = nice ceiling of 8 = 10. Panel 0: x0 = LEFT = 70, width 170.
+    # vmax = nice ceiling of 1.1*8 = 8.8 -> 10. Panel 0: x0 = LEFT = 70, width 170.
     # x(4) = 70 + 4/10*170 = 138; x(8) = 70 + 8/10*170 = 206.
     # y(e) = 40 + (15 - e)/15 * 420: y(15)=40, y(10)=180, y(5)=320, y(0)=460.
     root = parse(render_step_profile_svg(profile(*three_components())))
@@ -76,9 +76,11 @@ def test_every_step_x_follows_the_panel_mapping():
 
 
 def test_added_mass_panel_scale_is_hand_checked():
-    # Added mass 16*pi = 50.27 kg/m; nice ceiling = 100 (50 < 50.27 <= 100).
+    # Added mass 16*pi = 50.27 kg/m; 1.1*50.27 = 55.3 -> nice ceiling 100.
+    # Dry mass 10 kg/m sits on a tick: 1.1*10 = 11 -> 20, clear of the frame.
     root = parse(render_step_profile_svg(profile(*three_components())))
     assert float(panel(root, "added_mass_kg_m").get("data-vmax")) == 100
+    assert float(panel(root, "dry_mass_kg_m").get("data-vmax")) == 20
 
 
 def test_flagged_interface_is_one_dashed_line_at_its_elevation():

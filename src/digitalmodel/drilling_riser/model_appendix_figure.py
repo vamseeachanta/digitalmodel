@@ -15,7 +15,8 @@ screens are dashed lines across every panel, labelled with the flagged
 metrics. Screening flags are not code criteria.
 
 Axis scaling is linear from zero (every plotted quantity is non-negative in
-``build_appendix``) to a rounded ceiling above the largest value. The mapping
+``build_appendix``) to the rounded ceiling (1, 2, 2.5, 5 or 10 times a power of
+ten) of 1.1 times the largest value. The mapping
 from value to pixel is ``x0 + value / vmax * (x1 - x0)``; each panel records
 ``data-x0``, ``data-x1`` and ``data-vmax`` so the geometry can be checked.
 """
@@ -37,7 +38,9 @@ PANEL_TITLES = {
 FONT = "Inter, Liberation Sans, Arial, sans-serif"
 # Layout constants are drawing sizes in SVG user units, not engineering values.
 PANEL_WIDTH, PANEL_GAP, LEFT, TOP, PLOT_HEIGHT = 170.0, 30.0, 70.0, 40.0, 420.0
-RIGHT, CAPTION_SPACE = 150.0, 60.0
+RIGHT, CAPTION_SPACE = 200.0, 60.0
+# Axis headroom: a step at the largest value stays clear of the panel frame.
+HEADROOM = 1.1
 TICKS = 4
 
 
@@ -129,7 +132,7 @@ def render_step_profile_svg(figure: Mapping) -> str:
         x0 = LEFT + index * (PANEL_WIDTH + PANEL_GAP)
         x1 = x0 + PANEL_WIDTH
         values = [step[3] for step in steps if step[3] is not None]
-        vmax = _nice_ceiling(max(values) if values else 0.0)
+        vmax = _nice_ceiling(HEADROOM * max(values) if values else 0.0)
 
         def x_of(value, x0=x0, vmax=vmax):
             return x0 + value / vmax * PANEL_WIDTH
