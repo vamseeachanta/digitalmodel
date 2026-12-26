@@ -1,0 +1,1 @@
+- TTR bridge: `stress_joint_step_bending` returns zero differences for an unloaded riser (no offset, no current) instead of dividing by zero (part of #7292).
