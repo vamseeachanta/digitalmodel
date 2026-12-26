@@ -1,0 +1,1 @@
+- Criterion-operator coverage register: the `solvers/orcaflex/reporting` sub-package is enumerated, with five signed-by-design rows (the design-check verdict, the utilisation colour band and three mesh-ratio verdicts); the section builders that pass `within_limit` to `uc_colour` and the verdict badges are excluded on reading (#6960).
