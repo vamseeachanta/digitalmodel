@@ -38,6 +38,9 @@ def test_equation_8_reproduces_the_printed_table(aspect, printed):
 def test_equation_8_limits():
     assert lamb_prolate_rotational_k(1.0) == 0.0
     assert lamb_prolate_rotational_k(1e6) == pytest.approx(1.0, abs=1e-4)
+    # e rounds to 1.0 beyond a/b ~ 1e8; the result must still tend to 1.
+    for slender in (1e9, 1e150, 1e300):
+        assert lamb_prolate_rotational_k(slender) == pytest.approx(1.0, abs=1e-9)
     with pytest.raises(ValueError, match="aspect_ratio"):
         lamb_prolate_rotational_k(0.9)
 

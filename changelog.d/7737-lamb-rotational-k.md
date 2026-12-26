@@ -1,0 +1,1 @@
+- Box structure hydrodynamics: Lamb (1932) Art. 115 Eq. (8) and its printed k' table for a prolate spheroid, with a test showing the workbook's rotational added-inertia polynomial P_up tracks k' against b/a within 0.0095; its provenance is inferred, and the axis mapping, the 1 <= r < 1.6 branch and P_lo stay not established (#7737).

@@ -178,11 +178,15 @@ def lamb_prolate_rotational_k(aspect_ratio: float) -> float:
         raise ValueError(f"aspect_ratio must be >= 1 (a/b); got {ratio}")
     if ratio == 1.0:
         return 0.0
-    e2 = 1.0 - 1.0 / ratio**2
-    e = math.sqrt(e2)
-    log_term = math.log((1.0 + e) / (1.0 - e))
-    alpha0 = 2.0 * (1.0 - e2) / e**3 * (0.5 * log_term - e)
-    beta0 = 1.0 / e2 - (1.0 - e2) / (2.0 * e**3) * log_term
+    # Written in s = b/a so that 1 - e^2 = s^2 is exact and
+    # log((1 + e)/(1 - e)) = 2 log((1 + e)/s) stays finite when e rounds to 1.
+    s = 1.0 / ratio
+    e = math.sqrt((1.0 - s) * (1.0 + s))
+    e2 = e * e
+    one_minus_e2 = s * s
+    log_term = 2.0 * (math.log1p(e) - math.log(s))
+    alpha0 = 2.0 * one_minus_e2 / e**3 * (0.5 * log_term - e)
+    beta0 = 1.0 / e2 - one_minus_e2 / (2.0 * e**3) * log_term
     diff = beta0 - alpha0
     return e2**2 * diff / ((2.0 - e2) * (2.0 * e2 - (2.0 - e2) * diff))
 
