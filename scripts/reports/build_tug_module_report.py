@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     subtitle="Bollard pull, escort force, required bollard pull, towline MBL, snap-back energy "
              "and berthing energy",
     package=PACKAGE,
-    reviewed_revision="47d2da49ee395a172c0a27f540517fc7a0b0f603",
+    reviewed_revision="bc9fc2b9554e1d324f7a6c316bd5d44f249b9cba",
     builder="scripts/reports/build_tug_module_report.py",
     report_test="tests/reporting/test_tug_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
