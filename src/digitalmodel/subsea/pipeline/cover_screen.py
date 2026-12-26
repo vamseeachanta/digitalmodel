@@ -134,7 +134,7 @@ def buried_pipe_cover_screen(
     ``submerged_unit_weight_n_per_m3``. The stack must cover the crown and stay
     inside the trench unless ``berm_crest_width_m`` and
     ``berm_side_slope_h_per_v`` are both given; then the part of the stack
-    above the seabed is a berm.
+    above the seabed is a berm. Bedding must fit inside the trench.
 
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
@@ -165,6 +165,8 @@ def buried_pipe_cover_screen(
     slope = _finite_positive("trench_side_slope_h_per_v", trench_side_slope_h_per_v,
                              allow_zero=True)
     bedding = _finite_positive("bedding_thickness_m", bedding_thickness_m, allow_zero=True)
+    if bedding > depth:
+        raise ValueError("bedding_thickness_m must not exceed trench_depth_m")
     rho_w = _finite_positive("seawater_density_kg_per_m3", seawater_density_kg_per_m3)
     length = 1000.0  # quantities are reported per km
     if required_download is not None and required_download_n_per_m is not None:
@@ -213,12 +215,13 @@ def buried_pipe_cover_screen(
         raise ValueError(
             f"cover stack top {z_top:.3f} m is below the pipe crown {z_crown:.3f} m: pipe not covered"
         )
-    if z_top > depth + 1e-12 and not has_berm:
+    above = z_top > depth + 1e-12
+    if above and not has_berm:
         raise ValueError(
             f"cover stack top {z_top:.3f} m is above the seabed at {depth:.3f} m: "
             "give berm_crest_width_m and berm_side_slope_h_per_v for a berm"
         )
-    berm_height = max(0.0, z_top - depth)
+    berm_height = z_top - depth if above else 0.0
 
     pipe_area = math.pi * radius * radius
     quantities = {
@@ -232,7 +235,7 @@ def buried_pipe_cover_screen(
     for name, material, a, b, gamma in parsed:
         in_pipe = _circle_area(radius, a - z_centre, b - z_centre)
         area = _trench_area(width, slope, min(a, depth), min(b, depth)) - in_pipe
-        if b > depth:
+        if above and b > depth:
             area += _berm_area(crest, berm_slope, berm_height, max(a, depth) - depth, b - depth)
         quantities[name] = area * length
         lo, hi = max(a, z_centre), b
@@ -247,7 +250,7 @@ def buried_pipe_cover_screen(
                 "differ from sand and are not established in this screen"
             )
     quantities["open trench"] = _trench_area(width, slope, min(z_top, depth), depth) * length
-    if berm_height > 0.0:
+    if above:
         berm = {"status": "present", "height_m": berm_height, "crest_width_m": crest,
                 "base_width_m": crest + 2.0 * berm_slope * berm_height,
                 "area_per_km_m3": _berm_area(crest, berm_slope, berm_height, 0.0,
