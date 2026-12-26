@@ -56,7 +56,9 @@ class TestStressState:
             StressState(tau_xy=bad).von_mises()
 
     def test_uniaxial_integer_square_does_not_wrap(self):
-        assert StressState(sigma_x=np.int64(2**32)).von_mises() == 2**32
+        # Integer zeros keep both normal-stress differences in int64.
+        stress = StressState(sigma_x=np.int64(2**32), sigma_y=0, sigma_z=0)
+        assert stress.von_mises() == 2**32
 
     def test_principal_stresses_ordering(self):
         """Test principal stresses are ordered correctly"""
