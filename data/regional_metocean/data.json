@@ -77,6 +77,41 @@
       "not_established": "surface current: the transcribed 1-year value (139 cm/s) is a 0-degree sector value, and the omni-directional row of Table 4.9 was not transcribed; the verification note in data/vessels/raw/support__metocean.json reports it as 155/170/180/184 cm/s (1/10/50/100 years), not re-read here; associated Tp at the 1-year and 10-year Hs and the 100-year 1-hour wind (not transcribed); Hmax, crest elevation and gusts; directional and monthly tables (Tables 2.11, 3.9, 3.10, 4.9); Hs-Tp scatter diagram (figure only in the source); current profiles; other North Sea and Norwegian Sea sites; NORSOK N-003 values. The 10-to-100-year Hs step (9.4 to 13.8 m) is as transcribed; not confirmed against the source. Per decade of return period, its 50-to-100-year rise is several times the 1-to-10-year and 10-to-50-year rises, which may mean the columns are other return periods; read the headers of Table 3.8 before serving these values as cited"
     },
     {
+      "id": "north_sea_ekofisk_014033",
+      "label": "North Sea, Ekofisk oil platform, Norway (ISD 014033, 56.550 N 3.250 E)",
+      "transcribed_region": "not transcribed: statistics computed from the ISD 014033 platform record held in the repository",
+      "bounds": {"west_lon_deg": 3.25, "east_lon_deg": 3.25, "north_of_lat_deg": 56.55, "south_of_lat_deg": 56.55},
+      "basis": "single-station operational wind statistics at one platform (a point, not a regional field)",
+      "citation_id": "isd_014033_ekofisk",
+      "locator": "file data/regional_metocean/isd_014033_ekofisk_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_014033_hourly.py; completeness table in sources.yml",
+      "applicability": {"wave_min_water_depth_m": 0, "current_min_water_depth_m": 0, "wind_min_water_depth_m": 0},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [],
+      "not_established": "waves (the ISD platform record holds no wave height or period), current profiles, extremes by return period, water depth at the platform (not read from a source), other North Sea and Norwegian Sea sites (MET Norway hindcasts not read; thredds.met.no is refused from the cloud), NORSOK N-003 values",
+      "wind_resource": {
+        "citation_id": "isd_014033_ekofisk",
+        "locator": "file data/regional_metocean/isd_014033_ekofisk_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_014033_hourly.py; completeness table in sources.yml",
+        "series_file": "data/regional_metocean/isd_014033_ekofisk_hourly.csv.gz",
+        "height_m": null,
+        "height_status": "not established: the ISD records give an elevation of 10 m and isd-history.csv gives 48.8 m; no anemometer height is stated, and none was read from any other source",
+        "averaging": "not established: the ISD record does not state the averaging period of the FM-13 (SYNOP) wind",
+        "speed_resolution_m_s": 0.1,
+        "years_used": [2018, 2019, 2020, 2021, 2023, 2024],
+        "record_hours": 47260,
+        "calm_hours": 3,
+        "mean_m_s": 7.851,
+        "std_m_s": 3.753,
+        "max_m_s": 24.7,
+        "weibull_mle_non_calm": {"k": 2.2021, "scale_m_s": 8.858},
+        "weibull_moments_all": {"k": 2.209, "scale_m_s": 8.865},
+        "direction_sector_count": 12,
+        "sector_frequencies": [0.0639, 0.0329, 0.0551, 0.0711, 0.0706, 0.0726, 0.1037, 0.1211, 0.1146, 0.1128, 0.1054, 0.0761],
+        "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly reports only), extremes by return period (6 years of record), joint wind-wave distribution, 2013 to 2016 (FM-15 METAR reports, not mixed with FM-13), 2017, 2022 and 2025 (under 70 % of hours as FM-13 in the ISD files)"
+      }
+    },
+    {
       "id": "us_east_nantucket_44008",
       "label": "US East Coast, south-east of Nantucket (NDBC 44008, 40.50 N 69.25 W, 73 m water depth)",
       "transcribed_region": "not transcribed: statistics computed from the NDBC 44008 and ISD 992790 records held in the repository",
@@ -325,6 +360,35 @@
         }
       ],
       "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
+    },
+    {
+      "id": "gom_west_ndbc_42002",
+      "label": "US Gulf of Mexico, West Gulf, NDBC 42002 (25.95 N 93.78 W, 3208 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42002 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -93.78,
+        "east_lon_deg": -93.78,
+        "north_of_lat_deg": 25.95,
+        "south_of_lat_deg": 25.95
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_42002_stdmet_2019_2023",
+      "locator": "data/wave_scatter row ndbc-42002-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 3208.0,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-42002-2019-2023"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (a five-year operational record; the hurricane extremes of this area are the API 2INT-MET regions, whose 26 N bound lies 0.05 deg north of the buoy), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 3208 m station waves to other water depths"
     }
   ],
   "not_established": {

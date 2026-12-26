@@ -33,7 +33,9 @@ thrust; push capacity in push mode is not established by this source.
 
 from __future__ import annotations
 
-import math
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, positive
+from digitalmodel.tug._inputs import _checked
 
 REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition): Figure 5.05, p. 154"
 
@@ -101,23 +103,17 @@ def _interp(pts, x: float) -> float:
 
 
 def _fraction(value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"speed_fraction must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or not 0.0 <= v <= 1.0:
+    """Finite real scalar in 0 to 1; within 1e-9 relative of 1 counts as 1."""
+    v = _checked(finite, "speed_fraction", value)
+    if not (within_limit(0.0, v) and within_limit(v, 1.0)):
         raise ValueError(f"speed_fraction must be within 0 to 1, got {value!r}")
-    return v
+    return min(v, 1.0)
 
 
 def _bollard_pull(value):
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"bollard_pull_t must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v <= 0:
-        raise ValueError(f"bollard_pull_t must be positive and finite, got {value!r}")
-    return v
+    return _checked(positive, "bollard_pull_t", value)
 
 
 def ahead_thrust_at_speed(*, propeller: str, speed_fraction: float,
