@@ -1157,6 +1157,20 @@ def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7297: the F109 Sec. 3.4.6 soil friction coefficients are a register row too.
+def test_f109_soil_friction_is_registered_and_recounted(builder):
+    path = "data/f109_soil_friction/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # Concrete-coated pipe on sand, clay and rock.
+    assert row["count"] == len(records) == 3
+    assert row["status"] == "populated"
+
+
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
 def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     path = "data/steel_lazy_wave_risers/data.json"

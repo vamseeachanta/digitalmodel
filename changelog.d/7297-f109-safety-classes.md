@@ -1,1 +1,2 @@
 - `data/on_bottom_stability` holds DNV-RP-F109 (2010) Tables 3-5 to 3-8 for safety classes low, normal and high (24 cited rows, page 17), with each table's design condition. The loader refuses a duplicate cell or factors that do not increase low < normal < high (#7297).
+- `data/f109_soil_friction` holds the DNV-RP-F109 (2010) Sec. 3.4.6 friction coefficients for a concrete-coated pipe (sand 0.6, clay 0.2, rock 0.6; page 14), read by `load_f109_soil_friction` and `friction_coefficient_from_catalogue` (#7297).
