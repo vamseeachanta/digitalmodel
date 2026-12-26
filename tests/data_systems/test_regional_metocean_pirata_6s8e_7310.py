@@ -12,6 +12,7 @@ import csv
 import hashlib
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems.regional_metocean import (
@@ -84,6 +85,26 @@ def test_stored_statistics_equal_a_recomputation(catalogue):
         bins, days = summarise_daily_current_file(SERIES, depth_m=stored["depth_m"])
         assert bins == profile["bins"]
         assert days * 24 == profile["record_hours"]
+
+
+def test_daily_bin_includes_lower_edge_and_excludes_upper_edge():
+    # The held 10 m and 12 m deployments have no days in common.
+    (combined,), days = summarise_daily_current_file(SERIES, depth_m=12, bin_half_width_m=2)
+    assert days == combined["samples"] == 2367
+    assert combined["p90_m_s"] == 0.328
+    (ten,), days = summarise_daily_current_file(SERIES, depth_m=11, bin_half_width_m=1)
+    assert days == ten["samples"] == 1720
+    assert ten["p90_m_s"] == 0.340
+
+
+def test_daily_means_do_not_establish_hourly_percentiles(catalogue):
+    # Synthetic unidirectional current with two hours of peaks on each of two days.
+    hourly = np.full((100, 24), 0.1)
+    hourly[:2, :2] = 0.7
+    assert np.percentile(hourly.mean(axis=1), 99) == pytest.approx(0.150)
+    assert np.percentile(hourly, 99) == pytest.approx(0.100)
+    for profile in _profiles(catalogue).values():
+        assert "hourly P99 and maximum are not established" in profile["not_established"]
 
 
 def test_summary_refuses_a_depth_without_data():

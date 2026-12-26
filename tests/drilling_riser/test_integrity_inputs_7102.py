@@ -20,6 +20,15 @@ def test_hand_values_unchanged():
     assert I.bending_moment_from_offset(5.0e5, 2.0) == pytest.approx(1.0e6, rel=1e-15)
 
 
+@pytest.mark.parametrize("number", [np.int16, lambda n: np.array(n, dtype=np.int16)])
+def test_f38_narrow_integers_preserve_static_loads(number):
+    # Vertical equilibrium and moment about the offset section, synthetic SI inputs.
+    weight, length = number(2000), number(300)
+    assert I.riser_effective_tension(500_000.0, weight, length) == -100_000
+    assert I.minimum_top_tension(weight, length, 50_000.0, 1.2) == 780_000
+    assert I.bending_moment_from_offset(number(30_000), number(3)) == 90_000
+
+
 def test_numpy_scalars_accepted():
     got = I.riser_effective_tension(np.float64(1.0e6), np.float32(2.0e3), np.int64(300))
     assert got == pytest.approx(4.0e5, rel=1e-6)

@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.data_systems.engineering_databases import (
+    SEAWATER_TEMPERATURE_GRIDS,
     load_marine_growth,
     load_seawater_properties,
 )
@@ -41,7 +42,6 @@ MARINE_GROWTH_SOURCE = "DNV-RP-C205 (2010) Sec. 6.7.4.2"
 NOT_ESTABLISHED = "not established"
 SOURCE = "ITTC 7.5-02-01-03 (2011) Table 3"
 APPENDIX_B_SOURCE = "ITTC 7.5-02-01-03 (2011) Appendix B"
-_TEMPERATURE_TABLES = ("Table 3", "Appendix B")
 SALINITY_SOURCE = "ITTC 7.5-02-01-03 (2011) Table 4"
 _FIELDS = (
     "temperature_c", "absolute_salinity_g_kg", "density_kg_m3",
@@ -61,9 +61,12 @@ def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE)
     Raises:
         ValueError: The temperature is not a tabulated row (not established).
     """
-    for table in _TEMPERATURE_TABLES:
+    temperature = float(temperature_c)
+    for table, grid in SEAWATER_TEMPERATURE_GRIDS.items():
+        if temperature not in grid:
+            continue
         for row in load_seawater_properties(directory, table=table):
-            if row["temperature_c"] == float(temperature_c):
+            if row["temperature_c"] == temperature:
                 return row
     raise ValueError(
         f"seawater properties at {temperature_c} degC: {NOT_ESTABLISHED} in "

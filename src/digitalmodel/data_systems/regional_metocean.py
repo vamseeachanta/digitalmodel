@@ -468,12 +468,13 @@ def summarise_daily_current_file(
     holds the units). Only quality codes 1 to 3 are used, as the dataset's
     ``QCS_5300`` description advises. Velocities are converted to m/s and
     summarised by :func:`summarise_current_profile` in one bin of
-    ``depth_m +/- bin_half_width_m``.
+    ``[depth_m - bin_half_width_m, depth_m + bin_half_width_m)``.
 
     Returns:
         ``(bins, valid_days)``: the bin statistics and the number of daily
         means used (each daily mean is stamped 12:00 UTC, so one per day).
     """
+    lower, upper = depth_m - bin_half_width_m, depth_m + bin_half_width_m
     times, depths, us, vs = [], [], [], []
     with Path(path).open("r", encoding="utf-8", newline="") as handle:
         rows = csv.DictReader(handle)
@@ -482,7 +483,7 @@ def summarise_daily_current_file(
             if not 1.0 <= float(row["QCS_5300"]) <= 3.0:
                 continue
             depth = float(row["depth"])
-            if abs(depth - depth_m) >= bin_half_width_m:
+            if not lower <= depth < upper:
                 continue
             stamp = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
             times.append(stamp.timestamp() / 86400.0)
@@ -491,8 +492,7 @@ def summarise_daily_current_file(
             vs.append(float(row["V_321"]) / 100.0)
     if not times:
         raise RegionalMetoceanError(f"no valid daily current at {depth_m:g} m in {Path(path).name}")
-    edges = [depth_m - bin_half_width_m, depth_m + bin_half_width_m]
-    return summarise_current_profile(times, depths, us, vs, bin_edges_m=edges, min_coverage=1.0)
+    return summarise_current_profile(times, depths, us, vs, bin_edges_m=[lower, upper], min_coverage=1.0)
 
 
 def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> dict[str, Any]:

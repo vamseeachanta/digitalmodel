@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from copy import deepcopy
 
 import pytest
+from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from digitalmodel.drilling_riser import model_appendix_figure as fig_mod
 from digitalmodel.drilling_riser.model_appendix_figure import render_step_profile_svg
@@ -93,6 +94,20 @@ def test_flagged_interface_is_one_dashed_line_at_its_elevation():
     labels = [t.text for t in root.findall("s:text", NS)
               if t.text.startswith("screen flag")]
     assert labels == ["screen flag: Hydrodynamic D"]
+
+
+def test_simultaneous_flags_fit_inside_the_printed_viewport():
+    # At fixed Ca and density the added mass factor is (0.8 / 0.5)**2 = 2.56.
+    upper = component(hydrodynamic_diameter_m=0.5, added_mass_diameter_m=0.5)
+    lower = component("lower", 5, 0, hydrodynamic_diameter_m=0.8, added_mass_diameter_m=0.8,
+                      ei_n_m2=60, ea_n=40, dry_mass_kg_m=20)
+    limits = {name: 1.5 for name in (*fig_mod.PROFILE_FIELDS, "ea_n")}
+    root = parse(render_step_profile_svg(profile(upper, lower, limits=limits)))
+    label, = [t for t in root.findall("s:text", NS) if t.text.startswith("screen flag")]
+    assert label.text == "screen flag: EI, ea_n, Hydrodynamic D, Mass/m (dry), Added mass/m"
+    # Helvetica has the advance widths of the Arial fallback for this label.
+    end = float(label.get("x")) + stringWidth(label.text, "Helvetica", float(label.get("font-size")))
+    assert end <= float(root.get("viewBox").split()[2])
 
 
 def test_no_limits_draw_no_flag():

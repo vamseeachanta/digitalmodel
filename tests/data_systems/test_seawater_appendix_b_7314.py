@@ -5,9 +5,16 @@ PDF: absolute salinity SA = 35.16504 g/kg, 0.1 to 50 degC in 0.1 degC steps.
 Only the whole-degree rows above Table 3 (31 to 50 degC) are held.
 """
 
-import pytest
+import json
+import shutil
 
-from digitalmodel.data_systems.engineering_databases import load_seawater_properties
+import pytest
+import yaml
+
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    load_seawater_properties,
+)
 from digitalmodel.data_systems.seawater_properties import (
     DEFAULT_CATALOGUE,
     NOT_ESTABLISHED,
@@ -42,6 +49,35 @@ def test_spot_values_match_appendix_b(temperature):
     assert row["dynamic_viscosity_pa_s"] == pytest.approx(mu, rel=0, abs=1e-12)
     assert row["kinematic_viscosity_m2_s"] == pytest.approx(nu, rel=0, abs=1e-15)
     assert row["vapour_pressure_mpa"] == pytest.approx(pv, rel=0, abs=1e-12)
+
+
+@pytest.fixture
+def appendix_only(tmp_path):
+    shutil.copyfile(DEFAULT_CATALOGUE / "schema.json", tmp_path / "schema.json")
+    sources = yaml.safe_load((DEFAULT_CATALOGUE / "sources.yml").read_text(encoding="utf-8"))
+    sources["citations"] = {key: value for key, value in sources["citations"].items()
+                            if value["table"] == "Appendix B"}
+    (tmp_path / "sources.yml").write_text(yaml.safe_dump(sources), encoding="utf-8")
+    data = json.loads((DEFAULT_CATALOGUE / "data.json").read_text(encoding="utf-8"))
+    data["records"] = [row for row in data["records"] if row["citation_id"] in sources["citations"]]
+    (tmp_path / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    return tmp_path
+
+
+def test_appendix_only_lookup_and_case(appendix_only):
+    assert seawater_at(31, appendix_only)["density_kg_m3"] == APPENDIX_B[31][0]
+    case, = seawater_environment_cases([31], [100], appendix_only)
+    assert case["environment"]["water"]["source"].endswith("Appendix B")
+
+
+@pytest.mark.parametrize("temperature", [30.5, -2, 31.5])
+def test_appendix_refuses_temperatures_outside_held_grid(appendix_only, temperature):
+    path = appendix_only / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["temperature_c"] = temperature
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="temperature_c"):
+        load_seawater_properties(appendix_only, table="Appendix B")
 
 
 def test_table_3_rows_keep_their_table():

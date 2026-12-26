@@ -1,0 +1,1 @@
+- Included the lower depth edge in daily current bins and clarified the limits of daily statistics. Seawater lookups check the cited temperature grid and salinity and work with Appendix B alone. Riser screens now preserve narrow integer loads, reject durations as equipment counts and keep simultaneous transition warnings in view.

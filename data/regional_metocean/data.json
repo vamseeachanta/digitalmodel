@@ -451,7 +451,7 @@
           "bins": [
             {"depth_m": 10.0, "samples": 1720, "mean_m_s": 0.198, "p50_m_s": 0.185, "p90_m_s": 0.34, "p99_m_s": 0.479, "max_m_s": 0.662}
           ],
-          "not_established": "hourly and sub-daily currents (daily means smooth tidal, inertial and squall-driven peaks, so p99 and max of the daily means understate hourly values); currents below the instrument depth (one near-surface point, not a full-depth profile); the site water depth of 4091 m is the GEBCO 2020 grid value at the nominal position 6S 8E (read through api.opentopodata.org on 26 Dec 2026), not a surveyed depth or the mooring's recorded depth; current direction; return-period extremes; shear between 10 m and 12 m (consecutive deployments with no common day)"
+          "not_established": "hourly and sub-daily currents (daily means smooth tidal, inertial and squall-driven peaks. The hourly P99 and maximum are not established); currents below the instrument depth (one near-surface point, not a full-depth profile); the site water depth of 4091 m is the GEBCO 2020 grid value at the nominal position 6S 8E (read through api.opentopodata.org on 26 Dec 2026), not a surveyed depth or the mooring's recorded depth; current direction; return-period extremes; shear between 10 m and 12 m (consecutive deployments with no common day)"
         },
         {
           "id": "6s8e-12m-2017-2019-daily",
@@ -470,7 +470,7 @@
           "bins": [
             {"depth_m": 12.0, "samples": 647, "mean_m_s": 0.162, "p50_m_s": 0.147, "p90_m_s": 0.294, "p99_m_s": 0.404, "max_m_s": 0.597}
           ],
-          "not_established": "hourly and sub-daily currents (daily means smooth tidal, inertial and squall-driven peaks, so p99 and max of the daily means understate hourly values); currents below the instrument depth (one near-surface point, not a full-depth profile); the site water depth of 4091 m is the GEBCO 2020 grid value at the nominal position 6S 8E (read through api.opentopodata.org on 26 Dec 2026), not a surveyed depth or the mooring's recorded depth; current direction; return-period extremes; shear between 10 m and 12 m (consecutive deployments with no common day)"
+          "not_established": "hourly and sub-daily currents (daily means smooth tidal, inertial and squall-driven peaks. The hourly P99 and maximum are not established); currents below the instrument depth (one near-surface point, not a full-depth profile); the site water depth of 4091 m is the GEBCO 2020 grid value at the nominal position 6S 8E (read through api.opentopodata.org on 26 Dec 2026), not a surveyed depth or the mooring's recorded depth; current direction; return-period extremes; shear between 10 m and 12 m (consecutive deployments with no common day)"
         }
       ],
       "not_established": "waves; wind other than daily means at 4 m (hourly winds and gusts are absent from the held daily series); currents other than daily means (hourly peaks); extremes by return period; Angola, Congo and Nigeria shelf and slope sites (this mooring lies in the open Gulf of Guinea, offshore of the deepwater blocks)"

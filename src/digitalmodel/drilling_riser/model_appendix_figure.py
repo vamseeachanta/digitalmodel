@@ -111,7 +111,14 @@ def render_step_profile_svg(figure: Mapping) -> str:
     def y_of(elevation):
         return TOP + (e_top - elevation) / (e_top - e_bottom) * PLOT_HEIGHT
 
-    width = LEFT + len(series) * PANEL_WIDTH + (len(series) - 1) * PANEL_GAP + RIGHT
+    x_end = LEFT + len(series) * PANEL_WIDTH + (len(series) - 1) * PANEL_GAP
+    flags = []
+    for item in figure.get("flagged_interfaces", []):
+        metrics = ", ".join(PANEL_TITLES.get(m, m) for m in item["metrics"])
+        flags.append((item["elevation_m"], f"screen flag: {metrics}"))
+    # Allow six units per character for the 9-unit flag font and padding on both sides.
+    longest = max((len(label) for _, label in flags), default=0)
+    width = x_end + max(RIGHT, 12 + 6 * longest)
     height = TOP + PLOT_HEIGHT + CAPTION_SPACE + 30
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:g}" '
@@ -174,18 +181,16 @@ def render_step_profile_svg(figure: Mapping) -> str:
                        f'stroke-width="2"/>')
             previous = value
         out.append("</g>")
-    x_end = LEFT + len(series) * PANEL_WIDTH + (len(series) - 1) * PANEL_GAP
-    for item in figure.get("flagged_interfaces", []):
-        elevation = _finite(item["elevation_m"], "flagged elevation_m")
+    for elevation, label in flags:
+        elevation = _finite(elevation, "flagged elevation_m")
         if not e_bottom < elevation < e_top:
             raise ValueError("flagged interface lies outside the line")
         y = y_of(elevation)
-        label = ", ".join(PANEL_TITLES.get(m, m) for m in item["metrics"])
         out.append(f'<line class="flag" data-elevation="{elevation!r}" x1="{LEFT:g}" '
                    f'y1="{y:.2f}" x2="{x_end:g}" y2="{y:.2f}" stroke="#b03a2e" '
                    f'stroke-width="1.5" stroke-dasharray="6 4"/>')
         out.append(f'<text x="{x_end + 6:g}" y="{y + 4:.2f}" font-size="9" '
-                   f'fill="#b03a2e">screen flag: {escape(label)}</text>')
+                   f'fill="#b03a2e">{escape(label)}</text>')
     caption = (f"Figure C-1. {figure.get('caption', '')}. Screening flags are "
                "not code criteria.")
     out.append(f'<text x="{LEFT:g}" y="{TOP + PLOT_HEIGHT + 44:g}" font-size="10" '

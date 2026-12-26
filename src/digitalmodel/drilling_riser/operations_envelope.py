@@ -244,7 +244,7 @@ def minimum_tension(
     and ring terms of Eq. (3.3), which depend on rig data.
     """
     for name, count in (("tensioners", tensioners), ("failed", failed)):
-        if isinstance(count, (bool, np.bool_)) or not isinstance(count, (int, np.integer)):
+        if isinstance(count, (bool, np.bool_, np.timedelta64)) or not isinstance(count, (int, np.integer)):
             raise ValueError(f"{name} must be a whole number, got {count!r}")
     if not 0 <= failed < tensioners:
         raise ValueError("failed must be at least 0 and less than tensioners")

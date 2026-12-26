@@ -46,6 +46,7 @@ DATABASES = frozenset(
 CONSISTENCY_REL_TOL = 1e-6
 # ITTC 7.5-02-01-03 (2011) tables held in data/seawater_properties (#7314).
 SEAWATER_TABLES = ("Table 3", "Table 4", "Appendix B")
+SEAWATER_TEMPERATURE_GRIDS = {"Table 3": range(1, 31), "Appendix B": range(31, 51)}
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
 # Locator of the DNV-RP-F109 (2010) friction coefficients (#7297, after-merge read of #8423);
@@ -311,6 +312,12 @@ def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
     if citation["table"] not in SEAWATER_TABLES:
         raise CatalogueValidationError(
             "seawater properties citation table must be Table 3, Table 4 or Appendix B")
+    table = citation["table"]
+    if table in SEAWATER_TEMPERATURE_GRIDS:
+        if row["temperature_c"] not in SEAWATER_TEMPERATURE_GRIDS[table]:
+            raise CatalogueValidationError(f"temperature_c outside the held {table} grid")
+        if row["absolute_salinity_g_kg"] != 35.16504:
+            raise CatalogueValidationError(f"{table} requires absolute salinity 35.16504 g/kg")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
