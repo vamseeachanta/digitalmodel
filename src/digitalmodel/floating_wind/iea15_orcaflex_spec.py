@@ -149,9 +149,15 @@ def build_spec(basis: dict, data: dict, *, thrust_kN: float | None = None,
     hydro = data["hydrodynamics"]
     # Check the source before division can turn True into 0.001 t/m^3.
     rho = _finite(_v(env["water_density"]), "water_density", lower=0.0, strict=True) / 1000.0
+    if rho == 0.0:
+        raise ValueError("water_density underflows in t/m^3")
     g = ORCAFLEX_GRAVITY
     hst = _v(hydro["hydrostatic_stiffness_nondimensional"])
     block = [[rho * g * hst[i][j] for j in (2, 3, 4)] for i in (2, 3, 4)]
+    radiation = radiation_entries(data, rho)
+    matrices = [block] + [entry[key] for entry in radiation for key in ("added_mass", "damping")]
+    if not all(math.isfinite(x) for matrix in matrices for row in matrix for x in row):
+        raise ValueError("water_density and hydrodynamic inputs must give finite dimensional matrices")
     quad = _v(hydro["additional_quadratic_damping"])
     nominal = _v(mooring["nominal_diameter"]) if "nominal_diameter" in mooring else None
     mbl = mooring.get("minimum_breaking_load")
@@ -170,7 +176,7 @@ def build_spec(basis: dict, data: dict, *, thrust_kN: float | None = None,
             "displaced_volume": _v(hydro["reference_volume"]),
             "centre_of_buoyancy": list(_v(basis["published"]["center_of_buoyancy"])),
             "hydrostatic_stiffness_excluding_gravity": block,
-            "radiation": radiation_entries(data, rho),
+            "radiation": radiation,
             "other_quadratic_damping": [quad[i][i] / 1000.0 for i in range(6)],
         },
         "mooring_line_types": [{

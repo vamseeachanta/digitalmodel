@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "63a2f4dab9c15c518bae55ba2ae5a0d69ddc99960bba18d71c9f4bccfa9a0ba1",
     "changes.json": "d72d0c8ff750a60d00a5e8f05776800fb375bea1774e294c23804eb5fe9d888d",
-    "index.html": "809bb67cb94c9e0956e894bf8e1aba6c7f52df3844eeae833578d1a79830187d",
+    "index.html": "3a9e447696c5fb680c247b05a90bedd679e462124f427106db5278f2ba962ae2",
     "results.json": "20e094e58769c1822699628154ed5eda5c724f36c1435c3baee258ca878aa1bb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -24,7 +24,7 @@
     "src/digitalmodel/floating_wind/fowt_flexible_body.py": "99eb6af8e5ed4862903ad6496845e0b508a575ed28020a18edf25c7c22bba536",
     "src/digitalmodel/floating_wind/fowt_static_checks.py": "90a854a2ad5f26ac93cbb334a568e41f8f41e9b1b15ed4b12696789f6af3ce34",
     "src/digitalmodel/floating_wind/iea15_mass_basis.py": "3b04fc1600c8771983f3a922631a12b85d4264f7061e8544c8c1a88329790e28",
-    "src/digitalmodel/floating_wind/iea15_orcaflex_spec.py": "69cae759c691eee6037b37ecef44c5ce8471b9c7bbe033619ce8b6d6ca582735",
+    "src/digitalmodel/floating_wind/iea15_orcaflex_spec.py": "cbe0631b5576c4cff50c50cc90be7ebf4dafd4e62534ffee4e8b3a64c92c1311",
     "src/digitalmodel/floating_wind/oc3_orcaflex_spec.py": "13810dd0fe40d4ea9c4c2d4c0a3c318f575a814f21756373fa1fc4d017d5e771",
     "src/digitalmodel/floating_wind/platform_cases.py": "10f8eccf1777c2f1e772e19802f81808c877492557606103d2640dc2cc283608",
     "src/digitalmodel/floating_wind/qualification.py": "b0ec1c7ca633a505b77c790af531f10e0bd1b4a97b0fbf7c5c931639f4067aea",
@@ -53,7 +53,7 @@
     "tests/floating_wind/test_fowt_thrust_equilibrium_7105.py": "648c59f0f2ea28893a60cd4b8a6c901a95f1a36fd52ebacb5321e7600d7d2b54",
     "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py": "30ad044e952a94615aa2739e5795af0b4ffcc890c688f1b94e2721a1fe9d8972",
     "tests/floating_wind/test_iea15_mass_basis_disposition_7105.py": "8ae3a11c248acbabd1be6f14297aa6e931cf9747436fe4d066a0c8755ad6d28e",
-    "tests/floating_wind/test_oc3_spec_inputs_7105.py": "3c8fd906159140e68be6064080db5c7b5fc65a3a245fd7415abbde0eb6fa78ce",
+    "tests/floating_wind/test_oc3_spec_inputs_7105.py": "c8465ce9d8251a01ac8b383536b57c00bba0a648e8fbdceddce00dbaf497ac7e",
     "tests/floating_wind/test_platform_cases_builder_7105.py": "5e7f0a83bc4033344f70ebe4c7aaf8204b96eb3b0ef17b74830a54c419c8776e",
     "tests/floating_wind/test_qualification_inputs_7105.py": "d1eae01ce1894a1f2bd9a3e06001d735ec57b38227f8f627ac25b933f5568f11",
     "tests/floating_wind/test_scaling_reliability_inputs_7105.py": "b9601abcd1edf6045bd62bd6d1307844459b6dd370c3ebfa11ecb4457644cffd",

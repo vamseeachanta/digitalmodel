@@ -188,3 +188,13 @@ def test_positive_damping_cannot_disappear_in_unit_conversion(sources):
     data["hydrodynamics"]["additional_linear_damping"]["value"][0][0] = math.ulp(0.0)
     with pytest.raises(ValueError, match="AddBLin"):
         build_oc3_spec(basis, data)
+
+
+@pytest.mark.parametrize("rho", [math.ulp(0.0), 1e308])
+def test_shared_builder_refuses_unrepresentable_water_loads(rho):
+    from digitalmodel.floating_wind import iea15_orcaflex_spec as shared
+
+    basis, data = shared.load_sources()
+    basis["environment"]["water_density"]["value"] = rho
+    with pytest.raises(ValueError, match="water_density"):
+        shared.build_spec(basis, data)
