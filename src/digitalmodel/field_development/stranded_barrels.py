@@ -198,15 +198,25 @@ def reconcile_with_resource(
     ``exceeds_resource`` is True when the high stranded volume is above the
     low resource bound, a sign that the field inputs or the resource basis
     need review before the aggregate is quoted.
+
+    Accepted domain: ``result`` is a StrandedBarrels whose stranded volumes
+    are finite and >= 0 MMbbl with low <= high (a hand-built result is checked
+    too); each resource bound is finite and > 0 MMboe with low <= high.
+    Booleans, NaN, None, complex, dates, durations, masked entries and text
+    are refused.
     """
     if not isinstance(result, StrandedBarrels):
         raise TypeError(f"result must be StrandedBarrels, got {type(result).__name__}")
+    s_low = non_negative("stranded_low_mmbbl", result.stranded_low_mmbbl)
+    s_high = non_negative("stranded_high_mmbbl", result.stranded_high_mmbbl)
+    if s_low > s_high:
+        raise ValueError(f"stranded_low_mmbbl {s_low} exceeds stranded_high_mmbbl {s_high}")
     r_low = positive("resource_low_mmboe", resource_low_mmboe)
     r_high = positive("resource_high_mmboe", resource_high_mmboe)
     if r_low > r_high:
         raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
     return ResourceCheck(
-        share_low=result.stranded_low_mmbbl / r_high,
-        share_high=result.stranded_high_mmbbl / r_low,
-        exceeds_resource=result.stranded_high_mmbbl > r_low,
+        share_low=s_low / r_high,
+        share_high=s_high / r_low,
+        exceeds_resource=s_high > r_low,
     )

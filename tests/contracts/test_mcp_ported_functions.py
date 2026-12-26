@@ -313,6 +313,14 @@ def _critical_power_capacity_screen(fn):
 
 
 
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
+
+
+
 def _suction_caisson_installation(fn):
     # Tool example and engine hand case: 5 m caisson, 0.025 m wall, 10 m penetration.
     return fn(5.0, 0.025, 10.0, 20.0, 30.0, 0.5, 7.5, 9.0, 6.0, 500.0)
