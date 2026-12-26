@@ -136,3 +136,74 @@ def test_overflowing_force_is_rejected_with_value_error(basis, silhouette, field
     # OverflowError or a NumPy RuntimeWarning.
     with pytest.raises(ValueError, match="force_kN"):
         screen_wave_in_deck(basis, 7.0, replace(silhouette, **{field: value}))
+
+
+@pytest.mark.parametrize("field", ["basis", "deck_underside", "still_water"])
+def test_missing_basis_records_name_the_field(basis, silhouette, field):
+    missing = None if field == "basis" else replace(basis, **{field: None})
+    with pytest.raises(ValueError, match=field):
+        screen_wave_in_deck(missing, 7, silhouette)
+
+
+@pytest.mark.parametrize("subsidence, changes", [
+    (5, {"velocity_m_s": 1e200}),
+    (7, {"velocity_m_s": 0, "drag_coefficient": 1e308}),
+])
+def test_zero_area_or_speed_gives_zero_even_at_extremes(
+    basis, silhouette, subsidence, changes,
+):
+    result = screen_wave_in_deck(basis, subsidence, replace(silhouette, **changes))
+    assert result.force_kN == 0
+    assert (result.force_elevation is None) == (subsidence == 5)
+
+
+def test_small_speed_with_representable_drag(basis, silhouette):
+    # 0.5 * 1e300 * 2 * (1e-200)^2 * 60 / 1000 = 6e-102 kN.
+    inputs = replace(silhouette, velocity_m_s=1e-200, water_density_kg_m3=1e300)
+    result = screen_wave_in_deck(basis, 7, inputs)
+    assert result.force_kN == pytest.approx(6e-102, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("changes, field", [
+    ({"width_m": 5e-324, "height_m": 0.5}, "area_m2"),
+    ({"velocity_m_s": 5e-324}, "force_kN"),
+])
+def test_underflow_cannot_report_a_false_zero(basis, silhouette, changes, field):
+    with pytest.raises(ValueError, match=field):
+        screen_wave_in_deck(basis, 7, replace(silhouette, **changes))
+
+
+@pytest.mark.parametrize("magnitude", [10**308, np.float64(1e308)], ids=["int", "float64"])
+def test_unrepresentable_lowered_deck_is_rejected(silhouette, magnitude):
+    # Both original elevations fit, but D - S = -2e308 m does not.
+    low = Elevation(-magnitude, "shared datum")
+    inputs = AirGapBasis(low, low, 0, 0)
+    with pytest.raises(ValueError, match="deck|clearance"):
+        screen_wave_in_deck(inputs, magnitude, silhouette)
+
+
+def test_common_datum_does_not_erase_subsidence(silhouette):
+    # At any common level with C=0, S=2 wets 2 m, giving 984 kN.
+    level = Elevation(1e20, "shared datum")
+    result = screen_wave_in_deck(AirGapBasis(level, level, 0, 0), 2, silhouette)
+    assert result.inundation_m == 2
+    assert result.force_kN == 984
+
+
+def test_unused_clearance_margin_cannot_overflow_the_load(basis, silhouette):
+    # Full immersion gives 5 * 30 * 16.4 = 2460 kN regardless of the minimum.
+    inputs = replace(
+        basis, still_water=Elevation(1e308, "shared datum"), required_clearance_m=1e308,
+    )
+    result = screen_wave_in_deck(inputs, 0, silhouette)
+    assert result.inundation_m == 5
+    assert result.force_kN == 2460
+
+
+def test_unrepresentable_force_elevation_is_rejected():
+    # The area is about 1 m2 but the centroid is 2.2e308 m.
+    level = Elevation(1.7e308, "shared datum")
+    inputs = AirGapBasis(level, level, 1e308, 0)
+    thin = DeckSilhouette(1e308, 1e-308, 2, 4, 1025)
+    with pytest.raises(ValueError, match="force_elevation"):
+        screen_wave_in_deck(inputs, 0, thin)

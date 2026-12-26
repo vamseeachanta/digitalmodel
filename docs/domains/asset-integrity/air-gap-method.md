@@ -94,19 +94,28 @@ force elevation = D - S + h / 2      (None when h = 0)
 
 V is the speed the caller applies to the silhouette, with any wave-kinematics
 or current-blockage factors already included. The force elevation is the
-centroid of the wetted rectangle under uniform loading. A crest level with the
-underside gives h = 0 and no load when the clearance D - S - W - C is exactly
-representable; otherwise binary rounding can leave a tiny h (for example
-2.8e-17 m for D = 0.3, W = 0.1, C = 0.2, S = 0) with a matching tiny force and
-an elevation. A force that overflows to infinity is refused. Height, width, Cd and rho must be positive;
-V may be zero. The result is flagged `screening_only` and hands over to a full
-assessment.
+centroid of the wetted rectangle under uniform loading. The first moment
+about the underside divided by the area gives (width × h² / 2) / (width × h)
+= h / 2 for h > 0. See OpenStax, *University Physics*, volume 1,
+[§6.4](https://openstax.org/books/university-physics-volume-1/pages/6-4-drag-force-and-terminal-speed)
+for quadratic drag and
+[§9.6](https://openstax.org/books/university-physics-volume-1/pages/9-6-center-of-mass)
+for the first moment of a uniform distribution.
 
-The silhouette-drag form follows the simplified deck-force procedure of API RP
-2A-WSD, Section 17 commentary (C17.6.2). That clause number, the coefficient
-tables and the factor values were not checked against an official copy for this
-change and are assumed; the publisher's Cd, kinematics and blockage values stay
-out of this repo and are caller inputs.
+The screen validates the supplied minimum but does not compute a clearance
+margin. It takes exact differences of the supplied binary values before
+rounding the depth. This preserves small movements at a large common datum.
+Exact contact gives h = 0 and no force elevation. Rounded inputs can leave a
+tiny overlap (2.8e-17 m for D = 0.3, W = 0.1, C = 0.2, S = 0).
+Height, width, Cd and rho must be positive. V may be zero. A dry deck or zero
+speed gives zero force. The screen rejects overflow, including overflow of
+the force in newtons, and positive areas or loads that round to zero.
+
+The result carries `screening_only=True`. Screening result. Verify with a
+qualified engineer before use. Conformance with API RP 2A-WSD is **not
+established**. The edition, commentary reference C17.6.2 and coefficient
+and factor values have not been verified against an official copy.
+The caller supplies Cd and any kinematics and blockage adjustments.
 
 Hand check (synthetic): D = 10, W = 2, C = 3, S = 7, silhouette 5 m high and
 30 m wide, Cd = 2.0, V = 4 m/s, rho = 1025 kg/m3.
